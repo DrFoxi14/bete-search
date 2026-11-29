@@ -1,0 +1,1389 @@
+/* ===========================================================================
+   bete-search · lines.js
+   ---------------------------------------------------------------------------
+   Detector de linii 100% DETERMINIST („prost”): fără AI, fără ML, fără
+   învățare, fără date de antrenament. Doar matematică clasică:
+     derivate gaussiene → test de centru sub-pixel → urmărire → punți peste
+     goluri → clasificare dreaptă / curbă.
+
+   Ideea de bază: o linie = o CONTINUITATE DE PUNCTE, nu de pixeli.
+   Un „punct” aici e o poziție geometrică reală (x, y cu zecimale). Pixelii
+   sunt doar mostre; o margine anti-aliasată (pixel gri pe jumătate) spune
+   unde trece de fapt linia ÎNĂUNTRUL pixelului. Algoritmul folosește exact
+   informația asta:
+     1. Steger (1998): pe profilul transversal al liniei, derivata întâi
+        trece prin zero → centrul liniei, calculat cu zecimale.
+     2. Profilul brut de intensitate se integrează (aria = grosime × contrast)
+        → grosimea în sub-pixeli, iar centrul de masă al profilului → poziția.
+
+   Fișierul definește o singură funcție-fabrică (LineDetectorFactory), ca să
+   poată fi folosită identic în pagină, într-un Web Worker și în Node.
+   =========================================================================== */
+function LineDetectorFactory() {
+  'use strict';
+
+  const DEG = Math.PI / 180;
+
+  // ------------------------------------------------------------------
+  // 0. Matematică mică
+  // ------------------------------------------------------------------
+  function erf(x) { // Abramowitz-Stegun 7.1.26 (eroare < 1.5e-7)
+    const s = x < 0 ? -1 : 1; x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  }
+  const Phi = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
+  const pdf = (u) => Math.exp(-0.5 * u * u) / Math.sqrt(2 * Math.PI);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  function median(arr) {
+    if (!arr.length) return 0;
+    const a = Float64Array.from(arr).sort();
+    const m = a.length >> 1;
+    return a.length % 2 ? a[m] : 0.5 * (a[m - 1] + a[m]);
+  }
+  function percentile(arr, p) {
+    if (!arr.length) return 0;
+    const a = Float64Array.from(arr).sort();
+    return a[clamp(Math.round(p * (a.length - 1)), 0, a.length - 1)];
+  }
+  function angBetween(ax, ay, bx, by) { // unghi între 2 vectori unitari, [0, π]
+    return Math.acos(clamp(ax * bx + ay * by, -1, 1));
+  }
+
+  // ------------------------------------------------------------------
+  // 1. Imagine → tonuri de gri (0 = negru … 1 = alb)
+  // ------------------------------------------------------------------
+  function toGray(rgba, w, h) {
+    const g = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) {
+      const a = rgba[j + 3] / 255;
+      const y = (0.299 * rgba[j] + 0.587 * rgba[j + 1] + 0.114 * rgba[j + 2]) / 255;
+      g[i] = y * a + (1 - a); // transparent = alb
+    }
+    return g;
+  }
+
+  // Micșorare prin MEDIE PE ARIE (păstrează informația de acoperire parțială).
+  function resampleArea(src, w, h, W, H) {
+    function weights(n, N) {
+      const f = n / N, list = [];
+      for (let X = 0; X < N; X++) {
+        const a = X * f, b = Math.min(n, (X + 1) * f), js = [], ws = [];
+        for (let j = Math.floor(a); j < Math.ceil(b) && j < n; j++) {
+          const ov = Math.min(b, j + 1) - Math.max(a, j);
+          if (ov > 1e-9) { js.push(j); ws.push(ov / (b - a)); }
+        }
+        list.push({ js, ws });
+      }
+      return list;
+    }
+    const wx = weights(w, W), wy = weights(h, H);
+    const tmp = new Float32Array(W * h);
+    for (let y = 0; y < h; y++) {
+      const o = y * w, oo = y * W;
+      for (let X = 0; X < W; X++) {
+        const { js, ws } = wx[X]; let s = 0;
+        for (let k = 0; k < js.length; k++) s += src[o + js[k]] * ws[k];
+        tmp[oo + X] = s;
+      }
+    }
+    const out = new Float32Array(W * H);
+    for (let Y = 0; Y < H; Y++) {
+      const { js, ws } = wy[Y], oo = Y * W;
+      for (let k = 0; k < js.length; k++) {
+        const o = js[k] * W, wk = ws[k];
+        for (let X = 0; X < W; X++) out[oo + X] += tmp[o + X] * wk;
+      }
+    }
+    return out;
+  }
+
+  function boxDown(src, w, h, d) {
+    const W = Math.ceil(w / d), H = Math.ceil(h / d), out = new Float32Array(W * H);
+    for (let V = 0; V < H; V++) {
+      const y0 = V * d, y1 = Math.min(h, y0 + d);
+      for (let U = 0; U < W; U++) {
+        const x0 = U * d, x1 = Math.min(w, x0 + d);
+        let s = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) s += src[y * w + x];
+        out[V * W + U] = s / ((y1 - y0) * (x1 - x0));
+      }
+    }
+    return { img: out, W, H };
+  }
+
+  function bilinear(g, w, h, x, y) {
+    x = clamp(x, 0, w - 1.0001); y = clamp(y, 0, h - 1.0001);
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * w + x0;
+    return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + w] * (1 - fx) + g[i + w + 1] * fx) * fy;
+  }
+
+  // ------------------------------------------------------------------
+  // 2. Nuclee gaussiene INTEGRATE pe pixel (corecte și la σ mic)
+  //    g  = netezire, k1 = derivata 1, k2 = derivata 2 (formă de corelație)
+  // ------------------------------------------------------------------
+  function makeKernels(sigma) {
+    const r = Math.max(2, Math.ceil(3.5 * sigma + 0.5)), n = 2 * r + 1;
+    const g = new Float32Array(n), k1 = new Float32Array(n), k2 = new Float32Array(n);
+    const ps = (u) => pdf(u / sigma) / sigma;            // densitate
+    const dps = (u) => (-u / (sigma * sigma)) * ps(u);  // derivata densității
+    for (let i = 0; i < n; i++) {
+      const x = i - r;
+      g[i] = Phi((x + 0.5) / sigma) - Phi((x - 0.5) / sigma);
+      k1[i] = ps(x - 0.5) - ps(x + 0.5);
+      k2[i] = dps(x + 0.5) - dps(x - 0.5);
+    }
+    let sg = 0; for (let i = 0; i < n; i++) sg += g[i];
+    for (let i = 0; i < n; i++) g[i] /= sg;
+    // normalizări: rampa x → derivata 1 = 1 ; parabola x²/2 → derivata 2 = 1
+    let m1 = 0; for (let i = 0; i < n; i++) m1 += (i - r) * k1[i];
+    for (let i = 0; i < n; i++) k1[i] /= m1;
+    let s2 = 0; for (let i = 0; i < n; i++) s2 += k2[i];
+    let m2 = 0;
+    for (let i = 0; i < n; i++) { k2[i] -= s2 * g[i]; m2 += (i - r) * (i - r) * k2[i]; }
+    for (let i = 0; i < n; i++) k2[i] *= 2 / m2;
+    return { r, g, k1, k2 };
+  }
+
+  function convX(src, w, h, k, r, dst) {
+    const n = k.length;
+    for (let y = 0; y < h; y++) {
+      const o = y * w;
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        if (x >= r && x < w - r) {
+          for (let i = 0, j = o + x - r; i < n; i++, j++) s += src[j] * k[i];
+        } else {
+          for (let i = 0; i < n; i++) {
+            let xx = x + i - r; xx = xx < 0 ? 0 : xx >= w ? w - 1 : xx;
+            s += src[o + xx] * k[i];
+          }
+        }
+        dst[o + x] = s;
+      }
+    }
+  }
+  function convY(src, w, h, k, r, dst) {
+    const n = k.length;
+    for (let y = 0; y < h; y++) {
+      const o = y * w;
+      for (let x = 0; x < w; x++) dst[o + x] = 0;
+      for (let i = 0; i < n; i++) {
+        const kv = k[i]; if (kv === 0) continue;
+        let yy = y + i - r; yy = yy < 0 ? 0 : yy >= h ? h - 1 : yy;
+        const oo = yy * w;
+        for (let x = 0; x < w; x++) dst[o + x] += src[oo + x] * kv;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 3a. Puncte de LINIE (creste / văi) — metoda Steger, pe mai multe scări
+  // ------------------------------------------------------------------
+  function scaleList(minW, maxW) {
+    const s0 = Math.max(1, minW / 2), s1 = Math.max(s0, maxW / 2) * 1.15, out = [];
+    for (let s = s0; s <= s1 + 1e-9; s *= Math.SQRT2) out.push(+s.toFixed(3));
+    return out;
+  }
+
+  // Două straturi: scările FINE (calculate pe imaginea întreagă) și cele GROSIERE (pe imaginea
+  // mediată pe blocuri). Fiecare strat ține, pe pixel, cel mai puternic răspuns al lui. Așa un detaliu
+  // mic și puternic (luciu, textură) nu mai „fură” locul unui băț gros care trece prin același pixel.
+  function newAcc(N) {
+    return {
+      S: new Float32Array(N), x: new Float32Array(N), y: new Float32Array(N),
+      nx: new Float32Array(N), ny: new Float32Array(N), sig: new Float32Array(N),
+      d: new Uint8Array(N), pol: new Int8Array(N), kind: new Uint8Array(N), nz: new Float32Array(N),
+      coarse: new Map(),
+    };
+  }
+  function accPut(acc, w, h, X, Y, nx, ny, S, sig, d, pol, kind, nz) {
+    const px = Math.round(X), py = Math.round(Y);
+    if (px < 0 || py < 0 || px >= w || py >= h) return;
+    const k = py * w + px;
+    if (d > 1) {
+      const c = acc.coarse.get(k);
+      if (c && S <= c.S) return;
+      acc.coarse.set(k, { S, x: X, y: Y, nx, ny, sig, d, pol, kind, nz });
+      return;
+    }
+    if (S <= acc.S[k]) return;
+    acc.S[k] = S; acc.x[k] = X; acc.y[k] = Y; acc.nx[k] = nx; acc.ny[k] = ny;
+    acc.sig[k] = sig; acc.d[k] = d; acc.pol[k] = pol; acc.kind[k] = kind; acc.nz[k] = nz;
+  }
+
+  // Nivelul de zgomot al imaginii (Immerkær, robust prin mediană): σ al zgomotului alb echivalent.
+  function estimateNoise(g, w, h) {
+    const vals = [], step = Math.max(1, Math.floor((w * h) / 250000));
+    for (let k = 0; k < w * h; k += step) {
+      const x = k % w, y = (k / w) | 0;
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      const i = y * w + x;
+      const L = g[i - w - 1] - 2 * g[i - w] + g[i - w + 1] - 2 * g[i - 1] + 4 * g[i] - 2 * g[i + 1] + g[i + w - 1] - 2 * g[i + w] + g[i + w + 1];
+      vals.push(Math.abs(L));
+    }
+    return median(vals) / 0.6745 / 6;
+  }
+  function kernelNoiseGain(a, b) { // ||a ⊗ b||₂ pentru zgomot alb
+    let sa = 0, sb = 0; for (const v of a) sa += v * v; for (const v of b) sb += v * v;
+    return Math.sqrt(sa * sb);
+  }
+
+  function scanRidgeScale(gray, w, h, sigma, polMode, thrLow, acc, buf, noiseSigma, noiseLow) {
+    // Scările mari se calculează pe imaginea micșorată (medie pe bloc d×d).
+    const d = sigma >= 3.5 ? Math.max(1, Math.floor(sigma / 1.75)) : 1;
+    let img = gray, W = w, H = h;
+    if (d > 1) { const b = boxDown(gray, w, h, d); img = b.img; W = b.W; H = b.H; }
+    const se = Math.sqrt(Math.max(0.36, (sigma / d) ** 2 - (d > 1 ? 1 / 12 : 0)));
+    const K = makeKernels(se), N = W * H;
+    const tG = buf[0].subarray(0, N), t1 = buf[1].subarray(0, N), t2 = buf[2].subarray(0, N);
+    const rx = buf[3].subarray(0, N), ry = buf[4].subarray(0, N);
+    const rxx = buf[5].subarray(0, N), rxy = buf[6].subarray(0, N), ryy = buf[7].subarray(0, N);
+    convX(img, W, H, K.g, K.r, tG); convX(img, W, H, K.k1, K.r, t1); convX(img, W, H, K.k2, K.r, t2);
+    convY(t1, W, H, K.g, K.r, rx); convY(tG, W, H, K.k1, K.r, ry);
+    convY(t2, W, H, K.g, K.r, rxx); convY(t1, W, H, K.k1, K.r, rxy); convY(tG, W, H, K.k2, K.r, ryy);
+    const s2 = se * se, half = (d - 1) * 0.5;
+    // zgomotul așteptat în răspunsul S la această scară (după mediere pe blocuri d×d)
+    const nz = (s2 * kernelNoiseGain(K.k2, K.g) / d) * noiseSigma;
+    thrLow = Math.max(thrLow, noiseLow * nz);
+    for (let v = 1; v < H - 1; v++) {
+      for (let u = 1; u < W - 1; u++) {
+        const i = v * W + u;
+        const a = rxx[i], b = rxy[i], c = ryy[i];
+        const m = (a + c) * 0.5, q = Math.sqrt((a - c) * (a - c) * 0.25 + b * b);
+        const l1 = m + q, l2 = m - q; // l1 ≥ l2
+        // linie ÎNTUNECATĂ = vale în intensitate (curbură +); LUMINOASĂ = creastă (curbură −)
+        let p;
+        if (polMode === 1) p = 1; else if (polMode === -1) p = -1; else p = l1 >= -l2 ? 1 : -1;
+        const lam = p === 1 ? l1 : -l2, lamT = p === 1 ? l2 : -l1, ev = p === 1 ? l1 : l2;
+        const S = s2 * lam; // răspuns normalizat la scară (≈ 0.48 × contrast la scara potrivită)
+        if (S < thrLow) continue;
+        // direcția normalei = vectorul propriu al curburii maxime
+        let nx, ny;
+        const ax = b, ay = ev - a, bx = ev - c, by = b;
+        if (ax * ax + ay * ay >= bx * bx + by * by) { nx = ax; ny = ay; } else { nx = bx; ny = by; }
+        let nn = Math.hypot(nx, ny);
+        if (nn < 1e-12) { if (Math.abs(a - ev) <= Math.abs(c - ev)) { nx = 1; ny = 0; } else { nx = 0; ny = 1; } nn = 1; }
+        nx /= nn; ny /= nn;
+        const iso = lamT / lam; // ~0 pe o linie, ~1 pe un punct rotund
+        if (iso <= 0.55) {
+          // TESTUL STEGER: unde se anulează derivata 1 de-a lungul normalei?
+          const t = -(rx[i] * nx + ry[i] * ny) / ev;
+          const ox = t * nx, oy = t * ny;
+          if (ox > 0.5 || ox < -0.5 || oy > 0.5 || oy < -0.5) continue; // centrul nu e în acest pixel
+          accPut(acc, w, h, (u + ox) * d + half, (v + oy) * d + half, nx, ny, S, sigma, d, p, 0, nz);
+        } else {
+          // PUNCT izolat (pată rotundă): extremul 2D al suprafeței, sub-pixel (Newton)
+          const det = a * c - b * b;
+          if (Math.abs(det) < 1e-12) continue;
+          const dx = -(c * rx[i] - b * ry[i]) / det, dy = -(a * ry[i] - b * rx[i]) / det;
+          if (dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5) continue;
+          accPut(acc, w, h, (u + dx) * d + half, (v + dy) * d + half, nx, ny, S, sigma, d, p, 1, nz);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 3b. Puncte de MARGINE (contur) — Canny + corecția sub-pixel Devernay
+  // ------------------------------------------------------------------
+  function scanEdges(gray, w, h, sigma, thrLow, acc, buf, noiseSigma, noiseLow) {
+    const K = makeKernels(sigma), N = w * h;
+    const nz = sigma * kernelNoiseGain(K.k1, K.g) * noiseSigma;
+    thrLow = Math.max(thrLow, noiseLow * nz);
+    const tG = buf[0].subarray(0, N), t1 = buf[1].subarray(0, N);
+    const gx = buf[2].subarray(0, N), gy = buf[3].subarray(0, N), M = buf[4].subarray(0, N);
+    convX(gray, w, h, K.g, K.r, tG); convX(gray, w, h, K.k1, K.r, t1);
+    convY(t1, w, h, K.g, K.r, gx); convY(tG, w, h, K.k1, K.r, gy);
+    for (let i = 0; i < N; i++) M[i] = Math.hypot(gx[i], gy[i]);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const i = y * w + x, m = M[i];
+        if (sigma * m < thrLow) continue;
+        let X = x, Y = y;
+        if (Math.abs(gx[i]) >= Math.abs(gy[i])) {
+          const ml = M[i - 1], mr = M[i + 1];
+          if (!(m > ml && m >= mr)) continue;
+          const den = ml - 2 * m + mr; X += den < 0 ? 0.5 * (ml - mr) / den : 0;
+        } else {
+          const mu = M[i - w], md = M[i + w];
+          if (!(m > mu && m >= md)) continue;
+          const den = mu - 2 * m + md; Y += den < 0 ? 0.5 * (mu - md) / den : 0;
+        }
+        accPut(acc, w, h, X, Y, gx[i] / m, gy[i] / m, sigma * m, sigma, 1, 0, 0, nz);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 4. Strângerea punctelor + eliminarea dublurilor din „corpul” liniilor groase
+  // ------------------------------------------------------------------
+  function collect(acc, w, h, thrLow) {
+    const pix = [];
+    for (let k = 0; k < w * h; k++) if (acc.S[k] >= thrLow) pix.push(k);
+    const coarse = [];
+    for (const [k, c] of acc.coarse) if (c.S >= thrLow) coarse.push([k, c]);
+    const nF = pix.length, n = nF + coarse.length;
+    const P = {
+      n, pix: new Int32Array(n), layer: new Uint8Array(n),
+      x: new Float32Array(n), y: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n),
+      S: new Float32Array(n), sig: new Float32Array(n), d: new Uint8Array(n), pol: new Int8Array(n), kind: new Uint8Array(n),
+      nz: new Float32Array(n),
+    };
+    const G = { w, h, maps: [new Int32Array(w * h).fill(-1), new Int32Array(w * h).fill(-1)] };
+    for (let i = 0; i < nF; i++) {
+      const k = pix[i];
+      P.pix[i] = k;
+      P.x[i] = acc.x[k]; P.y[i] = acc.y[k]; P.nx[i] = acc.nx[k]; P.ny[i] = acc.ny[k];
+      P.S[i] = acc.S[k]; P.sig[i] = acc.sig[k]; P.d[i] = acc.d[k]; P.pol[i] = acc.pol[k]; P.kind[i] = acc.kind[k];
+      P.nz[i] = acc.nz[k]; G.maps[0][k] = i;
+    }
+    coarse.forEach(([k, c], j) => {
+      const i = nF + j;
+      P.pix[i] = k; P.layer[i] = 1;
+      P.x[i] = c.x; P.y[i] = c.y; P.nx[i] = c.nx; P.ny[i] = c.ny; P.S[i] = c.S; P.sig[i] = c.sig;
+      P.d[i] = c.d; P.pol[i] = c.pol; P.kind[i] = c.kind; P.nz[i] = c.nz; G.maps[1][k] = i;
+    });
+    return { P, G };
+  }
+  const isAlive = (P, G, i) => G.maps[P.layer[i]][P.pix[i]] === i;
+  const kill = (P, G, i) => { G.maps[P.layer[i]][P.pix[i]] = -1; };
+
+  function suppress(P, G, w, h, o) {
+    const maps = G.maps, inner = o.innerDetail ? 2.5 : 1, cos30 = Math.cos(30 * DEG);
+    const order = Array.from({ length: P.n }, (_, i) => i).sort((a, b) => P.S[b] - P.S[a]);
+    const dead = new Uint8Array(P.n);
+    const cos25 = Math.cos(25 * DEG);
+    for (let i = 0; i < P.n; i++) if (!isAlive(P, G, i)) dead[i] = 1;
+    for (const i of order) {
+      if (dead[i]) continue;
+      const sx = P.x[i], sy = P.y[i], s = P.sig[i], Si = P.S[i];
+      const cx = Math.round(sx), cy = Math.round(sy);
+      if (P.kind[i] === 1) {
+        // un punct rotund: șterge „spițele” radiale false și dublurile din jur
+        const Rcore = 1.2 * s + 1, Rrad = 6 * s + 4, R = Math.ceil(Rrad);
+        for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++) {
+          for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++) for (const map of maps) {
+            const j = map[yy * w + xx];
+            if (j < 0 || j === i || dead[j] || P.S[j] >= Si || P.pol[j] !== P.pol[i]) continue;
+            const dx = P.x[j] - sx, dy = P.y[j] - sy, dist = Math.hypot(dx, dy);
+            if (dist <= Rcore) { dead[j] = 1; continue; }
+            // spițele false ale unei pete ajung până la ~1.5·√(σ_spiță² + σ_pată²)
+            const reach = 1.5 * Math.hypot(P.sig[j], s) + 1;
+            if (dist <= Math.min(Rrad, reach) && P.kind[j] === 0) {
+              const c = Math.abs(-P.ny[j] * dx + P.nx[j] * dy) / dist;
+              if (c > cos25) dead[j] = 1;
+            }
+          }
+        }
+      } else {
+        // linie: șterge punctele mai slabe, la scări mai mici, din interiorul grosimii ei
+        const hw = 1.2 * s + 0.5, along = Math.max(1, 0.75 * P.d[i]);
+        const R = Math.ceil(Math.max(hw, along) + 0.5), nx = P.nx[i], ny = P.ny[i];
+        for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++) {
+          for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++) for (const map of maps) {
+            const j = map[yy * w + xx];
+            if (j < 0 || j === i || dead[j] || P.sig[j] > s) continue;
+            // un detaliu mai puternic din interior (luciu, textură) contează doar dacă nu e paralel
+            if (P.S[j] >= Si && (inner === 1 || P.S[j] >= inner * Si || P.sig[j] > 0.5 * s ||
+              Math.abs(P.nx[j] * nx + P.ny[j] * ny) < cos30)) continue;
+            const dx = P.x[j] - sx, dy = P.y[j] - sy;
+            const dn = Math.abs(dx * nx + dy * ny), dt = Math.abs(-dx * ny + dy * nx);
+            if (dn >= (P.S[j] >= Si ? 0 : 0.75) && dn <= hw && dt <= along) dead[j] = 1;
+          }
+        }
+      }
+    }
+    let alive = 0;
+    for (let i = 0; i < P.n; i++) { if (dead[i]) kill(P, G, i); else if (isAlive(P, G, i)) alive++; }
+    return alive;
+  }
+
+  // ------------------------------------------------------------------
+  // 5. URMĂRIREA: din punct în punct, de-a lungul tangentei (cu histerezis)
+  // ------------------------------------------------------------------
+  function link(P, G, w, h, o) {
+    const maps = G.maps;
+    const used = new Uint8Array(P.n); // 1 = în lanț, 2 = dublură absorbită
+    const cosTurn = Math.cos(o.maxTurn * DEG), cos15 = Math.cos(15 * DEG);
+    const lowOf = (i) => Math.max(o.thrLow, o.noiseLow * P.nz[i]);
+    const highOf = (i) => Math.max(o.thrHigh, o.noiseHigh * P.nz[i]);
+    const seeds = [];
+    for (let i = 0; i < P.n; i++) if (isAlive(P, G, i) && P.kind[i] === 0 && P.S[i] >= highOf(i)) seeds.push(i);
+    seeds.sort((a, b) => P.S[b] - P.S[a]);
+    const widOf = (i) => (P.c[i] > 0 ? P.A[i] / P.c[i] : 1);
+    let maxD = 1; for (let i = 0; i < P.n; i++) if (P.d[i] > maxD) maxD = P.d[i];
+
+    function follow(seed, sgn) {
+      const out = [];
+      let cur = seed, dx = -P.ny[seed] * sgn, dy = P.nx[seed] * sgn;
+      let widen = 1;
+      for (let guard = 0; guard < 1e6; guard++) {
+        // raza de căutare ~ distanța dintre eșantioane la scara punctului; dacă nu se găsește nimic,
+        // se mai încearcă o dată cu raza dublă (linia poate continua la o scară mai grosieră)
+        const r = (1.2 * P.d[cur] + 1.5) * widen, R = Math.ceil(r);
+        const cx = Math.round(P.x[cur]), cy = Math.round(P.y[cur]);
+        const latTol = Math.max(0.8, 0.5 * widOf(cur));
+        let best = -1, bestCost = Infinity;
+        const seen = [];
+        for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++) {
+          for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++) for (const map of maps) {
+            const q = map[yy * w + xx];
+            if (q < 0 || q === cur || P.kind[q] !== 0 || used[q] === 2) continue;
+            if (P.pol[q] !== P.pol[cur] || P.S[q] < lowOf(q)) continue;
+            const vx = P.x[q] - P.x[cur], vy = P.y[q] - P.y[cur], dist = Math.hypot(vx, vy);
+            if (dist > r) continue;
+            let c = -P.ny[q] * dx + P.nx[q] * dy;
+            if (o.edge) { if (c <= 0) continue; } else c = Math.abs(c);
+            const proj = vx * dx + vy * dy, lat = Math.abs(-vx * dy + vy * dx);
+            if (!used[q] && c > cos15 && lat < latTol) seen.push(q, proj); // posibilă dublură
+            if (c < cosTurn || dist < 1e-3 || proj / dist < 0.5) continue;
+            const cost = dist + 2.5 * lat + 6 * (1 - c);
+            if (cost < bestCost) { bestCost = cost; best = q; }
+          }
+        }
+        // același traseu eșantionat de 2 ori (scări / pixeli vecini): absoarbe dublurile
+        const pb = best >= 0 ? (P.x[best] - P.x[cur]) * dx + (P.y[best] - P.y[cur]) * dy : 0.6;
+        for (let k = 0; k < seen.length; k += 2) if (seen[k] !== best && seen[k + 1] > -0.6 && seen[k + 1] < pb + 0.4) used[seen[k]] = 2;
+        if (best < 0 && widen === 1 && maxD > 1) { widen = Math.min(2.5, (1.2 * maxD + 1.5) / (1.2 * P.d[cur] + 1.5)); if (widen > 1.05) continue; }
+        widen = 1;
+        if (best < 0 || used[best] === 1) break; // capăt, sau joncțiune cu o altă linie
+        used[best] = 1; out.push(best);
+        let tx = -P.ny[best], ty = P.nx[best];
+        if (tx * dx + ty * dy < 0) { tx = -tx; ty = -ty; }
+        // direcție NETEZITĂ (memorie de ~2 pași): un cârlig brusc nu mai poate fi urmat
+        let sx = 0.55 * dx + 0.45 * tx, sy = 0.55 * dy + 0.45 * ty;
+        const sl = Math.hypot(sx, sy) || 1;
+        dx = sx / sl; dy = sy / sl; cur = best;
+      }
+      return out;
+    }
+
+    const chains = [];
+    for (const s of seeds) {
+      if (used[s]) continue;
+      used[s] = 1;
+      const fw = follow(s, 1), bw = follow(s, -1);
+      chains.push(bw.reverse().concat([s], fw));
+    }
+    return { chains, used };
+  }
+
+  // ------------------------------------------------------------------
+  // 6. Măsurarea profilului transversal: centru + grosime SUB-PIXEL
+  //    aria cernelii pe profil = grosime × contrast (merge și la anti-aliasing)
+  // ------------------------------------------------------------------
+  function measureProfile(gray, w, h, x, y, nx, ny, sig, pol, searchR = 0.75) {
+    const step = 0.25, so = Math.max(1.3 * sig + 1.5, searchR + 2), R = Math.min(80, so + sig + 2);
+    const nS = Math.ceil(R / step), v = new Float32Array(2 * nS + 1);
+    for (let k = -nS; k <= nS; k++) {
+      const I = bilinear(gray, w, h, x + k * step * nx, y + k * step * ny);
+      v[k + nS] = pol >= 0 ? 1 - I : I; // „cerneală”: valoare mare pe linie
+    }
+    const kO = Math.ceil(so / step), L = [], Rr = [];
+    for (let k = kO; k <= nS; k++) { L.push(v[nS - k]); Rr.push(v[nS + k]); }
+    const bgL = median(L), bgR = median(Rr);
+    const base = (k) => bgL + (bgR - bgL) * (k + nS) / (2 * nS);
+    let kc = 0, vc = -Infinity;
+    const kS = Math.round(searchR / step);
+    for (let k = -kS; k <= kS; k++) { const e = v[k + nS] - base(k); if (e > vc) { vc = e; kc = k; } }
+    if (vc <= 0.01) return null;
+    function walk(dir) {
+      let mn = Infinity, last = kc;
+      for (let k = kc; Math.abs(k) <= Math.min(nS, kO + 4); k += dir) {
+        const e = v[k + nS] - base(k);
+        if (e <= 0.04 * vc) return k;
+        if (e > mn + 0.12 * vc + 0.01 && Math.abs(k - kc) * step > 0.5) return last; // urcă iar → altă linie
+        if (e < mn) { mn = e; last = k; }
+      }
+      return last;
+    }
+    const kL = walk(-1), kR = walk(1);
+    let A = 0, M1 = 0;
+    for (let k = kL; k <= kR; k++) {
+      const e = v[k + nS] - base(k);
+      if (e > 0) { A += e * step; M1 += e * step * k * step; }
+    }
+    if (A <= 0) return null;
+    return { off: M1 / A, A, c: vc };
+  }
+
+  // Contrastul MEDIU al corpului unei linii late W pe imaginea brută: media pe |s| ≤ W/2
+  // minus media pe cele două margini exterioare. Nu cere cerneală fix în centru (un băț
+  // fotografiat are luciu la mijloc), dar un gol dintre două liniuțe dă ~0.
+  function bodyContrast(gray, w, h, x, y, nx, ny, W, pol) {
+    const hw = Math.max(0.75, 0.4 * W), o1 = 0.5 * W + 1, o2 = o1 + Math.max(2, 0.25 * W), st = Math.max(0.25, hw / 12);
+    let b = 0, nb = 0, f = 0, nf = 0;
+    for (let s = -o2; s <= o2 + 1e-9; s += st) {
+      const a = Math.abs(s);
+      if (a > hw && a < o1) continue;
+      const I = bilinear(gray, w, h, x + s * nx, y + s * ny), v = pol >= 0 ? 1 - I : I;
+      if (a <= hw) { b += v; nb++; } else { f += v; nf++; }
+    }
+    return nb && nf ? b / nb - f / nf : 0;
+  }
+
+  function measureBlob(gray, w, h, x, y, sig, pol) {
+    const r = 1.3 * sig + 1.5, r2 = r + 2, ring = [];
+    const x0 = Math.max(0, Math.floor(x - r2)), x1 = Math.min(w - 1, Math.ceil(x + r2));
+    const y0 = Math.max(0, Math.floor(y - r2)), y1 = Math.min(h - 1, Math.ceil(y + r2));
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+      const dd = Math.hypot(xx - x, yy - y);
+      if (dd >= r && dd <= r2) ring.push(pol >= 0 ? 1 - gray[yy * w + xx] : gray[yy * w + xx]);
+    }
+    const bg = median(ring);
+    let A = 0, mx = 0, my = 0, top = 0;
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+      if (Math.hypot(xx - x, yy - y) >= r) continue;
+      const e = (pol >= 0 ? 1 - gray[yy * w + xx] : gray[yy * w + xx]) - bg;
+      if (e > 0) { A += e; mx += e * xx; my += e * yy; if (e > top) top = e; }
+    }
+    if (A <= 0 || top < 0.02) return null;
+    return { x: mx / A, y: my / A, A, c: top };
+  }
+
+  // ------------------------------------------------------------------
+  // 7. Lanțuri → obiecte cu puncte geometrice
+  // ------------------------------------------------------------------
+  function chainLen(pts) {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return L;
+  }
+
+  // Capătul unui lanț: direcția spre exterior = dreapta potrivită (PCA) pe ultimii câțiva px,
+  // iar poziția = proiecția capătului pe acea dreaptă (ignoră „cârligele” de la capete).
+  function endInfo(ch, end) {
+    const pts = ch.pts, n = pts.length;
+    const E = end === 1 ? pts[n - 1] : pts[0];
+    if (n < 2) return { x: E.x, y: E.y, dx: 0, dy: 0, len: 0, p: E };
+    const Ltot = chainLen(pts);
+    const Lw = Math.min(Math.max(6, 8 * (E.sig || 1)), 40, Math.max(2, 0.7 * Ltot));
+    const win = [E];
+    let acc = 0, i = end === 1 ? n - 1 : 0, prev = E;
+    const stepI = end === 1 ? -1 : 1;
+    while (true) {
+      const ni = i + stepI;
+      if (ni < 0 || ni >= n) break;
+      acc += Math.hypot(pts[ni].x - prev.x, pts[ni].y - prev.y);
+      prev = pts[ni]; i = ni; win.push(prev);
+      if (acc >= Lw) break;
+    }
+    let mx = 0, my = 0;
+    for (const p of win) { mx += p.x; my += p.y; }
+    mx /= win.length; my /= win.length;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const p of win) { const a = p.x - mx, b = p.y - my; sxx += a * a; syy += b * b; sxy += a * b; }
+    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    let ux = Math.cos(th), uy = Math.sin(th);
+    const far = win[win.length - 1];
+    if ((E.x - far.x) * ux + (E.y - far.y) * uy < 0) { ux = -ux; uy = -uy; }
+    const span = Math.hypot(E.x - far.x, E.y - far.y);
+    if (span < 1e-6) return { x: E.x, y: E.y, dx: 0, dy: 0, len: 0, p: E };
+    const t = (E.x - mx) * ux + (E.y - my) * uy;
+    return { x: mx + t * ux, y: my + t * uy, dx: ux, dy: uy, len: span, p: E };
+  }
+
+  // Punctele găsite la scări GROSIERE (bețe groase, fotografii) au poziția mai nesigură: luciul și
+  // textura mută centrul de masă cu 1-3 px. Se mediază de-a lungul lanțului, pe o fereastră cât
+  // jumătate din grosime. Punctele fine (d = 1) rămân neatinse, cu precizia lor sub-pixel.
+  function smoothCoarse(ch) {
+    const pts = ch.pts, n = pts.length;
+    if (n < 3 || !pts.some((p) => p.d > 1)) return;
+    const s = arcLengths(pts), X = pts.map((p) => p.x), Y = pts.map((p) => p.y);
+    let lo = 0, hi = 0, sx = 0, sy = 0;
+    // fereastră glisantă cu jumătate de lățime variabilă: se recalculează simplu (n mic)
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      if (p.d <= 1) continue;
+      const half = Math.max(1.5 * p.d, 0.5 * (p.c > 0 ? p.A / p.c : 0));
+      sx = 0; sy = 0; let c = 0;
+      for (lo = i; lo > 0 && s[i] - s[lo - 1] <= half; lo--);
+      for (hi = i; hi < n - 1 && s[hi + 1] - s[i] <= half; hi++);
+      for (let j = lo; j <= hi; j++) { sx += X[j]; sy += Y[j]; c++; }
+      p.x = sx / c; p.y = sy / c;
+    }
+  }
+
+  // Taie „cârligele” de la capete: ultimele puncte care ies lateral din direcția lanțului
+  // (apar la capetele drepte/colțurile unei linii groase). Se taie cel mult ~3 px.
+  function trimHooks(ch) {
+    // 1) punctele de pe „capacul” liniei: profil transversal mult mai subțire decât linia
+    const mw = median(ch.pts.filter((p) => p.wid > 0).map((p) => p.wid));
+    if (mw > 0) {
+      for (let g = 0; g < 4 && ch.pts.length > 3 && ch.pts[ch.pts.length - 1].wid < 0.55 * mw; g++) ch.pts.pop();
+      for (let g = 0; g < 4 && ch.pts.length > 3 && ch.pts[0].wid < 0.55 * mw; g++) ch.pts.shift();
+      ch.pts[0] = Object.assign({}, ch.pts[0], { gap: false });
+    }
+    // 2) cârlige geometrice
+    for (let end = 0; end <= 1; end++) {
+      for (let guard = 0; guard < 12; guard++) {
+        const pts = ch.pts, n = pts.length;
+        if (n < 6) break;
+        const E = end === 1 ? pts[n - 1] : pts[0];
+        const idx = (k) => (end === 1 ? n - 1 - k : k);
+        // dreapta de referință: punctele de la 2 px până la ~10 px de capăt
+        let acc = 0, k = 1; const ref = [];
+        for (; k < n; k++) {
+          acc += Math.hypot(pts[idx(k)].x - pts[idx(k - 1)].x, pts[idx(k)].y - pts[idx(k - 1)].y);
+          if (acc >= 2) ref.push(pts[idx(k)]);
+          if (acc >= 10 || k >= n / 2) break;
+        }
+        if (ref.length < 3) break;
+        let mx = 0, my = 0; for (const p of ref) { mx += p.x; my += p.y; } mx /= ref.length; my /= ref.length;
+        let sxx = 0, syy = 0, sxy = 0;
+        for (const p of ref) { const a = p.x - mx, b = p.y - my; sxx += a * a; syy += b * b; sxy += a * b; }
+        const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
+        const off = Math.abs(-(E.x - mx) * uy + (E.y - my) * ux);
+        const lim = 0.3 + 0.25 * Math.max(1, E.wid || 1);
+        if (off <= lim) break;
+        if (end === 1) pts.pop(); else { pts.shift(); pts[0] = Object.assign({}, pts[0], { gap: false }); }
+      }
+    }
+  }
+
+  // Elimină trasee duplicate (aceeași linie urmărită de două ori, paralel, la <1 px).
+  // Cel mai lung lanț „revendică” pixelii; restul își pierd porțiunile deja revendicate
+  // cu aceeași direcție. O linie care doar TRAVERSEAZĂ (altă direcție) nu e afectată.
+  function dedupe(objs, w, h) {
+    objs.sort((a, b) => chainLen(b.pts) - chainLen(a.pts));
+    const claim = new Uint8Array(w * h), cAng = new Float32Array(w * h);
+    const out = [];
+    const tang = (pts, i) => {
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    };
+    for (const ch of objs) {
+      const pts = ch.pts, n = pts.length, dup = new Uint8Array(n);
+      let nd = 0;
+      for (let i = 0; i < n; i++) {
+        const p = pts[i], r = Math.max(1.5, 0.5 * (p.wid || 0)), R = Math.ceil(r);
+        const ta = tang(pts, i), cx = Math.round(p.x), cy = Math.round(p.y);
+        search: for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++) {
+          for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++) {
+            const k = yy * w + xx;
+            if (!claim[k] || Math.hypot(xx - p.x, yy - p.y) > r) continue;
+            let da = Math.abs(ta - cAng[k]) % Math.PI; da = Math.min(da, Math.PI - da);
+            if (da < 15 * DEG) { dup[i] = 1; nd++; break search; }
+          }
+        }
+      }
+      if (nd > 0.7 * n) continue;
+      // păstrează porțiunile nerevendicate
+      let run = [];
+      const flush = () => { if (run.length >= 2) out.push({ pts: run, closed: false }); run = []; };
+      for (let i = 0; i < n; i++) {
+        if (dup[i]) { flush(); continue; }
+        run.push(run.length === 0 ? Object.assign({}, pts[i], { gap: false }) : pts[i]);
+      }
+      if (nd === 0 && ch.closed) { out.push(ch); run = []; } else flush();
+      for (let i = 0; i < n; i++) {
+        if (dup[i]) continue;
+        const k = Math.round(pts[i].y) * w + Math.round(pts[i].x);
+        if (k >= 0 && k < w * h) { claim[k] = 1; cAng[k] = tang(pts, i); }
+      }
+    }
+    out.claim = claim;
+    return out;
+  }
+  function nearClaim(claim, w, h, x, y, r) {
+    const R = Math.ceil(r), cx = Math.round(x), cy = Math.round(y);
+    for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++)
+      for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++)
+        if (claim[yy * w + xx] && Math.hypot(xx - x, yy - y) <= r) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------
+  // 8. PUNȚI PESTE GOLURI: capete care se continuă unul pe altul
+  //    + linii punctate făcute din puncte separate
+  // ------------------------------------------------------------------
+  function bridge(chains, tokens, o) {
+    const maxGap = o.maxGap, baseTol = o.gapAngle * DEG;
+    if (maxGap <= 0) return chains;
+    let live = chains.slice();
+
+    const compatible = (a, b) => {
+      if (o.edge) return a.p.nx * b.p.nx + a.p.ny * b.p.ny > Math.cos(45 * DEG);
+      if (a.p.pol !== b.p.pol) return false;
+      const wa = a.mw, wb = b.mw;
+      if (wa > 0 && wb > 0 && Math.max(wa, wb) / Math.min(wa, wb) > 3) return false;
+      return true;
+    };
+
+    // 8a. capăt-cu-capăt, cel mai bun scor primul, repetat până nu mai schimbă nimic
+    function joinEnds() {
+    let total = 0;
+    for (let pass = 0; pass < 40; pass++) {
+      const ends = [];
+      live.forEach((ch, ci) => {
+        if (ch.closed || ch.pts.length < 2) return;
+        const mw = median(ch.pts.filter((p) => p.wid > 0).map((p) => p.wid));
+        ends.push({ ci, end: 0, mw, ...endInfo(ch, 0) });
+        ends.push({ ci, end: 1, mw, ...endInfo(ch, 1) });
+      });
+      const cell = Math.max(4, maxGap), grid = new Map();
+      ends.forEach((e, k) => {
+        const key = Math.floor(e.x / cell) + ',' + Math.floor(e.y / cell);
+        if (!grid.has(key)) grid.set(key, []);
+        grid.get(key).push(k);
+      });
+      const cands = [];
+      ends.forEach((a, ka) => {
+        const gx = Math.floor(a.x / cell), gy = Math.floor(a.y / cell);
+        for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) {
+          const lst = grid.get(xx + ',' + yy); if (!lst) continue;
+          for (const kb of lst) {
+            if (kb <= ka) continue;
+            const b = ends[kb];
+            if (a.ci === b.ci) {
+              // închiderea unei bucle (cerc cu gol)
+              if (chainLen(live[a.ci].pts) < 3 * maxGap) continue;
+            }
+            if (a.len === 0 || b.len === 0) continue;
+            const vx = b.x - a.x, vy = b.y - a.y, dist = Math.hypot(vx, vy);
+            if (dist > maxGap) continue;
+            if (!compatible(a, b)) continue;
+            const tolA = baseTol + Math.atan2(1, a.len), tolB = baseTol + Math.atan2(1, b.len);
+            // cele două capete trebuie să fie paralele (în limita celui mai „nesigur” dintre ele)
+            const par = angBetween(a.dx, a.dy, -b.dx, -b.dy);
+            if (par > Math.max(tolA, tolB)) continue;
+            let score;
+            if (dist < 1.0) score = dist + par;
+            else {
+              // celălalt capăt trebuie să fie pe prelungire: abatere laterală mică
+              // (la goluri scurte contează abaterea în px, la goluri lungi unghiul)
+              const latAbs = 0.5 * Math.max(1, a.mw || 0, b.mw || 0) + 0.5;
+              const latA = Math.abs(-vx * a.dy + vy * a.dx), latB = Math.abs(-vx * b.dy + vy * b.dx);
+              const fwdA = vx * a.dx + vy * a.dy, fwdB = -(vx * b.dx + vy * b.dy);
+              if (fwdA < -latAbs || fwdB < -latAbs) continue;
+              if (latA > Math.max(latAbs, dist * Math.tan(tolA)) || latB > Math.max(latAbs, dist * Math.tan(tolB))) continue;
+              score = dist + 2 * (latA + latB) + par * dist;
+            }
+            cands.push({ ka, kb, score });
+          }
+        }
+      });
+      cands.sort((p, q) => p.score - q.score);
+      const endUsed = new Set(), chainTouched = new Set();
+      let merged = 0;
+      const next = [];
+      const consumed = new Set();
+      for (const c of cands) {
+        const a = ends[c.ka], b = ends[c.kb];
+        if (endUsed.has(c.ka) || endUsed.has(c.kb)) continue;
+        if (chainTouched.has(a.ci) || chainTouched.has(b.ci)) continue; // o fuziune pe lanț pe tură
+        endUsed.add(c.ka); endUsed.add(c.kb);
+        chainTouched.add(a.ci); chainTouched.add(b.ci);
+        if (a.ci === b.ci) { live[a.ci].closed = true; live[a.ci].gapClose = true; merged++; continue; }
+        const A = live[a.ci], B = live[b.ci];
+        const pa = a.end === 1 ? A.pts : A.pts.slice().reverse();
+        const pb = b.end === 0 ? B.pts : B.pts.slice().reverse();
+        const first = Object.assign({}, pb[0], { gap: true });
+        next.push({ pts: pa.concat([first], pb.slice(1)), closed: false, tokenLine: !!(A.tokenLine && B.tokenLine) });
+        consumed.add(a.ci); consumed.add(b.ci);
+        merged++;
+      }
+      live = live.filter((_, i) => !consumed.has(i)).concat(next);
+      total += merged;
+      if (!merged) break;
+    }
+    return total;
+    }
+
+    const useTok = o.dotted && tokens.length > 0;
+
+    // 8b. puncte izolate absorbite la capetele liniilor (continuă direcția)
+    const free = tokens.map(() => true);
+    const tcell = Math.max(4, maxGap), tgrid = new Map();
+    tokens.forEach((t, k) => {
+      const key = Math.floor(t.x / tcell) + ',' + Math.floor(t.y / tcell);
+      if (!tgrid.has(key)) tgrid.set(key, []);
+      tgrid.get(key).push(k);
+    });
+    const nearTokens = (x, y) => {
+      const gx = Math.floor(x / tcell), gy = Math.floor(y / tcell), out = [];
+      for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) {
+        const l = tgrid.get(xx + ',' + yy); if (l) for (const k of l) if (free[k]) out.push(k);
+      }
+      return out;
+    };
+    function spacingOf(ch) { // distanța medie între puncte-token consecutive
+      const t = ch.pts.filter((p) => p.tok);
+      if (t.length < 2) return 0;
+      let s = 0; for (let i = 1; i < t.length; i++) s += Math.hypot(t[i].x - t[i - 1].x, t[i].y - t[i - 1].y);
+      return s / (t.length - 1);
+    }
+    function grow(ch) {
+      let grew = false;
+      for (let end = 0; end <= 1; end++) {
+        for (let it = 0; it < 10000; it++) {
+          if (ch.closed) break;
+          const e = endInfo(ch, end);
+          if (e.len === 0) break;
+          const sp = ch.tokenLine ? spacingOf(ch) : 0;
+          const tol = baseTol + Math.atan2(1, e.len);
+          let best = -1, bd = Infinity;
+          for (const k of nearTokens(e.x, e.y)) {
+            const t = tokens[k];
+            if (!o.edge && t.pol !== e.p.pol) continue;
+            const vx = t.x - e.x, vy = t.y - e.y, dist = Math.hypot(vx, vy);
+            if (dist > maxGap || dist < 0.5) continue;
+            if (sp > 0 && (dist > 1.6 * sp || dist < 0.55 * sp)) continue;
+            if (ch.tokenLine && Math.max(t.sig, e.p.sig) / Math.min(t.sig, e.p.sig) > 2.01) continue;
+            if (angBetween(e.dx, e.dy, vx / dist, vy / dist) > tol) continue;
+            if (Math.abs(-vx * e.dy + vy * e.dx) > Math.max(1.5, 0.2 * dist)) continue;
+            if (dist < bd) { bd = dist; best = k; }
+          }
+          if (best < 0) break;
+          free[best] = false; grew = true;
+          const t = tokens[best];
+          const np = { x: t.x, y: t.y, nx: -e.dy, ny: e.dx, S: t.S, sig: t.sig, pol: t.pol, wid: t.wid, A: 0, c: t.c, tok: true, gap: true };
+          if (end === 1) ch.pts.push(np);
+          else { ch.pts[0].gap = true; np.gap = false; ch.pts.unshift(np); }
+        }
+      }
+      return grew;
+    }
+    // 8c. linii formate DOAR din puncte: ≥3 puncte coliniare, spațiere regulată
+    const order = tokens.map((_, k) => k).sort((a, b) => tokens[b].S - tokens[a].S);
+    function seedTokenLines() {
+    let made0 = 0;
+    for (const ka of order) {
+      if (!free[ka]) continue;
+      const a = tokens[ka];
+      const nb = nearTokens(a.x, a.y).filter((k) => k !== ka)
+        .map((k) => ({ k, d: Math.hypot(tokens[k].x - a.x, tokens[k].y - a.y) }))
+        .filter((z) => z.d <= maxGap && z.d >= 1).sort((p, q) => p.d - q.d);
+      let made = null;
+      for (const { k: kb, d: dab } of nb) {
+        const b = tokens[kb];
+        if (b.pol !== a.pol || Math.max(a.sig, b.sig) / Math.min(a.sig, b.sig) > 2.01) continue;
+        const ux = (b.x - a.x) / dab, uy = (b.y - a.y) / dab;
+        let bestC = -1, bestA = Infinity;
+        for (const kc of nearTokens(b.x, b.y)) {
+          if (kc === ka || kc === kb) continue;
+          const c = tokens[kc];
+          if (c.pol !== a.pol || Math.max(c.sig, b.sig) / Math.min(c.sig, b.sig) > 2.01) continue;
+          const vx = c.x - b.x, vy = c.y - b.y, dbc = Math.hypot(vx, vy);
+          if (dbc > maxGap || dbc < 0.6 * dab || dbc > 1.6 * dab) continue;
+          const an = angBetween(ux, uy, vx / dbc, vy / dbc);
+          if (an > baseTol * 0.7 || Math.abs(-vx * uy + vy * ux) > Math.max(1, 0.15 * dbc)) continue;
+          if (an < bestA) { bestA = an; bestC = kc; }
+        }
+        if (bestC >= 0) { made = [ka, kb, bestC]; break; }
+      }
+      if (!made) continue;
+      made.forEach((k) => { free[k] = false; });
+      const pts = made.map((k, i) => {
+        const t = tokens[k];
+        return { x: t.x, y: t.y, nx: 0, ny: 0, S: t.S, sig: t.sig, pol: t.pol, wid: t.wid, A: 0, c: t.c, tok: true, gap: i > 0 };
+      });
+      const ch = { pts, closed: false, tokenLine: true };
+      grow(ch);
+      live.push(ch);
+      made0++;
+    }
+    return made0;
+    }
+
+    // bucla principală: punți → puncte la capete → linii din puncte, până nu se mai schimbă nimic
+    for (let round = 0; round < 8; round++) {
+      let changed = joinEnds();
+      if (useTok) {
+        for (const ch of live) if (grow(ch)) changed++;
+        changed += seedTokenLines();
+      }
+      if (!changed) break;
+    }
+    return live;
+  }
+
+  // ------------------------------------------------------------------
+  // 9. Despicare la COLȚURI + clasificare DREAPTĂ / CURBĂ
+  // ------------------------------------------------------------------
+  function arcLengths(pts) {
+    const s = new Float64Array(pts.length);
+    for (let i = 1; i < pts.length; i++) s[i] = s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return s;
+  }
+  function pointAt(pts, s, t) {
+    if (t <= 0) return pts[0];
+    if (t >= s[s.length - 1]) return pts[pts.length - 1];
+    let lo = 0, hi = s.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m] <= t) lo = m; else hi = m; }
+    const f = (t - s[lo]) / Math.max(1e-9, s[hi] - s[lo]);
+    return { x: pts[lo].x + f * (pts[hi].x - pts[lo].x), y: pts[lo].y + f * (pts[hi].y - pts[lo].y) };
+  }
+  function turnAt(pts, s, i, W) {
+    const P = pts[i], A = pointAt(pts, s, s[i] - W), B = pointAt(pts, s, s[i] + W);
+    const ax = P.x - A.x, ay = P.y - A.y, bx = B.x - P.x, by = B.y - P.y;
+    const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+    if (la < 1e-6 || lb < 1e-6) return 0;
+    return angBetween(ax / la, ay / la, bx / lb, by / lb);
+  }
+
+  function splitCorners(pts, W, thetaC) {
+    const n = pts.length, s = arcLengths(pts), L = s[n - 1];
+    if (n < 5 || L < 4 * W) return [pts];
+    const t1 = new Float64Array(n), cand = [];
+    for (let i = 0; i < n; i++) {
+      if (s[i] < W || s[i] > L - W) continue;
+      t1[i] = turnAt(pts, s, i, W);
+      if (t1[i] < thetaC) continue;
+      if (s[i] >= 2 * W && s[i] <= L - 2 * W) {
+        const t2 = turnAt(pts, s, i, 2 * W);
+        if (t2 > 1.6 * t1[i]) continue; // cotitura crește cu fereastra → curbă lină, nu colț
+      }
+      // un colț adevărat schimbă direcția și pe termen lung (un zig-zag local, de ex. la o
+      // intersecție, revine la direcția inițială)
+      const Wb = Math.min(4 * W, s[i], L - s[i]);
+      if (Wb > W && turnAt(pts, s, i, Wb) < 0.7 * thetaC) continue;
+      cand.push(i);
+    }
+    // păstrează doar maximul local (în ±W)
+    const cuts = [];
+    for (const i of cand) {
+      let isMax = true;
+      for (const j of cand) if (j !== i && Math.abs(s[j] - s[i]) <= W && (t1[j] > t1[i] || (t1[j] === t1[i] && j < i))) { isMax = false; break; }
+      if (isMax) cuts.push(i);
+    }
+    if (!cuts.length) return [pts];
+    const out = []; let start = 0;
+    for (const c of cuts) { out.push(pts.slice(start, c + 1)); start = c; }
+    out.push(pts.slice(start));
+    return out.map((p, k) => (k > 0 ? [Object.assign({}, p[0], { gap: false })].concat(p.slice(1)) : p));
+  }
+
+  function fitLine(pts) {
+    const n = pts.length;
+    let mx = 0, my = 0;
+    for (const p of pts) { mx += p.x; my += p.y; }
+    mx /= n; my /= n;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const p of pts) { const dx = p.x - mx, dy = p.y - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
+    let maxDev = 0, ss = 0, tmin = Infinity, tmax = -Infinity;
+    for (const p of pts) {
+      const dx = p.x - mx, dy = p.y - my, dv = -dx * uy + dy * ux, t = dx * ux + dy * uy;
+      ss += dv * dv; if (Math.abs(dv) > maxDev) maxDev = Math.abs(dv);
+      if (t < tmin) tmin = t; if (t > tmax) tmax = t;
+    }
+    // orientează segmentul în sensul lanțului (de la primul la ultimul punct)
+    const tf = (pts[0].x - mx) * ux + (pts[0].y - my) * uy, tl = (pts[n - 1].x - mx) * ux + (pts[n - 1].y - my) * uy;
+    const t0 = tf <= tl ? tmin : tmax, t1 = tf <= tl ? tmax : tmin;
+    return {
+      x1: mx + t0 * ux, y1: my + t0 * uy, x2: mx + t1 * ux, y2: my + t1 * uy,
+      maxDev, rms: Math.sqrt(ss / n), ux, uy,
+    };
+  }
+
+  function fitCircle(pts) { // Kåsa: x²+y² + Dx + Ey + F = 0, prin cele mai mici pătrate
+    const n = pts.length; if (n < 5) return null;
+    let mx = 0, my = 0; for (const p of pts) { mx += p.x; my += p.y; } mx /= n; my /= n;
+    let suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+    for (const p of pts) {
+      const u = p.x - mx, v = p.y - my;
+      suu += u * u; svv += v * v; suv += u * v;
+      suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u;
+    }
+    const det = suu * svv - suv * suv; if (Math.abs(det) < 1e-9) return null;
+    const bu = 0.5 * (suuu + suvv), bv = 0.5 * (svvv + svuu);
+    const uc = (bu * svv - bv * suv) / det, vc = (svv * 0 + suu * bv - suv * bu) / det;
+    const R = Math.sqrt(uc * uc + vc * vc + (suu + svv) / n);
+    const cx = uc + mx, cy = vc + my;
+    let ss = 0; for (const p of pts) { const e = Math.hypot(p.x - cx, p.y - cy) - R; ss += e * e; }
+    return { cx, cy, r: R, rms: Math.sqrt(ss / n) };
+  }
+
+  // ------------------------------------------------------------------
+  // 10. Conducta completă
+  // ------------------------------------------------------------------
+  const DEFAULTS = {
+    mode: 'lines',        // 'lines' (trasee) | 'edges' (margini / contururi)
+    polarity: 'auto',     // 'auto' | 'dark' | 'light' | 'both'
+    minWidth: 1,          // grosime minimă căutată (px)
+    maxWidth: 24,         // grosime maximă căutată (px)
+    contrast: 0.08,       // contrast minim (0..1)
+    edgeSigma: 1.2,       // netezire pentru margini
+    maxGap: 20,           // gol maxim peste care se face punte (px), 0 = fără
+    gapAngle: 12,         // toleranță de unghi la punți (grade)
+    dotted: true,         // linii din puncte separate
+    minLength: 12,        // lungime minimă raportată (px)
+    straightTol: 1.5,     // abatere max. de la dreaptă (px) pentru „dreaptă”
+    cornerAngle: 35,      // cotitură bruscă ≥ atât → colț → se despică (grade), 0 = nu
+    maxTurn: 30,          // cotitura maximă între 2 puncte vecine la urmărire (grade)
+    commonInk: false,     // grosime sub-pixel: presupune aceeași cerneală pentru toate liniile
+    maxSize: 1600,        // latura maximă procesată (px); 0 = originală
+    autoNoise: true,      // ridică pragurile automat pe imagini cu zgomot / textură
+    innerDetail: false,   // ignoră detaliile (luciu, textură) din interiorul liniilor groase
+  };
+
+  function detectStage(gray, w, h, o, progress) {
+    const N = w * h, acc = newAcc(N), buf = [];
+    const noise = o.autoNoise ? estimateNoise(gray, w, h) : 0;
+    o.noiseSigma = noise;
+    for (let i = 0; i < 8; i++) buf.push(new Float32Array(N));
+    let pol = 0, scales = [];
+    if (o.mode === 'edges') {
+      progress && progress('margini', 0.2);
+      scanEdges(gray, w, h, o.edgeSigma, o.thrLow, acc, buf, noise, o.noiseLow);
+      scales = [o.edgeSigma];
+    } else {
+      if (o.polarity === 'dark') pol = 1;
+      else if (o.polarity === 'light') pol = -1;
+      else if (o.polarity === 'both') pol = 0;
+      else { // auto: fundalul e culoarea majoritară
+        const sample = []; for (let i = 0; i < N; i += Math.max(1, (N / 20000) | 0)) sample.push(gray[i]);
+        pol = median(sample) >= 0.5 ? 1 : -1;
+      }
+      scales = scaleList(o.minWidth, o.maxWidth);
+      scales.forEach((s, k) => {
+        progress && progress('scara σ=' + s.toFixed(2), 0.05 + 0.7 * k / scales.length);
+        scanRidgeScale(gray, w, h, s, pol, o.thrLow, acc, buf, noise, o.noiseLow);
+      });
+    }
+    progress && progress('curățare', 0.78);
+    const { P, G } = collect(acc, w, h, o.thrLow);
+    let alive = P.n;
+    P.A = new Float32Array(P.n); P.c = new Float32Array(P.n);
+    if (o.mode !== 'edges') {
+      progress && progress('verificare pe profil brut', 0.8);
+      validate(gray, w, h, P, G, o);
+      alive = suppress(P, G, w, h, o);
+    }
+    return { P, G, pol, scales, rawPoints: P.n, alivePoints: alive, noise };
+  }
+
+  // Fiecare punct candidat e verificat pe imaginea BRUTĂ (nenetezită): de-a lungul normalei
+  // trebuie să existe cerneală cu contrast suficient. Altfel e doar „ceață” de la netezire
+  // (prelungiri dincolo de capete, punți false între obiecte apropiate) și dispare.
+  // Tot aici se rafinează poziția (centrul de masă al profilului) și se măsoară aria.
+  function validate(gray, w, h, P, G, o) {
+    const cMin = Math.max(0.6 * o.contrast, 2.5 * (o.noiseSigma || 0));
+    const ds = new Map(); // imaginea mediată pe blocuri d×d (textura mai mică de d px dispare)
+    const level = (d) => { if (!ds.has(d)) ds.set(d, boxDown(gray, w, h, d)); return ds.get(d); };
+    let alive = 0;
+    for (let i = 0; i < P.n; i++) {
+      if (!isAlive(P, G, i)) continue;
+      let ok = false;
+      if (P.kind[i] === 0) {
+        const d = P.d[i];
+        // la scările grosiere poziția inițială poate fi în eroare cu până la d/2 px → caută mai larg
+        let m = measureProfile(gray, w, h, P.x[i], P.y[i], P.nx[i], P.ny[i], P.sig[i], P.pol[i], d > 1 ? 0.5 * d + 0.75 : 0.75);
+        if (d > 1) {
+          // la scară mare: măsoară pe imaginea mediată (robust la luciu / textură din interiorul liniei)
+          const L = level(d), h2 = (d - 1) / 2;
+          const md = measureProfile(L.img, L.W, L.H, (P.x[i] - h2) / d, (P.y[i] - h2) / d, P.nx[i], P.ny[i], P.sig[i] / d, P.pol[i]);
+          const mm = md && { off: md.off * d, A: md.A * d, c: md.c };
+          // trebuie să existe cerneală reală și în imaginea brută, pe corpul liniei
+          // (altfel e „ceață” de la netezire, de exemplu golul dintre două liniuțe)
+          const Wd = mm ? mm.A / mm.c : 0;
+          const bc = mm ? bodyContrast(gray, w, h, P.x[i] + mm.off * P.nx[i], P.y[i] + mm.off * P.ny[i], P.nx[i], P.ny[i], Wd, P.pol[i]) : 0;
+          if (!mm || bc < Math.max(0.5 * cMin, 0.4 * mm.c)) m = null;
+          // Dacă profilul brut a „văzut” toată cerneala (aceeași arie ca pe imaginea mediată) se crede
+          // măsurătoarea brută, inclusiv grosimea: o linie subțire nu trece drept linie groasă.
+          // Dacă a văzut doar o parte (luciu, textură care rupe profilul), se folosește cea mediată.
+          else if (!(m && m.A >= 0.7 * mm.A)) m = mm;
+        }
+        // + grosimea reală trebuie să fie pe măsura scării la care a fost găsit punctul
+        //   (o linie subțire „găsită” la scară mare = ceață între obiecte apropiate)
+        // (centrul de masă se poate muta față de centrul Steger: mult la linii late cu profil asimetric
+        //  — umbră pe o parte, luciu — dar puțin la linii subțiri)
+        if (m && m.c >= cMin && Math.abs(m.off) <= Math.max(0.75, 0.6 * P.d[i], d > 1 ? 0.3 * m.A / m.c : 0) && m.A / m.c >= 0.3 * P.sig[i] - 0.3) {
+          P.x[i] += m.off * P.nx[i]; P.y[i] += m.off * P.ny[i]; P.A[i] = m.A; P.c[i] = m.c; ok = true;
+        }
+      } else {
+        const m = measureBlob(gray, w, h, P.x[i], P.y[i], P.sig[i], P.pol[i]);
+        if (m && m.c >= cMin && Math.hypot(m.x - P.x[i], m.y - P.y[i]) <= 1.5) {
+          P.x[i] = m.x; P.y[i] = m.y; P.A[i] = m.A; P.c[i] = m.c; ok = true;
+        }
+      }
+      if (ok) alive++; else kill(P, G, i);
+    }
+    return alive;
+  }
+
+  function thresholds(o) {
+    const c = Math.max(0.005, o.contrast);
+    const thrHigh = o.mode === 'edges' ? 0.35 * c : 0.30 * c;
+    // pragurile relative la zgomot: un punct trebuie să iasă de ~5σ (sămânță) / ~3σ (continuare)
+    return { thrHigh, thrLow: 0.5 * thrHigh, noiseHigh: 5, noiseLow: 3 };
+  }
+
+  // Etapele 5-9 (rapide): pot fi re-rulate când se schimbă doar setările de grupare.
+  function groupStage(gray, w, h, det, o) {
+    const { P, G } = det;
+    if (o.debugHook) o.debugHook('puncte', det);
+    const edge = o.mode === 'edges';
+    const { chains } = link(P, G, w, h, Object.assign({}, o, { edge }));
+
+    // puncte geometrice + măsurare profil
+    const mk = (i) => ({
+      x: P.x[i], y: P.y[i], nx: P.nx[i], ny: P.ny[i], S: P.S[i], sig: P.sig[i],
+      pol: P.pol[i], d: P.d[i], A: P.A[i], c: P.c[i], wid: 0, tok: false, gap: false,
+    });
+    let objs = [];
+    for (const ids of chains) objs.push({ pts: ids.map(mk), closed: false });
+    objs.forEach(smoothCoarse);
+    // închidere naturală: capătul ajunge înapoi lângă început
+    for (const ch of objs) {
+      const n = ch.pts.length;
+      if (n > 8) {
+        const a = ch.pts[0], b = ch.pts[n - 1], sp = 2.5 * Math.max(1, a.d, b.d);
+        if (Math.hypot(a.x - b.x, a.y - b.y) <= sp && chainLen(ch.pts) > 6 * sp) ch.closed = true;
+      }
+    }
+
+    // grosime: aria / contrastul de referință al liniei
+    let globalInk = 0;
+    if (!edge && o.commonInk) {
+      const cs = []; objs.forEach((ch) => ch.pts.forEach((p) => { if (p.c > 0) cs.push(p.c); }));
+      globalInk = percentile(cs, 0.95);
+    }
+    const setWidths = (ch) => {
+      if (edge) return;
+      const cs = ch.pts.filter((p) => p.c > 0).map((p) => p.c);
+      const href = Math.max(percentile(cs, 0.9), globalInk);
+      ch.pts.forEach((p) => { if (!p.tok) p.wid = p.c > 0 && href > 0 ? p.A / href : 0; });
+    };
+    objs.forEach(setWidths);
+
+    // lanțuri minuscule (cam cât sunt de late) → „puncte” (tokeni) pentru linii punctate
+    const tokens = [];
+    {
+      const keep = [];
+      for (const ch of objs) {
+        const L = chainLen(ch.pts);
+        const tw = median(ch.pts.filter((p) => p.wid > 0).map((p) => p.wid));
+        if (!edge && L < Math.max(2, tw + 1) && ch.pts.length <= 8) {
+          if (o.dotted) {
+            let x = 0, y = 0; ch.pts.forEach((p) => { x += p.x; y += p.y; });
+            x /= ch.pts.length; y /= ch.pts.length;
+            const p0 = ch.pts.reduce((a, b) => (b.S > a.S ? b : a));
+            const m = measureBlob(gray, w, h, x, y, Math.max(1, 0.5 * Math.max(tw, L)), p0.pol);
+            if (m && Math.hypot(m.x - x, m.y - y) <= 1.5) { x = m.x; y = m.y; }
+            tokens.push({ x, y, S: p0.S, sig: p0.sig, pol: p0.pol, c: p0.c, wid: Math.max(tw, L) });
+          }
+        } else keep.push(ch);
+      }
+      objs = keep;
+    }
+
+    if (!edge) objs.forEach((ch) => { if (!ch.closed) trimHooks(ch); });
+    objs = dedupe(objs, w, h);
+    const claim = objs.claim;
+
+    // puncte izolate (pete rotunde) → „tokeni”
+    if (!edge && o.dotted) {
+      for (let i = 0; i < P.n; i++) {
+        if (P.kind[i] !== 1 || !isAlive(P, G, i) || P.S[i] < Math.max(o.thrHigh, o.noiseHigh * P.nz[i])) continue;
+        tokens.push({ x: P.x[i], y: P.y[i], S: P.S[i], sig: P.sig[i], pol: P.pol[i], c: P.c[i], wid: 2 * Math.sqrt(P.A[i] / Math.PI / Math.max(0.05, P.c[i])) });
+      }
+    }
+    // un „punct” lipit de o linie deja găsită e doar o bucată din ea (capăt, colț) → nu contează
+    for (let k = tokens.length - 1; k >= 0; k--) {
+      const t = tokens[k];
+      if (nearClaim(claim, w, h, t.x, t.y, Math.max(2, 0.75 * (t.wid || 1) + 1))) tokens.splice(k, 1);
+    }
+    // mai multe detecții pe aceeași pată → una singură (cea mai puternică)
+    if (tokens.length > 1) {
+      tokens.sort((a, b) => b.S - a.S);
+      const kept = [], cell = 8, grid = new Map();
+      for (const t of tokens) {
+        const gx = Math.floor(t.x / cell), gy = Math.floor(t.y / cell);
+        let clash = false;
+        for (let yy = gy - 1; yy <= gy + 1 && !clash; yy++) for (let xx = gx - 1; xx <= gx + 1 && !clash; xx++) {
+          for (const u of grid.get(xx + ',' + yy) || []) {
+            if (Math.hypot(u.x - t.x, u.y - t.y) < Math.max(2, 0.8 * Math.max(u.wid || 1, t.wid || 1))) { clash = true; break; }
+          }
+        }
+        if (clash) continue;
+        kept.push(t);
+        const key = gx + ',' + gy; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(t);
+      }
+      tokens.length = 0; tokens.push(...kept);
+    }
+
+    if (o.debugHook) o.debugHook('inainte-de-punti', objs, tokens);
+    // punți peste goluri
+    const tolGapOpts = Object.assign({}, o, { edge });
+    objs = bridge(objs, tokens, tolGapOpts);
+
+    // despicare la colțuri + clasificare
+    const lines = [];
+    for (const ch of objs) {
+      let pts = ch.pts;
+      if (pts.length < 2) continue;
+      const wids = pts.filter((p) => p.wid > 0).map((p) => p.wid);
+      const thick = wids.length ? median(wids) : 0;
+      const spacing = chainLen(pts) / Math.max(1, pts.length - 1);
+      const W = Math.max(4, 2 * thick, 3 * spacing);
+      let pieces = [pts];
+      if (o.cornerAngle > 0 && !ch.closed) pieces = splitCorners(pts, W, o.cornerAngle * DEG);
+      else if (o.cornerAngle > 0 && ch.closed) {
+        // pentru o buclă: despică doar dacă are colțuri reale (poligon)
+        const loop = pts.concat([Object.assign({}, pts[0], { gap: !!ch.gapClose })]);
+        const parts = splitCorners(loop, W, o.cornerAngle * DEG);
+        if (parts.length > 1) {
+          // reunește prima și ultima bucată (bucla începe oriunde)
+          const firstP = parts.shift(), lastP = parts.pop();
+          parts.push(lastP.concat(firstP.slice(1)));
+          pieces = parts;
+        }
+      }
+      // a doua șansă pentru colțuri „rotunjite” (de ex. două bețe care se întâlnesc la o încrucișare):
+      // o bucată care nu e dreaptă, dar se rupe în DOUĂ drepte care fac între ele un unghi de colț
+      if (o.cornerAngle > 0 && !ch.closed) {
+        const tolOf = (p) => o.straightTol + 0.005 * chainLen(p);
+        const out = [];
+        for (const piece of pieces) {
+          const n = piece.length, f = fitLine(piece);
+          if (n < 10 || f.maxDev <= tolOf(piece)) { out.push(piece); continue; }
+          const a = piece[0], b = piece[n - 1], cl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          let k = -1, md = 0;
+          for (let i = 1; i < n - 1; i++) {
+            const dv = Math.abs(-(piece[i].x - a.x) * (b.y - a.y) + (piece[i].y - a.y) * (b.x - a.x)) / cl;
+            if (dv > md) { md = dv; k = i; }
+          }
+          const A = piece.slice(0, k + 1), B = [Object.assign({}, piece[k], { gap: false })].concat(piece.slice(k + 1));
+          const fa = fitLine(A), fb = fitLine(B);
+          let ang = Math.acos(Math.min(1, Math.abs(fa.ux * fb.ux + fa.uy * fb.uy))) / DEG;
+          if (k > 0 && chainLen(A) >= 4 * W && chainLen(B) >= 4 * W && fa.maxDev <= tolOf(A) && fb.maxDev <= tolOf(B) && ang >= 0.8 * o.cornerAngle) out.push(A, B);
+          else out.push(piece);
+        }
+        pieces = out;
+      }
+      for (const piece of pieces) {
+        const L = chainLen(piece);
+        if (L < o.minLength) continue;
+        const pw = piece.filter((p) => p.wid > 0).map((p) => p.wid);
+        const fit = fitLine(piece);
+        const segLen = Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1);
+        const isClosed = pieces.length === 1 && ch.closed;
+        const straight = !isClosed && fit.maxDev <= o.straightTol + 0.005 * L;
+        let gaps = 0, gapLen = 0;
+        for (let i = 1; i < piece.length; i++) if (piece[i].gap) { gaps++; gapLen += Math.hypot(piece[i].x - piece[i - 1].x, piece[i].y - piece[i - 1].y); }
+        if (isClosed && ch.gapClose) gaps++;
+        const ang = ((Math.atan2(-(fit.y2 - fit.y1), fit.x2 - fit.x1) / DEG) % 180 + 180) % 180;
+        const line = {
+          type: straight ? 'straight' : 'curve',
+          closed: isClosed,
+          polarity: edge ? 'edge' : piece[0].pol > 0 ? 'dark' : 'light',
+          length: straight ? segLen : L + (isClosed ? Math.hypot(piece[0].x - piece[piece.length - 1].x, piece[0].y - piece[piece.length - 1].y) : 0),
+          angle: ang,
+          thickness: pw.length ? median(pw) : 0,
+          contrast: median(piece.filter((p) => p.c > 0).map((p) => p.c)),
+          maxDev: fit.maxDev, rms: fit.rms,
+          gaps, gapLength: gapLen,
+          tokens: piece.filter((p) => p.tok).length,
+          seg: { x1: fit.x1, y1: fit.y1, x2: fit.x2, y2: fit.y2 },
+          points: piece.map((p) => [p.x, p.y]),
+          gapFlags: piece.map((p) => (p.gap ? 1 : 0)),
+        };
+        if (!straight) {
+          const c = fitCircle(piece);
+          if (c && c.r < 1e4 && c.rms <= Math.max(0.75, 0.03 * c.r)) line.circle = c;
+        }
+        lines.push(line);
+      }
+    }
+    lines.sort((a, b) => b.length - a.length);
+    return { lines, chains: chains.length, tokens: tokens.length };
+  }
+
+  // Intrare: { data: RGBA, width, height } (ImageData sau echivalent)
+  function prepare(image, opts) {
+    const o = Object.assign({}, DEFAULTS, opts || {});
+    let w = image.width, h = image.height;
+    let gray = image.gray ? Float32Array.from(image.gray) : toGray(image.data, w, h);
+    let f = 1;
+    if (o.maxSize > 0 && Math.max(w, h) > o.maxSize) {
+      f = Math.max(w, h) / o.maxSize;
+      const W = Math.max(8, Math.round(w / f)), H = Math.max(8, Math.round(h / f));
+      gray = resampleArea(gray, w, h, W, H);
+      f = w / W; w = W; h = H;
+    }
+    return { gray, w, h, f, o };
+  }
+
+  function mapBack(res, f, w0, h0) {
+    if (f === 1) return res;
+    const X = (v) => (v + 0.5) * f - 0.5;
+    for (const L of res.lines) {
+      L.points = L.points.map(([x, y]) => [X(x), X(y)]);
+      L.seg = { x1: X(L.seg.x1), y1: X(L.seg.y1), x2: X(L.seg.x2), y2: X(L.seg.y2) };
+      L.length *= f; L.thickness *= f; L.maxDev *= f; L.rms *= f; L.gapLength *= f;
+      if (L.circle) L.circle = { cx: X(L.circle.cx), cy: X(L.circle.cy), r: L.circle.r * f, rms: L.circle.rms * f };
+    }
+    return res;
+  }
+
+  function finalize(res, f) {
+    res.lines.forEach((L, i) => {
+      L.id = i + 1;
+      const r3 = (v) => Math.round(v * 1000) / 1000;
+      L.points = L.points.map(([x, y]) => [r3(x), r3(y)]);
+      L.seg = { x1: r3(L.seg.x1), y1: r3(L.seg.y1), x2: r3(L.seg.x2), y2: r3(L.seg.y2) };
+      ['length', 'angle', 'thickness', 'contrast', 'maxDev', 'rms', 'gapLength'].forEach((k) => { L[k] = r3(L[k]); });
+    });
+    return res;
+  }
+
+  // API simplu, totul într-un singur apel
+  function detect(image, opts, progress) {
+    const t0 = Date.now();
+    const { gray, w, h, f, o } = prepare(image, opts);
+    Object.assign(o, thresholds(o));
+    const det = detectStage(gray, w, h, o, progress);
+    const t1 = Date.now();
+    progress && progress('urmărire și grupare', 0.85);
+    const res = groupStage(gray, w, h, det, o);
+    const t2 = Date.now();
+    mapBack(res, f, image.width, image.height);
+    finalize(res, f);
+    res.stats = {
+      width: image.width, height: image.height, processedWidth: w, processedHeight: h, scale: f,
+      polarity: o.mode === 'edges' ? 'edge' : det.pol === 1 ? 'dark' : det.pol === -1 ? 'light' : 'both',
+      scales: det.scales, rawPoints: det.rawPoints, points: det.alivePoints, noise: det.noise,
+      chains: res.chains, tokens: res.tokens, msDetect: t1 - t0, msGroup: t2 - t1,
+    };
+    return res;
+  }
+
+  // Varianta cu memorie: re-folosește punctele dacă s-au schimbat doar setări de grupare.
+  function makeSession() {
+    let cache = null;
+    return function run(image, imageKey, opts, progress) {
+      const t0 = Date.now();
+      const o = Object.assign({}, DEFAULTS, opts || {});
+      Object.assign(o, thresholds(o));
+      const dkey = JSON.stringify([imageKey, o.mode, o.polarity, o.minWidth, o.maxWidth, o.contrast, o.edgeSigma, o.maxSize, o.autoNoise, o.innerDetail]);
+      if (!cache || cache.key !== dkey) {
+        const prep = prepare(image, o);
+        const det = detectStage(prep.gray, prep.w, prep.h, o, progress);
+        cache = { key: dkey, prep, det };
+      }
+      const t1 = Date.now();
+      progress && progress('urmărire și grupare', 0.85);
+      const { gray, w, h, f } = cache.prep;
+      const res = groupStage(gray, w, h, cache.det, o);
+      const t2 = Date.now();
+      mapBack(res, f, image.width, image.height);
+      finalize(res, f);
+      res.stats = {
+        width: image.width, height: image.height, processedWidth: w, processedHeight: h, scale: f,
+        polarity: o.mode === 'edges' ? 'edge' : cache.det.pol === 1 ? 'dark' : cache.det.pol === -1 ? 'light' : 'both',
+        scales: cache.det.scales, rawPoints: cache.det.rawPoints, points: cache.det.alivePoints, noise: cache.det.noise,
+        chains: res.chains, tokens: res.tokens, msDetect: t1 - t0, msGroup: t2 - t1,
+      };
+      return res;
+    };
+  }
+
+  return { DEFAULTS, detect, makeSession, toGray, resampleArea, makeKernels, scaleList };
+}
+
+if (typeof self !== 'undefined') self.LineDetectorFactory = LineDetectorFactory;
+if (typeof module !== 'undefined' && module.exports) module.exports = LineDetectorFactory;

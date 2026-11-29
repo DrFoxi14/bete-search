@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Căutare Bețe</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: instrument de măsură — vizor mare (stânga) + panou de lucru (dreapta); pe telefon, unul sub altul. */
+:root {
+  --bg: #eceff0;
+  --surface: #ffffff;
+  --surface-2: #f4f6f6;
+  --ink: #14181a;
+  --muted: #5a666d;
+  --rule: #d3d9dc;
+  --accent: #1550e6;
+  --accent-ink: #ffffff;
+  --stage: #1a1f22;
+  --stage-ink: #c9d1d5;
+  --straight: #18b4ff;
+  --curve: #ff4f8f;
+  --straight-ink: #0a7fbd;
+  --curve-ink: #cc2463;
+  --sel: #ffb300;
+  --ok: #1d8a52;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1113; --surface: #161b1e; --surface-2: #1c2226; --ink: #e5e9eb; --muted: #94a1a8;
+    --rule: #2a3338; --accent: #7a9fff; --accent-ink: #0b1020; --stage: #0a0d0f; --stage-ink: #aeb8bd;
+    --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1113; --surface: #161b1e; --surface-2: #1c2226; --ink: #e5e9eb; --muted: #94a1a8;
+  --rule: #2a3338; --accent: #7a9fff; --accent-ink: #0b1020; --stage: #0a0d0f; --stage-ink: #aeb8bd;
+  --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-ui);
+  display: flex; flex-direction: column;
+  padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px));
+}
+button, input, select { font: inherit; color: inherit; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* ---------- bara de sus ---------- */
+.top {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--rule);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+.brand svg { flex: none; }
+.brand b { font-weight: 600; font-size: 16px; letter-spacing: 0.01em; }
+.brand small { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.btn {
+  border: 1px solid var(--rule); background: var(--surface-2); border-radius: var(--r);
+  padding: 7px 12px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:focus-visible, .seg input:focus-visible + span, .tabs button:focus-visible, input[type=range]:focus-visible, select:focus-visible, .chk input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+.btn.small { padding: 4px 9px; font-size: 13px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- aplicația ---------- */
+.app { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
+.stage { position: relative; background: var(--stage); min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.stage.dragging canvas { cursor: grabbing; }
+.stage.drop::after {
+  content: "Lasă imaginea aici"; position: absolute; inset: 12px; border: 2px dashed var(--straight); border-radius: 10px;
+  display: grid; place-items: center; color: #fff; font-size: 18px; background: rgba(0, 0, 0, 0.35);
+}
+.hud { position: absolute; display: flex; gap: 6px; align-items: center; color: var(--stage-ink); font-size: 12px; }
+.hud.tl { top: 10px; left: 10px; flex-wrap: wrap; max-width: calc(100% - 20px); }
+.hud.bl { bottom: 10px; left: 10px; }
+.hud.br { bottom: 10px; right: 10px; }
+.chip {
+  background: rgba(10, 13, 15, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); color: #dfe6ea;
+  border-radius: 5px; padding: 3px 8px; backdrop-filter: blur(4px);
+}
+.chip.s { color: var(--straight); }
+.chip.c { color: var(--curve); }
+.zb { display: flex; gap: 2px; background: rgba(10, 13, 15, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 2px; }
+.zb button { background: transparent; border: 0; color: #dfe6ea; padding: 4px 9px; border-radius: 4px; cursor: pointer; }
+.zb button:hover { background: rgba(255, 255, 255, 0.1); }
+.zb span { padding: 4px 6px; color: #9fb0b8; min-width: 54px; text-align: center; }
+.progress {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(10, 13, 15, 0.85); color: #e8eef1;
+  border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 12px 16px; min-width: 240px; font-size: 13px;
+}
+.progress .track { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.progress .fill { height: 100%; width: 0; background: var(--straight); transition: width 0.15s; }
+
+/* ---------- panoul ---------- */
+.panel { background: var(--surface); border-left: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4px; padding: 10px 8px 8px; border-bottom: 1px solid var(--rule); }
+.summary > div { padding: 2px 8px; min-width: 0; }
+.summary .v { font-family: var(--font-num); font-size: 20px; font-weight: 500; line-height: 1.2; }
+.summary .k { color: var(--muted); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
+.summary .v.s { color: var(--straight-ink); } .summary .v.c { color: var(--curve-ink); }
+.tabs { display: flex; border-bottom: 1px solid var(--rule); padding: 0 8px; gap: 2px; overflow-x: auto; }
+.tabs button { border: 0; background: none; padding: 10px 10px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+.tabpane { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px 20px; }
+.tabpane[hidden] { display: none !important; }
+
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; background: var(--surface-2); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span { display: block; padding: 5px 10px; cursor: pointer; font-size: 13px; border-right: 1px solid var(--rule); }
+.seg label:last-child span { border-right: 0; }
+.seg input:checked + span { background: var(--accent); color: var(--accent-ink); }
+
+/* listă de linii */
+.toolbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; }
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+.chk input { accent-color: var(--accent); margin: 0; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.tablewrap { overflow-x: auto; }
+table.lines { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.lines th { text-align: right; color: var(--muted); font-weight: 500; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 4px; border-bottom: 1px solid var(--rule); background: var(--surface); }
+table.lines th:nth-child(-n+2) { text-align: left; }
+table.lines td { padding: 4px 4px; border-bottom: 1px solid var(--rule); text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.lines td:nth-child(-n+2) { text-align: left; }
+table.lines tr { cursor: pointer; }
+table.lines tbody tr:hover { background: var(--surface-2); }
+table.lines tr.sel { background: color-mix(in srgb, var(--sel) 22%, transparent); }
+.typ { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-ui); }
+.more { color: var(--muted); font-size: 12px; padding: 8px 2px; }
+.empty { color: var(--muted); padding: 20px 4px; }
+
+.detail { border: 1px solid var(--rule); border-radius: var(--r); padding: 12px; margin-bottom: 14px; background: var(--surface-2); }
+.detail h3 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* setări */
+.group { border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 14px; }
+.group:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.group h4 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 11px; align-items: center; }
+.field label { font-size: 13px; }
+.field output { font-family: var(--font-num); font-size: 12.5px; color: var(--accent); min-width: 54px; text-align: right; }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.field .hint { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+select { border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface-2); padding: 5px 8px; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+
+/* export + explicații */
+textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface-2); color: var(--ink); font: 12px/1.4 var(--font-num); padding: 8px; }
+.note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.how { max-width: 62ch; }
+.how p, .how li { font-size: 13.5px; }
+.how ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+.how b { font-weight: 600; }
+.how code { font-family: var(--font-num); font-size: 12.5px; background: var(--surface-2); padding: 0 4px; border-radius: 3px; }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 8px 14px; border-radius: 6px; font-size: 13px; z-index: 20; }
+
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .stage { height: 58vh; min-height: 320px; }
+  .panel { border-left: 0; border-top: 1px solid var(--rule); }
+  .tabpane { overflow: visible; }
+}
+@media (max-width: 640px) {
+  .hud.bl { display: none; }
+}
+@media (max-width: 480px) {
+  .brand small { display: none; }
+  .summary .v { font-size: 17px; }
+  .summary div { padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .progress .fill { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="27" height="27" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.25"/>
+      <path d="M5 21 L23 7" stroke="#18b4ff" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="9.5" cy="17.5" r="1.4" fill="currentColor"/><circle cx="14" cy="14" r="1.4" fill="currentColor"/><circle cx="18.5" cy="10.5" r="1.4" fill="currentColor"/>
+    </svg>
+    <b>Căutare Bețe</b><small>linii sub-pixel · fără AI</small>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="btnOpen" type="button">Deschide imagine</button>
+    <button class="btn" id="btnDemoDraw" type="button">Desen demo</button>
+    <button class="btn" id="btnDemoPhoto" type="button">Foto demo</button>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div>
+</header>
+
+<main class="app">
+  <section class="stage" id="stage" aria-label="Imaginea și liniile găsite">
+    <canvas id="view"></canvas>
+    <div class="hud tl" id="hudTop"></div>
+    <div class="hud bl"><span class="chip num" id="readout">trage o imagine aici sau lipește cu Ctrl+V</span></div>
+    <div class="hud br">
+      <div class="zb">
+        <button type="button" id="zOut" aria-label="Micșorează">−</button>
+        <span class="num" id="zLabel">100%</span>
+        <button type="button" id="zIn" aria-label="Mărește">+</button>
+        <button type="button" id="zFit">Potrivește</button>
+        <button type="button" id="z1">1:1</button>
+      </div>
+    </div>
+    <div class="progress" id="progress" hidden><span id="progLabel">Caut linii…</span><div class="track"><div class="fill" id="progFill"></div></div></div>
+  </section>
+
+  <aside class="panel">
+    <div class="summary">
+      <div><div class="v s num" id="sStraight">–</div><div class="k">drepte</div></div>
+      <div><div class="v c num" id="sCurve">–</div><div class="k">curbe</div></div>
+      <div><div class="v num" id="sPoints">–</div><div class="k">puncte</div></div>
+      <div><div class="v num" id="sTime">–</div><div class="k">secunde</div></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="lines">Linii</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="settings">Setări</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="export">Export</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="how">Cum funcționează</button>
+    </div>
+
+    <div class="tabpane" id="tab-lines">
+      <div class="toggles">
+        <label class="chk"><input type="checkbox" id="shStraight" checked><span class="sw" style="background:var(--straight)"></span>Drepte</label>
+        <label class="chk"><input type="checkbox" id="shCurve" checked><span class="sw" style="background:var(--curve)"></span>Curbe</label>
+        <label class="chk"><input type="checkbox" id="shGaps" checked>Goluri</label>
+        <label class="chk"><input type="checkbox" id="shPoints">Punctele</label>
+        <label class="chk"><input type="checkbox" id="shLabels">Numere</label>
+        <label class="chk"><input type="checkbox" id="shImage" checked>Imaginea</label>
+      </div>
+      <div id="detail"></div>
+      <div class="toolbar">
+        <div class="seg" role="radiogroup" aria-label="Filtru">
+          <label><input type="radio" name="flt" value="all" checked><span>Toate</span></label>
+          <label><input type="radio" name="flt" value="straight"><span>Drepte</span></label>
+          <label><input type="radio" name="flt" value="curve"><span>Curbe</span></label>
+        </div>
+        <span class="more" id="listCount"></span>
+      </div>
+      <div class="tablewrap">
+      <table class="lines">
+        <thead><tr><th>#</th><th>tip</th><th title="pixeli">lungime</th><th>unghi</th><th title="pixeli">grosime</th><th>goluri</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      </div>
+      <div class="more" id="listMore"></div>
+    </div>
+
+    <div class="tabpane" id="tab-settings" hidden>
+      <div class="group">
+        <h4>Profil</h4>
+        <div class="row">
+          <div class="seg" role="radiogroup" aria-label="Profil">
+            <label><input type="radio" name="preset" value="drawing" checked><span>Desen / scanare</span></label>
+            <label><input type="radio" name="preset" value="photo"><span>Fotografie</span></label>
+          </div>
+        </div>
+        <p class="note">Profilul doar pune valori de pornire. Orice setare de mai jos se poate schimba; rezultatul se recalculează singur.</p>
+      </div>
+      <div class="group">
+        <h4>Ce caut</h4>
+        <div class="stack">
+          <div class="seg" role="radiogroup" aria-label="Mod">
+            <label><input type="radio" name="mode" value="lines" checked><span>Linii (trasee)</span></label>
+            <label><input type="radio" name="mode" value="edges"><span>Margini (contururi)</span></label>
+          </div>
+          <div class="seg" role="radiogroup" aria-label="Culoarea liniilor" id="polGroup">
+            <label><input type="radio" name="pol" value="auto" checked><span>Auto</span></label>
+            <label><input type="radio" name="pol" value="dark"><span>Închise</span></label>
+            <label><input type="radio" name="pol" value="light"><span>Deschise</span></label>
+            <label><input type="radio" name="pol" value="both"><span>Ambele</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="group" id="grpWidth">
+        <h4>Grosime și contrast</h4>
+        <div class="field"><label for="minWidth">Grosime minimă</label><output for="minWidth" id="o_minWidth"></output><input type="range" id="minWidth" min="1" max="20" step="0.5" value="1"></div>
+        <div class="field"><label for="maxWidth">Grosime maximă</label><output for="maxWidth" id="o_maxWidth"></output><input type="range" id="maxWidth" min="2" max="80" step="1" value="24"></div>
+        <div class="field" id="fEdge" hidden><label for="edgeSigma">Netezire margini (σ)</label><output for="edgeSigma" id="o_edgeSigma"></output><input type="range" id="edgeSigma" min="0.6" max="4" step="0.1" value="1.2"></div>
+        <div class="field"><label for="contrast">Contrast minim</label><output for="contrast" id="o_contrast"></output><input type="range" id="contrast" min="1" max="60" step="1" value="8"><span class="hint">Cât de diferită trebuie să fie linia față de fundal.</span></div>
+        <div class="stack">
+          <label class="chk"><input type="checkbox" id="autoNoise" checked>Ridică pragul automat pe imagini cu zgomot</label>
+          <label class="chk"><input type="checkbox" id="innerDetail">Ignoră luciul și textura din interiorul liniilor groase</label>
+        </div>
+      </div>
+      <div class="group">
+        <h4>Continuitate</h4>
+        <div class="field"><label for="maxGap">Gol maxim acceptat</label><output for="maxGap" id="o_maxGap"></output><input type="range" id="maxGap" min="0" max="80" step="1" value="20"><span class="hint">Peste goluri mai mici de atât, două bucăți aliniate devin o singură linie.</span></div>
+        <div class="field"><label for="gapAngle">Toleranță de aliniere la goluri</label><output for="gapAngle" id="o_gapAngle"></output><input type="range" id="gapAngle" min="2" max="35" step="1" value="12"></div>
+        <label class="chk"><input type="checkbox" id="dotted" checked>Linii din puncte separate (· · ·)</label>
+      </div>
+      <div class="group">
+        <h4>Dreaptă sau curbă</h4>
+        <div class="field"><label for="straightTol">Abatere maximă pentru „dreaptă”</label><output for="straightTol" id="o_straightTol"></output><input type="range" id="straightTol" min="0.2" max="12" step="0.1" value="1.5"></div>
+        <div class="field"><label for="cornerAngle">Colț: despică la cotituri peste</label><output for="cornerAngle" id="o_cornerAngle"></output><input type="range" id="cornerAngle" min="0" max="90" step="1" value="35"><span class="hint">0 = nu despica niciodată la colțuri.</span></div>
+        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="12"></div>
+      </div>
+      <div class="group">
+        <h4>Precizie</h4>
+        <label class="chk"><input type="checkbox" id="commonInk">Aceeași cerneală pentru toate liniile (grosimi sub 1 px)</label>
+        <p class="note">Bifează pe desene cu o singură culoare: o linie de 0.4 px apare ca un pixel gri, iar algoritmul poate deduce grosimea reală din cât de gri e.</p>
+        <div class="row" style="margin-top:10px"><label for="maxSize">Rezoluție de lucru</label>
+          <select id="maxSize">
+            <option value="800">800 px</option><option value="1200">1200 px</option><option value="1600" selected>1600 px</option>
+            <option value="2400">2400 px</option><option value="0">Originală</option>
+          </select>
+        </div>
+        <p class="note">Imaginile mai mari sunt micșorate prin medie pe arie (păstrează informația din pixelii parțiali). Coordonatele rezultate sunt mereu în pixelii imaginii originale.</p>
+      </div>
+    </div>
+
+    <div class="tabpane" id="tab-export" hidden>
+      <div class="row" style="margin-bottom:10px">
+        <div class="seg" role="radiogroup" aria-label="Format">
+          <label><input type="radio" name="fmt" value="json" checked><span>JSON (cu toate punctele)</span></label>
+          <label><input type="radio" name="fmt" value="csv"><span>CSV (rezumat)</span></label>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn primary small" type="button" id="btnCopy">Copiază</button>
+        <button class="btn small" type="button" id="btnDownload" data-local>Descarcă fișierul</button>
+        <button class="btn small" type="button" id="btnPng" data-local>Descarcă PNG cu liniile</button>
+      </div>
+      <textarea id="exportText" readonly spellcheck="false" aria-label="Date exportate"></textarea>
+      <p class="note">Coordonatele sunt în pixeli ai imaginii originale, cu zecimale. Centrul pixelului din stânga-sus este (0, 0); un pixel acoperă de la −0.5 la +0.5. Unghiul e măsurat față de orizontală, în sens trigonometric (0°–180°).</p>
+    </div>
+
+    <div class="tabpane how" id="tab-how" hidden>
+      <p>Nimic de aici nu învață și nu ghicește. E un șir fix de reguli de geometrie: aceeași imagine dă de fiecare dată exact același rezultat.</p>
+      <p><b>Linia = o continuitate de puncte.</b> Un punct e o poziție reală, cu zecimale (de exemplu <code>x = 312.47</code>), nu un pixel. Un pixel de pe marginea unei linii, colorat doar pe jumătate, spune unde trece linia <i>în interiorul</i> lui. Algoritmul citește exact informația asta.</p>
+      <ol>
+        <li><b>Tonuri de gri.</b> Imaginea devine o hartă de luminozitate 0…1.</li>
+        <li><b>Mai multe scări.</b> Se calculează curbura luminozității cu filtre gaussiene de mărimi diferite (σ = 1, 1.4, 2, 2.8, 4 …). Filtrele mici găsesc linii subțiri, cele mari găsesc bețe groase. Așa nu contează grosimea.</li>
+        <li><b>Centrul sub-pixel.</b> Peste o linie, profilul de luminozitate are o „vale” (sau un „deal”). Pe direcția perpendiculară pe linie, centrul e acolo unde panta trece prin zero. Se calculează cu zecimale (metoda Steger). Direcția liniei iese din aceeași curbură, deci înclinația nu contează.</li>
+        <li><b>Verificare pe imaginea brută.</b> Pentru fiecare punct se citește profilul real, nenetezit. Aria de „cerneală” de sub profil împărțită la contrast dă grosimea, iar centrul de masă dă poziția finală. Dacă acolo nu e cerneală, punctul se aruncă. La bețe groase fotografiate (cu luciu sau textură), profilul se citește pe imaginea mediată pe blocuri, iar luciul din interior nu mai e luat drept linie separată.</li>
+        <li><b>Urmărire.</b> Din cel mai puternic punct se merge pas cu pas pe direcția liniei, la vecinul cel mai potrivit. Un prag înalt pornește o linie, un prag mai mic o continuă.</li>
+        <li><b>Goluri.</b> Două capete care se continuă unul pe altul (aliniate, aproape) se leagă într-o singură linie. Petele mici aliniate la distanțe regulate formează linii punctate.</li>
+        <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
+      </ol>
+      <p>La mărire mare (rotița mouse-ului, sau ciupit pe telefon) apare grila de pixeli și se vede că punctele cad între centrele pixelilor.</p>
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="lines.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const LD = LineDetectorFactory();
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+if (inFrame) document.querySelectorAll('[data-local]').forEach((b) => { b.hidden = true; });
+
+// ======================= stare =======================
+const S = {
+  img: null, W: 0, H: 0, imageData: null, key: 0, name: '',
+  res: null, opts: null, sel: -1, hover: -1,
+  z: 1, ox: 0, oy: 0,
+  show: { straight: true, curve: true, gaps: true, points: false, labels: false, image: true },
+  filter: 'all', busy: false, pending: false, mouse: null,
+};
+
+// ======================= setări =======================
+const PRESETS = {
+  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 12, dotted: true, autoNoise: true, innerDetail: false },
+  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true },
+};
+const fmt = {
+  minWidth: (v) => v + ' px', maxWidth: (v) => v + ' px', edgeSigma: (v) => (+v).toFixed(1),
+  contrast: (v) => v + ' %', maxGap: (v) => (+v === 0 ? 'fără' : v + ' px'), gapAngle: (v) => v + '°',
+  straightTol: (v) => (+v).toFixed(1) + ' px', cornerAngle: (v) => (+v === 0 ? 'niciodată' : v + '°'), minLength: (v) => v + ' px',
+};
+const ranges = Object.keys(fmt);
+const radio = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+const setRadio = (name, v) => { const el = document.querySelector(`input[name="${name}"][value="${v}"]`); if (el) el.checked = true; };
+function syncOutputs() {
+  for (const id of ranges) $('#o_' + id).textContent = fmt[id]($('#' + id).value);
+  const edges = radio('mode') === 'edges';
+  $('#fEdge').hidden = !edges;
+  $('#polGroup').style.opacity = edges ? 0.45 : 1;
+}
+function applyPreset(name) {
+  const p = PRESETS[name]; if (!p) return;
+  setRadio('preset', name); setRadio('pol', p.pol);
+  for (const k of ['minWidth', 'maxWidth', 'contrast', 'maxGap', 'gapAngle', 'straightTol', 'cornerAngle', 'minLength']) $('#' + k).value = p[k];
+  $('#dotted').checked = p.dotted; $('#autoNoise').checked = p.autoNoise; $('#innerDetail').checked = p.innerDetail;
+  syncOutputs();
+}
+function readOpts() {
+  let minW = +$('#minWidth').value, maxW = +$('#maxWidth').value;
+  if (maxW < minW) maxW = minW;
+  return {
+    mode: radio('mode'), polarity: radio('pol'), minWidth: minW, maxWidth: maxW,
+    contrast: +$('#contrast').value / 100, edgeSigma: +$('#edgeSigma').value,
+    maxGap: +$('#maxGap').value, gapAngle: +$('#gapAngle').value, dotted: $('#dotted').checked,
+    minLength: +$('#minLength').value, straightTol: +$('#straightTol').value, cornerAngle: +$('#cornerAngle').value,
+    commonInk: $('#commonInk').checked, autoNoise: $('#autoNoise').checked, innerDetail: $('#innerDetail').checked, maxSize: +$('#maxSize').value,
+  };
+}
+document.querySelectorAll('#tab-settings input, #tab-settings select').forEach((el) => {
+  const ev = el.type === 'range' ? 'input' : 'change';
+  el.addEventListener(ev, () => {
+    if (el.name === 'preset') applyPreset(el.value);
+    syncOutputs(); scheduleRun();
+  });
+});
+
+// ======================= rulare (Web Worker, cu rezervă pe firul principal) =======================
+let worker = null, workerOK = true, jobId = 0, sentKey = -1;
+const mainRun = LD.makeSession();
+function getWorker() {
+  if (!workerOK) return null;
+  if (worker) return worker;
+  try {
+    const src = 'const LineDetectorFactory = ' + LineDetectorFactory.toString() + ';\n' +
+      'const LD = LineDetectorFactory(); const run = LD.makeSession(); let img = null;\n' +
+      'onmessage = (e) => { const d = e.data; if (d.image) img = d.image;\n' +
+      '  try { const res = run(img, d.key, d.opts, (st, p) => postMessage({ id: d.id, progress: [st, p] })); postMessage({ id: d.id, result: res }); }\n' +
+      '  catch (err) { postMessage({ id: d.id, error: String((err && err.stack) || err) }); } };';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = onWorkerMsg;
+    worker.onerror = (e) => { e.preventDefault && e.preventDefault(); workerOK = false; worker = null; S.busy = false; runNow(); };
+    return worker;
+  } catch (e) { workerOK = false; return null; }
+}
+let runTimer = 0;
+function scheduleRun(delay = 220) { clearTimeout(runTimer); runTimer = setTimeout(runNow, delay); }
+function runNow() {
+  if (!S.imageData) return;
+  if (S.busy) { S.pending = true; return; }
+  S.busy = true; S.pending = false;
+  const opts = readOpts(), id = ++jobId;
+  S.opts = opts;
+  showProgress('Pregătesc…', 0.02);
+  const w = getWorker();
+  if (w) {
+    const msg = { id, key: S.key, opts };
+    if (sentKey !== S.key) { msg.image = { data: S.imageData.data, width: S.W, height: S.H }; sentKey = S.key; }
+    w.postMessage(msg);
+  } else {
+    setTimeout(() => {
+      try {
+        const res = mainRun({ data: S.imageData.data, width: S.W, height: S.H }, S.key, opts, null);
+        done(res);
+      } catch (err) { fail(err); }
+    }, 30);
+  }
+}
+function onWorkerMsg(e) {
+  const d = e.data;
+  if (d.id !== jobId) return;
+  if (d.progress) return showProgress(stageName(d.progress[0]), d.progress[1]);
+  if (d.error) return fail(d.error);
+  done(d.result);
+}
+function stageName(s) {
+  if (s.startsWith('scara')) return 'Derivate gaussiene, ' + s.replace('scara ', '');
+  return { margini: 'Gradient și margini', 'curățare': 'Curăț dublurile', 'verificare pe profil brut': 'Verific pe profilul brut', 'urmărire și grupare': 'Urmăresc liniile și leg golurile' }[s] || s;
+}
+function done(res) {
+  S.busy = false; hideProgress();
+  const prevSel = S.sel >= 0 && S.res ? S.res.lines[S.sel] : null;
+  S.res = res; S.sel = -1; S.hover = -1;
+  res.lines.forEach((L) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of L.points) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+    L.bb = [x0, y0, x1, y1];
+  });
+  if (prevSel) { // păstrează selecția pe linia cea mai apropiată
+    const [mx, my] = prevSel.points[prevSel.points.length >> 1];
+    const hit = hitTest(mx, my, 4); if (hit >= 0) S.sel = hit;
+  }
+  renderSummary(); renderList(); renderDetail(); renderExport(); draw();
+  if (S.pending) runNow();
+}
+function fail(err) {
+  S.busy = false; hideProgress();
+  console.error(err);
+  toast('A apărut o eroare la procesare. Detalii în consolă.');
+  if (S.pending) runNow();
+}
+let progTimer = 0;
+function showProgress(label, p) {
+  clearTimeout(progTimer);
+  // nu arăta bara pentru rulări foarte scurte
+  progTimer = setTimeout(() => { $('#progress').hidden = false; }, 180);
+  $('#progLabel').textContent = label; $('#progFill').style.width = Math.round(p * 100) + '%';
+}
+function hideProgress() { clearTimeout(progTimer); $('#progress').hidden = true; }
+
+// ======================= încărcarea imaginii =======================
+function setImageFromCanvas(cv, name) {
+  S.img = cv; S.W = cv.width; S.H = cv.height; S.name = name;
+  S.imageData = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S.W, S.H);
+  S.key++; S.res = null; S.sel = -1; S.hover = -1;
+  fitView(); renderSummary(); renderList(); renderDetail(); draw();
+  runNow();
+}
+function loadFile(file) {
+  if (!file || !/^image\//.test(file.type)) { toast('Fișierul nu e o imagine.'); return; }
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0);
+    URL.revokeObjectURL(url);
+    setImageFromCanvas(cv, file.name || 'imagine');
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('Imaginea nu a putut fi citită.'); };
+  im.src = url;
+}
+$('#btnOpen').onclick = () => $('#file').click();
+$('#file').onchange = (e) => { loadFile(e.target.files[0]); e.target.value = ''; };
+const stage = $('#stage');
+stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drop'); });
+stage.addEventListener('dragleave', () => stage.classList.remove('drop'));
+stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drop'); loadFile(e.dataTransfer.files[0]); });
+document.addEventListener('paste', (e) => {
+  const it = [...(e.clipboardData || {}).items || []].find((i) => i.type.startsWith('image/'));
+  if (it) { e.preventDefault(); loadFile(it.getAsFile()); }
+});
+
+// ======================= imagini demo (generate pe loc, deterministe) =======================
+function rng(seed) { let s = seed >>> 0; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function demoDrawing() {
+  const W = 1100, H = 740, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, W, H);
+  const ink = '#1c1e21'; g.strokeStyle = ink; g.lineCap = 'butt';
+  // evantai de drepte, grosimi de la 0.5 la 16 px
+  [0.5, 1, 1.6, 2.5, 4, 6.5, 10, 16].forEach((w, i) => {
+    const a = (-82 + i * 10.5) * Math.PI / 180, cx = 70, cy = 690;
+    g.lineWidth = w; g.beginPath(); g.moveTo(cx + Math.cos(a) * 80, cy + Math.sin(a) * 80); g.lineTo(cx + Math.cos(a) * 400, cy + Math.sin(a) * 400); g.stroke();
+  });
+  // linie sub-pixel gri (0.35 px) și una cu contrast mic
+  g.lineWidth = 0.35; g.beginPath(); g.moveTo(40, 40); g.lineTo(1060, 92); g.stroke();
+  g.strokeStyle = '#c7c3ba'; g.lineWidth = 2; g.beginPath(); g.moveTo(520, 700); g.lineTo(1060, 640); g.stroke();
+  g.strokeStyle = ink;
+  // întreruptă, punctată, linie-punct
+  g.lineWidth = 3; g.setLineDash([16, 9]); g.beginPath(); g.moveTo(470, 140); g.lineTo(1050, 210); g.stroke();
+  g.lineCap = 'round'; g.lineWidth = 4.5; g.setLineDash([0.01, 12]); g.beginPath(); g.moveTo(470, 190); g.lineTo(980, 330); g.stroke();
+  g.lineCap = 'butt'; g.lineWidth = 1.5; g.setLineDash([18, 5, 2, 5]); g.beginPath(); g.moveTo(470, 300); g.lineTo(900, 420); g.stroke();
+  g.setLineDash([]);
+  // cerc, sinusoidă, spirală
+  g.lineWidth = 3; g.beginPath(); g.arc(960, 470, 80, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 2; g.beginPath();
+  for (let x = 440; x <= 830; x += 2) { const y = 560 + 38 * Math.sin((x - 440) / 40); x === 440 ? g.moveTo(x, y) : g.lineTo(x, y); }
+  g.stroke();
+  g.lineWidth = 1.2; g.beginPath();
+  for (let t = 0; t < 4.2 * Math.PI; t += 0.05) { const r = 6 + 5.2 * t, x = 650 + r * Math.cos(t), y = 310 + r * Math.sin(t); t === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+  g.stroke();
+  // dreptunghi, triunghi, X cu orizontală
+  g.lineWidth = 5; g.strokeRect(300, 470, 110, 150);
+  g.lineWidth = 2; g.beginPath(); g.moveTo(250, 140); g.lineTo(420, 140); g.lineTo(335, 290); g.closePath(); g.stroke();
+  g.lineWidth = 2.2; g.beginPath(); g.moveTo(820, 610); g.lineTo(1000, 720); g.moveTo(820, 720); g.lineTo(1000, 610); g.moveTo(800, 665); g.lineTo(1020, 665); g.stroke();
+  return cv;
+}
+function demoPhoto() {
+  const W = 1200, H = 800, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), R = rng(11);
+  g.fillStyle = '#7d725f'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 520; i++) { // pământ / textură
+    const x = R() * W, y = R() * H, r = 8 + R() * 70, t = R();
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const c = t < 0.5 ? `rgba(60,52,40,${0.05 + R() * 0.1})` : `rgba(170,158,135,${0.05 + R() * 0.1})`;
+    gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  const light = g.createLinearGradient(0, 0, W, H); light.addColorStop(0, 'rgba(255,240,210,0.22)'); light.addColorStop(1, 'rgba(0,0,0,0.25)');
+  g.fillStyle = light; g.fillRect(0, 0, W, H);
+  g.lineCap = 'round';
+  const sticks = [
+    [120, 120, 760, 700, 22, 40, 'bark'], [930, 80, 380, 610, 14, -30, 'pale'], [60, 520, 1120, 380, 9, 25, 'pale'],
+    [640, 60, 860, 760, 26, 55, 'bark'], [1000, 300, 1150, 760, 7, -12, 'bark'], [250, 760, 560, 240, 5, 10, 'pale'],
+    [700, 250, 1130, 130, 11, -20, 'bark'],
+  ];
+  for (const [x1, y1, x2, y2, w, bend, kind] of sticks) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, L = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / L, ny = (x2 - x1) / L;
+    const cx = mx + nx * bend, cy = my + ny * bend;
+    const path = (o, ww, style, alpha = 1) => {
+      g.globalAlpha = alpha; g.strokeStyle = style; g.lineWidth = ww; g.beginPath();
+      g.moveTo(x1 + nx * o, y1 + ny * o); g.quadraticCurveTo(cx + nx * o, cy + ny * o, x2 + nx * o, y2 + ny * o); g.stroke(); g.globalAlpha = 1;
+    };
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 10; g.shadowOffsetX = 6; g.shadowOffsetY = 7;
+    path(0, w, kind === 'bark' ? '#3b2a1c' : '#c9b48e'); g.restore();
+    path(-w * 0.12, w * 0.6, kind === 'bark' ? '#5a4330' : '#e3d2ae');
+    path(-w * 0.22, w * 0.2, kind === 'bark' ? '#7a604a' : '#f6ead0', 0.7);
+  }
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (R() + R() + R() - 1.5) * 9; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+  return cv;
+}
+$('#btnDemoDraw').onclick = () => { applyPreset('drawing'); setImageFromCanvas(demoDrawing(), 'desen-demo.png'); };
+$('#btnDemoPhoto').onclick = () => { applyPreset('photo'); setImageFromCanvas(demoPhoto(), 'foto-demo.png'); };
+
+// ======================= vizor: zoom, mutare, desen =======================
+const cvs = $('#view'), ctx = cvs.getContext('2d');
+let dpr = 1, CW = 0, CH = 0;
+function resize() {
+  const r = stage.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; CW = r.width; CH = r.height;
+  cvs.width = Math.round(CW * dpr); cvs.height = Math.round(CH * dpr); draw();
+}
+new ResizeObserver(() => { const had = CW > 0; resize(); if (!had) fitView(); }).observe(stage);
+function fitView() {
+  if (!S.W || !CW) return;
+  S.z = Math.min(CW / S.W, CH / S.H) * 0.94;
+  S.ox = (CW - S.W * S.z) / 2; S.oy = (CH - S.H * S.z) / 2; draw();
+}
+const sx = (x) => (x + 0.5) * S.z + S.ox, sy = (y) => (y + 0.5) * S.z + S.oy;
+const ix = (X) => (X - S.ox) / S.z - 0.5, iy = (Y) => (Y - S.oy) / S.z - 0.5;
+function zoomAt(f, X, Y) {
+  const nz = Math.min(256, Math.max(0.02, S.z * f)); f = nz / S.z;
+  S.ox = X - (X - S.ox) * f; S.oy = Y - (Y - S.oy) * f; S.z = nz; draw();
+}
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(paint); }
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function visible(L, pad) {
+  const [x0, y0, x1, y1] = L.bb;
+  return sx(x1) >= -pad && sx(x0) <= CW + pad && sy(y1) >= -pad && sy(y0) <= CH + pad;
+}
+function paint() {
+  raf = 0;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = css('--stage'); ctx.fillRect(0, 0, CW, CH);
+  $('#zLabel').textContent = Math.round(S.z * 100) + '%';
+  if (!S.img) return;
+  ctx.imageSmoothingEnabled = S.z < 2;
+  ctx.globalAlpha = S.show.image ? 1 : 0.12;
+  ctx.drawImage(S.img, S.ox, S.oy, S.W * S.z, S.H * S.z);
+  ctx.globalAlpha = 1;
+  if (S.z >= 10) { // grila de pixeli
+    const x0 = Math.max(0, Math.floor(ix(0))), x1 = Math.min(S.W, Math.ceil(ix(CW)) + 1);
+    const y0 = Math.max(0, Math.floor(iy(0))), y1 = Math.min(S.H, Math.ceil(iy(CH)) + 1);
+    ctx.strokeStyle = 'rgba(128,160,180,0.35)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = x0; x <= x1; x++) { const X = Math.round(x * S.z + S.ox) + 0.5; ctx.moveTo(X, Math.max(0, S.oy)); ctx.lineTo(X, Math.min(CH, S.oy + S.H * S.z)); }
+    for (let y = y0; y <= y1; y++) { const Y = Math.round(y * S.z + S.oy) + 0.5; ctx.moveTo(Math.max(0, S.ox), Y); ctx.lineTo(Math.min(CW, S.ox + S.W * S.z), Y); }
+    ctx.stroke();
+  }
+  if (!S.res) return;
+  const colS = css('--straight'), colC = css('--curve'), colSel = css('--sel');
+  const lines = S.res.lines;
+  const drawLine = (L, color, width, halo) => {
+    const p = L.points; if (p.length < 2) return;
+    const seg = (gapMode) => {
+      ctx.beginPath();
+      for (let k = 1; k < p.length; k++) {
+        if (!!L.gapFlags[k] !== gapMode) continue;
+        ctx.moveTo(sx(p[k - 1][0]), sy(p[k - 1][1])); ctx.lineTo(sx(p[k][0]), sy(p[k][1]));
+      }
+      if (gapMode && L.closed && L.gaps > 0 && L.gapFlags.indexOf(1) < 0) { ctx.moveTo(sx(p[p.length - 1][0]), sy(p[p.length - 1][1])); ctx.lineTo(sx(p[0][0]), sy(p[0][1])); }
+      ctx.stroke();
+    };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (halo) { ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = width + 2.5; ctx.setLineDash([]); seg(false); }
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash([]); seg(false);
+    if (S.show.gaps) { ctx.setLineDash([5, 4]); ctx.lineWidth = Math.max(1.2, width * 0.8); seg(true); ctx.setLineDash([]); }
+    if (L.closed && !L.gaps) { ctx.beginPath(); ctx.moveTo(sx(p[p.length - 1][0]), sy(p[p.length - 1][1])); ctx.lineTo(sx(p[0][0]), sy(p[0][1])); ctx.stroke(); }
+  };
+  // banda de grosime măsurată pentru linia selectată
+  if (S.sel >= 0 && lines[S.sel].thickness > 0 && S.z * lines[S.sel].thickness > 3) {
+    const L = lines[S.sel];
+    ctx.save(); ctx.globalAlpha = 0.28; ctx.strokeStyle = colSel; ctx.lineWidth = L.thickness * S.z; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    ctx.beginPath(); L.points.forEach(([x, y], k) => (k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke(); ctx.restore();
+  }
+  const lw = S.z >= 6 ? 1.6 : 2;
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
+    if (i === S.sel || !passes(L) || !visible(L, 20)) continue;
+    drawLine(L, L.type === 'straight' ? colS : colC, i === S.hover ? lw + 1.5 : lw, true);
+  }
+  if (S.sel >= 0) drawLine(lines[S.sel], colSel, lw + 1, true);
+  if (S.show.points || S.z >= 6) { // punctele reale, cu zecimale
+    const r = Math.max(1.4, Math.min(4.5, S.z * 0.13));
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i]; if (!passes(L) || !visible(L, 10)) continue;
+      ctx.fillStyle = i === S.sel ? colSel : '#ffffff';
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1;
+      for (const [x, y] of L.points) {
+        const X = sx(x), Y = sy(y);
+        if (X < -5 || Y < -5 || X > CW + 5 || Y > CH + 5) continue;
+        if (r < 2) ctx.fillRect(X - r, Y - r, 2 * r, 2 * r);
+        else { ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      }
+    }
+  }
+  if (S.show.labels || S.sel >= 0) {
+    ctx.font = '500 12px ' + css('--font-num'); ctx.textBaseline = 'middle';
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i];
+      if (!(S.show.labels || i === S.sel) || !passes(L) || !visible(L, 0)) continue;
+      const [x, y] = L.points[L.points.length >> 1], X = sx(x) + 6, Y = sy(y) - 10, t = '#' + L.id;
+      const w = ctx.measureText(t).width + 8;
+      ctx.fillStyle = 'rgba(10,13,15,0.8)'; ctx.fillRect(X - 2, Y - 9, w, 18);
+      ctx.fillStyle = i === S.sel ? colSel : L.type === 'straight' ? colS : colC; ctx.fillText(t, X + 2, Y);
+    }
+  }
+}
+function passes(L) {
+  if (L.type === 'straight' && !S.show.straight) return false;
+  if (L.type === 'curve' && !S.show.curve) return false;
+  if (S.filter !== 'all' && L.type !== S.filter) return false;
+  return true;
+}
+function hitTest(x, y, tol) {
+  if (!S.res) return -1;
+  let best = -1, bd = tol;
+  S.res.lines.forEach((L, i) => {
+    if (!passes(L)) return;
+    const [x0, y0, x1, y1] = L.bb;
+    if (x < x0 - bd || x > x1 + bd || y < y0 - bd || y > y1 + bd) return;
+    const p = L.points;
+    for (let k = 1; k < p.length; k++) {
+      const ax = p[k - 1][0], ay = p[k - 1][1], dx = p[k][0] - ax, dy = p[k][1] - ay, l2 = dx * dx + dy * dy;
+      const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+      const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+      if (d < bd) { bd = d; best = i; }
+    }
+  });
+  return best;
+}
+// gesturi: mutare cu un deget / mouse, zoom cu rotița sau cu două degete
+const ptrs = new Map(); let drag = null;
+cvs.addEventListener('pointerdown', (e) => {
+  cvs.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (ptrs.size === 1) drag = { x: e.offsetX, y: e.offsetY, ox: S.ox, oy: S.oy, moved: false };
+  else drag = null;
+});
+cvs.addEventListener('pointermove', (e) => {
+  const prev = ptrs.get(e.pointerId);
+  S.mouse = { x: e.offsetX, y: e.offsetY }; updateReadout();
+  if (!prev) { // doar trecere cu mouse-ul: evidențiere
+    if (S.res) { const h = hitTest(ix(e.offsetX), iy(e.offsetY), 7 / S.z); if (h !== S.hover) { S.hover = h; draw(); } }
+    return;
+  }
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y);
+    ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    const [c, d] = [...ptrs.values()], d1 = Math.hypot(c.x - d.x, c.y - d.y);
+    const mx = (c.x + d.x) / 2, my = (c.y + d.y) / 2, pmx = (a.x + b.x) / 2, pmy = (a.y + b.y) / 2;
+    S.ox += mx - pmx; S.oy += my - pmy;
+    if (d0 > 0) zoomAt(d1 / d0, mx, my); else draw();
+    return;
+  }
+  ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (drag) {
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; stage.classList.add('dragging'); }
+    if (drag.moved) { S.ox = drag.ox + dx; S.oy = drag.oy + dy; draw(); }
+  }
+});
+const endPtr = (e) => {
+  const wasDrag = drag && drag.moved;
+  if (ptrs.size === 1 && drag && !wasDrag && S.res) { // clic = selectează linia
+    const h = hitTest(ix(e.offsetX), iy(e.offsetY), 8 / S.z);
+    select(h, false);
+  }
+  ptrs.delete(e.pointerId); stage.classList.remove('dragging');
+  if (ptrs.size === 0) drag = null;
+};
+cvs.addEventListener('pointerup', endPtr);
+cvs.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); drag = null; });
+cvs.addEventListener('pointerleave', () => { S.mouse = null; updateReadout(); if (S.hover >= 0) { S.hover = -1; draw(); } });
+cvs.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), e.offsetX, e.offsetY); }, { passive: false });
+$('#zIn').onclick = () => zoomAt(1.6, CW / 2, CH / 2);
+$('#zOut').onclick = () => zoomAt(1 / 1.6, CW / 2, CH / 2);
+$('#zFit').onclick = fitView;
+$('#z1').onclick = () => zoomAt(1 / S.z, CW / 2, CH / 2);
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.key === '+' || e.key === '=') zoomAt(1.5, CW / 2, CH / 2);
+  else if (e.key === '-') zoomAt(1 / 1.5, CW / 2, CH / 2);
+  else if (e.key === '0') fitView();
+  else if (e.key === 'Escape') select(-1, false);
+});
+function updateReadout() {
+  const el = $('#readout');
+  if (!S.img) return;
+  if (!S.mouse) { el.textContent = `${S.W} × ${S.H} px · ${S.name}`; return; }
+  const x = ix(S.mouse.x), y = iy(S.mouse.y), px = Math.round(x), py = Math.round(y);
+  let v = '';
+  if (px >= 0 && py >= 0 && px < S.W && py < S.H) {
+    const k = 4 * (py * S.W + px), d = S.imageData.data;
+    v = ` · pixel (${px}, ${py}) = ${((0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]) / 255).toFixed(3)}`;
+  }
+  el.textContent = `x ${x.toFixed(2)}  y ${y.toFixed(2)}${v}`;
+}
+
+// ======================= panou: rezumat, listă, detalii =======================
+const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+const typeName = (L) => (L.type === 'straight' ? 'dreaptă' : L.closed ? 'curbă închisă' : 'curbă');
+function renderSummary() {
+  const r = S.res;
+  const st = r ? r.lines.filter((L) => L.type === 'straight').length : null;
+  $('#sStraight').textContent = r ? st : '–';
+  $('#sCurve').textContent = r ? r.lines.length - st : '–';
+  $('#sPoints').textContent = r ? grp(r.lines.reduce((a, L) => a + L.points.length, 0)) : '–';
+  $('#sTime').textContent = r ? ((r.stats.msDetect + r.stats.msGroup) / 1000).toFixed(2) : '–';
+  const hud = $('#hudTop'); hud.innerHTML = '';
+  if (!r) return;
+  const add = (t, cls) => { const s = document.createElement('span'); s.className = 'chip num ' + (cls || ''); s.textContent = t; hud.appendChild(s); };
+  const pol = { dark: 'linii închise', light: 'linii deschise', both: 'închise + deschise', edge: 'margini' }[r.stats.polarity];
+  add(pol);
+  if (r.stats.scale !== 1) add(`lucru ${r.stats.processedWidth}×${r.stats.processedHeight}`);
+  if (r.stats.noise > 0.004) add('zgomot σ ' + (r.stats.noise * 100).toFixed(1) + '%');
+}
+const LIST_MAX = 400;
+function renderList() {
+  const tb = $('#tbody'); tb.innerHTML = '';
+  $('#listMore').textContent = ''; $('#listCount').textContent = '';
+  if (!S.res) { tb.innerHTML = '<tr><td colspan="6" class="empty">Se încarcă…</td></tr>'; return; }
+  const rows = S.res.lines.map((L, i) => [L, i]).filter(([L]) => passes(L));
+  $('#listCount').textContent = rows.length + (rows.length === 1 ? ' linie' : ' linii');
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Nicio linie. Încearcă un contrast minim mai mic în Setări.</td></tr>'; return; }
+  const frag = document.createDocumentFragment();
+  for (const [L, i] of rows.slice(0, LIST_MAX)) {
+    const tr = document.createElement('tr'); tr.dataset.i = i; if (i === S.sel) tr.className = 'sel';
+    tr.innerHTML = `<td>${L.id}</td><td><span class="typ"><span class="sw" style="background:var(${L.type === 'straight' ? '--straight' : '--curve'})"></span>${typeName(L)}</span></td>` +
+      `<td>${L.length.toFixed(1)}</td><td>${L.type === 'straight' ? L.angle.toFixed(2) + '°' : '–'}</td><td>${L.thickness ? L.thickness.toFixed(2) : '–'}</td><td>${L.gaps || ''}</td>`;
+    frag.appendChild(tr);
+  }
+  tb.appendChild(frag);
+  if (rows.length > LIST_MAX) $('#listMore').textContent = `Se arată primele ${LIST_MAX} (cele mai lungi). Restul sunt în export.`;
+}
+$('#tbody').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) select(+tr.dataset.i, true); });
+$('#tbody').addEventListener('mouseover', (e) => { const tr = e.target.closest('tr[data-i]'); const h = tr ? +tr.dataset.i : -1; if (h !== S.hover) { S.hover = h; draw(); } });
+$('#tbody').addEventListener('mouseleave', () => { S.hover = -1; draw(); });
+function select(i, zoom) {
+  S.sel = i; renderDetail();
+  document.querySelectorAll('#tbody tr').forEach((tr) => tr.classList.toggle('sel', +tr.dataset.i === i));
+  if (i >= 0 && zoom) {
+    const [x0, y0, x1, y1] = S.res.lines[i].bb, w = Math.max(8, x1 - x0), h = Math.max(8, y1 - y0);
+    S.z = Math.min(64, Math.min(CW / w, CH / h) * 0.7);
+    S.ox = CW / 2 - ((x0 + x1) / 2 + 0.5) * S.z; S.oy = CH / 2 - ((y0 + y1) / 2 + 0.5) * S.z;
+  }
+  if (i >= 0 && !zoom) { const tr = document.querySelector(`#tbody tr[data-i="${i}"]`); if (tr) tr.scrollIntoView({ block: 'nearest' }); }
+  draw();
+}
+function f3(v) { return (Math.round(v * 1000) / 1000).toFixed(3); }
+function renderDetail() {
+  const box = $('#detail');
+  if (S.sel < 0 || !S.res) { box.innerHTML = ''; return; }
+  const L = S.res.lines[S.sel], p0 = L.points[0], p1 = L.points[L.points.length - 1];
+  const rows = [];
+  if (L.type === 'straight') {
+    rows.push(['capăt A', `(${f3(L.seg.x1)}, ${f3(L.seg.y1)})`], ['capăt B', `(${f3(L.seg.x2)}, ${f3(L.seg.y2)})`]);
+    rows.push(['lungime', L.length.toFixed(3) + ' px'], ['unghi', L.angle.toFixed(3) + '°']);
+  } else {
+    rows.push(['început', `(${f3(p0[0])}, ${f3(p0[1])})`], ['sfârșit', `(${f3(p1[0])}, ${f3(p1[1])})`], ['lungime pe traseu', L.length.toFixed(2) + ' px']);
+    if (L.circle) rows.push(['arc de cerc', `R = ${L.circle.r.toFixed(2)} px, centru (${L.circle.cx.toFixed(2)}, ${L.circle.cy.toFixed(2)})`]);
+  }
+  if (L.thickness) rows.push(['grosime', L.thickness.toFixed(3) + ' px']);
+  if (L.contrast) rows.push(['contrast', (L.contrast * 100).toFixed(1) + ' %']);
+  rows.push(['abatere de la dreaptă', `max ${L.maxDev.toFixed(3)} · medie ${L.rms.toFixed(3)} px`]);
+  rows.push(['puncte', L.points.length + (L.tokens ? ` (din care ${L.tokens} pete separate)` : '')]);
+  if (L.gaps) rows.push(['goluri', `${L.gaps}, în total ${L.gapLength.toFixed(1)} px`]);
+  rows.push(['culoare', { dark: 'mai închisă decât fundalul', light: 'mai deschisă decât fundalul', edge: 'margine' }[L.polarity]]);
+  box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--sel)"></span>Linia #${L.id} · ${typeName(L)}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+    `<div class="row" style="margin-top:10px"><button class="btn small" type="button" id="dZoom">Mărește pe ea</button><button class="btn small" type="button" id="dCopy">Copiază punctele</button><button class="btn small" type="button" id="dClose">Închide</button></div></div>`;
+  $('#dZoom').onclick = () => select(S.sel, true);
+  $('#dClose').onclick = () => select(-1, false);
+  $('#dCopy').onclick = () => copyText(JSON.stringify(L.points), 'Punctele liniei #' + L.id + ' au fost copiate.');
+}
+// toggles + filtru
+const bindShow = (id, key) => $(id).addEventListener('change', (e) => { S.show[key] = e.target.checked; renderList(); draw(); });
+bindShow('#shStraight', 'straight'); bindShow('#shCurve', 'curve'); bindShow('#shGaps', 'gaps');
+bindShow('#shPoints', 'points'); bindShow('#shLabels', 'labels'); bindShow('#shImage', 'image');
+document.querySelectorAll('input[name="flt"]').forEach((r) => r.addEventListener('change', () => { S.filter = r.value; renderList(); draw(); }));
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+  document.querySelectorAll('.tabpane').forEach((p) => { p.hidden = p.id !== 'tab-' + b.dataset.tab; });
+  if (b.dataset.tab === 'export') renderExport();
+}));
+
+// ======================= export =======================
+function exportJSON() {
+  const r = S.res; if (!r) return '';
+  const lines = r.lines.map((L) => {
+    const o = { id: L.id, tip: L.type === 'straight' ? 'dreapta' : 'curba', inchisa: L.closed, culoare: L.polarity,
+      lungime: L.length, grosime: L.thickness, contrast: L.contrast, abatere_max: L.maxDev, abatere_medie: L.rms,
+      goluri: L.gaps, lungime_goluri: L.gapLength };
+    if (L.type === 'straight') { o.unghi = L.angle; o.capete = [[L.seg.x1, L.seg.y1], [L.seg.x2, L.seg.y2]]; }
+    if (L.circle) o.cerc = { cx: +L.circle.cx.toFixed(3), cy: +L.circle.cy.toFixed(3), r: +L.circle.r.toFixed(3) };
+    o.puncte = L.points;
+    if (L.gaps) o.gol_inainte_de = L.gapFlags.map((g, k) => (g ? k : -1)).filter((k) => k >= 0);
+    return o;
+  });
+  const head = { imagine: { nume: S.name, latime: S.W, inaltime: S.H }, setari: S.opts, statistici: r.stats };
+  return '{\n"imagine": ' + JSON.stringify(head.imagine) + ',\n"setari": ' + JSON.stringify(head.setari) + ',\n"statistici": ' + JSON.stringify(head.statistici) +
+    ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
+}
+function exportCSV() {
+  const r = S.res; if (!r) return '';
+  const rows = ['id,tip,inchisa,culoare,lungime,unghi,grosime,contrast,x1,y1,x2,y2,abatere_max,goluri,puncte'];
+  for (const L of r.lines) {
+    const a = L.type === 'straight' ? [L.seg.x1, L.seg.y1, L.seg.x2, L.seg.y2] : [...L.points[0], ...L.points[L.points.length - 1]];
+    rows.push([L.id, L.type === 'straight' ? 'dreapta' : 'curba', L.closed ? 1 : 0, L.polarity, L.length, L.type === 'straight' ? L.angle : '', L.thickness, L.contrast, ...a, L.maxDev, L.gaps, L.points.length].join(','));
+  }
+  return rows.join('\n') + '\n';
+}
+function renderExport() {
+  if ($('#tab-export').hidden) return;
+  const t = radio('fmt') === 'csv' ? exportCSV() : exportJSON();
+  const ta = $('#exportText');
+  ta.value = t.length > 400000 ? t.slice(0, 400000) + '\n… (trunchiat în previzualizare; „Copiază” ia tot)' : t;
+}
+document.querySelectorAll('input[name="fmt"]').forEach((r) => r.addEventListener('change', renderExport));
+function copyText(t, msg) {
+  const fallback = () => { const ta = $('#exportText'); ta.value = t; ta.focus(); ta.select(); try { document.execCommand('copy'); toast(msg); } catch (e) { toast('Selectează textul și copiază-l manual.'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast(msg), fallback);
+  else fallback();
+}
+$('#btnCopy').onclick = () => copyText(radio('fmt') === 'csv' ? exportCSV() : exportJSON(), 'Copiat.');
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const baseName = () => (S.name || 'imagine').replace(/\.[^.]+$/, '');
+$('#btnDownload').onclick = () => {
+  const csv = radio('fmt') === 'csv';
+  download(new Blob([csv ? exportCSV() : exportJSON()], { type: csv ? 'text/csv' : 'application/json' }), baseName() + (csv ? '-linii.csv' : '-linii.json'));
+};
+$('#btnPng').onclick = () => {
+  if (!S.res) return;
+  const k = Math.min(2, 4000 / Math.max(S.W, S.H)), c = document.createElement('canvas'); c.width = Math.round(S.W * k); c.height = Math.round(S.H * k);
+  const g = c.getContext('2d'); g.drawImage(S.img, 0, 0, c.width, c.height);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  for (const L of S.res.lines) {
+    g.strokeStyle = L.type === 'straight' ? css('--straight') : css('--curve'); g.lineWidth = Math.max(1.5, 2 * k);
+    g.beginPath(); L.points.forEach(([x, y], i) => (i ? g.lineTo((x + 0.5) * k, (y + 0.5) * k) : g.moveTo((x + 0.5) * k, (y + 0.5) * k))); if (L.closed) g.closePath(); g.stroke();
+  }
+  c.toBlob((b) => download(b, baseName() + '-linii.png'), 'image/png');
+};
+let toastT = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2200); }
+
+// ======================= pornire: desenul demo, deja analizat =======================
+applyPreset('drawing'); syncOutputs(); resize();
+setImageFromCanvas(demoDrawing(), 'desen-demo.png');
+window.addEventListener('resize', () => { draw(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+})();
+</script>
+</body>
+</html>

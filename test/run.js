@@ -1,0 +1,153 @@
+// Teste numerice: precizie sub-pixel, grosime, unghi, clasificare, goluri.
+// Rulare: node test/run.js  [--png]  (cu --png scrie suprapuneri în test/out/)
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const LD = require('../lines.js')();
+const { Canvas, toRGBA, overlayPNG, distSeg } = require('./synth.js');
+
+const PNG = process.argv.includes('--png');
+const OUT = path.join(__dirname, 'out');
+if (PNG) fs.mkdirSync(OUT, { recursive: true });
+
+let failures = 0;
+function check(cond, msg) { if (!cond) { failures++; console.log('  ✗ ' + msg); } else console.log('  ✓ ' + msg); }
+
+function run(name, cv, opts, renderOpts) {
+  const gray = cv.render(renderOpts);
+  const img = toRGBA(gray, cv.w, cv.h);
+  const res = LD.detect(img, Object.assign({ maxSize: 0 }, opts));
+  if (PNG) overlayPNG(path.join(OUT, name + '.png'), gray, cv.w, cv.h, res.lines, 2);
+  console.log(`\n[${name}] ${res.lines.length} linii · ${res.stats.points} puncte · detecție ${res.stats.msDetect} ms · grupare ${res.stats.msGroup} ms`);
+  return res;
+}
+
+// potrivește linii detectate cu segmente adevărate
+function matchSeg(res, s) {
+  const tol = s.w / 2 + 2;
+  return res.lines.filter((L) => {
+    const inside = L.points.filter(([x, y]) => distSeg(x, y, s.x1, s.y1, s.x2, s.y2) <= tol).length;
+    return inside >= 0.8 * L.points.length;
+  });
+}
+function perpErr(L, s) { // eroare medie a centrului (fără capete)
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1, Ls = Math.hypot(dx, dy), ux = dx / Ls, uy = dy / Ls;
+  const errs = [];
+  for (const [x, y] of L.points) {
+    const t = (x - s.x1) * ux + (y - s.y1) * uy;
+    if (t < s.w + 3 || t > Ls - s.w - 3) continue;
+    errs.push(Math.abs(-(x - s.x1) * uy + (y - s.y1) * ux));
+  }
+  return errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : NaN;
+}
+function trueAngle(s) { return ((Math.atan2(-(s.y2 - s.y1), s.x2 - s.x1) * 180 / Math.PI) % 180 + 180) % 180; }
+function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180 - d); }
+
+// ---------------------------------------------------------------- 1. drepte
+{
+  const widths = [0.5, 1, 1.7, 3, 5, 8, 13];
+  const angles = [0, 8, 30, 45, 61, 90, 117, 152];
+  const cell = 110, cv = new Canvas(angles.length * cell, widths.length * cell);
+  widths.forEach((wd, r) => angles.forEach((a, c) => {
+    const cx = c * cell + cell / 2 + 0.37 * ((r * 7 + c * 3) % 5) / 5, cy = r * cell + cell / 2 + 0.29 * ((r * 3 + c * 5) % 7) / 7;
+    const L = 80, ux = Math.cos(a * Math.PI / 180), uy = -Math.sin(a * Math.PI / 180);
+    cv.bar(cx - ux * L / 2, cy - uy * L / 2, cx + ux * L / 2, cy + uy * L / 2, wd);
+  }));
+  const res = run('drepte', cv, { commonInk: true });
+  let worstC = 0, worstW = 0, worstA = 0, missing = 0, split = 0, curved = 0;
+  const rows = [];
+  for (const s of cv.shapes) {
+    const m = matchSeg(res, s);
+    if (!m.length) { missing++; rows.push(`w=${s.w} ${trueAngle(s).toFixed(0)}°: LIPSĂ`); continue; }
+    if (m.length > 1) split++;
+    const L = m.sort((a, b) => b.length - a.length)[0];
+    if (L.type !== 'straight') curved++;
+    const ce = perpErr(L, s), we = Math.abs(L.thickness - s.w), ae = angDiff(L.angle, trueAngle(s));
+    worstC = Math.max(worstC, ce); worstW = Math.max(worstW, we / Math.max(1, s.w)); worstA = Math.max(worstA, ae);
+    rows.push(`w=${s.w.toString().padEnd(4)} ${trueAngle(s).toFixed(0).padStart(3)}°  centru ±${ce.toFixed(3)}px  grosime ${L.thickness.toFixed(2)} (adev. ${s.w})  unghi ${L.angle.toFixed(2)}°  bucăți ${m.length} ${L.type}`);
+  }
+  rows.forEach((r) => console.log('   ' + r));
+  const extra = res.lines.filter((L) => !cv.shapes.some((s) => matchSeg({ lines: [L] }, s).length)).length;
+  check(missing === 0, `toate cele ${cv.shapes.length} drepte găsite (lipsă: ${missing})`);
+  check(split === 0, `fiecare dreaptă într-o singură bucată (fragmentate: ${split})`);
+  check(curved === 0, `toate clasificate „dreaptă” (greșit: ${curved})`);
+  check(extra === 0, `fără linii false (în plus: ${extra})`);
+  check(worstC < 0.15, `eroare centru maximă < 0.15 px (obținut ${worstC.toFixed(3)})`);
+  check(worstA < 0.5, `eroare unghi maximă < 0.5° (obținut ${worstA.toFixed(3)}°)`);
+  check(worstW < 0.25, `eroare relativă grosime < 25% (obținut ${(worstW * 100).toFixed(1)}%)`);
+}
+
+// ---------------------------------------------------------------- 2. curbe vs drepte
+{
+  const cv = new Canvas(520, 300);
+  cv.circle(90, 90, 55, 2, 'cerc');
+  const sine = []; for (let x = 180; x <= 500; x += 2) sine.push([x, 80 + 30 * Math.sin((x - 180) / 32)]);
+  cv.poly(sine, 2.5, 'sinus');
+  cv.seg(30, 220, 490, 250, 2, 'dreapta-lunga');
+  const arc = []; for (let a = 200; a <= 340; a += 2) arc.push([260 + 120 * Math.cos(a * Math.PI / 180), 330 + 120 * Math.sin(a * Math.PI / 180)]);
+  cv.poly(arc, 3, 'arc');
+  const res = run('curbe', cv, {});
+  res.lines.forEach((L) => console.log(`   #${L.id} ${L.type} L=${L.length.toFixed(1)} închisă=${L.closed} ${L.circle ? 'R=' + L.circle.r.toFixed(2) : ''}`));
+  const curves = res.lines.filter((L) => L.type === 'curve'), straights = res.lines.filter((L) => L.type === 'straight');
+  check(curves.length === 3, `3 curbe (cerc, sinus, arc) — obținut ${curves.length}`);
+  check(straights.length === 1, `1 dreaptă — obținut ${straights.length}`);
+  const circ = curves.find((L) => L.closed);
+  check(!!circ && circ.circle && Math.abs(circ.circle.r - 55) < 0.2, `cercul e închis, R≈55 (obținut ${circ && circ.circle ? circ.circle.r.toFixed(3) : '-'})`);
+}
+
+// ---------------------------------------------------------------- 3. goluri: întreruptă, punctată
+{
+  const cv = new Canvas(520, 260);
+  cv.dashed(20, 40, 500, 40, 2, 10, 6, 'intrerupta');
+  cv.dashed(20, 80, 500, 120, 1.5, 6, 5, 'intrerupta-oblica');
+  cv.dotted(20, 170, 500, 170, 1.8, 9, 'punctata');
+  cv.dotted(30, 240, 480, 200, 1.4, 7, 'punctata-oblica');
+  const res = run('goluri', cv, {});
+  res.lines.forEach((L) => console.log(`   #${L.id} ${L.type} L=${L.length.toFixed(1)} goluri=${L.gaps} puncte-izolate=${L.tokens} unghi=${L.angle.toFixed(2)}`));
+  for (const s of cv.shapes) {
+    const m = matchSeg(res, s);
+    const L = m[0];
+    const cover = L ? L.length / Math.hypot(s.x2 - s.x1, s.y2 - s.y1) : 0;
+    check(m.length === 1 && cover > 0.9 && L.type === 'straight', `${s.tag}: o singură dreaptă, acoperire ${(cover * 100).toFixed(0)}% (bucăți ${m.length})`);
+  }
+}
+
+// ---------------------------------------------------------------- 4. intersecții + dreptunghi
+{
+  const cv = new Canvas(420, 300);
+  cv.seg(20, 30, 200, 270, 2, 'x1'); cv.seg(20, 270, 200, 30, 2, 'x2');
+  cv.seg(10, 150, 210, 150, 1.5, 'x3');
+  cv.poly([[250, 40], [400, 40], [400, 260], [250, 260], [250, 40]], 3, 'dreptunghi');
+  const res = run('intersectii', cv, {});
+  res.lines.forEach((L) => console.log(`   #${L.id} ${L.type} L=${L.length.toFixed(1)} goluri=${L.gaps} unghi=${L.angle.toFixed(2)}`));
+  for (const s of cv.shapes.slice(0, 3)) {
+    const m = matchSeg(res, s);
+    const cover = m[0] ? m[0].length / Math.hypot(s.x2 - s.x1, s.y2 - s.y1) : 0;
+    check(m.length === 1 && cover > 0.9, `${s.tag}: trece prin intersecție ca o singură linie (bucăți ${m.length}, acoperire ${(cover * 100).toFixed(0)}%)`);
+  }
+  const rect = res.lines.filter((L) => L.points.every(([x]) => x > 230));
+  check(rect.length === 4 && rect.every((L) => L.type === 'straight'), `dreptunghiul → 4 drepte (obținut ${rect.length}: ${rect.map((L) => L.type).join(',')})`);
+}
+
+// ---------------------------------------------------------------- 5. zgomot + linii luminoase
+{
+  const cv = new Canvas(400, 300);
+  cv.seg(20, 30, 380, 60, 1.2); cv.seg(30, 280, 370, 120, 4); cv.circle(200, 170, 60, 2);
+  const res = run('zgomot', cv, { polarity: 'auto' }, { bg: 0.15, ink: 0.85, noise: 0.06, seed: 7 });
+  res.lines.forEach((L) => console.log(`   #${L.id} ${L.type} ${L.polarity} L=${L.length.toFixed(1)} grosime=${L.thickness.toFixed(2)}`));
+  check(res.stats.polarity === 'light', `polaritate auto = linii luminoase (obținut ${res.stats.polarity})`);
+  check(res.lines.length === 3, `3 linii în zgomot puternic (obținut ${res.lines.length})`);
+}
+
+// ---------------------------------------------------------------- 6. margini
+{
+  const cv = new Canvas(300, 200);
+  cv.disk(150, 100, 60);
+  const res = run('margini', cv, { mode: 'edges' });
+  res.lines.forEach((L) => console.log(`   #${L.id} ${L.type} L=${L.length.toFixed(1)} închisă=${L.closed} ${L.circle ? 'R=' + L.circle.r.toFixed(3) : ''}`));
+  check(res.lines.length === 1 && res.lines[0].closed && res.lines[0].circle && Math.abs(res.lines[0].circle.r - 60) < 0.15,
+    `conturul discului: o curbă închisă, R≈60 (obținut ${res.lines.length} linii, R=${res.lines[0] && res.lines[0].circle ? res.lines[0].circle.r.toFixed(3) : '-'})`);
+}
+
+console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
+process.exitCode = failures ? 1 : 0;
