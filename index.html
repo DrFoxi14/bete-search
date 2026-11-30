@@ -314,7 +314,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <h4>Dreaptă sau curbă</h4>
         <div class="field"><label for="straightTol">Abatere maximă pentru „dreaptă”</label><output for="straightTol" id="o_straightTol"></output><input type="range" id="straightTol" min="0.2" max="12" step="0.1" value="1.5"></div>
         <div class="field"><label for="cornerAngle">Colț: despică la cotituri peste</label><output for="cornerAngle" id="o_cornerAngle"></output><input type="range" id="cornerAngle" min="0" max="90" step="1" value="35"><span class="hint">0 = nu despica niciodată la colțuri.</span></div>
-        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="8"></div>
+        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="5"></div>
       </div>
       <div class="group">
         <h4>Precizie</h4>
@@ -384,7 +384,7 @@ const S = {
 
 // ======================= setări =======================
 const PRESETS = {
-  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 8, dotted: true, autoNoise: true, innerDetail: false, maxSize: 2400 },
+  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 5, dotted: true, autoNoise: true, innerDetail: false, maxSize: 2400 },
   photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true, maxSize: 1600 },
 };
 const fmt = {
