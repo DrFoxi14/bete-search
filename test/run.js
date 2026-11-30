@@ -287,5 +287,22 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 4, 'liniile portativului rămân linii');
 }
 
+// ---------------------------------------------------------------- 13. „do”: linia suplimentară scurtă care trece prin capul notei
+{
+  const cv = new Canvas(70, 50);
+  for (const y0 of [6, 16, 26, 36]) cv.seg(2, y0, 68, y0, 1.3);              // portativul (ultima linie la y = 36)
+  const hx = 30, hy = 45.6;                                                   // capul „do”-ului, sub portativ
+  cv.seg(hx - 9, 45.3, hx + 9.5, 45.3, 1.3);                                  // linia suplimentară: iese ~3 px de o parte și de alta
+  cv._fill(hx - 7, hy - 6, hx + 7, hy + 6, (px, py) => { const c = Math.cos(0.5), s = Math.sin(0.5), u = (px - hx) * c + (py - hy) * s, v = -(px - hx) * s + (py - hy) * c; return (u / 6) ** 2 + (v / 4.2) ** 2 <= 1; });
+  cv.seg(hx + 5.5, hy - 2.5, hx + 5.5, hy - 30, 1.3);                         // tija
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'do.png'), img, cv.w, cv.h, res.lines, 8);
+  const ledger = res.lines.filter((L) => L.type === 'straight' && (L.angle < 5 || L.angle > 175) && Math.abs(L.seg.y1 - 45.3) < 0.8 && L.length > 14 && L.length < 22);
+  console.log(`\n[do] ${res.lines.length} linii, ${res.blobs.length} pete`);
+  check(res.blobs.filter((B) => Math.hypot(B.x - hx, B.y - hy) < 1.2).length === 1, 'capul notei e o pată');
+  check(ledger.length === 1, `linia suplimentară prin cap, întreagă (~18.5 px) (obținut ${ledger.map((L) => L.length.toFixed(1)).join(', ') || 'nimic'})`);
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

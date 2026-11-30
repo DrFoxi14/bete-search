@@ -74,6 +74,8 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    înclinarea și aria. Nucleul unei pete e cerneala aflată la ≥ 2 px de hârtie, groasă undeva de ~5 px,
    care nu stă pe corpul unei linii la fel de groase (grinzi, barele diezilor) și umple aproape toată
    elipsa ei (o buclă groasă de cifră, nu). Punctele mici și izolate, rotunde, sunt și ele pete.
+   Dacă din pată ies două cioturi subțiri, pe direcții opuse și pe aceeași dreaptă (linia suplimentară a
+   unui „do” care taie capul notei), ele devin o singură linie care trece pe sub pată.
 11. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
