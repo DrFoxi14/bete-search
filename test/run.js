@@ -304,5 +304,33 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(ledger.length === 1, `linia suplimentară prin cap, întreagă (~18.5 px) (obținut ${ledger.map((L) => L.length.toFixed(1)).join(', ') || 'nimic'})`);
 }
 
+// ---------------------------------------------------------------- 14. acord de terță, doime, pauză de optime
+{
+  const cv = new Canvas(110, 56);
+  for (const y0 of [8, 18, 28, 38, 48]) cv.seg(2, y0, 108, y0, 1.3);
+  const ell = (x0, y0, a, b, th, hole) => cv._fill(x0 - a - 1, y0 - a - 1, x0 + a + 1, y0 + a + 1, (px, py) => {
+    const c = Math.cos(th), s = Math.sin(th), u = (px - x0) * c + (py - y0) * s, v = -(px - x0) * s + (py - y0) * c;
+    if ((u / a) ** 2 + (v / b) ** 2 > 1) return false;
+    if (!hole) return true;
+    const c2 = Math.cos(hole[2]), s2 = Math.sin(hole[2]), u2 = (px - x0) * c2 + (py - y0) * s2, v2 = -(px - x0) * s2 + (py - y0) * c2;
+    return (u2 / hole[0]) ** 2 + (v2 / hole[1]) ** 2 > 1;
+  });
+  ell(20, 23, 6, 4.2, -0.45); ell(20, 33, 6, 4.2, -0.45);                  // acord de terță: capete lipite
+  cv.seg(25.5, 21, 25.5, 2, 1.3);
+  ell(55, 23, 6.2, 4.3, -0.4, [4.6, 1.6, -0.75]);                          // doime: cap gol, între două linii
+  cv.seg(60.6, 21, 60.6, 2, 1.3);
+  cv.disk(86, 20.5, 2.4); cv.poly([[88, 22.3], [90.5, 22.6], [93, 20.5]], 1.0); cv.seg(93, 20.5, 88.5, 40, 1.4); // pauză de optime
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'acord-doime-pauza.png'), img, cv.w, cv.h, res.lines, 8);
+  const near = (x, y, r) => res.blobs.filter((B) => Math.hypot(B.x - x, B.y - y) <= r);
+  console.log(`\n[acord, doime, pauză] ${res.lines.length} linii, ${res.blobs.length} pete`);
+  check(near(20, 23, 1.5).length === 1 && near(20, 33, 1.5).length === 1, 'acordul de terță: două pete, nu una (capetele lipite se despart la talie)');
+  check(!res.lines.some((L) => L.points.filter(([x, y]) => Math.hypot(x - 20, y - 28) < 9).length > 0.8 * L.points.length && L.length > 4), 'nicio linie trasă prin interiorul celor două capete');
+  const ring = res.lines.filter((L) => L.closed && L.type === 'curve' && L.points.every(([x, y]) => Math.hypot(x - 55, y - 23) < 7));
+  check(ring.length === 1, `doimea: capul gol e o singură curbă închisă (obținut ${ring.length})`);
+  check(near(86, 20.5, 1).length === 1, 'pauza de optime: bila ei e o pată');
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

@@ -384,7 +384,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <li><b>Dreapta ca model.</b> O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea, și pe sub alte obiecte (un cap de notă, o grindă), până reapare hârtia albă. Cârligele de la capete se taie, iar cocoașele scurte (unde ceva e lipit de linie) se readuc pe dreaptă.</li>
         <li><b>A doua trecere.</b> Liniile subțiri se șterg acolo unde se văd singure, iar ce rămâne se caută din nou. Așa apar trăsăturile groase ascunse sub ele, de exemplu barele diezilor puse peste o linie de portativ.</li>
         <li><b>Scheletul.</b> Pentru litere, chei și alte forme unde trăsăturile se lipesc între ele, cerneala se subțiază uniform din margini până rămâne o linie de un pixel. Aceasta se taie în ramuri la îmbinări; ramurile care trec drept printr-o îmbinare se unesc, mustățile scurte de la colțuri se taie, iar vârful unui „A” sau „V” se păstrează. Fiecare punct se mută apoi sub-pixel în centrul cernelii. Se păstrează doar ramurile pe care prima trecere nu le găsise.</li>
-        <li><b>Pete.</b> Cerneala groasă în toate direcțiile (capete de note, puncte, bila cheii sol) nu e linie: nu are o direcție. Se raportează separat, ca elipsă: centrul sub-pixel, cele două axe, înclinarea și aria cernelii. Dacă din pată ies două cioturi subțiri pe aceeași dreaptă, de o parte și de alta (linia suplimentară a unui „do” care taie capul notei), ele sunt o singură linie care trece pe sub pată.</li>
+        <li><b>Pete.</b> Cerneala groasă în toate direcțiile (capete de note, puncte, bila cheii sol) nu e linie: nu are o direcție. Se raportează separat, ca elipsă: centrul sub-pixel, cele două axe, înclinarea și aria cernelii. Dacă din pată ies două cioturi subțiri pe aceeași dreaptă, de o parte și de alta (linia suplimentară a unui „do” care taie capul notei), ele sunt o singură linie care trece pe sub pată. Două capete lipite (un acord de terță) se despart la „talie”, iar liniile care intrau într-o pată se taie la marginea ei. Cele mici și rotunde se numesc „punct”.</li>
+        <li><b>Inele.</b> Cerneala din jurul unei găuri albe mici, ovală și fără latură dreaptă (capul gol al unei doimi, litera „o”, bucla unei chei), e o singură curbă închisă, pe mijlocul cernelii — nu bucăți drepte.</li>
         <li><b>„De ce?”</b> Butonul de lângă zoom: atingi cerneala unde lipsește o linie și pagina îți spune ce s-a întâmplat acolo — hârtie, pată, bucată prea scurtă, puncte aruncate (și de ce) — și ce setare ar putea ajuta.</li>
         <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
       </ol>
@@ -733,11 +734,12 @@ function paint() {
     const colB = css('--blob');
     S.res.blobs.forEach((B, i) => {
       if (!visible(B, 10)) return;
-      const sel = i === S.bsel;
-      ctx.beginPath(); ctx.ellipse(sx(B.x), sy(B.y), Math.max(1.5, B.rx * S.z), Math.max(1.5, B.ry * S.z), -B.angle * Math.PI / 180, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = (sel ? lw + 1 : lw) + 2.5; ctx.stroke();
-      ctx.strokeStyle = sel ? colSel : colB; ctx.lineWidth = sel ? lw + 1 : lw; ctx.stroke();
-      if (S.z >= 4) { ctx.fillStyle = sel ? colSel : colB; ctx.fillRect(sx(B.x) - 1.5, sy(B.y) - 1.5, 3, 3); }
+      const sel = i === S.bsel, X = sx(B.x), Y = sy(B.y), rx = Math.max(1.5, B.rx * S.z), ry = Math.max(1.5, B.ry * S.z), th = -B.angle * Math.PI / 180;
+      ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, th, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = lw + 2.5; ctx.stroke();
+      ctx.strokeStyle = colB; ctx.lineWidth = lw; ctx.stroke(); // aceeași culoare și selectată: selecția e conturul de afară
+      if (sel) { ctx.setLineDash([5, 4]); ctx.strokeStyle = colSel; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(X, Y, rx + 6, ry + 6, th, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      if (S.z >= 4) { ctx.fillStyle = colB; ctx.fillRect(X - 1.5, Y - 1.5, 3, 3); }
     });
   }
   if (S.whyAt) { // punctul întrebat și, dacă e cazul, bucata aruncată de acolo
@@ -933,7 +935,7 @@ function renderList() {
 }
 function blobRow(B, i) {
   const tr = document.createElement('tr'); tr.dataset.b = i; if (i === S.bsel) tr.className = 'sel';
-  tr.innerHTML = `<td>P${B.id}</td><td><span class="typ"><span class="sw" style="background:var(--blob);border-radius:50%"></span>pată</span></td>` +
+  tr.innerHTML = `<td>P${B.id}</td><td><span class="typ"><span class="sw" style="background:var(--blob);border-radius:50%"></span>${B.kind === 'punct' ? 'punct' : 'pată'}</span></td>` +
     `<td>${(2 * B.rx).toFixed(1)}</td><td>${B.rx > 1.15 * B.ry ? B.angle.toFixed(1) + '°' : '–'}</td><td>${(2 * B.ry).toFixed(2)}</td><td></td>`;
   return tr;
 }
@@ -973,8 +975,8 @@ function renderDetail() {
     const B = S.res.blobs[S.bsel];
     const rows = [['centru', `(${f3(B.x)}, ${f3(B.y)})`], ['elipsă', `${(2 * B.rx).toFixed(2)} × ${(2 * B.ry).toFixed(2)} px`],
       ['înclinare', B.angle.toFixed(1) + '°'], ['aria cernelii', B.area.toFixed(2) + ' px²'], ['contrast', (B.contrast * 100).toFixed(0) + ' %']];
-    box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--sel);border-radius:50%"></span>Pata #P${B.id}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
-      `<p class="note" style="margin:8px 0 0">O pată (cap de notă, punct) e cerneală groasă în toate direcțiile: nu are o direcție, deci nu e linie. Centrul e media cernelii, sub-pixel.</p>` +
+    box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--blob);border-radius:50%;outline:2px dashed var(--sel);outline-offset:2px"></span>${B.kind === 'punct' ? 'Punctul' : 'Pata'} #P${B.id}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+      `<p class="note" style="margin:8px 0 0">${B.kind === 'punct' ? 'Un punct (de prelungire, de repetiție, bila unei pauze) e o pată mică și rotundă.' : 'O pată (capul unei note) e cerneală groasă în toate direcțiile.'} Nu are o direcție, deci nu e linie. Centrul e media cernelii, sub-pixel.</p>` +
       `<div class="row" style="margin-top:10px"><button class="btn small" type="button" id="dZoom">Mărește pe ea</button><button class="btn small" type="button" id="dClose">Închide</button></div></div>`;
     $('#dZoom').onclick = () => selectBlob(S.bsel, true);
     $('#dClose').onclick = () => selectBlob(-1, false);
@@ -1027,7 +1029,7 @@ function exportJSON() {
     return o;
   });
   const head = { imagine: { nume: S.name, latime: S.W, inaltime: S.H }, setari: S.opts, statistici: r.stats };
-  const pete = (r.blobs || []).map((B) => ({ id: 'P' + B.id, centru: [B.x, B.y], semiaxe: [B.rx, B.ry], unghi: B.angle, arie: B.area, contrast: B.contrast }));
+  const pete = (r.blobs || []).map((B) => ({ id: 'P' + B.id, tip: B.kind, centru: [B.x, B.y], semiaxe: [B.rx, B.ry], unghi: B.angle, arie: B.area, contrast: B.contrast }));
   return '{\n"imagine": ' + JSON.stringify(head.imagine) + ',\n"setari": ' + JSON.stringify(head.setari) + ',\n"statistici": ' + JSON.stringify(head.statistici) +
     ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n],\n"pete": [\n' + pete.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
 }
@@ -1039,7 +1041,7 @@ function exportCSV() {
     rows.push([L.id, L.type === 'straight' ? 'dreapta' : 'curba', L.closed ? 1 : 0, L.polarity, L.length, L.type === 'straight' ? L.angle : '', L.thickness, L.contrast, ...a, L.maxDev, L.gaps, L.points.length].join(','));
   }
   // petele: lungime = axa mare, grosime = axa mică, (x1, y1) = centrul
-  for (const B of r.blobs || []) rows.push(['P' + B.id, 'pata', 0, B.polarity, 2 * B.rx, B.angle, 2 * B.ry, B.contrast, B.x, B.y, '', '', '', '', ''].join(','));
+  for (const B of r.blobs || []) rows.push(['P' + B.id, B.kind, 0, B.polarity, 2 * B.rx, B.angle, 2 * B.ry, B.contrast, B.x, B.y, '', '', '', '', ''].join(','));
   return rows.join('\n') + '\n';
 }
 function renderExport() {
