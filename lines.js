@@ -2536,9 +2536,33 @@ function LineDetectorFactory() {
     };
     const add = [], drop = new Set();
     // scheletul unei trăsături groase se clatină cu până la ~jumătate de grosime (ocolește găurile mici)
+    // sau: aproape toate punctele pe o dreaptă, iar abaterile sunt cocoașe scurte și mici (unde o bară groasă
+    // taie trăsătura, scheletul e tras lateral), ca la „dreapta ca model” din prima trecere
+    const robustLine = (pc, wd, L) => {
+      const n = pc.length; if (n < 6 || L < Math.max(8, 4 * wd)) return false;
+      const snap = Math.max(0.6, 0.3 * wd), maxRun = Math.max(8, 4 * wd + 6);
+      let inl = pc, f = null, mx = 0, my = 0;
+      for (let it = 0; it < 3; it++) {
+        f = fitLine(inl); mx = inl.reduce((a, q) => a + q.x, 0) / inl.length; my = inl.reduce((a, q) => a + q.y, 0) / inl.length;
+        const nx = pc.filter((q) => Math.abs(-(q.x - mx) * f.uy + (q.y - my) * f.ux) <= snap);
+        if (nx.length < 3) return false;
+        inl = nx;
+      }
+      if (inl.length < 0.7 * n) return false;
+      const dev = pc.map((q) => Math.abs(-(q.x - mx) * f.uy + (q.y - my) * f.ux));
+      if (Math.max(...dev) > Math.max(1.5, wd)) return false;
+      const sa = arcLengths(pc);
+      for (let k = 0; k < n;) {
+        if (dev[k] <= snap) { k++; continue; }
+        let e = k; while (e + 1 < n && dev[e + 1] > snap) e++;
+        if (k === 0 || e === n - 1 || sa[Math.min(n - 1, e + 1)] - sa[Math.max(0, k - 1)] > maxRun) return false;
+        k = e + 1;
+      }
+      return true;
+    };
     const isStraight = (pc, wd, f = fitLine(pc), L = chainLen(pc)) =>
       (f.maxDev <= Math.min(o.straightTol + 0.005 * L, 0.3 + 0.12 * L) && f.rms <= Math.max(0.35, 0.15 * wd)) ||
-      (wd >= 2 && L >= 3 * wd && f.maxDev <= 0.5 * wd && f.rms <= 0.25 * wd);
+      (wd >= 2 && L >= 3 * wd && f.maxDev <= 0.5 * wd && f.rms <= 0.25 * wd) || robustLine(pc, wd, L);
     const emit = (pc, wd, closedP) => {
       const L = chainLen(pc), f = fitLine(pc);
       const straight = !closedP && isStraight(pc, wd, f, L);
