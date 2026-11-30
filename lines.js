@@ -378,8 +378,14 @@ function LineDetectorFactory() {
           }
         }
       } else {
-        // linie: șterge punctele mai slabe, la scări mai mici, din interiorul grosimii ei
-        const hw = 1.2 * s + 0.5, along = Math.max(1, 0.75 * P.d[i]);
+        // linie: șterge punctele mai slabe, la scări mai mici, din interiorul grosimii ei.
+        // Grosimea e cea MĂSURATĂ pe profil (nu cea presupusă din scară): o linie subțire găsită și
+        // la scară mare nu are voie să șteargă alte linii din jurul ei (de ex. una care o traversează).
+        // (La fotografii, cu „ignoră detaliile”, zona largă dată de scară rămâne pentru detaliile PARALELE:
+        //  luciu, umbră, margini ale aceluiași băț.)
+        const Wm = P.c && P.c[i] > 0 ? P.A[i] / P.c[i] : 0;
+        const hwScale = 1.2 * s + 0.5, hwReal = Wm > 0 ? Math.min(hwScale, 0.5 * Wm + 1) : hwScale;
+        const hw = inner > 1 ? hwScale : hwReal, along = Math.max(1, 0.75 * P.d[i]);
         const R = Math.ceil(Math.max(hw, along) + 0.5), nx = P.nx[i], ny = P.ny[i];
         for (let yy = Math.max(0, cy - R); yy <= Math.min(h - 1, cy + R); yy++) {
           for (let xx = Math.max(0, cx - R); xx <= Math.min(w - 1, cx + R); xx++) for (const map of maps) {
@@ -390,7 +396,8 @@ function LineDetectorFactory() {
               Math.abs(P.nx[j] * nx + P.ny[j] * ny) < cos30)) continue;
             const dx = P.x[j] - sx, dy = P.y[j] - sy;
             const dn = Math.abs(dx * nx + dy * ny), dt = Math.abs(-dx * ny + dy * nx);
-            if (dn >= (P.S[j] >= Si ? 0 : 0.75) && dn <= hw && dt <= along) dead[j] = 1;
+            const lim = Math.abs(P.nx[j] * nx + P.ny[j] * ny) >= cos30 ? hw : hwReal;
+            if (dn >= (P.S[j] >= Si ? 0 : 0.75) && dn <= lim && dt <= along) dead[j] = 1;
           }
         }
       }
@@ -833,7 +840,12 @@ function LineDetectorFactory() {
             if (sp > 0 && (dist > 1.6 * sp || dist < 0.55 * sp)) continue;
             if (ch.tokenLine && Math.max(t.sig, e.p.sig) / Math.min(t.sig, e.p.sig) > 2.01) continue;
             if (angBetween(e.dx, e.dy, vx / dist, vy / dist) > tol) continue;
-            if (Math.abs(-vx * e.dy + vy * e.dx) > Math.max(1.5, 0.2 * dist)) continue;
+            // la o linie din puncte se tolerează mai mult; la o linie plină, pata trebuie să fie
+            // exact pe prelungire și de aceeași mărime (altfel e o pată de la o intersecție → „cârlig”)
+            const mw = Math.max(1, e.p.wid || 1);
+            const latMax = ch.tokenLine ? Math.max(1.5, 0.2 * dist) : Math.max(0.75, 0.35 * mw + 0.5);
+            if (Math.abs(-vx * e.dy + vy * e.dx) > latMax) continue;
+            if (!ch.tokenLine && (t.wid > 2.2 * mw + 1 || t.wid < 0.4 * mw)) continue;
             if (dist < bd) { bd = dist; best = k; }
           }
           if (best < 0) break;

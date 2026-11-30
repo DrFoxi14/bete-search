@@ -149,5 +149,29 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
     `conturul discului: o curbă închisă, R≈60 (obținut ${res.lines.length} linii, R=${res.lines[0] && res.lines[0].circle ? res.lines[0].circle.r.toFixed(3) : '-'})`);
 }
 
+// ---------------------------------------------------------------- 7. linie gri slabă care traversează linii negre
+// (caz real: o linie gri subțire într-o grilă de linii negre se rupea lângă fiecare linie neagră)
+{
+  const W = 200, H = 170, ss = 8, img = new Float32Array(W * H).fill(1);
+  const paint = (inside, ink) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = 0;
+      for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) if (inside(x - 0.5 + (a + 0.5) / ss, y - 0.5 + (b + 0.5) / ss)) c++;
+      c /= ss * ss; if (c) img[y * W + x] = img[y * W + x] * (1 - c) + ink * c;
+    }
+  };
+  for (const y0 of [20, 42, 86, 108, 130, 152]) paint((x, y) => Math.abs(y - y0) <= 1.6, 0.12);
+  paint((x, y) => Math.abs(y - 64.3) <= 1.5, 0.8);
+  paint((x, y) => Math.abs(x - 80.4) <= 1.5, 0.8);
+  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'grila.png'), img, W, H, res.lines, 3);
+  const vert = res.lines.filter((L) => L.points.every(([x]) => Math.abs(x - 80.4) < 3));
+  const span = vert.length ? Math.max(...vert[0].points.map((p) => p[1])) - Math.min(...vert[0].points.map((p) => p[1])) : 0;
+  console.log(`\n[grila] ${res.lines.length} linii`);
+  check(vert.length === 1 && span > 160 && vert[0].gaps === 0, `linia gri verticală traversează toată grila, fără goluri (bucăți ${vert.length}, lungime ${span.toFixed(0)}, goluri ${vert[0] ? vert[0].gaps : '-'})`);
+  const hor = res.lines.filter((L) => L.points.every(([, y]) => Math.abs(y - 64.3) < 3));
+  check(hor.length === 1 && hor[0].type === 'straight' && hor[0].maxDev < 0.6, `linia gri orizontală: o singură dreaptă, fără cârlige (max 0.6 px, doar în intersecție) (abatere ${hor[0] ? hor[0].maxDev.toFixed(3) : '-'} px)`);
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;
