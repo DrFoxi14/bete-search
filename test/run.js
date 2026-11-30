@@ -173,5 +173,38 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(hor.length === 1 && hor[0].type === 'straight' && hor[0].maxDev < 0.6, `linia gri orizontală: o singură dreaptă, fără cârlige (max 0.6 px, doar în intersecție) (abatere ${hor[0] ? hor[0].maxDev.toFixed(3) : '-'} px)`);
 }
 
+// ---------------------------------------------------------------- 8. portativ: linii prin obiecte lipite, tije de bemol
+{
+  const W = 260, H = 100, ss = 8, img = new Float32Array(W * H).fill(1);
+  const paint = (inside, ink) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = 0;
+      for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) if (inside(x - 0.5 + (a + 0.5) / ss, y - 0.5 + (b + 0.5) / ss)) c++;
+      c /= ss * ss; if (c) img[y * W + x] = Math.min(img[y * W + x], img[y * W + x] * (1 - c) + ink * c);
+    }
+  };
+  const staffY = [30.3, 40.1, 49.9, 59.7, 69.5];
+  staffY.forEach((y0) => paint((x, y) => x >= 10 && x <= 250 && Math.abs(y - y0) <= 0.7, 0.3));
+  paint((x, y) => Math.abs(x - 180.3) <= 0.8 && y >= 30.3 && y <= 69.5, 0.1);
+  for (const [fx, fy] of [[60.4, 22], [80.2, 31.5]]) { // bemoli
+    paint((x, y) => Math.abs(x - fx) <= 0.8 && y >= fy && y <= fy + 24, 0.08);
+    paint((x, y) => { const r = Math.hypot((x - fx - 3.2) / 3.6, (y - fy - 20) / 3.2); return x >= fx && r <= 1 && r >= 0.55; }, 0.08);
+  }
+  paint((x, y) => x >= 120 && x <= 128 && y >= 40.1 && y <= 44.5, 0.05); // pauză neagră lipită de linia 2
+  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'portativ.png'), img, W, H, res.lines, 3);
+  console.log(`\n[portativ] ${res.lines.length} linii`);
+  const onY = (y0) => res.lines.filter((L) => L.points.every(([, y]) => Math.abs(y - y0) < 1.5));
+  const l2 = onY(40.1);
+  // (abaterea maximă permisă e unde burta bemolului atinge linia; pauza nu mai trage linia după ea)
+  const atRest = l2[0] ? Math.max(0, ...l2[0].points.filter(([x]) => x > 116 && x < 132).map(([, y]) => Math.abs(y - 40.1))) : 9;
+  check(l2.length === 1 && l2[0].type === 'straight' && atRest < 0.25 && l2[0].maxDev < 0.6, `linia 2 trece drept pe sub pauză (bucăți ${l2.length}, abatere la pauză ${atRest.toFixed(2)} px)`);
+  check(staffY.every((y0) => onY(y0).length === 1), 'fiecare linie a portativului e o singură linie');
+  for (const fx of [60.4, 80.2]) {
+    const st = res.lines.filter((L) => L.type === 'straight' && L.points.every(([x]) => Math.abs(x - fx) < 1.5) && Math.abs(L.angle - 90) < 3);
+    check(st.length === 1 && st[0].length > 18, `tija bemolului de la x=${fx} e o dreaptă verticală (L=${st[0] ? st[0].length.toFixed(1) : '-'})`);
+  }
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

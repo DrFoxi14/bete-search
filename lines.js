@@ -426,6 +426,12 @@ function LineDetectorFactory() {
       const out = [];
       let cur = seed, dx = -P.ny[seed] * sgn, dy = P.nx[seed] * sgn;
       let widen = 1;
+      // grosimea curentă a liniei (medie glisantă): o linie nu se îngroașă brusc de câteva ori.
+      // Unde grosimea sare (pată, notă, altă linie lipită de ea), profilul măsoară obiectul alăturat,
+      // nu linia: urmărirea se oprește, iar puntea peste gol reface linia dreaptă.
+      // referința = mediana ultimelor ~15 grosimi (inerție mare: o rampă de 3-4 pași nu o mută)
+      const wHist = [widOf(seed)];
+      let wRun = wHist[0];
       for (let guard = 0; guard < 1e6; guard++) {
         // raza de căutare ~ distanța dintre eșantioane la scara punctului; dacă nu se găsește nimic,
         // se mai încearcă o dată cu raza dublă (linia poate continua la o scară mai grosieră)
@@ -446,6 +452,7 @@ function LineDetectorFactory() {
             const proj = vx * dx + vy * dy, lat = Math.abs(-vx * dy + vy * dx);
             if (!used[q] && c > cos15 && lat < latTol) seen.push(q, proj); // posibilă dublură
             if (c < cosTurn || dist < 1e-3 || proj / dist < 0.5) continue;
+            if (!o.edge && (widOf(q) > 1.8 * wRun + 0.6 || widOf(q) < 0.45 * wRun - 0.3)) continue;
             const cost = dist + 2.5 * lat + 6 * (1 - c);
             if (cost < bestCost) { bestCost = cost; best = q; }
           }
@@ -457,6 +464,8 @@ function LineDetectorFactory() {
         widen = 1;
         if (best < 0 || used[best] === 1) break; // capăt, sau joncțiune cu o altă linie
         used[best] = 1; out.push(best);
+        wHist.push(widOf(best)); if (wHist.length > 15) wHist.shift();
+        wRun = median(wHist);
         let tx = -P.ny[best], ty = P.nx[best];
         if (tx * dx + ty * dy < 0) { tx = -tx; ty = -ty; }
         // direcție NETEZITĂ (memorie de ~2 pași): un cârlig brusc nu mai poate fi urmat
@@ -519,8 +528,8 @@ function LineDetectorFactory() {
   // Contrastul MEDIU al corpului unei linii late W pe imaginea brută: media pe |s| ≤ W/2
   // minus media pe cele două margini exterioare. Nu cere cerneală fix în centru (un băț
   // fotografiat are luciu la mijloc), dar un gol dintre două liniuțe dă ~0.
-  function bodyContrast(gray, w, h, x, y, nx, ny, W, pol) {
-    const hw = Math.max(0.75, 0.4 * W), o1 = 0.5 * W + 1, o2 = o1 + Math.max(2, 0.25 * W), st = Math.max(0.25, hw / 12);
+  function bodyContrast(gray, w, h, x, y, nx, ny, W, pol, frac = 0.4) {
+    const hw = Math.max(0.75, frac * W), o1 = 0.5 * W + 1, o2 = o1 + Math.max(2, 0.25 * W), st = Math.max(0.25, hw / 12);
     let b = 0, nb = 0, f = 0, nf = 0;
     for (let s = -o2; s <= o2 + 1e-9; s += st) {
       const a = Math.abs(s);
@@ -730,7 +739,11 @@ function LineDetectorFactory() {
         ends.push({ ci, end: 0, mw, ...endInfo(ch, 0) });
         ends.push({ ci, end: 1, mw, ...endInfo(ch, 1) });
       });
-      const cell = Math.max(4, maxGap), grid = new Map();
+      // o linie lungă, cu direcție sigură, poate sări un gol mai mare (o porțiune acoperită de
+      // altceva) decât o liniuță scurtă: până la 1/4 din lungimea ei, cel mult 3 × golul maxim
+      const lens = live.map((ch) => chainLen(ch.pts));
+      const gapLim = (a, b) => Math.max(maxGap, Math.min(3 * maxGap, 0.25 * Math.min(lens[a.ci], lens[b.ci])));
+      const cell = Math.max(4, 3 * maxGap), grid = new Map();
       ends.forEach((e, k) => {
         const key = Math.floor(e.x / cell) + ',' + Math.floor(e.y / cell);
         if (!grid.has(key)) grid.set(key, []);
@@ -750,7 +763,7 @@ function LineDetectorFactory() {
             }
             if (a.len === 0 || b.len === 0) continue;
             const vx = b.x - a.x, vy = b.y - a.y, dist = Math.hypot(vx, vy);
-            if (dist > maxGap) continue;
+            if (dist > gapLim(a, b)) continue;
             if (!compatible(a, b)) continue;
             const tolA = baseTol + Math.atan2(1, a.len), tolB = baseTol + Math.atan2(1, b.len);
             // cele două capete trebuie să fie paralele (în limita celui mai „nesigur” dintre ele)
@@ -1093,7 +1106,10 @@ function LineDetectorFactory() {
           // (altfel e „ceață” de la netezire, de exemplu golul dintre două liniuțe)
           const Wd = mm ? mm.A / mm.c : 0;
           const bc = mm ? bodyContrast(gray, w, h, P.x[i] + mm.off * P.nx[i], P.y[i] + mm.off * P.ny[i], P.nx[i], P.ny[i], Wd, P.pol[i]) : 0;
-          if (!mm || bc < Math.max(0.5 * cMin, 0.4 * mm.c)) m = null;
+          // ... și în CENTRUL ei: două linii subțiri paralele, apropiate (ex. liniile unui portativ),
+          // la scară mare par o singură linie groasă cu centrul ALB între ele → „fantomă”, se aruncă
+          const cc = mm ? bodyContrast(gray, w, h, P.x[i] + mm.off * P.nx[i], P.y[i] + mm.off * P.ny[i], P.nx[i], P.ny[i], Wd, P.pol[i], 0.15) : 0;
+          if (!mm || bc < Math.max(0.5 * cMin, 0.4 * mm.c) || cc < 0.15 * mm.c) m = null;
           // Dacă profilul brut a „văzut” toată cerneala (aceeași arie ca pe imaginea mediată) se crede
           // măsurătoarea brută, inclusiv grosimea: o linie subțire nu trece drept linie groasă.
           // Dacă a văzut doar o parte (luciu, textură care rupe profilul), se folosește cea mediată.
@@ -1223,11 +1239,9 @@ function LineDetectorFactory() {
     const tolGapOpts = Object.assign({}, o, { edge });
     objs = bridge(objs, tokens, tolGapOpts);
 
-    // despicare la colțuri + clasificare
-    const lines = [];
-    for (const ch of objs) {
+    // despicare la colțuri
+    function splitChain(ch) {
       let pts = ch.pts;
-      if (pts.length < 2) continue;
       const wids = pts.filter((p) => p.wid > 0).map((p) => p.wid);
       const thick = wids.length ? median(wids) : 0;
       const spacing = chainLen(pts) / Math.max(1, pts.length - 1);
@@ -1267,6 +1281,62 @@ function LineDetectorFactory() {
         }
         pieces = out;
       }
+      // a treia șansă: un traseu care nu e drept, dar ÎNCEPE sau SE TERMINĂ cu o porțiune dreaptă lungă
+      // (tija unui bemol lipită de burta lui, un băț drept cu capătul îndoit): porțiunea dreaptă se
+      // desprinde. Un arc sau o sinusoidă nu au porțiuni drepte atât de lungi, deci rămân întregi.
+      if (o.cornerAngle > 0 && !ch.closed) {
+        const tolOf = (p) => o.straightTol + 0.005 * chainLen(p);
+        const isStraight = (p) => p.length >= 3 && fitLine(p).maxDev <= tolOf(p);
+        // porțiunea care se desprinde trebuie să fie CURAT dreaptă (jumătate din toleranță),
+        // ca să nu ia cu ea și începutul curbei
+        const isClean = (p) => p.length >= 3 && fitLine(p).maxDev <= Math.max(0.5, 0.5 * tolOf(p));
+        const longestRun = (piece) => { // cel mai lung prefix drept (căutare binară)
+          let lo = 2, hi = piece.length; // prefixul de lungime lo e drept
+          if (!isClean(piece.slice(0, 3))) return 0;
+          while (hi - lo > 1) { const m = (lo + hi) >> 1; if (isClean(piece.slice(0, m))) lo = m; else hi = m; }
+          return lo;
+        };
+        let out = pieces;
+        for (let round = 0; round < 2; round++) {
+          const next = [];
+          for (const piece of out) {
+            const n = piece.length, L = chainLen(piece);
+            if (n < 8 || isStraight(piece)) { next.push(piece); continue; }
+            const kp = longestRun(piece), ks = longestRun(piece.slice().reverse());
+            const lp = kp ? chainLen(piece.slice(0, kp)) : 0, ls = ks ? chainLen(piece.slice(n - ks)) : 0;
+            const need = Math.max(o.minLength, 0.4 * L);
+            if (Math.max(lp, ls) < need) { next.push(piece); continue; }
+            if (lp >= ls) next.push(piece.slice(0, kp), [Object.assign({}, piece[kp - 1], { gap: false })].concat(piece.slice(kp)));
+            else next.push(piece.slice(0, n - ks + 1), [Object.assign({}, piece[n - ks], { gap: false })].concat(piece.slice(n - ks + 1)));
+          }
+          out = next;
+        }
+        pieces = out.filter((p) => p.length >= 2);
+      }
+      return pieces;
+    }
+    const splitAll = (list) => {
+      const out = [];
+      for (const ch of list) {
+        if (ch.pts.length < 2) continue;
+        const pieces = splitChain(ch);
+        if (pieces.length === 1) out.push({ pts: pieces[0], closed: ch.closed, gapClose: ch.gapClose });
+        else for (const q of pieces) out.push({ pts: q, closed: false });
+      }
+      return out;
+    };
+    let items = splitAll(objs);
+    // După despicare, bucățile se mai leagă o dată între ele: la o intersecție în unghi mic, urmărirea
+    // poate trece de pe o linie pe cealaltă; despicarea taie traseul, iar puntea leagă acum arcul de arc
+    // și dreapta de dreaptă. (La un colț adevărat, capetele nu sunt paralele, deci nu se reunesc.)
+    if (o.cornerAngle > 0 && o.maxGap > 0 && items.length > objs.length) {
+      items = splitAll(bridge(items.map((it) => ({ pts: it.pts, closed: it.closed, gapClose: it.gapClose })), [], Object.assign({}, o, { edge, dotted: false })));
+    }
+
+    // clasificare
+    const lines = [];
+    for (const it of items) {
+      const pieces = [it.pts], ch = it;
       for (const piece of pieces) {
         const L = chainLen(piece);
         if (L < o.minLength) continue;
