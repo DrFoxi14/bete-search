@@ -58,7 +58,14 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    se văd singure, cu hârtie de ambele părți, și se caută din nou doar în zonele unde a rămas cerneală groasă
    lipită de ele. Așa apar trăsăturile groase ascunse sub linii subțiri: barele unui diez puse chiar pe o
    linie de portativ și tăiate de tije.
-9. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
+9. **Scheletul (litere, chei).** Unde trăsăturile se lipesc într-o pată (un „A” mic și gros, cheia sol),
+   profilul transversal nu mai e bun. Cerneala se binarizează la jumătatea drumului hârtie → cerneală,
+   se subțiază uniform din margini (Zhang–Suen) până la 1 px și se taie în ramuri la îmbinări. Mustățile
+   scurte de la colțurile groase se taie (după cât ies din discul îmbinării), vârful unui „A”/„V” se
+   păstrează, ramurile care trec drept printr-o îmbinare se unesc. Fiecare punct se mută sub-pixel în
+   centrul cernelii de pe normală. Se adaugă doar ramurile (sau porțiunile) pe care prima trecere nu le
+   găsise; o linie scurtă găsită pe jumătate e înlocuită de ramura întreagă.
+10. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 

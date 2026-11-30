@@ -242,5 +242,29 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(bars.length === 2, `ambele bare groase, deși stau chiar pe liniile portativului (obținut ${bars.length}: ${bars.map((L) => L.angle.toFixed(1) + '°').join(', ')})`);
 }
 
+// ---------------------------------------------------------------- 11. litere: „A” mic și gros (trăsături lipite) și „A” cu serife (schelet)
+{
+  const cv = new Canvas(60, 30);
+  cv.poly([[3.0, 13.0], [7.0, 1.6], [11.0, 13.0]], 2.7); // picioarele unui „A” de ~9×12 px, groase de 2.7 px
+  cv.seg(4.6, 9.3, 9.4, 9.3, 1.7);                     // bara, lipită de picioare
+  cv.poly([[22, 26], [30, 3], [38, 26]], 1.8);         // „A” mai mare
+  cv.seg(25, 18, 35, 18, 1.4);
+  cv.seg(19.5, 26, 24.5, 26, 1.2); cv.seg(35.5, 26, 40.5, 26, 1.2); // serife
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'litere.png'), img, cv.w, cv.h, res.lines, 10);
+  const mid = (L) => { const p = L.points; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } return [x / p.length, y / p.length]; };
+  const inBox = (L, x0, y0, x1, y1) => { const [x, y] = mid(L); return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
+  const horiz = (L) => L.angle < 15 || L.angle > 165;
+  const smallL = res.lines.filter((L) => inBox(L, 0, 0, 14, 15) && L.angle > 55 && L.angle < 85 && L.length > 11);
+  const smallR = res.lines.filter((L) => inBox(L, 0, 0, 14, 15) && L.angle > 95 && L.angle < 125 && L.length > 11);
+  const smallBar = res.lines.filter((L) => inBox(L, 4, 7, 10, 11) && horiz(L) && L.length >= 3);
+  const serifs = res.lines.filter((L) => horiz(L) && L.length >= 4 && inBox(L, 17, 24, 43, 28));
+  console.log(`\n[litere] ${res.lines.length} linii (${res.lines.filter((L) => L.skeleton).length} din schelet)`);
+  check(smallL.length === 1 && smallR.length === 1, `„A” mic și gros: ambele picioare întregi (obținut ${smallL.length} + ${smallR.length})`);
+  check(smallBar.length === 1, `„A” mic și gros: bara din mijloc, deși e lipită de picioare (obținut ${smallBar.length})`);
+  check(serifs.length === 2, `„A” cu serife: ambele serife (obținut ${serifs.length})`);
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;
