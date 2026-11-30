@@ -42,10 +42,21 @@ function LineDetectorFactory() {
     const m = a.length >> 1;
     return a.length % 2 ? a[m] : 0.5 * (a[m - 1] + a[m]);
   }
+  const _pbuf = new Float64Array(256);
   function percentile(arr, p) {
-    if (!arr.length) return 0;
-    const a = Float64Array.from(arr).sort();
-    return a[clamp(Math.round(p * (a.length - 1)), 0, a.length - 1)];
+    const n = arr.length;
+    if (!n) return 0;
+    if (n > 256) {
+      const a = Float64Array.from(arr).sort();
+      return a[clamp(Math.round(p * (n - 1)), 0, n - 1)];
+    }
+    // tablouri mici (profile): sortare prin inserție într-un tampon refolosit, fără alocări
+    for (let i = 0; i < n; i++) {
+      const v = arr[i]; let j = i - 1;
+      while (j >= 0 && _pbuf[j] > v) { _pbuf[j + 1] = _pbuf[j]; j--; }
+      _pbuf[j + 1] = v;
+    }
+    return _pbuf[clamp(Math.round(p * (n - 1)), 0, n - 1)];
   }
   function distToSeg(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
@@ -1244,6 +1255,13 @@ function LineDetectorFactory() {
   function groupStage(gray, w, h, det, o) {
     const { P, G } = det;
     if (o.debugHook) o.debugHook('puncte', det);
+    // nivelul hârtiei pentru o linie întreagă: din 7 puncte de-a lungul ei (un singur punct poate cădea
+    // exact pe o încrucișare cu altă linie)
+    const bgLine = (pts) => {
+      const n = pts.length, vals = [];
+      for (let k = 0; k < 7; k++) vals.push(bgAt(pts[Math.min(n - 1, Math.round((k + 0.5) * n / 7))]));
+      return pts[0].pol >= 0 ? Math.max(...vals) : Math.min(...vals);
+    };
     // nivelul hârtiei lângă un punct: partea MAI ALBĂ (pentru linii închise) dintre cele două părți, la două
     // distanțe — dacă pe o parte e lipită o pată, cealaltă parte tot arată hârtia
     const bgAt = (p) => {
@@ -1635,9 +1653,13 @@ function LineDetectorFactory() {
         if (!isClosed && !edge) {
           const rs = robustStraight(piece, thick);
           if (rs) { piece = rs; straight = true; fit = fitLine(piece); L = chainLen(piece); }
-          if (straight && L >= Math.max(8, 3 * thick) && fit.rms <= Math.max(0.35, 0.15 * thick)) {
+          // direcție sigură: destul de lungă, SAU scurtă dar cu toate punctele orientate la fel (tija unui diez
+          // tăiată de bare, bara tăiată de tije)
+          const agreeDir = piece.length >= 4 && piece.every((p) => Math.abs(-p.ny * fit.ux + p.nx * fit.uy) >= Math.cos(12 * DEG));
+          const longEnough = L >= Math.max(8, 3 * thick) || (agreeDir && L >= Math.max(4, 1.2 * thick));
+          if (straight && longEnough && fit.rms <= Math.max(0.35, 0.15 * thick)) {
             const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
-            const bgRef = bgAt(piece[piece.length >> 1]), pol = piece[0].pol;
+            const bgRef = bgLine(piece), pol = piece[0].pol;
             const ul = Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1) || 1;
             const u = { x: (fit.x2 - fit.x1) / ul, y: (fit.y2 - fit.y1) / ul };
             const pe = piece[piece.length - 1], ps = piece[0];
@@ -1655,7 +1677,7 @@ function LineDetectorFactory() {
         if (!straight && L + thick < o.minLength) continue; // dreptele: filtrul e după prelungirea capetelor
         if (straight && !edge) {
           const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
-          const pol = piece[0].pol, bgRef = bgAt(piece[piece.length >> 1]);
+          const pol = piece[0].pol, bgRef = bgLine(piece);
           const ux = (fit.x2 - fit.x1) / (Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1) || 1), uy = (fit.y2 - fit.y1) / (Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1) || 1);
           const e2 = extendEnd(fit.x2, fit.y2, ux, uy, thick, cRef, pol, bgRef), e1 = extendEnd(fit.x1, fit.y1, -ux, -uy, thick, cRef, pol, bgRef);
           fit.x1 -= ux * e1; fit.y1 -= uy * e1; fit.x2 += ux * e2; fit.y2 += uy * e2;
@@ -1676,7 +1698,7 @@ function LineDetectorFactory() {
         if (!edge && !o.innerDetail && thick > 0) {
           const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
           if (cRef > 0) {
-            const pol = piece[0].pol, bgRef = bgAt(piece[piece.length >> 1]);
+            const pol = piece[0].pol, bgRef = bgLine(piece);
             const ink = (x, y) => { const I = bilinear(gray, w, h, x, y); return pol >= 0 ? bgRef - I : I - bgRef; };
             const so = 0.5 * thick + 1.5;
             let vis = 0, tot = 0;
@@ -1742,10 +1764,26 @@ function LineDetectorFactory() {
       for (let k = 1; k < q.length; k++) b = Math.min(b, distToSeg(x, y, q[k - 1][0], q[k - 1][1], q[k][0], q[k][1]));
       return b;
     };
+    const bbOf = (L) => L.points.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+    for (const L of lines) L._bb = bbOf(L);
+    // grilă grosieră de cutii, ca să nu se compare fiecare linie cu toate celelalte
+    const GC = 64, bgrid = new Map();
+    const cellsOf = (b, pad) => {
+      const out = [];
+      for (let gy = Math.floor((b[1] - pad) / GC); gy <= Math.floor((b[3] + pad) / GC); gy++)
+        for (let gx = Math.floor((b[0] - pad) / GC); gx <= Math.floor((b[2] + pad) / GC); gx++) out.push(gx + ',' + gy);
+      return out;
+    };
+    const nearKept = (b, pad) => {
+      const seen = new Set(), out = [];
+      for (const k of cellsOf(b, pad)) for (const M of bgrid.get(k) || []) if (!seen.has(M)) { seen.add(M); out.push(M); }
+      return out.filter((M) => M._bb[0] <= b[2] + pad && M._bb[2] >= b[0] - pad && M._bb[1] <= b[3] + pad && M._bb[3] >= b[1] - pad);
+    };
     for (const L of lines) {
       let dup = false;
+      const cand = nearKept(L._bb, 15);
       if (L.type === 'straight') {
-        for (const M of keepL) {
+        for (const M of cand) {
           if (M.type !== 'straight' || M.length < L.length) continue;
           let da = Math.abs(M.angle - L.angle) % 180; da = Math.min(da, 180 - da);
           if (da > 15) continue;
@@ -1754,11 +1792,11 @@ function LineDetectorFactory() {
           if (L.points.every(([x, y]) => distToSeg(x, y, s.x1, s.y1, s.x2, s.y2) <= tol)) { dup = true; break; }
         }
       }
-      if (!dup && L.length < 3 * Math.max(o.minLength, 5) && keepL.length) {
-        const [x0, y0, x1, y1] = L.points.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+      if (!dup && L.length < 3 * Math.max(o.minLength, 5) && cand.length) {
+        const [x0, y0, x1, y1] = L._bb;
         // doar linii cu aceeași direcție (±25°): restul unei intersecții e o bucată din una dintre ele; o bară
         // perpendiculară pe două tije (becar, diez) nu e rest
-        const near = keepL.filter((M) => {
+        const near = cand.filter((M) => {
           if (!M.points.some(([x, y]) => x > x0 - 15 && x < x1 + 15 && y > y0 - 15 && y < y1 + 15)) return false;
           if (M.type !== 'straight' || L.type !== 'straight') return true;
           let da = Math.abs(M.angle - L.angle) % 180; da = Math.min(da, 180 - da);
@@ -1766,8 +1804,12 @@ function LineDetectorFactory() {
         });
         if (near.length) dup = L.points.every(([x, y]) => near.some((M) => distToLine(M, x, y) <= Math.max(1, 0.5 * Math.max(M.thickness, L.thickness)) + 0.5));
       }
-      if (!dup) keepL.push(L);
+      if (!dup) {
+        keepL.push(L);
+        for (const k of cellsOf(L._bb, 0)) { if (!bgrid.has(k)) bgrid.set(k, []); bgrid.get(k).push(L); }
+      }
     }
+    for (const L of keepL) delete L._bb;
     return { lines: keepL, chains: chains.length, tokens: tokens.length };
   }
 
