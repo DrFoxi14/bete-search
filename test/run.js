@@ -266,5 +266,26 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(serifs.length === 2, `„A” cu serife: ambele serife (obținut ${serifs.length})`);
 }
 
+// ---------------------------------------------------------------- 12. pete: capete de note și puncte, raportate separat
+{
+  const cv = new Canvas(120, 50);
+  for (const y0 of [10, 20, 30, 40]) cv.seg(2, y0, 118, y0, 1.3);           // portativ
+  const heads = [[30, 25.2], [60, 30], [90, 15]];
+  for (const [x, y] of heads) {                                               // capete de note pline, înclinate, cu tijă
+    cv._fill(x - 6, y - 6, x + 6, y + 6, (px, py) => { const c = Math.cos(0.6), s = Math.sin(0.6), u = (px - x) * c + (py - y) * s, v = -(px - x) * s + (py - y) * c; return (u / 5.2) ** 2 + (v / 3.6) ** 2 <= 1; });
+    cv.seg(x + 4.4, y - 2, x + 4.4, y - 22, 1.3);
+  }
+  cv.disk(41, 25, 1.9);                                                       // punct de prelungire (în spațiu)
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const near = (x, y, r) => res.blobs.filter((B) => Math.hypot(B.x - x, B.y - y) <= r);
+  const okHeads = heads.filter(([x, y]) => { const b = near(x, y, 1); return b.length === 1 && Math.abs(b[0].rx - 5.2) < 1 && Math.abs(b[0].ry - 3.6) < 0.8; }).length;
+  console.log(`\n[pete] ${res.blobs.length} pete, ${res.lines.length} linii`);
+  check(okHeads === 3, `capetele de note: 3 pete cu centrul la ±1 px și axele ~5.2 × 3.6 px (obținut ${okHeads})`);
+  check(near(41, 25, 1).length === 1, 'punctul de prelungire e o pată');
+  check(res.blobs.length === 4, `nicio altă pată (portativul, tijele nu sunt pete) (obținut ${res.blobs.length})`);
+  check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 4, 'liniile portativului rămân linii');
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

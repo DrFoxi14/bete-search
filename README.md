@@ -29,7 +29,11 @@ python3 -m http.server 8000
   grosime, abatere de la dreaptă, goluri.
 - **Setări**: profil Desen / Fotografie, linii închise / deschise / ambele, grosime min–max,
   contrast minim, gol maxim, toleranța pentru „dreaptă”, colțuri. Rezultatul se recalculează singur.
-- **Export**: JSON (cu toate punctele fiecărei linii) sau CSV (rezumat).
+- **Export**: JSON (cu toate punctele fiecărei linii și cu petele) sau CSV (rezumat).
+- **De ce?** (lângă zoom): atingi cerneala unde lipsește o linie și pagina spune ce s-a întâmplat acolo:
+  e hârtie, e o pată, e o bucată urmărită și aruncată (prea scurtă, prea groasă față de lungime, nevăzută
+  ca linie, dublură), sau punctele de linie au fost aruncate (contrast prea mic, ceață între trăsături
+  apropiate…) — cu sugestia de setare care ar putea ajuta.
 
 ## Cum funcționează (pe scurt)
 
@@ -65,7 +69,12 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    păstrează, ramurile care trec drept printr-o îmbinare se unesc. Fiecare punct se mută sub-pixel în
    centrul cernelii de pe normală. Se adaugă doar ramurile (sau porțiunile) pe care prima trecere nu le
    găsise; o linie scurtă găsită pe jumătate e înlocuită de ramura întreagă.
-10. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
+10. **Pete.** Cerneala groasă în toate direcțiile (capete de note, puncte de prelungire, bila cheii sol)
+   nu e linie, dar se raportează separat: centrul sub-pixel, elipsa echivalentă (din momentele cernelii),
+   înclinarea și aria. Nucleul unei pete e cerneala aflată la ≥ 2 px de hârtie, groasă undeva de ~5 px,
+   care nu stă pe corpul unei linii la fel de groase (grinzi, barele diezilor) și umple aproape toată
+   elipsa ei (o buclă groasă de cifră, nu). Punctele mici și izolate, rotunde, sunt și ele pete.
+11. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 

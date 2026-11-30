@@ -26,6 +26,8 @@
   --straight-ink: #0a7fbd;
   --curve-ink: #cc2463;
   --sel: #ffb300;
+  --blob: #2fd27a;
+  --blob-ink: #14834a;
   --ok: #1d8a52;
   --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -35,13 +37,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0e1113; --surface: #161b1e; --surface-2: #1c2226; --ink: #e5e9eb; --muted: #94a1a8;
     --rule: #2a3338; --accent: #7a9fff; --accent-ink: #0b1020; --stage: #0a0d0f; --stage-ink: #aeb8bd;
-    --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; color-scheme: dark;
+    --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; --blob-ink: #2fd27a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0e1113; --surface: #161b1e; --surface-2: #1c2226; --ink: #e5e9eb; --muted: #94a1a8;
   --rule: #2a3338; --accent: #7a9fff; --accent-ink: #0b1020; --stage: #0a0d0f; --stage-ink: #aeb8bd;
-  --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; color-scheme: dark;
+  --ok: #4cc98a; --straight-ink: #18b4ff; --curve-ink: #ff6a9f; --blob-ink: #2fd27a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -80,6 +82,20 @@ button, input, select { font: inherit; color: inherit; }
 .stage { position: relative; background: var(--stage); min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 .stage.dragging canvas { cursor: grabbing; }
+.stage.why canvas { cursor: help; }
+.zb button.on { background: var(--sel); color: #14181a; }
+/* „De ce nu e linie aici?” */
+.whycard { position: absolute; left: 10px; right: 10px; max-width: 430px; max-height: 52%; overflow: auto; z-index: 6;
+  background: rgba(12, 15, 17, 0.95); color: #e5e9eb; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
+  padding: 10px 12px 10px; font-size: 13px; line-height: 1.45; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.whycard.top { top: 42px; } .whycard.bottom { bottom: 52px; }
+.whycard h4 { margin: 0 26px 6px 0; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.whycard h4 .sw { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.whycard ul { margin: 0; padding-left: 18px; color: #c7d0d4; }
+.whycard li { margin: 2px 0; }
+.whycard .hint { margin-top: 8px; color: var(--sel); }
+.whycard .x { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; color: #c7d0d4; font-size: 18px; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: 4px; }
+.whycard .x:hover { background: rgba(255, 255, 255, 0.1); }
 .stage.drop::after {
   content: "Lasă imaginea aici"; position: absolute; inset: 12px; border: 2px dashed var(--straight); border-radius: 10px;
   display: grid; place-items: center; color: #fff; font-size: 18px; background: rgba(0, 0, 0, 0.35);
@@ -107,11 +123,11 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- panoul ---------- */
 .panel { background: var(--surface); border-left: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4px; padding: 10px 8px 8px; border-bottom: 1px solid var(--rule); }
+.summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 4px; padding: 10px 8px 8px; border-bottom: 1px solid var(--rule); }
 .summary > div { padding: 2px 8px; min-width: 0; }
-.summary .v { font-family: var(--font-num); font-size: 20px; font-weight: 500; line-height: 1.2; }
+.summary .v { font-family: var(--font-num); font-size: 20px; font-weight: 500; line-height: 1.2; white-space: nowrap; }
 .summary .k { color: var(--muted); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; }
-.summary .v.s { color: var(--straight-ink); } .summary .v.c { color: var(--curve-ink); }
+.summary .v.s { color: var(--straight-ink); } .summary .v.c { color: var(--curve-ink); } .summary .v.b { color: var(--blob-ink); }
 .tabs { display: flex; border-bottom: 1px solid var(--rule); padding: 0 8px; gap: 2px; overflow-x: auto; }
 .tabs button { border: 0; background: none; padding: 10px 10px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
@@ -216,6 +232,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
     <div class="hud bl"><span class="chip num" id="readout">trage o imagine aici sau lipește cu Ctrl+V</span></div>
     <div class="hud br">
       <div class="zb">
+        <button type="button" id="btnWhy" title="Atinge cerneala unde lipsește o linie și află de ce">De ce?</button>
         <button type="button" id="zOut" aria-label="Micșorează">−</button>
         <span class="num" id="zLabel">100%</span>
         <button type="button" id="zIn" aria-label="Mărește">+</button>
@@ -223,6 +240,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <button type="button" id="z1">1:1</button>
       </div>
     </div>
+    <div class="whycard top" id="whyCard" hidden role="dialog" aria-live="polite"></div>
     <div class="progress" id="progress" hidden><span id="progLabel">Caut linii…</span><div class="track"><div class="fill" id="progFill"></div></div></div>
   </section>
 
@@ -230,6 +248,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
     <div class="summary">
       <div><div class="v s num" id="sStraight">–</div><div class="k">drepte</div></div>
       <div><div class="v c num" id="sCurve">–</div><div class="k">curbe</div></div>
+      <div><div class="v b num" id="sBlobs">–</div><div class="k">pete</div></div>
       <div><div class="v num" id="sPoints">–</div><div class="k">puncte</div></div>
       <div><div class="v num" id="sTime">–</div><div class="k">secunde</div></div>
     </div>
@@ -244,6 +263,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
       <div class="toggles">
         <label class="chk"><input type="checkbox" id="shStraight" checked><span class="sw" style="background:var(--straight)"></span>Drepte</label>
         <label class="chk"><input type="checkbox" id="shCurve" checked><span class="sw" style="background:var(--curve)"></span>Curbe</label>
+        <label class="chk"><input type="checkbox" id="shBlobs" checked><span class="sw" style="background:var(--blob);border-radius:50%"></span>Pete</label>
         <label class="chk"><input type="checkbox" id="shGaps" checked>Goluri</label>
         <label class="chk"><input type="checkbox" id="shPoints">Punctele</label>
         <label class="chk"><input type="checkbox" id="shLabels">Numere</label>
@@ -255,6 +275,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
           <label><input type="radio" name="flt" value="all" checked><span>Toate</span></label>
           <label><input type="radio" name="flt" value="straight"><span>Drepte</span></label>
           <label><input type="radio" name="flt" value="curve"><span>Curbe</span></label>
+          <label><input type="radio" name="flt" value="blob"><span>Pete</span></label>
         </div>
         <span class="more" id="listCount"></span>
       </div>
@@ -363,6 +384,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <li><b>Dreapta ca model.</b> O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea, și pe sub alte obiecte (un cap de notă, o grindă), până reapare hârtia albă. Cârligele de la capete se taie, iar cocoașele scurte (unde ceva e lipit de linie) se readuc pe dreaptă.</li>
         <li><b>A doua trecere.</b> Liniile subțiri se șterg acolo unde se văd singure, iar ce rămâne se caută din nou. Așa apar trăsăturile groase ascunse sub ele, de exemplu barele diezilor puse peste o linie de portativ.</li>
         <li><b>Scheletul.</b> Pentru litere, chei și alte forme unde trăsăturile se lipesc între ele, cerneala se subțiază uniform din margini până rămâne o linie de un pixel. Aceasta se taie în ramuri la îmbinări; ramurile care trec drept printr-o îmbinare se unesc, mustățile scurte de la colțuri se taie, iar vârful unui „A” sau „V” se păstrează. Fiecare punct se mută apoi sub-pixel în centrul cernelii. Se păstrează doar ramurile pe care prima trecere nu le găsise.</li>
+        <li><b>Pete.</b> Cerneala groasă în toate direcțiile (capete de note, puncte, bila cheii sol) nu e linie: nu are o direcție. Se raportează separat, ca elipsă: centrul sub-pixel, cele două axe, înclinarea și aria cernelii.</li>
+        <li><b>„De ce?”</b> Butonul de lângă zoom: atingi cerneala unde lipsește o linie și pagina îți spune ce s-a întâmplat acolo — hârtie, pată, bucată prea scurtă, puncte aruncate (și de ce) — și ce setare ar putea ajuta.</li>
         <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
       </ol>
       <p>La mărire mare (rotița mouse-ului, sau ciupit pe telefon) apare grila de pixeli și se vede că punctele cad între centrele pixelilor.</p>
@@ -383,9 +406,10 @@ if (inFrame) document.querySelectorAll('[data-local]').forEach((b) => { b.hidden
 // ======================= stare =======================
 const S = {
   img: null, W: 0, H: 0, imageData: null, key: 0, name: '',
-  res: null, opts: null, sel: -1, hover: -1,
+  res: null, opts: null, sel: -1, hover: -1, bsel: -1,
   z: 1, ox: 0, oy: 0,
-  show: { straight: true, curve: true, gaps: true, points: false, labels: false, image: true },
+  show: { straight: true, curve: true, blobs: true, gaps: true, points: false, labels: false, image: true },
+  why: false, whyId: 0, whyAt: null, whyRes: null,
   filter: 'all', busy: false, pending: false, mouse: null,
 };
 
@@ -444,7 +468,9 @@ function getWorker() {
   try {
     const src = 'const LineDetectorFactory = ' + LineDetectorFactory.toString() + ';\n' +
       'const LD = LineDetectorFactory(); const run = LD.makeSession(); let img = null;\n' +
-      'onmessage = (e) => { const d = e.data; if (d.image) img = d.image;\n' +
+      'onmessage = (e) => { const d = e.data;\n' +
+      '  if (d.explain) { let r = null; try { r = run.explain(d.explain[0], d.explain[1]); } catch (err) { r = { kind: "eroare", title: String(err), facts: [] }; } postMessage({ eid: d.eid, explanation: r }); return; }\n' +
+      '  if (d.image) img = d.image;\n' +
       '  try { const res = run(img, d.key, d.opts, (st, p) => postMessage({ id: d.id, progress: [st, p] })); postMessage({ id: d.id, result: res }); }\n' +
       '  catch (err) { postMessage({ id: d.id, error: String((err && err.stack) || err) }); } };';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
@@ -478,6 +504,7 @@ function runNow() {
 }
 function onWorkerMsg(e) {
   const d = e.data;
+  if (d.eid !== undefined) { if (d.eid === S.whyId) showWhy(d.explanation); return; }
   if (d.id !== jobId) return;
   if (d.progress) return showProgress(stageName(d.progress[0]), d.progress[1]);
   if (d.error) return fail(d.error);
@@ -490,7 +517,10 @@ function stageName(s) {
 function done(res) {
   S.busy = false; hideProgress();
   const prevSel = S.sel >= 0 && S.res ? S.res.lines[S.sel] : null;
-  S.res = res; S.sel = -1; S.hover = -1;
+  S.res = res; S.sel = -1; S.hover = -1; S.bsel = -1;
+  res.blobs = res.blobs || [];
+  res.blobs.forEach((B) => { const r = Math.max(B.rx, B.ry); B.bb = [B.x - r, B.y - r, B.x + r, B.y + r]; });
+  if (S.whyAt) closeWhy();
   res.lines.forEach((L) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of L.points) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
@@ -522,7 +552,7 @@ function hideProgress() { clearTimeout(progTimer); $('#progress').hidden = true;
 function setImageFromCanvas(cv, name) {
   S.img = cv; S.W = cv.width; S.H = cv.height; S.name = name;
   S.imageData = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S.W, S.H);
-  S.key++; S.res = null; S.sel = -1; S.hover = -1;
+  S.key++; S.res = null; S.sel = -1; S.hover = -1; S.bsel = -1; closeWhy();
   fitView(); renderSummary(); renderList(); renderDetail(); draw();
   runNow();
 }
@@ -699,6 +729,32 @@ function paint() {
     drawLine(L, L.type === 'straight' ? colS : colC, i === S.hover ? lw + 1.5 : lw, true);
   }
   if (S.sel >= 0) drawLine(lines[S.sel], colSel, lw + 1, true);
+  if (S.show.blobs && S.filter !== 'straight' && S.filter !== 'curve') { // petele: elipsa echivalentă + centrul
+    const colB = css('--blob');
+    S.res.blobs.forEach((B, i) => {
+      if (!visible(B, 10)) return;
+      const sel = i === S.bsel;
+      ctx.beginPath(); ctx.ellipse(sx(B.x), sy(B.y), Math.max(1.5, B.rx * S.z), Math.max(1.5, B.ry * S.z), -B.angle * Math.PI / 180, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = (sel ? lw + 1 : lw) + 2.5; ctx.stroke();
+      ctx.strokeStyle = sel ? colSel : colB; ctx.lineWidth = sel ? lw + 1 : lw; ctx.stroke();
+      if (S.z >= 4) { ctx.fillStyle = sel ? colSel : colB; ctx.fillRect(sx(B.x) - 1.5, sy(B.y) - 1.5, 3, 3); }
+    });
+  }
+  if (S.whyAt) { // punctul întrebat și, dacă e cazul, bucata aruncată de acolo
+    if (S.whyRes && S.whyRes.mark) {
+      const m = S.whyRes.mark;
+      ctx.setLineDash([6, 4]); ctx.lineCap = 'round';
+      for (const [c, wd] of [['rgba(0,0,0,0.6)', lw + 3], [colSel, lw + 0.5]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath();
+        m.forEach(([x, y], k) => (k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    const X = sx(S.whyAt[0]), Y = sy(S.whyAt[1]);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.beginPath(); ctx.arc(X, Y, 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.6; ctx.strokeStyle = colSel; ctx.beginPath(); ctx.arc(X, Y, 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X - 14, Y); ctx.lineTo(X - 5, Y); ctx.moveTo(X + 5, Y); ctx.lineTo(X + 14, Y); ctx.moveTo(X, Y - 14); ctx.lineTo(X, Y - 5); ctx.moveTo(X, Y + 5); ctx.lineTo(X, Y + 14); ctx.stroke();
+  }
   if (S.show.points || S.z >= 6) { // punctele reale, cu zecimale
     const r = Math.max(1.4, Math.min(4.5, S.z * 0.13));
     for (let i = 0; i < lines.length; i++) {
@@ -726,6 +782,7 @@ function paint() {
   }
 }
 function passes(L) {
+  if (S.filter === 'blob') return false;
   if (L.type === 'straight' && !S.show.straight) return false;
   if (L.type === 'curve' && !S.show.curve) return false;
   if (S.filter !== 'all' && L.type !== S.filter) return false;
@@ -745,6 +802,16 @@ function hitTest(x, y, tol) {
       const d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
       if (d < bd) { bd = d; best = i; }
     }
+  });
+  return best;
+}
+function hitBlob(x, y, tol) {
+  if (!S.res || !S.show.blobs || S.filter === 'straight' || S.filter === 'curve') return -1;
+  let best = -1, bd = Infinity;
+  S.res.blobs.forEach((B, i) => {
+    const c = Math.cos(B.angle * Math.PI / 180), s = Math.sin(-B.angle * Math.PI / 180), dx = x - B.x, dy = y - B.y;
+    const u = dx * c - dy * s, v = dx * s + dy * c, q = (u / (B.rx + tol)) ** 2 + (v / (B.ry + tol)) ** 2;
+    if (q <= 1 && q < bd) { bd = q; best = i; }
   });
   return best;
 }
@@ -780,9 +847,14 @@ cvs.addEventListener('pointermove', (e) => {
 });
 const endPtr = (e) => {
   const wasDrag = drag && drag.moved;
-  if (ptrs.size === 1 && drag && !wasDrag && S.res) { // clic = selectează linia
-    const h = hitTest(ix(e.offsetX), iy(e.offsetY), 8 / S.z);
-    select(h, false);
+  if (ptrs.size === 1 && drag && !wasDrag && S.res) {
+    const x = ix(e.offsetX), y = iy(e.offsetY);
+    if (S.why) askWhy(x, y, e.offsetY); // „de ce nu e linie aici?”
+    else { // clic = selectează linia (sau pata)
+      const h = hitTest(x, y, 8 / S.z);
+      if (h >= 0) select(h, false);
+      else { const b = hitBlob(x, y, 4 / S.z); if (b >= 0) selectBlob(b, false); else select(-1, false); }
+    }
   }
   ptrs.delete(e.pointerId); stage.classList.remove('dragging');
   if (ptrs.size === 0) drag = null;
@@ -823,7 +895,10 @@ function renderSummary() {
   const st = r ? r.lines.filter((L) => L.type === 'straight').length : null;
   $('#sStraight').textContent = r ? st : '–';
   $('#sCurve').textContent = r ? r.lines.length - st : '–';
-  $('#sPoints').textContent = r ? grp(r.lines.reduce((a, L) => a + L.points.length, 0)) : '–';
+  $('#sBlobs').textContent = r ? (r.blobs || []).length : '–';
+  const np = r ? r.lines.reduce((a, L) => a + L.points.length, 0) : 0;
+  $('#sPoints').textContent = r ? (np >= 100000 ? Math.round(np / 1000) + 'k' : grp(np)) : '–';
+  $('#sPoints').title = r ? grp(np) + ' puncte' : '';
   $('#sTime').textContent = r ? ((r.stats.msDetect + r.stats.msGroup) / 1000).toFixed(2) : '–';
   const hud = $('#hudTop'); hud.innerHTML = '';
   if (!r) return;
@@ -839,24 +914,50 @@ function renderList() {
   $('#listMore').textContent = ''; $('#listCount').textContent = '';
   if (!S.res) { tb.innerHTML = '<tr><td colspan="6" class="empty">Se încarcă…</td></tr>'; return; }
   const rows = S.res.lines.map((L, i) => [L, i]).filter(([L]) => passes(L));
-  $('#listCount').textContent = rows.length + (rows.length === 1 ? ' linie' : ' linii');
-  if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Nicio linie. Încearcă un contrast minim mai mic în Setări.</td></tr>'; return; }
+  const brows = S.show.blobs && (S.filter === 'all' || S.filter === 'blob') ? S.res.blobs.map((B, i) => [B, i]) : [];
+  $('#listCount').textContent = (S.filter === 'blob' ? '' : rows.length + (rows.length === 1 ? ' linie' : ' linii')) +
+    (brows.length ? (S.filter === 'blob' ? '' : ' · ') + brows.length + (brows.length === 1 ? ' pată' : ' pete') : '');
+  if (!rows.length && !brows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Nicio linie. Încearcă un contrast minim mai mic în Setări.</td></tr>'; return; }
   const frag = document.createDocumentFragment();
+  const nb = Math.max(0, LIST_MAX - rows.length);
+  for (const [B, i] of S.filter === 'blob' ? brows.slice(0, LIST_MAX) : []) frag.appendChild(blobRow(B, i));
   for (const [L, i] of rows.slice(0, LIST_MAX)) {
     const tr = document.createElement('tr'); tr.dataset.i = i; if (i === S.sel) tr.className = 'sel';
     tr.innerHTML = `<td>${L.id}</td><td><span class="typ"><span class="sw" style="background:var(${L.type === 'straight' ? '--straight' : '--curve'})"></span>${typeName(L)}</span></td>` +
       `<td>${L.length.toFixed(1)}</td><td>${L.type === 'straight' ? L.angle.toFixed(2) + '°' : '–'}</td><td>${L.thickness ? L.thickness.toFixed(2) : '–'}</td><td>${L.gaps || ''}</td>`;
     frag.appendChild(tr);
   }
+  if (S.filter !== 'blob') for (const [B, i] of brows.slice(0, nb)) frag.appendChild(blobRow(B, i));
   tb.appendChild(frag);
-  if (rows.length > LIST_MAX) $('#listMore').textContent = `Se arată primele ${LIST_MAX} (cele mai lungi). Restul sunt în export.`;
+  if (rows.length + brows.length > LIST_MAX) $('#listMore').textContent = `Se arată primele ${LIST_MAX} (cele mai lungi, apoi petele cele mai mari). Restul sunt în export.`;
 }
-$('#tbody').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-i]'); if (tr) select(+tr.dataset.i, true); });
+function blobRow(B, i) {
+  const tr = document.createElement('tr'); tr.dataset.b = i; if (i === S.bsel) tr.className = 'sel';
+  tr.innerHTML = `<td>P${B.id}</td><td><span class="typ"><span class="sw" style="background:var(--blob);border-radius:50%"></span>pată</span></td>` +
+    `<td>${(2 * B.rx).toFixed(1)}</td><td>${B.rx > 1.15 * B.ry ? B.angle.toFixed(1) + '°' : '–'}</td><td>${(2 * B.ry).toFixed(2)}</td><td></td>`;
+  return tr;
+}
+$('#tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-i], tr[data-b]'); if (!tr) return;
+  if (tr.dataset.b !== undefined) selectBlob(+tr.dataset.b, true); else select(+tr.dataset.i, true);
+});
 $('#tbody').addEventListener('mouseover', (e) => { const tr = e.target.closest('tr[data-i]'); const h = tr ? +tr.dataset.i : -1; if (h !== S.hover) { S.hover = h; draw(); } });
 $('#tbody').addEventListener('mouseleave', () => { S.hover = -1; draw(); });
+function selectBlob(i, zoom) {
+  S.bsel = i; S.sel = -1; renderDetail();
+  document.querySelectorAll('#tbody tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.b !== undefined && +tr.dataset.b === i));
+  if (i >= 0 && zoom) {
+    const B = S.res.blobs[i], r = Math.max(6, 3 * Math.max(B.rx, B.ry));
+    S.z = Math.min(64, Math.min(CW, CH) / (2 * r) * 0.8);
+    S.ox = CW / 2 - (B.x + 0.5) * S.z; S.oy = CH / 2 - (B.y + 0.5) * S.z;
+  }
+  if (i >= 0 && !zoom) { const tr = document.querySelector(`#tbody tr[data-b="${i}"]`); if (tr) tr.scrollIntoView({ block: 'nearest' }); }
+  draw();
+}
 function select(i, zoom) {
-  S.sel = i; renderDetail();
-  document.querySelectorAll('#tbody tr').forEach((tr) => tr.classList.toggle('sel', +tr.dataset.i === i));
+  S.sel = i; if (i >= 0) S.bsel = -1; else if (S.bsel >= 0) S.bsel = -1;
+  renderDetail();
+  document.querySelectorAll('#tbody tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.i !== undefined && +tr.dataset.i === i));
   if (i >= 0 && zoom) {
     const [x0, y0, x1, y1] = S.res.lines[i].bb, w = Math.max(8, x1 - x0), h = Math.max(8, y1 - y0);
     S.z = Math.min(64, Math.min(CW / w, CH / h) * 0.7);
@@ -868,6 +969,17 @@ function select(i, zoom) {
 function f3(v) { return (Math.round(v * 1000) / 1000).toFixed(3); }
 function renderDetail() {
   const box = $('#detail');
+  if (S.bsel >= 0 && S.res) {
+    const B = S.res.blobs[S.bsel];
+    const rows = [['centru', `(${f3(B.x)}, ${f3(B.y)})`], ['elipsă', `${(2 * B.rx).toFixed(2)} × ${(2 * B.ry).toFixed(2)} px`],
+      ['înclinare', B.angle.toFixed(1) + '°'], ['aria cernelii', B.area.toFixed(2) + ' px²'], ['contrast', (B.contrast * 100).toFixed(0) + ' %']];
+    box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--sel);border-radius:50%"></span>Pata #P${B.id}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+      `<p class="note" style="margin:8px 0 0">O pată (cap de notă, punct) e cerneală groasă în toate direcțiile: nu are o direcție, deci nu e linie. Centrul e media cernelii, sub-pixel.</p>` +
+      `<div class="row" style="margin-top:10px"><button class="btn small" type="button" id="dZoom">Mărește pe ea</button><button class="btn small" type="button" id="dClose">Închide</button></div></div>`;
+    $('#dZoom').onclick = () => selectBlob(S.bsel, true);
+    $('#dClose').onclick = () => selectBlob(-1, false);
+    return;
+  }
   if (S.sel < 0 || !S.res) { box.innerHTML = ''; return; }
   const L = S.res.lines[S.sel], p0 = L.points[0], p1 = L.points[L.points.length - 1];
   const rows = [];
@@ -892,7 +1004,7 @@ function renderDetail() {
 }
 // toggles + filtru
 const bindShow = (id, key) => $(id).addEventListener('change', (e) => { S.show[key] = e.target.checked; renderList(); draw(); });
-bindShow('#shStraight', 'straight'); bindShow('#shCurve', 'curve'); bindShow('#shGaps', 'gaps');
+bindShow('#shStraight', 'straight'); bindShow('#shCurve', 'curve'); bindShow('#shGaps', 'gaps'); bindShow('#shBlobs', 'blobs');
 bindShow('#shPoints', 'points'); bindShow('#shLabels', 'labels'); bindShow('#shImage', 'image');
 document.querySelectorAll('input[name="flt"]').forEach((r) => r.addEventListener('change', () => { S.filter = r.value; renderList(); draw(); }));
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -915,8 +1027,9 @@ function exportJSON() {
     return o;
   });
   const head = { imagine: { nume: S.name, latime: S.W, inaltime: S.H }, setari: S.opts, statistici: r.stats };
+  const pete = (r.blobs || []).map((B) => ({ id: 'P' + B.id, centru: [B.x, B.y], semiaxe: [B.rx, B.ry], unghi: B.angle, arie: B.area, contrast: B.contrast }));
   return '{\n"imagine": ' + JSON.stringify(head.imagine) + ',\n"setari": ' + JSON.stringify(head.setari) + ',\n"statistici": ' + JSON.stringify(head.statistici) +
-    ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
+    ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n],\n"pete": [\n' + pete.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
 }
 function exportCSV() {
   const r = S.res; if (!r) return '';
@@ -925,6 +1038,8 @@ function exportCSV() {
     const a = L.type === 'straight' ? [L.seg.x1, L.seg.y1, L.seg.x2, L.seg.y2] : [...L.points[0], ...L.points[L.points.length - 1]];
     rows.push([L.id, L.type === 'straight' ? 'dreapta' : 'curba', L.closed ? 1 : 0, L.polarity, L.length, L.type === 'straight' ? L.angle : '', L.thickness, L.contrast, ...a, L.maxDev, L.gaps, L.points.length].join(','));
   }
+  // petele: lungime = axa mare, grosime = axa mică, (x1, y1) = centrul
+  for (const B of r.blobs || []) rows.push(['P' + B.id, 'pata', 0, B.polarity, 2 * B.rx, B.angle, 2 * B.ry, B.contrast, B.x, B.y, '', '', '', '', ''].join(','));
   return rows.join('\n') + '\n';
 }
 function renderExport() {
@@ -955,8 +1070,42 @@ $('#btnPng').onclick = () => {
     g.strokeStyle = L.type === 'straight' ? css('--straight') : css('--curve'); g.lineWidth = Math.max(1.5, 2 * k);
     g.beginPath(); L.points.forEach(([x, y], i) => (i ? g.lineTo((x + 0.5) * k, (y + 0.5) * k) : g.moveTo((x + 0.5) * k, (y + 0.5) * k))); if (L.closed) g.closePath(); g.stroke();
   }
+  g.strokeStyle = css('--blob'); g.lineWidth = Math.max(1.5, 2 * k);
+  for (const B of S.res.blobs || []) { g.beginPath(); g.ellipse((B.x + 0.5) * k, (B.y + 0.5) * k, B.rx * k, B.ry * k, -B.angle * Math.PI / 180, 0, Math.PI * 2); g.stroke(); }
   c.toBlob((b) => download(b, baseName() + '-linii.png'), 'image/png');
 };
+// ======================= „de ce nu e linie aici?” =======================
+$('#btnWhy').onclick = () => {
+  S.why = !S.why;
+  $('#btnWhy').classList.toggle('on', S.why); stage.classList.toggle('why', S.why);
+  if (S.why) toast('Atinge cerneala unde lipsește o linie.'); else closeWhy();
+};
+function askWhy(x, y, screenY) {
+  if (!S.res) return;
+  S.whyAt = [x, y]; S.whyRes = null; S.whyId++;
+  const card = $('#whyCard');
+  card.className = 'whycard ' + (screenY < CH / 2 ? 'bottom' : 'top');
+  card.innerHTML = '<h4>Mă uit…</h4>'; card.hidden = false; draw();
+  const w = workerOK && worker;
+  if (w) w.postMessage({ eid: S.whyId, explain: [x, y] });
+  else { let r = null; try { r = mainRun.explain(x, y); } catch (err) { r = { kind: 'eroare', title: String(err), facts: [] }; } showWhy(r); }
+}
+function showWhy(r) {
+  const card = $('#whyCard');
+  if (!S.whyAt) return;
+  if (!r) { card.innerHTML = '<button class="x" type="button" aria-label="Închide">×</button><h4>Nu am încă un rezultat pentru imaginea asta.</h4>'; card.querySelector('.x').onclick = closeWhy; return; }
+  S.whyRes = r;
+  const col = { linie: 'var(--straight)', pata: 'var(--blob)', hartie: '#94a1a8', aruncata: 'var(--sel)', puncte: 'var(--sel)', nimic: 'var(--curve)' }[r.kind] || 'var(--sel)';
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  card.innerHTML = `<button class="x" type="button" aria-label="Închide">×</button><h4><span class="sw" style="background:${col}"></span>${esc(r.title)}</h4>` +
+    (r.facts.length ? '<ul>' + r.facts.map((f) => `<li>${esc(f)}</li>`).join('') + '</ul>' : '') + (r.hint ? `<div class="hint">${esc(r.hint)}</div>` : '');
+  card.querySelector('.x').onclick = closeWhy;
+  if (r.kind === 'linie' && r.lineId) { const i = S.res.lines.findIndex((L) => L.id === r.lineId); if (i >= 0) select(i, false); }
+  else if (r.kind === 'pata' && r.blobId) { const i = S.res.blobs.findIndex((B) => B.id === r.blobId); if (i >= 0) selectBlob(i, false); }
+  draw();
+}
+function closeWhy() { S.whyAt = null; S.whyRes = null; const c = $('#whyCard'); if (c) c.hidden = true; draw(); }
+
 let toastT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2200); }
 
