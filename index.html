@@ -318,6 +318,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
       </div>
       <div class="group">
         <h4>Precizie</h4>
+        <label class="chk"><input type="checkbox" id="peel" checked>A doua trecere: linii groase ascunse sub linii subțiri</label>
+        <p class="note">De exemplu barele unui diez puse chiar pe o linie de portativ și tăiate de tije. Liniile subțiri găsite se șterg acolo unde se văd singure, apoi se caută din nou. Durează ceva mai mult.</p>
         <label class="chk"><input type="checkbox" id="commonInk">Aceeași cerneală pentru toate liniile (grosimi sub 1 px)</label>
         <p class="note">Bifează pe desene cu o singură culoare: o linie de 0.4 px apare ca un pixel gri, iar algoritmul poate deduce grosimea reală din cât de gri e.</p>
         <div class="row" style="margin-top:10px"><label for="maxSize">Rezoluție de lucru</label>
@@ -356,6 +358,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <li><b>Verificare pe imaginea brută.</b> Pentru fiecare punct se citește profilul real, nenetezit. Aria de „cerneală” de sub profil împărțită la contrast dă grosimea, iar centrul de masă dă poziția finală. Dacă acolo nu e cerneală, punctul se aruncă. La bețe groase fotografiate (cu luciu sau textură), profilul se citește pe imaginea mediată pe blocuri, iar luciul din interior nu mai e luat drept linie separată.</li>
         <li><b>Urmărire.</b> Din cel mai puternic punct se merge pas cu pas pe direcția liniei, la vecinul cel mai potrivit. Un prag înalt pornește o linie, un prag mai mic o continuă.</li>
         <li><b>Goluri.</b> Două capete care se continuă unul pe altul (aliniate, aproape) se leagă într-o singură linie. Petele mici aliniate la distanțe regulate formează linii punctate.</li>
+        <li><b>Dreapta ca model.</b> O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea, și pe sub alte obiecte (un cap de notă, o grindă), până reapare hârtia albă. Cârligele de la capete se taie, iar cocoașele scurte (unde ceva e lipit de linie) se readuc pe dreaptă.</li>
+        <li><b>A doua trecere.</b> Liniile subțiri se șterg acolo unde se văd singure, iar ce rămâne se caută din nou. Așa apar trăsăturile groase ascunse sub ele, de exemplu barele diezilor puse peste o linie de portativ.</li>
         <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
       </ol>
       <p>La mărire mare (rotița mouse-ului, sau ciupit pe telefon) apare grila de pixeli și se vede că punctele cad între centrele pixelilor.</p>
@@ -384,8 +388,8 @@ const S = {
 
 // ======================= setări =======================
 const PRESETS = {
-  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 5, dotted: true, autoNoise: true, innerDetail: false, maxSize: 2400 },
-  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true, maxSize: 1600 },
+  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 5, dotted: true, autoNoise: true, innerDetail: false, peel: true, maxSize: 2400 },
+  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true, peel: false, maxSize: 1600 },
 };
 const fmt = {
   minWidth: (v) => v + ' px', maxWidth: (v) => v + ' px', edgeSigma: (v) => (+v).toFixed(1),
@@ -406,7 +410,7 @@ function applyPreset(name) {
   setRadio('preset', name); setRadio('pol', p.pol);
   for (const k of ['minWidth', 'maxWidth', 'contrast', 'maxGap', 'gapAngle', 'straightTol', 'cornerAngle', 'minLength']) $('#' + k).value = p[k];
   $('#dotted').checked = p.dotted; $('#autoNoise').checked = p.autoNoise; $('#innerDetail').checked = p.innerDetail;
-  $('#maxSize').value = String(p.maxSize);
+  $('#maxSize').value = String(p.maxSize); $('#peel').checked = p.peel;
   syncOutputs();
 }
 function readOpts() {
@@ -417,7 +421,7 @@ function readOpts() {
     contrast: +$('#contrast').value / 100, edgeSigma: +$('#edgeSigma').value,
     maxGap: +$('#maxGap').value, gapAngle: +$('#gapAngle').value, dotted: $('#dotted').checked,
     minLength: +$('#minLength').value, straightTol: +$('#straightTol').value, cornerAngle: +$('#cornerAngle').value,
-    commonInk: $('#commonInk').checked, autoNoise: $('#autoNoise').checked, innerDetail: $('#innerDetail').checked, maxSize: +$('#maxSize').value,
+    commonInk: $('#commonInk').checked, autoNoise: $('#autoNoise').checked, innerDetail: $('#innerDetail').checked, peel: $('#peel').checked, maxSize: +$('#maxSize').value,
   };
 }
 document.querySelectorAll('#tab-settings input, #tab-settings select').forEach((el) => {
@@ -478,7 +482,7 @@ function onWorkerMsg(e) {
 }
 function stageName(s) {
   if (s.startsWith('scara')) return 'Derivate gaussiene, ' + s.replace('scara ', '');
-  return { margini: 'Gradient și margini', 'curățare': 'Curăț dublurile', 'verificare pe profil brut': 'Verific pe profilul brut', 'urmărire și grupare': 'Urmăresc liniile și leg golurile' }[s] || s;
+  return { margini: 'Gradient și margini', 'curățare': 'Curăț dublurile', 'verificare pe profil brut': 'Verific pe profilul brut', 'urmărire și grupare': 'Urmăresc liniile și leg golurile', 'a doua trecere': 'A doua trecere: linii ascunse' }[s] || s;
 }
 function done(res) {
   S.busy = false; hideProgress();

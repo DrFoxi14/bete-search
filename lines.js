@@ -1147,11 +1147,12 @@ function LineDetectorFactory() {
     maxSize: 1600,        // latura maximă procesată (px); 0 = originală
     autoNoise: true,      // ridică pragurile automat pe imagini cu zgomot / textură
     innerDetail: false,   // ignoră detaliile (luciu, textură) din interiorul liniilor groase
+    peel: true,           // a doua trecere: linii ascunse sub alte linii (desene, partituri)
   };
 
   function detectStage(gray, w, h, o, progress) {
     const N = w * h, acc = newAcc(N), buf = [];
-    const noise = o.autoNoise ? estimateNoise(gray, w, h) : 0;
+    const noise = o.fixedNoise !== undefined ? o.fixedNoise : o.autoNoise ? estimateNoise(gray, w, h) : 0;
     o.noiseSigma = noise;
     for (let i = 0; i < 8; i++) buf.push(new Float32Array(N));
     let pol = 0, scales = [];
@@ -1656,7 +1657,7 @@ function LineDetectorFactory() {
           // direcție sigură: destul de lungă, SAU scurtă dar cu toate punctele orientate la fel (tija unui diez
           // tăiată de bare, bara tăiată de tije)
           const agreeDir = piece.length >= 4 && piece.every((p) => Math.abs(-p.ny * fit.ux + p.nx * fit.uy) >= Math.cos(12 * DEG));
-          const longEnough = L >= Math.max(8, 3 * thick) || (agreeDir && L >= Math.max(4, 1.2 * thick));
+          const longEnough = L >= Math.max(8, 3 * thick) || (agreeDir && L >= Math.max(3, 1.2 * thick));
           if (straight && longEnough && fit.rms <= Math.max(0.35, 0.15 * thick)) {
             const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
             const bgRef = bgLine(piece), pol = piece[0].pol;
@@ -1813,6 +1814,154 @@ function LineDetectorFactory() {
     return { lines: keepL, chains: chains.length, tokens: tokens.length };
   }
 
+  // ------------------------------------------------------------------
+  // 11. A DOUA TRECERE („decojire”): linii ascunse sub alte linii
+  //     Unde trei linii se suprapun în aceeași pată de cerneală (bara unui diez pusă peste o linie de
+  //     portativ și tăiată de două tije), prima trecere vede doar o pată. Se șterg părțile VIZIBILE ale
+  //     dreptelor găsite (unde au hârtie de ambele părți) și se caută din nou, doar în zonele mici unde a
+  //     rămas cerneală lipită de ce s-a șters.
+  // ------------------------------------------------------------------
+  function peelPass(gray, w, h, lines, o, noise) {
+    if (o.mode === 'edges' || !o.peel || o.innerDetail) return [];
+    const res = Float32Array.from(gray), peeled = new Uint8Array(w * h);
+    const bil = (x, y) => bilinear(gray, w, h, x, y);
+    let any = false;
+    for (const L of lines) {
+      // se șterg doar liniile SUBȚIRI (portativ, tije, bare de măsură): ele pot ascunde trăsături groase
+      if (L.type !== 'straight' || L.polarity === 'edge' || L.thickness > 3 || L.length < Math.max(8, 4 * L.thickness)) continue;
+      const dark = L.polarity !== 'light', c = Math.max(0.05, L.contrast || 0.3), th = Math.max(1, L.thickness);
+      const { x1, y1, x2, y2 } = L.seg, len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 1) continue;
+      const ux = (x2 - x1) / len, uy = (y2 - y1) / len, nx = -uy, ny = ux, hw = th / 2 + 0.9, so = th / 2 + 1;
+      // unde e linia vizibilă singură (hârtie de ambele părți)? se șterge doar pe porțiuni vizibile de ≥ 3 px
+      // la rând (o singură probă „vizibilă” în mijlocul unei bare oblice nu înseamnă că linia e liberă acolo)
+      const nT = Math.floor(len / 0.5) + 1, vis = new Uint8Array(nT), papers = new Float32Array(nT);
+      for (let k = 0; k < nT; k++) {
+        const cx = x1 + ux * k * 0.5, cy = y1 + uy * k * 0.5;
+        const sA = bil(cx + nx * so, cy + ny * so), sB = bil(cx - nx * so, cy - ny * so);
+        const paper = dark ? Math.max(sA, sB) : Math.min(sA, sB);
+        papers[k] = paper;
+        vis[k] = dark ? (Math.min(sA, sB) >= paper - 0.35 * c ? 1 : 0) : (Math.max(sA, sB) <= paper + 0.35 * c ? 1 : 0);
+      }
+      for (let k = 0; k < nT; k++) {
+        if (!vis[k]) continue;
+        let a = k, b = k;
+        while (a > 0 && vis[a - 1]) a--;
+        while (b < nT - 1 && vis[b + 1]) b++;
+        if (b - a + 1 < 6) { k = b; continue; }
+        for (let j = a; j <= b; j++) vis[j] = 2;
+        k = b;
+      }
+      for (let k = 0; k < nT; k++) {
+        if (vis[k] !== 2) continue;
+        const t = k * 0.5, cx = x1 + ux * t, cy = y1 + uy * t, paper = papers[k];
+        for (let q = -hw; q <= hw + 1e-9; q += 0.5) {
+          const px = Math.round(cx + nx * q), py = Math.round(cy + ny * q);
+          if (px < 0 || py < 0 || px >= w || py >= h) continue;
+          const k = py * w + px;
+          res[k] = paper; peeled[k] = 1; any = true;
+        }
+      }
+    }
+    if (!any) return [];
+    // zone de lucru: celule 16×16 cu cerneală rămasă la ≤ 3 px de ceva șters
+    const C = 16, gw = Math.ceil(w / C), gh = Math.ceil(h / C), cell = new Uint8Array(gw * gh);
+    const near = new Uint8Array(w * h); // dilatarea lui „peeled” cu 3 px (pătrat), separabil
+    const tmp = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let m = 0; for (let d = -3; d <= 3 && !m; d++) { const xx = x + d; if (xx >= 0 && xx < w && peeled[y * w + xx]) m = 1; }
+      tmp[y * w + x] = m;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let m = 0; for (let d = -3; d <= 3 && !m; d++) { const yy = y + d; if (yy >= 0 && yy < h && tmp[yy * w + x]) m = 1; }
+      near[y * w + x] = m;
+    }
+    const inkThr = 0.6; // cerneală clară (pentru linii închise); pentru linii deschise invers
+    const lightMode = lines.length && lines.filter((L) => L.polarity === 'light').length > lines.length / 2;
+    // doar unde a rămas cerneală GROASĂ (pixel cu tot vecinătatea 3×3 cerneală) lângă ceva șters
+    const isInk = (k) => (lightMode ? res[k] > 1 - inkThr : res[k] < inkThr);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const k = y * w + x;
+      if (!near[k] || peeled[k] || !isInk(k)) continue;
+      let solid = true;
+      for (let dy = -1; dy <= 1 && solid; dy++) for (let dx = -1; dx <= 1; dx++) if (!isInk(k + dy * w + dx)) { solid = false; break; }
+      if (solid) cell[Math.floor(y / C) * gw + Math.floor(x / C)] = 1;
+    }
+    // componente conexe de celule → cutii
+    const seen = new Uint8Array(gw * gh), boxes = [];
+    for (let i = 0; i < gw * gh; i++) {
+      if (!cell[i] || seen[i]) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+      const st = [i]; seen[i] = 1;
+      while (st.length) {
+        const j = st.pop(), cx = j % gw, cy = (j / gw) | 0;
+        x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const ax = cx + dx, ay = cy + dy, a = ay * gw + ax;
+          if (ax >= 0 && ay >= 0 && ax < gw && ay < gh && cell[a] && !seen[a]) { seen[a] = 1; st.push(a); }
+        }
+      }
+      const M = 8;
+      boxes.push([Math.max(0, x0 * C - M), Math.max(0, y0 * C - M), Math.min(w, (x1 + 1) * C + M), Math.min(h, (y1 + 1) * C + M)]);
+    }
+    const extra = [];
+    // a doua trecere caută doar trăsături groase: scările fine (cele mai scumpe) nu mai sunt necesare
+    const o2 = Object.assign({}, o, { peel: false, fixedNoise: noise || 0, maxGap: 0, minWidth: Math.max(o.minWidth, 2.5), maxWidth: Math.max(Math.max(o.minWidth, 2.5), Math.min(o.maxWidth, 12)) });
+    for (const [bx0, by0, bx1, by1] of boxes) {
+      const cw = bx1 - bx0, ch = by1 - by0;
+      if (cw < 8 || ch < 8) continue;
+      const sub = new Float32Array(cw * ch);
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) sub[y * cw + x] = res[(by0 + y) * w + bx0 + x];
+      const det = detectStage(sub, cw, ch, o2, null);
+      const r = groupStage(sub, cw, ch, det, o2);
+      for (const L of r.lines) {
+        // se caută doar trăsături groase, drepte, întregi (barele ascunse); restul e deja găsit sau e zgomot
+        if (L.type !== 'straight' || L.thickness < 2.5 || L.gaps > 0 || L.length < 1.8 * L.thickness) continue;
+        // o bucată tăiată de marginea cutiei e un fragment al unui obiect mai mare: nu se ia
+        const touches = L.points.some(([x, y]) => (x < 1.5 && bx0 > 0) || (y < 1.5 && by0 > 0) || (x > cw - 2.5 && bx1 < w) || (y > ch - 2.5 && by1 < h));
+        if (touches) continue;
+        L.points = L.points.map(([x, y]) => [x + bx0, y + by0]);
+        L.seg = { x1: L.seg.x1 + bx0, y1: L.seg.y1 + by0, x2: L.seg.x2 + bx0, y2: L.seg.y2 + by0 };
+        if (L.circle) L.circle = Object.assign({}, L.circle, { cx: L.circle.cx + bx0, cy: L.circle.cy + by0 });
+        L.hidden = true;
+        extra.push(L);
+      }
+    }
+    // dubluri față de prima trecere: o linie nouă care stă (aproape) toată pe una veche, cu aceeași direcție
+    const GC = 32, grid = new Map();
+    lines.forEach((L, li) => {
+      const seen2 = new Set();
+      for (const [x, y] of L.points) {
+        const key = Math.floor(x / GC) + ',' + Math.floor(y / GC);
+        if (seen2.has(key)) continue; seen2.add(key);
+        if (!grid.has(key)) grid.set(key, []); grid.get(key).push(li);
+      }
+    });
+    const dSeg = (L, x, y) => {
+      if (L.type === 'straight') return distToSeg(x, y, L.seg.x1, L.seg.y1, L.seg.x2, L.seg.y2);
+      let b = Infinity; const q = L.points;
+      for (let k = 1; k < q.length; k++) b = Math.min(b, distToSeg(x, y, q[k - 1][0], q[k - 1][1], q[k][0], q[k][1]));
+      return b;
+    };
+    return extra.filter((N) => {
+      const cand = new Set();
+      for (const [x, y] of N.points) for (const li of grid.get(Math.floor(x / GC) + ',' + Math.floor(y / GC)) || []) cand.add(li);
+      for (const li of cand) {
+        const M = lines[li];
+        // dublură = aceeași direcție (±8°) ȘI grosime asemănătoare; o bară groasă pusă peste o linie subțire nu e dublură
+        if (Math.max(M.thickness, N.thickness) > 1.6 * Math.max(0.5, Math.min(M.thickness, N.thickness))) continue;
+        if (M.type === 'straight' && N.type === 'straight') {
+          let da = Math.abs(M.angle - N.angle) % 180; da = Math.min(da, 180 - da);
+          if (da > 8) continue;
+        }
+        const tol = Math.max(1, 0.5 * Math.max(M.thickness, N.thickness)) + 0.75;
+        const onIt = N.points.filter(([x, y]) => dSeg(M, x, y) <= tol).length;
+        if (onIt >= 0.6 * N.points.length) return false;
+      }
+      return true;
+    });
+  }
+
   // Intrare: { data: RGBA, width, height } (ImageData sau echivalent)
   function prepare(image, opts) {
     const o = Object.assign({}, DEFAULTS, opts || {});
@@ -1871,6 +2020,8 @@ function LineDetectorFactory() {
     const t1 = Date.now();
     progress && progress('urmărire și grupare', 0.85);
     const res = groupStage(gray, w, h, det, o);
+    progress && progress('a doua trecere', 0.93);
+    res.lines = res.lines.concat(peelPass(gray, w, h, res.lines, o, det.noise)).sort((a, b) => b.length - a.length);
     const t2 = Date.now();
     mapBack(res, f, image.width, image.height);
     finalize(res, f);
@@ -1899,7 +2050,10 @@ function LineDetectorFactory() {
       const t1 = Date.now();
       progress && progress('urmărire și grupare', 0.85);
       const { gray, w, h, f } = cache.prep;
-      const res = groupStage(gray, w, h, cache.det, toWorking(o, f));
+      const ow = toWorking(o, f);
+      const res = groupStage(gray, w, h, cache.det, ow);
+      progress && progress('a doua trecere', 0.93);
+      res.lines = res.lines.concat(peelPass(gray, w, h, res.lines, ow, cache.det.noise)).sort((a, b) => b.length - a.length);
       const t2 = Date.now();
       mapBack(res, f, image.width, image.height);
       finalize(res, f);

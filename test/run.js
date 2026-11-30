@@ -219,5 +219,28 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(worst < 0.5, `lungimea barelor (grosimi 1–13 px, lungimi 10–80 px) e exactă la ±0.5 px (eroare maximă ${worst.toFixed(2)} px)`);
 }
 
+// ---------------------------------------------------------------- 10. diez cu barele pe liniile portativului (a doua trecere)
+{
+  const W = 80, H = 70, ss = 8, img = new Float32Array(W * H).fill(1);
+  const paint = (inside, ink) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = 0;
+      for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) if (inside(x - 0.5 + (a + 0.5) / ss, y - 0.5 + (b + 0.5) / ss)) c++;
+      c /= ss * ss; if (c) img[y * W + x] = Math.min(img[y * W + x], img[y * W + x] * (1 - c) + ink * c);
+    }
+  };
+  [15.3, 25.1, 34.9, 44.7, 54.5].forEach((y0) => paint((x, y) => Math.abs(y - y0) <= 0.85, 0.25));
+  for (const sx of [33.4, 39.6]) paint((x, y) => Math.abs(x - sx) <= 0.8 && y >= 18 && y <= 47, 0.1); // tije
+  const tg = Math.tan(16 * Math.PI / 180);
+  for (const cy of [25.1, 34.9]) paint((x, y) => x >= 30 && x <= 43 && Math.abs((y - cy) + (x - 36.5) * tg) <= 2.1, 0.08); // bare pe linii
+  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'diez.png'), img, W, H, res.lines, 6);
+  const bars = res.lines.filter((L) => L.type === 'straight' && L.angle > 8 && L.angle < 26 && L.thickness > 2.8);
+  const stems = res.lines.filter((L) => L.type === 'straight' && Math.abs(L.angle - 90) < 4 && L.length > 25);
+  console.log(`\n[diez] ${res.lines.length} linii`);
+  check(stems.length === 2, `ambele tije ale diezului, întregi (obținut ${stems.length})`);
+  check(bars.length === 2, `ambele bare groase, deși stau chiar pe liniile portativului (obținut ${bars.length}: ${bars.map((L) => L.angle.toFixed(1) + '°').join(', ')})`);
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

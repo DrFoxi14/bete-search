@@ -51,7 +51,14 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    prag mic pentru continuare. Pragurile cresc automat cu zgomotul imaginii (estimat robust, Immerkær).
 6. **Goluri.** Capetele care se continuă unul pe altul (paralele, pe prelungire, apropiate) se leagă.
    Petele aliniate la distanțe regulate formează linii punctate.
-7. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
+7. **Dreapta ca model.** O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea,
+   inclusiv pe sub alte obiecte (cap de notă, grindă, pauză), până reapare hârtia albă. Cârligele de la
+   capete se taie, cocoașele scurte din interior se readuc pe dreaptă.
+8. **A doua trecere („decojire”).** Liniile subțiri (portativ, tije, bare de măsură) se șterg acolo unde
+   se văd singure, cu hârtie de ambele părți, și se caută din nou doar în zonele unde a rămas cerneală groasă
+   lipită de ele. Așa apar trăsăturile groase ascunse sub linii subțiri: barele unui diez puse chiar pe o
+   linie de portativ și tăiate de tije.
+9. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 
@@ -67,6 +74,9 @@ Aceeași imagine + aceleași setări = exact același rezultat, de fiecare dată
 | poziția centrului | < 0.15 px |
 | unghiul | < 0.1° |
 | grosimea (cu „aceeași cerneală”) | < 10 % |
+
+Teste construite după cazuri reale din partituri: linie gri subțire printr-o grilă de linii negre,
+portativ cu bemoli și pauză lipită de linie, diez cu barele pe liniile portativului.
 
 Plus: cerc închis cu raza găsită la ±0.01 px, linii întrerupte și punctate legate într-o singură linie,
 intersecții în X traversate corect, dreptunghi → 4 drepte, linii în zgomot puternic, contur de disc (mod Margini).
