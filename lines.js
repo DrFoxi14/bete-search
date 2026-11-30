@@ -1173,7 +1173,7 @@ function LineDetectorFactory() {
     const setWidths = (ch) => {
       if (edge) return;
       const cs = ch.pts.filter((p) => p.c > 0).map((p) => p.c);
-      const href = Math.max(percentile(cs, 0.9), globalInk);
+      const href = Math.max(percentile(cs, 0.6), globalInk); // robust la punctele din intersecții
       ch.pts.forEach((p) => { if (!p.tok) p.wid = p.c > 0 && href > 0 ? p.A / href : 0; });
     };
     objs.forEach(setWidths);
