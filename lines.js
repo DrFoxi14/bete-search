@@ -452,6 +452,9 @@ function LineDetectorFactory() {
             const proj = vx * dx + vy * dy, lat = Math.abs(-vx * dy + vy * dx);
             if (!used[q] && c > cos15 && lat < latTol) seen.push(q, proj); // posibilă dublură
             if (c < cosTurn || dist < 1e-3 || proj / dist < 0.5) continue;
+            // raza mărită e doar pentru a continua la o scară MAI GROSIERĂ (băț gros), nu pentru a sări
+            // peste spațiu gol la aceeași scară
+            if (widen > 1 && (P.d[q] <= P.d[cur] || dist > 1.2 * P.d[q] + 1.5)) continue;
             if (!o.edge && (widOf(q) > 1.8 * wRun + 0.6 || widOf(q) < 0.45 * wRun - 0.3)) continue;
             const cost = dist + 2.5 * lat + 6 * (1 - c);
             if (cost < bestCost) { bestCost = cost; best = q; }
@@ -1035,7 +1038,7 @@ function LineDetectorFactory() {
     maxGap: 20,           // gol maxim peste care se face punte (px), 0 = fără
     gapAngle: 12,         // toleranță de unghi la punți (grade)
     dotted: true,         // linii din puncte separate
-    minLength: 12,        // lungime minimă raportată (px)
+    minLength: 8,         // lungime minimă raportată (px)
     straightTol: 1.5,     // abatere max. de la dreaptă (px) pentru „dreaptă”
     cornerAngle: 35,      // cotitură bruscă ≥ atât → colț → se despică (grade), 0 = nu
     maxTurn: 30,          // cotitura maximă între 2 puncte vecine la urmărire (grade)
@@ -1144,6 +1147,12 @@ function LineDetectorFactory() {
   function groupStage(gray, w, h, det, o) {
     const { P, G } = det;
     if (o.debugHook) o.debugHook('puncte', det);
+    const bgAt = (p) => {
+      if (edge) return 1;
+      const d = 0.5 * (p.wid || 1) + 3, nx = p.nx || 0, ny = p.ny || 1;
+      const v = 0.5 * (bilinear(gray, w, h, p.x + d * nx, p.y + d * ny) + bilinear(gray, w, h, p.x - d * nx, p.y - d * ny));
+      return p.pol >= 0 ? Math.max(v, 0.5) : Math.min(v, 0.5);
+    };
     const edge = o.mode === 'edges';
     const { chains } = link(P, G, w, h, Object.assign({}, o, { edge }));
 
@@ -1239,6 +1248,24 @@ function LineDetectorFactory() {
     const tolGapOpts = Object.assign({}, o, { edge });
     objs = bridge(objs, tokens, tolGapOpts);
 
+    // Un „gol” peste care trece cerneală (altă linie, o notă, o pată) nu e gol: linia e doar acoperită
+    // acolo și se vede continuă. Rămân goluri doar porțiunile peste fundal (hârtie albă).
+    for (const ch of objs) {
+      const pts = ch.pts, cs = pts.filter((p) => p.c > 0).map((p) => p.c);
+      const cRef = cs.length ? median(cs) : 0.3;
+      for (let i = 1; i < pts.length; i++) {
+        if (!pts[i].gap) continue;
+        const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(2, Math.ceil(L * 2));
+        let ink = 0, k = 0;
+        for (let j = 1; j < n; j++) {
+          const t = j / n, I = bilinear(gray, w, h, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+          const pol = a.pol >= 0 ? 1 : -1;
+          ink += pol > 0 ? Math.max(0, bgAt(a) - I) : Math.max(0, I - bgAt(a)); k++;
+        }
+        if (k && ink / k >= 0.6 * cRef) pts[i] = Object.assign({}, b, { gap: false, covered: true });
+      }
+    }
+
     // despicare la colțuri
     function splitChain(ch) {
       let pts = ch.pts;
@@ -1333,18 +1360,53 @@ function LineDetectorFactory() {
       items = splitAll(bridge(items.map((it) => ({ pts: it.pts, closed: it.closed, gapClose: it.gapClose })), [], Object.assign({}, o, { edge, dotted: false })));
     }
 
+    // Capătul real al unei drepte: de la ultimul punct se merge mai departe pe direcția ei, pe imaginea
+    // brută, până unde cerneala scade sub jumătate din contrastul liniei (capetele trăsăturilor groase
+    // rămân altfel „scurtate” cu ~o jumătate de grosime). Cel mult jumătate de grosime + 1.5 px.
+    function extendEnd(x, y, ux, uy, wid, cRef, pol, bgRef) {
+      if (edge || !(cRef > 0)) return 0;
+      const maxE = 0.5 * Math.max(1, wid) + 1.5, half = Math.max(0.25, 0.25 * wid);
+      const inkAt = (t) => {
+        let v = 0, n = 0;
+        for (let q = -half; q <= half + 1e-9; q += Math.max(0.25, half)) {
+          const I = bilinear(gray, w, h, x + ux * t - uy * q, y + uy * t + ux * q);
+          v += pol >= 0 ? bgRef - I : I - bgRef; n++;
+        }
+        return v / n;
+      };
+      let prev = inkAt(0);
+      for (let t = 0.25; t <= maxE + 1e-9; t += 0.25) {
+        const v = inkAt(t);
+        if (v < 0.5 * cRef) { // interpolare liniară a punctului de semi-înălțime
+          const f = prev > v ? (prev - 0.5 * cRef) / (prev - v) : 1;
+          return Math.max(0, t - 0.25 + 0.25 * f);
+        }
+        prev = v;
+      }
+      return 0; // cerneala continuă (altă formă lipită de capăt): nu se prelungește
+    }
+
     // clasificare
     const lines = [];
     for (const it of items) {
       const pieces = [it.pts], ch = it;
       for (const piece of pieces) {
         const L = chainLen(piece);
-        if (L < o.minLength) continue;
         const pw = piece.filter((p) => p.wid > 0).map((p) => p.wid);
+        const thick = pw.length ? median(pw) : 0;
+        if (L + thick < o.minLength) continue;
         const fit = fitLine(piece);
-        const segLen = Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1);
         const isClosed = pieces.length === 1 && ch.closed;
         const straight = !isClosed && fit.maxDev <= o.straightTol + 0.005 * L;
+        if (straight && !edge) {
+          const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
+          const pol = piece[0].pol, bgRef = bgAt(piece[piece.length >> 1]);
+          const ux = (fit.x2 - fit.x1) / (Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1) || 1), uy = (fit.y2 - fit.y1) / (Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1) || 1);
+          const e2 = extendEnd(fit.x2, fit.y2, ux, uy, thick, cRef, pol, bgRef), e1 = extendEnd(fit.x1, fit.y1, -ux, -uy, thick, cRef, pol, bgRef);
+          fit.x1 -= ux * e1; fit.y1 -= uy * e1; fit.x2 += ux * e2; fit.y2 += uy * e2;
+        }
+        const segLen = Math.hypot(fit.x2 - fit.x1, fit.y2 - fit.y1);
+        if (straight && segLen < o.minLength) continue;
         let gaps = 0, gapLen = 0;
         for (let i = 1; i < piece.length; i++) if (piece[i].gap) { gaps++; gapLen += Math.hypot(piece[i].x - piece[i - 1].x, piece[i].y - piece[i - 1].y); }
         if (isClosed && ch.gapClose) gaps++;
@@ -1390,6 +1452,16 @@ function LineDetectorFactory() {
     return { gray, w, h, f, o };
   }
 
+  // Setările în pixeli sunt în pixelii imaginii ORIGINALE (cei pe care îi vede utilizatorul).
+  // Dacă imaginea e micșorată de f ori pentru lucru, se convertesc în pixeli de lucru.
+  function toWorking(o, f) {
+    if (f === 1) return o;
+    const r = Object.assign({}, o);
+    r.minWidth = Math.max(0.5, o.minWidth / f); r.maxWidth = Math.max(r.minWidth, o.maxWidth / f);
+    r.maxGap = o.maxGap / f; r.minLength = o.minLength / f; r.straightTol = Math.max(0.2, o.straightTol / f);
+    return r;
+  }
+
   function mapBack(res, f, w0, h0) {
     if (f === 1) return res;
     const X = (v) => (v + 0.5) * f - 0.5;
@@ -1416,8 +1488,9 @@ function LineDetectorFactory() {
   // API simplu, totul într-un singur apel
   function detect(image, opts, progress) {
     const t0 = Date.now();
-    const { gray, w, h, f, o } = prepare(image, opts);
-    Object.assign(o, thresholds(o));
+    const { gray, w, h, f, o: o0 } = prepare(image, opts);
+    Object.assign(o0, thresholds(o0));
+    const o = toWorking(o0, f);
     const det = detectStage(gray, w, h, o, progress);
     const t1 = Date.now();
     progress && progress('urmărire și grupare', 0.85);
@@ -1444,13 +1517,13 @@ function LineDetectorFactory() {
       const dkey = JSON.stringify([imageKey, o.mode, o.polarity, o.minWidth, o.maxWidth, o.contrast, o.edgeSigma, o.maxSize, o.autoNoise, o.innerDetail]);
       if (!cache || cache.key !== dkey) {
         const prep = prepare(image, o);
-        const det = detectStage(prep.gray, prep.w, prep.h, o, progress);
+        const det = detectStage(prep.gray, prep.w, prep.h, toWorking(o, prep.f), progress);
         cache = { key: dkey, prep, det };
       }
       const t1 = Date.now();
       progress && progress('urmărire și grupare', 0.85);
       const { gray, w, h, f } = cache.prep;
-      const res = groupStage(gray, w, h, cache.det, o);
+      const res = groupStage(gray, w, h, cache.det, toWorking(o, f));
       const t2 = Date.now();
       mapBack(res, f, image.width, image.height);
       finalize(res, f);

@@ -314,7 +314,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <h4>Dreaptă sau curbă</h4>
         <div class="field"><label for="straightTol">Abatere maximă pentru „dreaptă”</label><output for="straightTol" id="o_straightTol"></output><input type="range" id="straightTol" min="0.2" max="12" step="0.1" value="1.5"></div>
         <div class="field"><label for="cornerAngle">Colț: despică la cotituri peste</label><output for="cornerAngle" id="o_cornerAngle"></output><input type="range" id="cornerAngle" min="0" max="90" step="1" value="35"><span class="hint">0 = nu despica niciodată la colțuri.</span></div>
-        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="12"></div>
+        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="8"></div>
       </div>
       <div class="group">
         <h4>Precizie</h4>
@@ -326,7 +326,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
             <option value="2400">2400 px</option><option value="0">Originală</option>
           </select>
         </div>
-        <p class="note">Imaginile mai mari sunt micșorate prin medie pe arie (păstrează informația din pixelii parțiali). Coordonatele rezultate sunt mereu în pixelii imaginii originale.</p>
+        <p class="note">Imaginile mai mari sunt micșorate prin medie pe arie. La desene cu linii de 1 px (partituri, schițe fine) micșorarea le subțiază și le estompează: alege „Originală” pentru precizie maximă (durează mai mult). Coordonatele și toate setările în px sunt mereu în pixelii imaginii originale.</p>
       </div>
     </div>
 
@@ -384,8 +384,8 @@ const S = {
 
 // ======================= setări =======================
 const PRESETS = {
-  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 12, dotted: true, autoNoise: true, innerDetail: false },
-  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true },
+  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 8, dotted: true, autoNoise: true, innerDetail: false, maxSize: 2400 },
+  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true, maxSize: 1600 },
 };
 const fmt = {
   minWidth: (v) => v + ' px', maxWidth: (v) => v + ' px', edgeSigma: (v) => (+v).toFixed(1),
@@ -406,6 +406,7 @@ function applyPreset(name) {
   setRadio('preset', name); setRadio('pol', p.pol);
   for (const k of ['minWidth', 'maxWidth', 'contrast', 'maxGap', 'gapAngle', 'straightTol', 'cornerAngle', 'minLength']) $('#' + k).value = p[k];
   $('#dotted').checked = p.dotted; $('#autoNoise').checked = p.autoNoise; $('#innerDetail').checked = p.innerDetail;
+  $('#maxSize').value = String(p.maxSize);
   syncOutputs();
 }
 function readOpts() {

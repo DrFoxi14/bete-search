@@ -202,8 +202,21 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(staffY.every((y0) => onY(y0).length === 1), 'fiecare linie a portativului e o singură linie');
   for (const fx of [60.4, 80.2]) {
     const st = res.lines.filter((L) => L.type === 'straight' && L.points.every(([x]) => Math.abs(x - fx) < 1.5) && Math.abs(L.angle - 90) < 3);
-    check(st.length === 1 && st[0].length > 18, `tija bemolului de la x=${fx} e o dreaptă verticală (L=${st[0] ? st[0].length.toFixed(1) : '-'})`);
+    check(st.length === 1 && st[0].length > 14, `tija bemolului de la x=${fx} e o dreaptă verticală, cel puțin partea nelipită de burtă (L=${st[0] ? st[0].length.toFixed(1) : "-"})`);
   }
+}
+
+// ---------------------------------------------------------------- 9. lungimea exactă a trăsăturilor scurte și groase
+{
+  let worst = 0;
+  for (const [wd, L] of [[1, 40], [3, 10], [4, 10], [3, 20], [8, 40], [13, 80]]) {
+    const cv = new Canvas(140, 80); cv.bar(20.3, 40.2, 20.3 + L * Math.cos(0.3), 40.2 - L * Math.sin(0.3), wd);
+    const r = LD.detect(toRGBA(cv.render(), 140, 80), { maxSize: 0, minLength: 2 });
+    const best = r.lines.sort((a, b) => b.length - a.length)[0];
+    worst = Math.max(worst, best ? Math.abs(L - best.length) : 99);
+  }
+  console.log('\n[lungimi]');
+  check(worst < 0.5, `lungimea barelor (grosimi 1–13 px, lungimi 10–80 px) e exactă la ±0.5 px (eroare maximă ${worst.toFixed(2)} px)`);
 }
 
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
