@@ -817,6 +817,10 @@ function LineDetectorFactory() {
         // acoperit: doar cât o tijă care taie bara (nu peste o altă bucată a aceleiași linii)
         // (lățimea relevantă e a bucății mai subțiri: o tijă care taie o bară e îngustă)
         if (o.covered(a, b)) { const mt = Math.max(1, Math.min(a.mw || 1, b.mw || 1)); return dist <= Math.max(3 * mt + 4, 0.8 * mn + mt + 3); }
+        // peste alb se sare doar între capete CURATE: dacă cerneala continuă dincolo de capăt (vârful subțire
+        // al unui legato pe care urmărirea nu l-a prins), golul nu e între două liniuțe ale aceleiași linii
+        if (o.turnsAway && !(a.tokenLine || b.tokenLine) && dist > 2 &&
+            (o.turnsAway(a, (b.x - a.x) / dist, (b.y - a.y) / dist) || o.turnsAway(b, (a.x - b.x) / dist, (a.y - b.y) / dist))) return false;
         // peste hârtie albă se leagă doar LINIUȚE (bucăți alungite, de ~4× mai lungi decât late), cu goluri
         // cel mult cât liniuța; barele scurte și groase (diezi) nu se leagă între ele peste alb
         if (mn + mw < 3 * mw && !(a.tokenLine || b.tokenLine)) return false;
@@ -1402,7 +1406,23 @@ function LineDetectorFactory() {
       }
       return ink / (n - 1) >= 0.5 * cRef;
     };
-    const tolGapOpts = Object.assign({}, o, { edge, covered: coveredGap });
+    // dincolo de capăt, spre celălalt capăt: o liniuță se termină drept (hârtie pe direcție și lateral);
+    // vârful subțire al unui legato, nepreluat de urmărire, o ia în lateral (cerneală alături, hârtie pe direcție)
+    const turnsAway = (e, ux, uy) => {
+      if (edge) return false;
+      const pa = e.p, cRef = pa.c > 0 ? pa.c : 0.3, bg = bgAt(pa), mw = Math.max(1, e.mw || 1);
+      const inkAt = (x, y) => { const I = bilinear(gray, w, h, x, y); return pa.pol >= 0 ? bg - I : I - bg; };
+      let paper = 0;
+      for (let r = 1; r <= 5 + 1e-9; r += 0.5) {
+        const x = e.x + ux * r, y = e.y + uy * r, on = inkAt(x, y);
+        let off = 0;
+        for (const q of [0.5 * mw + 1, 0.5 * mw + 1.5]) off = Math.max(off, inkAt(x - uy * q, y + ux * q), inkAt(x + uy * q, y - ux * q));
+        if (on < 0.5 * cRef && off >= 0.5 * cRef) return true;
+        if (on < 0.5 * cRef && off < 0.35 * cRef) { if (++paper >= 2) return false; } else paper = 0;
+      }
+      return false;
+    };
+    const tolGapOpts = Object.assign({}, o, { edge, covered: coveredGap, turnsAway });
     objs = bridge(objs, tokens, tolGapOpts);
 
     // Un „gol” peste care trece cerneală (altă linie, o notă, o pată) nu e gol: linia e doar acoperită
@@ -1574,6 +1594,20 @@ function LineDetectorFactory() {
       while (a < b && res[a] > snapTol && sArc[a + 1] <= maxTrim) a++;
       while (b > a && res[b] > snapTol && L - sArc[b - 1] <= maxTrim) b--;
       if (res[a] > snapTol || res[b] > snapTol) return null;
+      // sub o cocoașă proiectată pe dreaptă trebuie să fie cerneală (ceva lipit de linie sau trecut peste ea);
+      // dacă dedesubt e hârtie albă, linia nu continuă acolo: sunt două lucruri (două legato-uri vecine)
+      const cs0 = piece.filter((p) => p.c > 0).map((p) => p.c), cR0 = cs0.length ? median(cs0) : 0;
+      const bg0 = cR0 > 0 ? bgLine(piece) : 0, pol0 = piece[0].pol;
+      const paperUnder = (pa, pb) => {
+        if (edge || !(cR0 > 0)) return false;
+        const ta = (pa.x - mx) * f.ux + (pa.y - my) * f.uy, tb = (pb.x - mx) * f.ux + (pb.y - my) * f.uy;
+        let run = 0;
+        for (let t = Math.min(ta, tb); t <= Math.max(ta, tb) + 1e-9; t += 0.5) {
+          const I = bilinear(gray, w, h, mx + t * f.ux, my + t * f.uy), v = pol0 >= 0 ? bg0 - I : I - bg0;
+          if (v < 0.35 * cR0) { run += 0.5; if (run >= Math.max(1.5, 0.5 * thick)) return true; } else run = 0;
+        }
+        return false;
+      };
       // interior: rulări scurte de puncte deviate → proiectate pe dreaptă
       const out = [], detached = [];
       let outLen = 0, detLen = 0;
@@ -1581,6 +1615,7 @@ function LineDetectorFactory() {
         if (res[k] <= snapTol) { out.push(k === a ? Object.assign({}, piece[k], { gap: false }) : piece[k]); continue; }
         let r = k; while (r < b && res[r + 1] > snapTol) r++;
         const runLen = sArc[Math.min(b, r + 1)] - sArc[Math.max(a, k - 1)];
+        if (paperUnder(piece[Math.max(a, k - 1)], piece[Math.min(b, r + 1)])) return null;
         if (runLen > maxRun) {
           // ocolul lung se desprinde (cu punctele de plecare/sosire de pe linie); dreapta continuă pe model
           const run = piece.slice(Math.max(a, k - 1), Math.min(b, r + 1) + 1).map((p, i) => Object.assign({}, p, { gap: i === 0 ? false : p.gap }));
@@ -1613,6 +1648,52 @@ function LineDetectorFactory() {
     //     „Vizibil” = cerneală pe linie și hârtie albă măcar pe o parte; „acoperit” = cerneală și de o parte
     //     și de alta (trece pe sub un cap de notă, o grindă, o pauză). Se oprește la hârtie albă; dacă
     //     ultima porțiune era doar acoperită și linia nu mai reapare, capătul rămâne la marginea obiectului.
+    // (3) Vârfuri care se estompează: capetele unui legato se subțiază și se deschid la culoare, iar urmărirea
+    //     (care cere grosime și contrast continue) se oprește înaintea lor. De la capăt se merge pe imagine,
+    //     pas cu pas, pe centrul cernelii (cotituri ≤ 10° pe pas, ≤ 45° în total), cât timp linia se vede (hârtie de ambele
+    //     părți) și nu se lățește. Se păstrează doar dacă e într-adevăr un vârf care se stinge (cerneală mai
+    //     slabă decât linia pe cel puțin jumătate din drum), nu o altă trăsătură plină lipită de capăt.
+    function fadeTip(piece, end, thick, cRef, pol, bgRef) {
+      if (edge || !(cRef > 0) || piece.length < 3) return [];
+      const n = piece.length, E = end ? piece[n - 1] : piece[0];
+      let r = E, acc = 0;
+      for (let k = 1; k < n && acc < 4; k++) { const q = end ? piece[n - 1 - k] : piece[k]; acc += Math.hypot(q.x - r.x, q.y - r.y); r = q; }
+      let dx = E.x - r.x, dy = E.y - r.y; const dl = Math.hypot(dx, dy); if (dl < 1e-6) return [];
+      dx /= dl; dy /= dl;
+      const ink = (x, y) => { const I = bilinear(gray, w, h, x, y); return pol >= 0 ? bgRef - I : I - bgRef; };
+      const hw = 0.5 * thick + 0.75, so = 0.5 * thick + 1.5, maxL = 3 * thick + 6;
+      let x = E.x, y = E.y, faint = 0, faded = false;
+      const d0x = dx, d0y = dy;
+      const out = [];
+      for (let s = 0; s < maxL; s++) {
+        let best = null;
+        for (let a = -10; a <= 10; a += 2.5) { // cotitură lină (un vârf continuă curbura), nu un colț
+          const ca = Math.cos(a * DEG), sa = Math.sin(a * DEG), ux = dx * ca - dy * sa, uy = dx * sa + dy * ca;
+          let px = x + ux, py = y + uy;
+          // centrul cernelii pe normală
+          let sw = 0, sq = 0;
+          for (let q = -hw; q <= hw + 1e-9; q += 0.25) { const v = Math.max(0, ink(px - uy * q, py + ux * q)); sw += v; sq += v * q; }
+          if (sw > 0) { const off = clamp(sq / sw, -0.5, 0.5); px -= uy * off; py += ux * off; }
+          const v = ink(px, py);
+          if (!best || v > best.v + 1e-6 || (Math.abs(v - best.v) <= 1e-6 && Math.abs(a) < Math.abs(best.a))) best = { v, x: px, y: py, a, sw };
+        }
+        if (!best || best.v < 0.3 * cRef) { faded = true; break; }
+        const ux = best.x - x, uy = best.y - y, ul = Math.hypot(ux, uy) || 1, nx = -uy / ul, ny = ux / ul;
+        if (Math.max(ink(best.x + nx * so, best.y + ny * so), ink(best.x - nx * so, best.y - ny * so)) >= 0.35 * cRef) break; // nu se mai vede ca linie
+        if (best.sw * 0.25 > 1.3 * thick * cRef) break; // se lățește: altă trăsătură
+        // cotitura reală (cu tot cu corecția laterală): pe pas și față de direcția de la capăt
+        const ndx = ux / ul, ndy = uy / ul;
+        if (angBetween(dx, dy, ndx, ndy) > 15 * DEG || angBetween(d0x, d0y, ndx, ndy) > 45 * DEG) break;
+        if (best.v < 0.85 * cRef) faint++;
+        dx = ndx; dy = ndy; x = best.x; y = best.y;
+        out.push(Object.assign({}, E, { x, y, gap: false, ext: true, A: 0, c: best.v }));
+      }
+      // un vârf adevărat se STINGE (cerneala se termină); dacă drumul s-a oprit în altceva (o tijă, o pată,
+      // o cotitură mare) sau a mers prea departe, nu era vârful liniei
+      if (!faded || out.length < 2 || faint < 0.5 * out.length) return [];
+      return out;
+    }
+
     function modelExtend(end, u, thick, cRef, pol, bgRef, base) {
       if (edge || !(cRef > 0)) return [];
       const nx = -u.y, ny = u.x, step = 0.5;
@@ -1695,6 +1776,18 @@ function LineDetectorFactory() {
               piece = extS.reverse().concat(piece, extE);
               fit = fitLine(piece); L = chainLen(piece);
               straight = fit.maxDev <= o.straightTol + 0.005 * L;
+            }
+          }
+        }
+        if (!edge && !isClosed && thick > 0 && !o.innerDetail) {
+          const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cRef = cs.length ? median(cs) : 0;
+          if (cRef > 0) {
+            const pol = piece[0].pol, bgRef = bgLine(piece);
+            const t1 = fadeTip(piece, 1, thick, cRef, pol, bgRef), t0 = fadeTip(piece, 0, thick, cRef, pol, bgRef);
+            if (t1.length || t0.length) {
+              piece = t0.reverse().concat(piece, t1);
+              fit = fitLine(piece); L = chainLen(piece);
+              straight = fit.maxDev <= o.straightTol + 0.005 * L && fit.rms <= Math.max(0.35, 0.15 * thick);
             }
           }
         }
@@ -2585,9 +2678,31 @@ function LineDetectorFactory() {
     return res;
   }
 
+  // Punctele unei drepte: abaterea față de dreaptă se netezește cu mediana pe o fereastră scurtă (câțiva
+  // pixeli). O cocoașă locală (unde o bară sau o tijă taie linia și trage centrul lateral) dispare, iar o
+  // curbură lentă și reală pe sute de pixeli (o pagină fotografiată ușor curbată) rămâne.
+  function smoothStraight(L) {
+    const p = L.points, n = p.length;
+    if (n < 3 || !L.seg) return;
+    const ox = L.seg.x1, oy = L.seg.y1, ll = Math.hypot(L.seg.x2 - ox, L.seg.y2 - oy);
+    if (ll < 1e-6) return;
+    const ux = (L.seg.x2 - ox) / ll, uy = (L.seg.y2 - oy) / ll;
+    const t = p.map(([x, y]) => (x - ox) * ux + (y - oy) * uy), d = p.map(([x, y]) => -(x - ox) * uy + (y - oy) * ux);
+    // fereastra: câțiva pixeli, dar cel puțin jumătate din linie (o dreaptă scurtă devine dreaptă de tot)
+    const Wt = Math.min(30, Math.max(5, 2.5 * (L.thickness || 1), 0.5 * (L.length || 0))), win = [];
+    L.points = p.map((_, k) => {
+      win.length = 0;
+      for (let j = k; j >= 0 && Math.abs(t[j] - t[k]) <= Wt; j--) win.push(d[j]);
+      for (let j = k + 1; j < n && Math.abs(t[j] - t[k]) <= Wt; j++) win.push(d[j]);
+      const dm = median(win);
+      return [ox + t[k] * ux - dm * uy, oy + t[k] * uy + dm * ux];
+    });
+  }
+
   function finalize(res, f) {
     res.lines.forEach((L, i) => {
       L.id = i + 1;
+      if (L.type === 'straight') smoothStraight(L);
       const r3 = (v) => Math.round(v * 1000) / 1000;
       L.points = L.points.map(([x, y]) => [r3(x), r3(y)]);
       L.seg = { x1: r3(L.seg.x1), y1: r3(L.seg.y1), x2: r3(L.seg.x2), y2: r3(L.seg.y2) };
