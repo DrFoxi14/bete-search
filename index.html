@@ -721,7 +721,7 @@ function paint() {
   if (S.sel >= 0 && lines[S.sel].thickness > 0 && S.z * lines[S.sel].thickness > 3) {
     const L = lines[S.sel];
     ctx.save(); ctx.globalAlpha = 0.28; ctx.strokeStyle = colSel; ctx.lineWidth = L.thickness * S.z; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-    ctx.beginPath(); L.points.forEach(([x, y], k) => (k ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); L.points.forEach(([x, y], k) => (k && !L.gapFlags[k] ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke(); ctx.restore();
   }
   const lw = S.z >= 6 ? 1.6 : 2;
   for (let i = 0; i < lines.length; i++) {
@@ -909,6 +909,7 @@ function renderSummary() {
   add(pol);
   if (r.stats.scale !== 1) add(`lucru ${r.stats.processedWidth}×${r.stats.processedHeight}`);
   if (r.stats.noise > 0.004) add('zgomot σ ' + (r.stats.noise * 100).toFixed(1) + '%');
+  if (r.stats.coveragePct != null) add(`explicat ${r.stats.coveragePct.toFixed(1)}% din cerneală`);
 }
 const LIST_MAX = 400;
 function renderList() {
@@ -1068,12 +1069,27 @@ $('#btnPng').onclick = () => {
   const k = Math.min(2, 4000 / Math.max(S.W, S.H)), c = document.createElement('canvas'); c.width = Math.round(S.W * k); c.height = Math.round(S.H * k);
   const g = c.getContext('2d'); g.drawImage(S.img, 0, 0, c.width, c.height);
   g.lineJoin = 'round'; g.lineCap = 'round';
+  // la fel ca în vizor: doar ce trece de filtre, golurile punctate (sau deloc, dacă „Goluri” e debifat)
+  const X = (v) => (v + 0.5) * k;
   for (const L of S.res.lines) {
+    if (!passes(L)) continue;
     g.strokeStyle = L.type === 'straight' ? css('--straight') : css('--curve'); g.lineWidth = Math.max(1.5, 2 * k);
-    g.beginPath(); L.points.forEach(([x, y], i) => (i ? g.lineTo((x + 0.5) * k, (y + 0.5) * k) : g.moveTo((x + 0.5) * k, (y + 0.5) * k))); if (L.closed) g.closePath(); g.stroke();
+    for (const gapMode of [false, true]) {
+      if (gapMode && !S.show.gaps) continue;
+      g.setLineDash(gapMode ? [5 * k, 4 * k] : []); g.beginPath();
+      for (let i = 1; i < L.points.length; i++) {
+        if (!!L.gapFlags[i] !== gapMode) continue;
+        g.moveTo(X(L.points[i - 1][0]), X(L.points[i - 1][1])); g.lineTo(X(L.points[i][0]), X(L.points[i][1]));
+      }
+      if (!gapMode && L.closed) { const a = L.points[L.points.length - 1], b = L.points[0]; g.moveTo(X(a[0]), X(a[1])); g.lineTo(X(b[0]), X(b[1])); }
+      g.stroke();
+    }
+    g.setLineDash([]);
   }
-  g.strokeStyle = css('--blob'); g.lineWidth = Math.max(1.5, 2 * k);
-  for (const B of S.res.blobs || []) { g.beginPath(); g.ellipse((B.x + 0.5) * k, (B.y + 0.5) * k, B.rx * k, B.ry * k, -B.angle * Math.PI / 180, 0, Math.PI * 2); g.stroke(); }
+  if (S.show.blobs && S.filter !== 'straight' && S.filter !== 'curve') {
+    g.strokeStyle = css('--blob'); g.lineWidth = Math.max(1.5, 2 * k);
+    for (const B of S.res.blobs || []) { g.beginPath(); g.ellipse(X(B.x), X(B.y), B.rx * k, B.ry * k, -B.angle * Math.PI / 180, 0, Math.PI * 2); g.stroke(); }
+  }
   c.toBlob((b) => download(b, baseName() + '-linii.png'), 'image/png');
 };
 // ======================= „de ce nu e linie aici?” =======================
