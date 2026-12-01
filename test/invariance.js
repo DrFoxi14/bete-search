@@ -63,7 +63,12 @@ function scale(g, w, h, f) {
   }
   return { g: out, w: W, h: H, back: (X, Y) => [(X + 0.5) * w / W - 0.5, (Y + 0.5) * h / H - 0.5] };
 }
-const run = (g, w, h) => LD.detect({ gray: g, width: w, height: h }, {});
+// cronometrare: fiecare detecție își notează timpul (ms), fiecare secțiune la fel
+const now = () => Number(process.hrtime.bigint()) / 1e6;
+let lastMs = 0;
+const ms = (v) => v.toFixed(0) + ' ms';
+const run = (g, w, h) => { const t = now(), R = LD.detect({ gray: g, width: w, height: h }, {}); lastMs = now() - t; return R; };
+const T0 = now();
 
 // ------------------------------------------------------------------ comparare a două rezultate
 // B e adus în cadrul lui A (back: punct din B → A; kf: factorul de lungime B→A).
@@ -144,13 +149,15 @@ function loadReal() {
 
 // ------------------------------------------------------------------ 1. ROTAȚIE
 console.log('\n[1] invarianță la rotație');
+const T1 = now();
 {
   // (și rezultatul de la 0° se aduce în coordonatele scenei: pânza lui are margine)
-  const r0 = syntheticScene(0), R0 = inFrame(run(r0.g, r0.w, r0.h), r0.back);
+  const r0 = syntheticScene(0), R0 = inFrame(run(r0.g, r0.w, r0.h), r0.back), ms0 = lastMs;
+  console.log(`  sintetic 0°: ${r0.w}×${r0.h}, detecție ${ms(ms0)}`);
   for (const deg of [19, 37]) {
     const r = syntheticScene(deg), R = run(r.g, r.w, r.h), m = compare(R0, R, r.back, 1);
     const n0 = count(R0), n = count(R), dn = Math.abs(n - n0);
-    console.log(`  sintetic ${deg}°: linii ${n0} → ${n}, lungime totală ${totalLen(R0).toFixed(0)} → ${totalLen(R).toFixed(0)}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)}`);
+    console.log(`  sintetic ${deg}°: ${r.w}×${r.h}, detecție ${ms(lastMs)} · linii ${n0} → ${n}, lungime totală ${totalLen(R0).toFixed(0)} → ${totalLen(R).toFixed(0)}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)}`);
     check(m.covA >= 0.95 && m.covB >= 0.95, `sintetic ${deg}°: acoperire ≥ 95% în ambele sensuri`);
     check(dn <= Math.max(1, 0.05 * n0), `sintetic ${deg}°: număr de linii ±max(1, 5%)`);
     check(Math.abs(m.wRatio - 1) <= 0.05, `sintetic ${deg}°: grosime mediană ±5%`);
@@ -159,10 +166,11 @@ console.log('\n[1] invarianță la rotație');
   if (!real) console.log('  (imagine reală: lipsește REAL_IMG — sărit)');
   else {
     const bg = 1, R0r = run(real.g, real.w, real.h);
+    console.log(`  real ${real.name} 0°: ${real.w}×${real.h}, detecție ${ms(lastMs)}`);
     for (const deg of [19, 37]) {
       const r = rotate(real.g, real.w, real.h, deg, bg), R = run(r.g, r.w, r.h), m = compare(R0r, R, r.back, 1);
       const n0 = count(R0r), n = count(R);
-      console.log(`  real ${real.name} ${deg}°: linii ${n0} → ${n}, lungime totală ${totalLen(R0r).toFixed(0)} → ${totalLen(R).toFixed(0)}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)}`);
+      console.log(`  real ${real.name} ${deg}°: ${r.w}×${r.h}, detecție ${ms(lastMs)} · linii ${n0} → ${n}, lungime totală ${totalLen(R0r).toFixed(0)} → ${totalLen(R).toFixed(0)}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)}`);
       check(m.covA >= 0.90 && m.covB >= 0.90, `real ${deg}°: acoperire ≥ 90% în ambele sensuri`);
       check(Math.abs(n - n0) <= 0.10 * n0, `real ${deg}°: număr de linii ±10%`);
       check(Math.abs(m.wRatio - 1) <= 0.10, `real ${deg}°: grosime mediană ±10%`);
@@ -171,14 +179,17 @@ console.log('\n[1] invarianță la rotație');
 }
 
 // ------------------------------------------------------------------ 2. SCARĂ
+console.log(`  (secțiunea 1: ${ms(now() - T1)})`);
 console.log('\n[2] invarianță la scară');
+const T2 = now();
 {
   const real = loadReal();
   const base = real || (() => { const s = syntheticScene(0); return { g: s.g, w: s.w, h: s.h, name: 'sintetic' }; })();
   const R1 = run(base.g, base.w, base.h), n1 = count(R1);
+  console.log(`  ${base.name} 1×: ${base.w}×${base.h}, detecție ${ms(lastMs)}`);
   for (const f of [2, 0.5]) {
     const sc = scale(base.g, base.w, base.h, f), R = run(sc.g, sc.w, sc.h), m = compare(R1, R, sc.back, 1 / f), n = count(R);
-    console.log(`  ${base.name} ${f}×: linii ${n1} → ${n}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)} (după împărțirea la ${f})`);
+    console.log(`  ${base.name} ${f}×: ${sc.w}×${sc.h}, detecție ${ms(lastMs)} · linii ${n1} → ${n}, acoperire ${pct(m.covA)} / ${pct(m.covB)}, grosime ×${m.wRatio.toFixed(3)} (după împărțirea la ${f})`);
     const [cmin, wlo, whi, nt] = f > 1 ? [0.90, 0.9, 1.1, 0.15] : [0.80, 0.8, 1.25, 0.20];
     check(m.covA >= cmin && m.covB >= cmin, `${f}×: acoperire ≥ ${cmin * 100}% în ambele sensuri`);
     check(m.wRatio >= wlo && m.wRatio <= whi, `${f}×: grosime proporțională cu scara, în [${wlo}, ${whi}]`);
@@ -187,17 +198,31 @@ console.log('\n[2] invarianță la scară');
 }
 
 // ------------------------------------------------------------------ 3. NE-INTERFERENȚĂ + DENSITATE
+console.log(`  (secțiunea 2: ${ms(now() - T2)})`);
 console.log('\n[3] ne-interferență inspect.js și densitate');
+const T3 = now();
 {
   const freeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) freeze(o[k]); } return o; };
   const s = syntheticScene(0), R = run(s.g, s.w, s.h), snap = JSON.stringify(R);
-  freeze(R);
+  const img = { gray: s.g, width: s.w, height: s.h }, gsnap = Float32Array.from(s.g);
+  freeze(R); Object.freeze(img);
   if (!INS) check(false, 'inspect.js se poate încărca');
   else {
-    let err = null, out = null;
-    try { out = INS.inspect({ gray: s.g, width: s.w, height: s.h }, R); } catch (e) { err = e; }
-    check(!err, 'inspect.js rulează pe un rezultat înghețat adânc (nicio scriere în obiectele lui lines.js)' + (err ? ': ' + err.message : ''));
+    let err = null, out = null, extra = null;
+    const t = now();
+    try {
+      out = INS.inspect(img, R);
+      // și interogările locale, pe același rezultat înghețat: fiecare capăt, de-a lungul fiecărei linii, un disc
+      const P = INS.prepare(img, R);
+      let nEnd = 0, nAlong = 0;
+      for (const L of R.lines) { if (!L.closed) { P.inspectEnd(L.id, 0); P.inspectEnd(L.id, 1); nEnd += 2; } nAlong += P.inspectAlong(L.id).length; }
+      P.inspectRegion(s.w / 2, s.h / 2, 20);
+      extra = { nEnd, nAlong };
+    } catch (e) { err = e; }
+    console.log(`  inspect.js: ${out ? out.masses.length : '–'} mase, ${out ? out.ends.length : '–'} capete; + ${extra ? extra.nEnd : '–'} inspecții de capăt, ${extra ? extra.nAlong : '–'} mase de-a lungul liniilor · ${ms(now() - t)}`);
+    check(!err, 'inspect.js (inspect, prepare, inspectEnd, inspectAlong, inspectRegion) rulează pe un rezultat înghețat adânc' + (err ? ': ' + err.message : ''));
     check(JSON.stringify(R) === snap, 'rezultatul lines.js e identic (JSON) după inspect.js');
+    check(s.g.every((v, i) => v === gsnap[i]), 'imaginea (tonurile de gri) e identică după inspect.js');
     check(out && Array.isArray(out.masses) && Array.isArray(out.ends), 'inspect.js întoarce obiecte proprii (mase reziduale, capete)');
   }
   // zgomot: aceeași σ albă pe hârtie goală, pe o pagină cu linii dese și pe hârtie cu fibră
@@ -227,17 +252,19 @@ console.log('\n[3] ne-interferență inspect.js și densitate');
   const denseFiber = page((cv) => { for (let y = 10; y < N - 10; y += 4) cv.seg(10, y, N - 10, y, 1.2); }, true);
   const cases = [['hârtie goală', empty], ['linii dese (pas 4 px)', dense], ['hașură încrucișată (pas 3 px)', hatch], ['hârtie cu fibră', fiber], ['linii dese pe fibră', denseFiber]];
   for (const [name, g] of cases) {
-    const nNew = LD.estimateNoise(g, N, N), nOld = oldNoise(g, N, N);
-    console.log(`  zgomot adevărat ${sigma} · ${name}: estimat ${nNew.toFixed(4)} (estimatorul vechi: ${nOld.toFixed(4)})`);
+    const t = now(), nNew = LD.estimateNoise(g, N, N), tN = now() - t, nOld = oldNoise(g, N, N);
+    console.log(`  zgomot adevărat ${sigma} · ${name}: estimat ${nNew.toFixed(4)} (estimatorul vechi: ${nOld.toFixed(4)}) · ${tN.toFixed(1)} ms`);
     check(Math.abs(nNew / sigma - 1) <= 0.25, `${name}: zgomotul estimat NU sare (în ±25% din cel adevărat)`);
   }
   const nLines = Math.ceil((N - 20) / 4);
   const whole = (R) => R.lines.filter((L) => L.type === 'straight' && L.length >= 0.9 * (N - 20) && Math.min(L.angle, 180 - L.angle) < 2).length;
-  const fD = whole(run(dense, N, N)), fDF = whole(run(denseFiber, N, N));
-  console.log(`  linii dese: ${fD} din ${nLines} găsite întregi · pe hârtie cu fibră: ${fDF} din ${nLines}`);
+  const fD = whole(run(dense, N, N)), msD = lastMs, fDF = whole(run(denseFiber, N, N)), msDF = lastMs;
+  console.log(`  linii dese: ${fD} din ${nLines} găsite întregi (detecție ${ms(msD)}) · pe hârtie cu fibră: ${fDF} din ${nLines} (detecție ${ms(msDF)})`);
   check(fD >= nLines - 1, 'linii dese: liniile fine (1.2 px, la 4 px una de alta) sunt găsite întregi');
   check(fDF >= nLines - 1, 'linii dese pe hârtie cu fibră: liniile fine nu sunt „omorâte” de textură');
 }
 
-console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
+console.log(`  (secțiunea 3: ${ms(now() - T3)})`);
+console.log(`\nTimp total: ${ms(now() - T0)}`);
+console.log(failures ? `${failures} verificări au eșuat` : 'Toate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

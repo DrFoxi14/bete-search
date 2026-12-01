@@ -415,12 +415,18 @@ function LineDetectorFactory() {
   // găsite (percentila 95 a lățimilor măsurate): o pată nu umple niciodată o placă întreagă.
   function tileOf(o, w, h, det) {
     let T = Math.max(8 * PX, Math.round(0.04 * Math.min(w, h)));
-    if (det && det.P) {
-      const { P, G } = det, ws = [];
-      for (let i = 0; i < P.n; i++) if (P.kind[i] === 0 && P.c[i] > 0 && isAlive(P, G, i)) ws.push(P.A[i] / P.c[i]);
-      if (ws.length) T = Math.max(T, Math.round(2.5 * percentile(ws, 0.95)));
-    }
+    const p95 = widthP95(det);
+    if (p95 > 0) T = Math.max(T, Math.round(2.5 * p95));
     return T;
+  }
+  // Grosimea trăsăturilor celor mai groase GĂSITE: percentila 95 a lățimilor A / c ale punctelor de linie valide
+  // (0 dacă nu există). E o măsură a conținutului imaginii, nu a paginii.
+  function widthP95(det) {
+    if (!det || !det.P) return 0;
+    if (det._p95 !== undefined) return det._p95;
+    const { P, G } = det, ws = [];
+    for (let i = 0; i < P.n; i++) if (P.kind[i] === 0 && P.c[i] > 0 && isAlive(P, G, i)) ws.push(P.A[i] / P.c[i]);
+    return (det._p95 = ws.length ? percentile(ws, 0.95) : 0);
   }
   function kernelNoiseGain(a, b) { // ||a ⊗ b||₂ pentru zgomot alb
     let sa = 0, sb = 0; for (const v of a) sa += v * v; for (const v of b) sb += v * v;
@@ -2733,14 +2739,16 @@ function LineDetectorFactory() {
     if (!model) return none;
     const { dark, Pat, Q, inkAt, W, H, dt } = model;
     const chamfer = (src, dst) => chamferDT(W, H, src, dst);
-    // subțierea depinde doar de imagine și de grosimea maximă (amândouă în cheia sesiunii): se ține minte
-    const thinKey = o.maxWidth;
+    // grosimea de lucru a scheletului (plafonată după grosimile măsurate la detecție; altfel grosimea maximă căutată)
+    const mW = o.skMaxWidth || o.maxWidth;
+    // subțierea depinde doar de imagine și de grosimea de lucru: se ține minte
+    const thinKey = mW;
     let m, cand;
     if (store && store.thin && store.thin.key === thinKey) { m = store.thin.m.slice(); cand = store.thin.cand.slice(); }
     else {
     m = model.m.slice();
     // pete mai groase decât grosimea maximă nu sunt linii: se scot (și grăbesc subțierea)
-    const R0 = o.maxWidth / 2 + PX;
+    const R0 = mW / 2 + PX;
     let anyCore = false;
     for (let i = 0; i < W * H; i++) if (dt[i] > R0) { anyCore = true; break; }
     if (anyCore) {
@@ -2754,7 +2762,7 @@ function LineDetectorFactory() {
     for (let i = 0; i < W * H; i++) if (m[i]) cand.push(i);
     const del = [];
     // (fiecare iterație coaje un strat de 1 px; petele mai groase decât grosimea maximă s-au scos deja)
-    for (let it = 0, itMax = Math.ceil(o.maxWidth / PX) + 8; it < itMax; it++) {
+    for (let it = 0, itMax = Math.ceil(mW / PX) + 8; it < itMax; it++) {
       let changed = 0;
       for (let step = 0; step < 2; step++) {
         del.length = 0;
@@ -3157,7 +3165,7 @@ function LineDetectorFactory() {
     };
     for (const P of pieces) {
       // (raportul lungime/grosime cu grosimea cea mai mare dintre profil și distanța până la hârtie)
-      if (P.wd > o.maxWidth || !longEnough(P.pts, Math.max(P.wd, P.wdDT), P.free)) { skLog(P.pts, 'sk_scurta', { len: chainLen(P.pts), thick: Math.max(P.wd, P.wdDT) }); continue; }
+      if (P.wd > mW || !longEnough(P.pts, Math.max(P.wd, P.wdDT), P.free)) { skLog(P.pts, 'sk_scurta', { len: chainLen(P.pts), thick: Math.max(P.wd, P.wdDT) }); continue; }
       const pc = P.pts, n = pc.length;
       const cov = pc.map((q, k) => { const [ux, uy] = dirAtPt(pc, k); return coverersAt(q.x, q.y, ux, uy); });
       // ce aduce nou: puncte neacoperite de nicio linie veche și vizibile ca trăsătură (hârtie măcar de o parte)
@@ -3516,7 +3524,11 @@ function LineDetectorFactory() {
     const pp = peelPass(gray, w, h, res.lines, o, det.noise, model);
     res.lines = res.lines.concat(pp.extra);
     progress && progress('schelet', 0.96);
-    const sk = skeletonPass(gray, w, h, res.lines, o, det.noise, det.pol, model, store);
+    // Scheletul lucrează doar până la de 2 ori grosimea celor mai groase profiluri măsurate la detecție (p95), nu până
+    // la grosimea maximă căutată (în modul automat, 20% din latura paginii): un chenar sau o pată uriașă nu mai cer
+    // sute de pixeli de rază și sute de iterații de subțiere.
+    const p95 = widthP95(det), skMaxWidth = p95 > 0 ? Math.min(o.maxWidth, Math.max(3 * PX, 2 * p95)) : o.maxWidth;
+    const sk = skeletonPass(gray, w, h, res.lines, Object.assign({}, o, { skMaxWidth }), det.noise, det.pol, model, store);
     res.lines = res.lines.filter((L) => !sk.drop.has(L)).concat(sk.add).sort((a, b) => b.length - a.length);
     res.coveragePct = coverageOf(res, model);
     return { res, model, sk };
