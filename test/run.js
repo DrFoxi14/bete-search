@@ -4,6 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const LD = require('../lines.js')();
+const INS = require('../inspect.js')(LD); // inspecția 2D (mase, capete), separată de extractorul de linii
 const { Canvas, toRGBA, overlayPNG, distSeg } = require('./synth.js');
 
 const PNG = process.argv.includes('--png');
@@ -16,7 +17,7 @@ function check(cond, msg) { if (!cond) { failures++; console.log('  ✗ ' + msg)
 function run(name, cv, opts, renderOpts) {
   const gray = cv.render(renderOpts);
   const img = toRGBA(gray, cv.w, cv.h);
-  const res = LD.detect(img, Object.assign({ maxSize: 0 }, opts));
+  const res = LD.detect(img, Object.assign({}, opts));
   if (PNG) overlayPNG(path.join(OUT, name + '.png'), gray, cv.w, cv.h, res.lines, 2);
   console.log(`\n[${name}] ${res.lines.length} linii · ${res.stats.points} puncte · detecție ${res.stats.msDetect} ms · grupare ${res.stats.msGroup} ms`);
   return res;
@@ -163,7 +164,7 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   for (const y0 of [20, 42, 86, 108, 130, 152]) paint((x, y) => Math.abs(y - y0) <= 1.6, 0.12);
   paint((x, y) => Math.abs(y - 64.3) <= 1.5, 0.8);
   paint((x, y) => Math.abs(x - 80.4) <= 1.5, 0.8);
-  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  const res = LD.detect(toRGBA(img, W, H), {});
   if (PNG) overlayPNG(path.join(OUT, 'grila.png'), img, W, H, res.lines, 3);
   const vert = res.lines.filter((L) => L.points.every(([x]) => Math.abs(x - 80.4) < 3));
   const span = vert.length ? Math.max(...vert[0].points.map((p) => p[1])) - Math.min(...vert[0].points.map((p) => p[1])) : 0;
@@ -191,7 +192,7 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
     paint((x, y) => { const r = Math.hypot((x - fx - 3.2) / 3.6, (y - fy - 20) / 3.2); return x >= fx && r <= 1 && r >= 0.55; }, 0.08);
   }
   paint((x, y) => x >= 120 && x <= 128 && y >= 40.1 && y <= 44.5, 0.05); // pauză neagră lipită de linia 2
-  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  const res = LD.detect(toRGBA(img, W, H), {});
   if (PNG) overlayPNG(path.join(OUT, 'portativ.png'), img, W, H, res.lines, 3);
   console.log(`\n[portativ] ${res.lines.length} linii`);
   const onY = (y0) => res.lines.filter((L) => L.points.every(([, y]) => Math.abs(y - y0) < 1.5));
@@ -211,7 +212,7 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   let worst = 0;
   for (const [wd, L] of [[1, 40], [3, 10], [4, 10], [3, 20], [8, 40], [13, 80]]) {
     const cv = new Canvas(140, 80); cv.bar(20.3, 40.2, 20.3 + L * Math.cos(0.3), 40.2 - L * Math.sin(0.3), wd);
-    const r = LD.detect(toRGBA(cv.render(), 140, 80), { maxSize: 0, minLength: 2 });
+    const r = LD.detect(toRGBA(cv.render(), 140, 80), {});
     const best = r.lines.sort((a, b) => b.length - a.length)[0];
     worst = Math.max(worst, best ? Math.abs(L - best.length) : 99);
   }
@@ -233,7 +234,7 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   for (const sx of [33.4, 39.6]) paint((x, y) => Math.abs(x - sx) <= 0.8 && y >= 18 && y <= 47, 0.1); // tije
   const tg = Math.tan(16 * Math.PI / 180);
   for (const cy of [25.1, 34.9]) paint((x, y) => x >= 30 && x <= 43 && Math.abs((y - cy) + (x - 36.5) * tg) <= 2.1, 0.08); // bare pe linii
-  const res = LD.detect(toRGBA(img, W, H), { maxSize: 0 });
+  const res = LD.detect(toRGBA(img, W, H), {});
   if (PNG) overlayPNG(path.join(OUT, 'diez.png'), img, W, H, res.lines, 6);
   const bars = res.lines.filter((L) => L.type === 'straight' && L.angle > 8 && L.angle < 26 && L.thickness > 2.8);
   const stems = res.lines.filter((L) => L.type === 'straight' && Math.abs(L.angle - 90) < 4 && L.length > 25);
@@ -251,7 +252,7 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   cv.seg(25, 18, 35, 18, 1.4);
   cv.seg(19.5, 26, 24.5, 26, 1.2); cv.seg(35.5, 26, 40.5, 26, 1.2); // serife
   const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), {});
   if (PNG) overlayPNG(path.join(OUT, 'litere.png'), img, cv.w, cv.h, res.lines, 10);
   const mid = (L) => { const p = L.points; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } return [x / p.length, y / p.length]; };
   const inBox = (L, x0, y0, x1, y1) => { const [x, y] = mid(L); return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
@@ -276,14 +277,15 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
     cv.seg(x + 4.4, y - 2, x + 4.4, y - 22, 1.3);
   }
   cv.disk(41, 25, 1.9);                                                       // punct de prelungire (în spațiu)
-  const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
-  const near = (x, y, r) => res.blobs.filter((B) => Math.hypot(B.x - x, B.y - y) <= r);
-  const okHeads = heads.filter(([x, y]) => { const b = near(x, y, 1); return b.length === 1 && Math.abs(b[0].rx - 5.2) < 1 && Math.abs(b[0].ry - 3.6) < 0.8; }).length;
-  console.log(`\n[pete] ${res.blobs.length} pete, ${res.lines.length} linii`);
-  check(okHeads === 3, `capetele de note: 3 pete cu centrul la ±1 px și axele ~5.2 × 3.6 px (obținut ${okHeads})`);
-  check(near(41, 25, 1).length === 1, 'punctul de prelungire e o pată');
-  check(res.blobs.length === 4, `nicio altă pată (portativul, tijele nu sunt pete) (obținut ${res.blobs.length})`);
+  const img = cv.render(), image = toRGBA(img, cv.w, cv.h);
+  const res = LD.detect(image, {}), ins = INS.inspect(image, res);
+  const ctr = (M) => (M.ellipse ? [M.ellipse.cx, M.ellipse.cy] : [M.x, M.y]);
+  const near = (x, y, r) => ins.masses.filter((M) => Math.hypot(ctr(M)[0] - x, ctr(M)[1] - y) <= r);
+  const okHeads = heads.filter(([x, y]) => { const b = near(x, y, 1); return b.length === 1 && b[0].ellipse && Math.abs(b[0].ellipse.a - 5.2) < 1 && Math.abs(b[0].ellipse.b - 3.6) < 0.8; }).length;
+  console.log(`\n[mase] ${ins.masses.length} mase (inspect.js), ${res.lines.length} linii`);
+  check(okHeads === 3, `capetele de note: 3 mase cu centrul elipsei la ±1 px și semiaxele ~5.2 × 3.6 px (obținut ${okHeads})`);
+  check(near(41, 25, 1).length === 1, 'punctul de prelungire e o masă');
+  check(ins.masses.length === 4, `nicio altă masă (portativul, tijele sunt linii) (obținut ${ins.masses.length})`);
   check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 4, 'liniile portativului rămân linii');
 }
 
@@ -295,12 +297,12 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   cv.seg(hx - 9, 45.3, hx + 9.5, 45.3, 1.3);                                  // linia suplimentară: iese ~3 px de o parte și de alta
   cv._fill(hx - 7, hy - 6, hx + 7, hy + 6, (px, py) => { const c = Math.cos(0.5), s = Math.sin(0.5), u = (px - hx) * c + (py - hy) * s, v = -(px - hx) * s + (py - hy) * c; return (u / 6) ** 2 + (v / 4.2) ** 2 <= 1; });
   cv.seg(hx + 5.5, hy - 2.5, hx + 5.5, hy - 30, 1.3);                         // tija
-  const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const img = cv.render(), image = toRGBA(img, cv.w, cv.h);
+  const res = LD.detect(image, {}), ins = INS.inspect(image, res);
   if (PNG) overlayPNG(path.join(OUT, 'do.png'), img, cv.w, cv.h, res.lines, 8);
   const ledger = res.lines.filter((L) => L.type === 'straight' && (L.angle < 5 || L.angle > 175) && Math.abs(L.seg.y1 - 45.3) < 0.8 && L.length > 14 && L.length < 22);
-  console.log(`\n[do] ${res.lines.length} linii, ${res.blobs.length} pete`);
-  check(res.blobs.filter((B) => Math.hypot(B.x - hx, B.y - hy) < 1.2).length === 1, 'capul notei e o pată');
+  console.log(`\n[do] ${res.lines.length} linii, ${ins.masses.length} mase`);
+  check(ins.masses.filter((M) => Math.hypot(M.x - hx, M.y - hy) < 1.2).length === 1, 'capul notei e o masă');
   check(ledger.length === 1, `linia suplimentară prin cap, întreagă (~18.5 px) (obținut ${ledger.map((L) => L.length.toFixed(1)).join(', ') || 'nimic'})`);
 }
 
@@ -320,16 +322,19 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   ell(55, 23, 6.2, 4.3, -0.4, [4.6, 1.6, -0.75]);                          // doime: cap gol, între două linii
   cv.seg(60.6, 21, 60.6, 2, 1.3);
   cv.disk(86, 20.5, 2.4); cv.poly([[88, 22.3], [90.5, 22.6], [93, 20.5]], 1.0); cv.seg(93, 20.5, 88.5, 40, 1.4); // pauză de optime
-  const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const img = cv.render(), image = toRGBA(img, cv.w, cv.h);
+  const res = LD.detect(image, {}), ins = INS.inspect(image, res);
   if (PNG) overlayPNG(path.join(OUT, 'acord-doime-pauza.png'), img, cv.w, cv.h, res.lines, 8);
-  const near = (x, y, r) => res.blobs.filter((B) => Math.hypot(B.x - x, B.y - y) <= r);
-  console.log(`\n[acord, doime, pauză] ${res.lines.length} linii, ${res.blobs.length} pete`);
-  check(near(20, 23, 1.5).length === 1 && near(20, 33, 1.5).length === 1, 'acordul de terță: două pete, nu una (capetele lipite se despart la talie)');
+  const near = (x, y, r) => ins.masses.filter((M) => Math.hypot(M.x - x, M.y - y) <= r);
+  console.log(`\n[acord, doime, pauză] ${res.lines.length} linii, ${ins.masses.length} mase`);
+  check(near(20, 23, 1.5).length === 1 && near(20, 33, 1.5).length === 1, 'acordul de terță: două mase, nu una (capetele lipite se despart la talie)');
   check(!res.lines.some((L) => L.points.filter(([x, y]) => Math.hypot(x - 20, y - 28) < 9).length > 0.8 * L.points.length && L.length > 4), 'nicio linie trasă prin interiorul celor două capete');
-  const ring = res.lines.filter((L) => L.closed && L.type === 'curve' && L.points.every(([x, y]) => Math.hypot(x - 55, y - 23) < 7));
-  check(ring.length === 1, `doimea: capul gol e o singură curbă închisă (obținut ${ring.length})`);
-  check(near(86, 20.5, 1).length === 1, 'pauza de optime: bila ei e o pată');
+  // (forma 2D a capului e treaba inspecției locale: o masă GOALĂ, cu elipsa exterioară potrivită cartezian)
+  const hollowAt = (x, y) => INS.inspectRegion(image, res, x, y, 9).filter((M) => M.hollow && M.ellipse && Math.hypot(M.ellipse.cx - x, M.ellipse.cy - y) < 1.5);
+  const hn = hollowAt(55, 23);
+  check(hn.length === 1 && Math.abs(hn[0].ellipse.a - 6.2) < 0.8 && Math.abs(hn[0].ellipse.b - 4.3) < 0.8,
+    `doimea: capul gol e o singură masă goală, elipsa ~6.2 × 4.3 (obținut ${hn.map((M) => M.ellipse.a.toFixed(2) + ' × ' + M.ellipse.b.toFixed(2)).join(', ') || 'nimic'})`);
+  check(near(86, 20.5, 1).length === 1, 'pauza de optime: bila ei e o masă');
 }
 
 // ---------------------------------------------------------------- 15. acord de doimi pe linie, grindă pe portativ
@@ -347,14 +352,14 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   cv.seg(30.6, 16, 30.6, 0, 1.3); cv.seg(60.6, 26, 60.6, 2, 1.3);
   cv.seg(80, 38.3, 106, 34.6, 4);                                           // grindă care stă la stânga pe linia y = 38
   cv.seg(80, 38, 80, 56, 1.3); cv.seg(106, 35, 106, 56, 1.3);
-  const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const img = cv.render(), image = toRGBA(img, cv.w, cv.h);
+  const res = LD.detect(image, {});
   if (PNG) overlayPNG(path.join(OUT, 'acord-doimi-grinda.png'), img, cv.w, cv.h, res.lines, 8);
-  console.log(`\n[acord de doimi, grindă pe portativ] ${res.lines.length} linii, ${res.blobs.length} pete`);
-  const ringAt = (x, y) => res.lines.filter((L) => L.closed && L.type === 'curve' && Math.hypot(L.points.reduce((u, p) => u + p[0], 0) / L.points.length - x, L.points.reduce((u, p) => u + p[1], 0) / L.points.length - y) < 2).length;
-  check(ringAt(55, 28) === 1, `doimea tăiată de linia portativului e un inel (obținut ${ringAt(55, 28)})`);
+  console.log(`\n[acord de doimi, grindă pe portativ] ${res.lines.length} linii`);
+  const ringAt = (x, y) => INS.inspectRegion(image, res, x, y, 9).filter((M) => M.hollow && M.ellipse && Math.hypot(M.ellipse.cx - x, M.ellipse.cy - y) < 1.5).length;
+  check(ringAt(55, 28) === 1, `doimea tăiată de linia portativului e o masă goală (obținut ${ringAt(55, 28)})`);
   const rings = [[25, 18], [25, 28], [25, 38]].map(([x, y]) => ringAt(x, y));
-  check(rings.every((n) => n === 1), `acordul de trei doimi lipite: trei inele (obținut ${rings.join(', ')})`);
+  check(rings.every((n) => n === 1), `acordul de trei doimi lipite: trei mase goale, despărțite (obținut ${rings.join(', ')})`);
   const beam = res.lines.filter((L) => L.type === 'straight' && L.thickness > 3 && Math.abs(L.angle - 8.1) < 3 && L.length > 22);
   check(beam.length === 1, `grinda e o linie groasă separată, nu topită în portativ (obținut ${beam.map((L) => L.length.toFixed(1) + '/' + L.thickness.toFixed(1)).join(', ') || 'nimic'})`);
   check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 5, 'liniile portativului rămân 5 linii întregi');
@@ -369,11 +374,12 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   cv.disk(28.2, 30.6, 1.9);                                                   // punctul, lipit de cap și de tijă
   head(60, 43); cv.seg(65.5, 41, 65.5, 6, 1.3); cv.seg(65.5, 6.6, 85, 6.6, 3.6); // notă cu grindă sus
   cv.seg(57, 17.4, 65.5, 17.4, 3.4);                                         // ciot de șaisprezecime pus pe linia y = 18
-  const img = cv.render();
-  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  const img = cv.render(), image = toRGBA(img, cv.w, cv.h);
+  const res = LD.detect(image, {}), ins = INS.inspect(image, res);
   if (PNG) overlayPNG(path.join(OUT, 'punct-ciot.png'), img, cv.w, cv.h, res.lines, 8);
-  console.log(`\n[punct lipit, ciot pe portativ] ${res.lines.length} linii, ${res.blobs.length} pete`);
-  check(res.blobs.some((B) => Math.hypot(B.x - 28.2, B.y - 30.6) < 1 && B.area < 20), `punctul lipit de cap și de tijă e o pată mică (obținut ${res.blobs.map((B) => B.x.toFixed(1) + ',' + B.y.toFixed(1)).join(' ')})`);
+  console.log(`\n[punct lipit, ciot pe portativ] ${res.lines.length} linii, ${ins.masses.length} mase`);
+  const ctr = (M) => (M.ellipse ? [M.ellipse.cx, M.ellipse.cy] : [M.x, M.y]);
+  check(ins.masses.some((M) => Math.hypot(ctr(M)[0] - 28.2, ctr(M)[1] - 30.6) < 1 && M.area < 20), `punctul lipit de cap și de tijă e o masă mică, despărțită la talie (obținut ${ins.masses.map((M) => ctr(M).map((v) => v.toFixed(1)).join(',')).join(' ')})`);
   // (ciotul desenat are capete rotunde de 1.7 px: cu ele se întinde pe ~14 px)
   const stub = res.lines.filter((L) => L.type === 'straight' && L.thickness > 2.5 && Math.abs(L.seg.y1 - 17.4) < 1.2 && L.length > 5 && L.length < 14);
   check(stub.length === 1, `ciotul de grindă de pe portativ e o linie groasă separată (obținut ${stub.map((L) => L.length.toFixed(1) + '/' + L.thickness.toFixed(1)).join(', ') || 'nimic'})`);

@@ -88,7 +88,7 @@ button, input, select { font: inherit; color: inherit; }
 .whycard { position: absolute; left: 10px; right: 10px; max-width: 430px; max-height: 52%; overflow: auto; z-index: 6;
   background: rgba(12, 15, 17, 0.95); color: #e5e9eb; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 8px;
   padding: 10px 12px 10px; font-size: 13px; line-height: 1.45; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
-.whycard.top { top: 42px; } .whycard.bottom { bottom: 52px; }
+.whycard.top { top: 42px; } .whycard.bottom { bottom: 52px; } .whycard[hidden] { display: none; }
 .whycard h4 { margin: 0 26px 6px 0; font-size: 14px; display: flex; gap: 8px; align-items: center; }
 .whycard h4 .sw { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .whycard ul { margin: 0; padding-left: 18px; color: #c7d0d4; }
@@ -248,7 +248,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
     <div class="summary">
       <div><div class="v s num" id="sStraight">–</div><div class="k">drepte</div></div>
       <div><div class="v c num" id="sCurve">–</div><div class="k">curbe</div></div>
-      <div><div class="v b num" id="sBlobs">–</div><div class="k">pete</div></div>
+      <div><div class="v b num" id="sBlobs">–</div><div class="k">mase</div></div>
       <div><div class="v num" id="sPoints">–</div><div class="k">puncte</div></div>
       <div><div class="v num" id="sTime">–</div><div class="k">secunde</div></div>
     </div>
@@ -263,7 +263,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
       <div class="toggles">
         <label class="chk"><input type="checkbox" id="shStraight" checked><span class="sw" style="background:var(--straight)"></span>Drepte</label>
         <label class="chk"><input type="checkbox" id="shCurve" checked><span class="sw" style="background:var(--curve)"></span>Curbe</label>
-        <label class="chk"><input type="checkbox" id="shBlobs" checked><span class="sw" style="background:var(--blob);border-radius:50%"></span>Pete</label>
+        <label class="chk"><input type="checkbox" id="shBlobs" checked><span class="sw" style="background:var(--blob);border-radius:50%"></span>Mase (inspect.js)</label>
         <label class="chk"><input type="checkbox" id="shGaps" checked>Goluri</label>
         <label class="chk" title="Fiecare linie e desenată și cu grosimea ei măsurată, ca o bandă: grinzile apar groase, portativul subțire"><input type="checkbox" id="shWidth" checked>Grosimea</label>
         <label class="chk"><input type="checkbox" id="shPoints">Punctele</label>
@@ -276,7 +276,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
           <label><input type="radio" name="flt" value="all" checked><span>Toate</span></label>
           <label><input type="radio" name="flt" value="straight"><span>Drepte</span></label>
           <label><input type="radio" name="flt" value="curve"><span>Curbe</span></label>
-          <label><input type="radio" name="flt" value="blob"><span>Pete</span></label>
+          <label><input type="radio" name="flt" value="blob"><span>Mase</span></label>
         </div>
         <span class="more" id="listCount"></span>
       </div>
@@ -318,7 +318,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
       <div class="group" id="grpWidth">
         <h4>Grosime și contrast</h4>
         <div class="field"><label for="minWidth">Grosime minimă</label><output for="minWidth" id="o_minWidth"></output><input type="range" id="minWidth" min="1" max="20" step="0.5" value="1"></div>
-        <div class="field"><label for="maxWidth">Grosime maximă</label><output for="maxWidth" id="o_maxWidth"></output><input type="range" id="maxWidth" min="2" max="80" step="1" value="24"></div>
+        <div class="field"><label for="maxWidth">Grosime maximă</label><output for="maxWidth" id="o_maxWidth"></output><input type="range" id="maxWidth" min="0" max="120" step="1" value="0"><span class="hint">0 = automat: 20% din latura mică a imaginii (o linie trebuie să încapă în imagine mai lungă decât groasă).</span></div>
         <div class="field" id="fEdge" hidden><label for="edgeSigma">Netezire margini (σ)</label><output for="edgeSigma" id="o_edgeSigma"></output><input type="range" id="edgeSigma" min="0.6" max="4" step="0.1" value="1.2"></div>
         <div class="field"><label for="contrast">Contrast minim</label><output for="contrast" id="o_contrast"></output><input type="range" id="contrast" min="1" max="60" step="1" value="8"><span class="hint">Cât de diferită trebuie să fie linia față de fundal.</span></div>
         <div class="stack">
@@ -328,15 +328,15 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
       </div>
       <div class="group">
         <h4>Continuitate</h4>
-        <div class="field"><label for="maxGap">Gol maxim acceptat</label><output for="maxGap" id="o_maxGap"></output><input type="range" id="maxGap" min="0" max="80" step="1" value="20"><span class="hint">Peste goluri mai mici de atât, două bucăți aliniate devin o singură linie.</span></div>
+        <div class="field"><label for="gapRatio">Gol maxim acceptat</label><output for="gapRatio" id="o_gapRatio"></output><input type="range" id="gapRatio" min="0" max="40" step="1" value="12"><span class="hint">În grosimi ale liniei: peste goluri mai mici de atât, două bucăți aliniate devin o singură linie.</span></div>
         <div class="field"><label for="gapAngle">Toleranță de aliniere la goluri</label><output for="gapAngle" id="o_gapAngle"></output><input type="range" id="gapAngle" min="2" max="35" step="1" value="12"></div>
         <label class="chk"><input type="checkbox" id="dotted" checked>Linii din puncte separate (· · ·)</label>
       </div>
       <div class="group">
         <h4>Dreaptă sau curbă</h4>
-        <div class="field"><label for="straightTol">Abatere maximă pentru „dreaptă”</label><output for="straightTol" id="o_straightTol"></output><input type="range" id="straightTol" min="0.2" max="12" step="0.1" value="1.5"></div>
+        <div class="field"><label for="straightTol">Abatere maximă pentru „dreaptă”</label><output for="straightTol" id="o_straightTol"></output><input type="range" id="straightTol" min="0.1" max="5" step="0.05" value="0.75"><span class="hint">În grosimi ale liniei (cel puțin 1 px), plus 0.5% din lungime.</span></div>
         <div class="field"><label for="cornerAngle">Colț: despică la cotituri peste</label><output for="cornerAngle" id="o_cornerAngle"></output><input type="range" id="cornerAngle" min="0" max="90" step="1" value="35"><span class="hint">0 = nu despica niciodată la colțuri.</span></div>
-        <div class="field"><label for="minLength">Lungime minimă</label><output for="minLength" id="o_minLength"></output><input type="range" id="minLength" min="0" max="300" step="1" value="5"></div>
+        <div class="field"><label for="minAspect">Lungime minimă (× grosimea)</label><output for="minAspect" id="o_minAspect"></output><input type="range" id="minAspect" min="1" max="40" step="0.5" value="2"><span class="hint">O linie e de atâtea ori mai lungă decât groasă (și cel puțin cât rezoluția detectorului).</span></div>
       </div>
       <div class="group">
         <h4>Precizie</h4>
@@ -346,13 +346,13 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <p class="note">Unde mai multe trăsături se unesc într-o pată (un „A” mic și gros, cheia sol), cerneala se subțiază până la o linie de 1 px și se taie în ramuri la îmbinări. Se adaugă doar ce n-a găsit deja prima trecere.</p>
         <label class="chk"><input type="checkbox" id="commonInk">Aceeași cerneală pentru toate liniile (grosimi sub 1 px)</label>
         <p class="note">Bifează pe desene cu o singură culoare: o linie de 0.4 px apare ca un pixel gri, iar algoritmul poate deduce grosimea reală din cât de gri e.</p>
-        <div class="row" style="margin-top:10px"><label for="maxSize">Rezoluție de lucru</label>
-          <select id="maxSize">
-            <option value="800">800 px</option><option value="1200">1200 px</option><option value="1600" selected>1600 px</option>
-            <option value="2400">2400 px</option><option value="0">Originală</option>
+        <div class="row" style="margin-top:10px"><label for="maxPixels">Buget de pixeli</label>
+          <select id="maxPixels">
+            <option value="2000000">2 MP</option><option value="6000000" selected>6 MP</option><option value="12000000">12 MP</option>
+            <option value="0">Fără micșorare</option>
           </select>
         </div>
-        <p class="note">Imaginile mai mari sunt micșorate prin medie pe arie. La desene cu linii de 1 px (partituri, schițe fine) micșorarea le subțiază și le estompează: alege „Originală” pentru precizie maximă (durează mai mult). Coordonatele și toate setările în px sunt mereu în pixelii imaginii originale.</p>
+        <p class="note">Implicit se lucrează la rezoluția originală. Peste buget imaginea se micșorează (medie pe arie) DOAR cât trăsăturile cele mai subțiri rămân de cel puțin 2 px; dacă bugetul ar cere mai mult, se lucrează peste buget, nu se strivesc liniile fine. Decizia apare în Statistici. Coordonatele sunt mereu în pixelii imaginii originale.</p>
       </div>
     </div>
 
@@ -385,8 +385,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <li><b>Dreapta ca model.</b> O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea, și pe sub alte obiecte (un cap de notă, o grindă), până reapare hârtia albă. Cârligele de la capete se taie, iar cocoașele scurte (unde ceva e lipit de linie) se readuc pe dreaptă.</li>
         <li><b>A doua trecere.</b> Liniile subțiri se șterg acolo unde se văd singure, iar ce rămâne se caută din nou. Așa apar trăsăturile groase ascunse sub ele, de exemplu barele diezilor puse peste o linie de portativ.</li>
         <li><b>Scheletul.</b> Pentru litere, chei și alte forme unde trăsăturile se lipesc între ele, cerneala se subțiază uniform din margini până rămâne o linie de un pixel. Aceasta se taie în ramuri la îmbinări; ramurile care trec drept printr-o îmbinare se unesc, mustățile scurte de la colțuri se taie, iar vârful unui „A” sau „V” se păstrează. Fiecare punct se mută apoi sub-pixel în centrul cernelii. Se păstrează doar ramurile pe care prima trecere nu le găsise.</li>
-        <li><b>Pete.</b> Cerneala groasă în toate direcțiile (capete de note, puncte, bila cheii sol) nu e linie: nu are o direcție. Se raportează separat, ca elipsă: centrul sub-pixel, cele două axe, înclinarea și aria cernelii. Dacă din pată ies două cioturi subțiri pe aceeași dreaptă, de o parte și de alta (linia suplimentară a unui „do” care taie capul notei), ele sunt o singură linie care trece pe sub pată. Două capete lipite (un acord de terță) se despart la „talie”, iar liniile care intrau într-o pată se taie la marginea ei. Cele mici și rotunde se numesc „punct”.</li>
-        <li><b>Inele.</b> Cerneala din jurul unei găuri albe mici, ovală și fără latură dreaptă (capul gol al unei doimi, litera „o”, bucla unei chei), e o singură curbă închisă, pe mijlocul cernelii — nu bucăți drepte. Când linia portativului taie gaura în două (acord de doimi), jumătățile se lipesc la loc.</li>
+        <li><b>Două module separate.</b> <code>lines.js</code> găsește DOAR linii (structuri 1D). <code>inspect.js</code> primește apoi imaginea și liniile strict pentru citire (nu taie, nu șterge, nu mută nicio linie) și descrie forma 2D a cernelii: <b>masele</b> rămase neexplicate de linii (centru sub-pixel, aria, elipsa potrivită cartezian Halír–Flusser pe conturul exterior, plină sau goală) și, la capătul fiecărei linii, masa lipită de ea. Două mase lipite se despart la „talie” (o gâtuire a distanței până la hârtie); bucățile care înconjoară împreună o gaură rămân un singur inel.</li>
+        <li><b>Fără reguli de domeniu.</b> Niciun prag nu presupune orientarea paginii sau o rezoluție fixă: lungimile, golurile și toleranțele sunt multipli ai grosimii liniei (sau ai scării σ), iar singurele constante în pixeli sunt limite de eșantionare de 1–3 pixeli. Zgomotul se măsoară doar pe fundal, iar rezoluția de lucru se alege explicit (vezi Setări → Buget de pixeli).</li>
         <li><b>Grosimea.</b> Un traseu se rupe și unde grosimea sare brusc (o grindă care se suprapune cu linia portativului). Cu „Grosimea” bifată, fiecare linie e desenată ca o bandă cât grosimea ei.</li>
         <li><b>„De ce?”</b> Butonul de lângă zoom: atingi cerneala unde lipsește o linie și pagina îți spune ce s-a întâmplat acolo — hârtie, pată, bucată prea scurtă, puncte aruncate (și de ce) — și ce setare ar putea ajuta.</li>
         <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
@@ -398,11 +398,13 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
 <div class="toast" id="toast" hidden></div>
 
 <script src="lines.js"></script>
+<script src="inspect.js"></script>
 <script>
 (() => {
 'use strict';
 const $ = (s) => document.querySelector(s);
 const LD = LineDetectorFactory();
+const INS = InspectFactory(LD); // inspecția 2D, separată: primește imaginea și liniile doar pentru citire
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 if (inFrame) document.querySelectorAll('[data-local]').forEach((b) => { b.hidden = true; });
 
@@ -418,13 +420,13 @@ const S = {
 
 // ======================= setări =======================
 const PRESETS = {
-  drawing: { pol: 'auto', minWidth: 1, maxWidth: 24, contrast: 8, maxGap: 20, gapAngle: 12, straightTol: 1.5, cornerAngle: 35, minLength: 5, dotted: true, autoNoise: true, innerDetail: false, peel: true, skeleton: true, maxSize: 2400 },
-  photo: { pol: 'both', minWidth: 2, maxWidth: 40, contrast: 10, maxGap: 30, gapAngle: 10, straightTol: 3, cornerAngle: 30, minLength: 40, dotted: false, autoNoise: true, innerDetail: true, peel: false, skeleton: false, maxSize: 1600 },
+  drawing: { pol: 'auto', minWidth: 1, maxWidth: 0, contrast: 8, gapRatio: 12, gapAngle: 12, straightTol: 0.75, cornerAngle: 35, minAspect: 2, dotted: true, autoNoise: true, innerDetail: false, peel: true, skeleton: true, maxPixels: 6000000 },
+  photo: { pol: 'both', minWidth: 2, maxWidth: 0, contrast: 10, gapRatio: 8, gapAngle: 10, straightTol: 0.5, cornerAngle: 30, minAspect: 8, dotted: false, autoNoise: true, innerDetail: true, peel: false, skeleton: false, maxPixels: 2000000 },
 };
 const fmt = {
-  minWidth: (v) => v + ' px', maxWidth: (v) => v + ' px', edgeSigma: (v) => (+v).toFixed(1),
-  contrast: (v) => v + ' %', maxGap: (v) => (+v === 0 ? 'fără' : v + ' px'), gapAngle: (v) => v + '°',
-  straightTol: (v) => (+v).toFixed(1) + ' px', cornerAngle: (v) => (+v === 0 ? 'niciodată' : v + '°'), minLength: (v) => v + ' px',
+  minWidth: (v) => v + ' px', maxWidth: (v) => (+v === 0 ? 'automat' : v + ' px'), edgeSigma: (v) => (+v).toFixed(1),
+  contrast: (v) => v + ' %', gapRatio: (v) => (+v === 0 ? 'fără' : v + ' × grosimea'), gapAngle: (v) => v + '°',
+  straightTol: (v) => (+v).toFixed(2) + ' × grosimea', cornerAngle: (v) => (+v === 0 ? 'niciodată' : v + '°'), minAspect: (v) => v + ' × grosimea',
 };
 const ranges = Object.keys(fmt);
 const radio = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
@@ -438,20 +440,19 @@ function syncOutputs() {
 function applyPreset(name) {
   const p = PRESETS[name]; if (!p) return;
   setRadio('preset', name); setRadio('pol', p.pol);
-  for (const k of ['minWidth', 'maxWidth', 'contrast', 'maxGap', 'gapAngle', 'straightTol', 'cornerAngle', 'minLength']) $('#' + k).value = p[k];
+  for (const k of ['minWidth', 'maxWidth', 'contrast', 'gapRatio', 'gapAngle', 'straightTol', 'cornerAngle', 'minAspect']) $('#' + k).value = p[k];
   $('#dotted').checked = p.dotted; $('#autoNoise').checked = p.autoNoise; $('#innerDetail').checked = p.innerDetail;
-  $('#maxSize').value = String(p.maxSize); $('#peel').checked = p.peel; $('#skeleton').checked = p.skeleton;
+  $('#maxPixels').value = String(p.maxPixels); $('#peel').checked = p.peel; $('#skeleton').checked = p.skeleton;
   syncOutputs();
 }
 function readOpts() {
-  let minW = +$('#minWidth').value, maxW = +$('#maxWidth').value;
-  if (maxW < minW) maxW = minW;
+  const minW = +$('#minWidth').value, mw = +$('#maxWidth').value, maxW = mw === 0 ? 'auto' : Math.max(mw, minW);
   return {
     mode: radio('mode'), polarity: radio('pol'), minWidth: minW, maxWidth: maxW,
     contrast: +$('#contrast').value / 100, edgeSigma: +$('#edgeSigma').value,
-    maxGap: +$('#maxGap').value, gapAngle: +$('#gapAngle').value, dotted: $('#dotted').checked,
-    minLength: +$('#minLength').value, straightTol: +$('#straightTol').value, cornerAngle: +$('#cornerAngle').value,
-    commonInk: $('#commonInk').checked, autoNoise: $('#autoNoise').checked, innerDetail: $('#innerDetail').checked, peel: $('#peel').checked, skeleton: $('#skeleton').checked, maxSize: +$('#maxSize').value,
+    gapRatio: +$('#gapRatio').value, gapAngle: +$('#gapAngle').value, dotted: $('#dotted').checked,
+    minAspect: +$('#minAspect').value, straightTol: +$('#straightTol').value, cornerAngle: +$('#cornerAngle').value,
+    commonInk: $('#commonInk').checked, autoNoise: $('#autoNoise').checked, innerDetail: $('#innerDetail').checked, peel: $('#peel').checked, skeleton: $('#skeleton').checked, maxPixels: +$('#maxPixels').value,
   };
 }
 document.querySelectorAll('#tab-settings input, #tab-settings select').forEach((el) => {
@@ -470,11 +471,15 @@ function getWorker() {
   if (worker) return worker;
   try {
     const src = 'const LineDetectorFactory = ' + LineDetectorFactory.toString() + ';\n' +
-      'const LD = LineDetectorFactory(); const run = LD.makeSession(); let img = null;\n' +
+      'const InspectFactory = ' + InspectFactory.toString() + ';\n' +
+      'const LD = LineDetectorFactory(); const INS = InspectFactory(LD); const run = LD.makeSession(); let img = null, insP = null;\n' +
       'onmessage = (e) => { const d = e.data;\n' +
       '  if (d.explain) { let r = null; try { r = run.explain(d.explain[0], d.explain[1]); } catch (err) { r = { kind: "eroare", title: String(err), facts: [] }; } postMessage({ eid: d.eid, explanation: r }); return; }\n' +
+      '  if (d.iend !== undefined) { let r = null; try { r = insP ? [insP.inspectEnd(d.iend, 0), insP.inspectEnd(d.iend, 1)] : null; } catch (err) { r = null; } postMessage({ ieid: d.ieid, ends: r }); return; }\n' +
       '  if (d.image) img = d.image;\n' +
-      '  try { const res = run(img, d.key, d.opts, (st, p) => postMessage({ id: d.id, progress: [st, p] })); postMessage({ id: d.id, result: res }); }\n' +
+      '  try { const res = run(img, d.key, d.opts, (st, p) => postMessage({ id: d.id, progress: [st, p] }));\n' +
+      '    postMessage({ id: d.id, progress: ["inspectie", 0.98] }); let ins = null; try { insP = INS.prepare(img, res); ins = { masses: insP.masses(), ends: insP.ends() }; } catch (err) { ins = null; insP = null; }\n' +
+      '    postMessage({ id: d.id, result: res, inspection: ins }); }\n' +
       '  catch (err) { postMessage({ id: d.id, error: String((err && err.stack) || err) }); } };';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     worker.onmessage = onWorkerMsg;
@@ -499,8 +504,10 @@ function runNow() {
   } else {
     setTimeout(() => {
       try {
-        const res = mainRun({ data: S.imageData.data, width: S.W, height: S.H }, S.key, opts, null);
-        done(res);
+        const image = { data: S.imageData.data, width: S.W, height: S.H };
+        const res = mainRun(image, S.key, opts, null);
+        let ins = null; try { S.insP = INS.prepare(image, res); ins = { masses: S.insP.masses(), ends: S.insP.ends() }; } catch (err) { ins = null; S.insP = null; }
+        done(res, ins);
       } catch (err) { fail(err); }
     }, 30);
   }
@@ -508,21 +515,27 @@ function runNow() {
 function onWorkerMsg(e) {
   const d = e.data;
   if (d.eid !== undefined) { if (d.eid === S.whyId) showWhy(d.explanation); return; }
+  if (d.ieid !== undefined) { if (d.ieid === S.endId) showEnds(d.ends); return; }
   if (d.id !== jobId) return;
   if (d.progress) return showProgress(stageName(d.progress[0]), d.progress[1]);
   if (d.error) return fail(d.error);
-  done(d.result);
+  done(d.result, d.inspection);
 }
 function stageName(s) {
   if (s.startsWith('scara')) return 'Derivate gaussiene, ' + s.replace('scara ', '');
-  return { margini: 'Gradient și margini', 'curățare': 'Curăț dublurile', 'verificare pe profil brut': 'Verific pe profilul brut', 'urmărire și grupare': 'Urmăresc liniile și leg golurile', 'a doua trecere': 'A doua trecere: linii ascunse', schelet: 'Scheletul literelor și al cheilor' }[s] || s;
+  return { margini: 'Gradient și margini', 'curățare': 'Curăț dublurile', 'verificare pe profil brut': 'Verific pe profilul brut', 'urmărire și grupare': 'Urmăresc liniile și leg golurile', 'a doua trecere': 'A doua trecere: linii ascunse', schelet: 'Scheletul literelor și al cheilor', inspectie: 'Inspecția 2D (mase de cerneală)' }[s] || s;
 }
-function done(res) {
+function done(res, ins) {
   S.busy = false; hideProgress();
   const prevSel = S.sel >= 0 && S.res ? S.res.lines[S.sel] : null;
   S.res = res; S.sel = -1; S.hover = -1; S.bsel = -1;
-  res.blobs = res.blobs || [];
-  res.blobs.forEach((B) => { const r = Math.max(B.rx, B.ry); B.bb = [B.x - r, B.y - r, B.x + r, B.y + r]; });
+  // masele de cerneală reziduală (inspect.js), separat de linii: elipsa exterioară (sau momentele), plină / goală
+  S.ins = ins || { masses: [], ends: [] };
+  S.masses = S.ins.masses.map((M) => {
+    const e = M.ellipse, x = e ? e.cx : M.x, y = e ? e.cy : M.y, rx = e ? e.a : M.moments.a, ry = e ? e.b : M.moments.b;
+    const r = Math.max(rx, ry);
+    return { id: M.id, x, y, rx, ry, angle: e ? e.angle : M.moments.angle, area: M.area, kind: M.hollow ? 'masă goală' : 'masă plină', hollow: M.hollow, fill: M.fill, inscribed: M.inscribed, hole: M.holeEllipse, bb: [x - r, y - r, x + r, y + r] };
+  });
   if (S.whyAt) closeWhy();
   res.lines.forEach((L) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -747,7 +760,7 @@ function paint() {
   if (S.sel >= 0) drawLine(lines[S.sel], colSel, lw + 1, true);
   if (S.show.blobs && S.filter !== 'straight' && S.filter !== 'curve') { // petele: elipsa echivalentă + centrul
     const colB = css('--blob');
-    S.res.blobs.forEach((B, i) => {
+    S.masses.forEach((B, i) => {
       if (!visible(B, 10)) return;
       const sel = i === S.bsel, X = sx(B.x), Y = sy(B.y), rx = Math.max(1.5, B.rx * S.z), ry = Math.max(1.5, B.ry * S.z), th = -B.angle * Math.PI / 180;
       ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, th, 0, Math.PI * 2);
@@ -825,7 +838,7 @@ function hitTest(x, y, tol) {
 function hitBlob(x, y, tol) {
   if (!S.res || !S.show.blobs || S.filter === 'straight' || S.filter === 'curve') return -1;
   let best = -1, bd = Infinity;
-  S.res.blobs.forEach((B, i) => {
+  S.masses.forEach((B, i) => {
     const c = Math.cos(B.angle * Math.PI / 180), s = Math.sin(-B.angle * Math.PI / 180), dx = x - B.x, dy = y - B.y;
     const u = dx * c - dy * s, v = dx * s + dy * c, q = (u / (B.rx + tol)) ** 2 + (v / (B.ry + tol)) ** 2;
     if (q <= 1 && q < bd) { bd = q; best = i; }
@@ -912,7 +925,7 @@ function renderSummary() {
   const st = r ? r.lines.filter((L) => L.type === 'straight').length : null;
   $('#sStraight').textContent = r ? st : '–';
   $('#sCurve').textContent = r ? r.lines.length - st : '–';
-  $('#sBlobs').textContent = r ? (r.blobs || []).length : '–';
+  $('#sBlobs').textContent = r ? (S.masses || []).length : '–';
   const np = r ? r.lines.reduce((a, L) => a + L.points.length, 0) : 0;
   $('#sPoints').textContent = r ? (np >= 100000 ? Math.round(np / 1000) + 'k' : grp(np)) : '–';
   $('#sPoints').title = r ? grp(np) + ' puncte' : '';
@@ -923,6 +936,7 @@ function renderSummary() {
   const pol = { dark: 'linii închise', light: 'linii deschise', both: 'închise + deschise', edge: 'margini' }[r.stats.polarity];
   add(pol);
   if (r.stats.scale !== 1) add(`lucru ${r.stats.processedWidth}×${r.stats.processedHeight}`);
+  if (r.stats.scaleReason && (r.stats.scale !== 1 || r.stats.budgetExceeded)) add(r.stats.scaleReason);
   if (r.stats.noise > 0.004) add('zgomot σ ' + (r.stats.noise * 100).toFixed(1) + '%');
   if (r.stats.coveragePct != null) add(`explicat ${r.stats.coveragePct.toFixed(1)}% din cerneală`);
 }
@@ -932,9 +946,9 @@ function renderList() {
   $('#listMore').textContent = ''; $('#listCount').textContent = '';
   if (!S.res) { tb.innerHTML = '<tr><td colspan="6" class="empty">Se încarcă…</td></tr>'; return; }
   const rows = S.res.lines.map((L, i) => [L, i]).filter(([L]) => passes(L));
-  const brows = S.show.blobs && (S.filter === 'all' || S.filter === 'blob') ? S.res.blobs.map((B, i) => [B, i]) : [];
+  const brows = S.show.blobs && (S.filter === 'all' || S.filter === 'blob') ? S.masses.map((B, i) => [B, i]) : [];
   $('#listCount').textContent = (S.filter === 'blob' ? '' : rows.length + (rows.length === 1 ? ' linie' : ' linii')) +
-    (brows.length ? (S.filter === 'blob' ? '' : ' · ') + brows.length + (brows.length === 1 ? ' pată' : ' pete') : '');
+    (brows.length ? (S.filter === 'blob' ? '' : ' · ') + brows.length + (brows.length === 1 ? ' masă' : ' mase') : '');
   if (!rows.length && !brows.length) { tb.innerHTML = '<tr><td colspan="6" class="empty">Nicio linie. Încearcă un contrast minim mai mic în Setări.</td></tr>'; return; }
   const frag = document.createDocumentFragment();
   const nb = Math.max(0, LIST_MAX - rows.length);
@@ -947,11 +961,11 @@ function renderList() {
   }
   if (S.filter !== 'blob') for (const [B, i] of brows.slice(0, nb)) frag.appendChild(blobRow(B, i));
   tb.appendChild(frag);
-  if (rows.length + brows.length > LIST_MAX) $('#listMore').textContent = `Se arată primele ${LIST_MAX} (cele mai lungi, apoi petele cele mai mari). Restul sunt în export.`;
+  if (rows.length + brows.length > LIST_MAX) $('#listMore').textContent = `Se arată primele ${LIST_MAX} (cele mai lungi, apoi masele cele mai mari). Restul sunt în export.`;
 }
 function blobRow(B, i) {
   const tr = document.createElement('tr'); tr.dataset.b = i; if (i === S.bsel) tr.className = 'sel';
-  tr.innerHTML = `<td>P${B.id}</td><td><span class="typ"><span class="sw" style="background:var(--blob);border-radius:50%"></span>${B.kind === 'punct' ? 'punct' : 'pată'}</span></td>` +
+  tr.innerHTML = `<td>M${B.id}</td><td><span class="typ"><span class="sw" style="background:var(--blob);border-radius:50%"></span>${B.kind}</span></td>` +
     `<td>${(2 * B.rx).toFixed(1)}</td><td>${B.rx > 1.15 * B.ry ? B.angle.toFixed(1) + '°' : '–'}</td><td>${(2 * B.ry).toFixed(2)}</td><td></td>`;
   return tr;
 }
@@ -965,7 +979,7 @@ function selectBlob(i, zoom) {
   S.bsel = i; S.sel = -1; renderDetail();
   document.querySelectorAll('#tbody tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.b !== undefined && +tr.dataset.b === i));
   if (i >= 0 && zoom) {
-    const B = S.res.blobs[i], r = Math.max(6, 3 * Math.max(B.rx, B.ry));
+    const B = S.masses[i], r = Math.max(6, 3 * Math.max(B.rx, B.ry));
     S.z = Math.min(64, Math.min(CW, CH) / (2 * r) * 0.8);
     S.ox = CW / 2 - (B.x + 0.5) * S.z; S.oy = CH / 2 - (B.y + 0.5) * S.z;
   }
@@ -988,11 +1002,12 @@ function f3(v) { return (Math.round(v * 1000) / 1000).toFixed(3); }
 function renderDetail() {
   const box = $('#detail');
   if (S.bsel >= 0 && S.res) {
-    const B = S.res.blobs[S.bsel];
-    const rows = [['centru', `(${f3(B.x)}, ${f3(B.y)})`], ['elipsă', `${(2 * B.rx).toFixed(2)} × ${(2 * B.ry).toFixed(2)} px`],
-      ['înclinare', B.angle.toFixed(1) + '°'], ['aria cernelii', B.area.toFixed(2) + ' px²'], ['contrast', (B.contrast * 100).toFixed(0) + ' %']];
-    box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--blob);border-radius:50%;outline:2px dashed var(--sel);outline-offset:2px"></span>${B.kind === 'punct' ? 'Punctul' : 'Pata'} #P${B.id}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
-      `<p class="note" style="margin:8px 0 0">${B.kind === 'punct' ? 'Un punct (de prelungire, de repetiție, bila unei pauze) e o pată mică și rotundă.' : 'O pată (capul unei note) e cerneală groasă în toate direcțiile.'} Nu are o direcție, deci nu e linie. Centrul e media cernelii, sub-pixel.</p>` +
+    const B = S.masses[S.bsel];
+    const rows = [['centrul elipsei', `(${f3(B.x)}, ${f3(B.y)})`], ['elipsă (axe)', `${(2 * B.rx).toFixed(2)} × ${(2 * B.ry).toFixed(2)} px`],
+      ['înclinare', B.angle.toFixed(1) + '°'], ['aria cernelii', B.area.toFixed(2) + ' px²'], ['umplere', (B.fill * 100).toFixed(0) + ' %'],
+      ...(B.hole ? [['gaura (axe)', `${(2 * B.hole.a).toFixed(2)} × ${(2 * B.hole.b).toFixed(2)} px`]] : [])];
+    box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--blob);border-radius:50%;outline:2px dashed var(--sel);outline-offset:2px"></span>Masa #M${B.id} (${B.kind})</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+      `<p class="note" style="margin:8px 0 0">Cerneală pe care nicio linie n-o explică (inspect.js, separat de extractorul de linii). Elipsa e potrivită cartezian (Halír–Flusser) pe conturul exterior sub-pixel; „goală” = are o gaură închisă de cel puțin 10% din aria cuprinsă.</p>` +
       `<div class="row" style="margin-top:10px"><button class="btn small" type="button" id="dZoom">Mărește pe ea</button><button class="btn small" type="button" id="dClose">Închide</button></div></div>`;
     $('#dZoom').onclick = () => selectBlob(S.bsel, true);
     $('#dClose').onclick = () => selectBlob(-1, false);
@@ -1015,10 +1030,31 @@ function renderDetail() {
   if (L.gaps) rows.push(['goluri', `${L.gaps}, în total ${L.gapLength.toFixed(1)} px`]);
   rows.push(['culoare', { dark: 'mai închisă decât fundalul', light: 'mai deschisă decât fundalul', edge: 'margine' }[L.polarity]]);
   box.innerHTML = `<div class="detail"><h3><span class="sw" style="background:var(--sel)"></span>Linia #${L.id} · ${typeName(L)}</h3><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+    (L.closed ? '' : '<dl class="kv" id="dEnds"><dt>capete</dt><dd>inspectez…</dd></dl>') +
     `<div class="row" style="margin-top:10px"><button class="btn small" type="button" id="dZoom">Mărește pe ea</button><button class="btn small" type="button" id="dCopy">Copiază punctele</button><button class="btn small" type="button" id="dClose">Închide</button></div></div>`;
   $('#dZoom').onclick = () => select(S.sel, true);
   $('#dClose').onclick = () => select(-1, false);
   $('#dCopy').onclick = () => copyText(JSON.stringify(L.points), 'Punctele liniei #' + L.id + ' au fost copiate.');
+  if (!L.closed) requestEnds(L.id);
+}
+// INSPECȚIA LOCALĂ a capetelor liniei selectate (inspect.js, la cerere): e lipită o masă? plină sau goală? unde?
+function requestEnds(lineId) {
+  S.endId = (S.endId || 0) + 1;
+  if (worker && workerOK) { worker.postMessage({ iend: lineId, ieid: S.endId }); return; }
+  try {
+    if (!S.insP) S.insP = INS.prepare({ data: S.imageData.data, width: S.W, height: S.H }, S.res);
+    showEnds([S.insP.inspectEnd(lineId, 0), S.insP.inspectEnd(lineId, 1)]);
+  } catch (err) { showEnds(null); }
+}
+function showEnds(ends) {
+  const box = $('#dEnds'); if (!box) return;
+  if (!ends) { box.innerHTML = '<dt>capete</dt><dd>–</dd>'; return; }
+  const txt = (E) => {
+    if (!E || !E.mass) return 'nimic lipit (doar hârtie sau alte linii)';
+    const M = E.mass, e = M.ellipse, c = e ? [e.cx, e.cy] : [M.x, M.y];
+    return `masă ${M.hollow ? 'GOALĂ' : 'plină'} lipită: centru (${f3(c[0])}, ${f3(c[1])})` + (e ? `, elipsă ${(2 * e.a).toFixed(2)} × ${(2 * e.b).toFixed(2)} px la ${e.angle.toFixed(1)}°` : '') + `, aria ${M.area.toFixed(1)} px²`;
+  };
+  box.innerHTML = ends.map((E, k) => `<dt>capătul ${k ? 'B' : 'A'}</dt><dd>${txt(E)}</dd>`).join('');
 }
 // toggles + filtru
 const bindShow = (id, key) => $(id).addEventListener('change', (e) => { S.show[key] = e.target.checked; renderList(); draw(); });
@@ -1045,9 +1081,10 @@ function exportJSON() {
     return o;
   });
   const head = { imagine: { nume: S.name, latime: S.W, inaltime: S.H }, setari: S.opts, statistici: r.stats };
-  const pete = (r.blobs || []).map((B) => ({ id: 'P' + B.id, tip: B.kind, centru: [B.x, B.y], semiaxe: [B.rx, B.ry], unghi: B.angle, arie: B.area, contrast: B.contrast }));
+  const mase = (S.masses || []).map((B) => ({ id: 'M' + B.id, tip: B.kind, centru: [B.x, B.y], semiaxe: [B.rx, B.ry], unghi: B.angle, arie: B.area, umplere: B.fill, gaura: B.hole || null }));
+  const capete = ((S.ins && S.ins.ends) || []).filter((E) => E.mass).map((E) => ({ linia: E.line, capat: E.end, punct: [E.x, E.y], masa: { centru: E.mass.ellipse ? [E.mass.ellipse.cx, E.mass.ellipse.cy] : [E.mass.x, E.mass.y], semiaxe: E.mass.ellipse ? [E.mass.ellipse.a, E.mass.ellipse.b] : null, goala: E.mass.hollow, arie: E.mass.area } }));
   return '{\n"imagine": ' + JSON.stringify(head.imagine) + ',\n"setari": ' + JSON.stringify(head.setari) + ',\n"statistici": ' + JSON.stringify(head.statistici) +
-    ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n],\n"pete": [\n' + pete.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
+    ',\n"linii": [\n' + lines.map((o) => JSON.stringify(o)).join(',\n') + '\n],\n"mase_inspect": [\n' + mase.map((o) => JSON.stringify(o)).join(',\n') + '\n],\n"capete_inspect": [\n' + capete.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n}\n';
 }
 function exportCSV() {
   const r = S.res; if (!r) return '';
@@ -1056,8 +1093,8 @@ function exportCSV() {
     const a = L.type === 'straight' ? [L.seg.x1, L.seg.y1, L.seg.x2, L.seg.y2] : [...L.points[0], ...L.points[L.points.length - 1]];
     rows.push([L.id, L.type === 'straight' ? 'dreapta' : 'curba', L.closed ? 1 : 0, L.polarity, L.length, L.type === 'straight' ? L.angle : '', L.thickness, L.contrast, ...a, L.maxDev, L.gaps, L.points.length].join(','));
   }
-  // petele: lungime = axa mare, grosime = axa mică, (x1, y1) = centrul
-  for (const B of r.blobs || []) rows.push(['P' + B.id, B.kind, 0, B.polarity, 2 * B.rx, B.angle, 2 * B.ry, B.contrast, B.x, B.y, '', '', '', '', ''].join(','));
+  // masele (inspect.js): lungime = axa mare, grosime = axa mică, (x1, y1) = centrul
+  for (const B of S.masses || []) rows.push(['M' + B.id, B.kind, B.hollow ? 1 : 0, '', 2 * B.rx, B.angle, 2 * B.ry, '', B.x, B.y, '', '', '', '', ''].join(','));
   return rows.join('\n') + '\n';
 }
 function renderExport() {
@@ -1114,7 +1151,7 @@ $('#btnPng').onclick = () => {
   }
   if (S.show.blobs && S.filter !== 'straight' && S.filter !== 'curve') {
     g.strokeStyle = css('--blob'); g.lineWidth = Math.max(1.5, 2 * k);
-    for (const B of S.res.blobs || []) { g.beginPath(); g.ellipse(X(B.x), X(B.y), B.rx * k, B.ry * k, -B.angle * Math.PI / 180, 0, Math.PI * 2); g.stroke(); }
+    for (const B of S.masses || []) { g.beginPath(); g.ellipse(X(B.x), X(B.y), B.rx * k, B.ry * k, -B.angle * Math.PI / 180, 0, Math.PI * 2); g.stroke(); }
   }
   c.toBlob((b) => download(b, baseName() + '-linii.png'), 'image/png');
 };
@@ -1145,7 +1182,7 @@ function showWhy(r) {
     (r.facts.length ? '<ul>' + r.facts.map((f) => `<li>${esc(f)}</li>`).join('') + '</ul>' : '') + (r.hint ? `<div class="hint">${esc(r.hint)}</div>` : '');
   card.querySelector('.x').onclick = closeWhy;
   if (r.kind === 'linie' && r.lineId) { const i = S.res.lines.findIndex((L) => L.id === r.lineId); if (i >= 0) select(i, false); }
-  else if (r.kind === 'pata' && r.blobId) { const i = S.res.blobs.findIndex((B) => B.id === r.blobId); if (i >= 0) selectBlob(i, false); }
+  else if (r.kind === 'pata' && r.blobId) { const i = S.masses.findIndex((B) => B.id === r.blobId); if (i >= 0) selectBlob(i, false); }
   draw();
 }
 function closeWhy() { S.whyAt = null; S.whyRes = null; const c = $('#whyCard'); if (c) c.hidden = true; draw(); }
