@@ -360,5 +360,24 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 5, 'liniile portativului rămân 5 linii întregi');
 }
 
+// ---------------------------------------------------------------- 16. punct lipit de cap, ciot de grindă pe portativ
+{
+  const cv = new Canvas(90, 56);
+  for (const y0 of [8, 18, 28, 38, 48]) cv.seg(2, y0, 88, y0, 1.3);
+  const head = (x0, y0) => cv._fill(x0 - 7, y0 - 7, x0 + 7, y0 + 7, (px, py) => { const c = Math.cos(0.5), s = Math.sin(0.5), u = (px - x0) * c + (py - y0) * s, v = -(px - x0) * s + (py - y0) * c; return (u / 6) ** 2 + (v / 4.2) ** 2 <= 1; });
+  head(20, 33); cv.seg(25.5, 31, 25.5, 4, 1.3);                              // notă cu tija în sus
+  cv.disk(28.2, 30.6, 1.9);                                                   // punctul, lipit de cap și de tijă
+  head(60, 43); cv.seg(65.5, 41, 65.5, 6, 1.3); cv.seg(65.5, 6.6, 85, 6.6, 3.6); // notă cu grindă sus
+  cv.seg(57, 17.4, 65.5, 17.4, 3.4);                                         // ciot de șaisprezecime pus pe linia y = 18
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'punct-ciot.png'), img, cv.w, cv.h, res.lines, 8);
+  console.log(`\n[punct lipit, ciot pe portativ] ${res.lines.length} linii, ${res.blobs.length} pete`);
+  check(res.blobs.some((B) => Math.hypot(B.x - 28.2, B.y - 30.6) < 1 && B.area < 20), `punctul lipit de cap și de tijă e o pată mică (obținut ${res.blobs.map((B) => B.x.toFixed(1) + ',' + B.y.toFixed(1)).join(' ')})`);
+  const stub = res.lines.filter((L) => L.type === 'straight' && L.thickness > 2.5 && Math.abs(L.seg.y1 - 17.4) < 1.2 && L.length > 5 && L.length < 12);
+  check(stub.length === 1, `ciotul de grindă de pe portativ e o linie groasă separată (obținut ${stub.map((L) => L.length.toFixed(1) + '/' + L.thickness.toFixed(1)).join(', ') || 'nimic'})`);
+  check(res.lines.filter((L) => L.type === 'straight' && L.length > 70).length === 5, 'liniile portativului rămân 5 linii întregi');
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

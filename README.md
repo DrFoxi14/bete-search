@@ -79,7 +79,9 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    Dacă din pată ies două cioturi subțiri, pe direcții opuse și pe aceeași dreaptă (linia suplimentară a
    unui „do” care taie capul notei), ele devin o singură linie care trece pe sub pată. Două capete lipite
    (acord de terță) se despart după vârfurile distanței până la hârtie (cumpăna apelor); liniile care se
-   termină într-o pată se taie la marginea ei. Petele mici și rotunde sunt „puncte”.
+   termină într-o pată se taie la marginea ei. Petele mici și rotunde sunt „puncte”. La sfârșit, din cerneala
+   rămasă neexplicată se iau bucățile mici, rotunde și pline, mărginite mai ales de hârtie: punctul de
+   prelungire lipit de capul notei și de tijă.
 11. **Inele.** O gaură albă mică (căutată și pe imaginea decojită, unde portativul din gaură e șters),
    înconjurată de cerneală ovală, fără latură dreaptă lungă și nemărginită de trăsături groase deja găsite
    (capul gol al unei doimi, litera „o”), devine o singură curbă închisă pe mijlocul cernelii: o elipsă
@@ -89,7 +91,10 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    (atunci ar fi spațiul dintre două tije, nu un cap).
 12. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă) și acolo unde
    grosimea sare brusc între două porțiuni drepte aflate aproape în prelungire (o grindă care se suprapune
-   la capăt cu linia portativului: grinda și portativul sunt linii diferite). Fiecare bucată
+   la capăt cu linia portativului: grinda și portativul sunt linii diferite; un ciot scurt e tăiat doar dacă
+   stă culcat de o singură parte a liniei). Un capăt lung care pleacă de pe o dreaptă se desprinde ca linie
+   separată, iar două bucăți scurte care se ating cap la cap și împreună fac un arc de cerc devin o curbă
+   (o legătură mică dintre două note, care pornește chiar din linia portativului). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 
