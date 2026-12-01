@@ -2088,7 +2088,7 @@ function LineDetectorFactory() {
         if (!A._raw || gone.has(A)) continue;
         const la = chainLen(A._raw); if (la < 5 || la > 50) continue;
         for (const ea of endsOf(A)) {
-          const near = endsNear(ea, 1.5).filter(([M]) => M !== A && !gone.has(M));
+          const near = endsNear(ea, 2).filter(([M]) => M !== A && !gone.has(M));
           if (near.length !== 1) continue; // o singură altă bucată se termină aici (nu o îmbinare de trei)
           const [B, eb] = near[0];
           if (B.polarity !== A.polarity) continue;
@@ -2098,10 +2098,16 @@ function LineDetectorFactory() {
           const pb = eb === B._raw[0] ? B._raw : B._raw.slice().reverse();
           const da = dirAt(pa, true), db = dirAt(pb, false);
           const turn = Math.acos(clamp(da[0] * -db[0] + da[1] * -db[1], -1, 1)); // 0 = continuă drept înainte
-          if (turn < 8 * DEG || turn > 60 * DEG) continue;
+          if (turn < 8 * DEG || turn > 70 * DEG) continue;
           const pts = pa.concat(pb.slice(1)), th = median([A.thickness, B.thickness]);
           const c = fitCircle(pts), chord = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y);
-          if (!c || c.rms > Math.max(0.3, 0.1 * th) || c.r < 0.4 * chord) continue;
+          // (… sau s-a rupt chiar unde o traversează o linie lungă și subțire — un legato care trece peste linia
+          //  portativului — și se îndoaie doar puțin acolo: nu e un arc perfect, dar e aceeași trăsătură)
+          // (linia lungă chiar le TRAVERSEAZĂ: niciuna dintre bucăți nu merge de-a lungul ei)
+          const angTo = (M, d) => { const ml = Math.hypot(M.seg.x2 - M.seg.x1, M.seg.y2 - M.seg.y1) || 1; return Math.abs((M.seg.x2 - M.seg.x1) / ml * d[1] - (M.seg.y2 - M.seg.y1) / ml * d[0]); };
+          const crossed = turn <= 45 * DEG && la >= 8 && lb >= 8 && lines.some((M) => M !== A && M !== B && M.type === 'straight' && M.length >= 60 && M.thickness <= 3 &&
+            distToSeg(ea.x, ea.y, M.seg.x1, M.seg.y1, M.seg.x2, M.seg.y2) <= M.thickness / 2 + 1.5 && angTo(M, da) >= Math.sin(15 * DEG) && angTo(M, db) >= Math.sin(15 * DEG));
+          if (!c || c.r < 0.4 * chord || c.rms > (crossed ? Math.max(1, 0.03 * chord) : Math.max(0.3, 0.1 * th))) continue;
           const f = fitLine(pts), Lc = chainLen(pts);
           merged.push({
             type: 'curve', closed: false, polarity: A.polarity, length: Lc,
