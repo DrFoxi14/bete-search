@@ -332,5 +332,33 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   check(near(86, 20.5, 1).length === 1, 'pauza de optime: bila ei e o pată');
 }
 
+// ---------------------------------------------------------------- 15. acord de doimi pe linie, grindă pe portativ
+{
+  const cv = new Canvas(120, 60);
+  for (const y0 of [8, 18, 28, 38, 48]) cv.seg(2, y0, 118, y0, 1.3);
+  const ell = (x0, y0, a, b, th, hole) => cv._fill(x0 - a - 1, y0 - a - 1, x0 + a + 1, y0 + a + 1, (px, py) => {
+    const c = Math.cos(th), s = Math.sin(th), u = (px - x0) * c + (py - y0) * s, v = -(px - x0) * s + (py - y0) * c;
+    if ((u / a) ** 2 + (v / b) ** 2 > 1) return false;
+    const c2 = Math.cos(hole[2]), s2 = Math.sin(hole[2]), u2 = (px - x0) * c2 + (py - y0) * s2, v2 = -(px - x0) * s2 + (py - y0) * c2;
+    return (u2 / hole[0]) ** 2 + (v2 / hole[1]) ** 2 > 1;
+  });
+  for (const y0 of [18, 28, 38]) ell(25, y0, 6.2, 4.7, -0.4, [4.5, 1.9, -0.7]); // acord: trei doimi lipite, fiecare PE o linie
+  ell(55, 28, 6.2, 4.7, -0.4, [4.5, 1.9, -0.7]);                           // doime singură, pe linia y = 28
+  cv.seg(30.6, 16, 30.6, 0, 1.3); cv.seg(60.6, 26, 60.6, 2, 1.3);
+  cv.seg(80, 38.3, 106, 34.6, 4);                                           // grindă care stă la stânga pe linia y = 38
+  cv.seg(80, 38, 80, 56, 1.3); cv.seg(106, 35, 106, 56, 1.3);
+  const img = cv.render();
+  const res = LD.detect(toRGBA(img, cv.w, cv.h), { maxSize: 0 });
+  if (PNG) overlayPNG(path.join(OUT, 'acord-doimi-grinda.png'), img, cv.w, cv.h, res.lines, 8);
+  console.log(`\n[acord de doimi, grindă pe portativ] ${res.lines.length} linii, ${res.blobs.length} pete`);
+  const ringAt = (x, y) => res.lines.filter((L) => L.closed && L.type === 'curve' && Math.hypot(L.points.reduce((u, p) => u + p[0], 0) / L.points.length - x, L.points.reduce((u, p) => u + p[1], 0) / L.points.length - y) < 2).length;
+  check(ringAt(55, 28) === 1, `doimea tăiată de linia portativului e un inel (obținut ${ringAt(55, 28)})`);
+  const rings = [[25, 18], [25, 28], [25, 38]].map(([x, y]) => ringAt(x, y));
+  check(rings.every((n) => n === 1), `acordul de trei doimi lipite: trei inele (obținut ${rings.join(', ')})`);
+  const beam = res.lines.filter((L) => L.type === 'straight' && L.thickness > 3 && Math.abs(L.angle - 8.1) < 3 && L.length > 22);
+  check(beam.length === 1, `grinda e o linie groasă separată, nu topită în portativ (obținut ${beam.map((L) => L.length.toFixed(1) + '/' + L.thickness.toFixed(1)).join(', ') || 'nimic'})`);
+  check(res.lines.filter((L) => L.type === 'straight' && L.length > 100).length === 5, 'liniile portativului rămân 5 linii întregi');
+}
+
 console.log(failures ? `\n${failures} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

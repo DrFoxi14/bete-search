@@ -27,6 +27,8 @@ python3 -m http.server 8000
   cum punctele găsite cad *între* centrele pixelilor.
 - Clic pe o linie (sau pe rândul ei din tabel) arată detaliile: capete cu 3 zecimale, lungime, unghi,
   grosime, abatere de la dreaptă, goluri.
+- **Grosimea** (bifată implicit): fiecare linie e desenată și ca o bandă cât grosimea ei măsurată, deci
+  grinzile se văd groase, iar portativul și tijele subțiri.
 - **Setări**: profil Desen / Fotografie, linii închise / deschise / ambele, grosime min–max,
   contrast minim, gol maxim, toleranța pentru „dreaptă”, colțuri. Rezultatul se recalculează singur.
 - **Export**: JSON (cu toate punctele fiecărei linii și cu petele) sau CSV (rezumat).
@@ -80,8 +82,14 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    termină într-o pată se taie la marginea ei. Petele mici și rotunde sunt „puncte”.
 11. **Inele.** O gaură albă mică (căutată și pe imaginea decojită, unde portativul din gaură e șters),
    înconjurată de cerneală ovală, fără latură dreaptă lungă și nemărginită de trăsături groase deja găsite
-   (capul gol al unei doimi, litera „o”), devine o singură curbă închisă pe mijlocul cernelii.
-12. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă). Fiecare bucată
+   (capul gol al unei doimi, litera „o”), devine o singură curbă închisă pe mijlocul cernelii: o elipsă
+   potrivită robust, ca tija sau portativul lipite de cap să n-o strâmbe. Într-un acord de doimi, capul pus
+   chiar pe o linie a portativului are gaura tăiată în două de linie; cele două jumătăți se lipesc la loc
+   (linia se șterge doar între ele) — dar numai dacă gaura lipită nu atinge și o altă linie a portativului
+   (atunci ar fi spațiul dintre două tije, nu un cap).
+12. **Dreaptă sau curbă.** Traseul se rupe la colțuri (cotitură bruscă *și* persistentă) și acolo unde
+   grosimea sare brusc între două porțiuni drepte aflate aproape în prelungire (o grindă care se suprapune
+   la capăt cu linia portativului: grinda și portativul sunt linii diferite). Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 

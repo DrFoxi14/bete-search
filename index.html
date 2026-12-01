@@ -265,6 +265,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <label class="chk"><input type="checkbox" id="shCurve" checked><span class="sw" style="background:var(--curve)"></span>Curbe</label>
         <label class="chk"><input type="checkbox" id="shBlobs" checked><span class="sw" style="background:var(--blob);border-radius:50%"></span>Pete</label>
         <label class="chk"><input type="checkbox" id="shGaps" checked>Goluri</label>
+        <label class="chk" title="Fiecare linie e desenată și cu grosimea ei măsurată, ca o bandă: grinzile apar groase, portativul subțire"><input type="checkbox" id="shWidth" checked>Grosimea</label>
         <label class="chk"><input type="checkbox" id="shPoints">Punctele</label>
         <label class="chk"><input type="checkbox" id="shLabels">Numere</label>
         <label class="chk"><input type="checkbox" id="shImage" checked>Imaginea</label>
@@ -385,7 +386,8 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
         <li><b>A doua trecere.</b> Liniile subțiri se șterg acolo unde se văd singure, iar ce rămâne se caută din nou. Așa apar trăsăturile groase ascunse sub ele, de exemplu barele diezilor puse peste o linie de portativ.</li>
         <li><b>Scheletul.</b> Pentru litere, chei și alte forme unde trăsăturile se lipesc între ele, cerneala se subțiază uniform din margini până rămâne o linie de un pixel. Aceasta se taie în ramuri la îmbinări; ramurile care trec drept printr-o îmbinare se unesc, mustățile scurte de la colțuri se taie, iar vârful unui „A” sau „V” se păstrează. Fiecare punct se mută apoi sub-pixel în centrul cernelii. Se păstrează doar ramurile pe care prima trecere nu le găsise.</li>
         <li><b>Pete.</b> Cerneala groasă în toate direcțiile (capete de note, puncte, bila cheii sol) nu e linie: nu are o direcție. Se raportează separat, ca elipsă: centrul sub-pixel, cele două axe, înclinarea și aria cernelii. Dacă din pată ies două cioturi subțiri pe aceeași dreaptă, de o parte și de alta (linia suplimentară a unui „do” care taie capul notei), ele sunt o singură linie care trece pe sub pată. Două capete lipite (un acord de terță) se despart la „talie”, iar liniile care intrau într-o pată se taie la marginea ei. Cele mici și rotunde se numesc „punct”.</li>
-        <li><b>Inele.</b> Cerneala din jurul unei găuri albe mici, ovală și fără latură dreaptă (capul gol al unei doimi, litera „o”, bucla unei chei), e o singură curbă închisă, pe mijlocul cernelii — nu bucăți drepte.</li>
+        <li><b>Inele.</b> Cerneala din jurul unei găuri albe mici, ovală și fără latură dreaptă (capul gol al unei doimi, litera „o”, bucla unei chei), e o singură curbă închisă, pe mijlocul cernelii — nu bucăți drepte. Când linia portativului taie gaura în două (acord de doimi), jumătățile se lipesc la loc.</li>
+        <li><b>Grosimea.</b> Un traseu se rupe și unde grosimea sare brusc (o grindă care se suprapune cu linia portativului). Cu „Grosimea” bifată, fiecare linie e desenată ca o bandă cât grosimea ei.</li>
         <li><b>„De ce?”</b> Butonul de lângă zoom: atingi cerneala unde lipsește o linie și pagina îți spune ce s-a întâmplat acolo — hârtie, pată, bucată prea scurtă, puncte aruncate (și de ce) — și ce setare ar putea ajuta.</li>
         <li><b>Dreaptă sau curbă.</b> Un traseu se rupe la colțuri bruște. Fiecare bucată primește o dreaptă potrivită prin cele mai mici pătrate: dacă niciun punct nu se abate mai mult decât toleranța, e dreaptă; altfel e curbă (iar dacă seamănă cu un arc de cerc, i se dă și raza).</li>
       </ol>
@@ -409,7 +411,7 @@ const S = {
   img: null, W: 0, H: 0, imageData: null, key: 0, name: '',
   res: null, opts: null, sel: -1, hover: -1, bsel: -1,
   z: 1, ox: 0, oy: 0,
-  show: { straight: true, curve: true, blobs: true, gaps: true, points: false, labels: false, image: true },
+  show: { straight: true, curve: true, blobs: true, gaps: true, width: true, points: false, labels: false, image: true },
   why: false, whyId: 0, whyAt: null, whyRes: null,
   filter: 'all', busy: false, pending: false, mouse: null,
 };
@@ -724,6 +726,19 @@ function paint() {
     ctx.beginPath(); L.points.forEach(([x, y], k) => (k && !L.gapFlags[k] ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y)))); ctx.stroke(); ctx.restore();
   }
   const lw = S.z >= 6 ? 1.6 : 2;
+  // grosimea reală: o bandă cât linia măsurată (grinzile ies groase, portativul subțire); doar unde se vede
+  if (S.show.width) {
+    ctx.save(); ctx.globalAlpha = 0.32; ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i];
+      if (i === S.sel || !(L.thickness * S.z > lw + 0.8) || !passes(L) || !visible(L, 20)) continue;
+      ctx.strokeStyle = L.type === 'straight' ? colS : colC; ctx.lineWidth = L.thickness * S.z;
+      ctx.beginPath(); L.points.forEach(([x, y], k) => (k && !L.gapFlags[k] ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
+      if (L.closed && !L.gaps) ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   for (let i = 0; i < lines.length; i++) {
     const L = lines[i];
     if (i === S.sel || !passes(L) || !visible(L, 20)) continue;
@@ -1007,7 +1022,7 @@ function renderDetail() {
 }
 // toggles + filtru
 const bindShow = (id, key) => $(id).addEventListener('change', (e) => { S.show[key] = e.target.checked; renderList(); draw(); });
-bindShow('#shStraight', 'straight'); bindShow('#shCurve', 'curve'); bindShow('#shGaps', 'gaps'); bindShow('#shBlobs', 'blobs');
+bindShow('#shStraight', 'straight'); bindShow('#shCurve', 'curve'); bindShow('#shGaps', 'gaps'); bindShow('#shBlobs', 'blobs'); bindShow('#shWidth', 'width');
 bindShow('#shPoints', 'points'); bindShow('#shLabels', 'labels'); bindShow('#shImage', 'image');
 document.querySelectorAll('input[name="flt"]').forEach((r) => r.addEventListener('change', () => { S.filter = r.value; renderList(); draw(); }));
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -1071,6 +1086,17 @@ $('#btnPng').onclick = () => {
   g.lineJoin = 'round'; g.lineCap = 'round';
   // la fel ca în vizor: doar ce trece de filtre, golurile punctate (sau deloc, dacă „Goluri” e debifat)
   const X = (v) => (v + 0.5) * k;
+  if (S.show.width) { // banda de grosime, ca în vizor
+    g.save(); g.globalAlpha = 0.32; g.lineCap = 'butt';
+    for (const L of S.res.lines) {
+      if (!passes(L) || !(L.thickness * k > Math.max(1.5, 2 * k) + 0.8)) continue;
+      g.strokeStyle = L.type === 'straight' ? css('--straight') : css('--curve'); g.lineWidth = L.thickness * k; g.beginPath();
+      L.points.forEach(([x, y], i) => (i && !L.gapFlags[i] ? g.lineTo(X(x), X(y)) : g.moveTo(X(x), X(y))));
+      if (L.closed && !L.gaps) g.closePath();
+      g.stroke();
+    }
+    g.restore();
+  }
   for (const L of S.res.lines) {
     if (!passes(L)) continue;
     g.strokeStyle = L.type === 'straight' ? css('--straight') : css('--curve'); g.lineWidth = Math.max(1.5, 2 * k);
