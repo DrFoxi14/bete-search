@@ -79,7 +79,10 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    Dacă din pată ies două cioturi subțiri, pe direcții opuse și pe aceeași dreaptă (linia suplimentară a
    unui „do” care taie capul notei), ele devin o singură linie care trece pe sub pată. Două capete lipite
    (acord de terță) se despart după vârfurile distanței până la hârtie (cumpăna apelor); liniile care se
-   termină într-o pată se taie la marginea ei. Petele mici și rotunde sunt „puncte”. La sfârșit, din cerneala
+   termină într-o pată se taie la marginea ei. Petele mici și rotunde sunt „puncte”. O bilă de pauză sau un cap
+   pus pe portativ se măsoară și fără linia portativului; o bilă cu un cârlig gros lipit, după „deschidere”
+   (fără bucățile de ≤ 2 px). Un cap contopit cu vecinul (imagini alb-negru mici, fără talie între ele) primește o
+   a doua șansă: fără pixelii petelor vecine, o fereastră cât un cap tipic de pe pagină. La sfârșit, din cerneala
    rămasă neexplicată se iau bucățile mici, rotunde și pline, mărginite mai ales de hârtie: punctul de
    prelungire lipit de capul notei și de tijă.
 11. **Inele.** O gaură albă mică (căutată și pe imaginea decojită, unde portativul din gaură e șters),
@@ -94,7 +97,10 @@ Totul e în `lines.js`, o singură funcție fără dependențe, care merge ident
    la capăt cu linia portativului: grinda și portativul sunt linii diferite; un ciot scurt e tăiat doar dacă
    stă culcat de o singură parte a liniei). Un capăt lung care pleacă de pe o dreaptă se desprinde ca linie
    separată, iar două bucăți scurte care se ating cap la cap și împreună fac un arc de cerc devin o curbă
-   (o legătură mică dintre două note, care pornește chiar din linia portativului). Fiecare bucată
+   (o legătură mică dintre două note, care pornește chiar din linia portativului) — sau care s-au rupt chiar unde
+   le traversează o linie lungă (un legato peste portativ). Un punct de scară mare al cărui profil brut are goluri
+   albe pe dinăuntru (grinzile unui grup de note de 1/32, despărțite de câte un pixel alb) nu e o linie groasă:
+   sunt mai multe linii, iar cele fine din el rămân. Fiecare bucată
    primește o dreaptă prin cele mai mici pătrate (PCA): dacă niciun punct nu se abate peste toleranță,
    e **dreaptă**; altfel **curbă** (iar dacă seamănă cu un arc, primește și raza, prin potrivire de cerc).
 

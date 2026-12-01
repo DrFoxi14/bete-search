@@ -374,7 +374,8 @@ function angDiff(a, b) { const d = Math.abs(a - b) % 180; return Math.min(d, 180
   if (PNG) overlayPNG(path.join(OUT, 'punct-ciot.png'), img, cv.w, cv.h, res.lines, 8);
   console.log(`\n[punct lipit, ciot pe portativ] ${res.lines.length} linii, ${res.blobs.length} pete`);
   check(res.blobs.some((B) => Math.hypot(B.x - 28.2, B.y - 30.6) < 1 && B.area < 20), `punctul lipit de cap și de tijă e o pată mică (obținut ${res.blobs.map((B) => B.x.toFixed(1) + ',' + B.y.toFixed(1)).join(' ')})`);
-  const stub = res.lines.filter((L) => L.type === 'straight' && L.thickness > 2.5 && Math.abs(L.seg.y1 - 17.4) < 1.2 && L.length > 5 && L.length < 12);
+  // (ciotul desenat are capete rotunde de 1.7 px: cu ele se întinde pe ~14 px)
+  const stub = res.lines.filter((L) => L.type === 'straight' && L.thickness > 2.5 && Math.abs(L.seg.y1 - 17.4) < 1.2 && L.length > 5 && L.length < 14);
   check(stub.length === 1, `ciotul de grindă de pe portativ e o linie groasă separată (obținut ${stub.map((L) => L.length.toFixed(1) + '/' + L.thickness.toFixed(1)).join(', ') || 'nimic'})`);
   check(res.lines.filter((L) => L.type === 'straight' && L.length > 70).length === 5, 'liniile portativului rămân 5 linii întregi');
 }
