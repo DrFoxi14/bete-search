@@ -1439,6 +1439,27 @@ function LineDetectorFactory() {
     return out.map((p, k) => (k > 0 ? [Object.assign({}, p[0], { gap: false })].concat(p.slice(1)) : p));
   }
 
+  // ÎNGUSTAREA spre capete a unei bucăți: lățimea transversală a cernelii (doar cea legată de axă) la 20% și la 80% din
+  // lungime, raportată la cea de la mijloc. O BARĂ (dreptunghi, capsulă) are lățimea constantă: raport ≈ 1. O pată OVALĂ
+  // (elipsă) se îngustează spre capete: √(1 − 0.6²) = 0.8. Fără unități: un raport de lățimi. inkF(x, y) → 0…1.
+  function taperRatio(inkF, x1, y1, x2, y2, thick) {
+    const L = Math.hypot(x2 - x1, y2 - y1); if (!(L > 0)) return 1;
+    const ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, R = 1.5 * thick + 2 * PX, st = 0.25 * PX;
+    const at = (f) => {
+      const cx = x1 + ux * L * f, cy = y1 + uy * L * f;
+      let s = Math.max(0, Math.min(1, inkF(cx, cy))) * st;
+      for (const sg of [1, -1]) for (let q = st; q <= R; q += st) {
+        const v = Math.max(0, Math.min(1, inkF(cx + sg * nx * q, cy + sg * ny * q)));
+        if (v < 0.25) break;
+        s += v * st;
+      }
+      return s;
+    };
+    const w = (f) => (at(f - 0.04) + at(f) + at(f + 0.04)) / 3; // (media pe o fereastră mică: zgomot de pixel)
+    const w50 = w(0.5);
+    return w50 > 0 ? Math.min(w(0.2), w(0.8)) / w50 : 1;
+  }
+
   function fitLine(pts) {
     const n = pts.length;
     let mx = 0, my = 0;
@@ -2473,6 +2494,22 @@ function LineDetectorFactory() {
         // o linie e mai lungă decât lată: o pată alungită nu e linie. Un singur raport, la orice grosime
         // (fără reguli care depind de mărimea absolută a trăsăturii)
         if (!edge && thick > 0 && (straight ? segLen : L + thick) < o.minAspect * thick) { rej(piece, 'pata', { len: straight ? segLen : L + thick, thick, need: o.minAspect }); continue; }
+        // ... iar o bucată SCURTĂ (sub 3 grosimi) și groasă (≥ 3 eșantioane de lățime, ca variația lățimii să se poată
+        // măsura) e o bară doar dacă are lățimea CONSTANTĂ: o pată ovală alungită (de ~2:1) are raportul lungime/grosime
+        // al unei bare scurte, dar se îngustează spre capete. (Pe dreaptă se măsoară între capetele reale ale cernelii;
+        // pe curbă, între capetele traseului prelungite cu câte o jumătate de grosime.)
+        if (!edge && thick >= 3 * PX && (straight ? segLen : L + thick) < 3 * thick) {
+          const cs = piece.filter((p) => p.c > 0).map((p) => p.c), cR = cs.length ? median(cs) : 0;
+          if (cR > 0) {
+            const pol = piece[0].pol, bgR = bgLine(piece);
+            const inkF = (x, y) => { const I = bilinear(gray, w, h, x, y); return (pol >= 0 ? bgR - I : I - bgR) / cR; };
+            const e = straight ? 0 : 0.5 * thick;
+            const sgn = Math.sign((fit.x2 - fit.x1) * fit.ux + (fit.y2 - fit.y1) * fit.uy) || 1;
+            const ax = fit.x1 - sgn * fit.ux * e, ay = fit.y1 - sgn * fit.uy * e, bx = fit.x2 + sgn * fit.ux * e, by = fit.y2 + sgn * fit.uy * e;
+            const tr = taperRatio(inkF, ax, ay, bx, by, thick);
+            if (tr < 0.9) { rej(piece, 'pata', { len: straight ? segLen : L + thick, thick, need: o.minAspect, taper: tr }); continue; }
+          }
+        }
         // ... iar la o trăsătură scurtă (< 3.5 grosimi), direcția locală a punctelor trebuie să fie chiar
         // direcția ei (o bară reală); într-o pată, direcțiile locale sar în toate părțile (zigzag).
         // (sub 2 eșantioane de lățime, direcțiile locale nu se pot compara)
@@ -2786,6 +2823,13 @@ function LineDetectorFactory() {
           if (wsamp.length >= 5) {
             const mid = wsamp.slice(Math.floor(0.2 * wsamp.length), Math.ceil(0.8 * wsamp.length));
             if (Math.min(...mid) < 0.6 * median(wsamp)) continue;
+          }
+          // ... și, dacă e scurtă (sub 3 grosimi), de lățime constantă până la capete, ca o bară — nu o pată ovală care se
+          // îngustează (aceeași regulă ca în prima trecere; pe imaginea ORIGINALĂ)
+          if (ll < 3 * L.thickness && L.thickness >= 3 * PX) {
+            const inkO = (x, y) => darkness(bil(x, y), x, y, dk) / c0;
+            const sgx = sg.x1 + bx0, sgy = sg.y1 + by0;
+            if (taperRatio(inkO, sgx, sgy, sgx + ux * ll, sgy + uy * ll, L.thickness) < 0.9) continue;
           }
           // ... și cu MARGINI DREPTE, paralele cu axa: abaterea tipică (MAD, robustă la ce traversează bara) a
           // fiecărei margini de la o dreaptă ≤ max(0.5 eșantioane, 6% din grosime). Două pete lipite au margini bombate.
@@ -3338,6 +3382,13 @@ function LineDetectorFactory() {
     const isStraight = (pc, wd, f = fitLine(pc), L = chainLen(pc)) =>
       (f.maxDev <= Math.min(tolS(o, L, wd), 0.3 * PX + 0.12 * L) && f.rms <= Math.max(0.35 * PX, 0.15 * wd)) ||
       (wd >= 2 * PX && L >= 3 * wd && f.maxDev <= 0.5 * wd && f.rms <= 0.25 * wd) || robustLine(pc, wd, L);
+    // (aceeași regulă ca în prima trecere: o bucată scurtă și groasă trebuie să aibă lățimea constantă, ca o bară)
+    const ovalBlob = (pc, wd) => {
+      const L = chainLen(pc);
+      if (wd < 3 * PX || L >= 3 * wd || pc.length < 2) return false;
+      const f = fitLine(pc);
+      return taperRatio((x, y) => inkAt(x, y), f.x1, f.y1, f.x2, f.y2, wd) < 0.9;
+    };
     const emit = (pc, wd, closedP) => {
       const L = chainLen(pc), f = fitLine(pc);
       const straight = !closedP && isStraight(pc, wd, f, L);
@@ -3361,6 +3412,7 @@ function LineDetectorFactory() {
     for (const P of pieces) {
       // (raportul lungime/grosime cu grosimea cea mai mare dintre profil și distanța până la hârtie)
       if (P.wd > mW || !longEnough(P.pts, Math.max(P.wd, P.wdDT), P.free)) { skLog(P.pts, 'sk_scurta', { len: chainLen(P.pts), thick: Math.max(P.wd, P.wdDT) }); continue; }
+      if (!P.closed && ovalBlob(P.pts, Math.max(P.wd, P.wdDT))) { skLog(P.pts, 'sk_scurta', { len: chainLen(P.pts), thick: Math.max(P.wd, P.wdDT) }); continue; }
       const pc = P.pts, n = pc.length;
       const cov = pc.map((q, k) => { const [ux, uy] = dirAtPt(pc, k); return coverersAt(q.x, q.y, ux, uy); });
       // ce aduce nou: puncte neacoperite de nicio linie veche și vizibile ca trăsătură (hârtie măcar de o parte)
@@ -3386,7 +3438,7 @@ function LineDetectorFactory() {
         const a = Math.max(0, k - 1), z = Math.min(n - 1, e + 1), run = pc.slice(a, z + 1);
         const whole = a === 0 && z === n - 1, free = [P.free[0] && a === 0, P.free[1] && z === n - 1];
         let rf = 0; for (let j = a; j <= z; j++) rf += freshK[j];
-        if (run.length >= 2 && longEnough(run, Math.max(P.wd, P.wdDT), free) && (whole || (chainLen(run) >= Math.max(3 * PX, 1.5 * P.wd) && rf >= Math.max(2 * PX, 0.6 * P.wd)))) {
+        if (run.length >= 2 && longEnough(run, Math.max(P.wd, P.wdDT), free) && !ovalBlob(run, Math.max(P.wd, P.wdDT)) && (whole || (chainLen(run) >= Math.max(3 * PX, 1.5 * P.wd) && rf >= Math.max(2 * PX, 0.6 * P.wd)))) {
           emit(run, P.wd, whole && P.closed);
           for (const M of contained) if (!drop.has(M) && containedIn(M, run, P.wd)) drop.add(M);
         }
