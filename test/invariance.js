@@ -16,6 +16,11 @@
 //      încrucișată (pas 3 px), pe hârtie cu fibră și pe linii dese pe hârtie cu fibră rămâne în ±25% din
 //      zgomotul alb adevărat; liniile fine dese sunt găsite întregi (toate, cel mult una lipsă), și pe fibră.
 //      (Pentru comparație se afișează și estimatorul vechi — Laplacian pe toată imaginea, mediană.)
+//   4. BARE ALINIATE CU GRILA: bare verticale și orizontale de lățime 1, 2, 3, 4, 5, 6 px, centrate exact pe k.0 și pe
+//      k.5 (acoperire exactă de arie, fără reeșantionare). Atât doar cu detecția pe creste (fără peel și schelet — acolo
+//      stătea zona oarbă a pasului Taylor la jumătate de pixel), cât și cu tot lanțul: fiecare bară = o singură dreaptă,
+//      lungime ≥ 95% din cea adevărată, centrul la ≤ 0.1 px, direcția la ≤ 0.5°, cerneala grosime × contrast la ±0.3 px
+//      de lățimea adevărată.
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -265,6 +270,34 @@ const T3 = now();
 }
 
 console.log(`  (secțiunea 3: ${ms(now() - T3)})`);
+
+// ------------------------------------------------------------------ 4. BARE ALINIATE CU GRILA
+console.log('\n[4] bare verticale și orizontale aliniate cu grila (lățime 1–6 px, centru pe k.0 și pe k.5)');
+const T4 = now();
+{
+  const N = 64, LEN = 40;
+  const bar = (wd, off, vert) => { // acoperirea exactă a fiecărui pixel (pixelul k acoperă [k − ½, k + ½])
+    const g = new Float32Array(N * N).fill(1), c = 32 + off, a = c - wd / 2, b = c + wd / 2, y0 = 11.5, y1 = y0 + LEN;
+    const cov = (k, lo, hi) => Math.max(0, Math.min(k + 0.5, hi) - Math.max(k - 0.5, lo));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) g[y * N + x] = 1 - cov(vert ? x : y, a, b) * cov(vert ? y : x, y0, y1);
+    return { g, c };
+  };
+  for (const [name, opt] of [['doar creste (fără peel / schelet)', { peel: false, skeleton: false }], ['tot lanțul', {}]]) {
+    const bad = [];
+    let n = 0;
+    for (const vert of [true, false]) for (const off of [0, 0.5]) for (let wd = 1; wd <= 6; wd++) {
+      const { g, c } = bar(wd, off, vert), R = LD.detect({ gray: g, width: N, height: N }, opt); n++;
+      const tag = `${vert ? 'V' : 'O'}${wd}@k${off ? '.5' : '.0'}`, st = R.lines.filter((L) => L.type === 'straight');
+      if (st.length !== 1 || R.lines.length !== 1) { bad.push(`${tag}: ${R.lines.length} linii`); continue; }
+      const L = st[0], mid = vert ? (L.seg.x1 + L.seg.x2) / 2 : (L.seg.y1 + L.seg.y2) / 2;
+      const dAng = Math.min(Math.abs(L.angle - (vert ? 90 : 0)), Math.abs(L.angle - (vert ? 90 : 180)));
+      const ink = L.thickness * (L.contrast || 1);
+      if (L.length < 0.95 * LEN || Math.abs(mid - c) > 0.1 || dAng > 0.5 || Math.abs(ink - wd) > 0.3) bad.push(`${tag}: L=${L.length.toFixed(1)} Δ=${(mid - c).toFixed(2)} ∠${dAng.toFixed(2)}° cerneală ${ink.toFixed(2)}`);
+    }
+    check(!bad.length, `${name}: ${n - bad.length} din ${n} bare găsite întregi, centrate, drepte, cu cerneala corectă` + (bad.length ? ` — ratate: ${bad.join('; ')}` : ''));
+  }
+}
+console.log(`  (secțiunea 4: ${ms(now() - T4)})`);
 console.log(`\nTimp total: ${ms(now() - T0)}`);
 console.log(failures ? `${failures} verificări au eșuat` : 'Toate verificările au trecut');
 process.exitCode = failures ? 1 : 0;

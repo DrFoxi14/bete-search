@@ -449,39 +449,76 @@ function LineDetectorFactory() {
     // zgomotul așteptat în răspunsul S la această scară (după mediere pe blocuri d×d)
     const nz = (s2 * kernelNoiseGain(K.k2, K.g) / d) * noiseSigma;
     thrLow = Math.max(thrLow, noiseLow * nz);
+    // răspunsul de creastă într-un pixel: polaritatea, tăria, normala și pasul Steger (null sub prag)
+    const R = { p: 0, S: 0, nx: 0, ny: 0, ev: 0, iso: 0, ox: 0, oy: 0 }, Rn = Object.assign({}, R);
+    const ridgeAt = (i, out) => {
+      const a = rxx[i], b = rxy[i], c = ryy[i];
+      const m = (a + c) * 0.5, q = Math.sqrt((a - c) * (a - c) * 0.25 + b * b);
+      const l1 = m + q, l2 = m - q; // l1 ≥ l2
+      // linie ÎNTUNECATĂ = vale în intensitate (curbură +); LUMINOASĂ = creastă (curbură −)
+      let p;
+      if (polMode === 1) p = 1; else if (polMode === -1) p = -1; else p = l1 >= -l2 ? 1 : -1;
+      const lam = p === 1 ? l1 : -l2, lamT = p === 1 ? l2 : -l1, ev = p === 1 ? l1 : l2;
+      const S = s2 * lam; // răspuns normalizat la scară (≈ 0.48 × contrast la scara potrivită)
+      if (S < thrLow) return null;
+      // direcția normalei = vectorul propriu al curburii maxime
+      let nx, ny;
+      const ax = b, ay = ev - a, bx = ev - c, by = b;
+      if (ax * ax + ay * ay >= bx * bx + by * by) { nx = ax; ny = ay; } else { nx = bx; ny = by; }
+      let nn = Math.hypot(nx, ny);
+      if (nn < 1e-12) { if (Math.abs(a - ev) <= Math.abs(c - ev)) { nx = 1; ny = 0; } else { nx = 0; ny = 1; } nn = 1; }
+      nx /= nn; ny /= nn;
+      // TESTUL STEGER: unde se anulează derivata 1 de-a lungul normalei? (pasul Taylor t·n)
+      const t = -(rx[i] * nx + ry[i] * ny) / ev;
+      out.p = p; out.S = S; out.nx = nx; out.ny = ny; out.ev = ev; out.iso = lamT / lam; out.ox = t * nx; out.oy = t * ny;
+      return out;
+    };
+    const inPix = (r) => !(r.ox > 0.5 || r.ox < -0.5 || r.oy > 0.5 || r.oy < -0.5), AXIS = Math.cos(3 * DEG);
     for (let v = 1; v < H - 1; v++) {
       for (let u = 1; u < W - 1; u++) {
         const i = v * W + u;
+        const r = ridgeAt(i, R); if (!r) continue;
+        const { p, S, nx, ny, ev, iso } = r;
         const a = rxx[i], b = rxy[i], c = ryy[i];
-        const m = (a + c) * 0.5, q = Math.sqrt((a - c) * (a - c) * 0.25 + b * b);
-        const l1 = m + q, l2 = m - q; // l1 ≥ l2
-        // linie ÎNTUNECATĂ = vale în intensitate (curbură +); LUMINOASĂ = creastă (curbură −)
-        let p;
-        if (polMode === 1) p = 1; else if (polMode === -1) p = -1; else p = l1 >= -l2 ? 1 : -1;
-        const lam = p === 1 ? l1 : -l2, lamT = p === 1 ? l2 : -l1, ev = p === 1 ? l1 : l2;
-        const S = s2 * lam; // răspuns normalizat la scară (≈ 0.48 × contrast la scara potrivită)
-        if (S < thrLow) continue;
-        // direcția normalei = vectorul propriu al curburii maxime
-        let nx, ny;
-        const ax = b, ay = ev - a, bx = ev - c, by = b;
-        if (ax * ax + ay * ay >= bx * bx + by * by) { nx = ax; ny = ay; } else { nx = bx; ny = by; }
-        let nn = Math.hypot(nx, ny);
-        if (nn < 1e-12) { if (Math.abs(a - ev) <= Math.abs(c - ev)) { nx = 1; ny = 0; } else { nx = 0; ny = 1; } nn = 1; }
-        nx /= nn; ny /= nn;
-        const iso = lamT / lam; // ~0 pe o linie, ~1 pe un punct rotund
-        if (iso <= 0.55) {
-          // TESTUL STEGER: unde se anulează derivata 1 de-a lungul normalei?
-          const t = -(rx[i] * nx + ry[i] * ny) / ev;
-          const ox = t * nx, oy = t * ny;
-          if (ox > 0.5 || ox < -0.5 || oy > 0.5 || oy < -0.5) continue; // centrul nu e în acest pixel
-          accPut(acc, w, h, (u + ox) * d + half, (v + oy) * d + half, nx, ny, S, sigma, d, p, 0, nz);
+        if (iso <= 0.55) { // ~0 pe o linie, ~1 pe un punct rotund
+          if (inPix(r)) { accPut(acc, w, h, (u + r.ox) * d + half, (v + r.oy) * d + half, nx, ny, S, sigma, d, p, 0, nz); continue; }
+          // ZONA OARBĂ A PASULUI TAYLOR: pe o bară de lățime pară, aliniată cu grila (centrul la k + 0.5), profilul
+          // netezit gaussian nu e o parabolă — t = −f'/f'' ≈ x / (1 − x²/s²) supraevaluează distanța, |t| > 0.5 pe
+          // AMBII pixeli vecini și centrul n-ar mai fi revendicat de niciunul. Atunci decide trecerea prin zero a
+          // derivatei de-a lungul normalei între pixelul acesta și vecinul spre care arată pasul (interpolare liniară).
+          // O singură dată: doar dacă nici vecinul nu-și găsește centrul singur, și doar din pixelul cu indicele mai mic.
+          // (zona oarbă e CONTINUĂ doar pe o trăsătură aliniată cu grila — normala la ≤ 3° de o axă; pe una înclinată,
+          //  centrul cade la k + 0.5 doar în puncte izolate, pe care urmărirea le trece oricum)
+          if (Math.abs(r.ox) > 1 || Math.abs(r.oy) > 1 || Math.max(Math.abs(nx), Math.abs(ny)) < AXIS) continue;
+          const ex = r.ox > 0.5 ? 1 : r.ox < -0.5 ? -1 : 0, ey = r.oy > 0.5 ? 1 : r.oy < -0.5 ? -1 : 0;
+          const uj = u + ex, vj = v + ey; if (uj < 1 || vj < 1 || uj >= W - 1 || vj >= H - 1) continue;
+          const j = vj * W + uj; if (j < i) continue;
+          // (semnătura zonei oarbe: cei doi pixeli se arată unul pe altul, fiecare cu pasul dincolo de jumătatea lui)
+          const rj = ridgeAt(j, Rn); if (!rj || rj.p !== p || rj.iso > 0.55 || inPix(rj) || Math.abs(rj.nx * nx + rj.ny * ny) < 0.9) continue;
+          if (rj.ox * ex + rj.oy * ey > -0.5 || Math.abs(rj.ox) > 1 || Math.abs(rj.oy) > 1) continue;
+          const gi = rx[i] * nx + ry[i] * ny, gj = rx[j] * nx + ry[j] * ny;
+          if (!(gi * gj < 0)) continue;
+          const sc = gi / (gi - gj); // 0..1, de la pixelul acesta spre vecin
+          const Sm = Math.min(S, rj.S); // (prudent: tăria celui mai slab dintre cei doi)
+          accPut(acc, w, h, (u + sc * ex) * d + half, (v + sc * ey) * d + half, nx, ny, Sm, sigma, d, p, 0, nz);
         } else {
           // PUNCT izolat (pată rotundă): extremul 2D al suprafeței, sub-pixel (Newton)
           const det = a * c - b * b;
           if (Math.abs(det) < 1e-12) continue;
           const dx = -(c * rx[i] - b * ry[i]) / det, dy = -(a * ry[i] - b * rx[i]) / det;
-          if (dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5) continue;
-          accPut(acc, w, h, (u + dx) * d + half, (v + dy) * d + half, nx, ny, S, sigma, d, p, 1, nz);
+          if (!(dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5)) { accPut(acc, w, h, (u + dx) * d + half, (v + dy) * d + half, nx, ny, S, sigma, d, p, 1, nz); continue; }
+          // aceeași zonă oarbă pentru o pată de lățime pară centrată între pixeli: extremul e revendicat o singură dată,
+          // de colțul stânga-sus al celor 2×2 pixeli din jurul lui, dacă niciunul dintre ei nu-l găsește în propriul pixel
+          if (Math.abs(dx) > 1 || Math.abs(dy) > 1) continue;
+          const u0 = Math.floor(u + dx), v0 = Math.floor(v + dy);
+          if (u0 !== u || v0 !== v || u0 + 1 >= W - 1 || v0 + 1 >= H - 1) continue;
+          let own = false;
+          for (const k of [i + 1, i + W, i + W + 1]) {
+            const a2 = rxx[k], b2 = rxy[k], c2 = ryy[k], dt2 = a2 * c2 - b2 * b2; if (Math.abs(dt2) < 1e-12) continue;
+            const ddx = -(c2 * rx[k] - b2 * ry[k]) / dt2, ddy = -(a2 * ry[k] - b2 * rx[k]) / dt2;
+            if (!(ddx > 0.5 || ddx < -0.5 || ddy > 0.5 || ddy < -0.5)) { own = true; break; }
+          }
+          if (!own) accPut(acc, w, h, (u + dx) * d + half, (v + dy) * d + half, nx, ny, S, sigma, d, p, 1, nz);
         }
       }
     }
@@ -3504,9 +3541,17 @@ function LineDetectorFactory() {
         if (!best) continue;
         const mp = best.e ? best.M.points.slice().reverse() : best.M.points.slice(); // pleacă din capătul lipit
         const pts = atEnd ? N.points.concat(mp) : mp.reverse().concat(N.points);
-        drop.add(best.M);
         const pc = pts.map(([x, y]) => ({ x, y })), L = chainLen(pc), f = fitLine(pc);
         const straight = isStraight(pc, N.thickness, f, L);
+        // (ca la înlocuire: o dreaptă veche se prelungește doar dacă rămâne dreaptă — cârligul scheletului care intră
+        //  într-un cap de notă nu transformă tija dreaptă de lângă el într-o curbă; cârligul rămâne linie separată)
+        if (best.M.type === 'straight' && !straight) {
+          // (iar dacă e doar un ciot — sub 3 grosimi — e coada scheletului în pata capului, nu o trăsătură: se scoate,
+          //  altfel ar „explica” o felie din cerneala capului și l-ar tăia în două)
+          if (chainLen(N.points.map(([x, y]) => ({ x, y }))) < Math.max(3 * U(N.thickness), 4 * PX)) N.stub = true;
+          continue;
+        }
+        drop.add(best.M);
         Object.assign(N, {
           type: straight ? 'straight' : 'curve', length: straight ? Math.hypot(f.x2 - f.x1, f.y2 - f.y1) : L,
           angle: ((Math.atan2(-(f.y2 - f.y1), f.x2 - f.x1) / DEG) % 180 + 180) % 180, maxDev: f.maxDev, rms: f.rms,
@@ -3514,7 +3559,7 @@ function LineDetectorFactory() {
         });
       }
     }
-    return { add, drop, rejected: skRej };
+    return { add: add.filter((N) => !N.stub), drop, rejected: skRej };
   }
 
   // ------------------------------------------------------------------

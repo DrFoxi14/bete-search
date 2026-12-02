@@ -98,8 +98,11 @@ function score(deg) {
   // 9. două optimi cu tija în jos și grindă
   head(590, -1); const d1 = stemDown(590, -1); head(625, -2); const d2 = stemDown(625, -2, 3.3);
   bar(d1[0] - 0.6, d1[1] - BEAM / 2, d2[0] + 0.6, d2[1] - BEAM / 2, BEAM);
-  // 10. pătrime cu tija în jos
-  head(665, -0.5); stemDown(665, -0.5);
+  // 10. pătrime cu tija în jos, pe aceeași înălțime ca optimea dinainte: LEGĂTURĂ DE PRELUNGIRE (tie) între ele,
+  // bombată în sus (opus tijelor)
+  head(665, -2); stemDown(665, -2);
+  const arc = (x1, y1, x2, y2, h, wd) => { const pts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([x1 + (x2 - x1) * t, y1 + (y2 - y1) * t - 4 * h * t * (1 - t)]); } poly(pts, wd); };
+  arc(625 + 2, Y(-2) - HB - 4.5, 665 - 2, Y(-2) - HB - 4.5, 5, 1.5);
 
   // ---- portativul de jos ----
   const ell2 = (x, p, A, B, ang, inner) => ell(x, Y2(p), A, B, ang, inner);
@@ -118,6 +121,8 @@ function score(deg) {
   head2(340, -1, true); down2(340, -1); dot2(340 + HA + 6, -1.5);
   head2(390, 1.5); up2(390, 1.5); dot2(390 + HA + 6, 1.5); dot2(390 + HA + 12, 1.5);
   head2(440, -0.5); down2(440, -0.5); dot2(440, -1.6);
+  // LEGATO (slur) de la pătrimea cu punct la pătrimea cu două puncte (înălțimi diferite), pe sub capete (tijele în sus)
+  arc(290 + 2, Y2(0.5) + HB + 3.5, 390 - 2, Y2(1.5) + HB + 3.5, -9, 1.5);
   // măsura 3: optime (un steag, tija în sus), șaisprezecime (două steaguri, tija în jos), optime (tija în sus)
   head2(540, 1); const f1 = up2(540, 1); flag(f1, 1);
   head2(590, -1); const f2 = down2(590, -1, 4.2); flag(f2, -1); flag([f2[0], f2[1] - 8], -1); // (tija mai lungă: două steaguri)
@@ -127,10 +132,12 @@ function score(deg) {
 // ce e desenat: sus 17 capete pe 15 tije, jos 7 capete cu tijă + o notă întreagă; grinzi: 1 (2 tije) + 2 (4 tije) +
 // 1 (2 tije) = 12 legături; alterații: 2 în armură + diez, bemol, becar, fiecare cu capul lui; un sistem de 2 portative,
 // câte 3 măsuri; bare: sus linia sistemului, simplă, dublă, finală, jos linia sistemului și 3 simple; steaguri pe 3 tije
-// (1 + 2 + 1); puncte: 1 + 1 + 2 (staccato-ul nu); o notă întreagă; pauze: una de 4 timpi, una de 2
+// (1 + 2 + 1); puncte: 1 + 1 + 2 (staccato-ul nu); o notă întreagă; pauze: una de 4 timpi, una de 2; o legătură de
+// prelungire (sus, între ultimele două note, aceeași înălțime) și un legato (jos, între note diferite)
 const TRUTH = {
   heads: 25, stems: 22, headStem: 24, beamStem: 12, accidentals: 5, accidentalHead: 3, keySignature: 2,
   systems: 1, measures: 6, bars: 'dublă:1,finală:1,simplă:6', flagged: 3, flags: 4, dots: 4, wholeNotes: 1, rests: '2,4',
+  ties: 1, slurs: 1,
 };
 
 // ------------------------------------------------------------------ rularea celor trei straturi
@@ -139,7 +146,7 @@ function pipeline(img) {
   const res = deepFreeze(LD.detect(image, {}));
   const t1 = now(), P = INS.prepare(image, res), masses0 = JSON.stringify(P.masses());
   const resJSON = JSON.stringify(res), gray0 = Float32Array.from(img.g);
-  const t2 = now(), G = REL.build(res, P);
+  const t2 = now(), G = REL.build(res, P, { image });
   const t3 = now();
   const intact = JSON.stringify(res) === resJSON && JSON.stringify(P.masses()) === masses0 && img.g.every((v, i) => v === gray0[i]);
   return { res, P, G, intact, ms: [t1 - t0, t2 - t1, t3 - t2] };
@@ -151,6 +158,7 @@ const cnt = (G) => ({
   systems: G.systems.length, measures: G.measures.length, bars: tally(G.bars, (b) => b.kind), flagged: G.stems.filter((s) => s.flagCount).length,
   flags: G.stems.reduce((n, s) => n + (s.flagCount || 0), 0), dots: G.dots.length, wholeNotes: G.wholeNotes.length, rests: G.rests.map((r) => r.beats).sort().join(','),
   durations: G.heads.map((h) => h.duration).sort((p, q) => p - q).join(','),
+  ties: (G.ties || []).length, slurs: (G.slurs || []).length,
 });
 const fmtC = (c) => `capete ${c.heads}, tije ${c.stems}, cap–tijă ${c.headStem}, grindă–tijă ${c.beamStem}, alterații ${c.accidentals} (armură ${c.keySignature}), alterație–cap ${c.accidentalHead}`;
 const fmtR = (c) => `sisteme ${c.systems}, măsuri ${c.measures}, bare {${c.bars}}, steaguri ${c.flags} pe ${c.flagged} tije, puncte ${c.dots}, note întregi ${c.wholeNotes}, pauze [${c.rests}]`;
@@ -183,7 +191,18 @@ console.log(`      ${fmtR(c0)}`);
 check(c0.staves === 2 && near(R0.G.frame.S, SP, 0.05 * SP), '0°: două portative, pasul S = 10 px (± 5%)');
 check(near(((R0.G.frame.thetaStaff % 360) + 360) % 360, 0, 1) || near(R0.G.frame.thetaStaff, 360, 1), '0°: θ portativ ≈ 0° (spre dreapta, ales din conținut)');
 for (const k of ['headStem', 'beamStem', 'accidentalHead', 'keySignature']) check(near(c0[k], TRUTH[k], Math.max(1, 0.1 * TRUTH[k])), `0°: ${k} = ${c0[k]} (desenat: ${TRUTH[k]})`);
-for (const k of ['systems', 'measures', 'bars', 'flagged', 'flags', 'dots', 'wholeNotes', 'rests']) check(c0[k] === TRUTH[k], `0°: ${k} = ${c0[k]} (desenat: ${TRUTH[k]})`);
+for (const k of ['systems', 'measures', 'bars', 'flagged', 'flags', 'dots', 'wholeNotes', 'rests', 'ties', 'slurs']) check(c0[k] === TRUTH[k], `0°: ${k} = ${c0[k]} (desenat: ${TRUTH[k]})`);
+{ // legătura și legato-ul: între capetele potrivite
+  const G = R0.G, H = (id) => G.heads[id], t = G.ties[0], s = G.slurs[0];
+  check(t && t.fromHead !== null && t.toHead !== null && H(t.fromHead).pos === H(t.toHead).pos && H(t.toHead).u > H(t.fromHead).u && t.bulge === 'sus', '0°: legătura de prelungire leagă două capete consecutive de aceeași înălțime, bombată opus tijelor');
+  check(s && s.fromHead !== null && s.toHead !== null && H(s.fromHead).pos !== H(s.toHead).pos, '0°: legato-ul leagă două capete de înălțimi diferite');
+  // contractul pentru Stratul 4: încredere pe obiecte, cerneala neexplicată, suma duratelor, semnalele, pe măsură
+  const objs = [...G.heads, ...G.stems, ...G.beams, ...G.accidentals, ...G.ties, ...G.slurs, ...G.dots, ...G.rests];
+  check(objs.every((x) => typeof x.confidence === 'number' && x.confidence > 0 && x.confidence < 1), `0°: toate cele ${objs.length} obiecte au încredere în (0, 1)`);
+  check(G.measures.every((m) => m.unclaimed && Array.isArray(m.unclaimed.lines) && Array.isArray(m.unclaimed.masses) && m.beatSum && typeof m.beatSum.total === 'number' && Array.isArray(m.signals)), '0°: fiecare măsură are cerneala neexplicată, suma duratelor și semnalele');
+  const top = G.measures.filter((m) => m.staff === G.measures[0].staff).sort((a, b) => a.u0 - b.u0).slice(0, 2).map((m) => m.beatSum.total);
+  check(top.length === 2 && top.every((v) => Math.abs(v - 4) < 1e-6), `0°: primele două măsuri de sus însumează câte 4 pătrimi (obținut ${top.join(', ')})`);
+}
 const kinds = (G) => G.accidentals.filter((a) => !a.keySignature).map((a) => a.kind).sort().join(',');
 check(kinds(R0.G) === 'becar,bemol,diez', `0°: alterațiile din fața notelor: ${kinds(R0.G) || '–'} (desenat: becar, bemol, diez)`);
 check(R0.intact, '0°: rezultatul lines.js, masele inspect.js și imaginea sunt identice după relations.js');
@@ -197,7 +216,7 @@ check(near(R1.G.frame.S / R0.G.frame.S, 1, 0.03), `19°: pasul S ×${(R1.G.frame
 for (const k of ['headStem', 'beamStem', 'accidentalHead']) check(near(c1[k], c0[k], Math.max(1, 0.1 * c0[k])), `19°: ${k} ${c0[k]} → ${c1[k]} (± max(1, 10%))`);
 check(kinds(R1.G) === kinds(R0.G) && c1.keySignature === c0.keySignature, `19°: aceleași alterații (${kinds(R1.G) || '–'}; armură ${c1.keySignature})`);
 console.log(`      ${fmtR(c1)}`);
-for (const k of ['systems', 'measures', 'bars', 'flagged', 'flags', 'dots', 'wholeNotes', 'rests']) check(c1[k] === c0[k], `19°: ${k} ${c0[k]} → ${c1[k]}`);
+for (const k of ['systems', 'measures', 'bars', 'flagged', 'flags', 'dots', 'wholeNotes', 'rests', 'ties', 'slurs']) check(c1[k] === c0[k], `19°: ${k} ${c0[k]} → ${c1[k]}`);
 check(c1.durations === c0.durations, '19°: aceleași durate ale capetelor (cu puncte, steaguri, grinzi)');
 const m = matchStems(R0.G, R1.G, (x, y) => A0.back(x, y), (x, y) => A1.back(x, y), SP);
 check(m.n > 0 && m.same >= 0.9 * Math.max(m.n, R0.G.stems.length), `19°: ${m.same} din ${m.n} tije au aceleași capete, grinzi, sens și alterații ca la 0° (≥ 90%)`);

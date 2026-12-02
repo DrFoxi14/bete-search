@@ -31,6 +31,8 @@
   --rel-beam: #ff8a00;
   --rel-acc: #b66dff;
   --rel-bar: #12b5a6;
+  --rel-slur: #ff5fa2;
+  --rel-tie: #3ddc84;
   --ok: #1d8a52;
   --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -483,7 +485,7 @@ function getWorker() {
       'const RelationsFactory = ' + RelationsFactory.toString() + ';\n' +
       'const LD = LineDetectorFactory(); const INS = InspectFactory(LD); const REL = RelationsFactory(); const run = LD.makeSession(); let img = null, insP = null, lastRes = null;\n' +
       'onmessage = (e) => { const d = e.data;\n' +
-      '  if (d.rid !== undefined) { let r = null, er = null; try { r = insP && lastRes ? REL.build(lastRes, insP) : null; } catch (err) { er = String((err && err.stack) || err); } postMessage({ rid: d.rid, relations: r, relErr: er }); return; }\n' +
+      '  if (d.rid !== undefined) { let r = null, er = null; try { r = insP && lastRes ? REL.build(lastRes, insP, { image: img }) : null; } catch (err) { er = String((err && err.stack) || err); } postMessage({ rid: d.rid, relations: r, relErr: er }); return; }\n' +
       '  if (d.explain) { let r = null; try { r = run.explain(d.explain[0], d.explain[1]); } catch (err) { r = { kind: "eroare", title: String(err), facts: [] }; } postMessage({ eid: d.eid, explanation: r }); return; }\n' +
       '  if (d.iend !== undefined) { let r = null; try { r = insP ? [insP.inspectEnd(d.iend, 0), insP.inspectEnd(d.iend, 1)] : null; } catch (err) { r = null; } postMessage({ ieid: d.ieid, ends: r }); return; }\n' +
       '  if (d.image) img = d.image;\n' +
@@ -960,7 +962,7 @@ function renderSummary() {
     if (!G.staves.length) add('relații: niciun portativ');
     else {
       add(`${G.staves.length} portative în ${G.systems.length} sisteme · ${G.measures.length} măsuri · S ${G.frame.S.toFixed(1)} px · θ ${G.frame.thetaStaff.toFixed(1)}°`);
-      add(`cap–tijă ${G.links.headStem.length} · grindă–tijă ${G.links.beamStem.length} · steaguri ${G.stems.reduce((n, s) => n + (s.flagCount || 0), 0)} · puncte ${G.dots.length} · alterație–cap ${G.links.accidentalHead.length} · întregi ${G.wholeNotes.length} · pauze ${G.rests.length}`);
+      add(`cap–tijă ${G.links.headStem.length} · grindă–tijă ${G.links.beamStem.length} · steaguri ${G.stems.reduce((n, s) => n + (s.flagCount || 0), 0)} · puncte ${G.dots.length} · alterație–cap ${G.links.accidentalHead.length} · întregi ${G.wholeNotes.length} · pauze ${G.rests.length} · legato ${(G.slurs || []).length} · legături ${(G.ties || []).length}`);
     }
   }
 }
@@ -1091,7 +1093,7 @@ function requestRelations() {
     let r = null, er = null;
     try {
       if (!S.insP) S.insP = INS.prepare({ data: S.imageData.data, width: S.W, height: S.H }, S.res);
-      r = REL.build(S.res, S.insP);
+      r = REL.build(S.res, S.insP, { image: { data: S.imageData.data, width: S.W, height: S.H } });
     } catch (err) { er = String((err && err.stack) || err); }
     if (id === S.relId) gotRelations(r, er);
   }, 30);
@@ -1102,6 +1104,7 @@ function gotRelations(G, er) {
   if (er) { console.error(er); toast('Relațiile nu s-au putut calcula. Detalii în consolă.'); }
   if (G) {
     G.stemById = new Map(G.stems.map((s) => [s.id, s]));
+    G.lineById = new Map(((S.res && S.res.lines) || []).map((L) => [L.id, L]));
     G.beamById = new Map(G.beams.map((b) => [b.id, b]));
     G.accByStem = new Map(); G.accidentals.forEach((a) => { if (a.stem !== null) { if (!G.accByStem.has(a.stem)) G.accByStem.set(a.stem, []); G.accByStem.get(a.stem).push(a); } });
     G.lineRole = new Map(); // ce e fiecare linie în graf: tijă, grindă, steag, parte de alterație, bară de măsură
@@ -1110,6 +1113,8 @@ function gotRelations(G, er) {
     G.stems.forEach((s) => (s.flags || []).forEach((f) => { if (f.kind === 'linie' && !G.lineRole.has(f.id)) G.lineRole.set(f.id, { kind: 'steag', stem: s }); }));
     G.accidentals.forEach((a) => a.lineIds.forEach((id) => { if (!G.lineRole.has(id)) G.lineRole.set(id, { kind: 'alterație', acc: a }); }));
     G.barlines.forEach((b) => (b.lineIds || [b.lineId]).forEach((id) => G.lineRole.set(id, { kind: 'bară de măsură', bar: b })));
+    (G.ties || []).forEach((t) => t.lineIds.forEach((id) => { if (!G.lineRole.has(id)) G.lineRole.set(id, { kind: 'legătură de prelungire', arc: t }); }));
+    (G.slurs || []).forEach((t) => t.lineIds.forEach((id) => { if (!G.lineRole.has(id)) G.lineRole.set(id, { kind: 'legato', arc: t }); }));
     G.dotsOf = new Map(); G.dots.forEach((d) => { if (!G.dotsOf.has(d.head)) G.dotsOf.set(d.head, []); G.dotsOf.get(d.head).push(d); });
   }
   renderSummary(); renderDetail(); draw();
@@ -1200,6 +1205,20 @@ function drawRelations(lw) {
     if (S.z * Sp >= 10) { ctx.font = '600 11px ' + css('--font-num'); ctx.fillStyle = colA; ctx.fillText(r0.beats + ' timpi', X + w + 4, Y + 4); }
     ctx.globalAlpha = 1;
   }
+  // legato-uri (slurs) și legături de prelungire (ties): arcul, peste liniile lui, și capetele pe care le leagă
+  const colSl = css('--rel-slur'), colTi = css('--rel-tie'), byLine = G.lineById;
+  for (const [arr, col] of [[G.slurs || [], colSl], [G.ties || [], colTi]]) for (const t of arr) {
+    if (!inView((t.x1 + t.x2) / 2, (t.y1 + t.y2) / 2, 600)) continue;
+    for (const id of t.lineIds) {
+      const L = byLine && byLine.get(id); if (!L || !L.points || L.points.length < 2) continue;
+      for (const [c, w] of [['rgba(0,0,0,0.55)', lw + 3], [col, lw + 0.8]]) {
+        ctx.globalAlpha = dim; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(sx(L.points[0][0]), sy(L.points[0][1]));
+        for (const q of L.points) ctx.lineTo(sx(q[0]), sy(q[1])); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+    }
+    for (const [hid, e] of [[t.fromHead, [t.x1, t.y1]], [t.toHead, [t.x2, t.y2]]]) { const h = hid !== null ? G.heads[hid] : null; if (h) line(e, [h.x, h.y], col, 1.2, dim, [2, 3]); }
+    if (S.z * G.frame.S >= 10) { ctx.font = '600 10px ' + css('--font-num'); ctx.fillStyle = col; ctx.globalAlpha = dim; ctx.fillText(arr === G.ties ? 'tie' : 'slur', sx((t.x1 + t.x2) / 2) + 4, sy((t.y1 + t.y2) / 2) - 6); ctx.globalAlpha = 1; }
+  }
   // capete ↔ tije: elipsa capului și legătura până la capătul tijei
   for (const l of G.links.headStem) {
     const h = G.heads[l.headId], s = G.stemById.get(l.stemId); if (!h || !s || !inView(h.x, h.y, 60)) continue;
@@ -1268,7 +1287,13 @@ function relRows(L) {
     R.push(['durată', hs.length ? hs.map((h) => `${durName(h)}${h.dots ? ' (' + h.dots + (h.dots === 1 ? ' punct' : ' puncte') + ')' : ''}`).join('; ') : '–']);
     if (s.measure !== null && s.measure !== undefined) { const m = G.measures[s.measure]; R.push(['măsura', `${m.index} (portativul ${m.staff + 1}, sistemul ${m.system + 1})`]); }
     const acc = G.accByStem.get(s.id) || [];
-    R.push(['alterații', acc.length ? acc.map((a) => `${ACC_SIGN[a.kind]} ${a.kind} pe poz. ${posTxt(a.pos)}`).join('; ') : '–']);
+    R.push(['alterații', acc.length ? acc.map((a) => `${ACC_SIGN[a.kind]} ${a.kind} pe poz. ${posTxt(a.pos)} (${Math.round(100 * (a.confidence || 0))}%, ${a.source || 'linii'}${(a.alternatives || []).length ? '; sau ' + a.alternatives.map((x) => `${x.kind} ${Math.round(100 * x.p)}%`).join(', ') : ''})`).join('; ') : '–']);
+    R.push(['încredere', `tija ${Math.round(100 * (s.confidence || 0))}%` + ((s.alternatives || []).length ? ' · alternative: ' + s.alternatives.map((x) => (x.beamCount !== undefined ? `${x.beamCount} grinzi` : `${x.flagCount} steaguri`) + ` (${Math.round(100 * x.p)}%)`).join(', ') : '')]);
+    if (s.measure !== null && s.measure !== undefined) {
+      const m = G.measures[s.measure], b = m.beatSum || {};
+      R.push(['măsura: durate', `${b.total} pătrimi` + (b.expected ? ` (obișnuit pe pagină: ${b.expected})` : '') + ` · neexplicate: ${m.unclaimed ? m.unclaimed.lines.length : 0} linii, ${m.unclaimed ? m.unclaimed.masses.length : 0} mase`]);
+      if (m.signals && m.signals.length) { const c = {}; m.signals.forEach((x) => { c[x.kind] = (c[x.kind] || 0) + 1; }); R.push(['măsura: semnale', Object.entries(c).map(([k, n]) => `${k} ×${n}`).join(', ')]); }
+    }
   } else if (role.kind === 'grindă') {
     R.push(['în graf', `grindă (${role.beam.thicknessS.toFixed(2)} S, ${role.beam.angle.toFixed(1)}° față de portativ) · tije: ${role.beam.stems.join(', ')}`]);
   } else if (role.kind === 'alterație') {
@@ -1276,6 +1301,10 @@ function relRows(L) {
     R.push(['în graf', `parte din ${ACC_SIGN[a.kind]} ${a.kind} pe poz. ${posTxt(a.pos)} → ` + (a.head !== null ? `capul de pe poz. ${posTxt(G.heads[a.head].pos)}` + (a.stem !== null ? `, tija #${a.stem}` : '') : a.keySignature ? 'armură' : 'fără cap găsit')]);
   } else if (role.kind === 'steag') {
     R.push(['în graf', `steag al tijei #${role.stem.id} (${role.stem.flagCount} steaguri)`]);
+  } else if (role.kind === 'legătură de prelungire' || role.kind === 'legato') {
+    const t = role.arc, hp = (id) => (id !== null && G.heads[id] ? `poz. ${posTxt(G.heads[id].pos)}` : '–');
+    R.push(['în graf', `${role.kind} (portativul ${t.staff + 1}), bombat în ${t.bulge} · de la ${hp(t.fromHead)} la ${hp(t.toHead)}` + (t.continues ? ' · continuă pe rândul următor' : '')]);
+    R.push(['încredere', `${Math.round(100 * t.confidence)}%` + (t.alternatives.length ? ' · alternativ: ' + t.alternatives.map((a) => `${a.kind} (${Math.round(100 * a.p)}%)`).join(', ') : '')]);
   } else {
     const b = role.bar, bars = G.bars.filter((B) => B.barlines.indexOf(b.id) >= 0);
     R.push(['în graf', 'bară de măsură' + (b.thick ? ' groasă' : '') + (b.multi ? ` peste portativele ${b.staves.map((k) => k + 1).join(', ')} (același sistem)` : '')]);

@@ -122,7 +122,9 @@ function RelationsFactory() {
     // (cioturile groase de grindă care îl ating nu-l mută și nu-l lungesc)
     const wMedian = (ps) => { const s = ps.slice().sort((p, q) => p.t - q.t), tot = s.reduce((a, P) => a + P.len, 0); let acc = 0; for (const P of s) { acc += P.len; if (acc >= tot / 2) return P.t; } return s.length ? s[s.length - 1].t : 0; };
     const rowInfo = rows.map((R0) => {
-      const tRow = wMedian(R0.ps), R = { ps: R0.ps.filter((P) => P.t <= 2 * tRow) };
+      // (o linie de portativ scanată „sare” între 1 și 2 eșantioane: bucățile ei rămân până la 2.5 × grosimea rândului;
+      //  cioturile de grindă, de ~4 ori mai groase, nu)
+      const tRow = wMedian(R0.ps), R = { ps: R0.ps.filter((P) => P.t <= 2.5 * tRow) };
       const wsum = R.ps.reduce((s, P) => s + P.len, 0) || 1;
       // dreapta rândului, v = a + b·u, prin capetele bucăților (ponderate cu lungimea)
       let su = 0, sv = 0, suu = 0, suv = 0, sw = 0;
@@ -135,20 +137,22 @@ function RelationsFactory() {
       };
     }).sort((p, q) => p.v - q.v);
     const overlap = (A, B) => Math.max(0, Math.min(A.u1, B.u1) - Math.max(A.u0, B.u0)) / Math.max(1e-9, Math.min(A.u1 - A.u0, B.u1 - B.u0));
-    const similar = (A, B) => overlap(A, B) >= 0.5 && Math.min(A.cover, B.cover) >= o.staffCover * Math.max(A.cover, B.cover) && Math.max(A.t, B.t) <= 2.5 * Math.min(A.t, B.t) + 1;
+    // (grosimile: la fel de subțiri față de pasul dintre rânduri — o linie de 1 px și una de 2 px, pe o scanare care
+    //  „sare” o jumătate de pixel, sunt aceeași linie de portativ; toleranța e relativă la pas, nu în pixeli)
+    const similar = (A, B, gap) => overlap(A, B) >= 0.5 && Math.min(A.cover, B.cover) >= o.staffCover * Math.max(A.cover, B.cover) && Math.max(A.t, B.t) <= 2.5 * Math.min(A.t, B.t) + 0.25 * gap;
     const used = new Set(), staves = [];
     for (let i = 0; i < rowInfo.length; i++) {
       if (used.has(i)) continue;
       const A = rowInfo[i];
       // al doilea rând: primul rând de sub A, asemănător (lungime, grosime, aceeași porțiune de portativ)
       let j = -1;
-      for (let k = i + 1; k < rowInfo.length; k++) { if (used.has(k)) continue; if (similar(A, rowInfo[k])) { j = k; break; } }
+      for (let k = i + 1; k < rowInfo.length; k++) { if (used.has(k)) continue; if (similar(A, rowInfo[k], rowInfo[k].v - A.v)) { j = k; break; } }
       if (j < 0) continue;
       const g = rowInfo[j].v - A.v, pick = [i, j];
       for (let m = 2; m < 5; m++) { // următoarele trei, la pasul g
         const want = A.v + m * g; let best = -1, bd = o.staffEq * g;
         for (let k = pick[pick.length - 1] + 1; k < rowInfo.length && rowInfo[k].v <= want + bd; k++) {
-          if (used.has(k) || !similar(A, rowInfo[k])) continue;
+          if (used.has(k) || !similar(A, rowInfo[k], g)) continue;
           const dd = Math.abs(rowInfo[k].v - want); if (dd <= bd) { bd = dd; best = k; }
         }
         if (best < 0) break;
@@ -217,7 +221,7 @@ function RelationsFactory() {
     const t0 = Date.now(), o = Object.assign({}, DEFAULTS, opts || {});
     const lines = (result && result.lines) || [], byId = new Map(lines.map((L) => [L.id, L]));
     const th = dominantDirection(lines), staves = findStaves(lines, th, o);
-    const empty = { frame: { theta: th / DEG, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], systems: [], measures: [], bars: [], barlines: [], stems: [], heads: [], wholeNotes: [], rests: [], dots: [], beams: [], accidentals: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [], headDot: [], stemFlag: [] }, stats: { ms: Date.now() - t0 } };
+    const empty = { frame: { theta: th / DEG, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], systems: [], measures: [], bars: [], barlines: [], stems: [], heads: [], wholeNotes: [], rests: [], dots: [], beams: [], accidentals: [], ties: [], slurs: [], ledgerLines: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [], headDot: [], stemFlag: [], tie: [], slur: [] }, stats: { ms: Date.now() - t0 } };
     if (!staves.length) return empty;
     const d0 = [Math.cos(th), Math.sin(th)], n0 = [-d0[1], d0[0]];
     const Ucoord = (x, y) => x * d0[0] + y * d0[1], Vcoord = (x, y) => x * n0[0] + y * n0[1];
@@ -741,7 +745,15 @@ function RelationsFactory() {
       // o tijă de notă are la capătul cu capete cel puțin un cap cu chiralitatea unei note (jos-stânga / sus-dreapta);
       // o trăsătură cu o masă doar pe partea „interzisă” (litera t lângă r, un bemol) nu e tijă (secunda lipită, cu pata
       // centrată pe tijă, trece)
-      if (fE[he].length && !fE[he].some((f) => chiralOK(A, f) || Math.abs(Ucoord(f.sh.cx, f.sh.cy) - A.U) < 0.3 * S)) continue;
+      // (excepția: secunda — capul de pe partea „interzisă” are lipit de el, puțin mai departe pe tijă, un al doilea cap pe
+      //  partea permisă; tija se oprește la primul, în cerneala lui)
+      const secondOK = (f) => {
+        if (!P.inspectRegion) return false;
+        const E = A.ends[he], F = A.ends[1 - he], l = Math.hypot(E.x - F.x, E.y - F.y) || 1, ox = (E.x - F.x) / l, oy = (E.y - F.y) / l;
+        const side = -Math.sign(Ucoord(f.sh.cx, f.sh.cy) - A.U), cx = E.x + 0.9 * S * ox + side * 0.6 * S * d0[0], cy = E.y + 0.9 * S * oy + side * 0.6 * S * d0[1];
+        return (P.inspectRegion(cx, cy, 0.9 * S, A.id) || []).some((M) => { const sh = headShaped(M, S); return sh && Math.hypot(sh.cx - f.sh.cx, sh.cy - f.sh.cy) <= 1.4 * S && Math.sign(Ucoord(sh.cx, sh.cy) - A.U) === side; });
+      };
+      if (fE[he].length && !fE[he].some((f) => chiralOK(A, f) || Math.abs(Ucoord(f.sh.cx, f.sh.cy) - A.U) < 0.3 * S || secondOK(f))) continue;
       // sub lungimea obișnuită a unei tije: doar cu cap la un capăt ȘI grindă la celălalt (ascunsă parțial sub amândouă)
       if (A.len < o.stemLen[0] && !(fE[he].length && bF[1 - he].length)) continue;
       const stem = { id: A.id, lineId: A.id, lineIds: A.lineIds, staff: A.staff, S, x1: A.ends[0].x, y1: A.ends[0].y, x2: A.ends[1].x, y2: A.ends[1].y, U: A.U, len: A.len, thickness: A.L.thickness, heads: [], beams: [], beamCount: 0, headEnd: he, accidentals: [], ends: A.ends };
@@ -987,8 +999,10 @@ function RelationsFactory() {
         if (it.pts) addCross(it.pts, it.src); else if (it.mass >= -0.4 && it.mass <= 2.6) att.push({ s: it.mass, src: it.src });
       }
       att.sort((p2, q2) => p2.s - q2.s);
-      let n = 0, last = -Infinity; for (const a of att) { if (a.s - last >= 0.45) { n++; last = a.s; } }
+      let n = 0, last = -Infinity, near = 0; for (const a of att) { const gp = a.s - last; if (gp >= 0.45) { n++; last = a.s; if (gp < 0.6) near = -1; } else if (gp >= 0.3) near = 1; }
       s.flagCount = Math.min(n, 5); s.flags = att.map((a) => a.src);
+      // (o traversare la limita pragului de 0.45 S: numărul de steaguri e incert cu ±1 — pentru Stratul 4)
+      if (n && near) s.flagAlternatives = [{ flagCount: Math.max(0, Math.min(5, n + near)), p: 0.3 }];
       if (solo) { s.beams = []; s.beamCount = 0; }
     }
     const beamsFinal = beamsOut.filter((B) => !flagBeam.has(B.id));
@@ -1127,6 +1141,67 @@ function RelationsFactory() {
       h.duration = d * (h.dots === 1 ? 1.5 : h.dots === 2 ? 1.75 : 1);
     }
 
+    // --- 4b'. ALTERAȚIA DIN CERNEALA LOCALĂ (a doua părere, nefragilă la liniile rupte) ---
+    // Glifa = masa de cerneală locală (inspectRegion) din jurul locului; liniile ei verticale se măsoară pe imagine,
+    // ca treceri verticale de cerneală (cât de lungi și unde încep / se termină), nu din bucățile extrase de lines.js.
+    // Două verticale de lungimi asemănătoare, la 0.3–1.0 S una de alta: aliniate = diez, decalate amândouă în același
+    // sens (stânga sus, dreapta jos — becarul e simetric față de centru) = becar. O singură verticală cu o gaură lângă ea
+    // = bemol (părere slabă). O verticală care iese din fereastră (± 2.2 S) e o tijă sau o bară, nu a alterației.
+    const img = o.image || null;
+    const grayAt = !img ? null : img.gray
+      ? (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= img.width || y >= img.height ? 1 : img.gray[y * img.width + x]; }
+      : (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= img.width || y >= img.height) return 1; const i = 4 * (y * img.width + x), D = img.data; return (0.299 * D[i] + 0.587 * D[i + 1] + 0.114 * D[i + 2]) / 255; };
+    const inkAcc = (pu, pv, S, wU) => {
+      if (!grayAt || !P || !P.inspectRegion) return null;
+      const XY = (u, v) => [u * d0[0] + v * n0[0], u * d0[1] + v * n0[1]], [cx, cy] = XY(pu, pv);
+      const ms = (P.inspectRegion(cx, cy, 1.9 * S) || []).filter((m) => m.area > 0.25 * S * S && m.bbox);
+      let g = null, gd = Infinity;
+      for (const m of ms) {
+        const [a, b, c, d] = m.bbox, P4 = [[a, b], [c, b], [a, d], [c, d]], us = P4.map(([x, y]) => Ucoord(x, y)), vs = P4.map(([x, y]) => Vcoord(x, y));
+        const bx = { m, u0: Math.min(...us) - 0.5, u1: Math.max(...us) + 0.5, v0: Math.min(...vs) - 0.5, v1: Math.max(...vs) + 0.5 };
+        if (bx.v1 - bx.v0 < 1.2 * S || bx.v1 - bx.v0 > 4.2 * S || bx.u1 - bx.u0 > 2.4 * S) continue;
+        const dd = Math.hypot(Math.max(0, bx.u0 - pu, pu - bx.u1), Math.max(0, bx.v0 - pv, pv - bx.v1));
+        if (dd < gd) { gd = dd; g = bx; }
+      }
+      if (gd > 0.8 * S) g = null;
+      // (fereastra se centrează pe glifă: locul dat poate fi burta unui bemol sau o bucată a alterației)
+      if (g && g.v1 - g.v0 >= 1.5 * S) pv = (g.v0 + g.v1) / 2;
+      const u0 = g ? Math.min(g.u0 - 0.4 * S, pu - 0.6 * S) : pu - wU * S, u1 = g ? Math.max(g.u1 + 0.4 * S, pu + 0.6 * S) : pu + wU * S;
+      const v0 = pv - 2.2 * S, v1 = pv + 2.2 * S, edge = (r) => r.a <= v0 + 0.6 || r.b >= v1 - 0.6, runs = [];
+      for (let u = u0; u <= u1; u += 0.5) {
+        let best = null, a = null, gap = 0, last = null;
+        for (let v = v0; v <= v1 + 1e-9; v += 0.5) {
+          const [X, Y] = XY(u, v);
+          if (grayAt(X, Y) < 0.5) { if (a === null) a = v; last = v; gap = 0; }
+          else if (a !== null) { gap += 0.5; if (gap > 1) { if (!best || last - a > best.l) best = { a, b: last, l: last - a }; a = null; gap = 0; } }
+        }
+        if (a !== null && (!best || last - a > best.l)) best = { a, b: last, l: last - a };
+        runs.push({ u, r: best || { a: 0, b: 0, l: 0 } });
+      }
+      const cols = [];
+      for (let k = 0; k < runs.length; k++) {
+        const r = runs[k].r, L = r.l; if (L < 1.2 * S || L > 3.6 * S || edge(r)) continue;
+        if ((k > 0 && runs[k - 1].r.l > L && !edge(runs[k - 1].r)) || (k + 1 < runs.length && runs[k + 1].r.l > L && !edge(runs[k + 1].r))) continue;
+        const c = cols[cols.length - 1];
+        if (c && runs[k].u - c.u < 0.3 * S) { if (L > c.l) cols[cols.length - 1] = { u: runs[k].u, a: r.a, b: r.b, l: L }; continue; }
+        cols.push({ u: runs[k].u, a: r.a, b: r.b, l: L });
+      }
+      const hole = g && g.m.holeEllipse && g.m.holeArea > 0.03 * S * S;
+      let pair = null;
+      for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
+        const du = cols[j].u - cols[i].u; if (du < 0.3 * S || du > 1.0 * S) continue;
+        const sc = Math.min(cols[i].l, cols[j].l) - 0.5 * Math.abs(cols[i].l - cols[j].l) - Math.abs(du - 0.6 * S);
+        if (!pair || sc > pair.sc) pair = { L: cols[i], R: cols[j], sc };
+      }
+      if (pair) {
+        const offT = (pair.R.a - pair.L.a) / S, offB = (pair.R.b - pair.L.b) / S, m = Math.sign(offT) === Math.sign(offB) ? (Math.abs(offT) + Math.abs(offB)) / 2 : 0;
+        const kind = m >= 0.4 ? 'becar' : 'diez', margin = Math.min(1, Math.abs(m - 0.4) / 0.35);
+        return { kind, conf: 0.55 + 0.35 * margin + (hole ? 0.05 : 0), cols: 2, glyph: !!g, hole: !!hole, U: (pair.L.u + pair.R.u) / 2, V: (Math.min(pair.L.a, pair.R.a) + Math.max(pair.L.b, pair.R.b)) / 2, off: [offT, offB] };
+      }
+      if (cols.length && hole) return { kind: 'bemol', conf: 0.45, cols: 1, glyph: true, hole: true, U: cols[0].u, V: pv, off: null };
+      return null;
+    };
+
     // --- 4b. alterație → cap (→ tijă); armura ---
     const accidentalHead = [], accOut = [];
     const firstHeadU = new Map(); headsOut.forEach((h) => { if (!firstHeadU.has(h.staff) || h.u < firstHeadU.get(h.staff)) firstHeadU.set(h.staff, h.u); });
@@ -1134,7 +1209,19 @@ function RelationsFactory() {
       const x = A.U * d0[0] + A.V * n0[0], y = A.U * d0[1] + A.V * n0[1];
       const q = project(x, y, A.staff);
       if (q.u < o.clefZone) return; // (în zona cheii nu sunt alterații: bucle și arce ale cheii)
-      const acc = { id: accOut.length, kind: A.kind, lineIds: A.lineIds, bars: A.bars || null, bulb: A.bulb || null, x, y, staff: A.staff, u: q.u, v: q.v, pos: Math.round(2 * q.v) / 2, head: null, stem: null, keySignature: false };
+      // părerea liniilor (cât de sigură: bare adevărate > completată de o linie de portativ > bemol) și a cernelii
+      const lineConf = A.kind === 'bemol' ? 0.55 : A.bars && A.bars.some((b) => b.staff) ? 0.5 : 0.65;
+      const ink = A.ink !== undefined ? A.ink : inkAcc(A.U, A.V, staffS(A.staff), 0.9);
+      let kind = A.kind, conf = lineConf, source = A.source || 'linii';
+      const alt = new Map([[A.kind, lineConf]]);
+      if (ink) {
+        alt.set(ink.kind, Math.max(alt.get(ink.kind) || 0, ink.conf));
+        if (ink.kind === A.kind) conf = Math.min(0.98, 1 - (1 - lineConf) * (1 - ink.conf)); // două păreri independente
+        else if (ink.cols === 2 && ink.conf > lineConf) { kind = ink.kind; conf = ink.conf * (1 - 0.5 * lineConf); source = 'cerneală'; }
+        else conf = lineConf * (1 - 0.5 * ink.conf);
+      }
+      const alternatives = [...alt].filter(([k]) => k !== kind).map(([k, p]) => ({ kind: k, p: +p.toFixed(2) }));
+      const acc = { id: accOut.length, kind, lineIds: A.lineIds, bars: A.bars || null, bulb: A.bulb || null, x, y, staff: A.staff, u: q.u, v: q.v, pos: Math.round(2 * q.v) / 2, head: null, stem: null, keySignature: false, confidence: +conf.toFixed(2), alternatives, source };
       let best = null;
       for (const h of headsOut) {
         if (h.staff !== A.staff || Math.abs(h.v - q.v) > o.accTol) continue;
@@ -1143,7 +1230,7 @@ function RelationsFactory() {
       }
       if (best) {
         acc.head = best.h.id; acc.stem = best.h.stems.length ? best.h.stems[0] : null;
-        accidentalHead.push({ accidentalId: acc.id, headId: best.h.id, stemId: acc.stem, kind: A.kind });
+        accidentalHead.push({ accidentalId: acc.id, headId: best.h.id, stemId: acc.stem, kind: acc.kind });
         if (acc.stem !== null) { const so = stemsOut.find((s) => s.id === acc.stem); if (so) so.accidentals.push(acc.id); }
       } else {
         const fh = firstHeadU.has(A.staff) ? firstHeadU.get(A.staff) : Infinity;
@@ -1151,6 +1238,21 @@ function RelationsFactory() {
       }
       accOut.push(acc);
     });
+    // capete fără alterație, dar cu o glifă clară în fața lor (două verticale măsurate în cerneală + gaura casetei):
+    // alterația pe care liniile rupte n-au dat-o (sursa „cerneală”)
+    if (grayAt) for (const h of headsOut) {
+      if (h.whole || accOut.some((a) => a.head === h.id) || h.u < o.clefZone + 2) continue;
+      const S = staffS(h.staff), hu = Ucoord(h.x, h.y), hv = Vcoord(h.x, h.y);
+      const ink = inkAcc(hu - sign * 1.5 * S, hv, S, 1.0);
+      if (!ink || ink.cols !== 2 || !ink.glyph || !ink.hole || ink.conf < 0.6) continue;
+      const du = sign * (hu - ink.U) / S; if (du < 0.5 || du > o.accReach) continue;
+      const x = ink.U * d0[0] + ink.V * n0[0], y = ink.U * d0[1] + ink.V * n0[1], q = project(x, y, h.staff);
+      if (Math.abs(q.v - h.v) > o.accTol + 0.3 || accOut.some((a) => a.staff === h.staff && Math.hypot(a.u - q.u, a.v - q.v) < 1)) continue;
+      const acc = { id: accOut.length, kind: ink.kind, lineIds: [], bars: null, bulb: null, x, y, staff: h.staff, u: q.u, v: q.v, pos: Math.round(2 * q.v) / 2, head: h.id, stem: h.stems.length ? h.stems[0] : null, keySignature: false, confidence: +(0.85 * ink.conf).toFixed(2), alternatives: [{ kind: ink.kind === 'diez' ? 'becar' : 'diez', p: +(1 - ink.conf).toFixed(2) }], source: 'cerneală' };
+      accidentalHead.push({ accidentalId: acc.id, headId: h.id, stemId: acc.stem, kind: acc.kind });
+      if (acc.stem !== null) { const so = stemsOut.find((s) => s.id === acc.stem); if (so) so.accidentals.push(acc.id); }
+      accOut.push(acc);
+    }
 
     // --- 11. BARE DE MĂSURĂ, MĂSURI, SISTEME ---
     // Barele de lângă una alta (≤ barGroup S) pe același portativ formează o singură bară: simplă, dublă (două subțiri),
@@ -1193,14 +1295,235 @@ function RelationsFactory() {
     rests.forEach((r) => { const m = measureAt(r.staff, r.u); r.measure = m ? m.id : null; if (m) m.rests.push(r.id); });
     accOut.forEach((a2) => { if (a2.keySignature) return; const m = measureAt(a2.staff, a2.u); a2.measure = m ? m.id : null; if (m) m.accidentals.push(a2.id); });
 
+    // ------------------------------------------------------------------------------------------------------------
+    // CE E REVENDICAT: liniile și masele explicate de un simbol (restul rămân „neexplicate”, pe măsură, pentru Stratul 4)
+    const claimedLine = new Set([...staffLike, ...barIds, ...accLine, ...accBarLine]);
+    stemsOut.forEach((s) => { (s.lineIds || [s.lineId]).forEach((id) => claimedLine.add(id)); (s.flags || []).forEach((f) => { if (f.kind === 'linie') claimedLine.add(f.id); }); });
+    beamsOut.forEach((B) => (B.lineIds || []).forEach((id) => claimedLine.add(id)));
+    accOut.forEach((a) => { (a.lineIds || []).forEach((id) => claimedLine.add(id)); (a.bars || []).forEach((b) => { if (b.kind === 'linie') claimedLine.add(b.id); }); });
+    rests.forEach((r) => { if (r.source && r.source.kind === 'linie') claimedLine.add(r.source.id); });
+    wholeNotes.forEach((w) => { if (w.lineId !== null && w.lineId !== undefined) claimedLine.add(w.lineId); });
+    headsOut.forEach((h) => { if (h.lineId !== null && h.lineId !== undefined) claimedLine.add(h.lineId); });
+    // liniile suplimentare: scurte (0.9–3.5 S), culcate, subțiri, pe o poziție de linie în afara portativului, lângă un cap
+    const ledger = new Set();
+    for (const L of lines) {
+      if (claimedLine.has(L.id) || L.closed || L.type !== 'straight' || !(L.length > 0)) continue;
+      const a = axial(L); if (a === null || angDiff(a, th) > 5 * DEG) continue;
+      const e = endsOf(L), mx = (e[0][0] + e[1][0]) / 2, my = (e[0][1] + e[1][1]) / 2, pa = provAt(mx, my), S = pa.St.S;
+      if (L.length < 0.9 * S || L.length > 3.5 * S || L.thickness > 0.35 * S) continue;
+      const pv = staffPosProv(pa.St, Ucoord(mx, my), Vcoord(mx, my)), kk = Math.round(pv);
+      if (Math.abs(kk) < 3 || Math.abs(pv - kk) > 0.3) continue;
+      if (headsOut.some((h) => h.staff === pa.k && Math.hypot(h.x - mx, h.y - my) <= 1.8 * S)) { ledger.add(L.id); claimedLine.add(L.id); }
+    }
+
+    // --- 12. LEGATO-URI (slurs) ȘI LEGĂTURI DE PRELUNGIRE (ties) ---
+    // Un arc: o curbă subțire, deschisă, cu toate punctele de aceeași parte a coardei (săgeata 0.08–0.6 din coardă), cu
+    // coarda culcată (≤ 45° față de portativ), în banda portativului. Capetele lui se leagă de capetele de notă de lângă
+    // ele (≤ 1 S de marginea capului). TIE: două capete DIFERITE, consecutive pe aceeași înălțime (aceeași poziție), coarda
+    // aproape paralelă cu portativul — de obicei bombat în partea opusă tijelor. SLUR: celelalte arce prinse de măcar un
+    // cap, sau lungi (≥ 3 S) — frazare peste note diferite. Fiecare cu încredere și alternativa (tie ↔ slur).
+    const ties = [], slurs = [];
+    const headR = (h) => 0.5 * (h.size ? h.size[0] : 1.2) * staffS(h.staff);
+    const endHead = (E, k, other) => {
+      let best = null;
+      for (const h of headsOut) {
+        if (h.staff !== k || h === other) continue;
+        const d = Math.hypot(h.x - E[0], h.y - E[1]) - headR(h);
+        if (d <= staffS(k) && (!best || d < best.d)) best = { h, d };
+      }
+      return best;
+    };
+    // bucățile: un arc subțire iese adesea rupt de extractor (la tijele pe care le traversează, la cotituri) în curbe și
+    // drepte scurte — se înlănțuie capăt la capăt (gol ≤ 0.8 S, direcția continuată la ≤ 55°), apoi lanțul e judecat ca arc
+    const arcPieces = [];
+    for (const L of lines) {
+      if (L.closed || claimedLine.has(L.id) || !L.points || L.points.length < 2 || !(L.length > 0)) continue;
+      const pm = L.points[L.points.length >> 1], pa = provAt(pm[0], pm[1]), S = pa.St.S;
+      if (L.thickness > 0.45 * S || L.length < 0.6 * S) continue;
+      const q = project(pm[0], pm[1], pa.k); if (Math.abs(q.v) > 8) continue;
+      const P0 = L.points, n = P0.length, dirAt = (e) => { const a2 = e ? P0[n - 1] : P0[0]; let b2 = a2; for (let i = 1; i < n; i++) { b2 = e ? P0[n - 1 - i] : P0[i]; if (Math.hypot(b2[0] - a2[0], b2[1] - a2[1]) >= Math.min(0.8 * S, 0.5 * L.length)) break; } const l = Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) || 1; return [(a2[0] - b2[0]) / l, (a2[1] - b2[1]) / l]; };
+      arcPieces.push({ L, k: pa.k, S, pts: P0, out: [dirAt(0), dirAt(1)], link: [null, null] });
+    }
+    const AG = new Map(), agKey = (x, y) => Math.floor(x / 24) + ',' + Math.floor(y / 24);
+    arcPieces.forEach((A, i) => [0, 1].forEach((e) => { const q = e ? A.pts[A.pts.length - 1] : A.pts[0], kk = agKey(q[0], q[1]); if (!AG.has(kk)) AG.set(kk, []); AG.get(kk).push([i, e]); }));
+    const cand = [];
+    arcPieces.forEach((A, i) => [0, 1].forEach((e) => {
+      const q = e ? A.pts[A.pts.length - 1] : A.pts[0], gx = Math.floor(q[0] / 24), gy = Math.floor(q[1] / 24);
+      for (let yy = gy - 1; yy <= gy + 1; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) for (const [j, f] of AG.get(xx + ',' + yy) || []) {
+        if (j <= i || arcPieces[j].k !== A.k) continue;
+        const B = arcPieces[j], r = f ? B.pts[B.pts.length - 1] : B.pts[0], gap = Math.hypot(r[0] - q[0], r[1] - q[1]); if (gap > 0.8 * A.S) continue;
+        const dA = A.out[e], dB = B.out[f], cont = -(dA[0] * dB[0] + dA[1] * dB[1]); // capetele se privesc: direcțiile spre exterior opuse
+        if (cont < Math.cos(55 * DEG)) continue;
+        cand.push({ i, e, j, f, cost: gap / A.S + (1 - cont) * 4 });
+      }
+    }));
+    cand.sort((p2, q2) => p2.cost - q2.cost);
+    for (const c of cand) { const A = arcPieces[c.i], B = arcPieces[c.j]; if (A.link[c.e] || B.link[c.f]) continue; A.link[c.e] = [c.j, c.f]; B.link[c.f] = [c.i, c.e]; }
+    const seenP = new Set(), chainsA = [];
+    arcPieces.forEach((A, i) => {
+      if (seenP.has(i)) return;
+      // capătul lanțului: mergi spre capătul 0 cât timp e legat
+      let cur = i, ent = 1, guard = 0;
+      while (arcPieces[cur].link[1 - ent] && guard++ < 200) { const [j, f] = arcPieces[cur].link[1 - ent]; if (j === i) break; cur = j; ent = f; } // (intrat prin f, ieșim prin 1 − f)
+      // acum cur e un capăt; parcurge înainte, intrând prin capătul (1 − ent)
+      const pts = [], ids = []; let at = cur, inEnd = 1 - ent; guard = 0;
+      while (at !== null && !seenP.has(at) && guard++ < 200) {
+        seenP.add(at); const P2 = arcPieces[at]; ids.push(P2.L.id);
+        const seq = inEnd === 0 ? P2.pts : P2.pts.slice().reverse(); pts.push(...seq);
+        const nx2 = P2.link[1 - inEnd]; if (!nx2) break; at = nx2[0]; inEnd = nx2[1];
+      }
+      chainsA.push({ pts, ids, k: A.k, S: A.S, anyCurve: ids.some((id) => byId.get(id).type === 'curve'), thick: Math.max(...ids.map((id) => byId.get(id).thickness)) });
+    });
+    for (const C of chainsA) {
+      const pts = C.pts, k = C.k, S = staffS(k), mid = pts[pts.length >> 1];
+      const len = pts.reduce((s2, q, i2) => s2 + (i2 ? Math.hypot(q[0] - pts[i2 - 1][0], q[1] - pts[i2 - 1][1]) : 0), 0);
+      if (len < 1.2 * S || pts.length < 4 || (!C.anyCurve && C.ids.length < 2)) continue;
+      let E0 = pts[0], E1 = pts[pts.length - 1];
+      const cxv = E1[0] - E0[0], cyv = E1[1] - E0[1], cl = Math.hypot(cxv, cyv); if (cl < S) continue;
+      let pos = 0, neg = 0, sg = 0;
+      for (const q of pts) { const dd = ((q[0] - E0[0]) * cyv - (q[1] - E0[1]) * cxv) / cl; if (dd > 0.15) pos++; else if (dd < -0.15) neg++; if (Math.abs(dd) > Math.abs(sg)) sg = dd; }
+      const sag = Math.abs(sg);
+      if (Math.min(pos, neg) > 0.1 * pts.length || sag < 0.08 * cl || sag > 0.6 * cl) continue;
+      const ca = ((Math.atan2(cyv, cxv) % Math.PI) + Math.PI) % Math.PI; if (angDiff(ca, th) > 45 * DEG) continue;
+      const qm = project(mid[0], mid[1], k); if (Math.abs(qm.v) > 8) continue;
+      // (un arc care trece prin mijlocul unui cap e conturul capului / al unei alte figuri, nu legato)
+      if (headsOut.some((h) => h.staff === k && Math.hypot(h.x - mid[0], h.y - mid[1]) < headR(h))) continue;
+      const L = { id: C.ids[0] };
+      let q0 = project(E0[0], E0[1], k), q1 = project(E1[0], E1[1], k);
+      if (q1.u < q0.u) { [E0, E1] = [E1, E0]; [q0, q1] = [q1, q0]; }
+      const b0 = endHead(E0, k, null), b1 = endHead(E1, k, b0 ? b0.h : null);
+      const h0 = b0 ? b0.h : null, h1 = b1 ? b1.h : null;
+      // bombat spre: semnul săgeții față de normala portativului (v crește în jos, în sensul timpului)
+      const bulge = Math.sign(qm.v - (q0.v + q1.v) / 2); // +1 = în jos, −1 = în sus
+      const stemDir = (h) => { const st = h && h.stems.length ? stemById.get(h.stems[0]) : null; return st ? (st.dir === 'sus' ? -1 : st.dir === 'jos' ? 1 : 0) : 0; };
+      const away = h0 && stemDir(h0) ? bulge === -stemDir(h0) : null; // bombat opus tijei
+      const samePitch = h0 && h1 && Math.abs(h0.v - h1.v) <= 0.3;
+      const between = samePitch && headsOut.some((h) => h.staff === k && h !== h0 && h !== h1 && Math.abs(h.v - h0.v) <= 0.3 && h.u > Math.min(h0.u, h1.u) + 0.3 && h.u < Math.max(h0.u, h1.u) - 0.3);
+      const flat = Math.abs(q1.v - q0.v) <= 0.6;
+      const closeEnds = (b0 ? b0.d <= 0.5 * S : 0) + (b1 ? b1.d <= 0.5 * S : 0);
+      const lineIds = C.ids.slice();
+      if (h0 && h1 && samePitch && !between && flat && h1.u > h0.u) {
+        const conf = Math.min(0.95, 0.5 + 0.1 * closeEnds + (away === true ? 0.15 : away === false ? -0.1 : 0) + (sag / cl >= 0.1 && sag / cl <= 0.35 ? 0.1 : 0));
+        ties.push({ id: ties.length, lineId: L.id, lineIds, staff: k, fromHead: h0.id, toHead: h1.id, x1: E0[0], y1: E0[1], x2: E1[0], y2: E1[1], bulge: bulge > 0 ? 'jos' : 'sus', confidence: +conf.toFixed(2), alternatives: [{ kind: 'slur', p: +(1 - conf).toFixed(2) }] });
+        lineIds.forEach((id) => claimedLine.add(id));
+      } else if (h0 || h1 || cl >= 3 * S) {
+        const atEnd = !h1 && q1.u >= (staves[k].U1 - staves[k].U0) / S - 2.5; // continuă pe rândul următor
+        const conf = Math.min(0.9, 0.35 + 0.2 * ((h0 ? 1 : 0) + (h1 ? 1 : 0)) + (cl >= 3 * S ? 0.1 : 0) + 0.05 * closeEnds);
+        const alternatives = [];
+        if (samePitch || (h0 && atEnd)) alternatives.push({ kind: 'tie', p: +(samePitch ? 0.35 : 0.25).toFixed(2) });
+        slurs.push({ id: slurs.length, lineId: L.id, lineIds, staff: k, fromHead: h0 ? h0.id : null, toHead: h1 ? h1.id : null, x1: E0[0], y1: E0[1], x2: E1[0], y2: E1[1], chordS: +(cl / S).toFixed(2), bulge: bulge > 0 ? 'jos' : 'sus', continues: atEnd, confidence: +conf.toFixed(2), alternatives });
+        lineIds.forEach((id) => claimedLine.add(id));
+      }
+    }
+
+    // --- 13. CONTRACTUL PENTRU STRATUL 4: încredere + alternative pe obiecte; pe măsură: cerneala neexplicată, suma
+    // preliminară a duratelor și semnalele de imposibilitate locală. Nicio decizie de aici nu aruncă informația: ce e
+    // incert are alternativele lângă el, ce n-a fost explicat rămâne listat. ---
+    const clamp01 = (x) => +Math.max(0.02, Math.min(0.98, x)).toFixed(2);
+    const medArea = median(headsOut.filter((h) => !(h.hollow || h.centerEmpty) && h.area > 0).map((h) => h.area)) || 1;
+    headsOut.forEach((h) => {
+      // forma: aria față de capul tipic al paginii și alungirea elipsei (un cap: ~1.2–1.8 : 1)
+      const ar = h.area > 0 ? Math.abs(Math.log(h.area / medArea)) : 1, el = h.size && h.size[1] > 0 ? h.size[0] / h.size[1] : 1.5;
+      let c = 0.85 - 0.5 * Math.min(1, ar) - (el < 1.05 || el > 2.4 ? 0.15 : 0) + (h.stems.length || h.whole ? 0.05 : -0.2);
+      h.confidence = clamp01(c);
+      h.alternatives = [];
+      if (h.centerEmpty && !h.hollow) h.alternatives.push({ fill: 'plin', p: 0.3 }); // gaură doar în centru: poate fi un cap plin cu luciu
+      else if (h.hollow && !h.whole) h.alternatives.push({ fill: 'plin', p: 0.1 });
+    });
+    const beamById = new Map(beamsFinal.map((B) => [B.id, B]));
+    beamsFinal.forEach((B) => {
+      const S = staffS(provAt((B.x1 + B.x2) / 2, (B.y1 + B.y2) / 2).k), len = Math.hypot(B.x2 - B.x1, B.y2 - B.y1) / S, tS = B.thickness / S;
+      B.confidence = clamp01(0.55 + (tS >= 0.3 && tS <= 0.8 ? 0.15 : -0.1) + (B.stems.length >= 2 ? 0.15 : -0.1) + (len >= 1.2 ? 0.05 : -0.15) + (B.kind === 'masă' ? -0.1 : 0));
+    });
+    stemsOut.forEach((s) => {
+      const S = staffS(s.staff), myB = s.beams.map((id) => beamById.get(id)).filter(Boolean);
+      s.confidence = clamp01((s.heads.length ? 0.7 : 0.3) + (s.length >= 2.5 && s.length <= 5 ? 0.1 : -0.05) + (myB.length ? 0.1 * Math.min(1, ...myB.map((B) => B.confidence)) : 0));
+      s.alternatives = [];
+      // numărul de grinzi e incert dacă una din ele e o masă sau o bucată scurtă (< 1.2 S): ±1
+      const weak = myB.filter((B) => B.kind === 'masă' || Math.hypot(B.x2 - B.x1, B.y2 - B.y1) / S < 1.2).length;
+      if (s.beamCount && weak) s.alternatives.push({ beamCount: s.beamCount - 1, p: +(0.2 + 0.1 * Math.min(2, weak)).toFixed(2) });
+      if (s.flagAlternatives) s.alternatives.push(...s.flagAlternatives);
+      if (s.flagCount) s.flagConfidence = s.flagAlternatives ? 0.6 : 0.8;
+    });
+    dots.forEach((d) => { d.confidence = d.order === 1 ? 0.75 : 0.6; });
+    rests.forEach((r) => { r.confidence = 0.7; r.alternatives = [{ beats: r.beats === 4 ? 2 : 4, p: 0.2 }]; });
+    wholeNotes.forEach((w) => { w.confidence = 0.75; });
+    ties.forEach((t) => { const m = measureAt(t.staff, headsOut[t.fromHead].u); t.measure = m ? m.id : null; });
+    slurs.forEach((sl) => { const h = sl.fromHead !== null ? headsOut[sl.fromHead] : sl.toHead !== null ? headsOut[sl.toHead] : null; const m = h ? measureAt(sl.staff, h.u) : null; sl.measure = m ? m.id : null; });
+
+    // masele revendicate: capete, puncte, pauze, grinzi, steaguri, barele alterațiilor; și cele din cutia unei alterații
+    const claimedMass = new Set([...accBarMass]);
+    headsOut.forEach((h) => { if (h.massId !== null && h.massId !== undefined) claimedMass.add(h.massId); });
+    dots.forEach((d) => claimedMass.add(d.massId));
+    rests.forEach((r) => { if (r.source && r.source.kind === 'masă') claimedMass.add(r.source.id); });
+    beamsOut.forEach((B) => (B.massIds || []).forEach((id) => claimedMass.add(id)));
+    stemsOut.forEach((s) => (s.flags || []).forEach((f) => { if (f.kind === 'masă') claimedMass.add(f.id); }));
+    wholeNotes.forEach((w) => { if (w.massId !== null && w.massId !== undefined) claimedMass.add(w.massId); });
+    const inAccBox = (k, q) => accOut.some((a) => a.staff === k && Math.abs(a.u - q.u) <= 0.8 && Math.abs(a.v - q.v) <= 1.8);
+    const inHeadOut = (k, x, y) => headsOut.some((h) => h.staff === k && Math.hypot(h.x - x, h.y - y) <= headR(h));
+    measures.forEach((m) => { m.unclaimed = { lines: [], masses: [] }; m.signals = []; });
+    for (const L of lines) {
+      if (claimedLine.has(L.id) || !(L.length > 0) || !L.points || !L.points.length) continue;
+      const pm = L.points[L.points.length >> 1], pa = provAt(pm[0], pm[1]), q = project(pm[0], pm[1], pa.k);
+      if (Math.abs(q.v) > 5) continue;
+      const m = measureAt(pa.k, q.u); if (!m || inAccBox(pa.k, q)) continue;
+      const S = staffS(pa.k), a = axial(L);
+      m.unclaimed.lines.push({ id: L.id, type: L.type, x: pm[0], y: pm[1], u: +q.u.toFixed(2), v: +q.v.toFixed(2), length: +(L.length / S).toFixed(2), thickness: +(L.thickness / S).toFixed(2), angle: a === null ? null : +(angDiff(a, th) / DEG).toFixed(1) });
+    }
+    for (const M of masses) {
+      if (claimedMass.has(M.id)) continue;
+      const sh = shapeOf(M); if (!sh) continue;
+      const pa = provAt(sh.cx, sh.cy), q = project(sh.cx, sh.cy, pa.k), S = staffS(pa.k);
+      if (Math.abs(q.v) > 5 || (M.area || 0) < 0.05 * S * S || inHeadOut(pa.k, sh.cx, sh.cy)) continue;
+      const m = measureAt(pa.k, q.u); if (!m || inAccBox(pa.k, q)) continue;
+      m.unclaimed.masses.push({ id: M.id, x: sh.cx, y: sh.cy, u: +q.u.toFixed(2), v: +q.v.toFixed(2), area: +((M.area || 0) / (S * S)).toFixed(2), size: [+(2 * sh.a / S).toFixed(2), +(2 * sh.b / S).toFixed(2)], hollow: !!(M.hollow || M.centerEmpty) });
+    }
+    // suma preliminară a duratelor (în pătrimi): o tijă contează o dată (acordul e o singură durată), pe voci după
+    // sensul tijei; plus notele întregi și pauzele. Legăturile de prelungire nu adaugă timp.
+    const durStem = (s) => Math.max(0, ...s.heads.map((id) => headsOut[id].duration || 0));
+    const totals = [];
+    measures.forEach((m) => {
+      const bs = { total: 0, sus: 0, jos: 0, fărăSens: 0, note: 0, pauze: 0 };
+      for (const id of m.stems) { const s = stemById.get(id); if (!s || !s.heads.length) continue; const d = durStem(s); bs.note += d; bs[s.dir === 'sus' ? 'sus' : s.dir === 'jos' ? 'jos' : 'fărăSens'] += d; }
+      for (const id of m.wholeNotes) { const w = wholeNotes[id]; bs.note += 4; bs.fărăSens += 4; }
+      for (const id of m.rests) bs.pauze += rests[id].beats;
+      // totalul: pe axa timpului — evenimentele simultane (la ≤ 0.5 S pe u: un acord pe două tije, două voci aliniate)
+      // contează o dată, cu durata cea mai scurtă (următorul eveniment începe după ea); tijele în sus și în jos ale
+      // unei singure voci (sensul urmează înălțimea) se adună în ordine. Două voci cu ritmuri diferite: semnal.
+      const ev = [];
+      for (const id of m.stems) { const s = stemById.get(id); if (s && s.heads.length) ev.push({ u: s.u, d: durStem(s), dir: s.dir }); }
+      for (const id of m.wholeNotes) ev.push({ u: wholeNotes[id].u, d: 4, dir: null });
+      for (const id of m.rests) ev.push({ u: rests[id].u, d: rests[id].beats, dir: null });
+      ev.sort((p2, q2) => p2.u - q2.u);
+      let tot = 0, groups = 0, both = 0;
+      for (let i = 0; i < ev.length;) { let j = i + 1; while (j < ev.length && ev[j].u - ev[j - 1].u <= 0.5) j++; const g = ev.slice(i, j); tot += Math.min(...g.map((e) => e.d)); groups++; if (g.some((e) => e.dir === 'sus') && g.some((e) => e.dir === 'jos')) both++; i = j; }
+      bs.total = +tot.toFixed(3);
+      for (const k2 of ['sus', 'jos', 'fărăSens', 'note', 'pauze']) bs[k2] = +bs[k2].toFixed(3);
+      bs.events = ev.length; bs.simultaneous = both; m.beatSum = bs; totals.push(bs.total);
+      const voices = both >= Math.max(2, 0.3 * groups) ? [bs.sus, bs.jos] : []; // două voci doar dacă tije sus/jos sună des împreună
+      // semnale de imposibilitate locală
+      for (const id of m.stems) { const s = stemById.get(id); if (s && !s.heads.length) m.signals.push({ kind: 'tijă-fără-cap', stem: id, x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2 }); }
+      for (const M of m.unclaimed.masses) if (Math.abs(M.v) <= 2.6 && M.area >= 0.4 && M.area <= 1.8 && M.size[0] <= 2.5 * Math.max(0.1, M.size[1])) m.signals.push({ kind: 'masă-liberă', mass: M.id, x: M.x, y: M.y, note: 'cât un cap, fără tijă și fără forma unei note întregi' });
+      for (let i = 0; i < m.heads.length; i++) for (let j = i + 1; j < m.heads.length; j++) { const a = headsOut[m.heads[i]], b = headsOut[m.heads[j]]; if (Math.hypot(a.x - b.x, a.y - b.y) < 0.45 * staffS(m.staff)) m.signals.push({ kind: 'suprapunere', heads: [a.id, b.id], x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); }
+      for (const id of m.accidentals) { const a = accOut[id]; if (a.head === null) m.signals.push({ kind: 'alterație-fără-cap', accidental: id, x: a.x, y: a.y }); }
+      if (voices.length === 2 && Math.abs(bs.sus - bs.jos) > 1e-6) m.signals.push({ kind: 'voci-inegale', sus: bs.sus, jos: bs.jos });
+    });
+    // durata obișnuită a unei măsuri pe pagină (moda, din măsurile cu note): o măsură care nu se închide e semnalată
+    const mode = (() => { const c = new Map(); for (const t of totals) if (t > 0) c.set(t, (c.get(t) || 0) + 1); let best = null; for (const [t, n] of c) if (!best || n > best[1]) best = [t, n]; return best ? best[0] : null; })();
+    measures.forEach((m) => { m.beatSum.expected = mode; if (mode !== null && m.beatSum.total > 0 && Math.abs(m.beatSum.total - mode) > 1e-6) m.signals.push({ kind: 'durată-neobișnuită', total: m.beatSum.total, expected: mode }); });
+    ties.forEach((t) => { if (t.measure !== null) (measures[t.measure].ties = measures[t.measure].ties || []).push(t.id); });
+    slurs.forEach((sl) => { if (sl.measure !== null) (measures[sl.measure].slurs = measures[sl.measure].slurs || []).push(sl.id); });
+
     return {
       frame, staves: stOut.map((s) => Object.assign(s, { system: systemOf(s.id) })), systems, measures, bars, barlines: barOut,
-      stems: stemsOut, heads: headsOut, wholeNotes, rests, dots, beams: beamsFinal, accidentals: accOut,
+      stems: stemsOut, heads: headsOut, wholeNotes, rests, dots, beams: beamsFinal, accidentals: accOut, ties, slurs, ledgerLines: [...ledger],
       beamGroups: beamGroupsFinal,
       links: {
         headStem, beamStem: beamStemFinal, accidentalHead,
         headDot: dots.map((d) => ({ headId: d.head, dotId: d.id, order: d.order })),
         stemFlag: stemsOut.filter((s) => s.flagCount).map((s) => ({ stemId: s.id, flagCount: s.flagCount })),
+        tie: ties.map((t) => ({ tieId: t.id, fromHead: t.fromHead, toHead: t.toHead })),
+        slur: slurs.map((sl) => ({ slurId: sl.id, fromHead: sl.fromHead, toHead: sl.toHead })),
       },
       stats: { ms: Date.now() - t0, candidates: perpLines.length, inspected: stems.length },
     };

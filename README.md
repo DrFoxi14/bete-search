@@ -74,6 +74,15 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
    centrul liniei e unde derivata întâi trece prin zero: `t = −(∇I·n) / (nᵀHn)`. Dacă centrul cade în
    pixelul curent, punctul există, cu coordonate cu zecimale. Punctele rotunde ale unei linii punctate
    sunt găsite separat, ca extrem 2D, și folosite doar ca bucăți ale unei linii.
+   **Zona oarbă la jumătate de pixel.** Pe o bară aliniată cu grila și centrată între doi pixeli (k + 0.5 — orice bară
+   de lățime pară așezată pe grilă, ca tijele de 2 px ale unei scanări binare), profilul netezit nu e o parabolă:
+   pasul Taylor `t = −f'/f'' ≈ x / (1 − x²/s²)` supraevaluează distanța și dă |t| > 0.5 pe AMBII pixeli vecini — centrul
+   n-ar fi revendicat de niciunul. Atunci decide trecerea prin zero a derivatei de-a lungul normalei între cei doi
+   pixeli (interpolare liniară), o singură dată (din pixelul cu indicele mai mic) și doar cu semnătura exactă a zonei
+   oarbe: cei doi pixeli se arată unul pe altul, fiecare cu pasul dincolo de jumătatea lui, iar normala e la ≤ 3° de o
+   axă (pe o trăsătură înclinată centrul cade la k + 0.5 doar în puncte izolate, pe care urmărirea le trece oricum).
+   La fel pentru centrul unei pete de lățime pară. Testat în `test/invariance.js` [4]: bare de 1–6 px, verticale și
+   orizontale, centrate pe k.0 și pe k.5.
 4. **Verificare pe profilul brut.** De-a lungul normalei se citește imaginea nenetezită:
    aria „cernelii” / contrast = **grosimea** (merge și sub 1 px, datorită anti-aliasing-ului),
    centrul de masă = **poziția finală**. Unde nu e cerneală reală, punctul se aruncă
@@ -105,7 +114,9 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
    scurte de la colțurile groase se taie (după cât ies din discul îmbinării), vârful unui „A”/„V” se
    păstrează, ramurile care trec drept printr-o îmbinare se unesc. Fiecare punct se mută sub-pixel în
    centrul cernelii de pe normală. Se adaugă doar ramurile (sau porțiunile) pe care prima trecere nu le
-   găsise; o linie scurtă găsită pe jumătate e înlocuită de ramura întreagă.
+   găsise; o linie scurtă găsită pe jumătate e înlocuită de ramura întreagă. O dreaptă găsită de prima trecere se
+   prelungește cu o ramură a scheletului doar dacă rămâne dreaptă: coada scheletului care intră într-un cap de notă
+   nu mai transformă tija dreaptă de lângă el într-o curbă (iar un ciot de sub 3 grosimi, refuzat așa, se scoate).
 10. **Raportul lungime / grosime.** Orice linie raportată, din orice trecere (inclusiv schelet și decojire), e de cel
    puțin `minAspect` ori mai lungă decât groasă (implicit 2) și cel puțin cât rezoluția detectorului (6·σ₀). La
    schelet, grosimea e cea mai mare dintre profil și distanța până la hârtie: o ramură trasă prin interiorul
@@ -141,7 +152,9 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
 
 ### relations.js
 
-`RelationsFactory().build(rezultatLines, prepareInspect)` → graful (obiecte simple, transmisibile din Worker).
+`RelationsFactory().build(rezultatLines, prepareInspect, { image })` → graful (obiecte simple, transmisibile din
+Worker). `image` (opțional: `{ data, width, height }` RGBA sau `{ gray, width, height }`) e citită doar pentru a doua
+părere la alterații (profilul de cerneală al verticalelor); fără ea, totul vine din linii și mase.
 Totul se măsoară în sistemul local al portativului: întâi direcția `thetaStaff` și pasul `S` (distanța dintre două
 linii vecine), apoi orice unghi relativ la `thetaStaff` și orice lungime sau grosime în multipli de `S`. Nu există
 pixeli ficși și nici „orizontal / vertical”.
@@ -216,6 +229,37 @@ pixeli ficși și nici „orizontal / vertical”.
     chiralitatea unei note. O alterație sau un steag din apropiere nu contează. Barele de lângă una alta (≤ 0.9 S) formează o bară: simplă, dublă, finală (subțire + groasă), de început
     (groasă + subțire) sau groasă. O bară peste mai multe portative le pune în același sistem. Fiecare portativ se
     împarte în măsuri, în ordinea timpului; tijele, capetele, pauzele și alterațiile primesc măsura lor.
+12. **Alterațiile din cerneala locală (a doua părere).** Glifa = masa de cerneală locală (`inspectRegion`) din jurul
+    alterației (sau din fața unui cap fără alterație); verticalele ei se măsoară pe imagine, ca treceri verticale de
+    cerneală, oricât de rupte le-ar fi dat extractorul: două verticale de lungimi asemănătoare, la 0.3–1.0 S, aliniate
+    = diez, decalate amândouă în același sens (≥ 0.4 S în medie) = becar; una singură cu o gaură = bemol (părere
+    slabă). O verticală care iese din fereastra de ± 2.2 S e o tijă sau o bară, nu a alterației. Cele două păreri se
+    combină: de acord → încredere mai mare; în dezacord, cerneala cu două verticale clare câștigă și liniile rămân
+    alternativa. Un cap fără alterație, cu o glifă clară (două verticale + gaura casetei) în fața lui, primește
+    alterația din cerneală (`source: 'cerneală'`).
+13. **Legato-uri (`slurs`) și legături de prelungire (`ties`).** Un arc = curbe și drepte subțiri înlănțuite capăt la
+    capăt (extractorul rupe un arc la tijele pe care le traversează), cu toate punctele de aceeași parte a coardei
+    (săgeata 0.08–0.6 din coardă), coarda culcată (≤ 45°), în banda portativului, nu prin mijlocul unui cap. Capetele
+    lui se leagă de capetele de notă de lângă ele (≤ 1 S de marginea capului). **Tie**: două capete diferite,
+    consecutive pe aceeași poziție, coarda aproape paralelă cu portativul (încrederea crește dacă e bombat opus
+    tijelor); **slur**: celelalte arce prinse de măcar un cap, sau lungi (≥ 3 S); `continues` = arcul trece pe rândul
+    următor. Fiecare cu `fromHead`, `toHead`, `confidence` și alternativa (tie ↔ slur).
+14. **Contractul pentru Stratul 4 („creierul matematic”).** Nicio decizie nu aruncă informația:
+    - `confidence` (0..1) pe capete, tije, grinzi, alterații, puncte, pauze, note întregi, ties, slurs — din calitatea
+      potrivirii geometrice (aria și alungirea capului față de cel tipic al paginii, lungimea și grinzile tijei,
+      grosimea / lungimea / tijele grinzii, cele două păreri la alterații, cât de aproape sunt capetele de arc…);
+    - `alternatives` acolo unde ambiguitatea e reală: ♯ / ♮ / ♭ (cu probabilitate), `beamCount − 1` când o grindă a
+      tijei e o masă sau o bucată scurtă, `flagCount ± 1` când o traversare stă la pragul de 0.45 S, cap plin / gol,
+      pauză de 4 / 2 timpi, tie / slur;
+    - pe măsură, `unclaimed.lines` și `unclaimed.masses`: tot ce e în cutia măsurii (± 5 S) și n-a fost explicat de
+      niciun simbol (cu poziția `u, v`, lungimea / grosimea / unghiul în S, aria și mărimea masei); liniile
+      suplimentare sunt recunoscute și nu apar acolo (`ledgerLines`);
+    - `measure.beatSum`: suma preliminară a duratelor, în pătrimi, pe axa timpului (evenimentele simultane — un acord,
+      două voci aliniate — contează o dată), cu defalcarea pe tije în sus / în jos, note, pauze și `expected` = durata
+      cea mai frecventă a unei măsuri pe pagină;
+    - `measure.signals`: semnalele de imposibilitate locală — `tijă-fără-cap`, `masă-liberă` (cât un cap, fără tijă și
+      fără forma unei note întregi), `suprapunere` (două capete în același loc), `alterație-fără-cap`, `voci-inegale`,
+      `durată-neobișnuită` (suma nu se închide cu durata obișnuită).
 
 Aceeași imagine + aceleași setări = exact același rezultat, de fiecare dată.
 
@@ -274,5 +318,9 @@ lui lines.js (înghețat), masele lui inspect.js și imaginea rămân identice d
   drept încă o grindă; un steag care pornește din mijlocul unei tije comune (două voci pe aceeași linie) nu se
   numără; o cifră de măsură (ex. „6”) poate apărea ca notă; în coloane cu două voci,
   capetele din mijloc se pot împărți altfel între tije după o rotație; o bară de măsură deschisă la culoare se poate
-  pierde (în lines.js) pe o imagine reeșantionată. Timpul relations.js: ~1.5–2.5 s pe o pagină de cor, ~3 s pe una
-  densă (din care ~0.8 s masele globale ale lui inspect.js); stratul se calculează doar la cerere.
+  pierde (în lines.js) pe o imagine reeșantionată. Legato-uri: un arc lung, la rezoluție mică, iese uneori din
+  lines.js ca mai multe coarde drepte care se suprapun (nu capăt la capăt) — acela nu e încă înlănțuit, iar arcele
+  mici lipite de grinzi se pierd. Cerneala alterațiilor: o verticală lipită de o tijă sau de o grindă (care trece
+  mai departe) nu e măsurată; atunci decide doar părerea liniilor. `beatSum` e preliminar: nu știe măsura (4/4, 3/8…)
+  și presupune că evenimentele simultane sunt aliniate pe `u`. Timpul relations.js: ~1.5–2.5 s pe o pagină de cor,
+  ~3–4.5 s pe una densă (din care ~0.8 s masele globale ale lui inspect.js); stratul se calculează doar la cerere.
