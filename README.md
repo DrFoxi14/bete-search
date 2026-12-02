@@ -261,6 +261,34 @@ pixeli ficși și nici „orizontal / vertical”.
       fără forma unei note întregi), `suprapunere` (două capete în același loc), `alterație-fără-cap`, `voci-inegale`,
       `durată-neobișnuită` (suma nu se închide cu durata obișnuită).
 
+### dialog.js — canalul ochi ↔ mate (Stratul 4, pe măsură)
+
+`DialogFactory().runGraph(graf, prepareInspect, image, { meterQuarters })` → pentru fiecare măsură: `verdict`
+(`dovedit` / `cel mai probabil` / `contradicție`), `transcript` (replicile, în ordine) și `solution` (durata fiecărei
+figuri). Două părți vorbesc până rămâne o singură soluție:
+
+- **Ochiul** spune doar ce măsoară: întâi graful din relations.js (metoda 1), iar la cerere se uită mai atent, direct
+  pe imagine și pe cerneala locală (metoda 2: cerneala din mijlocul capului, trecerile grinzilor / steagurilor lângă
+  capătul liber al tijei, petele mici și rotunde de la dreapta capului). Fiecare răspuns are o încredere; ce trece de
+  85% e spus ca fapt.
+- **Mate** știe cât durează măsura (cea dată sau cea mai frecventă pe pagină) și cum se compune o durată: cap plin =
+  pătrime / 2^(grinzi + steaguri), cap gol = doime, punctele ×3/2 și ×7/4; o pauză poate fi și „nu e pauză”.
+  Numără EXACT toate combinațiile care închid măsura (DP pe figuri × timp scurs, în tick-uri întregi — 1024 pe notă
+  întreagă), spune cazurile, deduce ce e forțat în toate și, unde mai rămân variante, întreabă atributul care
+  desparte cel mai bine cazurile (entropia greutăților). Figurile cu capetele pe același u sunt un acord: aceeași durată.
+
+Discuția de bază: ochiul — „am găsit 3 bețe, fără grinzi; care-s cazurile?”; mate — „1+1+2, 1+2+1, 2+1+1. Tu ce
+ai?”; ochiul — „primele 2 sunt pline”; mate — „atunci ultimul e gol, deci doime: 1+1+2, soluție unică”. Când măsura
+nu se închide, mate caută cel mai mic set de fapte care, schimbate, o închid (întâi cele mai puțin sigure) și cere
+reverificarea exact acolo. **Regula de onestitate**: mate nu trece niciodată peste o observație sigură a ochiului —
+dacă ochiul ține la ce a văzut, faptul rămâne, iar dacă nu mai e nimic de reverificat, verdictul e „contradicție”
+(lipsește ceva, e ceva în plus sau bara e greșită), nu o soluție inventată. În pagină, numărul fiecărei măsuri arată
+verdictul (✓ / ? / ✗), iar fișa unei tije arată dialogul măsurii ei și durata hotărâtă. Limite: fără tuplete și fără
+voci separate deocamdată; cerneala neexplicată (o pauză ratată) nu intră încă în discuție.
+
+`brain.js` (primit separat) e un solver mai general (tuplete, voci, înălțimi, legături peste bare), încă neintegrat;
+`node test/brain.js` — testul lui 4 („nu minte”) pică așa cum a fost primit.
+
 Aceeași imagine + aceleași setări = exact același rezultat, de fiecare dată.
 
 ## Precizie măsurată
@@ -281,6 +309,10 @@ intersecții în X traversate corect, dreptunghi → 4 drepte, linii în zgomot 
 `node test/invariance.js` (cu `REAL_IMG=imagine.json` pentru un decupaj dintr-o pagină reală): invarianța la
 rotație (0°, 19°, 37°), la scară (0.5×, 1×, 2×), ne-interferența lui `inspect.js` și estimarea zgomotului pe
 pagini dense (linii la 4 px, hașură încrucișată la 3 px, hârtie cu fibră). Criteriile sunt scrise în capul fișierului.
+
+`node test/dialog.js`: canalul ochi ↔ mate — exemplul cu 3 bețe (1+1+2 dedus), întrebările până la o soluție,
+reverificarea (și contradicția când ochiul își confirmă observația), plus ochiul real pe partitura sintetică (primele
+două măsuri: dovedit, cu duratele desenate).
 
 `node test/relations.js` (cu `REAL_IMG=imagine.json [REAL_CROP='[x,y,w,h]']` și pe un decupaj real): rulează
 lines.js → inspect.js → relations.js pe o partitură desenată analitic la 0° și la 19° — un sistem de două portative

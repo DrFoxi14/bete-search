@@ -407,6 +407,7 @@ textarea { width: 100%; min-height: 220px; resize: vertical; border: 1px solid v
 <script src="lines.js"></script>
 <script src="inspect.js"></script>
 <script src="relations.js"></script>
+<script src="dialog.js"></script>
 <script>
 (() => {
 'use strict';
@@ -414,6 +415,7 @@ const $ = (s) => document.querySelector(s);
 const LD = LineDetectorFactory();
 const INS = InspectFactory(LD); // inspecția 2D, separată: primește imaginea și liniile doar pentru citire
 const REL = RelationsFactory(); // stratul 3: relațiile muzicale, din liniile și inspecția de mai sus (doar citire)
+const DLG = DialogFactory(); // stratul 4: dialogul ochi ↔ mate, pe fiecare măsură
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 if (inFrame) document.querySelectorAll('[data-local]').forEach((b) => { b.hidden = true; });
 
@@ -483,9 +485,10 @@ function getWorker() {
     const src = 'const LineDetectorFactory = ' + LineDetectorFactory.toString() + ';\n' +
       'const InspectFactory = ' + InspectFactory.toString() + ';\n' +
       'const RelationsFactory = ' + RelationsFactory.toString() + ';\n' +
-      'const LD = LineDetectorFactory(); const INS = InspectFactory(LD); const REL = RelationsFactory(); const run = LD.makeSession(); let img = null, insP = null, lastRes = null;\n' +
+      'const DialogFactory = ' + DialogFactory.toString() + ';\n' +
+      'const LD = LineDetectorFactory(); const INS = InspectFactory(LD); const REL = RelationsFactory(); const DLG = DialogFactory(); const run = LD.makeSession(); let img = null, insP = null, lastRes = null;\n' +
       'onmessage = (e) => { const d = e.data;\n' +
-      '  if (d.rid !== undefined) { let r = null, er = null; try { r = insP && lastRes ? REL.build(lastRes, insP, { image: img }) : null; } catch (err) { er = String((err && err.stack) || err); } postMessage({ rid: d.rid, relations: r, relErr: er }); return; }\n' +
+      '  if (d.rid !== undefined) { let r = null, er = null; try { r = insP && lastRes ? REL.build(lastRes, insP, { image: img }) : null; if (r) { try { r.dialogs = DLG.runGraph(r, insP, img); } catch (err2) { r.dialogs = null; } } } catch (err) { er = String((err && err.stack) || err); } postMessage({ rid: d.rid, relations: r, relErr: er }); return; }\n' +
       '  if (d.explain) { let r = null; try { r = run.explain(d.explain[0], d.explain[1]); } catch (err) { r = { kind: "eroare", title: String(err), facts: [] }; } postMessage({ eid: d.eid, explanation: r }); return; }\n' +
       '  if (d.iend !== undefined) { let r = null; try { r = insP ? [insP.inspectEnd(d.iend, 0), insP.inspectEnd(d.iend, 1)] : null; } catch (err) { r = null; } postMessage({ ieid: d.ieid, ends: r }); return; }\n' +
       '  if (d.image) img = d.image;\n' +
@@ -962,7 +965,7 @@ function renderSummary() {
     if (!G.staves.length) add('relații: niciun portativ');
     else {
       add(`${G.staves.length} portative în ${G.systems.length} sisteme · ${G.measures.length} măsuri · S ${G.frame.S.toFixed(1)} px · θ ${G.frame.thetaStaff.toFixed(1)}°`);
-      add(`cap–tijă ${G.links.headStem.length} · grindă–tijă ${G.links.beamStem.length} · steaguri ${G.stems.reduce((n, s) => n + (s.flagCount || 0), 0)} · puncte ${G.dots.length} · alterație–cap ${G.links.accidentalHead.length} · întregi ${G.wholeNotes.length} · pauze ${G.rests.length} · legato ${(G.slurs || []).length} · legături ${(G.ties || []).length}`);
+      add(`cap–tijă ${G.links.headStem.length} · grindă–tijă ${G.links.beamStem.length} · steaguri ${G.stems.reduce((n, s) => n + (s.flagCount || 0), 0)} · puncte ${G.dots.length} · alterație–cap ${G.links.accidentalHead.length} · întregi ${G.wholeNotes.length} · pauze ${G.rests.length} · legato ${(G.slurs || []).length} · legături ${(G.ties || []).length}` + (G.dialogs ? ` · măsuri dovedite ${G.dialogs.filter((d) => d.verdict === 'dovedit').length}/${G.dialogs.length}` : ''));
     }
   }
 }
@@ -1093,7 +1096,9 @@ function requestRelations() {
     let r = null, er = null;
     try {
       if (!S.insP) S.insP = INS.prepare({ data: S.imageData.data, width: S.W, height: S.H }, S.res);
-      r = REL.build(S.res, S.insP, { image: { data: S.imageData.data, width: S.W, height: S.H } });
+      const im = { data: S.imageData.data, width: S.W, height: S.H };
+      r = REL.build(S.res, S.insP, { image: im });
+      try { r.dialogs = DLG.runGraph(r, S.insP, im); } catch (err2) { r.dialogs = null; }
     } catch (err) { er = String((err && err.stack) || err); }
     if (id === S.relId) gotRelations(r, er);
   }, 30);
@@ -1155,7 +1160,13 @@ function drawRelations(lw) {
   };
   if (G.frame.S * S.z >= 6) {
     ctx.font = '600 11px ' + css('--font-num'); ctx.fillStyle = colBar;
-    for (const m of G.measures) { const [x, y] = stPt(m.staff, m.u0 + 0.3, -2.9); if (inView(x, y, 20)) { ctx.globalAlpha = dim; ctx.fillText(String(m.index), sx(x), sy(y)); ctx.globalAlpha = 1; } }
+    const VCOL = { dovedit: '#3ddc84', 'cel mai probabil': '#ffb300', 'contradicție': '#ff5f5f' };
+    for (const m of G.measures) {
+      const [x, y] = stPt(m.staff, m.u0 + 0.3, -2.9); if (!inView(x, y, 20)) continue;
+      const dl = G.dialogs && G.dialogs[m.id], vc = dl && VCOL[dl.verdict];
+      ctx.globalAlpha = dim; ctx.fillStyle = vc || colBar; ctx.fillText(String(m.index) + (dl ? (dl.verdict === 'dovedit' ? ' ✓' : dl.verdict === 'contradicție' ? ' ✗' : ' ?') : ''), sx(x), sy(y)); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = colBar;
   }
   for (const sy0 of G.systems) {
     if (sy0.staves.length < 2) continue;
@@ -1293,6 +1304,15 @@ function relRows(L) {
       const m = G.measures[s.measure], b = m.beatSum || {};
       R.push(['măsura: durate', `${b.total} pătrimi` + (b.expected ? ` (obișnuit pe pagină: ${b.expected})` : '') + ` · neexplicate: ${m.unclaimed ? m.unclaimed.lines.length : 0} linii, ${m.unclaimed ? m.unclaimed.masses.length : 0} mase`]);
       if (m.signals && m.signals.length) { const c = {}; m.signals.forEach((x) => { c[x.kind] = (c[x.kind] || 0) + 1; }); R.push(['măsura: semnale', Object.entries(c).map(([k, n]) => `${k} ×${n}`).join(', ')]); }
+      const dl = G.dialogs && G.dialogs[s.measure];
+      if (dl) {
+        R.push(['dialog ochi ↔ mate', `${dl.verdict} (măsura de ${dl.target} pătrimi${dl.questions ? `, ${dl.questions} întrebări` : ''})`]);
+        const mine = dl.solution && dl.solution.find((x) => x.eventId === 's' + s.id);
+        if (mine) R.push(['durată după dialog', `${mine.name} (${mine.quarters} pătrimi)` + (dl.verdict === 'dovedit' ? '' : ' — nedovedit')]);
+        const T = dl.transcript, MAX = 14;
+        T.slice(0, MAX).forEach((t) => R.push([t.from === 'ochi' ? '👁 ochi' : '∑ mate', t.text]));
+        if (T.length > MAX) { R.push(['…', `încă ${T.length - MAX - 1} replici`]); R.push(['∑ mate', T[T.length - 1].text]); }
+      }
     }
   } else if (role.kind === 'grindă') {
     R.push(['în graf', `grindă (${role.beam.thicknessS.toFixed(2)} S, ${role.beam.angle.toFixed(1)}° față de portativ) · tije: ${role.beam.stems.join(', ')}`]);
