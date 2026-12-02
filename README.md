@@ -80,7 +80,7 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
    sub altă trăsătură. Fragmentele scurte ale unei linii subțiri tăiate des de linii transversale se leagă așa ÎNAINTE
    de a fi luate drept puncte. Peste hârtie albă nu se leagă perechi (grinzi vecine, rânduri de text): doar șiruri de
    ≥ 3 liniuțe coliniare cu perioadă uniformă și capete libere (linii întrerupte) și puncte aliniate cu pasul de cel
-   mult 4 diametre (linii punctate). Vechea regulă pentru alb rămâne opțională ().
+   mult 4 diametre (linii punctate). Vechea regulă pentru alb rămâne opțională (`bridgeWhite: true`).
 7. **Dreapta ca model.** O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea,
    inclusiv pe sub alte obiecte (cap de notă, grindă, pauză), până reapare hârtia albă. Cârligele de la
    capete se taie, cocoașele scurte din interior se readuc pe dreaptă.
