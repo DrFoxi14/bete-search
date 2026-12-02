@@ -75,9 +75,12 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
    prag mic pentru continuare. Pragurile cresc cu zgomotul ALB al imaginii, măsurat doar pe fundal: pe perechi
    de pixeli de hârtie la distanța 1, 2, 3, varianța diferențelor e 2σ² + textură·k + textură·k²; extrapolarea
    la k → 0 (2σ² = 3V₁ − 3V₂ + V₃) separă zgomotul de fibra hârtiei, iar gravura densă nu intră deloc în calcul.
-6. **Goluri.** Capetele care se continuă unul pe altul (paralele, pe prelungire, la cel mult „gol maxim” ×
-   grosimea liniei) se leagă; peste hârtie albă doar între bucăți de aceeași grosime, peste un gol acoperit de
-   cerneală (ocluzie) până la golul maxim. Punctele aliniate la distanțe regulate formează linii punctate.
+6. **Goluri.** Două bucăți care se continuă una pe alta (paralele, pe prelungire, la cel mult „gol maxim” ×
+   grosimea liniei) se leagă doar peste un gol ACOPERIT de cerneală — ocluzie: cerneală pe tot golul, linia trece pe
+   sub altă trăsătură. Fragmentele scurte ale unei linii subțiri tăiate des de linii transversale se leagă așa ÎNAINTE
+   de a fi luate drept puncte. Peste hârtie albă nu se leagă perechi (grinzi vecine, rânduri de text): doar șiruri de
+   ≥ 3 liniuțe coliniare cu perioadă uniformă și capete libere (linii întrerupte) și puncte aliniate cu pasul de cel
+   mult 4 diametre (linii punctate). Vechea regulă pentru alb rămâne opțională ().
 7. **Dreapta ca model.** O dreaptă găsită se prelungește exact pe direcția ei cât timp e cerneală sub ea,
    inclusiv pe sub alte obiecte (cap de notă, grindă, pauză), până reapare hârtia albă. Cârligele de la
    capete se taie, cocoașele scurte din interior se readuc pe dreaptă.
