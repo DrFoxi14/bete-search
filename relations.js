@@ -43,7 +43,10 @@ function RelationsFactory() {
     accReach: 4,          // capul e la dreapta alterației, la cel mult atâția S
     keyZone: 12,          // armura: în primii atâția S ai portativului, înaintea primului cap de notă
     headZone: 6,          // un cap de notă stă la cel mult atâția S de linia din mijloc a portativului (linii suplimentare)
-    clefZone: 3,          // primii atâția S ai portativului sunt ai cheii: acolo nu sunt note
+    clefZone: 3.5,        // primii atâția S ai portativului sunt ai cheii: acolo nu sunt note
+    chordLen: 4,          // o tijă de cel puțin atâția S, cu un cap găsit, poate avea capete și de-a lungul ei (acord)
+    barThick: 0.3,        // bară de măsură groasă (finală): grosime ≥ atât × S
+    barGroup: 0.9,        // barele la cel mult atâția S una de alta formează o singură bară (dublă, finală)
   };
 
   // ------------------------------------------------------------------
@@ -214,7 +217,7 @@ function RelationsFactory() {
     const t0 = Date.now(), o = Object.assign({}, DEFAULTS, opts || {});
     const lines = (result && result.lines) || [], byId = new Map(lines.map((L) => [L.id, L]));
     const th = dominantDirection(lines), staves = findStaves(lines, th, o);
-    const empty = { frame: { theta: th / DEG, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], stems: [], heads: [], beams: [], accidentals: [], barlines: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [] }, stats: { ms: Date.now() - t0 } };
+    const empty = { frame: { theta: th / DEG, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], systems: [], measures: [], bars: [], barlines: [], stems: [], heads: [], wholeNotes: [], rests: [], dots: [], beams: [], accidentals: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [], headDot: [], stemFlag: [] }, stats: { ms: Date.now() - t0 } };
     if (!staves.length) return empty;
     const d0 = [Math.cos(th), Math.sin(th)], n0 = [-d0[1], d0[0]];
     const Ucoord = (x, y) => x * d0[0] + y * d0[1], Vcoord = (x, y) => x * n0[0] + y * n0[1];
@@ -229,46 +232,223 @@ function RelationsFactory() {
       return best;
     };
     const masses = P && P.masses ? P.masses() : [];
+    // masele globale, indexate pe o grilă (căutare rapidă în jurul unui segment)
+    const MG = 32, mgrid = new Map();
+    masses.forEach((M) => { const k = Math.floor(M.x / MG) + ',' + Math.floor(M.y / MG); if (!mgrid.has(k)) mgrid.set(k, []); mgrid.get(k).push(M); });
+    const massGrid = (x1, y1, x2, y2, r) => {
+      const out = [];
+      for (let gy = Math.floor((Math.min(y1, y2) - r) / MG); gy <= Math.floor((Math.max(y1, y2) + r) / MG); gy++)
+        for (let gx = Math.floor((Math.min(x1, x2) - r) / MG); gx <= Math.floor((Math.max(x1, x2) + r) / MG); gx++)
+          for (const M of mgrid.get(gx + ',' + gy) || []) if (distToSeg(M.x, M.y, x1, y1, x2, y2) <= r) out.push(M);
+      return out;
+    };
     const S0 = median(staves.map((St) => St.S));
 
-    // --- liniile perpendiculare pe portativ, subțiri ---
-    const perpLines = [], perpPieces = [];
+    // --- liniile perpendiculare pe portativ: bucăți drepte (sau curbe aproape drepte), lipite în lanțuri coliniare ---
+    // (cu tot cu cele groase: bara finală a unei piese e groasă; tijele și liniile alterațiilor sunt subțiri)
+    const perpPieces = [];
     for (const L of lines) {
       if (L.closed || staffRow.has(L.id) || !(L.length > 0)) continue;
-      const e = endsOf(L); if (!e) continue;
-      // (o bucată scurtă are direcția măsurată cu zgomot: toleranță dublă; linia întreagă e verificată după lipire)
-      const a = axial(L); if (angDiff(a, th + Math.PI / 2) > (L.length < 1.5 * S0 ? 2 : 1) * o.stemAngle * DEG) continue;
-      if (L.type !== 'straight') { // o curbă aproape dreaptă (tijă ușor îndoită la scanare) trece; una curbată, nu
-        const [p, q] = e; let dev = 0; for (const r of L.points) dev = Math.max(dev, distToSeg(r[0], r[1], p[0], p[1], q[0], q[1]));
-        if (dev > 0.25 * S0) continue;
+      let e = endsOf(L); if (!e) continue;
+      if (L.type !== 'straight') {
+        // o tijă e o trăsătură dreaptă, nu un arc: o curbă trece doar dacă MIEZUL ei (fără ~0.8 S la fiecare capăt, unde
+        // se poate agăța de un cap sau de o grindă) e drept; tija se măsoară atunci pe dreapta miezului
+        const pts = L.points, [p, q] = e, core = pts.filter((r) => Math.hypot(r[0] - p[0], r[1] - p[1]) > 0.8 * S0 && Math.hypot(r[0] - q[0], r[1] - q[1]) > 0.8 * S0);
+        if (core.length < 3) { // (o bucată prea scurtă pentru un miez: dreaptă dacă abaterea de la coardă e mică)
+          let dv = 0; for (const r of pts) dv = Math.max(dv, distToSeg(r[0], r[1], p[0], p[1], q[0], q[1]));
+          if (dv > 0.12 * S0) continue;
+        } else {
+        const c0 = core[0], c1 = core[core.length - 1], cl = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]); if (!(cl > 0)) continue;
+        let dev = 0; for (const r of core) dev = Math.max(dev, distToSeg(r[0], r[1], c0[0], c0[1], c1[0], c1[1]));
+        if (dev > 0.12 * S0) continue;
+        const ux = (c1[0] - c0[0]) / cl, uy = (c1[1] - c0[1]) / cl, pr = (r) => { const t = (r[0] - c0[0]) * ux + (r[1] - c0[1]) * uy; return [c0[0] + t * ux, c0[1] + t * uy]; };
+        if (distToSeg(p[0], p[1], ...pr(p), ...pr(p)) > 0.5 * S0 || distToSeg(q[0], q[1], ...pr(q), ...pr(q)) > 0.5 * S0) continue;
+        e = [pr(p), pr(q)];
+        }
       }
+      // (o bucată scurtă are direcția măsurată cu zgomot: toleranță dublă; linia întreagă e verificată după lipire)
+      const a = ((Math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]) % Math.PI) + Math.PI) % Math.PI;
+      if (angDiff(a, th + Math.PI / 2) > (L.length < 1.5 * S0 ? 2 : 1) * o.stemAngle * DEG) continue;
       const mid = [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2], pa = provAt(mid[0], mid[1]), S = pa.St.S;
-      if (L.thickness > o.stemThick * S || L.length < 0.5 * S) continue;
+      if (L.thickness > 0.8 * S || L.length < 0.5 * S) continue;
       const pe = e.map((p) => ({ x: p[0], y: p[1], U: Ucoord(p[0], p[1]), V: Vcoord(p[0], p[1]) })).sort((p, q) => p.V - q.V);
       perpPieces.push({ L, staff: pa.k, S, pe, U: (pe[0].U + pe[1].U) / 2, V0: pe[0].V, V1: pe[1].V });
     }
     // bucățile coliniare ale aceleiași linii, despărțite de un gol mic (o linie care o traversează — de portativ, de
     // grindă — o poate rupe la extracție): o singură linie, cu toate bucățile ei
-    perpPieces.sort((p, q) => p.staff - q.staff || p.V0 - q.V0);
+    perpPieces.sort((p, q) => p.V0 - q.V0);
     const par = perpPieces.map((_, i) => i), root = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
     for (let i = 0; i < perpPieces.length; i++) for (let j = i + 1; j < perpPieces.length; j++) {
-      const A = perpPieces[i], B = perpPieces[j]; if (B.staff !== A.staff) break;
-      const S = A.S, gap = B.V0 - A.V1;
-      if (gap > 0.45 * S) continue;
+      const A = perpPieces[i], B = perpPieces[j], S = Math.min(A.S, B.S), gap = B.V0 - A.V1;
+      if (B.V0 - A.V1 > 0.45 * S && B.V0 > A.V1) { if (B.V0 - A.V1 > 2 * S0) break; continue; }
       // (grosimea unei bucăți scurte e măsurată zgomotos: până la 2.5×)
       if (gap < -0.3 * S || Math.abs(B.U - A.U) > 0.25 * S || Math.max(A.L.thickness, B.L.thickness) > 2.5 * Math.min(A.L.thickness, B.L.thickness)) continue;
       par[root(j)] = root(i);
     }
     const chains = new Map(); perpPieces.forEach((P0, i) => { const r = root(i); if (!chains.has(r)) chains.set(r, []); chains.get(r).push(P0); });
+    const perpAll = [];
     for (const ch of chains.values()) {
       const top = ch.reduce((a, b) => (b.V0 < a.V0 ? b : a)), bot = ch.reduce((a, b) => (b.V1 > a.V1 ? b : a)), main = ch.reduce((a, b) => (b.L.length > a.L.length ? b : a));
-      const St = staves[main.staff], S = main.S, ends = [top.pe[0], bot.pe[1]].map((q) => Object.assign({}, q, { pv: staffPosProv(St, q.U, q.V) }));
-      const length = Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y);
+      const length = Math.hypot(bot.pe[1].x - top.pe[0].x, bot.pe[1].y - top.pe[0].y);
+      const mx = (top.pe[0].x + bot.pe[1].x) / 2, my = (top.pe[0].y + bot.pe[1].y) / 2, pa = provAt(mx, my), St = pa.St, S = St.S;
+      const ends = [top.pe[0], bot.pe[1]].map((q) => Object.assign({}, q, { pv: staffPosProv(St, q.U, q.V) }));
       if (length < 1.2 * S) continue;
       const ca = ((Math.atan2(ends[1].y - ends[0].y, ends[1].x - ends[0].x) % Math.PI) + Math.PI) % Math.PI;
       if (angDiff(ca, th + Math.PI / 2) > o.stemAngle * DEG) continue;
-      const L = ch.length === 1 ? main.L : { id: main.L.id, type: 'straight', thickness: median(ch.map((q) => q.L.thickness)), length };
-      perpLines.push({ L, id: main.L.id, lineIds: ch.map((q) => q.L.id), staff: main.staff, S, ends, U: (ends[0].U + ends[1].U) / 2, V0: ends[0].V, V1: ends[1].V, len: length / S });
+      const thick = median(ch.map((q) => q.L.thickness));
+      const L = ch.length === 1 ? main.L : { id: main.L.id, type: 'straight', thickness: thick, length };
+      perpAll.push({ L, id: main.L.id, lineIds: ch.map((q) => q.L.id), staff: pa.k, S, ends, U: (ends[0].U + ends[1].U) / 2, V0: ends[0].V, V1: ends[1].V, len: length / S });
+    }
+    const perpLines = perpAll.filter((A) => A.L.thickness <= o.stemThick * A.S); // subțiri: tije, alterații, bare simple
+
+    // --- BARELE DE MĂSURĂ: linii perpendiculare care leagă liniile de margine ale unuia sau mai multor portative
+    // consecutive (fără să iasă din ele); una peste un singur portativ e bară doar dacă nu are niciun cap de notă lipit ---
+    const stOrder = staves.map((St, k) => k).sort((a, b) => staves[a].rows[2].a - staves[b].rows[2].a);
+    const barCand = [];
+    for (const A of perpAll) {
+      const spanned = [];
+      for (const k of stOrder) {
+        const St = staves[k]; if (A.U < St.U0 - St.S || A.U > St.U1 + St.S) continue;
+        const p0 = staffPosProv(St, A.ends[0].U, A.ends[0].V), p1 = staffPosProv(St, A.ends[1].U, A.ends[1].V);
+        if (Math.min(p0, p1) <= -2 + o.barReach && Math.max(p0, p1) >= 2 - o.barReach) spanned.push({ k, p0: Math.min(p0, p1), p1: Math.max(p0, p1) });
+      }
+      if (!spanned.length) continue;
+      const f = spanned[0], l = spanned[spanned.length - 1];
+      if (Math.abs(f.p0 + 2) > o.barReach || Math.abs(l.p1 - 2) > o.barReach) continue; // nu iese din portative
+      barCand.push({ A, staves: spanned.map((q) => q.k) });
+    }
+    // --- 2. CAPETE lipite de liniile perpendiculare: întâi sonde ieftine (inspectRegion) la capete; inspectAlong doar
+    // unde poate fi un acord cu tija vizibilă pe lângă capete (o linie destul de lungă, cu un cap deja găsit) ---
+    const headShaped = (M, S) => {
+      const sh = shapeOf(M); if (!sh) return null;
+      const A = (M.area || 0) / (S * S), maj = 2 * sh.a / S, min = 2 * sh.b / S;
+      if (A < o.headArea[0] || A > o.headArea[1] || maj < o.headMajor[0] || maj > o.headMajor[1] || min < o.headMinor[0] || min > o.headMinor[1] || maj > 2.2 * min) return null;
+      return sh;
+    };
+    // burta unui bemol: mică, goală (sau cu centrul gol)
+    const bulbShaped = (M, S) => {
+      const sh = shapeOf(M); if (!sh || !(M.hollow || M.centerEmpty)) return null;
+      const A = (M.area || 0) / (S * S); if (A < 0.12 || A > 0.9 || 2 * sh.a > 1.8 * S) return null;
+      return sh;
+    };
+    // distanța de la conturul elipsei până la segmentul tijei
+    const contactOf = (sh, A) => {
+      const [p, q] = [A.ends[0], A.ends[1]], dx = q.x - p.x, dy = q.y - p.y, l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((sh.cx - p.x) * dx + (sh.cy - p.y) * dy) / l2)) : 0;
+      const fx = p.x + t * dx, fy = p.y + t * dy, dd = Math.hypot(sh.cx - fx, sh.cy - fy);
+      if (dd < 1e-9) return -sh.b;
+      const phi = Math.atan2(fy - sh.cy, fx - sh.cx) - sh.axis, r = sh.a * sh.b / Math.hypot(sh.b * Math.cos(phi), sh.a * Math.sin(phi));
+      return dd - r;
+    };
+    // partea (în U provizoriu) pe care stă o masă față de tijă: din cât se întinde cerneala ei de fiecare parte
+    const sideOf = (M, A) => {
+      if (!M.bbox) return Math.sign(Ucoord(M.x, M.y) - A.U) || 1;
+      const [x0, y0, x1, y1] = M.bbox, us = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => Ucoord(x, y) - A.U);
+      return Math.max(...us) >= -Math.min(...us) ? 1 : -1;
+    };
+    const heads = [];
+    const headAt = (x, y, S) => heads.find((Hh) => Math.hypot(Hh.x - x, Hh.y - y) <= 0.35 * S);
+    const addHead = (M, sh, S, extra) => {
+      let Hh = headAt(sh.cx, sh.cy, S);
+      if (!Hh) {
+        const g = masses.find((G) => Math.hypot(G.x - M.x, G.y - M.y) <= 0.4 * S && Math.abs((G.area || 0) - (M.area || 0)) <= 0.5 * (M.area || 1));
+        Hh = { id: heads.length, x: sh.cx, y: sh.cy, a: sh.a, b: sh.b, axis: sh.axis, area: M.area, hollow: !!M.hollow, centerEmpty: !!M.centerEmpty, massId: g ? g.id : null, stems: [], split: false };
+        Object.assign(Hh, extra || {});
+        Hh.U = Ucoord(Hh.x, Hh.y);
+        heads.push(Hh);
+      }
+      return Hh;
+    };
+    // masele de cap (și burțile de bemol) lipite de o linie perpendiculară A
+    const inspectCand = (A) => {
+      const S = A.S, total = Math.hypot(A.ends[1].x - A.ends[0].x, A.ends[1].y - A.ends[0].y) || 1;
+      const endOf = (sh) => { // capătul lângă care stă centrul (pe direcția tijei), cât de departe de el, și poziția s
+        const ex = (A.ends[1].x - A.ends[0].x) / total, ey = (A.ends[1].y - A.ends[0].y) / total, s = (sh.cx - A.ends[0].x) * ex + (sh.cy - A.ends[0].y) * ey;
+        return s <= total / 2 ? { e: 0, from: s, s } : { e: 1, from: total - s, s };
+      };
+      const found = [], bulbs = [];
+      // (aceeași masă poate veni de două ori — tăiată, din inspectAlong, și întreagă, din sondă: rămâne cea mai mare)
+      const put = (list, it) => {
+        const k = list.findIndex((q) => Math.hypot(q.sh.cx - it.sh.cx, q.sh.cy - it.sh.cy) <= 0.45 * S);
+        if (k < 0) list.push(it); else if ((it.M.area || 0) > (list[k].M.area || 0)) list[k] = it;
+      };
+      const pieces = []; // toate masele văzute (pentru inelele rupte în arce)
+      const consider = (M) => {
+        if (M.bbox && !M.ring) pieces.push(M);
+        const sh = shapeOf(M); if (!sh || contactOf(sh, A) > o.headReach * S) return;
+        if (Math.abs(staffPosProv(staves[A.staff], Ucoord(sh.cx, sh.cy), Vcoord(sh.cx, sh.cy))) > o.headZone) return; // în dreptul portativului (titluri, versuri: nu)
+        // un cap de notă stă la un capăt al tijei (near) — sau, într-un acord, de-a lungul ei (lângă celelalte capete)
+        const at = endOf(sh), near = at.from <= 1.0 * S;
+        // (o tijă se prinde de cap pe o parte a lui: centrul capului e la cel puțin ~0.3 S lateral de ea — o linie care trece
+        //  prin mijlocul capului nu e tija lui; excepție: pata lată, centrată pe tijă, a unei secunde lipite)
+        const lat = Math.abs(Ucoord(sh.cx, sh.cy) - A.U), hs = headShaped(M, S);
+        if (hs && lat < 0.3 * S && 2 * hs.a <= 1.5 * S) return;
+        if (hs) { put(found, { M, sh: hs, e: at.e, s: at.s, near }); return; }
+        const bs = bulbShaped(M, S); if (bs && near) put(bulbs, { M, sh: bs, e: at.e, side: sideOf(M, A) });
+      };
+      // sondele: la fiecare capăt, de o parte și de alta (capul poate începe chiar dincolo de capătul tijei: discul e
+      // centrat puțin în afară și destul de mare cât să cuprindă un cap întreg — unul gol, tăiat, s-ar rupe în arce)
+      // (un cap găsit deja întreg printre masele reziduale globale, lipit de capăt, scutește sondele acelui capăt)
+      for (const M of massGrid(A.ends[0].x, A.ends[0].y, A.ends[1].x, A.ends[1].y, 1.5 * S)) if (headShaped(M, S)) consider(M);
+      if (P.inspectRegion) for (const e of [0, 1]) {
+        if (found.some((f) => f.near && f.e === e)) continue;
+        const E = A.ends[e], F = A.ends[1 - e], eo = [(E.x - F.x) / total, (E.y - F.y) / total];
+        for (const sg of [-1, 1]) for (const M of P.inspectRegion(E.x + 0.45 * S * eo[0] + sg * 0.5 * S * d0[0], E.y + 0.45 * S * eo[1] + sg * 0.5 * S * d0[1], 1.25 * S, A.id) || []) consider(M);
+      }
+      // burțile de bemol: și din masele reziduale globale de lângă capete (o sondă locală poate lipi burta de linia
+      // unui bemol vecin, din armură)
+      for (const M of massGrid(A.ends[0].x, A.ends[0].y, A.ends[1].x, A.ends[1].y, 1.5 * S)) if (bulbShaped(M, S)) {
+        const sh = shapeOf(M); if (contactOf(sh, A) > o.headReach * S) continue;
+        const at = endOf(sh); if (at.from <= 1.0 * S) put(bulbs, { M, sh, e: at.e, side: sideOf(M, A) });
+      }
+      // inspectAlong (coridorul liniei): dacă sondele n-au putut răspunde (nu există), sau pentru o linie scurtă, cât un
+      // bemol, fără nimic găsit (burta desenată din arce de linie)
+      // (capetele unui acord de-a lungul tijei: încă o pereche de sonde la 1 S și la 2 S de capătul cu capete)
+      if (P.inspectRegion && A.len >= o.chordLen) for (const e of [...new Set(found.filter((f) => f.near).map((f) => f.e))]) {
+        const E = A.ends[e], F = A.ends[1 - e], ei = [(F.x - E.x) / total, (F.y - E.y) / total];
+        for (const k of [1, 2]) for (const sg of [-1, 1]) for (const M of P.inspectRegion(E.x + k * S * ei[0] + sg * 0.5 * S * d0[0], E.y + k * S * ei[1] + sg * 0.5 * S * d0[1], 0.9 * S, A.id) || []) consider(M);
+      }
+      const needAlong = !P.inspectRegion || (!found.length && !bulbs.length && A.len <= 3.6);
+      if (P.inspectAlong && needAlong) for (const id of A.lineIds) for (const m of P.inspectAlong(id) || []) consider(m.mass);
+      // un cap gol tăiat în arce de o linie care trece prin el (o doime pe o linie a portativului): arcele mici de lângă
+      // capăt care înconjoară împreună un loc gol cât un cap (în sistemul portativului: ~0.9–1.8 × 0.6–1.3 S) = un cap gol
+      for (const e of [0, 1]) {
+        if (found.some((f) => f.near && f.e === e)) continue;
+        const E = A.ends[e], arcs = pieces.filter((M) => (M.area || 0) >= 0.02 * S * S && !headShaped(M, S) && Math.hypot(M.x - E.x, M.y - E.y) <= 1.4 * S);
+        const uniq = []; for (const M of arcs) if (!uniq.some((q) => Math.hypot(q.x - M.x, q.y - M.y) < 0.15 * S && Math.abs((q.area || 0) - (M.area || 0)) < 0.02 * S * S)) uniq.push(M);
+        if (uniq.length < 2) continue;
+        // (grupul crește din arcul cel mai apropiat de capăt, cât timp rămâne cât un cap: arcele a două capete vecine nu
+        //  se adună într-unul)
+        const ext = (list) => { let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (const M of list) { const [x0, y0, x1, y1] = M.bbox; for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) { const U = Ucoord(x, y), V = Vcoord(x, y); u0 = Math.min(u0, U); u1 = Math.max(u1, U); v0 = Math.min(v0, V); v1 = Math.max(v1, V); } } return { u0, u1, v0, v1 }; };
+        uniq.sort((p2, q2) => Math.hypot(p2.x - E.x, p2.y - E.y) - Math.hypot(q2.x - E.x, q2.y - E.y));
+        const grp = [uniq[0]], rest = uniq.slice(1);
+        for (;;) {
+          const g = ext(grp), gc = [(g.u0 + g.u1) / 2, (g.v0 + g.v1) / 2];
+          rest.sort((p2, q2) => Math.hypot(Ucoord(p2.x, p2.y) - gc[0], Vcoord(p2.x, p2.y) - gc[1]) - Math.hypot(Ucoord(q2.x, q2.y) - gc[0], Vcoord(q2.x, q2.y) - gc[1]));
+          const nx = rest.find((M) => { const t = ext(grp.concat([M])); return (t.u1 - t.u0) <= 1.8 * S && (t.v1 - t.v0) <= 1.3 * S; });
+          if (!nx) break; grp.push(nx); rest.splice(rest.indexOf(nx), 1);
+        }
+        if (grp.length < 2) continue;
+        const { u0, u1, v0, v1 } = ext(grp), ar = grp.reduce((s2, M) => s2 + (M.area || 0), 0), wU = (u1 - u0) / S, hV = (v1 - v0) / S;
+        if (wU < 0.7 || wU > 1.8 || hV < 0.6 || hV > 1.3 || ar > 0.9 * S * S || ar < 0.12 * S * S) continue;
+        // (de o parte și de alta a centrului: arcele înconjoară locul gol)
+        const cU = (u0 + u1) / 2, cV = (v0 + v1) / 2;
+        if (!grp.some((M) => Vcoord(M.x, M.y) < cV - 0.1 * S) || !grp.some((M) => Vcoord(M.x, M.y) > cV + 0.1 * S)) continue;
+        const cx = cU * d0[0] + cV * n0[0], cy = cU * d0[1] + cV * n0[1];
+        consider({ ring: true, x: cx, y: cy, area: ar, hollow: true, centerEmpty: true, bbox: [cx - (u1 - u0) / 2, cy - (v1 - v0) / 2, cx + (u1 - u0) / 2, cy + (v1 - v0) / 2], ellipse: { cx, cy, a: (u1 - u0) / 2, b: (v1 - v0) / 2, angle: -th / DEG }, moments: { a: (u1 - u0) / 2, b: (v1 - v0) / 2, angle: -th / DEG } });
+      }
+      return { found, bulbs, total };
+    };
+
+    // barele de măsură: subțiri sau groase; una subțire, peste un singur portativ, doar fără cap de notă lipit
+    const barlines = [], barIds = new Set();
+    // (una lângă altă bară — ≤ barGroup S, același portativ — face parte dintr-o bară compusă: dublă, finală)
+    const nextToBar = (b) => barCand.some((c) => c !== b && c.staves.some((k) => b.staves.indexOf(k) >= 0) && Math.abs(c.A.U - b.A.U) <= o.barGroup * b.A.S && (c.A.L.thickness > o.stemThick * c.A.S || c.staves.length > 1 || Math.abs(c.A.U - b.A.U) >= 0.3 * b.A.S));
+    for (const b of barCand) {
+      const A = b.A;
+      if (b.staves.length === 1 && A.L.thickness <= o.stemThick * A.S && !nextToBar(b)) { const r = inspectCand(A); if (r.found.length || r.bulbs.length) continue; }
+      A.lineIds.forEach((id) => barIds.add(id));
+      barlines.push({ id: barlines.length, lineId: A.id, lineIds: A.lineIds, staves: b.staves, thick: A.L.thickness >= o.barThick * A.S, thickness: A.L.thickness, x1: A.ends[0].x, y1: A.ends[0].y, x2: A.ends[1].x, y2: A.ends[1].y, U: A.U });
     }
 
     // --- elemente „bară” pentru alterații: linii scurte groase sau mase alungite, culcate față de portativ ---
@@ -292,7 +472,7 @@ function RelationsFactory() {
     // --- 4a. DIEZI și BECARI: două linii subțiri paralele, apropiate, + două bare care le leagă ---
     // Perechile se aleg GLOBAL, cele mai strânse întâi (o tijă de lângă un diez nu-i poate „fura” o linie).
     const accidentals = [], accLine = new Set();
-    const byU = perpLines.filter((A) => A.len <= 4).sort((p, q) => p.U - q.U);
+    const byU = perpLines.filter((A) => A.len <= 4 && !barIds.has(A.id)).sort((p, q) => p.U - q.U);
     const pairs = [];
     for (let i = 0; i < byU.length; i++) {
       const A = byU[i];
@@ -352,84 +532,16 @@ function RelationsFactory() {
       accidentals.push({ kind, lineIds: A.lineIds.concat(B.lineIds), bars: [b1, b2].map((b) => ({ kind: b.kind, id: b.id })), U: (A.U + B.U) / 2, V: (b1.V + b2.V) / 2, staff: A.staff, S: A.S });
     }
 
-    // --- 2. CAPETE lipite de liniile perpendiculare (inspectAlong; la capetele fără nimic, sonde inspectRegion) ---
-    const headShaped = (M, S) => {
-      const sh = shapeOf(M); if (!sh) return null;
-      const A = (M.area || 0) / (S * S), maj = 2 * sh.a / S, min = 2 * sh.b / S;
-      if (A < o.headArea[0] || A > o.headArea[1] || maj < o.headMajor[0] || maj > o.headMajor[1] || min < o.headMinor[0] || min > o.headMinor[1] || maj > 2.2 * min) return null;
-      return sh;
-    };
-    // burta unui bemol: mică, goală (sau cu centrul gol)
-    const bulbShaped = (M, S) => {
-      const sh = shapeOf(M); if (!sh || !(M.hollow || M.centerEmpty)) return null;
-      const A = (M.area || 0) / (S * S); if (A < 0.12 || A > 0.9 || 2 * sh.a > 1.8 * S) return null;
-      return sh;
-    };
-    // distanța de la conturul elipsei până la segmentul tijei
-    const contactOf = (sh, A) => {
-      const [p, q] = [A.ends[0], A.ends[1]], dx = q.x - p.x, dy = q.y - p.y, l2 = dx * dx + dy * dy;
-      const t = l2 > 0 ? Math.max(0, Math.min(1, ((sh.cx - p.x) * dx + (sh.cy - p.y) * dy) / l2)) : 0;
-      const fx = p.x + t * dx, fy = p.y + t * dy, dd = Math.hypot(sh.cx - fx, sh.cy - fy);
-      if (dd < 1e-9) return -sh.b;
-      const phi = Math.atan2(fy - sh.cy, fx - sh.cx) - sh.axis, r = sh.a * sh.b / Math.hypot(sh.b * Math.cos(phi), sh.a * Math.sin(phi));
-      return dd - r;
-    };
-    // partea (în U provizoriu) pe care stă o masă față de tijă: din cât se întinde cerneala ei de fiecare parte
-    const sideOf = (M, A) => {
-      if (!M.bbox) return Math.sign(Ucoord(M.x, M.y) - A.U) || 1;
-      const [x0, y0, x1, y1] = M.bbox, us = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => Ucoord(x, y) - A.U);
-      return Math.max(...us) >= -Math.min(...us) ? 1 : -1;
-    };
-    const heads = [];
-    const headAt = (x, y, S) => heads.find((Hh) => Math.hypot(Hh.x - x, Hh.y - y) <= 0.35 * S);
-    const addHead = (M, sh, S, extra) => {
-      let Hh = headAt(sh.cx, sh.cy, S);
-      if (!Hh) {
-        const g = masses.find((G) => Math.hypot(G.x - M.x, G.y - M.y) <= 0.4 * S && Math.abs((G.area || 0) - (M.area || 0)) <= 0.5 * (M.area || 1));
-        Hh = { id: heads.length, x: sh.cx, y: sh.cy, a: sh.a, b: sh.b, axis: sh.axis, area: M.area, hollow: !!M.hollow, centerEmpty: !!M.centerEmpty, massId: g ? g.id : null, stems: [], split: false };
-        Object.assign(Hh, extra || {});
-        Hh.U = Ucoord(Hh.x, Hh.y);
-        heads.push(Hh);
-      }
-      return Hh;
-    };
-    const cands = [], barlines = [];
+    // --- candidații de tijă: filtrare rapidă (lungime, poziție față de portativ, nu bară de măsură, subțire cât
+    // tijele paginii — o tijă e o trăsătură dreaptă și subțire, nu bucăți dintr-un arc gros), apoi capetele ---
+    const tStem = median(perpLines.filter((A) => A.len >= o.stemLen[0] && !barIds.has(A.id) && !accLine.has(A.id)).map((A) => A.L.thickness));
+    const cands = [];
     for (const A of perpLines) {
-      if (accLine.has(A.id) || A.len < 1.5) continue;
-      const S = A.S, Lz = A.L;
-      if (A.len > o.stemLen[1]) { if (A.len > 6) barlines.push({ lineId: A.id, staff: A.staff, multi: true }); continue; }
-      const pvs = A.ends.map((q) => q.pv).sort((x, y) => x - y);
-      const spansStaff = Math.abs(pvs[0] + 2) <= o.barReach && Math.abs(pvs[1] - 2) <= o.barReach;
-      const total = Math.hypot(A.ends[1].x - A.ends[0].x, A.ends[1].y - A.ends[0].y) || 1;
-      const endOf = (sh) => { // capătul lângă care stă centrul (pe direcția tijei), cât de departe de el, și poziția s
-        const ex = (A.ends[1].x - A.ends[0].x) / total, ey = (A.ends[1].y - A.ends[0].y) / total, s = (sh.cx - A.ends[0].x) * ex + (sh.cy - A.ends[0].y) * ey;
-        return s <= total / 2 ? { e: 0, from: s, s } : { e: 1, from: total - s, s };
-      };
-      const found = [], bulbs = [];
-      // (aceeași masă poate veni de două ori — din inspectAlong, tăiată de coridor, și întreagă din sondă: rămâne cea
-      //  mai mare dintre cele acceptate)
-      const put = (list, it) => {
-        const k = list.findIndex((q) => Math.hypot(q.sh.cx - it.sh.cx, q.sh.cy - it.sh.cy) <= 0.45 * S);
-        if (k < 0) list.push(it); else if ((it.M.area || 0) > (list[k].M.area || 0)) list[k] = it;
-      };
-      const consider = (M) => {
-        const sh = shapeOf(M); if (!sh || contactOf(sh, A) > o.headReach * S) return;
-        if (Math.abs(staffPosProv(staves[A.staff], Ucoord(sh.cx, sh.cy), Vcoord(sh.cx, sh.cy))) > o.headZone) return; // în dreptul portativului (titluri, versuri: nu)
-        // un cap de notă stă la un capăt al tijei (near) — sau, într-un acord, de-a lungul ei (lângă celelalte capete)
-        const at = endOf(sh), near = at.from <= 1.0 * S;
-        const hs = headShaped(M, S); if (hs) { put(found, { M, sh: hs, e: at.e, s: at.s, near }); return; }
-        const bs = bulbShaped(M, S); if (bs && near) put(bulbs, { M, sh: bs, e: at.e, side: sideOf(M, A) });
-      };
-      for (const id of A.lineIds) for (const m of P.inspectAlong(id) || []) consider(m.mass);
-      for (const e of [0, 1]) {
-        if (found.some((f) => f.e === e) || !P.inspectRegion) continue;
-        // (capul poate începe chiar dincolo de capătul tijei: discul e centrat puțin în afară și destul de mare cât să
-        //  cuprindă un cap întreg — un cap gol tăiat de marginea discului s-ar rupe în arce)
-        const E = A.ends[e], F = A.ends[1 - e], eo = [(E.x - F.x) / total, (E.y - F.y) / total];
-        for (const sg of [-1, 1]) for (const M of P.inspectRegion(E.x + 0.45 * S * eo[0] + sg * 0.5 * S * d0[0], E.y + 0.45 * S * eo[1] + sg * 0.5 * S * d0[1], 1.25 * S, A.id) || []) consider(M);
-      }
-      if (!found.length && !bulbs.length && spansStaff) { barlines.push({ lineId: A.id, staff: A.staff, multi: false }); continue; }
-      cands.push({ A, S, found, bulbs, total });
+      if (accLine.has(A.id) || barIds.has(A.id) || A.len < 1.5 || A.len > o.stemLen[1]) continue;
+      if (Math.min(A.ends[0].pv, A.ends[1].pv) > o.headZone + 1 || Math.max(A.ends[0].pv, A.ends[1].pv) < -o.headZone - 1) continue;
+      if (A.L.thickness > Math.max(2 * tStem, tStem + 0.08 * A.S)) continue;
+      const r = inspectCand(A);
+      cands.push({ A, S: A.S, found: r.found, bulbs: r.bulbs, total: r.total });
     }
 
     // --- bemoli (fără sensul portativului): o linie cu o singură „burtă” goală, mică, la un capăt, pe partea opusă
@@ -705,6 +817,202 @@ function RelationsFactory() {
     const beamStemOut = beamStem.filter((l) => finalId.has(l.stemId));
     const beamGroupsOut = beamGroups.map((g) => g.filter((id) => finalId.has(id))).filter((g) => g.length);
 
+    const staffS = (k) => staves[k].S;
+    const stemById = new Map(stemsOut.map((s) => [s.id, s]));
+    const usedLine = new Set([...staffRow, ...barIds, ...accLine]);
+    stemsOut.forEach((s) => (s.lineIds || [s.lineId]).forEach((id) => usedLine.add(id)));
+    const usedMass = new Set(headsOut.filter((h) => h.massId !== null).map((h) => h.massId));
+    // distanța de la un punct la cea mai apropiată tijă (segmentul ei)
+    const nearStem = (x, y) => { let d = Infinity; for (const s of stemsOut) d = Math.min(d, distToSeg(x, y, s.x1, s.y1, s.x2, s.y2)); return d; };
+
+    // --- 6. STEAGURI pe tijele fără grindă: ce se prinde de capătul liber, spre dreapta (sensul timpului) ---
+    // (a) o „grindă” prinsă de o singură tijă, fără nicio grindă comună cu alte tije, e de fapt un steag;
+    // (b) liniile (curbe sau drepte) și masele lipite de porțiunea liberă a tijei (ultimii ~2.5 S), întinse spre dreapta;
+    // steagurile se numără după locul unde se prind de tijă (la ≥ 0.5 S unul de altul), ca grinzile suprapuse.
+    const flagBeam = new Set();
+    for (const s of stemsOut) {
+      // (doar notele cu cap plin au steaguri: o doime nu are niciodată)
+      if (!s.heads.length || !s.freePoint || s.heads.every((k) => headsOut[k].hollow || headsOut[k].centerEmpty)) { s.flagCount = 0; continue; }
+      const own = s.beams.map((b) => beamsOut.find((B) => B.id === b)).filter(Boolean);
+      const solo = own.length && own.every((B) => B.stems.length === 1);
+      if (own.length && !solo) { s.flagCount = 0; continue; }
+      const S = staffS(s.staff), [fx, fy] = s.freePoint, [hx, hy] = s.headPoint, ls = Math.hypot(fx - hx, fy - hy) || 1, ex = (fx - hx) / ls, ey = (fy - hy) / ls;
+      const back = (x, y) => (fx - x) * ex + (fy - y) * ey; // depărtarea de capătul liber, spre capete
+      // fiecare steag traversează O DATĂ dreapta paralelă cu tija, la ~0.4 S spre dreapta (coada lui nu se mai întoarce
+      // până acolo): locurile de traversare, în S de la capătul liber, despărțite de ≥ 0.45 S = steaguri distincte
+      const att = [], probeU = s.u + 0.4;
+      const crossings = (pts) => { // traversările dreptei u = probeU de o polilinie (în S de la capătul liber)
+        const out = [];
+        for (let k = 1; k < pts.length; k++) {
+          const ua = project(pts[k - 1][0], pts[k - 1][1], s.staff).u, ub = project(pts[k][0], pts[k][1], s.staff).u;
+          if ((ua - probeU) * (ub - probeU) > 0 || ua === ub) continue;
+          const t = (probeU - ua) / (ub - ua), x = pts[k - 1][0] + t * (pts[k][0] - pts[k - 1][0]), y = pts[k - 1][1] + t * (pts[k][1] - pts[k - 1][1]);
+          out.push(back(x, y) / S);
+        }
+        return out;
+      };
+      const addCross = (pts, src) => { for (const c of crossings(pts)) if (c >= -0.4 && c <= 2.6) att.push({ s: c, src }); };
+      if (solo) own.forEach((B) => { flagBeam.add(B.id); addCross([[B.x1, B.y1], [B.x2, B.y2]], { kind: 'grindă', id: B.id }); if (!att.some((q) => q.src.id === B.id)) att.push({ s: Math.min(2.5, Math.max(0, back((B.x1 + B.x2) / 2, (B.y1 + B.y2) / 2) / S)), src: { kind: 'grindă', id: B.id } }); });
+      const a0 = [fx - 2.5 * S * ex, fy - 2.5 * S * ey], a1 = [fx + 0.3 * S * ex, fy + 0.3 * S * ey];
+      for (const L of lines) {
+        if (usedLine.has(L.id) || L.closed || !(L.length >= 0.3 * S) || L.length > 4 * S) continue;
+        const p = L.points || []; if (!p.length) continue;
+        let dmin = Infinity, umin = Infinity, umax = -Infinity;
+        for (const q of p) {
+          dmin = Math.min(dmin, distToSeg(q[0], q[1], a0[0], a0[1], a1[0], a1[1]));
+          const uq = project(q[0], q[1], s.staff).u - s.u; umin = Math.min(umin, uq); umax = Math.max(umax, uq);
+        }
+        if (dmin > 0.5 * S + (L.thickness || 0) / 2 || umin < -0.3 || umax > 2) continue; // lipit de tijă, spre dreapta, nu departe
+        addCross(p, { kind: 'linie', id: L.id });
+      }
+      for (const M of massGrid(a0[0], a0[1], a1[0], a1[1], 1.2 * S)) {
+        if (usedMass.has(M.id) || (M.area || 0) < 0.05 * S * S || !M.bbox) continue;
+        const sh = shapeOf(M); if (!sh || distToSeg(sh.cx, sh.cy, a0[0], a0[1], a1[0], a1[1]) > sh.a + 0.3 * S) continue;
+        const [x0, y0, x1, y1] = M.bbox, us = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => project(x, y, s.staff).u);
+        if (Math.min(...us) > probeU || Math.max(...us) < probeU || Math.min(...us) < s.u - 0.3) continue;
+        const c = back(sh.cx, sh.cy) / S; if (c >= -0.4 && c <= 2.6) att.push({ s: c, src: { kind: 'masă', id: M.id } });
+      }
+      att.sort((p2, q2) => p2.s - q2.s);
+      let n = 0, last = -Infinity; for (const a of att) { if (a.s - last >= 0.45) { n++; last = a.s; } }
+      s.flagCount = Math.min(n, 5); s.flags = att.map((a) => a.src);
+      if (solo) { s.beams = []; s.beamCount = 0; }
+    }
+    const beamsFinal = beamsOut.filter((B) => !flagBeam.has(B.id));
+    const beamStemFinal = beamStemOut.filter((l) => !flagBeam.has(l.beamId));
+    const beamGroupsFinal = beamGroupsOut.map((g) => g.filter((id) => (stemById.get(id) || {}).beams && stemById.get(id).beams.length)).filter((g) => g.length);
+    beamsFinal.forEach((B) => (B.lineIds || []).forEach((id) => usedLine.add(id)));
+    stemsOut.forEach((s) => (s.flags || []).forEach((f) => { if (f.kind === 'linie') usedLine.add(f.id); if (f.kind === 'masă') usedMass.add(f.id); }));
+    beamsFinal.forEach((B) => (B.massIds || []).forEach((id) => usedMass.add(id)));
+
+    // --- 7. NOTE ÎNTREGI: mase goale, ovale, cât un cap de notă, libere (fără tijă), în banda portativului; în afara
+    // portativului (|v| ≥ 3) o notă stă pe / lângă linii suplimentare: cel puțin cea mai apropiată de portativ există ---
+    const wholeNotes = [];
+    const ledgerAt = (k, u, kk) => lines.some((L) => {
+      if (L.type !== 'straight' || L.closed || staffRow.has(L.id)) return false;
+      const S = staffS(k); if (L.length < 1.0 * S || L.length > 4 * S || L.thickness > o.stemThick * S || angDiff(axial(L), th) > 5 * DEG) return false;
+      const e = endsOf(L), q = project((e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2, k);
+      return Math.abs(q.u - u) <= 1.2 && Math.abs(q.v - kk) <= 0.25;
+    });
+    const ledgersOK = (k, u, v) => Math.abs(v) < 2.75 || ledgerAt(k, u, 3 * Math.sign(v));
+    const freeOf = (x, y, r) => nearStem(x, y) > r && !headsOut.some((h) => Math.hypot(h.x - x, h.y - y) < 0.8 * staffS(h.staff));
+    const wholeCand = masses.filter((M) => !usedMass.has(M.id) && (M.hollow || M.centerEmpty));
+    for (const L of lines) { // un inel găsit de extractor ca o curbă închisă: masa lui, din inspecția locală
+      if (!L.closed || !P.inspectRegion || usedLine.has(L.id)) continue;
+      const p = L.points; let cx = 0, cy = 0; for (const q of p) { cx += q[0]; cy += q[1]; } cx /= p.length; cy /= p.length;
+      const S = provAt(cx, cy).St.S; if (!(L.length > 2 * S && L.length < 7 * S)) continue;
+      const M = (P.inspectRegion(cx, cy, 1.4 * S) || [])[0]; if (M && (M.hollow || M.centerEmpty)) wholeCand.push(Object.assign({}, M, { lineId: L.id }));
+    }
+    // (un inel rupt de extractor în bucăți scurte, groase: sonda locală la grupurile de bucăți libere, cât un cap)
+    if (P.inspectRegion) {
+      const pts = [];
+      for (const L of lines) {
+        if (usedLine.has(L.id) || L.closed || !(L.length > 0)) continue;
+        const e = endsOf(L), mx = (e[0][0] + e[1][0]) / 2, my = (e[0][1] + e[1][1]) / 2, S = provAt(mx, my).St.S;
+        if (L.length <= 2.5 * S && L.thickness >= 0.12 * S) pts.push([mx, my, S]);
+      }
+      for (const M of masses) if (!usedMass.has(M.id)) pts.push([M.x, M.y, provAt(M.x, M.y).St.S]);
+      const seen = [];
+      for (const [x, y, S] of pts) {
+        if (seen.some(([a2, b2]) => Math.hypot(a2 - x, b2 - y) < 0.9 * S)) continue;
+        const near2 = pts.filter(([a2, b2]) => Math.hypot(a2 - x, b2 - y) <= 1.2 * S);
+        if (near2.length < 2) continue;
+        const cx = near2.reduce((s2, q) => s2 + q[0], 0) / near2.length, cy = near2.reduce((s2, q) => s2 + q[1], 0) / near2.length;
+        const q = project(cx, cy, provAt(cx, cy).k); if (Math.abs(q.v) > o.headZone || q.u < o.clefZone || nearStem(cx, cy) < 0.9 * S) continue;
+        seen.push([cx, cy]);
+        const M = (P.inspectRegion(cx, cy, 1.3 * S) || [])[0];
+        // (liberă: nu atinge marginea sondei — nu se continuă cu altă trăsătură)
+        if (M && (M.hollow || M.centerEmpty) && M.bbox && Math.max(Math.abs(M.bbox[0] - cx), Math.abs(M.bbox[2] - cx), Math.abs(M.bbox[1] - cy), Math.abs(M.bbox[3] - cy)) < 1.3 * S - 1) wholeCand.push(Object.assign({}, M, { probe: true }));
+      }
+    }
+    for (const M of wholeCand) {
+      const sh = shapeOf(M); if (!sh) continue;
+      const pa = provAt(sh.cx, sh.cy), S = pa.St.S, maj = 2 * sh.a / S, min = 2 * sh.b / S;
+      // (cât un cap de notă, ceva mai lat: ~1.6 × 1.1 S, cu inelul gros — nu cârligul mic al unei pauze)
+      if (maj < 1.25 || maj > 2.2 || min < 0.75 || min > 1.6 || maj > 2.2 * min || (M.area || 0) < 0.3 * S * S) continue;
+      // (un inel cu o singură gaură, CENTRATĂ — nu bucla unei cifre sau a unei chei, cu gaura într-o parte)
+      const hE = M.holeEllipse; if (!hE || Math.hypot(hE.cx - sh.cx, hE.cy - sh.cy) > 0.15 * S || Math.max(hE.a, hE.b) < 0.25 * sh.a) continue;
+      const q = project(sh.cx, sh.cy, pa.k); if (Math.abs(q.v) > o.headZone || q.u < o.clefZone || !ledgersOK(pa.k, q.u, q.v)) continue;
+      if (!freeOf(sh.cx, sh.cy, sh.a + 0.3 * S) || accidentals.some((A) => A.bulb && Math.hypot(A.bulb.x - sh.cx, A.bulb.y - sh.cy) < S)) continue;
+      // (liberă: nicio linie perpendiculară pe portativ — tijă negăsită, trăsătura unei chei sau a unei cifre — n-o atinge)
+      if (perpAll.some((A) => A.len >= 1.5 && distToSeg(sh.cx, sh.cy, A.ends[0].x, A.ends[0].y, A.ends[1].x, A.ends[1].y) < sh.a + 0.2 * S)) continue;
+      if (wholeNotes.some((w) => Math.hypot(w.x - sh.cx, w.y - sh.cy) < 0.8 * S)) continue;
+      const h = { id: headsOut.length, x: sh.cx, y: sh.cy, staff: pa.k, u: q.u, v: q.v, pos: Math.round(2 * q.v) / 2, hollow: true, centerEmpty: !!M.centerEmpty, massId: M.lineId === undefined && !M.probe ? M.id : null, lineId: M.lineId === undefined ? null : M.lineId, area: (M.area || 0) / (S * S), size: [maj, min], axis: sh.axis, split: false, stems: [], whole: true };
+      headsOut.push(h); if (h.massId !== null) usedMass.add(h.massId); if (h.lineId !== null) usedLine.add(h.lineId);
+      wholeNotes.push({ id: wholeNotes.length, headId: h.id, x: h.x, y: h.y, staff: h.staff, u: h.u, v: h.v, pos: h.pos, massId: h.massId, lineId: h.lineId });
+      // (bucățile ei nu mai sunt libere: nici punct, nici pauză)
+      for (const L of lines) if (!usedLine.has(L.id) && !L.closed && L.points && L.points.every((pt) => Math.hypot(pt[0] - h.x, pt[1] - h.y) <= sh.a + 0.2 * S)) usedLine.add(L.id);
+      for (const M2 of masses) if (Math.hypot(M2.x - h.x, M2.y - h.y) <= sh.a) usedMass.add(M2.id);
+    }
+
+    // --- 8. PUNCTE DE PRELUNGIRE: mase mici, pline, rotunde, libere, imediat la DREAPTA capului (0.15–1.8 S de marginea
+    // lui), la aceeași înălțime — sau, pentru un cap pe linie, în spațiul vecin (± 0.5 S). Un punct deasupra / dedesubtul
+    // unui cap (staccato) nu e de prelungire. Al doilea punct (dublu) e la dreapta primului, la aceeași înălțime. ---
+    const dotCand = [];
+    for (const M of masses) {
+      if (usedMass.has(M.id) || M.hollow) continue;
+      const sh = shapeOf(M); if (!sh) continue;
+      const pa = provAt(sh.cx, sh.cy), S = pa.St.S, A = (M.area || 0) / (S * S);
+      if (A < 0.03 || A > 0.3 || 2 * sh.a > 0.7 * S || sh.a > 1.8 * sh.b) continue;
+      if (nearStem(sh.cx, sh.cy) < 0.35 * S) continue;
+      const q = project(sh.cx, sh.cy, pa.k); if (Math.abs(q.v) > o.headZone) continue;
+      dotCand.push({ M, x: sh.cx, y: sh.cy, staff: pa.k, u: q.u, v: q.v, used: false });
+    }
+    const halfW = (h) => { const S = staffS(h.staff), a = h.size[0] * S / 2, b = h.size[1] * S / 2, ph = h.axis - th; return Math.hypot(a * Math.cos(ph), b * Math.sin(ph)) / S; };
+    const staccato = (d) => headsOut.some((h) => h.staff === d.staff && Math.abs(h.u - d.u) <= 0.6 && Math.abs(h.v - d.v) >= 0.6 && Math.abs(h.v - d.v) <= 2.2);
+    const dvOK = (h, dv) => { const onLine = Math.abs(h.pos - Math.round(h.pos)) < 0.25; return Math.abs(dv) <= 0.3 || (onLine && Math.abs(Math.abs(dv) - 0.5) <= 0.25); };
+    const pairs2 = [];
+    for (const h of headsOut) for (const d of dotCand) {
+      if (d.staff !== h.staff) continue;
+      const du = d.u - h.u - halfW(h), dv = d.v - h.v;
+      if (du < 0.15 || du > 1.8 || !dvOK(h, dv) || staccato(d)) continue;
+      pairs2.push({ h, d, score: Math.abs(dv) + 0.2 * du });
+    }
+    pairs2.sort((p2, q2) => p2.score - q2.score);
+    const dots = [], headDots = new Map();
+    for (const { h, d } of pairs2) {
+      if (d.used || headDots.has(h.id)) continue;
+      d.used = true; const dd = { id: dots.length, x: d.x, y: d.y, staff: d.staff, u: d.u, v: d.v, head: h.id, order: 1, massId: d.M.id };
+      dots.push(dd); headDots.set(h.id, [dd]);
+    }
+    for (const [hid, list] of headDots) { // al doilea punct
+      const f = list[0]; let best = null;
+      for (const d of dotCand) { if (d.used || d.staff !== f.staff) continue; const du = d.u - f.u; if (du < 0.3 || du > 1.2 || Math.abs(d.v - f.v) > 0.3) continue; if (!best || du < best.du) best = { d, du }; }
+      if (best) { best.d.used = true; const dd = { id: dots.length, x: best.d.x, y: best.d.y, staff: best.d.staff, u: best.d.u, v: best.d.v, head: hid, order: 2, massId: best.d.M.id }; dots.push(dd); list.push(dd); }
+    }
+    dots.forEach((d) => usedMass.add(d.massId));
+    headsOut.forEach((h) => { h.dots = (headDots.get(h.id) || []).length; });
+
+    // --- 9. PAUZE DE MĂSURĂ: un dreptunghi plin, culcat pe portativ, lipit pe O SINGURĂ parte a unei linii de portativ
+    // (fără s-o traverseze simetric): atârnat sub linie = pauza întreagă (4 timpi), așezat pe linie = doimea (2 timpi) ---
+    const rests = [];
+    const restAt = (src, cx, cy, len, thick, axis) => {
+      const pa = provAt(cx, cy), S = pa.St.S;
+      if (len < 0.7 * S || len > 1.9 * S || thick < 0.2 * S || thick > 0.8 * S || angDiff(axis, th) > 15 * DEG) return;
+      const q = project(cx, cy, pa.k); if (Math.abs(q.v) >= 2 || q.u < o.clefZone) return; // în interiorul portativului
+      const k = Math.max(-2, Math.min(2, Math.round(q.v))), off = q.v - k, hh = thick / 2 / S;
+      if (Math.abs(off) < 0.1 || Math.abs(off) > 0.5 || Math.abs(Math.abs(off) - hh) > 0.2) return; // lipit pe o parte
+      if (!freeOf(cx, cy, 0.4 * S) || rests.some((r) => Math.hypot(r.x - cx, r.y - cy) < 0.8 * S)) return;
+      if (accidentals.some((A) => Math.hypot(A.U * d0[0] + A.V * n0[0] - cx, A.U * d0[1] + A.V * n0[1] - cy) < 1.2 * S)) return; // nu o bucată de alterație
+      rests.push({ id: rests.length, type: 'barRest', beats: off > 0 ? 4 : 2, side: off > 0 ? 'sub linie' : 'peste linie', line: k, x: cx, y: cy, staff: pa.k, u: q.u, v: q.v, source: src });
+    };
+    for (const M of masses) {
+      if (usedMass.has(M.id) || M.hollow || M.centerEmpty) continue;
+      const sh = shapeOf(M); if (!sh || sh.a < 1.5 * sh.b) continue;
+      restAt({ kind: 'masă', id: M.id }, sh.cx, sh.cy, 2 * sh.a, 2 * sh.b, sh.axis);
+    }
+    for (const L of lines) {
+      if (usedLine.has(L.id) || L.closed || L.type !== 'straight') continue;
+      const e = endsOf(L); restAt({ kind: 'linie', id: L.id }, (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2, L.length + L.thickness, L.thickness, axial(L));
+    }
+
+    // --- 10. DURATE (în pătrimi): cap gol cu tijă = 2, întreagă = 4, cap plin = 1 / 2^(grinzi + steaguri); puncte ×1.5, ×1.75
+    for (const h of headsOut) {
+      const s = h.stems.length ? stemById.get(h.stems[0]) : null;
+      let d = h.whole ? 4 : (h.hollow || h.centerEmpty) ? 2 : 1 / 2 ** ((s ? s.beamCount + (s.flagCount || 0) : 0));
+      if (!h.whole && !(h.hollow || h.centerEmpty) && s) d = 1 / 2 ** (s.beamCount + (s.flagCount || 0));
+      h.duration = d * (h.dots === 1 ? 1.5 : h.dots === 2 ? 1.75 : 1);
+    }
+
     // --- 4b. alterație → cap (→ tijă); armura ---
     const accidentalHead = [], accOut = [];
     const firstHeadU = new Map(); headsOut.forEach((h) => { if (!firstHeadU.has(h.staff) || h.u < firstHeadU.get(h.staff)) firstHeadU.set(h.staff, h.u); });
@@ -729,10 +1037,56 @@ function RelationsFactory() {
       accOut.push(acc);
     });
 
+    // --- 11. BARE DE MĂSURĂ, MĂSURI, SISTEME ---
+    // Barele de lângă una alta (≤ barGroup S) pe același portativ formează o singură bară: simplă, dublă (două subțiri),
+    // finală (subțire, apoi groasă, în sensul timpului), de început (groasă, apoi subțire) sau groasă. O bară care trece
+    // prin mai multe portative consecutive le pune în același sistem (pian, cor). Fiecare portativ se împarte în măsuri,
+    // în ordinea timpului (u).
+    const barOut = barlines.map((b) => {
+      const S = staffS(b.staves[0]), u = {};
+      b.staves.forEach((k) => { u[k] = project((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, k).u; });
+      return Object.assign({}, b, { thicknessS: b.thickness / S, u, multi: b.staves.length > 1 });
+    });
+    const spar = staves.map((_, k) => k), sroot = (k) => { while (spar[k] !== k) { spar[k] = spar[spar[k]]; k = spar[k]; } return k; };
+    barOut.forEach((b) => { for (let i = 1; i < b.staves.length; i++) spar[sroot(b.staves[i])] = sroot(b.staves[0]); });
+    const vOrder = staves.map((_, k) => k).sort((a2, b2) => sign * (staves[a2].rows[2].a - staves[b2].rows[2].a)); // de sus în jos
+    const sysMap = new Map(), systems = [];
+    for (const k of vOrder) { const r = sroot(k); if (!sysMap.has(r)) { sysMap.set(r, systems.length); systems.push({ id: systems.length, staves: [] }); } systems[sysMap.get(r)].staves.push(k); }
+    const systemOf = (k) => sysMap.get(sroot(k));
+    const bars = [], measures = [];
+    staves.forEach((St, k) => {
+      const here = barOut.filter((b) => b.staves.indexOf(k) >= 0).sort((p2, q2) => p2.u[k] - q2.u[k]);
+      const groups = [];
+      for (const b of here) { const g = groups[groups.length - 1]; if (g && b.u[k] - g[g.length - 1].u[k] <= o.barGroup) g.push(b); else groups.push([b]); }
+      const myBars = groups.map((g) => {
+        const kinds = g.map((b) => (b.thick ? 'G' : 's')).join('');
+        const kind = kinds === 's' ? 'simplă' : kinds === 'G' ? 'groasă' : kinds === 'ss' ? 'dublă' : kinds === 'sG' ? 'finală' : kinds === 'Gs' ? 'început' : 'compusă';
+        const B = { id: bars.length, staff: k, system: systemOf(k), kind, barlines: g.map((b) => b.id), u: g.reduce((s2, b) => s2 + b.u[k], 0) / g.length, multi: g.some((b) => b.multi) };
+        bars.push(B); return B;
+      });
+      // măsurile: între bare consecutive (o bară chiar la începutul portativului — linia sistemului — e începutul)
+      const uEnd = (St.U1 - St.U0) / St.S, cuts = myBars.filter((B) => B.u > 1.5);
+      let prev = { u: 0, id: null }, idx = 0;
+      const push = (u0, u1, b0, b1) => { if (u1 - u0 < 1) return; measures.push({ id: measures.length, staff: k, system: systemOf(k), index: ++idx, u0, u1, startBar: b0, endBar: b1, stems: [], heads: [], wholeNotes: [], rests: [], accidentals: [] }); };
+      for (const B of cuts) { push(prev.u, B.u, prev.id, B.id); prev = { u: B.u, id: B.id }; }
+      if (uEnd - prev.u > 2) push(prev.u, uEnd, prev.id, null);
+    });
+    const measureAt = (k, u) => measures.find((m) => m.staff === k && u >= m.u0 && u < m.u1) || null;
+    stemsOut.forEach((s) => { const m = measureAt(s.staff, s.u); s.measure = m ? m.id : null; if (m) m.stems.push(s.id); });
+    headsOut.forEach((h) => { const m = measureAt(h.staff, h.u); h.measure = m ? m.id : null; if (m) m.heads.push(h.id); });
+    wholeNotes.forEach((w) => { const m = measureAt(w.staff, w.u); w.measure = m ? m.id : null; if (m) m.wholeNotes.push(w.id); });
+    rests.forEach((r) => { const m = measureAt(r.staff, r.u); r.measure = m ? m.id : null; if (m) m.rests.push(r.id); });
+    accOut.forEach((a2) => { if (a2.keySignature) return; const m = measureAt(a2.staff, a2.u); a2.measure = m ? m.id : null; if (m) m.accidentals.push(a2.id); });
+
     return {
-      frame, staves: stOut, stems: stemsOut, heads: headsOut, beams: beamsOut, accidentals: accOut, barlines,
-      beamGroups: beamGroupsOut,
-      links: { headStem, beamStem: beamStemOut, accidentalHead },
+      frame, staves: stOut.map((s) => Object.assign(s, { system: systemOf(s.id) })), systems, measures, bars, barlines: barOut,
+      stems: stemsOut, heads: headsOut, wholeNotes, rests, dots, beams: beamsFinal, accidentals: accOut,
+      beamGroups: beamGroupsFinal,
+      links: {
+        headStem, beamStem: beamStemFinal, accidentalHead,
+        headDot: dots.map((d) => ({ headId: d.head, dotId: d.id, order: d.order })),
+        stemFlag: stemsOut.filter((s) => s.flagCount).map((s) => ({ stemId: s.id, flagCount: s.flagCount })),
+      },
       stats: { ms: Date.now() - t0, candidates: perpLines.length, inspected: stems.length },
     };
   }

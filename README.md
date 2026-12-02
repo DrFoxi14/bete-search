@@ -36,9 +36,11 @@ python3 -m http.server 8000
   plină sau goală). La o linie selectată, detaliile arată ce e lipit de fiecare capăt al ei.
 - **Relații (relations.js)**: stratul muzical, calculat la cerere când bifezi stratul. Desenează capetele de notă
   legate de tijele lor (verde; punctat = cap gol), grinzile și punctul unde se prinde fiecare tijă (portocaliu, cu
-  numărul de grinzi suprapuse ×N), alterațiile (♯ ♮ ♭) cu o săgeată spre capul lor (armura: cerc punctat). Apasă pe
-  o tijă (sau pe un cap): se evidențiază tot ce e legat de ea, restul se estompează, iar fișa liniei arată capetele
-  (poziția pe portativ, partea, capătul, plin / gol), grinzile și alterațiile ei.
+  numărul de grinzi suprapuse ×N), steagurile (⚑N), punctele de prelungire, alterațiile (♯ ♮ ♭) cu o săgeată spre capul
+  lor (armura: cerc punctat), barele de măsură (turcoaz; cele groase mai groase), numărul fiecărei măsuri, acolada
+  sistemelor cu mai multe portative, notele întregi și pauzele de măsură („4 timpi” / „2 timpi”). Apasă pe o tijă (sau
+  pe un cap): se evidențiază tot ce e legat de ea, restul se estompează, iar fișa liniei arată capetele (poziția pe
+  portativ, partea, capătul, plin / gol), grinzile, steagurile, durata (cu punctele), alterațiile și măsura ei.
 - **Export**: JSON (toate punctele fiecărei linii, masele și capetele din inspect.js) sau CSV (rezumat).
 - **De ce?** (lângă zoom): atingi cerneala unde lipsește o linie și pagina spune ce s-a întâmplat acolo:
   e hârtie, e o pată, e o bucată urmărită și aruncată (prea scurtă, prea groasă față de lungime, nevăzută
@@ -154,10 +156,14 @@ pixeli ficși și nici „orizontal / vertical”.
 2. **Sensul portativului** (încotro e „dreapta”, timpul) se alege din conținut: alterațiile stau la stânga capului lor,
    iar bemolul are burta jos-dreapta pe linia lui — chiralitatea opusă oricărei note (cap jos-stânga cu tija în sus,
    sus-dreapta cu tija în jos; rotită cu 180°, o notă rămâne tot așa). Abia la egalitate de voturi: sensul implicit.
-3. **Tije.** Linii subțiri (≤ 0.35 S), perpendiculare pe portativ (± 10°), de 1.8–6 S; bucățile coliniare rupte de o
-   linie care le traversează se lipesc la loc. Capetele de notă (mase cu formă de cap, în S) vin din
-   `inspectAlong(tijă)` și, la capetele unde nu e nimic, din câte două sonde `inspectRegion` (o tijă se poate opri
-   puțin înaintea capului; un cap gol desenat din arce devine întreg). Capătul cu capete e cel liber de grinzi; la un
+3. **Tije.** Trăsături drepte și subțiri — cât tijele paginii (≤ 2 × grosimea lor tipică, ≤ 0.35 S) —, perpendiculare
+   pe portativ (± 10°), de 1.8–6 S; bucățile coliniare rupte de o linie care le traversează se lipesc la loc; o curbă
+   trece doar dacă miezul ei e drept (fără ~0.8 S la capete, unde se poate agăța de un cap), deci nu un arc (cifra „6”
+   dintr-o măsură 6/8 nu mai e tijă). Întâi o filtrare rapidă (lungime, poziție față de portativ, nu bară de măsură),
+   apoi capetele: sonde ieftine `inspectRegion` la fiecare capăt (o tijă se poate opri puțin înaintea capului; un cap
+   gol desenat din arce devine întreg; arcele unui cap gol tăiat de o linie de portativ se adună la loc), încă o pereche
+   de-a lungul tijelor lungi (acorduri), iar `inspectAlong` doar unde sondele nu răspund (o linie scurtă, cât un bemol,
+   fără nimic găsit). O tijă se prinde de cap pe o parte a lui (centrul capului la ≥ 0.3 S lateral). Capătul cu capete e cel liber de grinzi; la un
    acord se adaugă capetele lipite de-a lungul tijei (la ≥ 2 S de capătul liber) sau unele de altele dincolo de capăt;
    un cap atins de două tije e al celei al cărei capăt e mai aproape (la egalitate, al amândurora: unison). Secunda
    lipită (o pată centrată pe tijă, cât două capete, chiar dacă extractorul a făcut din ea o bară scurtă și groasă) se
@@ -169,11 +175,30 @@ pixeli ficși și nici „orizontal / vertical”.
    capăt are grinzi doar dacă una îl atinge chiar acolo; celelalte se adaugă din aproape în aproape (paralele, la
    ≤ 1.2 S una de alta). `beamCount` = câte înălțimi distincte (≥ 0.5 S între ele), cu tot cu cârligele scurte.
    Grupuri de grinzi: tijele legate prin aceeași grindă.
-5. **Alterații.** Diez / becar: două linii subțiri paralele, la 0.25–0.9 S una de alta, și două bare (linii groase sau
+5. **Steaguri** (pe tijele fără grindă, doar la capete pline): o „grindă” prinsă de o singură tijă e un steag; apoi
+   liniile și masele lipite de porțiunea liberă a tijei, întinse spre dreapta (sensul timpului). Fiecare steag
+   traversează o singură dată dreapta paralelă cu tija aflată la 0.4 S spre dreapta; traversările la ≥ 0.45 S una de
+   alta = `flagCount` (1 optime, 2 șaisprezecime…).
+6. **Alterații.** Diez / becar: două linii subțiri paralele, la 0.25–0.9 S una de alta, și două bare (linii groase sau
    mase alungite, culcate) care trec peste amândouă — barele care ies de ambele părți = diez, cele care închid o
    casetă, cu liniile decalate = becar. Bemol: o linie cu o singură burtă mică, goală (sau mult mai mică decât capetele
    paginii), jos-dreapta. Fiecare se leagă de capul de la dreapta ei (≤ 4 S), la aceeași înălțime (± 0.4 S), și prin
    el de tijă; fără cap, la începutul portativului (≤ 12 S, înaintea primului cap) = armură.
+7. **Note întregi:** mase goale, ovale (~1.25–2.2 × 0.75–1.6 S), cu o singură gaură centrată, libere (nicio tijă și
+   nicio linie perpendiculară nu le atinge), în banda portativului — iar în afara lui (|v| ≥ 3) doar lângă o linie
+   suplimentară. Și dintr-o sondă locală acolo unde un inel a fost rupt de extractor în bucăți scurte.
+8. **Puncte de prelungire:** mase mici, pline, rotunde, libere, la 0.15–1.8 S de marginea dreaptă a capului, la aceeași
+   înălțime (± 0.3 S) — sau, pentru un cap pe linie, în spațiul vecin (± 0.5 S); al doilea punct la dreapta primului.
+   Un punct deasupra / dedesubtul unui cap (staccato) nu e de prelungire.
+9. **Pauze de măsură** (`barRest`): un dreptunghi plin, culcat pe portativ, în interiorul lui, lipit pe o singură parte
+   a unei linii: atârnat sub linie = 4 timpi, așezat pe linie = 2 timpi.
+10. **Durate** (în pătrimi, pe fiecare cap): întreagă 4, cap gol cu tijă 2, cap plin 1 / 2^(grinzi + steaguri); un punct
+    ×1.5, două ×1.75.
+11. **Bare de măsură, măsuri, sisteme.** Barele (subțiri sau groase) leagă liniile de margine ale unuia sau mai multor
+    portative consecutive; una subțire peste un singur portativ, fără altă bară lângă ea, e bară doar fără cap de notă
+    lipit. Barele de lângă una alta (≤ 0.9 S) formează o bară: simplă, dublă, finală (subțire + groasă), de început
+    (groasă + subțire) sau groasă. O bară peste mai multe portative le pune în același sistem. Fiecare portativ se
+    împarte în măsuri, în ordinea timpului; tijele, capetele, pauzele și alterațiile primesc măsura lor.
 
 Aceeași imagine + aceleași setări = exact același rezultat, de fiecare dată.
 
@@ -197,11 +222,13 @@ rotație (0°, 19°, 37°), la scară (0.5×, 1×, 2×), ne-interferența lui `i
 pagini dense (linii la 4 px, hașură încrucișată la 3 px, hârtie cu fibră). Criteriile sunt scrise în capul fișierului.
 
 `node test/relations.js` (cu `REAL_IMG=imagine.json [REAL_CROP='[x,y,w,h]']` și pe un decupaj real): rulează
-lines.js → inspect.js → relations.js pe o partitură desenată analitic la 0° și la 19° (armură, pătrimi, doime goală,
-optimi și șaisprezecimi cu grinzi, diez / bemol / becar, acord, secundă lipită, bare de măsură) și verifică: graful
-la 0° e cel desenat; la 19° `thetaStaff` s-a rotit cu 19°, `S` e același, legăturile cap–tijă, grindă–tijă și
-alterație–cap sunt aceleași, tijele potrivite una câte una au aceleași capete, grinzi, sens și alterații; iar
-rezultatul lui lines.js (înghețat), masele lui inspect.js și imaginea rămân identice după relations.js.
+lines.js → inspect.js → relations.js pe o partitură desenată analitic la 0° și la 19° — un sistem de două portative
+(armură, pătrimi, doime goală, optimi și șaisprezecimi cu grinzi, cu steaguri, note cu un punct și cu două, un staccato,
+o notă întreagă, pauzele de 4 și de 2 timpi, diez / bemol / becar, acord, secundă lipită, bare simple, dublă și finală,
+una peste ambele portative) — și verifică: graful la 0° e cel desenat; la 19° `thetaStaff` s-a rotit cu 19°, `S` e
+același, legăturile, sistemele, măsurile, tipurile de bare, steagurile, punctele, notele întregi, pauzele și duratele
+sunt aceleași, tijele potrivite una câte una au aceleași capete, grinzi, steaguri, sens și alterații; iar rezultatul
+lui lines.js (înghețat), masele lui inspect.js și imaginea rămân identice după relations.js.
 
 `node test/run.js --png` scrie și imagini de control în `test/out/`.
 `node test/photo.js` rulează o scenă de tip fotografie (bețe umbrite pe fundal texturat) și măsoară timpul.
@@ -227,5 +254,6 @@ rezultatul lui lines.js (înghețat), masele lui inspect.js și imaginea rămân
 - `relations.js` depinde de ce găsesc straturile de dedesubt: un diez rupt în bucăți scurte și groase (fără cele două
   linii subțiri) nu e recunoscut; la rezoluție mică (≈ 8 px între liniile portativului) unele becare apar ca bemoli
   și unele bucăți de grindă ca cifre; o cifră de măsură (ex. „6”) poate apărea ca notă; în coloane cu două voci,
-  capetele din mijloc se pot împărți altfel între tije după o rotație. Timpul: ~3 s pe o pagină de cor, ~12 s pe una
-  densă (inspecțiile locale ale fiecărei tije), de aceea stratul se calculează doar la cerere.
+  capetele din mijloc se pot împărți altfel între tije după o rotație; o bară de măsură deschisă la culoare se poate
+  pierde (în lines.js) pe o imagine reeșantionată. Timpul relations.js: ~1.5–2.5 s pe o pagină de cor, ~3 s pe una
+  densă (din care ~0.8 s masele globale ale lui inspect.js); stratul se calculează doar la cerere.
