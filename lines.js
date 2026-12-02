@@ -2227,9 +2227,21 @@ function LineDetectorFactory() {
       const n = piece.length, E = end ? piece[n - 1] : piece[0];
       let r = E, acc = 0;
       const back = Math.max(3 * PX, 2.5 * thick); // direcția de la capăt: pe ~2.5 grosimi
-      for (let k = 1; k < n && acc < back; k++) { const q = end ? piece[n - 1 - k] : piece[k]; acc += Math.hypot(q.x - r.x, q.y - r.y); r = q; }
+      const path = [E]; // drumul, de la capăt înapoi (apoi se adaugă pașii noi în față)
+      for (let k = 1; k < n && acc < back; k++) { const q = end ? piece[n - 1 - k] : piece[k]; acc += Math.hypot(q.x - r.x, q.y - r.y); r = q; path.push(q); }
+      path.reverse();
       let dx = E.x - r.x, dy = E.y - r.y; const dl = Math.hypot(dx, dy); if (dl < 1e-6) return [];
       dx /= dl; dy /= dl;
+      // direcția drumului într-un punct = coarda pe ultimele 2 eșantioane. Un singur pas (1 eșantion, recentrat
+      // lateral cu până la ½ eșantion) se poate roti zeci de grade doar din discretizare; pe 2 eșantioane, o curbură
+      // lină se vede lină, iar un colț (sau intrarea în altă trăsătură) tot se vede.
+      const cBase = 2 * PX;
+      const chord = (px, py) => {
+        let ax = path[path.length - 1].x, ay = path[path.length - 1].y, s = Math.hypot(px - ax, py - ay);
+        for (let k = path.length - 2; k >= 0 && s < cBase; k--) { s += Math.hypot(path[k].x - ax, path[k].y - ay); ax = path[k].x; ay = path[k].y; }
+        const l = Math.hypot(px - ax, py - ay);
+        return l > 1e-6 ? { x: (px - ax) / l, y: (py - ay) / l } : null;
+      };
       const ink = (x, y) => { const I = bilinear(gray, w, h, x, y); return pol >= 0 ? bgRef - I : I - bgRef; };
       const hw = 0.5 * thick + 0.75 * PX, so = 0.5 * thick + 1.5 * PX, maxL = 7 * U(thick); // un vârf: cel mult ~7 grosimi
       let x = E.x, y = E.y, faint = 0, faded = false;
@@ -2251,11 +2263,13 @@ function LineDetectorFactory() {
         const ux = best.x - x, uy = best.y - y, ul = Math.hypot(ux, uy) || 1, nx = -uy / ul, ny = ux / ul;
         if (Math.max(ink(best.x + nx * so, best.y + ny * so), ink(best.x - nx * so, best.y - ny * so)) >= 0.35 * cRef) break; // nu se mai vede ca linie
         if (best.sw * 0.25 * PX > 1.3 * thick * cRef) break; // se lățește: altă trăsătură
-        // cotitura reală (cu tot cu corecția laterală): pe pas și față de direcția de la capăt
-        const ndx = ux / ul, ndy = uy / ul;
-        if (angBetween(dx, dy, ndx, ndy) > 15 * DEG || angBetween(d0x, d0y, ndx, ndy) > 45 * DEG) break;
+        // cotitura reală (cu tot cu corecția laterală), pe coardă: față de pasul de dinainte și față de capăt
+        const c0 = chord(x, y) || { x: dx, y: dy }, c1 = chord(best.x, best.y) || { x: ux / ul, y: uy / ul };
+        // (pe pas: 15°, sau mai mult la liniile subțiri — o curbă lină are raza de curbură ≥ grosimea ei, adică
+        //  o rotire de până la PX/grosime radiani pe un pas de un eșantion)
+        if (angBetween(c0.x, c0.y, c1.x, c1.y) > Math.max(15 * DEG, Math.atan(PX / Math.max(PX, thick))) || angBetween(d0x, d0y, c1.x, c1.y) > 45 * DEG) break;
         if (best.v < 0.85 * cRef) faint++;
-        dx = ndx; dy = ndy; x = best.x; y = best.y;
+        dx = c1.x; dy = c1.y; x = best.x; y = best.y; path.push({ x, y });
         out.push(Object.assign({}, E, { x, y, gap: false, ext: true, A: 0, c: best.v }));
       }
       // un vârf adevărat se STINGE (cerneala se termină); dacă drumul s-a oprit în altceva (o tijă, o pată,
