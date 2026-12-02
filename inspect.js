@@ -204,7 +204,7 @@ function InspectFactory(LD) {
     const { w, model } = ctx;
     if (!model) return [];
     const { W, m, dt, inkAt } = model, { x0, y0, x1, y1 } = box, bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    const inB = (x, y) => x >= x0 && y >= y0 && x <= x1 && y <= y1 && (!disc || (x - disc.x) ** 2 + (y - disc.y) ** 2 <= disc.r * disc.r);
+    const inB = (x, y) => x >= x0 && y >= y0 && x <= x1 && y <= y1 && (!disc || (disc.inside ? disc.inside(x, y) : (x - disc.x) ** 2 + (y - disc.y) ** 2 <= disc.r * disc.r));
     const inkXY = (x, y) => m[(y + 1) * W + x + 1] === 1;
     const ink = (i) => inkXY(i % w, (i / w) | 0);
     const dtOf = (i) => dt[(((i / w) | 0) + 1) * W + (i % w) + 1];
@@ -237,7 +237,7 @@ function InspectFactory(LD) {
     }
     // grosimea celei mai groase linii explicate din fereastră: cât de departe de masă pot fi zidurile ei
     let cMax = 0; for (let j = 0; j < cov.length; j++) if (cov[j] > cMax) cMax = cov[j];
-    const explained = (i) => covAt(i % w, (i / w) | 0) > 0;
+    const explained = (i) => { const x = i % w, y = (i / w) | 0; return x >= x0 && y >= y0 && x <= x1 && y <= y1 && covAt(x, y) > 0; };
     const masses = [];
     for (const pix of comps) {
       for (const part of splitAtWaists(ctx, withEnclosed(ctx, pix, ink, covAt, box, cMax), dtOf)) {
@@ -441,7 +441,7 @@ function InspectFactory(LD) {
       const px = Math.round(x), py = Math.round(y);
       if (px < 0 || py < 0 || px >= w || py >= h) continue;
       const i = py * w + px;
-      if (explained && explained(i) && !own.has(i)) continue;
+      if (explained && explained(i)) continue; // (și cei înglobați în masă de withEnclosed: sunt ai liniei, nu ai masei)
       const f = own.has(i) || wallSet.has(i) ? Math.max(0, Math.min(1, inkAt(x, y))) : 0;
       if (rr <= o.coreFrac) { coreS += f; coreN++; } else if (rr >= o.rimFrac) { rimS += f; rimN++; }
     }
@@ -525,21 +525,22 @@ function InspectFactory(LD) {
     }
     return { line: L.id, end: e, x, y, dx, dy, mass: mass ? publicMass(mass) : null, massDist: mass ? md : null, radius: rad };
   }
-  // DE-A LUNGUL corpului unei linii deschise: masele reziduale lipite de ea oriunde (nu doar la capete). Pentru fiecare:
-  // poziția pe linie (lungimea de arc până la piciorul perpendicularei din centrul masei, și ca fracție 0…1), partea
-  // (stânga / dreapta față de direcția liniei, de la primul la ultimul punct; „pe linie” dacă centrul e chiar pe ea),
-  // distanța de contact și intervalul de arc pe care o atinge. Ordonate după poziție. Doar citire.
-  function alongCtx(ctx, L, global) {
-    const { o, w, h } = ctx, p = L.points || [], n = p.length;
+  // DE-A LUNGUL corpului unei linii deschise: masele lipite de ea oriunde (nu doar la capete), cu aceeași analiză LOCALĂ
+  // ca la capete — într-un coridor în jurul liniei (endRadius × grosimea de fiecare parte, dublat de cel mult 2 ori cât o
+  // masă lipită îi atinge marginea), unde contururile închise și liniile scurte care încep sau se termină în coridor
+  // sunt cerneala maselor (un cap gol găsit de lines.js ca buclă închisă), iar linia însăși și liniile care doar trec
+  // rămân explicate. Pentru fiecare masă: poziția pe linie (lungimea de arc până la piciorul perpendicularei din centrul
+  // ei, și ca fracție 0…1), partea (stânga / dreapta față de direcția liniei, de la primul la ultimul punct; „pe linie”
+  // dacă centrul e chiar pe ea), distanța de contact și intervalul de arc atins. Ordonate după poziție. Doar citire.
+  function alongCtx(ctx, L) {
+    const { o, w, h, lines } = ctx, p = L.points || [], n = p.length;
     if (L.closed || n < 2) return [];
     const t = L.thickness || 0, R = t / 2 + o.attach * PX, sArc = [0];
     for (let k = 1; k < n; k++) sArc.push(sArc[k - 1] + Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]));
     const total = sArc[n - 1] || 1;
-    // piciorul perpendicularei pe polilinie: lungimea de arc, distanța, direcția segmentului
-    const foot = (x, y) => {
+    const foot = (x, y) => { // piciorul perpendicularei pe polilinie: lungimea de arc, distanța, direcția segmentului
       let best = null;
       for (let k = 1; k < n; k++) {
-        if (L.gapFlags && L.gapFlags[k]) continue;
         const [ax, ay] = p[k - 1], [bx, by] = p[k], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
         const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
         const fx = ax + u * dx, fy = ay + u * dy, d = Math.hypot(x - fx, y - fy);
@@ -547,24 +548,50 @@ function InspectFactory(LD) {
       }
       return best;
     };
-    const hit = new Map(); // id masă → { d: contact minim, s0, s1 }
-    for (let k = 1; k < n; k++) {
-      if (L.gapFlags && L.gapFlags[k]) continue;
-      const [ax, ay] = p[k - 1], [bx, by] = p[k];
-      for (let yy = Math.max(0, Math.floor(Math.min(ay, by) - R)); yy <= Math.min(h - 1, Math.ceil(Math.max(ay, by) + R)); yy++)
-        for (let xx = Math.max(0, Math.floor(Math.min(ax, bx) - R)); xx <= Math.min(w - 1, Math.ceil(Math.max(ax, bx) + R)); xx++) {
-          const id = global.label[yy * w + xx]; if (!(id > 0)) continue;
-          const d = LD.helpers.distToSeg(xx, yy, ax, ay, bx, by); if (d > R) continue;
-          const f = foot(xx, yy), e = hit.get(id);
-          if (!e) hit.set(id, { d, s0: f.s, s1: f.s }); else { e.d = Math.min(e.d, d); e.s0 = Math.min(e.s0, f.s); e.s1 = Math.max(e.s1, f.s); }
-        }
+    let r = 2 * o.endRadius * U(t), found = [];
+    for (let guard = 0; guard < 3; guard++) {
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (const [x, y] of p) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+      const box = { x0: Math.max(0, Math.floor(bx0 - r)), y0: Math.max(0, Math.floor(by0 - r)), x1: Math.min(w - 1, Math.ceil(bx1 + r)), y1: Math.min(h - 1, Math.ceil(by1 + r)) };
+      const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1, dl = new Float32Array(bw * bh).fill(Infinity);
+      for (let k = 1; k < n; k++) { // distanța fiecărui pixel din coridor până la linie
+        const [ax, ay] = p[k - 1], [cx, cy] = p[k];
+        for (let y = Math.max(box.y0, Math.floor(Math.min(ay, cy) - r)); y <= Math.min(box.y1, Math.ceil(Math.max(ay, cy) + r)); y++)
+          for (let x = Math.max(box.x0, Math.floor(Math.min(ax, cx) - r)); x <= Math.min(box.x1, Math.ceil(Math.max(ax, cx) + r)); x++) {
+            const j = (y - box.y0) * bw + x - box.x0, d = LD.helpers.distToSeg(x, y, ax, ay, cx, cy);
+            if (d < dl[j]) dl[j] = d;
+          }
+      }
+      const inside = (x, y) => dl[(y - box.y0) * bw + x - box.x0] <= r;
+      const near = (q) => q && q[0] >= box.x0 && q[1] >= box.y0 && q[0] <= box.x1 && q[1] <= box.y1 && inside(Math.round(q[0]), Math.round(q[1]));
+      const local = new Set();
+      lines.forEach((M, li) => {
+        if (M === L || M.id === L.id) return;
+        const q = M.points || []; if (!q.length) return;
+        if (M.closed) { let cx = 0, cy = 0; for (const v of q) { cx += v[0]; cy += v[1]; } if (near([cx / q.length, cy / q.length])) local.add(li); }
+        else if ((near(q[0]) || near(q[q.length - 1])) && (M.length || 0) <= 4 * r) local.add(li);
+      });
+      const cov = covIn(ctx, box, (li) => !local.has(li));
+      const ms = massesIn(ctx, box, cov, { inside });
+      found = []; let touchesEdge = false;
+      for (const M of ms) {
+        let d = Infinity, far = 0;
+        for (const i of M.pix) { const v = dl[(((i / w) | 0) - box.y0) * bw + (i % w) - box.x0]; if (v < d) d = v; if (v > far) far = v; }
+        if (d > R) continue;
+        found.push({ M, d });
+        if (far >= r - 1.5 * PX) touchesEdge = true;
+      }
+      if (!touchesEdge) break;
+      r *= 2;
     }
     const out = [];
-    for (const [id, e] of hit) {
-      const M = global.masses[id - 1], c = M.ellipse ? [M.ellipse.cx, M.ellipse.cy] : [M.x, M.y], f = foot(c[0], c[1]);
+    for (const { M, d } of found) {
+      const c = M.ellipse ? [M.ellipse.cx, M.ellipse.cy] : [M.x, M.y], f = foot(c[0], c[1]);
+      let s0 = Infinity, s1 = -Infinity;
+      for (const i of M.pix) { const x = i % w, y = (i / w) | 0, g = foot(x, y); if (g.d <= R) { s0 = Math.min(s0, g.s); s1 = Math.max(s1, g.s); } }
       const cross = (c[0] - f.fx) * f.uy - (c[1] - f.fy) * f.ux; // > 0: stânga (pe ecran, y în jos), < 0: dreapta
       const side = f.d <= t / 2 ? 'pe linie' : cross > 0 ? 'stânga' : 'dreapta';
-      out.push({ mass: id, s: f.s, t: f.s / total, side, offset: (cross >= 0 ? 1 : -1) * f.d, contact: e.d, span: [e.s0, e.s1], center: c, hollow: M.hollow, centerEmpty: M.centerEmpty, area: M.area });
+      out.push({ mass: publicMass(M), s: f.s, t: f.s / total, side, offset: (cross >= 0 ? 1 : -1) * f.d, contact: d, span: [s0, s1], center: c, hollow: M.hollow, centerEmpty: M.centerEmpty, area: M.area });
     }
     return out.sort((a, b) => a.s - b.s);
   }
@@ -610,7 +637,7 @@ function InspectFactory(LD) {
       ends: () => endsFast(ctx, residual().label),
       inspectEnd: (lineId, end) => { const L = byId.get(lineId); return L && !L.closed && L.points && L.points.length >= 2 ? inspectEndCtx(ctx, L, end ? 1 : 0) : null; },
       inspectRegion: (x, y, r, exclude) => localMasses(ctx, x, y, r, exclude || null).map(publicMass),
-      inspectAlong: (lineId) => { const L = byId.get(lineId); return L ? alongCtx(ctx, L, residual()) : null; },
+      inspectAlong: (lineId) => { const L = byId.get(lineId); return L ? alongCtx(ctx, L) : null; },
     };
   }
   // Analiza completă, într-un singur apel: masele de cerneală REZIDUALĂ (neexplicată de nicio linie) și, pentru
