@@ -34,6 +34,11 @@ python3 -m http.server 8000
   (× grosimea), colțuri, buget de pixeli. Rezultatul se recalculează singur.
 - **Mase (inspect.js)**: cerneala pe care nicio linie n-o explică, desenată ca elipsă (centru sub-pixel,
   plină sau goală). La o linie selectată, detaliile arată ce e lipit de fiecare capăt al ei.
+- **Relații (relations.js)**: stratul muzical, calculat la cerere când bifezi stratul. Desenează capetele de notă
+  legate de tijele lor (verde; punctat = cap gol), grinzile și punctul unde se prinde fiecare tijă (portocaliu, cu
+  numărul de grinzi suprapuse ×N), alterațiile (♯ ♮ ♭) cu o săgeată spre capul lor (armura: cerc punctat). Apasă pe
+  o tijă (sau pe un cap): se evidențiază tot ce e legat de ea, restul se estompează, iar fișa liniei arată capetele
+  (poziția pe portativ, partea, capătul, plin / gol), grinzile și alterațiile ei.
 - **Export**: JSON (toate punctele fiecărei linii, masele și capetele din inspect.js) sau CSV (rezumat).
 - **De ce?** (lângă zoom): atingi cerneala unde lipsește o linie și pagina spune ce s-a întâmplat acolo:
   e hârtie, e o pată, e o bucată urmărită și aruncată (prea scurtă, prea groasă față de lungime, nevăzută
@@ -42,7 +47,8 @@ python3 -m http.server 8000
 
 ## Cum funcționează (pe scurt)
 
-Două module, fiecare o singură funcție fără dependențe (merg identic în pagină, într-un Web Worker și în Node):
+Trei straturi, fiecare o singură funcție fără dependențe (merg identic în pagină, într-un Web Worker și în Node).
+Fiecare strat doar CITEȘTE rezultatele celor de dinainte:
 
 - **`lines.js` — extractorul 1D.** Găsește DOAR linii: drepte, curbe, închise, întrerupte, punctate. Nu caută
   pete sau cercuri și nu are reguli de domeniu (nimic despre note, portative, litere).
@@ -50,6 +56,9 @@ Două module, fiecare o singură funcție fără dependențe (merg identic în p
   (un test îngheață obiectele și verifică că nu se schimbă nimic) și răspunde la întrebări locale: unde e cerneala
   neexplicată de linii (mase: centru sub-pixel, arie, elipsă potrivită cartezian Halír–Flusser / Fitzgibbon pe
   conturul exterior, plină sau goală, elipsa găurii), ce e lipit de capătul unei linii, ce mase sunt într-un disc.
+- **`relations.js` — stratul 3, relațiile muzicale.** Singurul care știe ce e o partitură. Citește liniile și
+  inspecția (`prepare(...)`: mase, `inspectAlong`, `inspectEnd`, `inspectRegion`) și construiește graful ancorat pe
+  tije: portative, cap ↔ tijă, grindă ↔ tijă, alterație → cap (→ tijă), armura. Vezi mai jos.
 
 **Reguli comune, fără excepții:** niciun prag nu presupune orientarea paginii (unghiurile sunt doar relative, între
 două direcții) și niciun prag geometric nu e în pixeli ficși: lungimile, golurile, toleranțele și vecinătățile sunt
@@ -128,6 +137,44 @@ podele de eșantionare (`PX`, 1–3 eșantioane: sub atât o direcție sau un go
    cât masa lipită îi atinge marginea; liniile scurte care încep sau se termină în disc devin cerneală a masei
    (un inel găsit ca două arce), cele care doar trec prin disc rămân explicate.
 
+### relations.js
+
+`RelationsFactory().build(rezultatLines, prepareInspect)` → graful (obiecte simple, transmisibile din Worker).
+Totul se măsoară în sistemul local al portativului: întâi direcția `thetaStaff` și pasul `S` (distanța dintre două
+linii vecine), apoi orice unghi relativ la `thetaStaff` și orice lungime sau grosime în multipli de `S`. Nu există
+pixeli ficși și nici „orizontal / vertical”.
+
+1. **Portative.** Direcția dominantă: histogramă axială a dreptelor, ponderată cu lungimea² (liniile de portativ, cele
+   mai lungi, domină). Bucățile paralele cu ea se grupează în rânduri după distanța perpendiculară (toleranța e cât
+   grosimea celei mai subțiri, ca un ciot de grindă lipit de o linie să nu lărgească rândul). Un portativ = 5 rânduri
+   asemănătoare (lungime, grosime, aceeași porțiune), echidistante (± 20%), cu pasul ≥ 3 × grosimea. Orice punct
+   `(x, y)` → `(u, v)` cu `REL.project(graf, x, y)`: `u` de-a lungul portativului (de la începutul lui, în S), `v`
+   perpendicular, în S, interpolat între cele 5 linii la locul punctului (0 = linia din mijloc, ±2 = marginile;
+   `pos` = `v` rotunjit la jumătăți: linie sau spațiu).
+2. **Sensul portativului** (încotro e „dreapta”, timpul) se alege din conținut: alterațiile stau la stânga capului lor,
+   iar bemolul are burta jos-dreapta pe linia lui — chiralitatea opusă oricărei note (cap jos-stânga cu tija în sus,
+   sus-dreapta cu tija în jos; rotită cu 180°, o notă rămâne tot așa). Abia la egalitate de voturi: sensul implicit.
+3. **Tije.** Linii subțiri (≤ 0.35 S), perpendiculare pe portativ (± 10°), de 1.8–6 S; bucățile coliniare rupte de o
+   linie care le traversează se lipesc la loc. Capetele de notă (mase cu formă de cap, în S) vin din
+   `inspectAlong(tijă)` și, la capetele unde nu e nimic, din câte două sonde `inspectRegion` (o tijă se poate opri
+   puțin înaintea capului; un cap gol desenat din arce devine întreg). Capătul cu capete e cel liber de grinzi; la un
+   acord se adaugă capetele lipite de-a lungul tijei (la ≥ 2 S de capătul liber) sau unele de altele dincolo de capăt;
+   un cap atins de două tije e al celei al cărei capăt e mai aproape (la egalitate, al amândurora: unison). Secunda
+   lipită (o pată centrată pe tijă, cât două capete, chiar dacă extractorul a făcut din ea o bară scurtă și groasă) se
+   desparte în două capete, câte unul de fiecare parte. Pentru fiecare legătură: tija, capul (și masa globală din
+   inspect.js, dacă există), partea (stânga / dreapta în sensul timpului), capătul tijei (sus / jos), gol / plin, `v`.
+   **Bare de măsură**: linii care leagă liniile de margine ale portativului (± 0.35 S) fără niciun cap lipit.
+4. **Grinzi.** Linii groase (≥ 0.25 S și ≥ 2 × grosimea tipică a tijelor) sau mase alungite, cel mult 35° față de
+   portativ; bucățile coliniare ale aceleiași grinzi se unesc. O tijă se termină la grinda cea mai din afară: un
+   capăt are grinzi doar dacă una îl atinge chiar acolo; celelalte se adaugă din aproape în aproape (paralele, la
+   ≤ 1.2 S una de alta). `beamCount` = câte înălțimi distincte (≥ 0.5 S între ele), cu tot cu cârligele scurte.
+   Grupuri de grinzi: tijele legate prin aceeași grindă.
+5. **Alterații.** Diez / becar: două linii subțiri paralele, la 0.25–0.9 S una de alta, și două bare (linii groase sau
+   mase alungite, culcate) care trec peste amândouă — barele care ies de ambele părți = diez, cele care închid o
+   casetă, cu liniile decalate = becar. Bemol: o linie cu o singură burtă mică, goală (sau mult mai mică decât capetele
+   paginii), jos-dreapta. Fiecare se leagă de capul de la dreapta ei (≤ 4 S), la aceeași înălțime (± 0.4 S), și prin
+   el de tijă; fără cap, la începutul portativului (≤ 12 S, înaintea primului cap) = armură.
+
 Aceeași imagine + aceleași setări = exact același rezultat, de fiecare dată.
 
 ## Precizie măsurată
@@ -149,6 +196,13 @@ intersecții în X traversate corect, dreptunghi → 4 drepte, linii în zgomot 
 rotație (0°, 19°, 37°), la scară (0.5×, 1×, 2×), ne-interferența lui `inspect.js` și estimarea zgomotului pe
 pagini dense (linii la 4 px, hașură încrucișată la 3 px, hârtie cu fibră). Criteriile sunt scrise în capul fișierului.
 
+`node test/relations.js` (cu `REAL_IMG=imagine.json [REAL_CROP='[x,y,w,h]']` și pe un decupaj real): rulează
+lines.js → inspect.js → relations.js pe o partitură desenată analitic la 0° și la 19° (armură, pătrimi, doime goală,
+optimi și șaisprezecimi cu grinzi, diez / bemol / becar, acord, secundă lipită, bare de măsură) și verifică: graful
+la 0° e cel desenat; la 19° `thetaStaff` s-a rotit cu 19°, `S` e același, legăturile cap–tijă, grindă–tijă și
+alterație–cap sunt aceleași, tijele potrivite una câte una au aceleași capete, grinzi, sens și alterații; iar
+rezultatul lui lines.js (înghețat), masele lui inspect.js și imaginea rămân identice după relations.js.
+
 `node test/run.js --png` scrie și imagini de control în `test/out/`.
 `node test/photo.js` rulează o scenă de tip fotografie (bețe umbrite pe fundal texturat) și măsoară timpul.
 
@@ -157,6 +211,7 @@ pagini dense (linii la 4 px, hașură încrucișată la 3 px, hârtie cu fibră)
 - `index.html`: interfața (un singur fișier, fără biblioteci externe; doar fonturi).
 - `lines.js`: extractorul de linii (1D).
 - `inspect.js`: inspecția 2D locală (mase, capete), doar citire.
+- `relations.js`: stratul 3, relațiile muzicale (portative, tije, capete, grinzi, alterații), doar citire.
 - `test/`: generatorul de imagini sintetice și testele.
 
 ## Limite cunoscute
@@ -169,3 +224,8 @@ pagini dense (linii la 4 px, hașură încrucișată la 3 px, hârtie cu fibră)
 - O linie subțire gri lângă cerneală neagră primește grosimea raportată după cerneala neagră din jur (A = grosime ×
   contrast nu se poate despărți altfel sub limita de eșantionare).
 - `inspect.js`: trei inele lipite unul de altul, fiecare tăiat de câte o linie, nu sunt încă despărțite corect.
+- `relations.js` depinde de ce găsesc straturile de dedesubt: un diez rupt în bucăți scurte și groase (fără cele două
+  linii subțiri) nu e recunoscut; la rezoluție mică (≈ 8 px între liniile portativului) unele becare apar ca bemoli
+  și unele bucăți de grindă ca cifre; o cifră de măsură (ex. „6”) poate apărea ca notă; în coloane cu două voci,
+  capetele din mijloc se pot împărți altfel între tije după o rotație. Timpul: ~3 s pe o pagină de cor, ~12 s pe una
+  densă (inspecțiile locale ale fiecărei tije), de aceea stratul se calculează doar la cerere.
