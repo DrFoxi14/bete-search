@@ -169,19 +169,34 @@ pixeli ficși și nici „orizontal / vertical”.
    lipită (o pată centrată pe tijă, cât două capete, chiar dacă extractorul a făcut din ea o bară scurtă și groasă) se
    desparte în două capete, câte unul de fiecare parte. Pentru fiecare legătură: tija, capul (și masa globală din
    inspect.js, dacă există), partea (stânga / dreapta în sensul timpului), capătul tijei (sus / jos), gol / plin, `v`.
-   **Bare de măsură**: linii care leagă liniile de margine ale portativului (± 0.35 S) fără niciun cap lipit.
+   La capătul cu grinzi nu există capete: nicio masă la mai puțin de 1.2 S de grinda cea mai interioară a teancului
+   de acolo (literele unui „tr” scris peste grindă) — o „grindă” care e chiar pata capului nu contează. La capătul
+   cu capete trebuie să fie măcar un cap cu chiralitatea unei note (jos-stânga / sus-dreapta) sau centrat pe tijă:
+   o trăsătură scurtă cu o masă doar pe partea „interzisă” (litera t lângă r) nu e tijă. Un cap gol nu are nicio
+   linie perpendiculară care să-i treacă prin gaură (o tijă se prinde de marginea capului; o „gaură” străbătută e
+   bucla dintre tijă și steag, burta unui bemol sau cutia unei alterații).
 4. **Grinzi.** Linii groase (≥ 0.25 S și ≥ 2 × grosimea tipică a tijelor) sau mase alungite, cel mult 35° față de
-   portativ; bucățile coliniare ale aceleiași grinzi se unesc. O tijă se termină la grinda cea mai din afară: un
+   portativ; bucățile coliniare ale aceleiași grinzi se unesc. Nu sunt grinzi: bucățile coliniare cu o linie de
+   portativ (≤ 3°, la ≤ 0.25 S de aceeași linie pe toată lungimea) care nu sunt clar mai groase decât ea
+   (sub max(0.3 S, 2 × linia cea mai subțire) — o grindă adevărată care stă pe o linie are ~0.5 S și rămâne) și nici
+   barele alterațiilor. O tijă se termină la grinda cea mai din afară: un
    capăt are grinzi doar dacă una îl atinge chiar acolo; celelalte se adaugă din aproape în aproape (paralele, la
    ≤ 1.2 S una de alta). `beamCount` = câte înălțimi distincte (≥ 0.5 S între ele), cu tot cu cârligele scurte.
    Grupuri de grinzi: tijele legate prin aceeași grindă.
 5. **Steaguri** (pe tijele fără grindă, doar la capete pline): o „grindă” prinsă de o singură tijă e un steag; apoi
-   liniile și masele lipite de porțiunea liberă a tijei, întinse spre dreapta (sensul timpului). Fiecare steag
+   liniile și masele lipite de tijă (≤ 0.3 S), întinse spre dreapta (sensul timpului), dar doar în lanțul care pleacă
+   din capătul liber: prima la ≤ 1 S de el, fiecare următoare la ≤ 1 S de cea dinainte (o bară care taie tija mai
+   departe — mijlocul unui diez, bara literei t — nu e steag). Fiecare steag
    traversează o singură dată dreapta paralelă cu tija aflată la 0.4 S spre dreapta; traversările la ≥ 0.45 S una de
    alta = `flagCount` (1 optime, 2 șaisprezecime…).
-6. **Alterații.** Diez / becar: două linii subțiri paralele, la 0.25–0.9 S una de alta, și două bare (linii groase sau
-   mase alungite, culcate) care trec peste amândouă — barele care ies de ambele părți = diez, cele care închid o
-   casetă, cu liniile decalate = becar. Bemol: o linie cu o singură burtă mică, goală (sau mult mai mică decât capetele
+6. **Alterații.** Diez / becar: două linii subțiri paralele, la 0.25–0.9 S una de alta, și două bare (linii mai groase
+   decât liniile portativului, sau mase alungite, culcate; o masă mică, sub 0.9 S, poate fi și rotundă — decide doar
+   așezarea ei între cele două linii) care ajung la amândouă — barele care ies de ambele părți = diez, cele care închid
+   o casetă, cu liniile decalate = becar. Se caută oriunde lângă portativ, și pe liniile suplimentare. Liniile de
+   portativ nu sunt bare: pot doar completa un diez așezat într-un spațiu (acolo barele cad pe linii și, la rezoluție
+   mică, extractorul le înghite în ele) — una, lângă o bară adevărată care trece de ambele linii și e paralelă cu
+   portativul (≤ 40°), sau amândouă, dacă sunt două linii consecutive care taie ambele verticale, iar verticalele sunt
+   aliniate; niciodată la becar. În zona cheii (primii 3.5 S) nu sunt alterații. Bemol: o linie cu o singură burtă mică, goală (sau mult mai mică decât capetele
    paginii), jos-dreapta. Fiecare se leagă de capul de la dreapta ei (≤ 4 S), la aceeași înălțime (± 0.4 S), și prin
    el de tijă; fără cap, la începutul portativului (≤ 12 S, înaintea primului cap) = armură.
 7. **Note întregi:** mase goale, ovale (~1.25–2.2 × 0.75–1.6 S), cu o singură gaură centrată, libere (nicio tijă și
@@ -195,8 +210,10 @@ pixeli ficși și nici „orizontal / vertical”.
 10. **Durate** (în pătrimi, pe fiecare cap): întreagă 4, cap gol cu tijă 2, cap plin 1 / 2^(grinzi + steaguri); un punct
     ×1.5, două ×1.75.
 11. **Bare de măsură, măsuri, sisteme.** Barele (subțiri sau groase) leagă liniile de margine ale unuia sau mai multor
-    portative consecutive; una subțire peste un singur portativ, fără altă bară lângă ea, e bară doar fără cap de notă
-    lipit. Barele de lângă una alta (≤ 0.9 S) formează o bară: simplă, dublă, finală (subțire + groasă), de început
+    portative consecutive (bucățile tăiate de liniile portativului se lipesc întâi la loc); una subțire peste un singur
+    portativ, fără altă bară lângă ea, nu e bară doar dacă e tija unei note: are o grindă lipită la un capăt (o linie
+    dreaptă, groasă, culcată, care o traversează chiar acolo și pleacă ≥ 1 S spre o altă tijă) sau un cap de notă cu
+    chiralitatea unei note. O alterație sau un steag din apropiere nu contează. Barele de lângă una alta (≤ 0.9 S) formează o bară: simplă, dublă, finală (subțire + groasă), de început
     (groasă + subțire) sau groasă. O bară peste mai multe portative le pune în același sistem. Fiecare portativ se
     împarte în măsuri, în ordinea timpului; tijele, capetele, pauzele și alterațiile primesc măsura lor.
 
@@ -252,8 +269,10 @@ lui lines.js (înghețat), masele lui inspect.js și imaginea rămân identice d
   contrast nu se poate despărți altfel sub limita de eșantionare).
 - `inspect.js`: trei inele lipite unul de altul, fiecare tăiat de câte o linie, nu sunt încă despărțite corect.
 - `relations.js` depinde de ce găsesc straturile de dedesubt: un diez rupt în bucăți scurte și groase (fără cele două
-  linii subțiri) nu e recunoscut; la rezoluție mică (≈ 8 px între liniile portativului) unele becare apar ca bemoli
-  și unele bucăți de grindă ca cifre; o cifră de măsură (ex. „6”) poate apărea ca notă; în coloane cu două voci,
+  linii subțiri) nu e recunoscut; la rezoluție mică (≈ 8 px între liniile portativului) un becar cu liniile rupte
+  poate apărea ca bemol, o bucată scurtă de grindă poate fi citită drept steag, iar bara literei t lipită de o tijă
+  drept încă o grindă; un steag care pornește din mijlocul unei tije comune (două voci pe aceeași linie) nu se
+  numără; o cifră de măsură (ex. „6”) poate apărea ca notă; în coloane cu două voci,
   capetele din mijloc se pot împărți altfel între tije după o rotație; o bară de măsură deschisă la culoare se poate
   pierde (în lines.js) pe o imagine reeșantionată. Timpul relations.js: ~1.5–2.5 s pe o pagină de cor, ~3 s pe una
   densă (din care ~0.8 s masele globale ale lui inspect.js); stratul se calculează doar la cerere.
