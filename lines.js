@@ -3323,7 +3323,9 @@ function LineDetectorFactory() {
       }
       if (inl.length < 0.7 * n) return false;
       const dev = pc.map((q) => Math.abs(-(q.x - mx) * f.uy + (q.y - my) * f.ux));
-      if (Math.max(...dev) > Math.max(1.5 * PX, wd)) return false;
+      // (ca la „dreapta ca model” din prima trecere: contează lungimea cocoașelor, nu cât de departe ies — o tijă lipită
+      //  de un ciot de grindă e trasă lateral cu 1–2 px pe câțiva pixeli, dar rămâne dreaptă)
+      if (Math.max(...dev) > Math.max(2 * PX, 2 * wd)) return false;
       const sa = arcLengths(pc);
       for (let k = 0; k < n;) {
         if (dev[k] <= snap) { k++; continue; }
