@@ -1387,6 +1387,10 @@ function RelationsFactory() {
           const uq = project(q[0], q[1], s.staff).u - s.u; umin = Math.min(umin, uq); umax = Math.max(umax, uq);
         }
         if (dmin > 0.3 * S + (L.thickness || 0) / 2 || umin < -0.3 || umax > 2) continue; // lipit de tijă, spre dreapta, nu departe
+        // (un steag e al tijei de care se prinde: dacă locul lui cel mai apropiat de tija aceasta e și mai aproape de
+        //  altă tijă — vocea vecină, cu tija lipită alături — e steagul aceleia)
+        let qa = p[0]; for (const q of p) if (distToSeg(q[0], q[1], hx, hy, a1[0], a1[1]) < distToSeg(qa[0], qa[1], hx, hy, a1[0], a1[1])) qa = q;
+        if (stemsOut.some((s2) => s2 !== s && s2.staff === s.staff && s2.headPoint && s2.freePoint && Math.abs(s2.u - s.u) < 3 && distToSeg(qa[0], qa[1], ...s2.headPoint, ...s2.freePoint) < dmin - 0.5)) continue;
         items.push({ at: sAt, pts: p, src: { kind: 'linie', id: L.id } });
       }
       for (const M of massGrid(a0[0], a0[1], a1[0], a1[1], 1.2 * S)) {
@@ -1409,7 +1413,9 @@ function RelationsFactory() {
       //  Pe două drepte paralele cu tija, la 0.4 S și la 0.7 S spre dreapta, de la capătul liber spre cap (nu în cap):
       //  trecerile de cerneală, fiecare lipită de tijă printr-o punte de cerneală; câte una pe ambele drepte = un steag)
       let inkFlags = 0;
-      if (!n && !solo && grayAt) {
+      // (din cerneală când liniile n-au dat niciun steag, sau când pe cerneală se văd mai multe prinderi distincte de tijă
+      //  decât au dat liniile — extractorul poate topi două steaguri strânse într-o singură trăsătură)
+      if (!solo && grayAt) {
         const rg = [sign * d0[0], sign * d0[1]], span = Math.min(2.5 * S, ls - 1.0 * S);
         const runsAt = (off) => {
           const out = []; let r0 = null;
@@ -1430,8 +1436,17 @@ function RelationsFactory() {
         // (și grinzile continuă departe — la 1.3 S de tijă, de o parte sau de alta, la aceleași înălțimi —, un steag nu)
         const far = (c) => [1, -1].some((sd) => [-1, -0.5, 0, 0.5, 1].some((dt) => grayAt(fx - ex * (c + dt) + sd * rg[0] * 1.3 * S, fy - ey * (c + dt) + sd * rg[1] * 1.3 * S) < 0.5));
         const stack = c4.length >= 2 && c4.length === c7.length && c4.every((c, i) => Math.abs(c - c7[i]) <= 0.25 * S && far(c) && (i === 0 || (c - c4[i - 1] >= 0.5 * S && c - c4[i - 1] <= 1.0 * S)));
-        if (r4.length && r7.length) inkFlags = stack ? c4.length : 1;
-        if (inkFlags) s.flagAlternatives = stack ? [{ flagCount: inkFlags - 1, p: 0.3 }].concat(inkFlags < 5 ? [{ flagCount: inkFlags + 1, p: 0.15 }] : []) : [{ flagCount: 2, p: 0.3 }, { flagCount: 0, p: 0.15 }];
+        // (fiecare steag se prinde de tijă separat: trecerile de pe dreapta apropiată, legate de tijă prin cerneală și
+        //  la ≥ 0.5 S una de alta, sunt steaguri distincte — și steagurile strânse lângă tijă, care o însoțesc aproape
+        //  paralel; coada unui singur steag care se întoarce spre tijă nu mai e legată de ea)
+        const att4 = []; for (const c of c4) if (!att4.length || c - att4[att4.length - 1] >= 0.5 * S) att4.push(c);
+        const sep = !stack && att4.length >= 2 && r7.length >= att4.length;
+        if (r4.length && r7.length) inkFlags = stack ? c4.length : sep ? att4.length : 1;
+        // (prinderile distincte din cerneală sunt observația directă; liniile pot rupe un steag gros în două creste —
+        //  marginile lui — sau topi două steaguri într-una: când cerneala vede clar alt număr, numărul liniilor rămâne
+        //  doar o alternativă)
+        if (n && !(sep && inkFlags !== n)) inkFlags = 0;
+        if (inkFlags) s.flagAlternatives = n ? [{ flagCount: Math.min(n, 5), p: 0.3 }] : stack || sep ? [{ flagCount: inkFlags - 1, p: 0.3 }].concat(inkFlags < 5 ? [{ flagCount: inkFlags + 1, p: 0.15 }] : []) : [{ flagCount: 2, p: 0.3 }, { flagCount: 0, p: 0.15 }];
       }
       if (inkFlags) { n = inkFlags; s.flagFromInk = true; }
       s.flagCount = Math.min(n, 5); s.flags = att.map((a) => a.src);
