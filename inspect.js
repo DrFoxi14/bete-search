@@ -477,7 +477,9 @@ function InspectFactory(LD) {
   // groasă); liniile care doar TREC prin disc (și linia `exclude`) rămân „explicate” și se pot doar traversa.
   // Răspunde: ce mase sunt aici, cu centru, elipsă, plin / gol.
   // ------------------------------------------------------------------
-  function localMasses(ctx, x, y, r, exclude) {
+  // (keep: liniile păstrate ca cerneală a maselor chiar dacă trec prin disc fără să se termine în el — un șir de pete
+  //  urmărit de extractor ca o linie groasă nu trebuie să le șteargă)
+  function localMasses(ctx, x, y, r, exclude, keep) {
     const { w, h, lines } = ctx;
     const box = { x0: Math.max(0, Math.floor(x - r)), y0: Math.max(0, Math.floor(y - r)), x1: Math.min(w - 1, Math.ceil(x + r)), y1: Math.min(h - 1, Math.ceil(y + r)) };
     const local = new Set();
@@ -487,6 +489,7 @@ function InspectFactory(LD) {
     for (const li of cand) {
       const L = lines[li];
       if (L.id === exclude) continue;
+      if (keep && keep.indexOf(L.id) >= 0) { local.add(li); continue; }
       const p = L.points || [], inD = (q) => q && (q[0] - x) ** 2 + (q[1] - y) ** 2 <= r * r;
       if (!p.length) continue;
       if (L.closed) { let cx = 0, cy = 0; for (const q of p) { cx += q[0]; cy += q[1]; } if (inD([cx / p.length, cy / p.length])) local.add(li); }
@@ -636,7 +639,7 @@ function InspectFactory(LD) {
       masses: () => residual().masses,
       ends: () => endsFast(ctx, residual().label),
       inspectEnd: (lineId, end) => { const L = byId.get(lineId); return L && !L.closed && L.points && L.points.length >= 2 ? inspectEndCtx(ctx, L, end ? 1 : 0) : null; },
-      inspectRegion: (x, y, r, exclude) => localMasses(ctx, x, y, r, exclude || null).map(publicMass),
+      inspectRegion: (x, y, r, exclude, keep) => localMasses(ctx, x, y, r, exclude || null, keep || null).map(publicMass),
       inspectAlong: (lineId) => { const L = byId.get(lineId); return L ? alongCtx(ctx, L) : null; },
     };
   }

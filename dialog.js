@@ -19,7 +19,7 @@
    reverificarea exact a faptelor care ar închide-o; dacă ochiul ține la ce a văzut (≥ 85%), faptul rămâne, iar dacă
    nu mai e nimic de reverificat, verdictul e „contradicție” — nu o soluție inventată.
 
-   Timpul: figurile de pe aceeași coloană (capetele pe același u, ≤ 0.7 S) încep împreună și pot avea durate diferite
+   Timpul: figurile de pe aceeași coloană (capetele pe același u, ≤ 0.7 S, sau suprapuse pe orizontală) încep împreună și pot avea durate diferite
    (voci); momentul următor începe când se termină prima notă care încă sună. Fără tuplete (deocamdată). Duratele sunt exacte, în „tick”-uri: 1024 pe notă întreagă (o pătrime = 256).
    =========================================================================== */
 function DialogFactory() {
@@ -95,10 +95,13 @@ function DialogFactory() {
     // COLOANE: figurile de pe același u (≤ 0.7 S — capetele aliniate pe verticală) încep în același moment; pot avea
     // durate diferite (voci: o pătrime sus, două optimi la mijloc, o pătrime jos). Momentul următor începe când se
     // termină PRIMA notă care încă sună (o voce care tace mai devreme — fără pauză scrisă — e voie, doar la sfârșit).
+    // (și capetele care se suprapun pe orizontală — cu cel puțin 0.25 S — sună împreună: două note la rând nu-și
+    //  suprapun capetele; o voce e doar împinsă puțin într-o parte, ca tijele să nu se lovească)
+    const overlap = (a, b) => a.u0 !== undefined && b.u0 !== undefined && Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0) >= 0.25;
     const slots = [];
     for (const e of events.slice().sort((a, b) => a.u - b.u)) {
       const last = slots[slots.length - 1];
-      if (last && e.u - last.u <= 0.7) last.ev.push(e); else slots.push({ u: e.u, ev: [e] });
+      if (last && (e.u - last.u <= 0.7 || last.ev.some((q) => overlap(q, e)))) last.ev.push(e); else slots.push({ u: e.u, ev: [e] });
     }
     // opțiunile unei coloane: câte un grup de durată pentru fiecare figură (produsul cartezian al grupurilor)
     const slotOptions = (sl) => {
@@ -256,7 +259,10 @@ function DialogFactory() {
       const s = stemOf.get(id); if (!s || !s.heads.length) continue;
       // (momentul notei = locul capetelor, nu al tijei: un acord cu tije în sus și în jos are capetele pe același u)
       const h = G.heads[s.heads[0]], hu = s.heads.reduce((a2, k) => a2 + G.heads[k].u, 0) / s.heads.length;
-      events.push({ id: 's' + id, kind: 'notă', u: hu, label: `nota de pe poz. ${h.pos > 0 ? '+' : ''}${h.pos}`, stem: s, head: h });
+      // (întinderea capetelor pe u, în S: jumătatea lățimii elipsei pe direcția portativului)
+      const thd = Math.atan2(d[1], d[0]), hw = (q) => (q.size ? Math.hypot(q.size[0] / 2 * Math.cos(q.axis - thd), q.size[1] / 2 * Math.sin(q.axis - thd)) : 0.6);
+      const u0 = Math.min(...s.heads.map((k) => G.heads[k].u - hw(G.heads[k]))), u1 = Math.max(...s.heads.map((k) => G.heads[k].u + hw(G.heads[k])));
+      events.push({ id: 's' + id, kind: 'notă', u: hu, u0, u1, label: `nota de pe poz. ${h.pos > 0 ? '+' : ''}${h.pos}`, stem: s, head: h });
     }
     // grupele de grinzi întregi în măsura asta (o grupă care trece bara nu se verifică aici)
     const inM = new Set(m.stems);
@@ -406,7 +412,7 @@ function DialogFactory() {
     const nk = notes.filter((e) => M.st.get(e.id).fact.k > 0).length, nd = notes.filter((e) => M.st.get(e.id).fact.dots > 0).length;
     const others = events.length - notes.length;
     ochi(`Am găsit ${notes.length} ${notes.length === 1 ? 'băț' : 'bețe'}` + (others ? ` și ${others} ${others === 1 ? 'altă figură' : 'alte figuri'} (${events.filter((e) => e.kind !== 'notă').map((e) => e.label).join(', ')})` : '') +
-      `; ${nk ? nk + (nk === 1 ? ' are grinzi sau steaguri' : ' au grinzi sau steaguri') : 'fără grinzi și steaguri'}, ${nd ? nd + ' cu punct' : 'fără puncte'}. Care-s cazurile posibile?`, { events: events.map((e) => ({ id: e.id, kind: e.kind, u: e.u })), facts: structural });
+      `; ${nk ? nk + (nk === 1 ? ' are grinzi sau steaguri' : ' au grinzi sau steaguri') : 'fără grinzi și steaguri'}, ${nd ? nd + ' cu punct' : 'fără puncte'}. Care-s cazurile posibile?`, { events: events.map((e) => ({ id: e.id, kind: e.kind, u: e.u, u0: e.u0, u1: e.u1 })), facts: structural });
     let R = M.solve();
     const listCases = (pre) => {
       if (R.count === 0n) return mate(`${pre}nicio combinație nu umple ${qFrac(target)} pătrimi.`);

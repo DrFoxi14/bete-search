@@ -492,6 +492,8 @@ function RelationsFactory() {
       return Hh;
     };
     // masele de cap (și burțile de bemol) lipite de o linie perpendiculară A
+    // (liniile groase cât un cap, cu cutia lor — pentru sondele capetelor)
+    const thickLines = lines.filter((L) => !L.closed && (L.thickness || 0) >= 0.8 * Math.min(...staves.map((St) => St.S)) && (L.points || []).length).map((L) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of L.points) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } return { id: L.id, thickness: L.thickness, bb: [x0, y0, x1, y1] }; });
     const inspectCand = (A) => {
       const S = A.S, total = Math.hypot(A.ends[1].x - A.ends[0].x, A.ends[1].y - A.ends[0].y) || 1;
       const endOf = (sh) => { // capătul lângă care stă centrul (pe direcția tijei), cât de departe de el, și poziția s
@@ -527,6 +529,14 @@ function RelationsFactory() {
         if (found.some((f) => f.near && f.e === e && chiralOK(A, f))) continue;
         const E = A.ends[e], F = A.ends[1 - e], eo = [(E.x - F.x) / total, (E.y - F.y) / total];
         for (const sg of [-1, 1]) for (const M of P.inspectRegion(E.x + 0.45 * S * eo[0] + sg * 0.5 * S * d0[0], E.y + 0.45 * S * eo[1] + sg * 0.5 * S * d0[1], 1.25 * S, A.id) || []) consider(M);
+        // (o „linie” groasă cât un cap — un șir de capete vecine urmărit de extractor ca o trăsătură — care trece prin
+        //  sondă și nu se termină în ea e scoasă din cerneala sondei, cu tot cu capete; fără niciun cap de notă găsit
+        //  — cu chiralitatea unei note —, sonda se repetă cu ea păstrată ca cerneală)
+        if (!found.some((f) => f.near && f.e === e && chiralOK(A, f))) {
+          const cx = E.x + 0.45 * S * eo[0], cy = E.y + 0.45 * S * eo[1];
+          const keep = thickLines.filter((L) => L.id !== A.id && A.lineIds.indexOf(L.id) < 0 && L.bb[0] <= cx + 2 * S && L.bb[2] >= cx - 2 * S && L.bb[1] <= cy + 2 * S && L.bb[3] >= cy - 2 * S && L.thickness >= 0.8 * S).map((L) => L.id);
+          if (keep.length) for (const sg of [-1, 1]) for (const M of P.inspectRegion(cx + sg * 0.5 * S * d0[0], cy + sg * 0.5 * S * d0[1], 1.25 * S, A.id, keep) || []) consider(M);
+        }
       }
       // burțile de bemol: și din masele reziduale globale de lângă capete (o sondă locală poate lipi burta de linia
       // unui bemol vecin, din armură)
@@ -1318,7 +1328,12 @@ function RelationsFactory() {
     for (const [k, sts] of touch) {
       if (sts.length < 2 || heads[k].split) continue;
       const dmin = Math.min(...sts.map((st) => st.headDist.get(k)));
-      for (const st of sts) if (st.headDist.get(k) > dmin + 0.25 * st.S) st.heads = st.heads.filter((q) => q !== k);
+      // (la egalitate, capul e al tijelor pe partea cărora stă ca o notă — jos-stânga / sus-dreapta; unisonul are capul
+      //  pe partea bună a amândurora, iar capul vecin, lipit pe partea greșită a unei tije, e al tijei lui)
+      const tied = sts.filter((st) => st.headDist.get(k) <= dmin + 0.25 * st.S);
+      const chir = tied.filter((st) => { const E = st.ends[st.headEnd], F = st.ends[1 - st.headEnd]; return (E.V > F.V ? 1 : -1) * (Ucoord(heads[k].x, heads[k].y) > st.U ? 1 : -1) === -1; });
+      const own = chir.length && chir.length < tied.length ? chir : tied;
+      for (const st of sts) if (own.indexOf(st) < 0) st.heads = st.heads.filter((q) => q !== k);
     }
     // un cap gol nu are o linie perpendiculară care să-i treacă prin gaură (tija unei note goale se prinde de marginea
     // capului): o „gaură” străbătută de o tijă e bucla dintre tijă și steagul ei, ori cutia unei alterații
