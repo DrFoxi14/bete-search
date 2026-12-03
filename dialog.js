@@ -147,6 +147,9 @@ function DialogFactory() {
         op.sort((a, b) => (a[0] < b[0] ? -1 : 1));
       }
       if (last) return (ends.length ? Math.max(...ends) : t) === target ? 'END' : null;
+      // (o coloană în care nu începe nimic — figura ei s-a dovedit „nu e pauză” — nu mută momentul: notele care sună
+      //  sună mai departe, coloana următoare începe tot acum)
+      if (!o.items.some((it) => it.t > 0) && !(s0.def || []).length) return { t, act: act.slice(), open: op, def: [] };
       if (!ends.length) return { t, act: [], open: op, def: nd };
       const tn = Math.min(...ends);
       return { t: tn, act: ends.filter((e) => e > tn).sort((a, b) => a - b), open: op, def: nd };
@@ -320,6 +323,11 @@ function DialogFactory() {
       if (a === 'k') {
         // (numărătoarea grinzilor din cerneală, făcută deja de relations.js pe ambele părți ale tijei)
         if (s.beamCountInk !== undefined) return { v: s.beamCountInk + (s.flagCount || 0), conf: 0.8, how: `trecerile de cerneală ale grinzilor, de o parte și de alta a tijei: ${s.beamCountInk}` };
+        // (citirea steagurilor din cerneală, făcută de relations.js pe dreapta tijei, cu liniile de portativ deosebite)
+        if (s.flagCountInk !== undefined && !(s.beamCount > 0)) {
+          const counted = s.flagInkHow === 'teanc' || s.flagInkHow === 'prinderi';
+          return { v: s.flagCountInk, conf: counted || !s.flagCountInk ? 0.8 : 0.7, how: `cerneala steagurilor, pe dreapta tijei: ${s.flagCountInk ? (counted ? s.flagCountInk + ' prinderi distincte' : 'cel puțin unul') : 'nimic prins de tijă'}` };
+        }
         if (!s.freePoint || !s.headPoint) return null;
         const [fx, fy] = s.freePoint, [hx, hy] = s.headPoint, L = Math.hypot(fx - hx, fy - hy) || 1, ux = (hx - fx) / L, uy = (hy - fy) / L;
         let best = 0;

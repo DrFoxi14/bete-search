@@ -965,8 +965,19 @@ function RelationsFactory() {
         e = [c.a, c.b];
       }
       const mx = (e[0][0] + e[1][0]) / 2, my = (e[0][1] + e[1][1]) / 2, S = provAt(mx, my).St.S, len = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]);
-      if (L.thickness < Math.max(o.beamThick * S, o.beamVsStem * stemT) || len < 0.5 * S || inHead(mx, my)) continue;
-      beamCand.push({ kind: 'linie', id: L.id, p: e[0], q: e[1], t: L.thickness, S });
+      const thr = Math.max(o.beamThick * S, o.beamVsStem * stemT);
+      let t = L.thickness;
+      // (grosimea dată de extractor e un rezumat al urmăririi; aproape de prag, cerneala decide: lățimea ei perpendicular
+      //  pe axă, de-a lungul liniei — cuartila de jos, ca traversările (tije, capete) să n-o umfle)
+      if (t < thr && t >= 0.7 * thr && grayAt && len >= S) {
+        const ux = (e[1][0] - e[0][0]) / len, uy = (e[1][1] - e[0][1]) / len, w = [];
+        for (let d = 0.1 * len; d <= 0.9 * len; d += 1) w.push(inkWidth(e[0][0] + ux * d, e[0][1] + uy * d, -uy, ux, S));
+        w.sort((a, b) => a - b); const q = w[Math.floor(w.length / 4)];
+        if (q >= Math.max(thr, 0.3 * S, 2 * lineT(provAt(mx, my).St))) t = q; // (și peste grosimea liniilor de portativ)
+      }
+      // (doar o bucată de mărimea unui cap poate fi capul însuși; o linie lungă trece prin el)
+      if (t < thr || len < 0.5 * S || (len < 2 * S && inHead(mx, my))) continue;
+      beamCand.push({ kind: 'linie', id: L.id, p: e[0], q: e[1], t, S });
     }
     for (const M of masses) {
       if (accBarMass.has(M.id)) continue;
@@ -977,18 +988,19 @@ function RelationsFactory() {
       if (onStaffLine([sh.cx - cx, sh.cy - cy], [sh.cx + cx, sh.cy + cy], sh.axis, 2 * sh.b)) continue; // (tot linia portativului)
       beamCand.push({ kind: 'masă', id: 'M' + M.id, massId: M.id, p: [sh.cx - cx, sh.cy - cy], q: [sh.cx + cx, sh.cy + cy], t: 2 * sh.b, S });
     }
-    // (o bucată scurtă, culcată exact pe o linie de portativ și mai subțire decât grinzile lungi ale paginii, e linia de
+    // (o bucată culcată exact pe o linie de portativ și mai subțire decât grinzile lungi ale paginii, e linia de
     //  portativ îngroșată de cerneala lipită de ea — marginea unui cap, un steag —, nu o grindă: o grindă adevărată care
     //  stă pe o linie are grosimea grinzilor)
     {
       const tLong = median(beamCand.filter((c) => c.kind === 'linie' && c.len === undefined && Math.hypot(c.q[0] - c.p[0], c.q[1] - c.p[1]) >= 2 * c.S).map((c) => c.t));
       if (tLong > 0) for (let i = beamCand.length - 1; i >= 0; i--) {
         const c = beamCand[i], l = Math.hypot(c.q[0] - c.p[0], c.q[1] - c.p[1]);
-        if (c.kind !== 'linie' || l >= 2.5 * c.S || c.t >= 0.8 * tLong) continue;
-        // (mijlocul și cel puțin un capăt pe aceeași linie de portativ, ± 0.3 S)
+        if (c.kind !== 'linie' || c.t >= 0.8 * tLong) continue;
+        // (mijlocul și cel puțin un capăt pe aceeași linie de portativ, ± 0.3 S; o bucată lungă — amândouă capetele)
         const mid = [(c.p[0] + c.q[0]) / 2, (c.p[1] + c.q[1]) / 2], pa = provAt(mid[0], mid[1]);
         const pv = (r) => staffPosProv(pa.St, Ucoord(r[0], r[1]), Vcoord(r[0], r[1])), km = Math.round(pv(mid));
-        if (Math.abs(km) <= 2 && Math.abs(pv(mid) - km) <= 0.3 && Math.min(Math.abs(pv(c.p) - km), Math.abs(pv(c.q) - km)) <= 0.3) beamCand.splice(i, 1);
+        const dE = [Math.abs(pv(c.p) - km), Math.abs(pv(c.q) - km)];
+        if (Math.abs(km) <= 2 && Math.abs(pv(mid) - km) <= 0.3 && (l < 2.5 * c.S ? Math.min(...dE) : Math.max(...dE)) <= 0.3) beamCand.splice(i, 1);
       }
     }
     // o grindă = toate bucățile ei coliniare (extractorul o poate rupe la tije sau la liniile pe care le traversează)
@@ -1132,6 +1144,15 @@ function RelationsFactory() {
           let solid = true;
           for (let d = 0; d <= gap; d += 0.5) { const f = d / gap; if (grayAt(O[0] + f * (X[0] - O[0]), O[1] + f * (X[1] - O[1])) >= 0.5) { solid = false; break; } }
           if (!solid) continue;
+          all.push({ c, s, ang: Math.atan2(by, bx), via: [O, X] }); continue;
+        }
+        // (în toleranța capătului, grinda trebuie totuși să-și aibă cerneala pe axa tijei: o grindă care începe lângă
+        //  tijă, fără s-o atingă — tija scurtă a altei voci, oprită sub ea — nu e grinda ei)
+        if (grayAt && (qq < 0 || qq > 1)) {
+          const X = [Hd.x + s * ex, Hd.y + s * ey], ux = bx / bl, uy = by / bl, lat = A.L.thickness / 2 + 1;
+          let hit = false;
+          for (const dl of [0, -lat, lat]) for (const ds of [0, -c.t / 2, c.t / 2]) if (!hit && grayAt(X[0] + dl * ux + ds * ex, X[1] + dl * uy + ds * ey) < 0.5) hit = true;
+          if (!hit) continue;
         }
         all.push({ c, s, ang: Math.atan2(by, bx) });
       }
@@ -1139,7 +1160,23 @@ function RelationsFactory() {
       const core = all.filter((g) => g.s <= ls + g.c.t / 2 + o.beamReach * S);
       const outer = core[core.length - 1];
       if (!outer || outer.s < ls - (0.6 * S + outer.c.t / 2)) return [];
-      const out = core.slice(); let last = outer;
+      // (nivelurile unei grinzi formează o stivă continuă de la capătul liber: ~0.75 S între ele; o bucată culcată mai
+      //  jos pe tijă, despărțită de stivă de un gol mai mare decât două niveluri, nu e o grindă a ei — o trăsătură a unui
+      //  diez, a unui cap vecin)
+      const out = [outer]; let last = outer;
+      // (un gol de până la două niveluri e acceptat doar dacă nivelul lipsă se vede în cerneală: o bandă culcată pe
+      //  direcția grinzii, de o parte a tijei, la mijlocul golului)
+      const missingLevel = (a, b) => {
+        if (!grayAt) return false;
+        const sm = (a.s + b.s) / 2, bx = a.c.q[0] - a.c.p[0], by = a.c.q[1] - a.c.p[1], bl = Math.hypot(bx, by) || 1;
+        return [1, -1].some((sg) => [0.6, 1.0].every((k) => grayAt(Hd.x + sm * ex + sg * k * S * bx / bl, Hd.y + sm * ey + sg * k * S * by / bl) < 0.5));
+      };
+      for (let i = core.length - 2; i >= 0; i--) {
+        const gap = last.s - core[i].s;
+        if (gap > 1.6 * S || (gap > 1.2 * S && !missingLevel(last, core[i]))) break;
+        out.unshift(core[i]); last = core[i];
+      }
+      last = outer;
       for (const g of all) {
         if (g.s <= last.s) continue;
         if (g.s - last.s > 1.2 * S) break;
@@ -1157,7 +1194,10 @@ function RelationsFactory() {
       // (o bucată culcată scurtă care stă toată pe un cap găsit la același capăt — marginea lui, o linie suplimentară prin
       //  el — e a capului, nu o grindă)
       const onHead = (g, e) => Math.hypot(g.c.q[0] - g.c.p[0], g.c.q[1] - g.c.p[1]) < 1.5 * S && found.some((f) => f.e === e && f.near && [g.c.p, g.c.q].every((pt) => Math.hypot(pt[0] - f.sh.cx, pt[1] - f.sh.cy) <= f.sh.a + 0.5 * S));
-      const bF = [0, 1].map((e) => beamsAtFree(A, e).filter((g) => !onHead(g, e))); // grinzile dacă e e capătul liber
+      // (o grindă care ajunge la tijă doar prin cerneala unui cap găsit la capătul acela nu e grinda ei: grinzile nu se
+      //  prind de tijă printr-un cap)
+      const viaHead = (g, e) => g.via && found.some((f) => f.e === e && f.near && distToSeg(f.sh.cx, f.sh.cy, g.via[0][0], g.via[0][1], g.via[1][0], g.via[1][1]) <= Math.max(f.sh.b, 0.3 * S));
+      const bF = [0, 1].map((e) => beamsAtFree(A, e).filter((g) => !onHead(g, e) && !viaHead(g, e))); // grinzile dacă e e capătul liber
       // pe capătul cu grindă, nicio masă nu e cap de notă în zona grinzilor (la mai puțin de 1.2 S de grinda cea mai
       // interioară): acolo stau literele / ornamentele scrise peste grindă (un „tr”), nu capete
       const fromHead = (f, e) => (e === 1 ? f.s : c.total - f.s); // poziția pe tijă, de la capătul opus lui e
@@ -1195,12 +1235,28 @@ function RelationsFactory() {
         if (f) { bF[e] = []; stack[e] = []; fE[e] = [f]; break; }
       }
       const lineB = (e) => bF[e].some((g) => g.c.kind === 'linie');
+      // (la capătul liber al unei tije stă o grindă SAU un steag: o trăsătură prinsă de tijă în ultimul S, care pleacă
+      //  într-o singură parte cel puțin 0.6 S și se întoarce spre capete — barele unui becar pleacă spre capătul liber)
+      const flagAt = (e) => {
+        const F = A.ends[e], Hd = A.ends[1 - e], l = Math.hypot(F.x - Hd.x, F.y - Hd.y) || 1, ex = (F.x - Hd.x) / l, ey = (F.y - Hd.y) / l;
+        const a0 = [F.x - S * ex, F.y - S * ey], a1 = [F.x + 0.3 * S * ex, F.y + 0.3 * S * ey];
+        const back = (q) => (F.x - q[0]) * ex + (F.y - q[1]) * ey, lat = (q) => (q[0] - F.x) * ey - (q[1] - F.y) * ex;
+        return lines.some((L) => {
+          if (L.closed || accLine.has(L.id) || staffLike.has(L.id) || A.lineIds.indexOf(L.id) >= 0 || !(L.length >= 0.5 * S) || L.length > 4 * S) return false;
+          const p = L.points || []; if (!p.length || Math.hypot(p[0][0] - F.x, p[0][1] - F.y) > L.length + 2 * S) return false;
+          let qa = null, dmin = Infinity; for (const q of p) { const d = distToSeg(q[0], q[1], a0[0], a0[1], a1[0], a1[1]); if (d < dmin) { dmin = d; qa = q; } }
+          if (dmin > 0.3 * S + (L.thickness || 0) / 2) return false;
+          const far = p.reduce((b, q) => (Math.abs(lat(q)) > Math.abs(lat(b)) ? q : b), p[0]), sg = Math.sign(lat(far));
+          return Math.abs(lat(far)) >= 0.6 * S && back(far) >= back(qa) + 0.3 * S && p.every((q) => sg * lat(q) >= -0.5 * S);
+        });
+      };
       let he = null;
       if (fE[0].length && !fE[1].length) he = 0;
       else if (fE[1].length && !fE[0].length) he = 1;
       else if (fE[0].length && fE[1].length) {
         if (lineB(1) && !lineB(0)) he = 0; else if (lineB(0) && !lineB(1)) he = 1;
         else if (bF[1].length && !bF[0].length) he = 0; else if (bF[0].length && !bF[1].length) he = 1;
+        else if (!bF[0].length && !bF[1].length && flagAt(0) !== flagAt(1)) he = flagAt(0) ? 1 : 0; // steagul e la capătul liber
         else he = fE[1].length > fE[0].length ? 1 : fE[0].length > fE[1].length ? 0 : (Math.max(...fE[1].map((f) => f.M.area || 0)) > Math.max(...fE[0].map((f) => f.M.area || 0)) ? 1 : 0);
       } else if (bF[0].length || bF[1].length) he = stack[1].length >= stack[0].length ? 0 : 1; // fără capete: opus teancului mai mare de grinzi
       if (he === null) continue;
@@ -1222,7 +1278,7 @@ function RelationsFactory() {
       if (legit.length && !bF[1 - he].length && legit.every((f) => f.M.hollow || f.M.centerEmpty) && A.len < 2.75) continue;
       // sub lungimea obișnuită a unei tije: doar cu cap la un capăt ȘI grindă la celălalt (ascunsă parțial sub amândouă)
       // (lungimea VĂZUTĂ, nu cea prelungită pe cerneală: bara unui becar lipit de un cap nu devine tijă prin prelungire)
-      if (c.A0.len < o.stemLen[0] && !(fE[he].length && bF[1 - he].length)) continue;
+      if (c.A0.len < o.stemLen[0] && !(fE[he].length && (bF[1 - he].length || flagAt(1 - he)))) continue;
       // (o parte dintr-un lanț rupt: doar cu cap la un capăt ȘI grindă la celălalt — restul lanțului e alt obiect, iar o
       //  trăsătură oarecare, ruptă, cu o masă la capăt, nu devine tijă)
       if (c.part && !(fE[he].length && bF[1 - he].length)) continue;
@@ -1497,7 +1553,10 @@ function RelationsFactory() {
           return out.filter(([a, b]) => b - a + 0.5 >= 0.15 * S && b - a + 0.5 <= 0.95 * S && !onLine([a, b]));
         };
         const bridged = (t, off) => [-1, -0.5, 0, 0.5, 1].some((dt) => { for (let w = 0.5; w <= off * S; w += 0.5) if (grayAt(fx - ex * (t + dt) + rg[0] * w, fy - ey * (t + dt) + rg[1] * w) >= 0.5) return false; return true; });
-        const r4 = runsAt(0.4).filter(([a, b]) => bridged((a + b) / 2, 0.4)), r7 = runsAt(0.7);
+        // (dreapta apropiată poate cădea chiar pe locul unde steagul taie o linie de portativ — trecerea se pierde în
+        //  linie: atunci se mai privește la 0.3 S și la 0.5 S)
+        let r4 = []; for (const off of [0.4, 0.3, 0.5]) { r4 = runsAt(off).filter(([a, b]) => bridged((a + b) / 2, off)); if (r4.length) break; }
+        const r7 = runsAt(0.7);
         // (un teanc de trăsături culcate — grinzi — taie ambele drepte în aceleași locuri, la 0.5–1 S una de alta: se
         //  numără; un steag curbat, aproape paralel cu tija, le taie oricum: se știe doar că e cel puțin unul)
         const mid = (r) => (r[0] + r[1]) / 2, c4 = r4.map(mid), c7 = r7.map(mid);
@@ -1510,6 +1569,8 @@ function RelationsFactory() {
         const att4 = []; for (const c of c4) if (!att4.length || c - att4[att4.length - 1] >= 0.5 * S) att4.push(c);
         const sep = !stack && att4.length >= 2 && r7.length >= att4.length;
         if (r4.length && r7.length) inkFlags = stack ? c4.length : sep ? att4.length : 1;
+        // (citirea din cerneală, păstrată ca a doua privire: numărată — teanc sau prinderi distincte — sau „cel puțin unul”)
+        s.flagCountInk = inkFlags; s.flagInkHow = stack ? 'teanc' : sep ? 'prinderi' : inkFlags ? 'cel puțin unul' : 'nimic';
         // (prinderile distincte din cerneală sunt observația directă; liniile pot rupe un steag gros în două creste —
         //  marginile lui — sau topi două steaguri într-una: când cerneala vede clar alt număr, numărul liniilor rămâne
         //  doar o alternativă)
@@ -1649,7 +1710,8 @@ function RelationsFactory() {
       const q = project(cx, cy, pa.k); if (Math.abs(q.v) >= 2 || q.u < o.clefZone) return; // în interiorul portativului
       const k = Math.max(-2, Math.min(2, Math.round(q.v))), off = q.v - k, hh = thick / 2 / S;
       if (Math.abs(off) < 0.1 || Math.abs(off) > 0.5 || Math.abs(Math.abs(off) - hh) > 0.2) return; // lipit pe o parte
-      if (!freeOf(cx, cy, 0.4 * S) || rests.some((r) => Math.hypot(r.x - cx, r.y - cy) < 0.8 * S)) return;
+      // (pauza stă liberă: niciun capăt al dreptunghiului nu atinge o tijă — un ciot lipit de tijă e o grindă scurtă)
+      if (!freeOf(cx, cy, Math.max(0.4 * S, len / 2 + 0.15 * S)) || rests.some((r) => Math.hypot(r.x - cx, r.y - cy) < 0.8 * S)) return;
       if (accidentals.some((A) => Math.hypot(A.U * d0[0] + A.V * n0[0] - cx, A.U * d0[1] + A.V * n0[1] - cy) < 1.2 * S)) return; // nu o bucată de alterație
       rests.push({ id: rests.length, type: 'barRest', beats: off > 0 ? 4 : 2, side: off > 0 ? 'sub linie' : 'peste linie', line: k, x: cx, y: cy, staff: pa.k, u: q.u, v: q.v, source: src });
     };
