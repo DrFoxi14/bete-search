@@ -55,4 +55,13 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                              double noise_sigma = 0.0,
                              double noise_low = 0.0);
 
+
+// Canny-style edge maxima with parabolic sub-pixel correction (Devernay).
+std::size_t scan_edges(const image::GrayImage& grayscale,
+                       double sigma,
+                       double threshold_low,
+                       RidgeAccumulator& accumulator,
+                       double noise_sigma = 0.0,
+                       double noise_low = 0.0);
+
 } // namespace bete::lines
