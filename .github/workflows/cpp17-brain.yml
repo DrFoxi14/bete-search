@@ -1,0 +1,27 @@
+name: C++17 Brain
+
+on:
+  push:
+    branches: [port/cpp17]
+    paths:
+      - 'c++/**'
+      - '.github/workflows/cpp17-brain.yml'
+  pull_request:
+    paths:
+      - 'c++/**'
+  workflow_dispatch:
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ libboost-dev
+      - name: Configure Debug build
+        run: cmake -S c++ -B c++/build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build c++/build --parallel 2
+      - name: Run tests
+        run: ctest --test-dir c++/build --output-on-failure
