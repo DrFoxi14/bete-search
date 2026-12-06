@@ -9,9 +9,20 @@ target_compile_options(bete_brain PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>
 )
 
+add_library(bete_image STATIC src/image.cpp)
+target_include_directories(bete_image PUBLIC include)
+target_compile_features(bete_image PUBLIC cxx_std_17)
+target_compile_options(bete_image PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>
+)
+
 if(BETE_BUILD_TESTS)
     enable_testing()
     add_executable(bete_brain_tests tests/test_brain.cpp)
     target_link_libraries(bete_brain_tests PRIVATE bete_brain)
     add_test(NAME bete_brain_tests COMMAND bete_brain_tests)
+
+    add_executable(bete_image_tests tests/test_image.cpp)
+    target_link_libraries(bete_image_tests PRIVATE bete_image)
+    add_test(NAME bete_image_tests COMMAND bete_image_tests)
 endif()
