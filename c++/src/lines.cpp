@@ -263,4 +263,60 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
     return accepted;
 }
 
+
+std::size_t scan_edges(const image::GrayImage& grayscale,
+                       double sigma,
+                       double threshold_low,
+                       RidgeAccumulator& accumulator,
+                       double noise_sigma,
+                       double noise_low) {
+    if (!grayscale.valid() || grayscale.width < 3 || grayscale.height < 3)
+        throw std::invalid_argument("edge detector requires a valid image at least 3x3");
+    if (!(sigma > 0.0) || !std::isfinite(sigma)) throw std::invalid_argument("sigma must be finite and positive");
+    if (accumulator.width() != grayscale.width || accumulator.height() != grayscale.height)
+        throw std::invalid_argument("accumulator and source image dimensions differ");
+
+    const auto kernels = image::make_gaussian_kernels(sigma);
+    const int radius = kernels.radius;
+    const double noise_response = sigma * kernel_noise_gain(kernels.derivative1, kernels.smooth) * noise_sigma;
+    const double threshold = std::max(threshold_low, noise_low * noise_response);
+
+    const auto temp_smooth = image::convolve_x(grayscale, kernels.smooth, radius);
+    const auto temp_derivative1 = image::convolve_x(grayscale, kernels.derivative1, radius);
+    const auto gx_image = image::convolve_y(temp_derivative1, kernels.smooth, radius);
+    const auto gy_image = image::convolve_y(temp_smooth, kernels.derivative1, radius);
+    std::vector<float> magnitude(grayscale.pixels.size(), 0.0f);
+    for (std::size_t i = 0; i < magnitude.size(); ++i)
+        magnitude[i] = static_cast<float>(std::hypot(gx_image.pixels[i], gy_image.pixels[i]));
+
+    std::size_t accepted = 0;
+    for (int y = 1; y < grayscale.height - 1; ++y) {
+        for (int x = 1; x < grayscale.width - 1; ++x) {
+            const std::size_t index = static_cast<std::size_t>(y) * static_cast<std::size_t>(grayscale.width) + static_cast<std::size_t>(x);
+            const double m = magnitude[index];
+            if (sigma * m < threshold || m <= 1e-12) continue;
+            double sub_x = x;
+            double sub_y = y;
+            if (std::abs(gx_image.pixels[index]) >= std::abs(gy_image.pixels[index])) {
+                const double left = magnitude[index - 1];
+                const double right = magnitude[index + 1];
+                if (!(m > left && m >= right)) continue;
+                const double denominator = left - 2.0 * m + right;
+                if (denominator < 0.0) sub_x += 0.5 * (left - right) / denominator;
+            } else {
+                const double up = magnitude[index - static_cast<std::size_t>(grayscale.width)];
+                const double down = magnitude[index + static_cast<std::size_t>(grayscale.width)];
+                if (!(m > up && m >= down)) continue;
+                const double denominator = up - 2.0 * m + down;
+                if (denominator < 0.0) sub_y += 0.5 * (up - down) / denominator;
+            }
+            accumulator.put(sub_x, sub_y,
+                gx_image.pixels[index] / m, gy_image.pixels[index] / m,
+                sigma * m, sigma, 1, 0, PointKind::line, noise_response);
+            ++accepted;
+        }
+    }
+    return accepted;
+}
+
 } // namespace bete::lines
