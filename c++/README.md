@@ -2,22 +2,29 @@
 
 Acesta este portul C++17 al nucleului de procesare muzicală. HTML și CSS rămân în interfața existentă; logica de analiză este mutată treptat în biblioteci C++, cu ținta finală de a fi compilată în WebAssembly prin Emscripten.
 
-## Ce există acum
+## Cod C++ existent
 
-Primul modul funcțional este Brain (src/brain.cpp):
-
-- aritmetică rațională exactă cu întregi mari (boost::multiprecision::cpp_int);
+### Brain — src/brain.cpp
+- aritmetică rațională exactă cu întregi mari (Boost.Multiprecision);
 - solver ritmic cu DP forward/backward și numărare exactă a combinațiilor;
-- tuplete explicite și implicite (inclusiv 3:2, 5:4, 6:4, 7:4 și rapoarte compuse);
-- generare de ipoteze de reparare pentru fill, beams/flags, puncte și note grație;
+- tuplete explicite și implicite (3:2, 5:4, 6:4, 7:4 și rapoarte compuse);
+- ipoteze de reparare pentru fill, beams/flags, puncte și note grație;
 - callback de verificare a ipotezelor;
 - mapare înălțime–portativ, armuri, alterații locale și tie carry.
 
-Implementarea este un port C++ nativ real, nu un wrapper care apelează brain.js. API-ul public este în include/bete/brain.hpp.
+### Image — src/image.cpp
+- conversie RGBA → grayscale cu transparența compusă pe alb;
+- resampling prin integrare pe arie;
+- box downsampling cu tratarea corectă a blocurilor de margine;
+- interpolare biliniară;
+- nuclee Gaussiene integrate pe pixel: smoothing, derivata I și derivata II;
+- convoluție separabilă pe axele X și Y, cu margini replicate.
+
+Fragmentele din src/brain_parts/*.inc sunt incluse în brain.cpp ca o singură unitate de compilare. API-urile publice sunt în include/bete/.
 
 ## Build și teste native
 
-Dependență: compilator C++17, CMake 3.16+ și headerele Boost (pentru Multiprecision).
+Dependențe: compilator C++17, CMake 3.16+ și headerele Boost (pentru Multiprecision).
 
 Din rădăcina repository-ului:
 
@@ -27,16 +34,14 @@ cmake --build c++/build -j
 ctest --test-dir c++/build --output-on-failure
 ```
 
-Testele curente verifică aritmetica fracțiilor, măsuri 4/4, tuplete implicite, repararea fill-ului cu probe și PitchTracker/tie-uri.
+Testele acoperă fracții exacte, solver 4/4, tuplete implicite, reparare fill-flip cu probe, PitchTracker/tie-uri, grayscale, alpha, resampling, downsampling, bilinear și nuclee/convoluții Gaussiene.
 
-## Următoarele module
+## Ce rămâne de portat
 
-- lines.js → src/lines.cpp: detectorul geometric și procesarea imaginii;
-- inspect.js → src/inspect.cpp: modelul cernelii și masele reziduale;
-- relations.js → src/relations.cpp: portative, simboluri și graful relațiilor;
-- dialog.js + logica UI → model de acțiuni C++ și bindings WASM;
-- testele originale → teste echivalente și fixture-uri comune.
+- restul detectorului din lines.js: răspunsuri multi-scală Steger, acumularea crestelor/văilor, conectarea și clasificarea segmentelor;
+- inspect.js: mase de cerneală, verificări locale și interogări vizuale;
+- relations.js: portative, simboluri și graful relațiilor;
+- restul brain.js: separare multi-voce completă și rezolvarea completă a scorului;
+- dialog.js și bindings WASM pentru integrarea cu pagina HTML.
 
-## Limita importantă
-
-Portarea nu este completă. Brain este parțial portat; separarea multi-voce, unele verificări la nivel de partitură, integrarea WASM și celelalte patru module sunt încă de făcut. Fișierele JavaScript originale nu se șterg până când înlocuitorii C++ trec testele de paritate.
+Portarea nu este completă. Fișierele JavaScript originale nu se șterg până când înlocuitorii C++ trec testele de paritate pe aceleași fixture-uri.
