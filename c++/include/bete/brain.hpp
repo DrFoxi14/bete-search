@@ -2,6 +2,7 @@
 #include "bete/rational.hpp"
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
