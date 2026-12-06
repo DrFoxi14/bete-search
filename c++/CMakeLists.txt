@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(bete_search_cpp17 VERSION 0.1.0 LANGUAGES CXX)
 option(BETE_BUILD_TESTS "Build the native C++ test suite" ON)
-find_package(Boost REQUIRED)
 
 add_library(bete_brain STATIC src/brain.cpp)
 target_include_directories(bete_brain PUBLIC
