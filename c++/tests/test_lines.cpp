@@ -55,6 +55,25 @@ void test_synthetic_dark_ridge() {
     assert(near(mean_x,39.5,0.35));
 }
 
+
+void test_subpixel_edges() {
+    GrayImage image(80,60,1.0f);
+    for(int y=30;y<60;++y) for(int x=5;x<75;++x) image.at(x,y)=0.0f;
+    RidgeAccumulator accumulator(image.width,image.height);
+    const auto accepted=scan_edges(image,1.0,0.001,accumulator);
+    const auto points=accumulator.collect(0.001);
+    assert(accepted>0);
+    assert(!points.empty());
+    double mean_y=0.0;
+    std::size_t count=0;
+    for(const auto& p:points){
+        if(p.x>8 && p.x<71){mean_y+=p.y;++count;}
+    }
+    assert(count>=30);
+    mean_y/=count;
+    assert(near(mean_y,29.5,0.4) || near(mean_y,30.5,0.4));
+}
+
 void test_detector_guards() {
     GrayImage image(8,8,1.0f);
     RidgeAccumulator accumulator(8,8);
@@ -71,6 +90,7 @@ int main(){
     test_scale_list();
     test_accumulator_layers();
     test_synthetic_dark_ridge();
+    test_subpixel_edges();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
