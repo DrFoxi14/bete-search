@@ -1589,6 +1589,168 @@ BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOpt
     if(options.gap_ratio<=0.0)return result;
     auto& live=result.chains;
     const double base_tolerance=options.gap_angle_degrees*
+    // Join regular dotted-line fragments only through reciprocal nearest-neighbor
+    // endpoint matches. White gaps are never treated as generic occlusions.
+    if(options.dotted&&live.size()>=3&&options.gap_ratio>0.0){
+        struct DashItem {
+            std::size_t chain{0};
+            double length{0.0},width{0.0},cx{0.0},cy{0.0};
+            std::array<BridgeEnd,2> ends;
+        };
+        std::vector<DashItem> items;
+        for(std::size_t ci=0;ci<live.size();++ci){
+            const auto& chain=live[ci];
+            if(chain.closed||chain.token_line||chain.points.size()<2)continue;
+            const double length=chain_length(chain);
+            const double width=chain_width(chain);
+            if(!(length>0.0&&width>0.0))continue;
+            double mx=0.0,my=0.0;
+            for(const auto& p:chain.points){mx+=p.x;my+=p.y;}
+            mx/=chain.points.size();my/=chain.points.size();
+            // Straightness from the PCA major axis, matching tolS(length,width).
+            double sxx=0.0,syy=0.0,sxy=0.0;
+            for(const auto& p:chain.points){
+                const double dx=p.x-mx,dy=p.y-my;
+                sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy;
+            }
+            const double theta=0.5*std::atan2(2.0*sxy,sxx-syy);
+            const double ux=std::cos(theta),uy=std::sin(theta);
+            double max_dev=0.0;
+            for(const auto& p:chain.points)
+                max_dev=std::max(max_dev,std::abs(-(p.x-mx)*uy+(p.y-my)*ux));
+            const double tolerance=std::max(1.0,options.straight_tolerance*width)+0.005*length;
+            if(max_dev>tolerance)continue;
+            DashItem item;
+            item.chain=ci;item.length=length;item.width=width;item.cx=mx;item.cy=my;
+            item.ends[0]=end_info(chain,ci,0);
+            item.ends[1]=end_info(chain,ci,1);
+            items.push_back(std::move(item));
+        }
+        if(items.size()>=3){
+            const double typical_width=sample_median([&]{
+                std::vector<double> w;for(const auto& item:items)w.push_back(item.width);return w;
+            }());
+            const double cell=std::max(4.0,options.gap_ratio*std::max(typical_width,1.0));
+            std::map<std::pair<int,int>,std::vector<std::pair<std::size_t,int>>> grid;
+            for(std::size_t k=0;k<items.size();++k){
+                for(int end=0;end<2;++end){
+                    const auto& e=items[k].ends[static_cast<std::size_t>(end)];
+                    grid[{static_cast<int>(std::floor(e.x/cell)),
+                          static_cast<int>(std::floor(e.y/cell))}].push_back({k,end});
+                }
+            }
+            struct DashBest {std::size_t item{0};int end{0};double score{0.0},gap{0.0};};
+            std::map<std::pair<std::size_t,int>,DashBest> best;
+            for(std::size_t k=0;k<items.size();++k){
+                for(int end=0;end<2;++end){
+                    const auto& a=items[k].ends[static_cast<std::size_t>(end)];
+                    const int gx=static_cast<int>(std::floor(a.x/cell));
+                    const int gy=static_cast<int>(std::floor(a.y/cell));
+                    const int reach=std::max(1,static_cast<int>(std::ceil(
+                        2.2*options.gap_ratio*std::max(items[k].width,1.0)/cell)));
+                    std::optional<DashBest> selected;
+                    for(int yy=gy-reach;yy<=gy+reach;++yy){
+                        for(int xx=gx-reach;xx<=gx+reach;++xx){
+                            const auto found=grid.find({xx,yy});
+                            if(found==grid.end())continue;
+                            for(const auto candidate:found->second){
+                                const std::size_t k2=candidate.first;
+                                const int e2=candidate.second;
+                                if(k2==k)continue;
+                                const auto& item2=items[k2];
+                                const auto& b=item2.ends[static_cast<std::size_t>(e2)];
+                                if(a.polarity!=b.polarity||!(items[k].width>0&&item2.width>0))continue;
+                                if(std::max(items[k].width,item2.width)>
+                                   1.35*std::min(items[k].width,item2.width)+0.3)continue;
+                                const auto alignment=align_ends(a,b,base_tolerance);
+                                if(!alignment)continue;
+                                const double distance=std::hypot(item2.ends[static_cast<std::size_t>(e2)].x-a.x,
+                                                                 item2.ends[static_cast<std::size_t>(e2)].y-a.y);
+                                const double max_width=std::max(items[k].width,item2.width);
+                                const double min_length=std::min(items[k].length,item2.length);
+                                if(distance>options.gap_ratio*std::max(std::min(items[k].width,item2.width),1.0))continue;
+                                if(std::max(0.0,distance-max_width-1.0)>
+                                   2.0*std::max(max_width+1.0,min_length))continue;
+                                if(options.covered&&options.covered(a,b))continue;
+                                if(options.free_end&&!(options.free_end(a)&&options.free_end(b)))continue;
+                                const double center_gap=std::hypot(item2.cx-items[k].cx,item2.cy-items[k].cy);
+                                const DashBest proposal{k2,e2,alignment->score,center_gap};
+                                if(!selected||proposal.score<selected->score)selected=proposal;
+                            }
+                        }
+                    }
+                    if(selected)best[{k,end}]=*selected;
+                }
+            }
+            struct DashNode {std::size_t item;int out_end;};
+            std::vector<std::uint8_t> seen(items.size(),0),consumed(live.size(),0);
+            std::vector<StrokeChain> dashed_chains;
+            for(std::size_t start=0;start<items.size();++start){
+                if(seen[start])continue;
+                const int degree=static_cast<int>(best.count({start,0})+best.count({start,1}));
+                if(degree==2)continue;
+                std::vector<DashNode> sequence;
+                std::vector<double> gaps;
+                std::size_t current=start;
+                const auto link0=best.count({start,0})!=0;
+                int incoming=degree==1?(link0?1:0):0;
+                for(std::size_t guard=0;guard<items.size()&&!seen[current];++guard){
+                    seen[current]=1;
+                    const int outgoing=1-incoming;
+                    sequence.push_back({current,outgoing});
+                    const auto found=best.find({current,outgoing});
+                    if(found==best.end())break;
+                    gaps.push_back(found->second.gap);
+                    current=found->second.item;
+                    incoming=found->second.end;
+                }
+                if(sequence.size()<3)continue;
+                std::vector<double> lengths;
+                for(const auto& node:sequence)lengths.push_back(items[node.item].length);
+                const double median_length=sample_median(lengths);
+                const double median_gap=sample_median(gaps);
+                std::vector<bool> length_ok,length_gap_ok;
+                for(const double length:lengths)
+                    length_ok.push_back(std::abs(length-median_length)<=0.5*median_length);
+                for(const double gap:gaps)
+                    length_gap_ok.push_back(std::abs(gap-median_gap)<=std::max(1.0,0.35*median_gap));
+                std::vector<DashNode> run;
+                const auto flush=[&](){
+                    if(run.size()>=3){
+                        StrokeChain dashed;
+                        dashed.dashed=true;
+                        dashed.closed=false;
+                        for(std::size_t j=0;j<run.size();++j){
+                            const auto& source=live[items[run[j].item].chain];
+                            std::vector<ChainSample> points=source.points;
+                            if(run[j].out_end==0)std::reverse(points.begin(),points.end());
+                            if(j>0&&!points.empty())points.front().gap=true;
+                            dashed.points.insert(dashed.points.end(),points.begin(),points.end());
+                            consumed[items[run[j].item].chain]=1;
+                        }
+                        dashed_chains.push_back(std::move(dashed));
+                    }
+                    run.clear();
+                };
+                for(std::size_t j=0;j<sequence.size();++j){
+                    if(!length_ok[j]){flush();continue;}
+                    if(j>0&&!length_gap_ok[j-1])flush();
+                    run.push_back(sequence[j]);
+                }
+                flush();
+            }
+            if(!dashed_chains.empty()){
+                std::vector<StrokeChain> survivors;
+                survivors.reserve(live.size()+dashed_chains.size());
+                for(std::size_t i=0;i<live.size();++i)
+                    if(!consumed[i])survivors.push_back(std::move(live[i]));
+                for(auto& chain:dashed_chains)survivors.push_back(std::move(chain));
+                live=std::move(survivors);
+                result.joined_dash_chains=dashed_chains.size();
+            }
+        }
+    }
+
         3.14159265358979323846/180.0;
     const auto gap_of=[&](double width){return options.gap_ratio*std::max(width,1.0);};
 
