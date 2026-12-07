@@ -33,6 +33,7 @@ struct RhythmOptions {
     int meter_num{4}, meter_den{4};
     bool allow_tuplets{true}, allow_implicit_tuplets{false};
     double group_penalty{0.25};
+    std::unordered_map<std::string, Rational> system_anchors;
 };
 struct AssignedEvent {
     std::string event_id;
@@ -90,6 +91,7 @@ struct MeasureOptions {
     int meter_num{4}, meter_den{4};
     std::size_t solution_limit{12};
     Probe probe;
+    std::unordered_map<std::string, Rational> system_anchors;
 };
 struct VoiceResult {
     std::string voice_id, status;
@@ -140,6 +142,7 @@ struct ScoreOptions {
     int octave_shift{0};
     std::size_t solution_limit{12};
     Probe probe;
+    std::unordered_map<std::string, Rational> system_anchors;
 };
 struct ScoreMeasureResult {
     std::string measure_id;
