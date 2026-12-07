@@ -72,6 +72,32 @@ void test_rotated_staff_geometry() {
     assert(angular_difference(geometry.frame.theta,angle)<0.02);
 }
 
+
+void test_named_projector_and_mass_shape() {
+    std::vector<InputLine> lines;
+    for(int y=20;y<=60;y+=10){
+        InputLine line;
+        line.id="s"+std::to_string(y);
+        line.type="straight";
+        line.segment=Segment2{{10.0,static_cast<double>(y)},{110.0,static_cast<double>(y)}};
+        line.length=100;line.thickness=1;
+        lines.push_back(line);
+    }
+    const auto geometry=analyze_staff_geometry(lines);
+    const auto projector=make_projector(geometry.frame,geometry.staves);
+    const auto point=projector(60,40,0);
+    assert(point.has_value() && std::abs(point->v)<1e-8);
+
+    bete::inspect::Mass mass;
+    mass.ellipse=bete::inspect::EllipseFit{10.0,20.0,5.0,3.0,45.0,0.1,100,100};
+    const auto shape=shape_of(mass);
+    assert(shape.has_value());
+    assert(std::abs(shape->cx-10.0)<1e-9);
+    assert(std::abs(shape->a-5.0)<1e-9);
+    assert(std::abs(shape->b-3.0)<1e-9);
+    assert(std::abs(shape->axis-3.0*kPi/4.0)<1e-8);
+}
+
 void test_axial_helpers() {
     assert(std::abs(angular_difference(0.01,kPi-0.01)-0.02)<1e-8);
     assert(std::abs(distance_to_segment(5,3,0,0,10,0)-3.0)<1e-9);
@@ -83,6 +109,7 @@ int main() {
     test_dominant_direction();
     test_five_line_staff_and_projection();
     test_rotated_staff_geometry();
+    test_named_projector_and_mass_shape();
     test_axial_helpers();
     std::cout << "Bete relations geometry tests defined and executed.\\n";
     return 0;
