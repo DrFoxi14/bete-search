@@ -5,7 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
+#include <map>
+#include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace bete::lines {
 namespace {
@@ -1641,8 +1645,6 @@ BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOpt
     std::size_t total=0;
     for(int pass=0;pass<options.max_passes;++pass){
         std::vector<BridgeEnd> ends;
-        std::vector<std::size_t> end_chain;
-        std::vector<std::size_t> end_number;
         std::vector<double> chain_lengths(live.size(),0.0);
         for(std::size_t i=0;i<live.size();++i){
             chain_lengths[i]=chain_length(live[i]);
@@ -1650,8 +1652,6 @@ BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOpt
             for(int end=0;end<2;++end){
                 auto info=end_info(live[i],i,end);
                 ends.push_back(info);
-                end_chain.push_back(i);
-                end_number.push_back(static_cast<std::size_t>(end));
             }
         }
         if(ends.size()<2)break;
