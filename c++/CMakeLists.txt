@@ -32,6 +32,14 @@ target_compile_options(bete_inspect PRIVATE
 )
 target_link_libraries(bete_inspect PUBLIC bete_lines)
 
+add_library(bete_relations STATIC src/relations.cpp)
+target_include_directories(bete_relations PUBLIC include)
+target_compile_features(bete_relations PUBLIC cxx_std_17)
+target_compile_options(bete_relations PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>
+)
+target_link_libraries(bete_relations PUBLIC bete_inspect)
+
 if(BETE_BUILD_TESTS)
     enable_testing()
     add_executable(bete_brain_tests tests/test_brain.cpp)
@@ -49,4 +57,8 @@ if(BETE_BUILD_TESTS)
     add_executable(bete_inspect_tests tests/test_inspect.cpp)
     target_link_libraries(bete_inspect_tests PRIVATE bete_inspect)
     add_test(NAME bete_inspect_tests COMMAND bete_inspect_tests)
+
+    add_executable(bete_relations_tests tests/test_relations.cpp)
+    target_link_libraries(bete_relations_tests PRIVATE bete_relations)
+    add_test(NAME bete_relations_tests COMMAND bete_relations_tests)
 endif()
