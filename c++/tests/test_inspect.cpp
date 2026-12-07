@@ -80,6 +80,33 @@ void test_hollow_residual_mass() {
     assert(masses.front().fill < 0.9);
 }
 
+
+void test_local_region_and_endpoint_queries() {
+    bete::image::GrayImage image(120, 90, 0.97f);
+    // A solid mass attached to the endpoint of a separate detected line.
+    for (int y = 39; y <= 51; ++y)
+        for (int x = 36; x <= 52; ++x) image.at(x,y) = 0.04f;
+
+    bete::inspect::DetectedLine line;
+    line.id = "attached-line";
+    line.points = {{18,45},{24,45},{30,45},{35,45}};
+    line.thickness = 2.0;
+    line.length = 17.0;
+    const std::vector<bete::inspect::DetectedLine> lines{line};
+
+    bete::inspect::InspectOptions options;
+    const auto region = bete::inspect::inspect_region(image, lines, 35.0, 45.0, 12.0, options);
+    assert(!region.empty());
+
+    const auto end = bete::inspect::inspect_end(image, lines, "attached-line", 1, options);
+    assert(end.has_value());
+    assert(end->mass.has_value());
+    assert(end->mass_distance.has_value());
+    assert(*end->mass_distance <= line.thickness * 0.5 + options.attach + 0.01);
+    assert(end->radius >= options.end_radius * line.thickness);
+    assert(!bete::inspect::inspect_end(image, lines, "missing-line", 0, options).has_value());
+}
+
 } // namespace
 
 int main() {
@@ -87,6 +114,7 @@ int main() {
     test_degenerate_points_rejected();
     test_residual_mass_components();
     test_hollow_residual_mass();
+    test_local_region_and_endpoint_queries();
     std::cout << "Bete inspect ellipse tests defined and executed.\n";
     return 0;
 }
