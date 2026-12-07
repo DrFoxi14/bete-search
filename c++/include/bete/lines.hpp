@@ -133,7 +133,8 @@ struct DetectionStageOptions {
     DetectionMode mode{DetectionMode::lines};
     int polarity{0};              // +1 dark, -1 light, 0 auto, 2 both
     double min_width{1.0};
-    double max_width{10.0};
+    double max_width{0.0};         // zero selects the original image-size-based automatic limit
+    double max_width_frac{0.2};
     double edge_sigma{1.2};
     double threshold_low{0.02};
     double noise_low{0.0};
@@ -147,7 +148,8 @@ struct DetectionStageResult {
     std::vector<double> scales;
     int polarity{0};
     std::size_t raw_points{0};
-    std::size_t alive_points{0};
+    std::size_t alive_points{0};  // zero until validate/suppress are executed
+    bool postprocessed{false};
     double noise_sigma{0.0};
     double psf{0.0};
 };
