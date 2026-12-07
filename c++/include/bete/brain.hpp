@@ -69,11 +69,22 @@ struct ProbeQuery {
 };
 struct ProbeAnswer { bool confirmed{false}; double confidence{0.95}; };
 using Probe = std::function<ProbeAnswer(const ProbeQuery&)>;
-struct Measure {
+struct Accidental { std::string kind; std::vector<std::string> alternatives; };
+struct NoteInput {
     std::string id;
+    double u{0.0}, v{0.0};
+    std::string chord_id, stem_id;
+    std::optional<Accidental> accidental;
+    bool tie_from_previous{false}, tie_to_next{false};
+    std::string tie_id;
+};
+struct Measure {
+    std::string id, clef, key;
     // 0 means the meter is inherited from MeasureOptions / ScoreOptions.
     int meter_num{0}, meter_den{0};
+    std::optional<int> octave_shift;
     std::vector<Event> events, unclaimed;
+    std::vector<NoteInput> notes;
 };
 struct MeasureOptions {
     int meter_num{4}, meter_den{4};
@@ -100,15 +111,6 @@ struct MeasureResult {
 };
 MeasureResult solve_measure(const Measure& measure, const MeasureOptions& options = {});
 
-struct Accidental { std::string kind; std::vector<std::string> alternatives; };
-struct NoteInput {
-    std::string id;
-    double u{0.0}, v{0.0};
-    std::string chord_id, stem_id;
-    std::optional<Accidental> accidental;
-    bool tie_from_previous{false}, tie_to_next{false};
-    std::string tie_id;
-};
 struct NotePitch {
     std::string id;
     char letter{'C'};
