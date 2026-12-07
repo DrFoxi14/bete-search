@@ -36,6 +36,7 @@ struct DetectedLine {
 };
 
 struct InspectOptions {
+    int polarity{1}; // +1 = dark ink; -1 = light ink
     double contrast{0.08};
     double waist{0.75};
     double hollow_fraction{0.1};
