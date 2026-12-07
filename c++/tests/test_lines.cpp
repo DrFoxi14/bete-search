@@ -78,6 +78,45 @@ void test_subpixel_edges() {
 
 
 
+
+void test_candidate_validation_pass() {
+    GrayImage image(100, 70, 0.97f);
+    for (int y = 8; y < 62; ++y)
+        for (int x = 30; x <= 36; ++x) image.at(x,y) = 0.04f;
+
+    DetectionStageResult stage;
+    stage.noise_sigma = 0.0;
+    RidgePoint point;
+    point.pixel_index = 33 * 100 + 33;
+    point.x = 33.0; point.y = 33.0;
+    point.normal_x = 1.0; point.normal_y = 0.0;
+    point.strength = 1.0; point.sigma = 1.5;
+    point.downsample = 1; point.polarity = 1;
+    point.kind = PointKind::line;
+    stage.candidates.push_back(point);
+
+    const auto alive = validate_candidates(image, stage, 0.08);
+    assert(alive == 1);
+    assert(stage.validated && !stage.postprocessed);
+    assert(stage.alive_points == 1);
+    assert(stage.candidates[0].alive && stage.candidates[0].validated);
+    assert(stage.candidates[0].validation_reason == 0);
+    assert(stage.candidates[0].profile_contrast > 0.8);
+    assert(stage.candidates[0].profile_area > 5.0);
+    assert(stage.candidates[0].width > 5.0);
+
+    GrayImage faint(100, 70, 0.97f);
+    for (int y = 8; y < 62; ++y)
+        for (int x = 30; x <= 36; ++x) faint.at(x,y) = 0.94f;
+    DetectionStageResult weak;
+    weak.noise_sigma = 0.0;
+    weak.candidates.push_back(point);
+    assert(validate_candidates(faint, weak, 0.08) == 0);
+    assert(weak.validated && !weak.postprocessed);
+    assert(!weak.candidates[0].alive);
+    assert(weak.candidates[0].validation_reason == 3);
+}
+
 void test_raw_profile_and_blob_measurement() {
     GrayImage line_image(80, 60, 0.97f);
     for (int y = 8; y < 52; ++y)
@@ -231,6 +270,7 @@ int main(){
     test_scale_list_contract();
     test_multi_scale_scan_stage();
     test_raw_profile_and_blob_measurement();
+    test_candidate_validation_pass();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
