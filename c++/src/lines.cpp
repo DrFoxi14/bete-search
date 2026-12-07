@@ -319,7 +319,7 @@ std::size_t scan_edges(const image::GrayImage& grayscale,
             }
             accumulator.put(sub_x, sub_y,
                 gx_image.pixels[index] / m, gy_image.pixels[index] / m,
-                sigma * m, sigma, 1, 0, PointKind::line, noise_response);
+                sigma * m, sigma, 1, 0, PointKind::line, noise_gain);
             ++accepted;
         }
     }
