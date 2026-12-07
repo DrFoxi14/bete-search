@@ -117,4 +117,37 @@ std::vector<AlongMass> inspect_along(const image::GrayImage& grayscale,
                                      const std::string& line_id,
                                      const InspectOptions& options = {});
 
+struct InspectResult {
+    std::vector<Mass> masses;
+    std::vector<EndInspection> ends;
+};
+
+class PreparedInspector {
+public:
+    PreparedInspector(image::GrayImage grayscale,
+                      std::vector<DetectedLine> lines,
+                      InspectOptions options = {});
+    const std::vector<Mass>& masses() const;
+    const std::vector<EndInspection>& ends() const;
+    std::vector<Mass> inspect_region(double x,double y,double radius,
+                                     const std::string& exclude_line_id = {},
+                                     const std::vector<std::string>& keep_line_ids = {}) const;
+    std::optional<EndInspection> inspect_end(const std::string& line_id,int end) const;
+    std::vector<AlongMass> inspect_along(const std::string& line_id) const;
+
+private:
+    image::GrayImage grayscale_;
+    std::vector<DetectedLine> lines_;
+    InspectOptions options_;
+    mutable std::optional<std::vector<Mass>> masses_cache_;
+    mutable std::optional<std::vector<EndInspection>> ends_cache_;
+};
+
+PreparedInspector prepare(image::GrayImage grayscale,
+                          std::vector<DetectedLine> lines,
+                          InspectOptions options = {});
+InspectResult inspect(const image::GrayImage& grayscale,
+                      const std::vector<DetectedLine>& lines,
+                      const InspectOptions& options = {});
+
 } // namespace bete::inspect
