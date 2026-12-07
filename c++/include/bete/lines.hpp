@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -213,5 +214,57 @@ struct LinkedChains {
 
 LinkedChains link_candidates(const DetectionStageResult& stage,
                              const LinkOptions& options = {});
+
+struct ChainSample {
+    double x{0.0}, y{0.0};
+    double normal_x{1.0}, normal_y{0.0};
+    double strength{0.0}, sigma{1.0};
+    double width{0.0}, area{0.0}, contrast{0.0};
+    int polarity{1}, downsample{1};
+    bool token{false}, gap{false};
+};
+
+struct StrokeChain {
+    std::vector<ChainSample> points;
+    bool closed{false};
+    bool dashed{false};
+    bool token_line{false};
+    bool gap_close{false};
+};
+
+struct BridgeEnd {
+    std::size_t chain_index{0};
+    int end{0};
+    double x{0.0}, y{0.0};
+    double dx{0.0}, dy{0.0};
+    double length{0.0};
+    double width{0.0};
+    int polarity{1};
+    bool token_line{false};
+};
+
+struct BridgeOptions {
+    double gap_ratio{12.0};
+    double gap_angle_degrees{12.0};
+    bool edge_mode{false};
+    bool bridge_white{false};
+    bool covered_only{false};
+    int max_passes{40};
+    std::function<bool(const BridgeEnd&,const BridgeEnd&)> covered;
+    std::function<bool(const BridgeEnd&)> free_end;
+    std::function<bool(const BridgeEnd&,double,double)> turns_away;
+};
+
+struct BridgeResult {
+    std::vector<StrokeChain> chains;
+    std::size_t joined_gaps{0};
+    std::size_t joined_dash_chains{0};
+    std::size_t closed_loops{0};
+};
+
+std::vector<StrokeChain> materialize_chains(const DetectionStageResult& stage,
+                                            const LinkedChains& linked);
+BridgeResult bridge_chains(const std::vector<StrokeChain>& input,
+                           const BridgeOptions& options = {});
 
 } // namespace bete::lines
