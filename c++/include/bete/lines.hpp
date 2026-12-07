@@ -127,4 +127,32 @@ std::size_t scan_edges(const image::GrayImage& grayscale,
                        double noise_sigma = 0.0,
                        double noise_low = 0.0);
 
+enum class DetectionMode { lines, edges };
+
+struct DetectionStageOptions {
+    DetectionMode mode{DetectionMode::lines};
+    int polarity{0};              // +1 dark, -1 light, 0 auto, 2 both
+    double min_width{1.0};
+    double max_width{10.0};
+    double edge_sigma{1.2};
+    double threshold_low{0.02};
+    double noise_low{0.0};
+    bool auto_noise{true};
+    std::optional<double> fixed_noise_sigma;
+    double contrast{0.08};
+};
+
+struct DetectionStageResult {
+    std::vector<RidgePoint> candidates;
+    std::vector<double> scales;
+    int polarity{0};
+    std::size_t raw_points{0};
+    std::size_t alive_points{0};
+    double noise_sigma{0.0};
+    double psf{0.0};
+};
+
+DetectionStageResult detect_stage(const image::GrayImage& grayscale,
+                                  const DetectionStageOptions& options = {});
+
 } // namespace bete::lines
