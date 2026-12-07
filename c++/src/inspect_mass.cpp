@@ -658,4 +658,110 @@ std::optional<EndInspection> inspect_end(const image::GrayImage& grayscale,
     return result;
 }
 
+
+std::vector<AlongMass> inspect_along(const image::GrayImage& grayscale,
+                                     const std::vector<DetectedLine>& detected_lines,
+                                     const std::string& line_id,
+                                     const InspectOptions& options) {
+    const auto it=std::find_if(detected_lines.begin(),detected_lines.end(),
+        [&](const DetectedLine& line){return line.id==line_id;});
+    if(it==detected_lines.end()||it->closed||it->points.size()<2)return {};
+    const auto& points=it->points;
+    std::vector<double> arc(points.size(),0.0);
+    for(std::size_t k=1;k<points.size();++k)
+        arc[k]=arc[k-1]+std::hypot(points[k].x-points[k-1].x,points[k].y-points[k-1].y);
+    const double total=arc.back()>0.0?arc.back():1.0;
+    const double thickness=it->thickness;
+    const double contact_limit=thickness*0.5+options.attach*PX;
+    double radius=2.0*options.end_radius*std::max(thickness,PX);
+
+    struct Foot {
+        double distance{std::numeric_limits<double>::infinity()};
+        double arc{0.0},x{0.0},y{0.0},ux{1.0},uy{0.0};
+    };
+    const auto foot=[&](double x,double y){
+        Foot best;
+        for(std::size_t k=1;k<points.size();++k){
+            const auto& a=points[k-1];const auto& b=points[k];
+            const double dx=b.x-a.x,dy=b.y-a.y,length2=dx*dx+dy*dy;
+            const double length=std::sqrt(length2);
+            const double u=length2>0.0
+                ?clamp(((x-a.x)*dx+(y-a.y)*dy)/length2,0.0,1.0):0.0;
+            const double fx=a.x+u*dx,fy=a.y+u*dy;
+            const double distance=std::hypot(x-fx,y-fy);
+            if(distance<best.distance){
+                const double norm=length>0.0?length:1.0;
+                best={distance,arc[k-1]+u*length,fx,fy,dx/norm,dy/norm};
+            }
+        }
+        return best;
+    };
+
+    std::vector<std::pair<Mass,double>> found;
+    for(int attempt=0;attempt<3;++attempt){
+        RegionSearch region;
+        region.radius=radius;
+        region.exclude_line_id=line_id;
+        region.path=points;
+        region.corridor=true;
+        const auto masses=inspect_masses_impl(grayscale,detected_lines,options,&region);
+        found.clear();
+        bool touches_edge=false;
+        for(const auto& mass:masses){
+            double nearest=std::numeric_limits<double>::infinity();
+            double farthest=0.0;
+            for(const auto index:mass.pixel_indices){
+                const int x=static_cast<int>(index%static_cast<std::size_t>(grayscale.width));
+                const int y=static_cast<int>(index/static_cast<std::size_t>(grayscale.width));
+                const double distance=foot(x,y).distance;
+                nearest=std::min(nearest,distance);
+                farthest=std::max(farthest,distance);
+            }
+            if(nearest>contact_limit)continue;
+            found.emplace_back(mass,nearest);
+            if(farthest>=radius-1.5*PX)touches_edge=true;
+        }
+        if(!touches_edge)break;
+        radius*=2.0;
+    }
+
+    std::vector<AlongMass> output;
+    output.reserve(found.size());
+    for(const auto& entry:found){
+        const Mass& mass=entry.first;
+        const Point2 center=mass.ellipse
+            ?Point2{mass.ellipse->cx,mass.ellipse->cy}
+            :Point2{mass.x,mass.y};
+        const Foot center_foot=foot(center.x,center.y);
+        double span_start=std::numeric_limits<double>::infinity();
+        double span_end=-std::numeric_limits<double>::infinity();
+        for(const auto index:mass.pixel_indices){
+            const int x=static_cast<int>(index%static_cast<std::size_t>(grayscale.width));
+            const int y=static_cast<int>(index/static_cast<std::size_t>(grayscale.width));
+            const Foot pixel_foot=foot(x,y);
+            if(pixel_foot.distance<=contact_limit){
+                span_start=std::min(span_start,pixel_foot.arc);
+                span_end=std::max(span_end,pixel_foot.arc);
+            }
+        }
+        const double cross=(center.x-center_foot.x)*center_foot.uy-
+                           (center.y-center_foot.y)*center_foot.ux;
+        AlongMass result;
+        result.mass=mass;
+        result.arc_position=center_foot.arc;
+        result.fraction=center_foot.arc/total;
+        result.side=center_foot.distance<=thickness*0.5
+            ?"on_line":(cross>0.0?"left":"right");
+        result.signed_offset=(cross>=0.0?1.0:-1.0)*center_foot.distance;
+        result.contact_distance=entry.second;
+        result.arc_span={{std::isfinite(span_start)?span_start:0.0,
+                          std::isfinite(span_end)?span_end:0.0}};
+        result.center=center;
+        output.push_back(std::move(result));
+    }
+    std::stable_sort(output.begin(),output.end(),
+        [](const AlongMass& a,const AlongMass& b){return a.arc_position<b.arc_position;});
+    return output;
+}
+
 } // namespace bete::inspect
