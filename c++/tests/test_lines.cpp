@@ -77,6 +77,32 @@ void test_subpixel_edges() {
 
 
 
+
+void test_raw_profile_and_blob_measurement() {
+    GrayImage line_image(80, 60, 0.97f);
+    for (int y = 8; y < 52; ++y)
+        for (int x = 28; x <= 34; ++x) line_image.at(x,y) = 0.04f;
+    const auto profile = measure_profile(line_image,31.0,30.0,1.0,0.0,1.5,1);
+    assert(profile.has_value());
+    assert(std::abs(profile->offset) < 0.3);
+    assert(profile->area > 5.0);
+    assert(profile->contrast > 0.8);
+    assert(profile->variance >= 0.0);
+    const double body = body_contrast(line_image,31.0,30.0,1.0,0.0,profile->area/profile->contrast,1);
+    assert(body > 0.8);
+
+    GrayImage blob_image(80, 60, 0.97f);
+    for (int y = 20; y <= 34; ++y)
+        for (int x = 30; x <= 44; ++x)
+            if (std::hypot(x-37.0,y-27.0) <= 6.0) blob_image.at(x,y)=0.04f;
+    const auto blob = measure_blob(blob_image,37.0,27.0,2.0,1);
+    assert(blob.has_value());
+    assert(std::abs(blob->x-37.0)<0.2 && std::abs(blob->y-27.0)<0.2);
+    assert(blob->area > 50.0);
+    assert(blob->contrast > 0.8);
+    assert(blob->elongation < 1.2);
+}
+
 void test_multi_scale_scan_stage() {
     GrayImage image(128, 128, 0.97f);
     for (int y = 8; y < 120; ++y)
@@ -204,6 +230,7 @@ int main(){
     test_stroke_aware_preparation();
     test_scale_list_contract();
     test_multi_scale_scan_stage();
+    test_raw_profile_and_blob_measurement();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
