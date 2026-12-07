@@ -238,6 +238,7 @@ struct BridgeEnd {
     double x{0.0}, y{0.0};
     double dx{0.0}, dy{0.0};
     double length{0.0};
+    double total_length{0.0};
     double width{0.0};
     int polarity{1};
     bool token_line{false};
