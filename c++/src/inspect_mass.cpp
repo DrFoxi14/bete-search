@@ -258,3 +258,142 @@ std::vector<MassPixels> split_at_waists(
     }
     return groups;
 }
+
+std::optional<Mass> describe_mass(
+    int width,int height,const lines::InkModel& model,
+    const std::vector<float>& coverage,const MassPixels& component,
+    const InspectOptions& options) {
+    const auto& pix=component.pixels;
+    if(pix.empty())return std::nullopt;
+    const std::size_t count=static_cast<std::size_t>(width)*height;
+    std::vector<std::uint8_t> own(count,0),wall_mask(count,0);
+    for(const auto i:pix)own[i]=1;
+    for(const auto i:component.wall)wall_mask[i]=1;
+
+    double area=0,sx=0,sy=0,peak=0;
+    int x0=width-1,y0=height-1,x1=0,y1=0;
+    for(const auto i:pix){
+        const int x=static_cast<int>(i%static_cast<std::size_t>(width));
+        const int y=static_cast<int>(i/static_cast<std::size_t>(width));
+        const double f=clamp01(model.ink_at(x,y));
+        area+=f;sx+=f*x;sy+=f*y;peak=std::max(peak,model.distance_to_paper(x,y));
+        x0=std::min(x0,x);y0=std::min(y0,y);x1=std::max(x1,x);y1=std::max(y1,y);
+    }
+    if(!(area>0))return std::nullopt;
+    const double cx=sx/area,cy=sy/area;
+    double cxx=0,cyy=0,cxy=0;
+    for(const auto i:pix){
+        const int x=static_cast<int>(i%static_cast<std::size_t>(width));
+        const int y=static_cast<int>(i/static_cast<std::size_t>(width));
+        const double f=clamp01(model.ink_at(x,y));
+        cxx+=f*(x-cx)*(x-cx);cyy+=f*(y-cy)*(y-cy);cxy+=f*(x-cx)*(y-cy);
+    }
+    cxx=cxx/area+1.0/12.0;cyy=cyy/area+1.0/12.0;cxy/=area;
+    const double tr=cxx+cyy,rt=std::hypot(cxx-cyy,2*cxy);
+    const double l1=(tr+rt)*0.5,l2=std::max(0.0,(tr-rt)*0.5);
+    const double moment_angle=std::fmod(-0.5*std::atan2(2*cxy,cxx-cyy)*kDeg+180.0,180.0);
+    const MomentEllipse moments{2*std::sqrt(std::max(0.0,l1)),2*std::sqrt(l2),moment_angle};
+    if(2*moments.b<options.min_minor*PX)return std::nullopt;
+
+    // Closed holes are the unfilled area unreachable from the local bounding-box border.
+    const int bx0=std::max(0,x0-1),by0=std::max(0,y0-1);
+    const int bx1=std::min(width-1,x1+1),by1=std::min(height-1,y1+1);
+    const int bw=bx1-bx0+1,bh=by1-by0+1;
+    std::vector<std::uint8_t> seen(static_cast<std::size_t>(bw)*bh,0);
+    const auto bi=[&](int x,int y){return static_cast<std::size_t>(y-by0)*bw+(x-bx0);};
+    const auto wall_at=[&](int x,int y){
+        if(x<0||y<0||x>=width||y>=height)return false;
+        const auto i=static_cast<std::size_t>(y)*width+x;
+        return own[i]||wall_mask[i]||faint_wall(x,y,width,height,model,own);
+    };
+    std::vector<std::size_t> queue;
+    const auto seed=[&](int x,int y){
+        if(wall_at(x,y))return;
+        const auto i=bi(x,y);if(!seen[i]){seen[i]=1;queue.push_back(i);}
+    };
+    for(int x=bx0;x<=bx1;++x){seed(x,by0);seed(x,by1);}
+    for(int y=by0;y<=by1;++y){seed(bx0,y);seed(bx1,y);}
+    while(!queue.empty()){
+        const auto i=queue.back();queue.pop_back();
+        const int x=static_cast<int>(i%bw)+bx0,y=static_cast<int>(i/bw)+by0;
+        for(const auto& d:CARDINAL){
+            const int nx=x+d[0],ny=y+d[1];
+            if(nx<bx0||ny<by0||nx>bx1||ny>by1||wall_at(nx,ny))continue;
+            const auto j=bi(nx,ny);if(!seen[j]){seen[j]=1;queue.push_back(j);}
+        }
+    }
+    const auto outside=[&](int x,int y){
+        if(x<bx0||y<by0||x>bx1||y>by1)return true;
+        return seen[bi(x,y)]==1;
+    };
+    double hole_area=0;
+    for(int y=by0;y<=by1;++y)for(int x=bx0;x<=bx1;++x){
+        if(seen[bi(x,y)]||wall_at(x,y))continue;
+        hole_area+=1.0-clamp01(model.ink_at(x,y));
+    }
+
+    // Sub-pixel exterior/interior boundaries at the half-ink crossing.
+    std::vector<Point2> outer,inner;
+    for(const auto i:pix){
+        const int x=static_cast<int>(i%static_cast<std::size_t>(width));
+        const int y=static_cast<int>(i/static_cast<std::size_t>(width));
+        const double fi=model.ink_at(x,y);
+        for(const auto& d:CARDINAL){
+            const int nx=x+d[0],ny=y+d[1];
+            if(nx<0||ny<0||nx>=width||ny>=height)continue;
+            const auto j=static_cast<std::size_t>(ny)*width+nx;
+            if(own[j]||model.is_ink(nx,ny)||wall_mask[j])continue;
+            const double fb=model.ink_at(nx,ny);
+            const double t=fi>fb?clamp((fi-0.5)/(fi-fb),0.0,1.0):0.5;
+            const bool exterior=outside(nx,ny)||outside(nx+d[0],ny+d[1]);
+            (exterior?outer:inner).push_back({x+d[0]*t,y+d[1]*t});
+        }
+    }
+    const double half_diagonal=0.5*std::hypot(x1-x0+1,y1-y0+1)+PX;
+    const auto sane=[&](const std::optional<EllipseFit>& e){
+        return e&&e->cx>=x0-PX&&e->cx<=x1+PX&&e->cy>=y0-PX&&e->cy<=y1+PX&&
+               e->a<=half_diagonal&&e->b>0;
+    };
+    std::optional<EllipseFit> ellipse,hole_ellipse;
+    if(outer.size()>=6)ellipse=fit_ellipse(outer);
+    if(!sane(ellipse))ellipse.reset();
+    if(inner.size()>=6&&hole_area>0)hole_ellipse=fit_ellipse(inner);
+    if(!sane(hole_ellipse))hole_ellipse.reset();
+
+    const double fill=area/(area+hole_area);
+    const double ecx=ellipse?ellipse->cx:cx,ecy=ellipse?ellipse->cy:cy;
+    const double ea=ellipse?ellipse->a:moments.a,eb=ellipse?ellipse->b:moments.b;
+    const double eangle=ellipse?ellipse->angle_degrees:moments.angle_degrees;
+    const double theta=-eangle*kPi/180.0,ct=std::cos(theta),st=std::sin(theta);
+    double core_sum=0,core_n=0,rim_sum=0,rim_n=0;
+    if(ea>0&&eb>0){
+        for(double y=y0-1.0;y<=y1+1.0+1e-9;y+=0.5){
+            for(double x=x0-1.0;x<=x1+1.0+1e-9;x+=0.5){
+                const double u=((x-ecx)*ct+(y-ecy)*st)/ea;
+                const double v=(-(x-ecx)*st+(y-ecy)*ct)/eb;
+                const double rr=std::hypot(u,v);if(rr>1)continue;
+                const int px=static_cast<int>(std::floor(x+0.5)),py=static_cast<int>(std::floor(y+0.5));
+                if(px<0||py<0||px>=width||py>=height)continue;
+                const auto i=static_cast<std::size_t>(py)*width+px;
+                if(coverage[i]>0)continue;
+                const double f=(own[i]||wall_mask[i])?clamp01(model.ink_at(x,y)):0.0;
+                if(rr<=options.core_fraction){core_sum+=f;core_n+=1;}
+                else if(rr>=options.rim_fraction){rim_sum+=f;rim_n+=1;}
+            }
+        }
+    }
+    std::optional<double> center_ratio;
+    if(core_n>0&&rim_n>0&&rim_sum>0)center_ratio=(core_sum/core_n)/(rim_sum/rim_n);
+    const double harea=hull_area(pix,width);
+    const std::optional<double> solidity=harea>0
+        ?std::optional<double>(std::min(1.0,static_cast<double>(pix.size())/harea)):std::nullopt;
+
+    Mass out;
+    out.x=cx;out.y=cy;out.area=area;out.inscribed=std::max(0.0,2.0*peak-PX);
+    out.moments=moments;out.ellipse=ellipse;out.hole_ellipse=hole_ellipse;
+    out.hole_area=hole_area;out.fill=fill;out.hollow=hole_area>=options.hollow_fraction*(area+hole_area);
+    out.center_ratio=center_ratio;out.solidity=solidity;
+    out.center_empty=center_ratio.has_value()&&*center_ratio<=options.center_empty;
+    out.bbox={{x0,y0,x1,y1}};out.pixel_indices=pix;
+    return out;
+}
