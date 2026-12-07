@@ -23,7 +23,7 @@ struct Event {
     std::vector<Candidate> candidates;
     std::string beam_group;
     int beam_count{0}, flag_count{0}, dots{0};
-    bool hollow{false}, has_ink{false}, shared_unison{false};
+    bool hollow{false}, has_ink{false}, shared_unison{false}, strong_rest{false};
     std::string direction;
     double u{0.0}, v{0.0};
     std::optional<TupletMark> tuplet;
@@ -71,13 +71,19 @@ struct ProbeAnswer { bool confirmed{false}; double confidence{0.95}; };
 using Probe = std::function<ProbeAnswer(const ProbeQuery&)>;
 struct Measure {
     std::string id;
-    int meter_num{4}, meter_den{4};
+    // 0 means the meter is inherited from MeasureOptions / ScoreOptions.
+    int meter_num{0}, meter_den{0};
     std::vector<Event> events, unclaimed;
 };
 struct MeasureOptions {
     int meter_num{4}, meter_den{4};
     std::size_t solution_limit{12};
     Probe probe;
+};
+struct VoiceResult {
+    std::string voice_id, status;
+    BigInt valid_count{0};
+    std::vector<RhythmSolution> solutions;
 };
 struct MeasureResult {
     std::string measure_id, verdict;
@@ -90,6 +96,7 @@ struct MeasureResult {
     std::vector<EventSupport> event_support;
     std::vector<ProbeQuery> probes;
     std::vector<std::pair<std::size_t,double>> suggested_cuts;
+    std::vector<VoiceResult> voices;
 };
 MeasureResult solve_measure(const Measure& measure, const MeasureOptions& options = {});
 
@@ -125,6 +132,18 @@ struct PitchResult {
     std::vector<NotePitch> notes;
     std::vector<TieEvent> tie_events;
 };
+struct ScoreOptions {
+    int meter_num{4}, meter_den{4};
+    std::string clef{"treble"}, key{"C"};
+    int octave_shift{0};
+    std::size_t solution_limit{12};
+    Probe probe;
+};
+struct ScoreMeasureResult {
+    std::string measure_id;
+    MeasureResult rhythm;
+    PitchResult pitch;
+};
 class PitchTracker {
 public:
     explicit PitchTracker(std::string clef = "treble", std::string key = "C", int octave_shift = 0);
@@ -137,4 +156,6 @@ private:
     std::unordered_map<std::string, PendingTie> pending_ties_;
 };
 int midi_of(char letter, int octave, int alteration);
+std::vector<ScoreMeasureResult> solve_score(const std::vector<Measure>& measures,
+                                            const ScoreOptions& options = {});
 } // namespace bete::brain
