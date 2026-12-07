@@ -3,6 +3,7 @@
 #include "bete/image.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -325,7 +326,7 @@ namespace {
 double sample_percentile(std::vector<double> values, double p) {
     if (values.empty()) return 0.0;
     std::sort(values.begin(), values.end());
-    const double position = clamp(p * static_cast<double>(values.size() - 1),
+    const double position = std::clamp(p * static_cast<double>(values.size() - 1),
                                   0.0, static_cast<double>(values.size() - 1));
     const auto index = static_cast<std::size_t>(std::floor(position + 0.5));
     return values[index];
@@ -494,8 +495,8 @@ double estimate_noise(const image::GrayImage& grayscale, const NoiseOptions& opt
 
 double InkModel::paper_at(double x, double y) const {
     if (tiles_x <= 0 || tiles_y <= 0 || paper_tiles.empty()) return 1.0;
-    const double fx = clamp((x + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_x - 1));
-    const double fy = clamp((y + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_y - 1));
+    const double fx = std::clamp((x + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_x - 1));
+    const double fy = std::clamp((y + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_y - 1));
     const int x0 = static_cast<int>(std::floor(fx));
     const int y0 = static_cast<int>(std::floor(fy));
     const int x1 = std::min(tiles_x - 1, x0 + 1);
@@ -516,7 +517,7 @@ double InkModel::ink_at(double x, double y) const {
     if (denominator < minimum_contrast) return 0.0;
     const double value = image::bilinear(grayscale, x, y);
     const double signal = dark_ink ? value : 1.0 - value;
-    return clamp((paper - signal) / denominator, 0.0, 1.0);
+    return std::clamp((paper - signal) / denominator, 0.0, 1.0);
 }
 
 bool InkModel::is_ink(int x, int y) const {
@@ -598,8 +599,8 @@ std::optional<InkModel> build_ink_model(const image::GrayImage& grayscale,
     if (ink_samples.empty()) return std::nullopt;
     model.ink_level = sample_median(std::move(ink_samples));
 
-    const int padded_count = model.padded_width * model.padded_height;
-    model.mask.assign(static_cast<std::size_t>(padded_count), 0);
+    const std::size_t padded_count = static_cast<std::size_t>(model.padded_width) * model.padded_height;
+    model.mask.assign(padded_count, 0);
     std::size_t ink_pixels = 0;
     for (int y = 0; y < grayscale.height; ++y) {
         for (int x = 0; x < grayscale.width; ++x) {
