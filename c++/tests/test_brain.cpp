@@ -28,6 +28,45 @@ void test_exact_rhythm() {
     assert(r.solutions.front().events[3].onset==Rational(3,4));
     assert(r.solutions.front().events[3].duration==Rational(1,4));
 }
+
+void test_mathematically_proven_fill() {
+    Measure m; m.id = "fill-math";
+    Event last; last.id = "n4"; last.u = 40;
+    last.candidates = {{Rational(1,4),0.5,"direct","quarter"},
+                       {Rational(1,2),0.5,"direct","half"}};
+    m.events = {note("n1",10,"1/4"),note("n2",20,"1/4"),
+                note("n3",30,"1/4"),last};
+    const auto r = solve_measure(m);
+    assert(r.verdict == "proven");
+    assert(r.solutions.front().events[3].duration == Rational(1,4));
+}
+void test_confirmed_predicted_dot() {
+    Measure m; m.id = "predicted-dot";
+    Event n4 = note("n4",40,"1/8"); n4.beam_group = "b1"; n4.beam_count = 1;
+    Event n5 = note("n5",45,"1/16"); n5.beam_group = "b1"; n5.beam_count = 2;
+    m.events = {note("n1",10,"1/4"),note("n2",20,"1/4"),
+                note("n3",30,"1/4"),n4,n5};
+    MeasureOptions opts;
+    opts.probe = [](const ProbeQuery& q) {
+        return ProbeAnswer{q.event_id == "n4" && q.hypothesis == "dot_pred", 0.96};
+    };
+    const auto r = solve_measure(m,opts);
+    assert(r.verdict == "resolved_by_constraint");
+    assert(r.solutions.front().events[3].duration == Rational(3,16));
+    assert(r.solutions.front().events[4].duration == Rational(1,16));
+}
+void test_rejected_repairs_are_contradiction() {
+    Measure m; m.id = "rejected-repairs";
+    m.events = {note("n1",10,"1/4"),note("n2",20,"1/2"),
+                note("n3",30,"1/4"),note("n4",40,"1/4")};
+    MeasureOptions opts; opts.probe = [](const ProbeQuery&) {
+        return ProbeAnswer{false,0.95};
+    };
+    const auto r = solve_measure(m,opts);
+    assert(r.verdict == "contradiction_confirmed");
+    assert(r.raw_sum == Rational(5,4));
+}
+
 void test_implicit_triplet() {
     std::vector<Event> events{note("q1",10,"1/4"),note("q2",20,"1/4"),note("q3",30,"1/4")};
     for(int i=0;i<3;++i){Event e=note("t"+std::to_string(i+1),40+i*5,"1/8");e.beam_group="beam-triplet";e.beam_count=1;events.push_back(e);}
@@ -96,11 +135,13 @@ void test_system_anchors() {
 
 void test_polyphonic_measure() {
     Measure m; m.id = "polyphonic"; m.meter_num = 4; m.meter_den = 4;
-    Event u1 = note("u1", 10, "1/2"); u1.direction = "up";
-    Event d1 = note("d1", 11, "1/2"); d1.direction = "down";
-    Event u2 = note("u2", 20, "1/2"); u2.direction = "up";
-    Event d2 = note("d2", 21, "1/2"); d2.direction = "down";
-    m.events = {u1, d1, u2, d2};
+    Event u1 = note("u1", 10, "1/4"); u1.direction = "up";
+    Event d1 = note("d1", 10, "1/2"); d1.direction = "down";
+    Event u2 = note("u2", 20, "1/4"); u2.direction = "up";
+    Event u3 = note("u3", 30, "1/4"); u3.direction = "up";
+    Event d2 = note("d2", 30, "1/2"); d2.direction = "down";
+    Event u4 = note("u4", 40, "1/4"); u4.direction = "up";
+    m.events = {u1, d1, u2, u3, d2, u4};
     const auto r = solve_measure(m);
     assert(r.verdict == "proven_polyphonic");
     assert(r.level == 2 && r.voices.size() == 2);
@@ -164,4 +205,4 @@ void test_pitch_and_ties() {
     assert(e.status=="review_required"&&e.tie_events.front().status=="broken_by_empty_measure");
 }
 }
-int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_direct_ambiguity_queries();test_strong_unclaimed_ink_blocks_level_zero_proof();test_system_anchors();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
+int main(){test_rational();test_exact_rhythm();test_mathematically_proven_fill();test_confirmed_predicted_dot();test_implicit_triplet();test_rejected_repairs_are_contradiction();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_direct_ambiguity_queries();test_strong_unclaimed_ink_blocks_level_zero_proof();test_system_anchors();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
