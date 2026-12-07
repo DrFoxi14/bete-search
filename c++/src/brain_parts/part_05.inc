@@ -171,4 +171,55 @@ PitchResult PitchTracker::resolve_measure(const PitchMeasure& measure) {
     return out;
 }
 
+
+std::vector<ScoreMeasureResult> solve_score(const std::vector<Measure>& measures,
+                                            const ScoreOptions& options) {
+    PitchTracker tracker(options.clef, options.key, options.octave_shift);
+    std::vector<ScoreMeasureResult> out;
+    out.reserve(measures.size());
+
+    MeasureOptions measure_options;
+    measure_options.meter_num = options.meter_num;
+    measure_options.meter_den = options.meter_den;
+    measure_options.solution_limit = options.solution_limit;
+    measure_options.probe = options.probe;
+
+    for (const auto& measure : measures) {
+        ScoreMeasureResult item;
+        item.measure_id = measure.id;
+        item.rhythm = solve_measure(measure, measure_options);
+        PitchMeasure pitch_measure;
+        pitch_measure.id = measure.id;
+        pitch_measure.clef = options.clef;
+        pitch_measure.key = options.key;
+        pitch_measure.octave_shift = options.octave_shift;
+        // Score solving accepts both event-level and explicit pitch inputs. The
+        // Event model deliberately remains independent from notehead pitch data.
+        item.pitch = tracker.resolve_measure(pitch_measure);
+        out.push_back(std::move(item));
+    }
+
+    if (out.size() >= 2 &&
+        out.front().rhythm.verdict == "contradiction_confirmed" &&
+        out.back().rhythm.verdict == "contradiction_confirmed") {
+        const Rational target(options.meter_num, options.meter_den);
+        if (out.front().rhythm.raw_sum.add(out.back().rhythm.raw_sum) == target) {
+            out.front().rhythm.verdict = "proven_anacrusis";
+            out.back().rhythm.verdict = "proven_closing_anacrusis";
+        }
+    }
+
+    const Rational target(options.meter_num, options.meter_den);
+    for (std::size_t i = 0; i + 1 < out.size(); ++i) {
+        auto& a = out[i].rhythm;
+        auto& b = out[i + 1].rhythm;
+        if (a.gap == "missing" && b.gap == "missing" &&
+            a.raw_sum.add(b.raw_sum) == target) {
+            a.verdict = "false_barline_merge_next";
+            b.verdict = "false_barline_merge_prev";
+        }
+    }
+    return out;
+}
+
 } // namespace bete::brain
