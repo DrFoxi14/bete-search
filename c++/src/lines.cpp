@@ -1117,9 +1117,9 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
         const int cx=static_cast<int>(std::lround(p.x));
         const int cy=static_cast<int>(std::lround(p.y));
         const int radius=static_cast<int>(std::ceil(std::max(2.0,2.5*p.sigma)));
+        const auto& layer_map=maps[p.coarse_layer?1:0];
         for(int y=cy-radius;y<=cy+radius;++y){
             for(int x=cx-radius;x<=cx+radius;++x){
-                for(const auto& layer_map:maps){
                     const auto found=layer_map.find(key(x,y));
                     if(found==layer_map.end())continue;
                     const std::size_t j=found->second;
@@ -1132,7 +1132,6 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
                        std::max(0.75,0.3*p.sigma))continue;
                     const double candidate_width=q.width>0.0?q.width:q.profile_area/q.profile_contrast;
                     width=std::min(width,candidate_width);
-                }
             }
         }
         robust_width[i]=width;
@@ -1193,7 +1192,7 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
                 if(p.striped&&q.downsample==1)return;
                 const double alignment=std::abs(q.normal_x*p.normal_x+q.normal_y*p.normal_y);
                 if(q.strength>=strength&&
-                   (inner_detail||q.strength>=2.0*strength||q.sigma>0.5*s||alignment<cos30))
+                   (inner_detail||q.strength>=2.5*strength||q.sigma>0.5*s||alignment<cos30))
                     return;
                 const double dx=q.x-sx,dy=q.y-sy;
                 const double normal_distance=std::abs(dx*p.normal_x+dy*p.normal_y);
