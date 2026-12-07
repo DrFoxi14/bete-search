@@ -130,6 +130,30 @@ void test_along_line_mass_measurements() {
     assert(item.mass.area > 100.0);
 }
 
+
+void test_prepared_inspector_api() {
+    bete::image::GrayImage image(80, 60, 0.97f);
+    for (int y = 16; y <= 39; ++y)
+        for (int x = 20; x <= 47; ++x) image.at(x,y) = 0.04f;
+    bete::inspect::DetectedLine line;
+    line.id = "nearby-line";
+    line.points = {{5,10},{15,10},{15,20}};
+    line.thickness = 2.0;
+    const auto prepared = bete::inspect::prepare(image,{line});
+    const auto& first = prepared.masses();
+    const auto& second = prepared.masses();
+    assert(&first == &second);
+    assert(first.size() == 1);
+    const auto& ends = prepared.ends();
+    assert(ends.size() == 2);
+    assert(ends[0].line_id == "nearby-line" && ends[0].end == 0);
+    const auto local = prepared.inspect_region(34,28,18);
+    assert(!local.empty());
+    const auto complete = bete::inspect::inspect(image,{line});
+    assert(complete.masses.size() == 1);
+    assert(complete.ends.size() == 2);
+}
+
 } // namespace
 
 int main() {
@@ -139,6 +163,7 @@ int main() {
     test_hollow_residual_mass();
     test_local_region_and_endpoint_queries();
     test_along_line_mass_measurements();
+    test_prepared_inspector_api();
     std::cout << "Bete inspect ellipse tests defined and executed.\n";
     return 0;
 }
