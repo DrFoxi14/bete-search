@@ -1935,4 +1935,45 @@ BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOpt
     (void)total;
     return result;
 }
+
+
+PipelineResult detect_pipeline(const image::GrayImage& grayscale,const PipelineOptions& options) {
+    PipelineResult result;
+    result.prepared=prepare_image(grayscale,options.prepare);
+
+    DetectionStageOptions scan=options.scan;
+    scan.min_width=result.prepared.working_min_width;
+    scan.max_width=result.prepared.working_max_width;
+    scan.edge_sigma=result.prepared.working_edge_sigma;
+    scan.contrast=options.prepare.contrast;
+    result.stage=scan_stage(result.prepared.gray,scan);
+    if(options.validate)
+        validate_candidates(result.prepared.gray,result.stage,scan.contrast);
+    if(options.suppress)
+        suppress_candidates(result.stage,scan.inner_detail);
+    result.linked=link_candidates(result.stage,options.link);
+    result.chains=materialize_chains(result.stage,result.linked);
+    result.bridged=bridge_chains(result.chains,options.bridge);
+
+    // All published geometry returns to original-image coordinates. The raw candidate
+    // stage remains in working coordinates and is accompanied by PreparedImage metadata.
+    const double sx=result.prepared.scale_x;
+    const double sy=result.prepared.scale_y;
+    const auto restore=[&](StrokeChain& chain){
+        for(auto& point:chain.points){
+            point.x*=sx;point.y*=sy;
+            const double nx=point.normal_x*sx,ny=point.normal_y*sy;
+            const double norm=std::hypot(nx,ny);
+            if(norm>0.0){point.normal_x=nx/norm;point.normal_y=ny/norm;}
+            const double normal_scale=norm>0.0?norm:result.prepared.scale;
+            point.width*=normal_scale;
+            point.sigma*=normal_scale;
+            point.area*=normal_scale;
+        }
+    };
+    for(auto& chain:result.chains)restore(chain);
+    for(auto& chain:result.bridged.chains)restore(chain);
+    return result;
+}
+
 } // namespace bete::lines
