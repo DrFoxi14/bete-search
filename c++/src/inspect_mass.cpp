@@ -764,4 +764,88 @@ std::vector<AlongMass> inspect_along(const image::GrayImage& grayscale,
     return output;
 }
 
+
+PreparedInspector::PreparedInspector(image::GrayImage grayscale,
+                                     std::vector<DetectedLine> detected_lines,
+                                     InspectOptions options)
+    : grayscale_(std::move(grayscale)),
+      lines_(std::move(detected_lines)),
+      options_(std::move(options)) {}
+
+const std::vector<Mass>& PreparedInspector::masses() const {
+    if(!masses_cache_)masses_cache_=inspect_masses(grayscale_,lines_,options_);
+    return *masses_cache_;
+}
+
+const std::vector<EndInspection>& PreparedInspector::ends() const {
+    if(ends_cache_)return *ends_cache_;
+    ends_cache_.emplace();
+    const auto& global_masses=masses();
+    for(const auto& line:lines_){
+        if(line.closed||line.points.size()<2)continue;
+        const auto& p=line.points;
+        double length=line.length;
+        if(!(length>0.0)){
+            for(std::size_t k=1;k<p.size();++k)
+                length+=std::hypot(p[k].x-p[k-1].x,p[k].y-p[k-1].y);
+        }
+        for(int end=0;end<2;++end){
+            const Point2 endpoint=end==0?p.front():p.back();
+            const Point2 inner=end==0?p[std::min<std::size_t>(p.size()-1,3)]
+                                      :p[p.size()-1-std::min<std::size_t>(p.size()-1,3)];
+            const double norm=std::hypot(endpoint.x-inner.x,endpoint.y-inner.y);
+            EndInspection info;
+            info.line_id=line.id;info.end=end;info.x=endpoint.x;info.y=endpoint.y;
+            info.dx=(endpoint.x-inner.x)/(norm>0.0?norm:1.0);
+            info.dy=(endpoint.y-inner.y)/(norm>0.0?norm:1.0);
+            const double limit=line.thickness*0.5+options_.attach*PX;
+            double best=std::numeric_limits<double>::infinity();
+            for(const auto& mass:global_masses){
+                double distance=std::numeric_limits<double>::infinity();
+                for(const auto index:mass.pixel_indices){
+                    const int x=static_cast<int>(index%static_cast<std::size_t>(grayscale_.width));
+                    const int y=static_cast<int>(index/static_cast<std::size_t>(grayscale_.width));
+                    distance=std::min(distance,std::hypot(x-endpoint.x,y-endpoint.y));
+                }
+                if(distance<=limit&&distance<best){
+                    best=distance;info.mass=mass;info.mass_distance=distance;
+                }
+            }
+            ends_cache_->push_back(std::move(info));
+        }
+    }
+    return *ends_cache_;
+}
+
+std::vector<Mass> PreparedInspector::inspect_region(
+    double x,double y,double radius,const std::string& exclude_line_id,
+    const std::vector<std::string>& keep_line_ids) const {
+    return bete::inspect::inspect_region(grayscale_,lines_,x,y,radius,options_,
+                                         exclude_line_id,keep_line_ids);
+}
+
+std::optional<EndInspection> PreparedInspector::inspect_end(const std::string& line_id,int end) const {
+    return bete::inspect::inspect_end(grayscale_,lines_,line_id,end,options_);
+}
+
+std::vector<AlongMass> PreparedInspector::inspect_along(const std::string& line_id) const {
+    return bete::inspect::inspect_along(grayscale_,lines_,line_id,options_);
+}
+
+PreparedInspector prepare(image::GrayImage grayscale,
+                          std::vector<DetectedLine> detected_lines,
+                          InspectOptions options) {
+    return PreparedInspector(std::move(grayscale),std::move(detected_lines),std::move(options));
+}
+
+InspectResult inspect(const image::GrayImage& grayscale,
+                      const std::vector<DetectedLine>& detected_lines,
+                      const InspectOptions& options) {
+    auto prepared=prepare(grayscale,detected_lines,options);
+    InspectResult result;
+    result.masses=prepared.masses();
+    result.ends=prepared.ends();
+    return result;
+}
+
 } // namespace bete::inspect
