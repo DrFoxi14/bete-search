@@ -10,6 +10,10 @@
 namespace bete::lines {
 namespace {
 
+constexpr int kNeighbors8[8][2] = {
+    {1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}
+};
+
 struct RidgeResponse {
     int polarity{0};
     double strength{0.0};
