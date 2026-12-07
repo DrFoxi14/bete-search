@@ -73,6 +73,46 @@ void test_rotated_staff_geometry() {
 }
 
 
+
+void test_staff_rows_from_fragmented_sloped_lines() {
+    std::vector<InputLine> lines;
+    const double slope=0.018;
+    for(int row=0;row<5;++row){
+        const double base=20.0+10.0*row;
+        for(int fragment=0;fragment<2;++fragment){
+            const double x0=fragment==0?10.0:62.0;
+            const double x1=fragment==0?55.0:110.0;
+            const auto v=[&](double x){return base+slope*(x-10.0);};
+            InputLine line;
+            line.id="r"+std::to_string(row)+"-p"+std::to_string(fragment);
+            line.type="straight";
+            line.segment=Segment2{{x0,v(x0)},{x1,v(x1)}};
+            line.length=x1-x0;
+            line.thickness=1.0;
+            lines.push_back(line);
+        }
+    }
+    const auto geometry=analyze_staff_geometry(lines);
+    assert(geometry.staves.size()==1);
+    const auto& staff=geometry.staves.front();
+    assert(staff.rows[0].line_ids.size()==2);
+    assert(staff.rows[4].line_ids.size()==2);
+    assert(std::abs(staff.step-10.0)<0.25);
+    assert(std::abs(staff.slope-slope)<0.005);
+    assert(staff.u1-staff.u0>95.0);
+    const double y=40.0+slope*(60.0-10.0);
+    const auto projected=project_point(geometry.frame,geometry.staves,60.0,y,0);
+    assert(projected.has_value());
+    assert(std::abs(projected->v)<0.1);
+}
+
+void test_empty_geometry_has_neutral_orientation() {
+    const auto geometry=analyze_staff_geometry({});
+    assert(geometry.staves.empty());
+    assert(std::abs(geometry.frame.theta)<1e-12);
+    assert(geometry.frame.orientation=="undetermined");
+}
+
 void test_named_projector_and_mass_shape() {
     std::vector<InputLine> lines;
     for(int y=20;y<=60;y+=10){
@@ -110,6 +150,8 @@ int main() {
     test_five_line_staff_and_projection();
     test_rotated_staff_geometry();
     test_named_projector_and_mass_shape();
+    test_staff_rows_from_fragmented_sloped_lines();
+    test_empty_geometry_has_neutral_orientation();
     test_axial_helpers();
     std::cout << "Bete relations geometry tests defined and executed.\\n";
     return 0;
