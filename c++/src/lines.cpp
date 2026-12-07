@@ -1257,7 +1257,11 @@ LinkedChains link_candidates(const DetectionStageResult& stage,const LinkOptions
         auto& layer=maps[p.coarse_layer?1:0];
         const auto k=key(x,y);
         const auto found=layer.find(k);
-        if(found==layer.end()||p.strength>points[found->second].strength)layer[k]=i;
+        if(found==layer.end())layer[k]=i;
+        else if(p.strength>points[found->second].strength){
+            result.used[found->second]=2;
+            layer[k]=i;
+        }else result.used[i]=2;
     }
 
     const double cos_turn=std::cos(options.max_turn_degrees*3.14159265358979323846/180.0);
