@@ -785,4 +785,134 @@ DetectionStageResult scan_stage(const image::GrayImage& grayscale,
     return result;
 }
 
+
+std::optional<ProfileMeasurement> measure_profile(
+    const image::GrayImage& grayscale,double x,double y,
+    double normal_x,double normal_y,double sigma,int polarity,double search_radius) {
+    if(!grayscale.valid()||!(sigma>0.0)||!std::isfinite(sigma)||
+       !(search_radius>=0.0)||!std::isfinite(search_radius)||
+       !std::isfinite(x)||!std::isfinite(y)||
+       !std::isfinite(normal_x)||!std::isfinite(normal_y))
+        return std::nullopt;
+    const double step=0.25;
+    const double outside=std::max(1.3*sigma+1.5,search_radius+2.0);
+    const double extent=outside+sigma+2.0;
+    const int samples=static_cast<int>(std::ceil(extent/step));
+    const int outer=static_cast<int>(std::ceil(outside/step));
+    if(samples<=0||samples>65536)return std::nullopt;
+
+    std::vector<double> profile(static_cast<std::size_t>(2*samples+1));
+    for(int k=-samples;k<=samples;++k){
+        const double value=image::bilinear(grayscale,x+k*step*normal_x,y+k*step*normal_y);
+        profile[static_cast<std::size_t>(k+samples)]=polarity>=0?1.0-value:value;
+    }
+    std::vector<double> left,right;
+    left.reserve(static_cast<std::size_t>(samples-outer+1));
+    right.reserve(static_cast<std::size_t>(samples-outer+1));
+    for(int k=outer;k<=samples;++k){
+        left.push_back(profile[static_cast<std::size_t>(samples-k)]);
+        right.push_back(profile[static_cast<std::size_t>(samples+k)]);
+    }
+    const double bg_left=sample_percentile(std::move(left),0.25);
+    const double bg_right=sample_percentile(std::move(right),0.25);
+    const auto baseline=[&](int k){
+        return bg_left+(bg_right-bg_left)*static_cast<double>(k+samples)/(2.0*samples);
+    };
+    const int search_samples=static_cast<int>(std::lround(search_radius/step));
+    int center_index=0;
+    double peak=-std::numeric_limits<double>::infinity();
+    for(int k=-search_samples;k<=search_samples;++k){
+        const double response=profile[static_cast<std::size_t>(k+samples)]-baseline(k);
+        if(response>peak){peak=response;center_index=k;}
+    }
+    if(peak<=0.01)return std::nullopt;
+
+    const auto walk=[&](int direction){
+        double minimum=std::numeric_limits<double>::infinity();
+        int last=center_index;
+        for(int k=center_index;std::abs(k)<=std::min(samples,outer+4);k+=direction){
+            const double response=profile[static_cast<std::size_t>(k+samples)]-baseline(k);
+            if(response<=0.04*peak)return k;
+            if(response>minimum+0.12*peak+0.01&&std::abs(k-center_index)*step>0.5)return last;
+            if(response<minimum){minimum=response;last=k;}
+        }
+        return last;
+    };
+    const int left_edge=walk(-1),right_edge=walk(1);
+    double area=0.0,first_moment=0.0,second_moment=0.0;
+    for(int k=left_edge;k<=right_edge;++k){
+        const double response=profile[static_cast<std::size_t>(k+samples)]-baseline(k);
+        if(response>0.0){
+            const double weight=response*step;
+            const double position=k*step;
+            area+=weight;first_moment+=weight*position;second_moment+=weight*position*position;
+        }
+    }
+    if(!(area>0.0))return std::nullopt;
+    const double offset=first_moment/area;
+    return ProfileMeasurement{offset,area,peak,
+        std::max(0.0,second_moment/area-offset*offset)};
+}
+
+double body_contrast(const image::GrayImage& grayscale,double x,double y,
+                     double normal_x,double normal_y,double width,int polarity,double fraction) {
+    if(!grayscale.valid()||!(width>=0.0)||!std::isfinite(width)||
+       !(fraction>0.0&&fraction<=1.0))return 0.0;
+    const double half=std::max(0.75,fraction*width);
+    const double outer1=0.5*width+1.0;
+    const double outer2=outer1+std::max(2.0,0.25*width);
+    const double step=std::max(0.25,half/12.0);
+    double body=0.0,body_count=0.0,background=0.0,background_count=0.0;
+    for(double offset=-outer2;offset<=outer2+1e-9;offset+=step){
+        const double absolute=std::abs(offset);
+        if(absolute>half&&absolute<outer1)continue;
+        const double intensity=image::bilinear(
+            grayscale,x+offset*normal_x,y+offset*normal_y);
+        const double ink=polarity>=0?1.0-intensity:intensity;
+        if(absolute<=half){body+=ink;body_count+=1.0;}
+        else{background+=ink;background_count+=1.0;}
+    }
+    return body_count>0.0&&background_count>0.0
+        ?body/body_count-background/background_count:0.0;
+}
+
+std::optional<BlobMeasurement> measure_blob(
+    const image::GrayImage& grayscale,double x,double y,double sigma,int polarity) {
+    if(!grayscale.valid()||!(sigma>0.0)||!std::isfinite(sigma))return std::nullopt;
+    const double radius=1.3*sigma+1.5,radius2=radius+2.0;
+    const int x0=std::max(0,static_cast<int>(std::floor(x-radius2)));
+    const int x1=std::min(grayscale.width-1,static_cast<int>(std::ceil(x+radius2)));
+    const int y0=std::max(0,static_cast<int>(std::floor(y-radius2)));
+    const int y1=std::min(grayscale.height-1,static_cast<int>(std::ceil(y+radius2)));
+    std::vector<double> ring;
+    for(int yy=y0;yy<=y1;++yy)for(int xx=x0;xx<=x1;++xx){
+        const double distance=std::hypot(xx-x,yy-y);
+        if(distance>=radius&&distance<=radius2){
+            const double value=grayscale.at(xx,yy);
+            ring.push_back(polarity>=0?1.0-value:value);
+        }
+    }
+    const double background=sample_median(std::move(ring));
+    double area=0.0,mx=0.0,my=0.0,top=0.0,sxx=0.0,syy=0.0,sxy=0.0;
+    for(int yy=y0;yy<=y1;++yy)for(int xx=x0;xx<=x1;++xx){
+        if(std::hypot(xx-x,yy-y)>=radius)continue;
+        const double value=grayscale.at(xx,yy);
+        const double excess=(polarity>=0?1.0-value:value)-background;
+        if(excess>0.0){
+            area+=excess;mx+=excess*xx;my+=excess*yy;
+            sxx+=excess*xx*xx;syy+=excess*yy*yy;sxy+=excess*xx*yy;
+            top=std::max(top,excess);
+        }
+    }
+    if(!(area>0.0)||top<0.02)return std::nullopt;
+    const double cx=mx/area,cy=my/area;
+    const double vxx=sxx/area-cx*cx+1.0/12.0;
+    const double vyy=syy/area-cy*cy+1.0/12.0;
+    const double vxy=sxy/area-cx*cy;
+    const double trace=vxx+vyy,root=std::hypot(vxx-vyy,2.0*vxy);
+    const double lambda2=std::max(1e-9,(trace-root)*0.5);
+    const double elongation=std::sqrt(std::max(0.0,(trace+root)*0.5)/lambda2);
+    return BlobMeasurement{cx,cy,area,top,elongation};
+}
+
 } // namespace bete::lines
