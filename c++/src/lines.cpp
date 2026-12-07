@@ -1458,6 +1458,7 @@ double angle_between(double ax,double ay,double bx,double by) {
     const double dot=(ax*bx+ay*by)/(al*bl);
     return std::acos(std::max(-1.0,std::min(1.0,dot)));
 }
+struct BridgePoint2 { double x{0.0}, y{0.0}; };
 BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
     BridgeEnd result;
     result.chain_index=chain_index;
@@ -1474,7 +1475,7 @@ BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
     const double window_length=std::min(
         8.0*std::max(0.75*(E.sigma>0.0?E.sigma:1.0),0.75),
         std::max(2.0,0.7*total));
-    std::vector<Point2> window{{E.x,E.y}};
+    std::vector<BridgePoint2> window{{E.x,E.y}};
     double accumulated=0.0;
     std::size_t index=end==1?n-1:0;
     Point2 previous{E.x,E.y};
@@ -1486,7 +1487,7 @@ BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
             if(index+1>=n)break;
             ++index;
         }
-        const Point2 p{points[index].x,points[index].y};
+        const BridgePoint2 p{points[index].x,points[index].y};
         accumulated+=std::hypot(p.x-previous.x,p.y-previous.y);
         previous=p;window.push_back(p);
         if(accumulated>=window_length)break;
@@ -1501,7 +1502,7 @@ BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
     }
     const double theta=0.5*std::atan2(2.0*sxy,sxx-syy);
     double ux=std::cos(theta),uy=std::sin(theta);
-    const Point2 far=window.back();
+    const BridgePoint2 far=window.back();
     if((E.x-far.x)*ux+(E.y-far.y)*uy<0.0){ux=-ux;uy=-uy;}
     const double span=std::hypot(E.x-far.x,E.y-far.y);
     if(span<1e-6)return result;
@@ -1572,4 +1573,195 @@ std::vector<StrokeChain> materialize_chains(const DetectionStageResult& stage,
     return output;
 }
 
-\n} // namespace bete::lines
+\n
+
+BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOptions& options) {
+    if(!(options.gap_ratio>=0.0)||!std::isfinite(options.gap_ratio)||
+       !(options.gap_angle_degrees>=0.0&&options.gap_angle_degrees<90.0)||
+       options.max_passes<1)
+        throw std::invalid_argument("invalid bridge gap, angle, or pass count");
+    BridgeResult result;
+    result.chains=input;
+    if(options.gap_ratio<=0.0)return result;
+    auto& live=result.chains;
+    const double base_tolerance=options.gap_angle_degrees*
+        3.14159265358979323846/180.0;
+    const auto gap_of=[&](double width){return options.gap_ratio*std::max(width,1.0);};
+
+    const auto compatible=[&](const BridgeEnd& a,const BridgeEnd& b,
+                              const StrokeChain& ca,const StrokeChain& cb){
+        if(options.edge_mode){
+            const auto& pa=ca.points[a.end==1?ca.points.size()-1:0];
+            const auto& pb=cb.points[b.end==1?cb.points.size()-1:0];
+            return pa.normal_x*pb.normal_x+pa.normal_y*pb.normal_y>
+                std::cos(45.0*3.14159265358979323846/180.0);
+        }
+        if(a.polarity!=b.polarity)return false;
+        if(a.token_line!=b.token_line)return true;
+        if(a.total_length<4.0*std::max(a.width,1.0)&&
+           b.total_length<4.0*std::max(b.width,1.0))return true;
+        if(a.width>0.0&&b.width>0.0&&
+           std::max(a.width,b.width)/std::min(a.width,b.width)>2.2)return false;
+        return true;
+    };
+
+    const auto legacy_white=[&](const BridgeEnd& a,const BridgeEnd& b,double distance,
+                                double minimum_length,double max_width){
+        if(!options.covered)return true;
+        if(minimum_length>=4.0*gap_of(max_width))return true;
+        if(options.turns_away&&!a.token_line&&!b.token_line&&distance>2.0){
+            const double dx=(b.x-a.x)/distance,dy=(b.y-a.y)/distance;
+            if(options.turns_away(a,dx,dy)||options.turns_away(b,-dx,-dy))return false;
+        }
+        if(minimum_length+max_width<3.0*max_width&&!(a.token_line||b.token_line))return false;
+        if(!(a.token_line||b.token_line)&&a.width>0.0&&b.width>0.0&&
+           std::max(a.width,b.width)>1.35*std::min(a.width,b.width)+0.3)return false;
+        return std::max(0.0,distance-max_width-1.0)<=
+            std::max(max_width+1.0,0.9*minimum_length);
+    };
+    const auto white_ok=[&](const BridgeEnd& a,const BridgeEnd& b,double distance){
+        const double minimum_length=std::min(a.total_length,b.total_length);
+        const double max_width=std::max({a.width,b.width,1.0});
+        const auto blob=[&](const BridgeEnd& e){
+            return !e.token_line&&e.width>2.0&&
+                   e.total_length+e.width<2.5*e.width;
+        };
+        if(blob(a)||blob(b))return false;
+        if(distance<=std::max(1.0,0.5*max_width))return true;
+        if(options.covered&&options.covered(a,b))
+            return distance<=gap_of(std::min(a.width>0.0?a.width:1.0,
+                                              b.width>0.0?b.width:1.0));
+        if(options.covered_only)return false;
+        const bool dotted=a.token_line||b.token_line;
+        if(!dotted&&!options.bridge_white&&!options.edge_mode)return false;
+        return legacy_white(a,b,distance,minimum_length,max_width);
+    };
+
+    std::vector<std::uint8_t> fresh(live.size(),1);
+    std::size_t total=0;
+    for(int pass=0;pass<options.max_passes;++pass){
+        std::vector<BridgeEnd> ends;
+        std::vector<std::size_t> end_chain;
+        std::vector<std::size_t> end_number;
+        std::vector<double> chain_lengths(live.size(),0.0);
+        for(std::size_t i=0;i<live.size();++i){
+            chain_lengths[i]=chain_length(live[i]);
+            if(live[i].closed||live[i].points.size()<2)continue;
+            for(int end=0;end<2;++end){
+                auto info=end_info(live[i],i,end);
+                ends.push_back(info);
+                end_chain.push_back(i);
+                end_number.push_back(static_cast<std::size_t>(end));
+            }
+        }
+        if(ends.size()<2)break;
+        const auto gap_limit=[&](const BridgeEnd& a,const BridgeEnd& b){
+            const double gap=gap_of(std::max(a.width,b.width));
+            return std::max(gap,std::min(3.0*gap,
+                0.25*std::min(chain_lengths[a.chain_index],chain_lengths[b.chain_index])));
+        };
+        const double typical_width=[&](){
+            std::vector<double> widths;
+            for(const auto& e:ends)widths.push_back(e.width);
+            return sample_median(std::move(widths));
+        }();
+        const double cell=std::max(4.0,3.0*gap_of(typical_width));
+        std::map<std::pair<int,int>,std::vector<std::size_t>> grid;
+        for(std::size_t k=0;k<ends.size();++k){
+            const int gx=static_cast<int>(std::floor(ends[k].x/cell));
+            const int gy=static_cast<int>(std::floor(ends[k].y/cell));
+            grid[{gx,gy}].push_back(k);
+        }
+        struct Candidate {std::size_t a,b;double score;};
+        std::vector<Candidate> candidates;
+        const auto is_fresh=[&](const BridgeEnd& e){
+            return pass==0||fresh[e.chain_index]!=0;
+        };
+        for(std::size_t k0=0;k0<ends.size();++k0){
+            const auto& a=ends[k0];
+            if(!is_fresh(a))continue;
+            const int gx=static_cast<int>(std::floor(a.x/cell));
+            const int gy=static_cast<int>(std::floor(a.y/cell));
+            const int reach=static_cast<int>(std::ceil(
+                3.0*gap_of(2.2*std::max(a.width,1.0))/cell));
+            for(int yy=gy-reach;yy<=gy+reach;++yy){
+                for(int xx=gx-reach;xx<=gx+reach;++xx){
+                    const auto found=grid.find({xx,yy});
+                    if(found==grid.end())continue;
+                    for(const auto k1:found->second){
+                        if(k1==k0||(k1<k0&&is_fresh(ends[k1])))continue;
+                        const std::size_t ia=std::min(k0,k1),ib=std::max(k0,k1);
+                        const auto& ea=ends[ia];const auto& eb=ends[ib];
+                        if(ea.chain_index==eb.chain_index&&
+                           chain_lengths[ea.chain_index]<3.0*gap_of(ea.width))continue;
+                        if(ea.length==0.0||eb.length==0.0)continue;
+                        const double distance=std::hypot(eb.x-ea.x,eb.y-ea.y);
+                        if(distance>gap_limit(ea,eb))continue;
+                        if(!compatible(ea,eb,live[ea.chain_index],live[eb.chain_index]))continue;
+                        const auto alignment=align_ends(ea,eb,base_tolerance);
+                        if(!alignment||!white_ok(ea,eb,distance))continue;
+                        candidates.push_back({ia,ib,alignment->score});
+                    }
+                }
+            }
+        }
+        std::stable_sort(candidates.begin(),candidates.end(),
+            [](const Candidate& a,const Candidate& b){return a.score<b.score;});
+        std::vector<std::uint8_t> end_used(ends.size(),0),chain_touched(live.size(),0);
+        std::vector<std::uint8_t> consumed(live.size(),0);
+        std::vector<StrokeChain> next;
+        std::size_t merged=0;
+        for(const auto& candidate:candidates){
+            const auto& a=ends[candidate.a];
+            const auto& b=ends[candidate.b];
+            const std::size_t ia=a.chain_index,ib=b.chain_index;
+            if(end_used[candidate.a]||end_used[candidate.b]||
+               chain_touched[ia]||chain_touched[ib])continue;
+            end_used[candidate.a]=end_used[candidate.b]=1;
+            chain_touched[ia]=chain_touched[ib]=1;
+            if(ia==ib){
+                live[ia].closed=true;
+                live[ia].gap_close=true;
+                ++merged;
+                ++result.closed_loops;
+                continue;
+            }
+            const auto& A=live[ia];
+            const auto& B=live[ib];
+            StrokeChain joined;
+            joined.points.reserve(A.points.size()+B.points.size()+1);
+            if(a.end==1){
+                joined.points.insert(joined.points.end(),A.points.begin(),A.points.end());
+            }else{
+                joined.points.insert(joined.points.end(),A.points.rbegin(),A.points.rend());
+            }
+            std::vector<ChainSample> pb;
+            if(b.end==0)pb=B.points;
+            else pb.assign(B.points.rbegin(),B.points.rend());
+            if(!pb.empty()){
+                pb.front().gap=true;
+                joined.points.insert(joined.points.end(),pb.begin(),pb.end());
+            }
+            joined.closed=false;
+            joined.dashed=A.dashed&&B.dashed;
+            joined.token_line=A.token_line&&B.token_line;
+            next.push_back(std::move(joined));
+            consumed[ia]=consumed[ib]=1;
+            ++merged;
+        }
+        if(merged==0)break;
+        std::vector<StrokeChain> survivors;
+        survivors.reserve(live.size()+next.size());
+        for(std::size_t i=0;i<live.size();++i)
+            if(!consumed[i])survivors.push_back(std::move(live[i]));
+        for(auto& chain:next)survivors.push_back(std::move(chain));
+        live=std::move(survivors);
+        fresh.assign(live.size(),0);
+        for(std::size_t i=live.size()-next.size();i<live.size();++i)fresh[i]=1;
+        result.joined_gaps+=merged;
+        total+=merged;
+    }
+    (void)total;
+    return result;
+}
+} // namespace bete::lines
