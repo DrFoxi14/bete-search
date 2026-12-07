@@ -83,7 +83,9 @@ MeasureResult solve_measure(const Measure& measure, const MeasureOptions& option
     direct_opts.allow_tuplets = true; direct_opts.allow_implicit_tuplets = false;
     direct_opts.limit = options.solution_limit;
     const RhythmResult direct = run_rhythm_dp(raw, target, direct_opts);
-    if (direct.status == "resolved_unique") {
+    const bool has_strong_unclaimed = std::any_of(measure.unclaimed.begin(), measure.unclaimed.end(),
+        [](const Event& ev) { return ev.strong_rest; });
+    if (direct.status == "resolved_unique" && !has_strong_unclaimed) {
         out.verdict = "proven"; out.level = 0; out.valid_count = direct.valid_count;
         out.solutions = direct.solutions; out.event_support = direct.event_support;
         return out;
@@ -108,6 +110,41 @@ MeasureResult solve_measure(const Measure& measure, const MeasureOptions& option
     if (accumulated == target && !cuts.empty()) {
         out.verdict = "missed_barline"; out.level = 2; out.suggested_cuts = std::move(cuts);
         return out;
+    }
+
+    // Multi-voice escalation: opposite stem directions form independent rhythmic streams.
+    // Shared unisons are intentionally present in both streams, matching brain.js.
+    std::vector<Event> voice_up, voice_down, neutral;
+    for (const auto& ev : raw) {
+        if (ev.shared_unison) { voice_up.push_back(ev); voice_down.push_back(ev); }
+        else if (ev.direction == "up") voice_up.push_back(ev);
+        else if (ev.direction == "down") voice_down.push_back(ev);
+        else neutral.push_back(ev);
+    }
+    if (!voice_up.empty() && !voice_down.empty()) {
+        auto duration_sum = [](const std::vector<Event>& events) {
+            Rational total(0,1);
+            for (const auto& ev : events)
+                if (!ev.candidates.empty()) total = total.add(ev.candidates.front().duration);
+            return total;
+        };
+        for (const auto& ev : neutral) {
+            if (duration_sum(voice_up) < duration_sum(voice_down)) voice_up.push_back(ev);
+            else voice_down.push_back(ev);
+        }
+        const auto by_u = [](const Event& a, const Event& b) { return a.u < b.u; };
+        std::stable_sort(voice_up.begin(), voice_up.end(), by_u);
+        std::stable_sort(voice_down.begin(), voice_down.end(), by_u);
+        RhythmOptions voice_opts = direct_opts;
+        voice_opts.allow_implicit_tuplets = true;
+        const RhythmResult up_result = run_rhythm_dp(voice_up, target, voice_opts);
+        const RhythmResult down_result = run_rhythm_dp(voice_down, target, voice_opts);
+        if (up_result.valid_count > 0 && down_result.valid_count > 0) {
+            out.verdict = "proven_polyphonic"; out.level = 2;
+            out.voices.push_back({"voice1_up", up_result.status, up_result.valid_count, up_result.solutions});
+            out.voices.push_back({"voice2_down", down_result.status, down_result.valid_count, down_result.solutions});
+            return out;
+        }
     }
 
     // Repair hypotheses from the original algorithm: fill-state flips, missed or
