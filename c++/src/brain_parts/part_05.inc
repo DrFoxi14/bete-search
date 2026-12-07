@@ -183,6 +183,7 @@ std::vector<ScoreMeasureResult> solve_score(const std::vector<Measure>& measures
     measure_options.meter_den = options.meter_den;
     measure_options.solution_limit = options.solution_limit;
     measure_options.probe = options.probe;
+    measure_options.system_anchors = options.system_anchors;
 
     for (const auto& measure : measures) {
         ScoreMeasureResult item;
