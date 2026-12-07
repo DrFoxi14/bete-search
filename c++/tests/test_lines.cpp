@@ -75,6 +75,47 @@ void test_subpixel_edges() {
 }
 
 
+
+void test_stroke_aware_preparation() {
+    GrayImage blank(200, 200, 0.97f);
+    PrepareOptions guarded;
+    guarded.max_pixels = 100;
+    const auto no_feature_scale = prepare_image(blank, guarded);
+    assert(no_feature_scale.scale == 1.0);
+    assert(no_feature_scale.budget_exceeded);
+    assert(!no_feature_scale.thinnest_stroke.has_value());
+
+    GrayImage bars(500, 500, 0.97f);
+    for (int y = 10; y < 500; y += 20)
+        for (int dy = 0; dy < 8 && y + dy < 500; ++dy)
+            for (int x = 0; x < 500; ++x) bars.at(x,y+dy) = 0.04f;
+
+    const auto thin = thinnest_stroke(bars, 0.08, 1);
+    assert(thin.has_value());
+    assert(*thin > 4.0 && *thin < 10.0);
+
+    PrepareOptions options;
+    options.max_pixels = 25000;
+    options.min_stroke_px = 2.0;
+    options.polarity = 1;
+    const auto prepared = prepare_image(bars, options);
+    assert(prepared.scale > 1.0);
+    assert(prepared.width < bars.width && prepared.height < bars.height);
+    assert(prepared.scale_x > 1.0 && prepared.scale_y > 1.0);
+    assert(prepared.working_min_width < options.min_width);
+    assert(prepared.working_max_width < prepared.effective_max_width);
+    assert(!prepared.scale_reason.empty());
+}
+
+void test_scale_list_contract() {
+    const auto scales = scale_list(1.0,4.0);
+    assert(scales.size() == 4);
+    assert(std::abs(scales.front()-0.75)<1e-9);
+    assert(std::abs(scales[1]-1.061)<1e-9);
+    assert(std::abs(scales[2]-1.5)<1e-9);
+    assert(std::abs(scales[3]-2.121)<1e-9);
+}
+
 void test_noise_estimation_and_ink_model() {
     GrayImage dark_image(96, 96, 0.95f);
     for (int y = 8; y < 88; ++y) {
@@ -131,6 +172,8 @@ int main(){
     test_synthetic_dark_ridge();
     test_subpixel_edges();
     test_noise_estimation_and_ink_model();
+    test_stroke_aware_preparation();
+    test_scale_list_contract();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
