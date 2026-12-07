@@ -5,6 +5,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace bete::relations {
@@ -104,6 +105,18 @@ std::optional<Projection> project_point(const Frame& frame,
                                         const std::vector<Staff>& staves,
                                         double x,double y,
                                         std::optional<std::size_t> staff_id = std::nullopt);
+
+class Projector {
+public:
+    Projector(Frame frame,std::vector<Staff> staves)
+        : frame_(std::move(frame)),staves_(std::move(staves)) {}
+    std::optional<Projection> operator()(double x,double y,
+        std::optional<std::size_t> staff_id = std::nullopt) const;
+private:
+    Frame frame_;
+    std::vector<Staff> staves_;
+};
+Projector make_projector(Frame frame,std::vector<Staff> staves);
 std::optional<Shape> shape_of(const inspect::Mass& mass);
 
 struct GeometryResult {
