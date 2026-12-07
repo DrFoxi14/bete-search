@@ -408,6 +408,18 @@ struct RegionSearch {
     double x{0.0}, y{0.0}, radius{0.0};
     std::string exclude_line_id;
     std::vector<std::string> keep_line_ids;
+    std::vector<Point2> path;
+    bool corridor{false};
+
+    bool contains(double px,double py) const {
+        if(!corridor||path.size()<2){
+            const double dx=px-x,dy=py-y;
+            return dx*dx+dy*dy<=radius*radius;
+        }
+        for(std::size_t i=1;i<path.size();++i)
+            if(segment_distance(px,py,path[i-1],path[i])<=radius)return true;
+        return false;
+    }
 };
 }
 
@@ -425,14 +437,26 @@ static std::vector<Mass> inspect_masses_impl(const image::GrayImage& grayscale,
         throw std::invalid_argument("invalid inspect options");
     const int width=grayscale.width,height=grayscale.height;
     const int polarity=options.polarity==-1?-1:1;
-    const int scan_x0=region?std::max(0,static_cast<int>(std::floor(region->x-region->radius))):0;
-    const int scan_y0=region?std::max(0,static_cast<int>(std::floor(region->y-region->radius))):0;
-    const int scan_x1=region?std::min(width-1,static_cast<int>(std::ceil(region->x+region->radius))):width-1;
-    const int scan_y1=region?std::min(height-1,static_cast<int>(std::ceil(region->y+region->radius))):height-1;
+    double roi_x0=region?region->x-region->radius:0.0;
+    double roi_y0=region?region->y-region->radius:0.0;
+    double roi_x1=region?region->x+region->radius:static_cast<double>(width-1);
+    double roi_y1=region?region->y+region->radius:static_cast<double>(height-1);
+    if(region&&region->corridor&&!region->path.empty()){
+        roi_x0=roi_y0=std::numeric_limits<double>::infinity();
+        roi_x1=roi_y1=-std::numeric_limits<double>::infinity();
+        for(const auto& point:region->path){
+            roi_x0=std::min(roi_x0,point.x-region->radius);
+            roi_y0=std::min(roi_y0,point.y-region->radius);
+            roi_x1=std::max(roi_x1,point.x+region->radius);
+            roi_y1=std::max(roi_y1,point.y+region->radius);
+        }
+    }
+    const int scan_x0=region?std::max(0,static_cast<int>(std::floor(roi_x0))):0;
+    const int scan_y0=region?std::max(0,static_cast<int>(std::floor(roi_y0))):0;
+    const int scan_x1=region?std::min(width-1,static_cast<int>(std::ceil(roi_x1))):width-1;
+    const int scan_y1=region?std::min(height-1,static_cast<int>(std::ceil(roi_y1))):height-1;
     const auto inside_region=[&](int x,int y){
-        if(!region)return true;
-        const double dx=x-region->x,dy=y-region->y;
-        return dx*dx+dy*dy<=region->radius*region->radius;
+        return !region||region->contains(x,y);
     };
     std::vector<double> thicknesses;
     for(const auto& line:detected_lines)if(line.thickness>0.0)thicknesses.push_back(line.thickness);
@@ -459,12 +483,10 @@ static std::vector<Mass> inspect_masses_impl(const image::GrayImage& grayscale,
                 double cx=0.0,cy=0.0;
                 for(const auto& point:p){cx+=point.x;cy+=point.y;}
                 cx/=p.size();cy/=p.size();
-                const double dx=cx-region->x,dy=cy-region->y;
-                classify_as_mass=dx*dx+dy*dy<=region->radius*region->radius;
+                classify_as_mass=region->contains(cx,cy);
             }else{
                 const auto in_disc=[&](const Point2& q){
-                    const double dx=q.x-region->x,dy=q.y-region->y;
-                    return dx*dx+dy*dy<=region->radius*region->radius;
+                    return region->contains(q.x,q.y);
                 };
                 double length=line.length;
                 if(!(length>0.0)){
