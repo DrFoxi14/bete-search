@@ -26,6 +26,15 @@ struct RidgePoint {
     int polarity{0};
     PointKind kind{PointKind::line};
     bool coarse_layer{false};
+    double profile_area{0.0};
+    double profile_contrast{0.0};
+    double profile_variance{0.0};
+    double width{0.0};
+    int validation_reason{0}; // 0 valid/not checked; 1 no profile; 2 coarse haze; 3 low contrast; 4 off-center; 5 too thin; 6 blob mismatch
+    bool alive{true};
+    bool validated{false};
+    bool striped{false};
+    bool centered{false};
 };
 
 struct NoiseOptions {
@@ -179,5 +188,8 @@ struct DetectionStageResult {
 
 DetectionStageResult scan_stage(const image::GrayImage& grayscale,
                                   const DetectionStageOptions& options = {});
+std::size_t validate_candidates(const image::GrayImage& grayscale,
+                                DetectionStageResult& stage,
+                                double contrast = 0.08);
 
 } // namespace bete::lines
