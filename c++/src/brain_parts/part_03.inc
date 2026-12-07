@@ -111,6 +111,9 @@
                     if (group_start && elapsed % beat_ticks != 0) own += std::log(options.group_penalty);
                     if (group_end && next_ticks % beat_ticks != 0) own += std::log(options.group_penalty);
                 }
+                const auto anchor_it = options.system_anchors.find(events[ri].value.id);
+                if (anchor_it != options.system_anchors.end() &&
+                    Rational(elapsed, grid) != anchor_it->second) own += std::log(0.15);
                 for (std::size_t rank = 0; rank < next_it->second.size(); ++rank) {
                     Step step; step.type = 0; step.index = ri; step.choice_index = ci;
                     step.next_ticks = next_ticks; step.next_rank = rank;
