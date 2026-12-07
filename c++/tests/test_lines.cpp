@@ -80,6 +80,92 @@ void test_subpixel_edges() {
 
 
 
+
+void test_bidirectional_chain_linking() {
+    DetectionStageResult stage;
+    stage.max_downsample = 1;
+    for (int k = 0; k < 8; ++k) {
+        RidgePoint point;
+        point.x = 40.0; point.y = 12.0 + 2.0 * k;
+        point.pixel_index = static_cast<std::size_t>(std::lround(point.y)) * 100 + 40;
+        point.normal_x = 1.0; point.normal_y = 0.0;
+        point.strength = 0.8 + 0.01 * k;
+        point.sigma = 1.0; point.noise = 0.001;
+        point.downsample = 1; point.polarity = 1;
+        point.profile_area = 3.0; point.profile_contrast = 1.0; point.width = 3.0;
+        point.alive = true; point.validated = true;
+        stage.candidates.push_back(point);
+    }
+    LinkOptions options;
+    options.threshold_low = 0.1;
+    options.threshold_high = 0.2;
+    options.noise_low = 3.0;
+    options.noise_high = 5.0;
+    const auto linked = link_candidates(stage,options);
+    assert(linked.chains.size() == 1);
+    assert(linked.chains.front().size() == 8);
+    assert(linked.used.size() == 8);
+    for (const auto i : linked.chains.front()) assert(linked.used[i] == 1);
+    assert(linked.max_downsample == 1);
+    for (std::size_t k = 1; k < linked.chains.front().size(); ++k) {
+        const auto a = linked.chains.front()[k-1];
+        const auto b = linked.chains.front()[k];
+        assert(stage.candidates[a].y < stage.candidates[b].y);
+    }
+}
+
+void test_chain_link_hysteresis_and_turn_limit() {
+    DetectionStageResult stage;
+    auto make = [](double x,double y,double strength,double nx,double ny) {
+        RidgePoint p;
+        p.x=x;p.y=y;p.normal_x=nx;p.normal_y=ny;
+        p.pixel_index=static_cast<std::size_t>(std::lround(y))*120+
+                      static_cast<std::size_t>(std::lround(x));
+        p.strength=strength;p.sigma=1.0;p.noise=0.0;
+        p.downsample=1;p.polarity=1;p.profile_area=3.0;p.profile_contrast=1.0;
+        p.width=3.0;p.alive=true;p.validated=true;
+        return p;
+    };
+    stage.candidates.push_back(make(50,10,0.9,1,0));
+    stage.candidates.push_back(make(50,12,0.7,1,0));
+    stage.candidates.push_back(make(50,14,0.2,1,0)); // above low, below high: can continue, not seed
+    stage.candidates.push_back(make(52,16,0.8,0,1)); // sharp turn: rejected
+    LinkOptions options;
+    options.threshold_low=0.15;
+    options.threshold_high=0.5;
+    options.max_turn_degrees=30;
+    const auto linked=link_candidates(stage,options);
+    assert(!linked.chains.empty());
+    assert(linked.chains.front().size()==3);
+    assert(linked.chains.front()[0]==0);
+    assert(linked.chains.front()[1]==1);
+    assert(linked.chains.front()[2]==2);
+    assert(linked.used[3]==0);
+}
+
+void test_duplicate_chain_samples_are_absorbed() {
+    DetectionStageResult stage;
+    for(int k=0;k<4;++k){
+        RidgePoint p;
+        p.x=20.0;p.y=10.0+2.0*k;
+        p.pixel_index=static_cast<std::size_t>(std::lround(p.y))*80+20;
+        p.normal_x=1;p.normal_y=0;p.strength=0.9;
+        p.sigma=1;p.noise=0;p.downsample=1;p.polarity=1;
+        p.profile_area=3;p.profile_contrast=1;p.width=3;p.alive=true;
+        stage.candidates.push_back(p);
+        RidgePoint duplicate=p;
+        duplicate.x+=0.25;duplicate.strength=0.7;
+        stage.candidates.push_back(duplicate);
+    }
+    LinkOptions options;
+    options.threshold_low=0.1;options.threshold_high=0.2;
+    const auto linked=link_candidates(stage,options);
+    assert(linked.chains.size()==1);
+    assert(linked.chains.front().size()==4);
+    for(std::size_t i=1;i<stage.candidates.size();i+=2)
+        assert(linked.used[i]==2);
+}
+
 void test_candidate_suppression() {
     DetectionStageResult stage;
     RidgePoint strong;
@@ -337,6 +423,9 @@ int main(){
     test_candidate_validation_pass();
     test_candidate_suppression();
     test_duplicate_candidate_pixel_collision();
+    test_bidirectional_chain_linking();
+    test_chain_link_hysteresis_and_turn_limit();
+    test_duplicate_chain_samples_are_absorbed();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
