@@ -1,33 +1,35 @@
 # bete-search — port C++17
 
-Portarea mută nucleul de procesare muzicală în C++17. HTML și CSS rămân în pagina existentă; integrarea finală în browser va folosi WebAssembly prin Emscripten.
+Portarea mută logica de procesare și inferență din JavaScript în C++17. HTML și CSS rămân în pagina existentă; integrarea finală în browser va folosi WebAssembly prin Emscripten și o punte minimă de transfer de date.
 
 ## Cod C++ existent
 
-### Brain — `src/brain.cpp`
-- aritmetică rațională exactă cu întregi mari (`Boost.Multiprecision`);
+### Brain — src/brain.cpp
+- aritmetică rațională exactă cu întregi mari (Boost.Multiprecision);
 - solver ritmic cu DP forward/backward și numărare exactă a combinațiilor;
-- tuplete explicite și implicite (3:2, 5:4, 6:4, 7:4 și rapoarte compuse);
-- ipoteze de reparare pentru fill, beams/flags, puncte și note grație;
-- callback pentru verificarea ipotezelor;
+- tuplete explicite și implicite;
+- ipoteze de reparare pentru fill, beams/flags, puncte, note grație și elemente neclasificate;
+- interogări Minimax și callback de verificare;
+- separare multi-voce după direcția tijelor;
+- detectare de bară ratată, anacruză, bară falsă și procesare pe scor;
+- aliniere cu ancorele temporale ale sistemului;
 - mapare înălțime–portativ, armuri, alterații locale și tie carry.
 
-### Image — `src/image.cpp`
+### Image — src/image.cpp
 - conversie RGBA → grayscale cu transparența compusă pe alb;
 - resampling prin integrare pe arie;
-- box downsampling cu tratarea corectă a blocurilor de margine;
+- box downsampling cu tratarea blocurilor de margine;
 - interpolare biliniară;
-- nuclee Gaussiene integrate pe pixel: smoothing și derivatele I/II;
-- convoluție separabilă X/Y, cu margini replicate.
+- nuclee Gaussiene integrate pe pixel și convoluție separabilă X/Y.
 
-### Lines — `src/lines.cpp`
-- generarea scărilor de detecție și acumulatoare separate fine/coarse;
-- răspuns Steger ridge/valley la o scară dată, inclusiv normala proprie și centrul sub-pixel;
-- recuperarea cazului în care centrul unei linii cade între doi pixeli;
+### Lines — src/lines.cpp
+- generarea scărilor și acumulatoare fine/coarse;
+- răspuns Steger ridge/valley la o scară, cu normală și centru sub-pixel;
+- recuperarea cazurilor în care centrul cade între doi pixeli;
 - detectarea extremelor izolate;
-- scanare Canny-style a marginilor și corecție sub-pixel parabolică (Devernay).
+- scanare Canny-style a marginilor cu corecție sub-pixel parabolică.
 
-Fragmentele `src/brain_parts/*.inc` formează o singură unitate de compilare inclusă de `brain.cpp`. API-urile sunt în `include/bete/`.
+Fragmentele src/brain_parts/*.inc formează o singură unitate de compilare inclusă de brain.cpp. API-urile sunt în include/bete/.
 
 ## Build și teste native
 
@@ -36,19 +38,19 @@ Dependențe: compilator C++17, CMake 3.16+ și headerele Boost pentru Multipreci
 Din rădăcina repository-ului:
 
 ```bash
-cmake -S c++ -B c++/build -DCMAKE_BUILD_TYPE=Debug
-cmake --build c++/build -j
+cmake -S c++ -B c++/build -DCMAKE_BUILD_TYPE=Debug -DBETE_BUILD_TESTS=ON
+cmake --build c++/build --parallel 2
 ctest --test-dir c++/build --output-on-failure
 ```
 
-Suite native: Brain, Image și Lines. Build-ul local Debug și toate cele 3 suite trec.
+**Atenție:** testele au fost extinse, dar build-ul și testele pentru starea curentă a branch-ului nu au fost încă verificate într-un runner. Nu considera testele trecute până când comenzile de mai sus nu rulează cu succes.
 
 ## Ce rămâne de portat
 
-- restul detectorului din `lines.js`: estimarea zgomotului, suppression, tracking/linking, bridging, segmentare, clasificare și pipeline-ul complet;
-- `inspect.js`: mase de cerneală, verificări locale și interogări vizuale;
-- `relations.js`: portative, simboluri și graful relațiilor;
-- restul `brain.js`: separare multi-voce și rezolvarea completă a scorului;
-- `dialog.js`, logica browser și bindings WASM.
+- restul detectorului din lines.js: estimarea zgomotului, suppression, tracking/linking, bridging, segmentare, clasificare, skeleton/peel, cache și explicații;
+- inspect.js: mase de cerneală, fit de elipsă și verificări locale;
+- relations.js: portative, simboluri, clasificare și graful relațiilor;
+- dialog.js și logica de interacțiune a browserului, după separarea logicii de domeniu de UI;
+- bindings WASM și comparația automată JS ↔ C++ pe fixtures reale și sintetice.
 
-Portarea nu este completă și nu există încă paritate completă cu testele JavaScript. Fișierele JS originale rămân intacte până la validarea înlocuitorilor C++ pe fixture-uri comune.
+Fișierele JavaScript originale rămân intacte. Portarea nu este completă și nu există încă paritate integrală.
