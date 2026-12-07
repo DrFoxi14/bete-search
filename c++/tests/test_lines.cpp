@@ -74,6 +74,45 @@ void test_subpixel_edges() {
     assert(near(mean_y,29.5,0.4) || near(mean_y,30.5,0.4));
 }
 
+
+void test_noise_estimation_and_ink_model() {
+    GrayImage dark_image(96, 96, 0.95f);
+    for (int y = 8; y < 88; ++y) {
+        dark_image.at(40, y) = 0.05f;
+        dark_image.at(41, y) = 0.05f;
+    }
+
+    NoiseOptions dark_options;
+    dark_options.polarity = 1;
+    dark_options.tile = 16;
+    const double dark_noise = estimate_noise(dark_image, dark_options);
+    assert(dark_noise >= 0.0 && dark_noise < 0.01);
+
+    const auto dark_model = build_ink_model(dark_image, dark_noise, 1, 16, 0.5);
+    assert(dark_model.has_value());
+    assert(dark_model->is_ink(40, 40));
+    assert(dark_model->ink_at(40.0, 40.0) > 0.95);
+    assert(dark_model->paper_at(20.0, 40.0) > 0.9);
+    assert(dark_model->distance_to_paper(40, 40) > 0.0);
+
+    GrayImage light_image(96, 96, 0.05f);
+    for (int y = 8; y < 88; ++y) {
+        light_image.at(40, y) = 0.95f;
+        light_image.at(41, y) = 0.95f;
+    }
+    NoiseOptions automatic;
+    automatic.tile = 16;
+    const double light_noise = estimate_noise(light_image, automatic);
+    assert(light_noise >= 0.0 && light_noise < 0.01);
+    const auto light_model = build_ink_model(light_image, light_noise, -1, 16, 0.5);
+    assert(light_model.has_value());
+    assert(light_model->is_ink(40, 40));
+    assert(light_model->ink_at(40.0, 40.0) > 0.95);
+
+    GrayImage blank(96, 96, 0.95f);
+    assert(!build_ink_model(blank, 0.0, 1, 16, 0.5).has_value());
+}
+
 void test_detector_guards() {
     GrayImage image(8,8,1.0f);
     RidgeAccumulator accumulator(8,8);
@@ -91,6 +130,7 @@ int main(){
     test_accumulator_layers();
     test_synthetic_dark_ridge();
     test_subpixel_edges();
+    test_noise_estimation_and_ink_model();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
