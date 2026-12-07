@@ -76,6 +76,35 @@ void test_subpixel_edges() {
 
 
 
+
+void test_multi_scale_scan_stage() {
+    GrayImage image(128, 128, 0.97f);
+    for (int y = 8; y < 120; ++y)
+        for (int x = 60; x <= 65; ++x) image.at(x,y) = 0.04f;
+
+    DetectionStageOptions options;
+    options.mode = DetectionMode::lines;
+    options.polarity = 1;
+    options.min_width = 1.0;
+    options.max_width = 8.0;
+    options.threshold_low = 0.0001;
+    options.auto_noise = false;
+    const auto line_stage = scan_stage(image, options);
+    assert(!line_stage.scales.empty());
+    assert(line_stage.scales.front() == 0.75);
+    assert(line_stage.polarity == 1);
+    assert(line_stage.raw_points > 0);
+    assert(line_stage.candidates.size() == line_stage.raw_points);
+    assert(!line_stage.postprocessed && line_stage.alive_points == 0);
+
+    options.mode = DetectionMode::edges;
+    options.edge_sigma = 1.2;
+    const auto edge_stage = scan_stage(image, options);
+    assert(edge_stage.scales.size() == 1);
+    assert(edge_stage.scales.front() == 1.2);
+    assert(edge_stage.raw_points > 0);
+}
+
 void test_stroke_aware_preparation() {
     GrayImage blank(200, 200, 0.97f);
     PrepareOptions guarded;
@@ -174,6 +203,7 @@ int main(){
     test_noise_estimation_and_ink_model();
     test_stroke_aware_preparation();
     test_scale_list_contract();
+    test_multi_scale_scan_stage();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
