@@ -270,4 +270,24 @@ std::vector<StrokeChain> materialize_chains(const DetectionStageResult& stage,
 BridgeResult bridge_chains(const std::vector<StrokeChain>& input,
                            const BridgeOptions& options = {});
 
+struct PipelineOptions {
+    PrepareOptions prepare;
+    DetectionStageOptions scan;
+    LinkOptions link;
+    BridgeOptions bridge;
+    bool validate{true};
+    bool suppress{true};
+};
+
+struct PipelineResult {
+    PreparedImage prepared;
+    DetectionStageResult stage;
+    LinkedChains linked;
+    std::vector<StrokeChain> chains;
+    BridgeResult bridged;
+};
+
+PipelineResult detect_pipeline(const image::GrayImage& grayscale,
+                               const PipelineOptions& options = {});
+
 } // namespace bete::lines
