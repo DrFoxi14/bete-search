@@ -143,6 +143,67 @@ void test_chain_link_hysteresis_and_turn_limit() {
     assert(linked.used[3]==0);
 }
 
+
+void test_bridge_collinear_endpoints_when_covered() {
+    StrokeChain a,b;
+    for (int x : {10,20,30}) {
+        ChainSample p; p.x=x;p.y=20;p.normal_x=0;p.normal_y=1;
+        p.width=2;p.sigma=1;p.polarity=1;
+        a.points.push_back(p);
+    }
+    for (int x : {35,45,55}) {
+        ChainSample p; p.x=x;p.y=20;p.normal_x=0;p.normal_y=1;
+        p.width=2;p.sigma=1;p.polarity=1;
+        b.points.push_back(p);
+    }
+    BridgeOptions options;
+    options.gap_ratio=4.0;
+    options.covered=[](const BridgeEnd&,const BridgeEnd&){return true;};
+    const auto joined=bridge_chains({a,b},options);
+    assert(joined.chains.size()==1);
+    assert(joined.joined_gaps==1);
+    assert(joined.chains.front().points.size()==6);
+    assert(joined.chains.front().points[3].gap);
+}
+
+void test_bridge_white_gap_requires_evidence() {
+    StrokeChain a,b;
+    for (int x : {10,20,30}) {
+        ChainSample p; p.x=x;p.y=20;p.normal_x=0;p.normal_y=1;
+        p.width=2;p.sigma=1;p.polarity=1;
+        a.points.push_back(p);
+    }
+    for (int x : {35,45,55}) {
+        ChainSample p; p.x=x;p.y=20;p.normal_x=0;p.normal_y=1;
+        p.width=2;p.sigma=1;p.polarity=1;
+        b.points.push_back(p);
+    }
+    BridgeOptions options;
+    options.gap_ratio=4.0;
+    options.covered_only=true;
+    const auto blocked=bridge_chains({a,b},options);
+    assert(blocked.chains.size()==2);
+    assert(blocked.joined_gaps==0);
+}
+
+void test_bridge_closes_near_loop() {
+    StrokeChain chain;
+    const std::vector<std::pair<double,double>> xy{
+        {10,10},{10,5},{15,5},{20,5},{20,15},{15,15},{10,15},{10,11}
+    };
+    for(const auto& item:xy){
+        ChainSample p;p.x=item.first;p.y=item.second;
+        p.normal_x=1;p.normal_y=0;p.width=1;p.sigma=1;p.polarity=1;
+        chain.points.push_back(p);
+    }
+    BridgeOptions options;
+    options.gap_ratio=3.0;
+    const auto closed=bridge_chains({chain},options);
+    assert(closed.chains.size()==1);
+    assert(closed.chains.front().closed);
+    assert(closed.closed_loops==1);
+}
+
 void test_duplicate_chain_samples_are_absorbed() {
     DetectionStageResult stage;
     for(int k=0;k<4;++k){
@@ -426,6 +487,9 @@ int main(){
     test_bidirectional_chain_linking();
     test_chain_link_hysteresis_and_turn_limit();
     test_duplicate_chain_samples_are_absorbed();
+    test_bridge_collinear_endpoints_when_covered();
+    test_bridge_white_gap_requires_evidence();
+    test_bridge_closes_near_loop();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
