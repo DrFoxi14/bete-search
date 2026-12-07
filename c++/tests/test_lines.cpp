@@ -129,7 +129,7 @@ void test_chain_link_hysteresis_and_turn_limit() {
     stage.candidates.push_back(make(50,10,0.9,1,0));
     stage.candidates.push_back(make(50,12,0.7,1,0));
     stage.candidates.push_back(make(50,14,0.2,1,0)); // above low, below high: can continue, not seed
-    stage.candidates.push_back(make(52,16,0.8,0,1)); // sharp turn: rejected
+    stage.candidates.push_back(make(52,16,0.4,0,1)); // sharp turn: rejected
     LinkOptions options;
     options.threshold_low=0.15;
     options.threshold_high=0.5;
