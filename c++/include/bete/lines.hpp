@@ -173,6 +173,7 @@ struct DetectionStageOptions {
     bool auto_noise{true};
     std::optional<double> fixed_noise_sigma;
     double contrast{0.08};
+    bool inner_detail{false};
 };
 
 struct DetectionStageResult {
@@ -192,5 +193,7 @@ DetectionStageResult scan_stage(const image::GrayImage& grayscale,
 std::size_t validate_candidates(const image::GrayImage& grayscale,
                                 DetectionStageResult& stage,
                                 double contrast = 0.08);
+std::size_t suppress_candidates(DetectionStageResult& stage,
+                                bool inner_detail = false);
 
 } // namespace bete::lines
