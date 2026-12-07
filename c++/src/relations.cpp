@@ -124,6 +124,8 @@ double dominant_direction(const std::vector<InputLine>& lines) {
         const double length=measured_length(line);
         histogram[bin]+=length*length;
     }
+    const double histogram_weight=std::accumulate(histogram.begin(),histogram.end(),0.0);
+    if(!(histogram_weight>0.0))return 0.0;
     std::array<double,bins> smoothed{};
     for(std::size_t i=0;i<bins;++i)
         for(int k=-4;k<=4;++k){
