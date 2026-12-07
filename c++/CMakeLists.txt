@@ -24,7 +24,7 @@ target_compile_options(bete_lines PRIVATE
 )
 target_link_libraries(bete_lines PUBLIC bete_image)
 
-add_library(bete_inspect STATIC src/inspect.cpp)
+add_library(bete_inspect STATIC src/inspect.cpp src/inspect_mass.cpp)
 target_include_directories(bete_inspect PUBLIC include)
 target_compile_features(bete_inspect PUBLIC cxx_std_17)
 target_compile_options(bete_inspect PRIVATE
