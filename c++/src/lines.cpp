@@ -1437,4 +1437,117 @@ LinkedChains link_candidates(const DetectionStageResult& stage,const LinkOptions
     }
     return result;
 }
-} // namespace bete::lines
+
+
+namespace {
+double chain_length(const StrokeChain& chain) {
+    double length=0.0;
+    for(std::size_t i=1;i<chain.points.size();++i)
+        length+=std::hypot(chain.points[i].x-chain.points[i-1].x,
+                           chain.points[i].y-chain.points[i-1].y);
+    return length;
+}
+double chain_width(const StrokeChain& chain) {
+    std::vector<double> widths;
+    for(const auto& p:chain.points)if(p.width>0.0)widths.push_back(p.width);
+    return widths.empty()?0.0:sample_median(std::move(widths));
+}
+double angle_between(double ax,double ay,double bx,double by) {
+    const double al=std::hypot(ax,ay),bl=std::hypot(bx,by);
+    if(!(al>0.0&&bl>0.0))return 3.14159265358979323846;
+    const double dot=(ax*bx+ay*by)/(al*bl);
+    return std::acos(std::max(-1.0,std::min(1.0,dot)));
+}
+BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
+    BridgeEnd result;
+    result.chain_index=chain_index;
+    result.end=end;
+    if(chain.points.empty())return result;
+    const auto& points=chain.points;
+    const std::size_t n=points.size();
+    const auto& E=end==1?points.back():points.front();
+    result.x=E.x;result.y=E.y;result.width=chain_width(chain);
+    result.polarity=E.polarity;result.token_line=chain.token_line;
+    if(n<2)return result;
+    const double total=chain_length(chain);
+    const double window_length=std::min(
+        8.0*std::max(0.75*(E.sigma>0.0?E.sigma:1.0),0.75),
+        std::max(2.0,0.7*total));
+    std::vector<Point2> window{{E.x,E.y}};
+    double accumulated=0.0;
+    std::size_t index=end==1?n-1:0;
+    Point2 previous{E.x,E.y};
+    for(;;){
+        if(end==1){
+            if(index==0)break;
+            --index;
+        }else{
+            if(index+1>=n)break;
+            ++index;
+        }
+        const Point2 p{points[index].x,points[index].y};
+        accumulated+=std::hypot(p.x-previous.x,p.y-previous.y);
+        previous=p;window.push_back(p);
+        if(accumulated>=window_length)break;
+    }
+    double mx=0.0,my=0.0;
+    for(const auto& p:window){mx+=p.x;my+=p.y;}
+    mx/=window.size();my/=window.size();
+    double sxx=0.0,syy=0.0,sxy=0.0;
+    for(const auto& p:window){
+        const double x=p.x-mx,y=p.y-my;
+        sxx+=x*x;syy+=y*y;sxy+=x*y;
+    }
+    const double theta=0.5*std::atan2(2.0*sxy,sxx-syy);
+    double ux=std::cos(theta),uy=std::sin(theta);
+    const Point2 far=window.back();
+    if((E.x-far.x)*ux+(E.y-far.y)*uy<0.0){ux=-ux;uy=-uy;}
+    const double span=std::hypot(E.x-far.x,E.y-far.y);
+    if(span<1e-6)return result;
+    const double projection=(E.x-mx)*ux+(E.y-my)*uy;
+    result.x=mx+projection*ux;
+    result.y=my+projection*uy;
+    result.dx=ux;result.dy=uy;result.length=span;
+    return result;
+}
+struct EndAlignment { double distance{0.0},score{0.0}; };
+std::optional<EndAlignment> align_ends(const BridgeEnd& a,const BridgeEnd& b,
+                                       double base_tolerance) {
+    if(a.length==0.0||b.length==0.0)return std::nullopt;
+    const double vx=b.x-a.x,vy=b.y-a.y,dist=std::hypot(vx,vy);
+    const double tol_a=base_tolerance+std::atan2(1.0,a.length);
+    const double tol_b=base_tolerance+std::atan2(1.0,b.length);
+    const double parallel=angle_between(a.dx,a.dy,-b.dx,-b.dy);
+    if(parallel>std::max(tol_a,tol_b))return std::nullopt;
+    if(dist<1.0)return EndAlignment{dist,dist+parallel};
+    const double lat_abs=0.5*std::max({1.0,a.width,b.width})+0.5;
+    const double lat_a=std::abs(-vx*a.dy+vy*a.dx);
+    const double lat_b=std::abs(-vx*b.dy+vy*b.dx);
+    const double fwd_a=vx*a.dx+vy*a.dy;
+    const double fwd_b=-(vx*b.dx+vy*b.dy);
+    if(fwd_a < -lat_abs||fwd_b < -lat_abs)return std::nullopt;
+    const bool short_a=chain_length_dummy_placeholder; // replaced below
+    (void)short_a;
+    return EndAlignment{dist,dist+parallel*dist+2.0*(lat_a+lat_b)};
+}
+} // namespace
+
+std::vector<StrokeChain> materialize_chains(const DetectionStageResult& stage,
+                                            const LinkedChains& linked) {
+    std::vector<StrokeChain> output;
+    output.reserve(linked.chains.size());
+    for(const auto& indices:linked.chains){
+        StrokeChain chain;
+        chain.points.reserve(indices.size());
+        for(const auto index:indices){
+            if(index>=stage.candidates.size())continue;
+            const auto& p=stage.candidates[index];
+            chain.points.push_back({p.x,p.y,p.normal_x,p.normal_y,p.strength,p.sigma,
+                p.width,p.profile_area,p.profile_contrast,p.polarity,p.downsample,false,false});
+        }
+        if(chain.points.size()>=2)output.push_back(std::move(chain));
+    }
+    return output;
+}
+
+\n} // namespace bete::lines
