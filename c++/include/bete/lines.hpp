@@ -7,6 +7,7 @@
 #include <optional>
 #include <unordered_map>
 #include <vector>
+#include <cstdint>
 
 namespace bete::lines {
 
@@ -26,6 +27,38 @@ struct RidgePoint {
     PointKind kind{PointKind::line};
     bool coarse_layer{false};
 };
+
+struct NoiseOptions {
+    int polarity{0};              // +1 = dark ink, -1 = light ink, 0 = infer from image
+    double contrast{0.08};
+    int tile{0};                  // zero selects max(8, 6% of the shorter image side)
+};
+
+struct InkModel {
+    image::GrayImage grayscale;
+    bool dark_ink{true};
+    int tile_size{48};
+    int tiles_x{0}, tiles_y{0};
+    int padded_width{0}, padded_height{0};
+    double ink_level{0.0};
+    double minimum_contrast{0.15};
+    std::vector<float> paper_tiles;
+    std::vector<std::uint8_t> mask;       // padded binary mask, one sample border
+    std::vector<float> distance_transform; // chamfer distance to paper
+
+    double paper_at(double x, double y) const;
+    double ink_at(double x, double y) const;
+    bool is_ink(int x, int y) const;
+    double distance_to_paper(int x, int y) const;
+};
+
+double estimate_noise(const image::GrayImage& grayscale,
+                      const NoiseOptions& options = {});
+std::optional<InkModel> build_ink_model(const image::GrayImage& grayscale,
+                                        double noise_sigma,
+                                        int polarity,
+                                        int tile_size = 48,
+                                        double mask_fraction = 0.5);
 
 class RidgeAccumulator {
 public:
