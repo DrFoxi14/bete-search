@@ -247,6 +247,8 @@ struct BridgeEnd {
 struct BridgeOptions {
     double gap_ratio{12.0};
     double gap_angle_degrees{12.0};
+    double straight_tolerance{0.75};
+    bool dotted{true};
     bool edge_mode{false};
     bool bridge_white{false};
     bool covered_only{false};
