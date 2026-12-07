@@ -190,11 +190,10 @@ std::vector<ScoreMeasureResult> solve_score(const std::vector<Measure>& measures
         item.rhythm = solve_measure(measure, measure_options);
         PitchMeasure pitch_measure;
         pitch_measure.id = measure.id;
-        pitch_measure.clef = options.clef;
-        pitch_measure.key = options.key;
-        pitch_measure.octave_shift = options.octave_shift;
-        // Score solving accepts both event-level and explicit pitch inputs. The
-        // Event model deliberately remains independent from notehead pitch data.
+        pitch_measure.clef = measure.clef;
+        pitch_measure.key = measure.key;
+        pitch_measure.octave_shift = measure.octave_shift;
+        pitch_measure.notes = measure.notes;
         item.pitch = tracker.resolve_measure(pitch_measure);
         out.push_back(std::move(item));
     }
