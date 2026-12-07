@@ -1205,7 +1205,7 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
                 if(p.striped&&q.downsample==1)return;
                 const double alignment=std::abs(q.normal_x*p.normal_x+q.normal_y*p.normal_y);
                 if(q.strength>=strength&&
-                   (inner_detail||q.strength>=2.5*strength||q.sigma>0.5*s||alignment<cos30))
+                   (!inner_detail||q.strength>=2.5*strength||q.sigma>0.5*s||alignment<cos30))
                     return;
                 const double dx=q.x-sx,dy=q.y-sy;
                 const double normal_distance=std::abs(dx*p.normal_x+dy*p.normal_y);
