@@ -110,6 +110,29 @@ PreparedImage prepare_image(const image::GrayImage& grayscale,
 
 double kernel_noise_gain(const std::vector<float>& a, const std::vector<float>& b);
 
+struct ProfileMeasurement {
+    double offset{0.0};
+    double area{0.0};
+    double contrast{0.0};
+    double variance{0.0};
+};
+struct BlobMeasurement {
+    double x{0.0}, y{0.0};
+    double area{0.0};
+    double contrast{0.0};
+    double elongation{1.0};
+};
+
+std::optional<ProfileMeasurement> measure_profile(
+    const image::GrayImage& grayscale,double x,double y,
+    double normal_x,double normal_y,double sigma,int polarity,
+    double search_radius = 0.75);
+double body_contrast(const image::GrayImage& grayscale,double x,double y,
+                     double normal_x,double normal_y,double width,int polarity,
+                     double fraction = 0.4);
+std::optional<BlobMeasurement> measure_blob(
+    const image::GrayImage& grayscale,double x,double y,double sigma,int polarity);
+
 std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                              double sigma,
                              int polarity_mode,
