@@ -1027,6 +1027,14 @@ std::size_t validate_candidates(const image::GrayImage& grayscale,
                width>=0.3*point.sigma-0.3){
                 point.x+=measured->offset*point.normal_x;
                 point.y+=measured->offset*point.normal_y;
+                if(!std::isfinite(point.x)||!std::isfinite(point.y)||
+                   point.x<0.0||point.y<0.0||
+                   point.x>grayscale.width-1||point.y>grayscale.height-1){
+                    point.validation_reason=4;
+                    point.validated=true;
+                    point.alive=false;
+                    continue;
+                }
                 point.profile_area=measured->area;
                 point.profile_contrast=measured->contrast;
                 point.profile_variance=measured->variance;
