@@ -49,6 +49,24 @@ void test_probe_repair() {
     assert(r.solutions.front().events[1].duration==Rational(1,4));
 }
 
+
+void test_system_anchors() {
+    Event a; a.id = "anchor-a";
+    a.candidates = {{Rational(1,4), 0.9, "direct", "quarter"},
+                    {Rational(1,2), 0.9, "direct", "half"}};
+    Event b; b.id = "anchor-b";
+    b.candidates = {{Rational(1,2), 0.9, "direct", "half"},
+                    {Rational(1,4), 0.9, "direct", "quarter"}};
+    RhythmOptions opts; opts.limit = 8;
+    const auto unanchored = run_rhythm_dp({a,b}, Rational(3,4), opts);
+    assert(unanchored.valid_count == 2);
+    opts.system_anchors["anchor-b"] = Rational(1,2);
+    const auto anchored = run_rhythm_dp({a,b}, Rational(3,4), opts);
+    assert(anchored.valid_count == 2 && !anchored.solutions.empty());
+    assert(anchored.solutions.front().events[0].duration == Rational(1,2));
+    assert(anchored.solutions.front().events[1].onset == Rational(1,2));
+}
+
 void test_polyphonic_measure() {
     Measure m; m.id = "polyphonic"; m.meter_num = 4; m.meter_den = 4;
     Event u1 = note("u1", 10, "1/2"); u1.direction = "up";
@@ -119,4 +137,4 @@ void test_pitch_and_ties() {
     assert(e.status=="review_required"&&e.tie_events.front().status=="broken_by_empty_measure");
 }
 }
-int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
+int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_system_anchors();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
