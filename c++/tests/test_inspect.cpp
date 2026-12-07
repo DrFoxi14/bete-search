@@ -107,6 +107,29 @@ void test_local_region_and_endpoint_queries() {
     assert(!bete::inspect::inspect_end(image, lines, "missing-line", 0, options).has_value());
 }
 
+
+void test_along_line_mass_measurements() {
+    bete::image::GrayImage image(100, 100, 0.97f);
+    for (int y = 33; y <= 47; ++y)
+        for (int x = 32; x <= 45; ++x) image.at(x,y) = 0.04f;
+
+    bete::inspect::DetectedLine line;
+    line.id = "vertical-staff";
+    line.points = {{30,10},{30,35},{30,60},{30,85}};
+    line.thickness = 2.0;
+    line.length = 75.0;
+    const auto found = bete::inspect::inspect_along(image,{line},"vertical-staff");
+    assert(!found.empty());
+    const auto& item = found.front();
+    assert(item.arc_position > 20.0 && item.arc_position < 60.0);
+    assert(item.fraction > 0.0 && item.fraction < 1.0);
+    assert(item.side == "left");
+    assert(item.signed_offset > 0.0);
+    assert(item.contact_distance <= 2.5);
+    assert(item.arc_span[0] <= item.arc_span[1]);
+    assert(item.mass.area > 100.0);
+}
+
 } // namespace
 
 int main() {
@@ -115,6 +138,7 @@ int main() {
     test_residual_mass_components();
     test_hollow_residual_mass();
     test_local_region_and_endpoint_queries();
+    test_along_line_mass_measurements();
     std::cout << "Bete inspect ellipse tests defined and executed.\n";
     return 0;
 }
