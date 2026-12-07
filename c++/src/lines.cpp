@@ -770,14 +770,18 @@ DetectionStageResult scan_stage(const image::GrayImage& grayscale,
             polarity=0;
         }
         result.polarity=polarity;
-        result.scales=scale_list(options.min_width,options.max_width);
+        const double max_width=(options.max_width>0.0&&std::isfinite(options.max_width))
+            ?options.max_width
+            :std::max(3.0*options.min_width,options.max_width_frac*std::min(grayscale.width,grayscale.height));
+        result.scales=scale_list(options.min_width,max_width);
         for(const double scale:result.scales)
             scan_ridge_scale(grayscale,scale,polarity,options.threshold_low,accumulator,
                              result.noise_sigma,options.noise_low);
     }
     result.candidates=accumulator.collect(options.threshold_low);
     result.raw_points=result.candidates.size();
-    result.alive_points=result.raw_points; // validation/suppression are later pipeline stages
+    result.alive_points=0;
+    result.postprocessed=false; // validation/suppression are intentionally separate pending stages
     return result;
 }
 
