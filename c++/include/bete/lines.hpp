@@ -196,4 +196,22 @@ std::size_t validate_candidates(const image::GrayImage& grayscale,
 std::size_t suppress_candidates(DetectionStageResult& stage,
                                 bool inner_detail = false);
 
+struct LinkOptions {
+    double threshold_low{0.012};
+    double threshold_high{0.024};
+    double noise_low{3.0};
+    double noise_high{5.0};
+    double max_turn_degrees{30.0};
+    bool edge_mode{false};
+};
+
+struct LinkedChains {
+    std::vector<std::vector<std::size_t>> chains;
+    std::vector<std::uint8_t> used; // 0 unused, 1 belongs to a chain, 2 absorbed duplicate
+    int max_downsample{1};
+};
+
+LinkedChains link_candidates(const DetectionStageResult& stage,
+                             const LinkOptions& options = {});
+
 } // namespace bete::lines
