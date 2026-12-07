@@ -248,7 +248,7 @@ std::vector<Staff> find_staves(const std::vector<InputLine>& lines,
         std::array<double,4> gaps{};
         for(std::size_t k=0;k<5;++k)selected[k]=&row_info[pick[k]];
         for(std::size_t k=0;k<4;++k)gaps[k]=selected[k+1]->v-selected[k]->v;
-        const double step=median({gaps.begin(),gaps.end()});
+        const double step=median(std::vector<double>(gaps.begin(),gaps.end()));
         bool equidistant=true;
         for(const double g:gaps)
             if(std::abs(g-step)>options.staff_equidistance*step)equidistant=false;
