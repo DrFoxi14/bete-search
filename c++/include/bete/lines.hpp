@@ -7,7 +7,6 @@
 #include <optional>
 #include <unordered_map>
 #include <vector>
-#include <cstdint>
 
 namespace bete::lines {
 
