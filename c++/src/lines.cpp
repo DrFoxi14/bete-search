@@ -170,7 +170,8 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
 
     const double sigma_squared = sigma_effective * sigma_effective;
     const double half = (downsample - 1) * 0.5;
-    const double noise_response = (sigma_squared * kernel_noise_gain(kernels.derivative2, kernels.smooth) / downsample) * noise_sigma;
+    const double noise_gain = sigma_squared * kernel_noise_gain(kernels.derivative2, kernels.smooth) / downsample;
+    const double noise_response = noise_gain * noise_sigma;
     const double threshold = std::max(threshold_low, noise_low * noise_response);
     const double axis_cosine = std::cos(3.0 * std::acos(-1.0) / 180.0);
 
@@ -191,7 +192,7 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                     accumulator.put((x + response.offset_x) * downsample + half,
                                     (y + response.offset_y) * downsample + half,
                                     response.normal_x, response.normal_y, response.strength,
-                                    sigma, downsample, response.polarity, PointKind::line, noise_response);
+                                    sigma, downsample, response.polarity, PointKind::line, noise_gain);
                     ++accepted;
                     continue;
                 }
@@ -232,7 +233,7 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                 if (!(dx > 0.5 || dx < -0.5 || dy > 0.5 || dy < -0.5)) {
                     accumulator.put((x + dx) * downsample + half, (y + dy) * downsample + half,
                                     response.normal_x, response.normal_y, response.strength,
-                                    sigma, downsample, response.polarity, PointKind::isolated_blob, noise_response);
+                                    sigma, downsample, response.polarity, PointKind::isolated_blob, noise_gain);
                     ++accepted;
                     continue;
                 }
@@ -283,7 +284,8 @@ std::size_t scan_edges(const image::GrayImage& grayscale,
 
     const auto kernels = image::make_gaussian_kernels(sigma);
     const int radius = kernels.radius;
-    const double noise_response = sigma * kernel_noise_gain(kernels.derivative1, kernels.smooth) * noise_sigma;
+    const double noise_gain = sigma * kernel_noise_gain(kernels.derivative1, kernels.smooth);
+    const double noise_response = noise_gain * noise_sigma;
     const double threshold = std::max(threshold_low, noise_low * noise_response);
 
     const auto temp_smooth = image::convolve_x(grayscale, kernels.smooth, radius);
@@ -720,6 +722,62 @@ PreparedImage prepare_image(const image::GrayImage& grayscale,const PrepareOptio
         ?max_width:std::max(result.working_min_width,max_width/result.scale);
     result.working_edge_sigma=result.scale==1.0
         ?1.2:std::max(0.6,1.2/result.scale);
+    return result;
+}
+
+
+DetectionStageResult scan_stage(const image::GrayImage& grayscale,
+                                const DetectionStageOptions& options) {
+    if(!grayscale.valid()||grayscale.width<3||grayscale.height<3)
+        throw std::invalid_argument("detector scan stage requires an image at least 3x3");
+    if(options.polarity < -1 || options.polarity > 2)
+        throw std::invalid_argument("polarity must be -1, 0, 1, or 2 (both)");
+    if(!(options.threshold_low>=0.0)||!std::isfinite(options.threshold_low)||
+       !(options.noise_low>=0.0)||!std::isfinite(options.noise_low)||
+       !(options.contrast>=0.0)||!std::isfinite(options.contrast))
+        throw std::invalid_argument("detector thresholds must be finite and non-negative");
+
+    DetectionStageResult result;
+    if(options.fixed_noise_sigma){
+        if(!(*options.fixed_noise_sigma>=0.0)||!std::isfinite(*options.fixed_noise_sigma))
+            throw std::invalid_argument("fixed noise sigma must be finite and non-negative");
+        result.noise_sigma=*options.fixed_noise_sigma;
+    }else if(options.auto_noise){
+        NoiseOptions noise_options;
+        noise_options.polarity=options.polarity==2?0:options.polarity;
+        noise_options.contrast=options.contrast;
+        result.noise_sigma=estimate_noise(grayscale,noise_options);
+    }
+
+    RidgeAccumulator accumulator(grayscale.width,grayscale.height);
+    if(options.mode==DetectionMode::edges){
+        if(!(options.edge_sigma>0.0)||!std::isfinite(options.edge_sigma))
+            throw std::invalid_argument("edge sigma must be finite and positive");
+        result.scales={options.edge_sigma};
+        scan_edges(grayscale,options.edge_sigma,options.threshold_low,accumulator,
+                   result.noise_sigma,options.noise_low);
+        result.polarity=0;
+    }else{
+        int polarity=options.polarity;
+        if(polarity==0){
+            std::vector<double> sample;
+            const std::size_t count=grayscale.pixels.size();
+            const std::size_t stride=std::max<std::size_t>(1,count/20000);
+            sample.reserve(std::min<std::size_t>(count,20000));
+            for(std::size_t i=0;i<count;i+=stride)sample.push_back(grayscale.pixels[i]);
+            polarity=sample_median(std::move(sample))>=0.5?1:-1;
+        }else if(polarity==2){
+            polarity=0;
+        }
+        result.polarity=polarity;
+        result.scales=scale_list(options.min_width,options.max_width);
+        for(const double scale:result.scales)
+            scan_ridge_scale(grayscale,scale,polarity,options.threshold_low,accumulator,
+                             result.noise_sigma,options.noise_low);
+    }
+    result.candidates=accumulator.collect(options.threshold_low);
+    result.raw_points=result.candidates.size();
+    result.alive_points=result.raw_points; // validation/suppression are later pipeline stages
     return result;
 }
 
