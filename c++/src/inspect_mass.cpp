@@ -14,6 +14,9 @@
 namespace bete::inspect {
 namespace {
 constexpr double PX = 1.0;
+constexpr double PI = 3.141592653589793238462643383279502884;
+constexpr double DEG = 180.0 / PI;
+double clamp(double x,double lo,double hi){return std::max(lo,std::min(hi,x));}
 constexpr int CARDINAL[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
 constexpr int NEIGHBORS8[8][2] = {
     {1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}
@@ -291,7 +294,7 @@ std::optional<Mass> describe_mass(
     cxx=cxx/area+1.0/12.0;cyy=cyy/area+1.0/12.0;cxy/=area;
     const double tr=cxx+cyy,rt=std::hypot(cxx-cyy,2*cxy);
     const double l1=(tr+rt)*0.5,l2=std::max(0.0,(tr-rt)*0.5);
-    const double moment_angle=std::fmod(-0.5*std::atan2(2*cxy,cxx-cyy)*kDeg+180.0,180.0);
+    const double moment_angle=std::fmod(-0.5*std::atan2(2*cxy,cxx-cyy)*DEG+180.0,180.0);
     const MomentEllipse moments{2*std::sqrt(std::max(0.0,l1)),2*std::sqrt(l2),moment_angle};
     if(2*moments.b<options.min_minor*PX)return std::nullopt;
 
@@ -364,7 +367,7 @@ std::optional<Mass> describe_mass(
     const double ecx=ellipse?ellipse->cx:cx,ecy=ellipse?ellipse->cy:cy;
     const double ea=ellipse?ellipse->a:moments.a,eb=ellipse?ellipse->b:moments.b;
     const double eangle=ellipse?ellipse->angle_degrees:moments.angle_degrees;
-    const double theta=-eangle*kPi/180.0,ct=std::cos(theta),st=std::sin(theta);
+    const double theta=-eangle*PI/180.0,ct=std::cos(theta),st=std::sin(theta);
     double core_sum=0,core_n=0,rim_sum=0,rim_n=0;
     if(ea>0&&eb>0){
         for(double y=y0-1.0;y<=y1+1.0+1e-9;y+=0.5){
@@ -397,3 +400,120 @@ std::optional<Mass> describe_mass(
     out.bbox={{x0,y0,x1,y1}};out.pixel_indices=pix;
     return out;
 }
+
+} // namespace
+
+std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
+                                 const std::vector<DetectedLine>& detected_lines,
+                                 const InspectOptions& options) {
+    if(!grayscale.valid())throw std::invalid_argument("inspect requires a valid grayscale image");
+    if(!(options.waist>0.0&&options.waist<=1.0) ||
+       !(options.hollow_fraction>=0.0&&options.hollow_fraction<=1.0) ||
+       !(options.min_minor>=0.0) ||
+       !(options.core_fraction>=0.0&&options.core_fraction<options.rim_fraction) ||
+       !(options.rim_fraction<=1.0) ||
+       !(options.center_empty>=0.0&&options.center_empty<=1.0))
+        throw std::invalid_argument("invalid inspect options");
+    const int width=grayscale.width,height=grayscale.height;
+    const int polarity=options.polarity==-1?-1:1;
+    std::vector<double> thicknesses;
+    for(const auto& line:detected_lines)if(line.thickness>0.0)thicknesses.push_back(line.thickness);
+    const double p95=thicknesses.empty()?0.0:percentile(thicknesses,0.95);
+    const int paper_tile=std::max({8,static_cast<int>(std::lround(0.04*std::min(width,height))),
+                                  static_cast<int>(std::lround(2.5*p95))});
+    lines::NoiseOptions noise_options;
+    noise_options.polarity=polarity;
+    noise_options.contrast=options.contrast;
+    noise_options.tile=paper_tile;
+    const double noise=lines::estimate_noise(grayscale,noise_options);
+    const auto model_result=lines::build_ink_model(grayscale,noise,polarity,paper_tile,0.5);
+    if(!model_result)return {};
+    const auto& model=*model_result;
+
+    std::vector<Segment> segments;
+    for(const auto& line:detected_lines){
+        const auto& p=line.points;if(p.size()<2)continue;
+        const double thickness=std::max(line.thickness,PX);
+        const double radius=line.thickness*0.5+0.5*PX;
+        for(std::size_t k=1;k<p.size();++k){
+            if(k<line.gap_flags.size()&&line.gap_flags[k])continue;
+            segments.push_back({p[k-1],p[k],radius,thickness});
+        }
+        if(line.closed&&p.size()>2)segments.push_back({p.back(),p.front(),radius,thickness});
+    }
+    std::vector<float> coverage(grayscale.pixels.size(),0.0f);
+    double max_coverage=0.0;
+    for(const auto& seg:segments){
+        max_coverage=std::max(max_coverage,seg.thickness);
+        const int x0=std::max(0,static_cast<int>(std::floor(std::min(seg.a.x,seg.b.x)-seg.radius)));
+        const int y0=std::max(0,static_cast<int>(std::floor(std::min(seg.a.y,seg.b.y)-seg.radius)));
+        const int x1=std::min(width-1,static_cast<int>(std::ceil(std::max(seg.a.x,seg.b.x)+seg.radius)));
+        const int y1=std::min(height-1,static_cast<int>(std::ceil(std::max(seg.a.y,seg.b.y)+seg.radius)));
+        for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){
+            const auto i=static_cast<std::size_t>(y)*width+x;
+            if(coverage[i]<seg.thickness&&segment_distance(x,y,seg.a,seg.b)<=seg.radius)
+                coverage[i]=static_cast<float>(seg.thickness);
+        }
+    }
+
+    std::vector<int> component(grayscale.pixels.size(),-1);
+    std::vector<float> budget(grayscale.pixels.size(),-1.0f);
+    std::vector<Mass> output;
+    std::vector<std::size_t> touched,component_pixels;
+    struct Node{int x,y;float budget;};
+    std::vector<Node> queue;
+    int next_component=0;
+    constexpr float diagonal=1.4142135623730951f;
+    for(int y=0;y<height;++y){
+        for(int x=0;x<width;++x){
+            const auto start=static_cast<std::size_t>(y)*width+x;
+            if(component[start]>=0||!model.is_ink(x,y)||coverage[start]>0.0f)continue;
+            const int id=next_component++;
+            queue.clear();touched.clear();component_pixels.clear();
+            component[start]=id;
+            queue.push_back({x,y,std::numeric_limits<float>::infinity()});
+            while(!queue.empty()){
+                const Node node=queue.back();queue.pop_back();
+                if(std::isinf(node.budget))
+                    component_pixels.push_back(static_cast<std::size_t>(node.y)*width+node.x);
+                for(const auto& d:NEIGHBORS8){
+                    const int nx=node.x+d[0],ny=node.y+d[1];
+                    if(nx<0||ny<0||nx>=width||ny>=height||!model.is_ink(nx,ny))continue;
+                    const auto i=static_cast<std::size_t>(ny)*width+nx;
+                    const float cover=coverage[i];
+                    if(!(cover>0.0f)){
+                        if(component[i]<0){component[i]=id;queue.push_back({nx,ny,std::numeric_limits<float>::infinity()});}
+                        continue;
+                    }
+                    const float step=(d[0]&&d[1])?diagonal:1.0f;
+                    const float remaining=(std::isinf(node.budget)?cover+2.0f*PX:node.budget)-step;
+                    if(remaining<0.0f||remaining<=budget[i])continue;
+                    if(budget[i]<0.0f)touched.push_back(i);
+                    budget[i]=remaining;
+                    queue.push_back({nx,ny,remaining});
+                }
+            }
+            for(const auto i:touched)budget[i]=-1.0f;
+            if(component_pixels.empty())continue;
+
+            int x0=width-1,y0=height-1,x1=0,y1=0;
+            for(const auto i:component_pixels){
+                const int px=static_cast<int>(i%static_cast<std::size_t>(width));
+                const int py=static_cast<int>(i/static_cast<std::size_t>(width));
+                x0=std::min(x0,px);y0=std::min(y0,py);x1=std::max(x1,px);y1=std::max(y1,py);
+            }
+            std::vector<std::size_t> wall;
+            const auto enclosed=add_enclosed(width,height,model,coverage,component_pixels,
+                                               {{x0,y0,x1,y1}},wall,max_coverage);
+            const auto pieces=split_at_waists(width,height,model,enclosed,wall,
+                                                options.waist,options.hollow_fraction);
+            for(const auto& piece:pieces){
+                const auto mass=describe_mass(width,height,model,coverage,piece,options);
+                if(mass)output.push_back(*mass);
+            }
+        }
+    }
+    return output;
+}
+
+} // namespace bete::inspect
