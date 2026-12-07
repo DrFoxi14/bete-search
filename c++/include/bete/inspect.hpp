@@ -1,6 +1,11 @@
 #pragma once
 
+#include "bete/image.hpp"
+
+#include <array>
+#include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace bete::inspect {
@@ -21,10 +26,58 @@ struct EllipseFit {
     std::size_t total{0};
 };
 
+struct DetectedLine {
+    std::string id;
+    std::vector<Point2> points;
+    double thickness{0.0};
+    double length{0.0};
+    bool closed{false};
+    std::vector<bool> gap_flags;
+};
+
+struct InspectOptions {
+    double contrast{0.08};
+    double waist{0.75};
+    double hollow_fraction{0.1};
+    double min_minor{2.0};
+    double attach{1.5};
+    double end_radius{4.0};
+    double core_fraction{0.45};
+    double rim_fraction{0.7};
+    double center_empty{0.5};
+};
+
+struct MomentEllipse {
+    double a{0.0}, b{0.0}, angle_degrees{0.0};
+};
+
+struct Mass {
+    double x{0.0}, y{0.0};
+    double area{0.0};
+    double inscribed{0.0};
+    MomentEllipse moments;
+    std::optional<EllipseFit> ellipse;
+    std::optional<EllipseFit> hole_ellipse;
+    double hole_area{0.0};
+    double fill{1.0};
+    bool hollow{false};
+    std::optional<double> center_ratio;
+    std::optional<double> solidity;
+    bool center_empty{false};
+    std::array<int, 4> bbox{{0,0,0,0}}; // x0, y0, x1, y1
+    std::vector<std::size_t> pixel_indices;
+};
+
 // Direct Cartesian least-squares ellipse fit (Halir-Flusser / Fitzgibbon).
 // The robust wrapper performs up to two MAD-based outlier-removal/refit passes.
 // Returns nullopt for degenerate, collinear, or insufficient point sets.
 std::optional<EllipseFit> fit_ellipse(const std::vector<Point2>& points,
                                       double pixel_floor = 1.0);
+
+// Global residual-ink analysis. Lines explain nearby pixels but are never modified.
+// A later PreparedInspector API will expose the same result to local endpoint/region queries.
+std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
+                                 const std::vector<DetectedLine>& lines,
+                                 const InspectOptions& options = {});
 
 } // namespace bete::inspect
