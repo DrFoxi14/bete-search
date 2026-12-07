@@ -1,0 +1,26 @@
+name: C++17 port
+
+on:
+  push:
+    branches:
+      - port/cpp17
+  pull_request:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S c++ -B build-cpp -DCMAKE_BUILD_TYPE=Debug -DBETE_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build-cpp --parallel 2
+      - name: Test
+        run: ctest --test-dir build-cpp --output-on-failure
