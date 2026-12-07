@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -77,6 +78,36 @@ private:
 };
 
 std::vector<double> scale_list(double min_width, double max_width);
+
+struct PrepareOptions {
+    double min_width{1.0};
+    double max_width{0.0};        // zero selects max(3*min_width, max_width_frac*min(image))
+    double max_width_frac{0.2};
+    std::size_t max_pixels{6000000};
+    double min_stroke_px{2.0};
+    double contrast{0.08};
+    int polarity{0};              // +1 dark, -1 light, 0 automatic
+};
+
+struct PreparedImage {
+    image::GrayImage gray;
+    int original_width{0}, original_height{0};
+    int width{0}, height{0};
+    double scale{1.0}, scale_x{1.0}, scale_y{1.0};
+    double working_min_width{1.0}, working_max_width{1.0}, working_edge_sigma{1.2};
+    double effective_max_width{1.0};
+    std::optional<double> thinnest_stroke;
+    bool budget_exceeded{false};
+    std::string scale_reason;
+};
+
+std::optional<double> thinnest_stroke(const image::GrayImage& grayscale,
+                                      double contrast = 0.08,
+                                      int polarity = 0);
+PreparedImage prepare_image(const image::GrayImage& grayscale,
+                            const PrepareOptions& options = {});
+
+
 double kernel_noise_gain(const std::vector<float>& a, const std::vector<float>& b);
 
 std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
