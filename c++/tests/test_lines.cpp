@@ -2,6 +2,8 @@
 
 #include <cassert>
 #include <cmath>
+#include <utility>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -192,6 +194,29 @@ void test_dotted_chain_requires_free_ends() {
     const auto blocked=bridge_chains(input,options);
     assert(blocked.joined_dash_chains==0);
     assert(blocked.chains.size()==3);
+}
+
+
+void test_end_to_end_pipeline_on_blank_page() {
+    GrayImage blank(128,96,0.98f);
+    PipelineOptions options;
+    options.prepare.max_pixels=100000;
+    options.scan.mode=DetectionMode::lines;
+    options.scan.polarity=1;
+    options.scan.auto_noise=false;
+    const auto result=detect_pipeline(blank,options);
+    assert(result.prepared.original_width==128);
+    assert(result.prepared.original_height==96);
+    assert(result.prepared.width==128);
+    assert(result.prepared.height==96);
+    assert(result.prepared.scale==1.0);
+    assert(result.stage.validated);
+    assert(result.stage.postprocessed);
+    assert(result.stage.raw_points==0);
+    assert(result.stage.alive_points==0);
+    assert(result.linked.chains.empty());
+    assert(result.chains.empty());
+    assert(result.bridged.chains.empty());
 }
 
 void test_bridge_collinear_endpoints_when_covered() {
@@ -540,6 +565,7 @@ int main(){
     test_bridge_collinear_endpoints_when_covered();
     test_bridge_white_gap_requires_evidence();
     test_bridge_closes_near_loop();
+    test_end_to_end_pipeline_on_blank_page();
     test_uniform_dotted_chain_join();
     test_dotted_chain_requires_free_ends();
     test_detector_guards();
