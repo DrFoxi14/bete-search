@@ -94,6 +94,28 @@ MeasureResult solve_measure(const Measure& measure, const MeasureOptions& option
     if (direct.status == "ambiguous" && !options.probe) {
         out.verdict = "ambiguous"; out.level = 0; out.valid_count = direct.valid_count;
         out.solutions = direct.solutions; out.event_support = direct.event_support;
+        std::map<std::pair<std::string,std::string>, ProbeQuery> queries;
+        for (const auto& solution : direct.solutions) {
+            for (const auto& assignment : solution.events) {
+                if (assignment.hypothesis == "direct" || assignment.hypothesis == "none") continue;
+                const auto key = std::make_pair(assignment.event_id, assignment.hypothesis);
+                auto& query = queries[key];
+                query.event_id = assignment.event_id;
+                query.hypothesis = assignment.hypothesis;
+                query.reading = assignment.reading;
+                ++query.support_in_top_k;
+                const auto event = std::find_if(raw.begin(), raw.end(), [&](const Event& ev) {
+                    return ev.id == assignment.event_id;
+                });
+                if (event != raw.end()) { query.u = event->u; query.v = event->v; }
+            }
+        }
+        for (const auto& entry : queries) out.probes.push_back(entry.second);
+        const double half = direct.solutions.size() / 2.0;
+        std::stable_sort(out.probes.begin(), out.probes.end(), [&](const ProbeQuery& x, const ProbeQuery& y) {
+            return std::abs(static_cast<double>(x.support_in_top_k) - half) <
+                   std::abs(static_cast<double>(y.support_in_top_k) - half);
+        });
         return out;
     }
 
