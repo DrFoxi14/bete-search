@@ -403,9 +403,18 @@ std::optional<Mass> describe_mass(
 
 } // namespace
 
-std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
-                                 const std::vector<DetectedLine>& detected_lines,
-                                 const InspectOptions& options) {
+namespace {
+struct RegionSearch {
+    double x{0.0}, y{0.0}, radius{0.0};
+    std::string exclude_line_id;
+    std::vector<std::string> keep_line_ids;
+};
+}
+
+static std::vector<Mass> inspect_masses_impl(const image::GrayImage& grayscale,
+                                             const std::vector<DetectedLine>& detected_lines,
+                                             const InspectOptions& options,
+                                             const RegionSearch* region) {
     if(!grayscale.valid())throw std::invalid_argument("inspect requires a valid grayscale image");
     if(!(options.waist>0.0&&options.waist<=1.0) ||
        !(options.hollow_fraction>=0.0&&options.hollow_fraction<=1.0) ||
@@ -416,6 +425,15 @@ std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
         throw std::invalid_argument("invalid inspect options");
     const int width=grayscale.width,height=grayscale.height;
     const int polarity=options.polarity==-1?-1:1;
+    const int scan_x0=region?std::max(0,static_cast<int>(std::floor(region->x-region->radius))):0;
+    const int scan_y0=region?std::max(0,static_cast<int>(std::floor(region->y-region->radius))):0;
+    const int scan_x1=region?std::min(width-1,static_cast<int>(std::ceil(region->x+region->radius))):width-1;
+    const int scan_y1=region?std::min(height-1,static_cast<int>(std::ceil(region->y+region->radius))):height-1;
+    const auto inside_region=[&](int x,int y){
+        if(!region)return true;
+        const double dx=x-region->x,dy=y-region->y;
+        return dx*dx+dy*dy<=region->radius*region->radius;
+    };
     std::vector<double> thicknesses;
     for(const auto& line:detected_lines)if(line.thickness>0.0)thicknesses.push_back(line.thickness);
     const double p95=thicknesses.empty()?0.0:percentile(thicknesses,0.95);
@@ -433,6 +451,29 @@ std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
     std::vector<Segment> segments;
     for(const auto& line:detected_lines){
         const auto& p=line.points;if(p.size()<2)continue;
+        bool classify_as_mass=false;
+        if(region && line.id!=region->exclude_line_id){
+            if(std::find(region->keep_line_ids.begin(),region->keep_line_ids.end(),line.id)!=region->keep_line_ids.end()){
+                classify_as_mass=true;
+            }else if(line.closed){
+                double cx=0.0,cy=0.0;
+                for(const auto& point:p){cx+=point.x;cy+=point.y;}
+                cx/=p.size();cy/=p.size();
+                const double dx=cx-region->x,dy=cy-region->y;
+                classify_as_mass=dx*dx+dy*dy<=region->radius*region->radius;
+            }else{
+                const auto in_disc=[&](const Point2& q){
+                    const double dx=q.x-region->x,dy=q.y-region->y;
+                    return dx*dx+dy*dy<=region->radius*region->radius;
+                };
+                double length=line.length;
+                if(!(length>0.0)){
+                    for(std::size_t k=1;k<p.size();++k)length+=std::hypot(p[k].x-p[k-1].x,p[k].y-p[k-1].y);
+                }
+                classify_as_mass=(in_disc(p.front())||in_disc(p.back()))&&length<=4.0*region->radius;
+            }
+        }
+        if(classify_as_mass)continue;
         const double thickness=std::max(line.thickness,PX);
         const double radius=line.thickness*0.5+0.5*PX;
         for(std::size_t k=1;k<p.size();++k){
@@ -464,10 +505,10 @@ std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
     std::vector<Node> queue;
     int next_component=0;
     constexpr float diagonal=1.4142135623730951f;
-    for(int y=0;y<height;++y){
-        for(int x=0;x<width;++x){
+    for(int y=scan_y0;y<=scan_y1;++y){
+        for(int x=scan_x0;x<=scan_x1;++x){
             const auto start=static_cast<std::size_t>(y)*width+x;
-            if(component[start]>=0||!model.is_ink(x,y)||coverage[start]>0.0f)continue;
+            if(!inside_region(x,y)||component[start]>=0||!model.is_ink(x,y)||coverage[start]>0.0f)continue;
             const int id=next_component++;
             queue.clear();touched.clear();component_pixels.clear();
             component[start]=id;
@@ -478,7 +519,7 @@ std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
                     component_pixels.push_back(static_cast<std::size_t>(node.y)*width+node.x);
                 for(const auto& d:NEIGHBORS8){
                     const int nx=node.x+d[0],ny=node.y+d[1];
-                    if(nx<0||ny<0||nx>=width||ny>=height||!model.is_ink(nx,ny))continue;
+                    if(nx<0||ny<0||nx>=width||ny>=height||!inside_region(nx,ny)||!model.is_ink(nx,ny))continue;
                     const auto i=static_cast<std::size_t>(ny)*width+nx;
                     const float cover=coverage[i];
                     if(!(cover>0.0f)){
@@ -514,6 +555,85 @@ std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
         }
     }
     return output;
+}
+
+std::vector<Mass> inspect_masses(const image::GrayImage& grayscale,
+                                 const std::vector<DetectedLine>& detected_lines,
+                                 const InspectOptions& options) {
+    return inspect_masses_impl(grayscale,detected_lines,options,nullptr);
+}
+
+std::vector<Mass> inspect_region(const image::GrayImage& grayscale,
+                                 const std::vector<DetectedLine>& detected_lines,
+                                 double x,double y,double radius,
+                                 const InspectOptions& options,
+                                 const std::string& exclude_line_id,
+                                 const std::vector<std::string>& keep_line_ids) {
+    if(!(radius>=0.0)||!std::isfinite(radius)||!std::isfinite(x)||!std::isfinite(y))
+        throw std::invalid_argument("region center and radius must be finite; radius must be non-negative");
+    RegionSearch region{x,y,radius,exclude_line_id,keep_line_ids};
+    return inspect_masses_impl(grayscale,detected_lines,options,&region);
+}
+
+std::optional<EndInspection> inspect_end(const image::GrayImage& grayscale,
+                                         const std::vector<DetectedLine>& detected_lines,
+                                         const std::string& line_id,
+                                         int end,
+                                         const InspectOptions& options) {
+    if(end!=0&&end!=1)throw std::invalid_argument("line end must be 0 or 1");
+    const auto it=std::find_if(detected_lines.begin(),detected_lines.end(),
+        [&](const DetectedLine& line){return line.id==line_id;});
+    if(it==detected_lines.end()||it->closed||it->points.size()<2)return std::nullopt;
+    const auto& p=it->points;
+    const Point2 endpoint=end==0?p.front():p.back();
+    const Point2 inner=end==0?p[std::min<std::size_t>(p.size()-1,3)]
+                              :p[p.size()-1-std::min<std::size_t>(p.size()-1,3)];
+    const double length=std::hypot(endpoint.x-inner.x,endpoint.y-inner.y);
+    const double dx=(endpoint.x-inner.x)/(length>0.0?length:1.0);
+    const double dy=(endpoint.y-inner.y)/(length>0.0?length:1.0);
+    double line_length=it->length;
+    if(!(line_length>0.0)){
+        for(std::size_t k=1;k<p.size();++k)
+            line_length+=std::hypot(p[k].x-p[k-1].x,p[k].y-p[k-1].y);
+    }
+    const double attach=it->thickness*0.5+options.attach*PX;
+    double radius=options.end_radius*std::max(it->thickness,PX);
+    const double max_radius=std::max(radius,std::min(2.0*line_length,8.0*radius));
+    EndInspection result;
+    result.line_id=line_id;result.end=end;result.x=endpoint.x;result.y=endpoint.y;
+    result.dx=dx;result.dy=dy;
+
+    for(int attempt=0;attempt<4;++attempt){
+        auto masses=inspect_region(grayscale,detected_lines,endpoint.x,endpoint.y,radius,
+                                   options,line_id);
+        double best=std::numeric_limits<double>::infinity();
+        std::optional<Mass> selected;
+        for(const auto& mass:masses){
+            double distance=std::numeric_limits<double>::infinity();
+            for(const auto index:mass.pixel_indices){
+                const int x=static_cast<int>(index%static_cast<std::size_t>(grayscale.width));
+                const int y=static_cast<int>(index/static_cast<std::size_t>(grayscale.width));
+                distance=std::min(distance,std::hypot(x-endpoint.x,y-endpoint.y));
+            }
+            if(distance<=attach&&distance<best){best=distance;selected=mass;}
+        }
+        if(!selected||radius>=max_radius){
+            result.mass=selected;
+            if(selected)result.mass_distance=best;
+            break;
+        }
+        double farthest=0.0;
+        for(const auto index:selected->pixel_indices){
+            const int x=static_cast<int>(index%static_cast<std::size_t>(grayscale.width));
+            const int y=static_cast<int>(index/static_cast<std::size_t>(grayscale.width));
+            farthest=std::max(farthest,std::hypot(x-endpoint.x,y-endpoint.y));
+        }
+        result.mass=selected;result.mass_distance=best;
+        if(farthest<radius-1.5*PX)break;
+        radius=std::min(max_radius,2.0*radius);
+    }
+    result.radius=radius;
+    return result;
 }
 
 } // namespace bete::inspect
