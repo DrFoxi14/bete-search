@@ -82,6 +82,7 @@ MeasureResult solve_measure(const Measure& measure, const MeasureOptions& option
     direct_opts.meter_num = meter_num; direct_opts.meter_den = meter_den;
     direct_opts.allow_tuplets = true; direct_opts.allow_implicit_tuplets = false;
     direct_opts.limit = options.solution_limit;
+    direct_opts.system_anchors = options.system_anchors;
     const RhythmResult direct = run_rhythm_dp(raw, target, direct_opts);
     const bool has_strong_unclaimed = std::any_of(measure.unclaimed.begin(), measure.unclaimed.end(),
         [](const Event& ev) { return ev.strong_rest; });
