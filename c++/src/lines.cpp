@@ -1682,6 +1682,15 @@ BridgeResult bridge_chains(const std::vector<StrokeChain>& input,const BridgeOpt
                     if(selected)best[{k,end}]=*selected;
                 }
             }
+            // Only reciprocal nearest-neighbor endpoint choices form a dotted pattern.
+            std::map<std::pair<std::size_t,int>,DashBest> reciprocal;
+            for(const auto& entry:best){
+                const auto back=best.find({entry.second.item,entry.second.end});
+                if(back!=best.end()&&back->second.item==entry.first.first&&
+                   back->second.end==entry.first.second)
+                    reciprocal.emplace(entry.first,entry.second);
+            }
+            best=std::move(reciprocal);
             struct DashNode {std::size_t item;int out_end;};
             std::vector<std::uint8_t> seen(items.size(),0),consumed(live.size(),0);
             std::vector<StrokeChain> dashed_chains;
