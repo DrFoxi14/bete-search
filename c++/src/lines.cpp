@@ -319,4 +319,303 @@ std::size_t scan_edges(const image::GrayImage& grayscale,
     return accepted;
 }
 
+
+namespace {
+
+double sample_percentile(std::vector<double> values, double p) {
+    if (values.empty()) return 0.0;
+    std::sort(values.begin(), values.end());
+    const double position = clamp(p * static_cast<double>(values.size() - 1),
+                                  0.0, static_cast<double>(values.size() - 1));
+    const auto index = static_cast<std::size_t>(std::floor(position + 0.5));
+    return values[index];
+}
+
+double sample_median(std::vector<double> values) {
+    if (values.empty()) return 0.0;
+    std::sort(values.begin(), values.end());
+    const std::size_t middle = values.size() / 2;
+    if (values.size() % 2) return values[middle];
+    return 0.5 * (values[middle - 1] + values[middle]);
+}
+
+double signal_value(float gray, int polarity) {
+    return polarity == -1 ? 1.0 - gray : gray;
+}
+
+int rounded_tile(int value, int fallback) {
+    return std::max(8, static_cast<int>(std::lround(value > 0 ? value : fallback)));
+}
+
+void chamfer_distance_transform(int width, int height,
+                                const std::vector<std::uint8_t>& mask,
+                                std::vector<float>& distance) {
+    const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    distance.resize(count);
+    for (std::size_t i = 0; i < count; ++i) distance[i] = mask[i] ? 1e6f : 0.0f;
+
+    constexpr float diagonal = 1.414f;
+    for (int y = 1; y < height - 1; ++y) {
+        for (int x = 1; x < width - 1; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * width + x;
+            if (distance[i] <= 0.0f) continue;
+            distance[i] = std::min({distance[i],
+                distance[i - 1] + 1.0f,
+                distance[i - static_cast<std::size_t>(width)] + 1.0f,
+                distance[i - static_cast<std::size_t>(width) - 1] + diagonal,
+                distance[i - static_cast<std::size_t>(width) + 1] + diagonal});
+        }
+    }
+    for (int y = height - 2; y >= 1; --y) {
+        for (int x = width - 2; x >= 1; --x) {
+            const std::size_t i = static_cast<std::size_t>(y) * width + x;
+            if (distance[i] <= 0.0f) continue;
+            distance[i] = std::min({distance[i],
+                distance[i + 1] + 1.0f,
+                distance[i + static_cast<std::size_t>(width)] + 1.0f,
+                distance[i + static_cast<std::size_t>(width) + 1] + diagonal,
+                distance[i + static_cast<std::size_t>(width) - 1] + diagonal});
+        }
+    }
+}
+
+} // namespace
+
+double estimate_noise(const image::GrayImage& grayscale, const NoiseOptions& options) {
+    if (!grayscale.valid()) throw std::invalid_argument("noise estimation requires a valid grayscale image");
+    const int width = grayscale.width, height = grayscale.height;
+    const std::size_t count = grayscale.pixels.size();
+
+    int polarity = options.polarity;
+    if (polarity != 1 && polarity != -1) {
+        const std::size_t stride = std::max<std::size_t>(1, count / 20000);
+        std::vector<double> sample;
+        sample.reserve(std::min<std::size_t>(count, 20000));
+        for (std::size_t i = 0; i < count; i += stride) sample.push_back(grayscale.pixels[i]);
+        polarity = sample_median(std::move(sample)) >= 0.5 ? 1 : -1;
+    }
+
+    // Estimate sigma from the lower quartile of the absolute discrete Laplacian.
+    const std::size_t lap_stride = std::max<std::size_t>(1, count / 250000);
+    std::vector<double> laplacian;
+    laplacian.reserve(std::min<std::size_t>(count / lap_stride, 250000));
+    for (std::size_t k = 0; k < count; k += lap_stride) {
+        const int x = static_cast<int>(k % static_cast<std::size_t>(width));
+        const int y = static_cast<int>(k / static_cast<std::size_t>(width));
+        if (x < 1 || y < 1 || x >= width - 1 || y >= height - 1) continue;
+        const double value =
+            grayscale.at(x - 1, y - 1) - 2.0 * grayscale.at(x, y - 1) + grayscale.at(x + 1, y - 1)
+          - 2.0 * grayscale.at(x - 1, y) + 4.0 * grayscale.at(x, y) - 2.0 * grayscale.at(x + 1, y)
+          + grayscale.at(x - 1, y + 1) - 2.0 * grayscale.at(x, y + 1) + grayscale.at(x + 1, y + 1);
+        laplacian.push_back(std::abs(value));
+    }
+    if (laplacian.empty()) return 0.0;
+    const double sigma0 = sample_percentile(std::move(laplacian), 0.25) / 0.3186 / 6.0;
+
+    // Estimate a robust local paper level using overlapping 3x3 tile neighborhoods.
+    const int fallback_tile = std::max(8, static_cast<int>(std::lround(0.06 * std::min(width, height))));
+    const int tile = rounded_tile(options.tile, fallback_tile);
+    const int tiles_x = (width + tile - 1) / tile;
+    const int tiles_y = (height + tile - 1) / tile;
+    std::vector<float> tile_paper(static_cast<std::size_t>(tiles_x) * tiles_y, 1.0f);
+    for (int ty = 0; ty < tiles_y; ++ty) {
+        for (int tx = 0; tx < tiles_x; ++tx) {
+            std::vector<double> values;
+            const int x1 = std::min(width, (tx + 1) * tile);
+            const int y1 = std::min(height, (ty + 1) * tile);
+            for (int y = ty * tile; y < y1; y += 2)
+                for (int x = tx * tile; x < x1; x += 2)
+                    values.push_back(signal_value(grayscale.at(x, y), polarity));
+            tile_paper[static_cast<std::size_t>(ty) * tiles_x + tx] =
+                static_cast<float>(sample_percentile(std::move(values), 0.9));
+        }
+    }
+
+    std::vector<float> smoothed_paper(tile_paper.size(), 1.0f);
+    for (int ty = 0; ty < tiles_y; ++ty) {
+        for (int tx = 0; tx < tiles_x; ++tx) {
+            std::vector<double> neighbors;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int x = tx + dx, y = ty + dy;
+                    if (x >= 0 && y >= 0 && x < tiles_x && y < tiles_y)
+                        neighbors.push_back(tile_paper[static_cast<std::size_t>(y) * tiles_x + x]);
+                }
+            }
+            const std::size_t index = static_cast<std::size_t>(ty) * tiles_x + tx;
+            smoothed_paper[index] = static_cast<float>(
+                std::max<double>(tile_paper[index], sample_median(std::move(neighbors))));
+        }
+    }
+
+    const double contrast = options.contrast;
+    const double tau = std::max(4.0 * sigma0, 0.5 * contrast);
+    std::vector<std::uint8_t> background(count, 0);
+    for (int y = 0; y < height; ++y) {
+        const int ty = std::min(tiles_y - 1, y / tile);
+        for (int x = 0; x < width; ++x) {
+            const int tx = std::min(tiles_x - 1, x / tile);
+            const std::size_t index = static_cast<std::size_t>(y) * width + x;
+            const double paper = smoothed_paper[static_cast<std::size_t>(ty) * tiles_x + tx];
+            if (signal_value(grayscale.pixels[index], polarity) >= paper - tau) background[index] = 1;
+        }
+    }
+
+    // Recover white-noise variance from first-, second-, and third-neighbor differences.
+    std::array<double, 3> variance{};
+    constexpr std::size_t cap = 200000;
+    const std::size_t diff_stride = std::max<std::size_t>(1, count / 400000);
+    bool enough_samples = true;
+    for (int distance = 1; distance <= 3; ++distance) {
+        std::vector<double> differences;
+        differences.reserve(std::min<std::size_t>(cap, count / diff_stride));
+        for (std::size_t i = 0; i < count && differences.size() < cap; i += diff_stride) {
+            if (!background[i]) continue;
+            const int x = static_cast<int>(i % static_cast<std::size_t>(width));
+            if (x + distance < width) {
+                const std::size_t neighbor = i + static_cast<std::size_t>(distance);
+                if (background[neighbor])
+                    differences.push_back(std::abs(grayscale.pixels[neighbor] - grayscale.pixels[i]));
+            }
+            const std::size_t vertical = i + static_cast<std::size_t>(distance) * width;
+            if (vertical < count && background[vertical])
+                differences.push_back(std::abs(grayscale.pixels[vertical] - grayscale.pixels[i]));
+        }
+        if (differences.size() < 500) { enough_samples = false; break; }
+        const double robust_sigma = 1.4826 * sample_percentile(std::move(differences), 0.5);
+        variance[static_cast<std::size_t>(distance - 1)] = robust_sigma * robust_sigma;
+    }
+    if (!enough_samples) return sigma0;
+
+    double twice_variance = 3.0 * variance[0] - 3.0 * variance[1] + variance[2];
+    twice_variance = std::max(0.0, std::min(variance[0], twice_variance));
+    return std::sqrt(twice_variance / 2.0);
+}
+
+double InkModel::paper_at(double x, double y) const {
+    if (tiles_x <= 0 || tiles_y <= 0 || paper_tiles.empty()) return 1.0;
+    const double fx = clamp((x + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_x - 1));
+    const double fy = clamp((y + 0.5) / tile_size - 0.5, 0.0, static_cast<double>(tiles_y - 1));
+    const int x0 = static_cast<int>(std::floor(fx));
+    const int y0 = static_cast<int>(std::floor(fy));
+    const int x1 = std::min(tiles_x - 1, x0 + 1);
+    const int y1 = std::min(tiles_y - 1, y0 + 1);
+    const double ax = fx - x0, ay = fy - y0;
+    const auto at = [&](int tx, int ty) {
+        return paper_tiles[static_cast<std::size_t>(ty) * tiles_x + tx];
+    };
+    const double top = at(x0, y0) * (1.0 - ax) + at(x1, y0) * ax;
+    const double bottom = at(x0, y1) * (1.0 - ax) + at(x1, y1) * ax;
+    return top * (1.0 - ay) + bottom * ay;
+}
+
+double InkModel::ink_at(double x, double y) const {
+    if (!grayscale.valid()) return 0.0;
+    const double paper = paper_at(x, y);
+    const double denominator = paper - ink_level;
+    if (denominator < minimum_contrast) return 0.0;
+    const double value = image::bilinear(grayscale, x, y);
+    const double signal = dark_ink ? value : 1.0 - value;
+    return clamp((paper - signal) / denominator, 0.0, 1.0);
+}
+
+bool InkModel::is_ink(int x, int y) const {
+    if (x < 0 || y < 0 || x >= grayscale.width || y >= grayscale.height) return false;
+    const std::size_t index = static_cast<std::size_t>(y + 1) * padded_width + (x + 1);
+    return index < mask.size() && mask[index] != 0;
+}
+
+double InkModel::distance_to_paper(int x, int y) const {
+    if (x < 0 || y < 0 || x >= grayscale.width || y >= grayscale.height) return 0.0;
+    const std::size_t index = static_cast<std::size_t>(y + 1) * padded_width + (x + 1);
+    return index < distance_transform.size() ? distance_transform[index] : 0.0;
+}
+
+std::optional<InkModel> build_ink_model(const image::GrayImage& grayscale,
+                                        double noise_sigma,
+                                        int polarity,
+                                        int tile_size,
+                                        double mask_fraction) {
+    if (!grayscale.valid()) throw std::invalid_argument("ink model requires a valid grayscale image");
+    if (polarity != 1 && polarity != -1) throw std::invalid_argument("ink model polarity must be +1 or -1");
+    if (!(noise_sigma >= 0.0) || !std::isfinite(noise_sigma))
+        throw std::invalid_argument("noise sigma must be finite and non-negative");
+    if (!(mask_fraction > 0.0 && mask_fraction < 1.0))
+        throw std::invalid_argument("mask fraction must be in (0,1)");
+
+    InkModel model;
+    model.grayscale = grayscale;
+    model.dark_ink = polarity != -1;
+    model.tile_size = rounded_tile(tile_size, 48);
+    model.tiles_x = (grayscale.width + model.tile_size - 1) / model.tile_size;
+    model.tiles_y = (grayscale.height + model.tile_size - 1) / model.tile_size;
+    model.padded_width = grayscale.width + 2;
+    model.padded_height = grayscale.height + 2;
+    model.minimum_contrast = std::max(0.15, 6.0 * noise_sigma);
+
+    const auto signal_at = [&](int x, int y) {
+        return signal_value(grayscale.at(x, y), polarity);
+    };
+    std::vector<float> tile_paper(static_cast<std::size_t>(model.tiles_x) * model.tiles_y, 1.0f);
+    std::vector<float> tile_minimum(tile_paper.size(), 1.0f);
+    for (int ty = 0; ty < model.tiles_y; ++ty) {
+        for (int tx = 0; tx < model.tiles_x; ++tx) {
+            std::vector<double> values;
+            const int x1 = std::min(grayscale.width, (tx + 1) * model.tile_size);
+            const int y1 = std::min(grayscale.height, (ty + 1) * model.tile_size);
+            for (int y = ty * model.tile_size; y < y1; y += 2)
+                for (int x = tx * model.tile_size; x < x1; x += 2)
+                    values.push_back(signal_at(x, y));
+            if (values.empty()) continue;
+            std::sort(values.begin(), values.end());
+            const std::size_t p90 = static_cast<std::size_t>(std::floor(0.9 * (values.size() - 1)));
+            const std::size_t low_index = std::min<std::size_t>(2, values.size() - 1);
+            const std::size_t index = static_cast<std::size_t>(ty) * model.tiles_x + tx;
+            tile_paper[index] = static_cast<float>(values[p90]);
+            tile_minimum[index] = static_cast<float>(values[low_index]);
+        }
+    }
+
+    model.paper_tiles.resize(tile_paper.size(), 1.0f);
+    std::vector<double> ink_samples;
+    for (int ty = 0; ty < model.tiles_y; ++ty) {
+        for (int tx = 0; tx < model.tiles_x; ++tx) {
+            std::vector<double> neighbors;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int x = tx + dx, y = ty + dy;
+                    if (x >= 0 && y >= 0 && x < model.tiles_x && y < model.tiles_y)
+                        neighbors.push_back(tile_paper[static_cast<std::size_t>(y) * model.tiles_x + x]);
+                }
+            }
+            const std::size_t index = static_cast<std::size_t>(ty) * model.tiles_x + tx;
+            model.paper_tiles[index] = static_cast<float>(
+                std::max<double>(tile_paper[index], sample_median(std::move(neighbors))));
+            if (tile_minimum[index] < model.paper_tiles[index] - 0.2)
+                ink_samples.push_back(tile_minimum[index]);
+        }
+    }
+    if (ink_samples.empty()) return std::nullopt;
+    model.ink_level = sample_median(std::move(ink_samples));
+
+    const int padded_count = model.padded_width * model.padded_height;
+    model.mask.assign(static_cast<std::size_t>(padded_count), 0);
+    std::size_t ink_pixels = 0;
+    for (int y = 0; y < grayscale.height; ++y) {
+        for (int x = 0; x < grayscale.width; ++x) {
+            const double paper = model.paper_at(x, y);
+            if (paper - model.ink_level < model.minimum_contrast) continue;
+            if (signal_at(x, y) < paper - mask_fraction * (paper - model.ink_level)) {
+                const std::size_t index = static_cast<std::size_t>(y + 1) * model.padded_width + (x + 1);
+                model.mask[index] = 1;
+                ++ink_pixels;
+            }
+        }
+    }
+    if (ink_pixels == 0) return std::nullopt;
+    chamfer_distance_transform(model.padded_width, model.padded_height,
+                               model.mask, model.distance_transform);
+    return model;
+}
+
 } // namespace bete::lines
