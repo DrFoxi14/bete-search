@@ -108,8 +108,7 @@ std::optional<Projection> project_point(const Frame& frame,
 
 class Projector {
 public:
-    Projector(Frame frame,std::vector<Staff> staves)
-        : frame_(std::move(frame)),staves_(std::move(staves)) {}
+    Projector(Frame frame,std::vector<Staff> staves);
     std::optional<Projection> operator()(double x,double y,
         std::optional<std::size_t> staff_id = std::nullopt) const;
 private:
