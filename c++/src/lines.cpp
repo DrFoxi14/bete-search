@@ -223,7 +223,7 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                 accumulator.put((x + fraction * step_x) * downsample + half,
                                 (y + fraction * step_y) * downsample + half,
                                 response.normal_x, response.normal_y, strength,
-                                sigma, downsample, response.polarity, PointKind::line, noise_response);
+                                sigma, downsample, response.polarity, PointKind::line, noise_gain);
                 ++accepted;
             } else {
                 const double determinant = a * c - b * b;
@@ -260,7 +260,7 @@ std::size_t scan_ridge_scale(const image::GrayImage& grayscale,
                 if (!another_pixel_owns_extremum) {
                     accumulator.put((x + dx) * downsample + half, (y + dy) * downsample + half,
                                     response.normal_x, response.normal_y, response.strength,
-                                    sigma, downsample, response.polarity, PointKind::isolated_blob, noise_response);
+                                    sigma, downsample, response.polarity, PointKind::isolated_blob, noise_gain);
                     ++accepted;
                 }
             }
