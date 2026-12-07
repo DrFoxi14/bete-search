@@ -1482,7 +1482,7 @@ BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
     std::vector<BridgePoint2> window{{E.x,E.y}};
     double accumulated=0.0;
     std::size_t index=end==1?n-1:0;
-    Point2 previous{E.x,E.y};
+    BridgePoint2 previous{E.x,E.y};
     for(;;){
         if(end==1){
             if(index==0)break;
