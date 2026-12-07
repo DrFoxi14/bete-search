@@ -1079,7 +1079,8 @@ std::size_t validate_candidates(const image::GrayImage& grayscale,
         stage.psf=std::sqrt(std::max(0.0,median_blur));
     }
     stage.alive_points=alive;
-    stage.postprocessed=true;
+    stage.validated=true;
+    stage.postprocessed=false;
     return alive;
 }
 } // namespace bete::lines
