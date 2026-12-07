@@ -50,6 +50,33 @@ void test_probe_repair() {
 }
 
 
+
+void test_direct_ambiguity_queries() {
+    Measure m; m.id = "direct-ambiguous";
+    Event a; a.id = "amb-a"; a.u = 10;
+    a.candidates = {{Rational(1,2),0.8,"direct","half"},
+                    {Rational(1,4),0.7,"fill_flip","quarter"}};
+    Event b; b.id = "amb-b"; b.u = 20;
+    b.candidates = {{Rational(1,2),0.8,"direct","half"},
+                    {Rational(3,4),0.7,"dot_pred","dotted-half"}};
+    m.events = {a,b};
+    const auto r = solve_measure(m);
+    assert(r.verdict == "ambiguous");
+    assert(r.valid_count == 2);
+    assert(!r.probes.empty());
+}
+void test_strong_unclaimed_ink_blocks_level_zero_proof() {
+    Measure m; m.id = "strong-unclaimed";
+    m.events = {note("q1",10,"1/4"),note("q2",20,"1/4"),
+                note("q3",30,"1/4"),note("q4",40,"1/4")};
+    Event evidence; evidence.id = "unclaimed-strong-rest";
+    evidence.strong_rest = true; evidence.u = 50;
+    m.unclaimed.push_back(evidence);
+    const auto r = solve_measure(m);
+    assert(r.verdict != "proven");
+    assert(r.verdict == "resolved_by_constraint" || r.verdict == "ambiguous");
+}
+
 void test_system_anchors() {
     Event a; a.id = "anchor-a";
     a.candidates = {{Rational(1,4), 0.9, "direct", "quarter"},
@@ -137,4 +164,4 @@ void test_pitch_and_ties() {
     assert(e.status=="review_required"&&e.tie_events.front().status=="broken_by_empty_measure");
 }
 }
-int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_system_anchors();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
+int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_direct_ambiguity_queries();test_strong_unclaimed_ink_blocks_level_zero_proof();test_system_anchors();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
