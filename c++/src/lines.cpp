@@ -1468,6 +1468,7 @@ BridgeEnd end_info(const StrokeChain& chain,std::size_t chain_index,int end) {
     const auto& E=end==1?points.back():points.front();
     result.x=E.x;result.y=E.y;result.width=chain_width(chain);
     result.polarity=E.polarity;result.token_line=chain.token_line;
+    result.total_length=chain_length(chain);
     if(n<2)return result;
     const double total=chain_length(chain);
     const double window_length=std::min(
@@ -1526,9 +1527,30 @@ std::optional<EndAlignment> align_ends(const BridgeEnd& a,const BridgeEnd& b,
     const double fwd_a=vx*a.dx+vy*a.dy;
     const double fwd_b=-(vx*b.dx+vy*b.dy);
     if(fwd_a < -lat_abs||fwd_b < -lat_abs)return std::nullopt;
-    const bool short_a=chain_length_dummy_placeholder; // replaced below
-    (void)short_a;
-    return EndAlignment{dist,dist+parallel*dist+2.0*(lat_a+lat_b)};
+    const bool short_a=a.length<4.0*std::max(a.width,1.0);
+    const bool short_b=b.length<4.0*std::max(b.width,1.0);
+    if(a.total_length<std::max(1.5,0.75*std::max(a.width,1.0))||
+       b.total_length<std::max(1.5,0.75*std::max(b.width,1.0)))return std::nullopt;
+    const double cap_lateral=3.0*std::max({a.width,b.width,1.0})+1.0;
+    const auto lateral_ok=[&](double lateral,double tolerance){
+        return lateral<=std::max(lat_abs,std::min(dist*std::tan(tolerance),cap_lateral));
+    };
+    double lateral_mean=0.0;
+    if(short_a&&short_b){
+        double mx=a.dx-b.dx,my=a.dy-b.dy;
+        const double magnitude=std::hypot(mx,my);
+        if(magnitude>0.0){mx/=magnitude;my/=magnitude;}
+        else {mx=-b.dy;my=b.dx;}
+        lateral_mean=std::abs(-vx*my+vy*mx);
+        if(lateral_mean>lat_abs)return std::nullopt;
+    }else if(short_a){
+        if(!lateral_ok(lat_b,tol_b))return std::nullopt;
+    }else if(short_b){
+        if(!lateral_ok(lat_a,tol_a))return std::nullopt;
+    }else if(!lateral_ok(lat_a,tol_a)||!lateral_ok(lat_b,tol_b))return std::nullopt;
+    const double score=dist+2.0*(short_a&&short_b?2.0*lateral_mean:
+        (short_a?0.0:lat_a)+(short_b?0.0:lat_b))+parallel*dist;
+    return EndAlignment{dist,score};
 }
 } // namespace
 
