@@ -619,4 +619,104 @@ std::optional<InkModel> build_ink_model(const image::GrayImage& grayscale,
     return model;
 }
 
+
+std::optional<double> thinnest_stroke(const image::GrayImage& grayscale,
+                                      double contrast,
+                                      int polarity) {
+    if(!grayscale.valid())throw std::invalid_argument("thinnest-stroke estimation requires a valid image");
+    if(polarity < -1 || polarity > 1)throw std::invalid_argument("polarity must be -1, 0, or 1");
+    std::vector<double> sample;
+    const std::size_t count=grayscale.pixels.size();
+    const std::size_t stride=std::max<std::size_t>(1,count/20000);
+    for(std::size_t i=0;i<count;i+=stride)sample.push_back(grayscale.pixels[i]);
+    const int resolved_polarity=polarity==0?(sample_median(sample)>=0.5?1:-1):polarity;
+
+    NoiseOptions noise_options;
+    noise_options.contrast=contrast;
+    noise_options.polarity=resolved_polarity;
+    const double noise=estimate_noise(grayscale,noise_options);
+    const int tile=std::max(8,static_cast<int>(std::lround(0.04*std::min(grayscale.width,grayscale.height))));
+    const auto model=build_ink_model(grayscale,noise,resolved_polarity,tile,0.25);
+    if(!model)return std::nullopt;
+
+    std::vector<double> values;
+    for(int y=1;y<grayscale.height-1;++y){
+        for(int x=1;x<grayscale.width-1;++x){
+            if(!model->is_ink(x,y))continue;
+            const double distance=model->distance_to_paper(x,y);
+            bool local_maximum=true;
+            for(const auto& offset:kNeighbors8){
+                if(model->distance_to_paper(x+offset[0],y+offset[1])>distance){
+                    local_maximum=false;break;
+                }
+            }
+            if(local_maximum)values.push_back(2.0*distance-1.0);
+        }
+    }
+    if(values.size()<50)return std::nullopt;
+    return sample_percentile(std::move(values),0.1);
+}
+
+PreparedImage prepare_image(const image::GrayImage& grayscale,const PrepareOptions& options) {
+    if(!grayscale.valid())throw std::invalid_argument("image preparation requires a valid grayscale image");
+    if(!(options.min_width>0.0)||!std::isfinite(options.min_width)||
+       !(options.max_width_frac>0.0)||!std::isfinite(options.max_width_frac)||
+       !(options.min_stroke_px>0.0)||!std::isfinite(options.min_stroke_px))
+        throw std::invalid_argument("invalid image preparation settings");
+    const int original_width=grayscale.width,original_height=grayscale.height;
+    double max_width=options.max_width;
+    if(!(max_width>0.0)||!std::isfinite(max_width))
+        max_width=std::max(3.0*options.min_width,options.max_width_frac*std::min(original_width,original_height));
+
+    PreparedImage result;
+    result.original_width=original_width;result.original_height=original_height;
+    result.width=original_width;result.height=original_height;
+    result.effective_max_width=max_width;
+    result.scale_reason="rezoluția originală";
+    result.thinnest_stroke=std::nullopt;
+
+    double factor=1.0;
+    const double pixel_count=static_cast<double>(original_width)*original_height;
+    if(options.max_pixels>0&&pixel_count>static_cast<double>(options.max_pixels)){
+        const double budget_factor=std::sqrt(pixel_count/static_cast<double>(options.max_pixels));
+        result.thinnest_stroke=thinnest_stroke(grayscale,options.contrast,options.polarity);
+        const double feature_factor=result.thinnest_stroke
+            ?std::max(1.0,*result.thinnest_stroke/options.min_stroke_px):1.0;
+        factor=std::min(budget_factor,feature_factor);
+        if(factor<1.05){
+            factor=1.0;
+            result.budget_exceeded=true;
+            if(result.thinnest_stroke){
+                result.scale_reason="rezoluția originală: cele mai subțiri trăsături au aproximativ "+
+                    std::to_string(*result.thinnest_stroke)+" px; micșorarea le-ar duce sub "+
+                    std::to_string(options.min_stroke_px)+" px";
+            }else{
+                result.scale_reason="rezoluția originală: grosimea trăsăturilor fine nu s-a putut măsura, deci nu se micșorează";
+            }
+        }else{
+            result.budget_exceeded=factor<budget_factor;
+            result.scale_reason="micșorată de "+std::to_string(factor)+"× (buget "+
+                std::to_string(options.max_pixels/1000000.0)+" MP)";
+        }
+    }
+    if(factor>1.0){
+        const int target_width=std::max(8,static_cast<int>(std::lround(original_width/factor)));
+        const int target_height=std::max(8,static_cast<int>(std::lround(original_height/factor)));
+        result.gray=image::resample_area(grayscale,target_width,target_height);
+        result.width=target_width;result.height=target_height;
+        result.scale_x=static_cast<double>(original_width)/target_width;
+        result.scale_y=static_cast<double>(original_height)/target_height;
+        result.scale=std::sqrt(result.scale_x*result.scale_y);
+    }else{
+        result.gray=grayscale;
+    }
+    result.working_min_width=result.scale==1.0
+        ?options.min_width:std::max(0.5,options.min_width/result.scale);
+    result.working_max_width=result.scale==1.0
+        ?max_width:std::max(result.working_min_width,max_width/result.scale);
+    result.working_edge_sigma=result.scale==1.0
+        ?1.2:std::max(0.6,1.2/result.scale);
+    return result;
+}
+
 } // namespace bete::lines
