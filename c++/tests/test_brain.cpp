@@ -48,6 +48,60 @@ void test_probe_repair() {
     assert(r.verdict=="resolved_by_constraint"&&!r.solutions.empty());
     assert(r.solutions.front().events[1].duration==Rational(1,4));
 }
+
+void test_polyphonic_measure() {
+    Measure m; m.id = "polyphonic"; m.meter_num = 4; m.meter_den = 4;
+    Event u1 = note("u1", 10, "1/2"); u1.direction = "up";
+    Event d1 = note("d1", 11, "1/2"); d1.direction = "down";
+    Event u2 = note("u2", 20, "1/2"); u2.direction = "up";
+    Event d2 = note("d2", 21, "1/2"); d2.direction = "down";
+    m.events = {u1, d1, u2, d2};
+    const auto r = solve_measure(m);
+    assert(r.verdict == "proven_polyphonic");
+    assert(r.level == 2 && r.voices.size() == 2);
+    assert(r.voices[0].voice_id == "voice1_up" && r.voices[0].valid_count == 1);
+    assert(r.voices[1].voice_id == "voice2_down" && r.voices[1].valid_count == 1);
+}
+void test_score_anacrusis_and_pitch() {
+    Measure first; first.id = "pickup";
+    first.events = {note("pickup-note", 10, "1/4")};
+    Measure last; last.id = "closing";
+    last.events = {note("closing-note", 10, "3/4")};
+    const auto anacrusis = solve_score({first, last});
+    assert(anacrusis.size() == 2);
+    assert(anacrusis[0].rhythm.verdict == "proven_anacrusis");
+    assert(anacrusis[1].rhythm.verdict == "proven_closing_anacrusis");
+
+    Measure m1; m1.id = "pitch-source";
+    m1.events = {note("r1",1,"1/4"),note("r2",2,"1/4"),note("r3",3,"1/4"),note("r4",4,"1/4")};
+    NoteInput source; source.id = "source-F"; source.u = 10; source.v = 1.5;
+    source.accidental = Accidental{"sharp",{}};
+    source.tie_to_next = true; source.tie_id = "tie-score";
+    m1.notes.push_back(source);
+
+    Measure m2; m2.id = "pitch-target";
+    m2.events = {note("s1",1,"1/4"),note("s2",2,"1/4"),note("s3",3,"1/4"),note("s4",4,"1/4")};
+    NoteInput target; target.id = "target-F"; target.u = 10; target.v = 1.5;
+    target.tie_from_previous = true; target.tie_id = "tie-score";
+    m2.notes.push_back(target);
+
+    const auto score = solve_score({m1,m2});
+    assert(score.size() == 2);
+    assert(score[0].pitch.notes.size() == 1 && score[0].pitch.notes[0].certain);
+    assert(score[1].pitch.notes.size() == 1);
+    assert(score[1].pitch.notes[0].tie_status == "continued");
+    assert(score[1].pitch.notes[0].alteration == 1);
+}
+void test_false_barline_merge() {
+    Measure a; a.id = "false-bar-a"; a.events = {note("a1", 10, "1/4")};
+    Measure b; b.id = "false-bar-b"; b.events = {note("b1", 10, "3/4")};
+    Measure c; c.id = "false-bar-c";
+    c.events = {note("c1",1,"1/4"),note("c2",2,"1/4"),note("c3",3,"1/4"),note("c4",4,"1/4")};
+    const auto score = solve_score({a,b,c});
+    assert(score[0].rhythm.verdict == "false_barline_merge_next");
+    assert(score[1].rhythm.verdict == "false_barline_merge_prev");
+}
+
 void test_pitch_and_ties() {
     PitchTracker tracker("treble","C");PitchMeasure first;first.id="p1";
     NoteInput a;a.id="a";a.u=10;a.v=1.5;a.chord_id="ch1";a.accidental=Accidental{"sharp",{"sharp","natural"}};
@@ -65,4 +119,4 @@ void test_pitch_and_ties() {
     assert(e.status=="review_required"&&e.tie_events.front().status=="broken_by_empty_measure");
 }
 }
-int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
+int main(){test_rational();test_exact_rhythm();test_implicit_triplet();test_probe_repair();test_polyphonic_measure();test_score_anacrusis_and_pitch();test_false_barline_merge();test_pitch_and_ties();std::cout<<"All Bete C++17 brain tests passed.\\n";return 0;}
