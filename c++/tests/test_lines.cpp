@@ -144,6 +144,56 @@ void test_chain_link_hysteresis_and_turn_limit() {
 }
 
 
+
+void test_uniform_dotted_chain_join() {
+    std::vector<StrokeChain> input;
+    for (const int start : {10,40,70}) {
+        StrokeChain chain;
+        for (const int dx : {0,10,20}) {
+            ChainSample point;
+            point.x=start+dx;point.y=24;
+            point.normal_x=0.0;point.normal_y=1.0;
+            point.width=2.0;point.sigma=1.0;
+            point.polarity=1;point.strength=1.0;
+            chain.points.push_back(point);
+        }
+        input.push_back(chain);
+    }
+    BridgeOptions options;
+    options.gap_ratio=12.0;
+    options.dotted=true;
+    options.free_end=[](const BridgeEnd&){return true;};
+    const auto joined=bridge_chains(input,options);
+    assert(joined.chains.size()==1);
+    assert(joined.joined_dash_chains==1);
+    assert(joined.chains.front().dashed);
+    assert(joined.chains.front().points.size()==9);
+    assert(joined.chains.front().points[3].gap);
+    assert(joined.chains.front().points[6].gap);
+}
+
+void test_dotted_chain_requires_free_ends() {
+    std::vector<StrokeChain> input;
+    for (const int start : {10,40,70}) {
+        StrokeChain chain;
+        for (const int dx : {0,10,20}) {
+            ChainSample point;
+            point.x=start+dx;point.y=24;
+            point.normal_x=0.0;point.normal_y=1.0;
+            point.width=2.0;point.sigma=1.0;point.polarity=1;
+            chain.points.push_back(point);
+        }
+        input.push_back(chain);
+    }
+    BridgeOptions options;
+    options.gap_ratio=12.0;
+    options.dotted=true;
+    options.free_end=[](const BridgeEnd&){return false;};
+    const auto blocked=bridge_chains(input,options);
+    assert(blocked.joined_dash_chains==0);
+    assert(blocked.chains.size()==3);
+}
+
 void test_bridge_collinear_endpoints_when_covered() {
     StrokeChain a,b;
     for (int x : {10,20,30}) {
@@ -490,6 +540,8 @@ int main(){
     test_bridge_collinear_endpoints_when_covered();
     test_bridge_white_gap_requires_evidence();
     test_bridge_closes_near_loop();
+    test_uniform_dotted_chain_join();
+    test_dotted_chain_requires_free_ends();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
