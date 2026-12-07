@@ -152,7 +152,7 @@ struct DetectionStageResult {
     double psf{0.0};
 };
 
-DetectionStageResult detect_stage(const image::GrayImage& grayscale,
+DetectionStageResult scan_stage(const image::GrayImage& grayscale,
                                   const DetectionStageOptions& options = {});
 
 } // namespace bete::lines
