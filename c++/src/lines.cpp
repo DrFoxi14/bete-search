@@ -1089,6 +1089,7 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
     auto& points=stage.candidates;
     const std::size_t count=points.size();
     std::array<std::unordered_map<std::uint64_t,std::size_t>,2> maps;
+    std::vector<std::uint8_t> duplicate_dead(count,0);
     const auto key=[](int x,int y){
         return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))<<32) |
                 static_cast<std::uint32_t>(y);
@@ -1101,8 +1102,11 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
         const int layer=point.coarse_layer?1:0;
         const auto k=key(x,y);
         const auto found=maps[layer].find(k);
-        if(found==maps[layer].end()||point.strength>points[found->second].strength)
+        if(found==maps[layer].end()) maps[layer][k]=i;
+        else if(point.strength>points[found->second].strength){
+            duplicate_dead[found->second]=1;
             maps[layer][k]=i;
+        }else duplicate_dead[i]=1;
     }
 
     constexpr double kDeg=3.14159265358979323846/180.0;
@@ -1144,7 +1148,8 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
         return points[a].strength>points[b].strength;
     });
     std::vector<std::uint8_t> dead(count,0);
-    for(std::size_t i=0;i<count;++i)if(!points[i].alive)dead[i]=1;
+    for(std::size_t i=0;i<count;++i)
+        if(!points[i].alive||duplicate_dead[i])dead[i]=1;
     const auto each_nearby=[&](int cx,int cy,int radius,const auto& visitor){
         for(int y=cy-radius;y<=cy+radius;++y){
             for(int x=cx-radius;x<=cx+radius;++x){
