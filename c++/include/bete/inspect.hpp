@@ -77,6 +77,17 @@ std::optional<EllipseFit> fit_ellipse(const std::vector<Point2>& points,
 
 // Global residual-ink analysis. Lines explain nearby pixels but are never modified.
 // A later PreparedInspector API will expose the same result to local endpoint/region queries.
+struct AlongMass {
+    Mass mass;
+    double arc_position{0.0};
+    double fraction{0.0};
+    std::string side;
+    double signed_offset{0.0};
+    double contact_distance{0.0};
+    std::array<double,2> arc_span{{0.0,0.0}};
+    Point2 center;
+};
+
 struct EndInspection {
     std::string line_id;
     int end{0};
@@ -101,5 +112,9 @@ std::optional<EndInspection> inspect_end(const image::GrayImage& grayscale,
                                          const std::string& line_id,
                                          int end,
                                          const InspectOptions& options = {});
+std::vector<AlongMass> inspect_along(const image::GrayImage& grayscale,
+                                     const std::vector<DetectedLine>& lines,
+                                     const std::string& line_id,
+                                     const InspectOptions& options = {});
 
 } // namespace bete::inspect
