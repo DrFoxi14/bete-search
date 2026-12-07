@@ -79,6 +79,70 @@ void test_subpixel_edges() {
 
 
 
+
+void test_candidate_suppression() {
+    DetectionStageResult stage;
+    RidgePoint strong;
+    strong.pixel_index = 20 * 100 + 20;
+    strong.x = 20.0; strong.y = 20.0;
+    strong.normal_x = 1.0; strong.normal_y = 0.0;
+    strong.strength = 2.0; strong.sigma = 1.0;
+    strong.downsample = 1; strong.polarity = 1;
+    strong.profile_area = 3.0; strong.profile_contrast = 1.0; strong.width = 3.0;
+    strong.validated = true; strong.alive = true;
+
+    RidgePoint weak = strong;
+    weak.pixel_index = 20 * 100 + 21;
+    weak.x = 21.0; weak.strength = 1.0;
+    stage.candidates = {strong,weak};
+    stage.validated = true;
+    const auto alive = suppress_candidates(stage);
+    assert(alive == 1);
+    assert(stage.postprocessed);
+    assert(stage.candidates[0].alive);
+    assert(!stage.candidates[1].alive);
+    assert(stage.candidates[1].validation_reason == 7);
+
+    DetectionStageResult blob_stage;
+    RidgePoint blob = strong;
+    blob.kind = PointKind::isolated_blob;
+    blob.x = 30.0; blob.y = 30.0;
+    blob.pixel_index = 30 * 100 + 30;
+    blob.strength = 3.0; blob.sigma = 1.5;
+    RidgePoint spoke = strong;
+    spoke.x = 34.0; spoke.y = 30.0;
+    spoke.pixel_index = 30 * 100 + 34;
+    spoke.normal_x = 0.0; spoke.normal_y = 1.0;
+    spoke.strength = 0.8;
+    spoke.sigma = 0.8;
+    blob_stage.candidates = {blob,spoke};
+    assert(suppress_candidates(blob_stage) == 1);
+    assert(blob_stage.candidates[0].alive);
+    assert(!blob_stage.candidates[1].alive);
+
+    DetectionStageResult striped_stage;
+    RidgePoint striped = strong;
+    striped.striped = true;
+    striped_stage.candidates = {striped};
+    assert(suppress_candidates(striped_stage) == 0);
+    assert(!striped_stage.candidates[0].alive);
+    assert(striped_stage.candidates[0].validation_reason == 8);
+}
+
+void test_duplicate_candidate_pixel_collision() {
+    DetectionStageResult stage;
+    RidgePoint a;
+    a.pixel_index=10*40+10; a.x=10.1; a.y=10.1;
+    a.normal_x=1; a.normal_y=0; a.strength=1.0; a.sigma=1.0;
+    a.profile_area=2.0; a.profile_contrast=1.0; a.width=2.0;
+    RidgePoint b=a;
+    b.x=10.2; b.y=10.2; b.strength=2.0;
+    stage.candidates={a,b};
+    assert(suppress_candidates(stage)==1);
+    assert(!stage.candidates[0].alive);
+    assert(stage.candidates[1].alive);
+}
+
 void test_candidate_validation_pass() {
     GrayImage image(100, 70, 0.97f);
     for (int y = 8; y < 62; ++y)
@@ -271,6 +335,8 @@ int main(){
     test_multi_scale_scan_stage();
     test_raw_profile_and_blob_measurement();
     test_candidate_validation_pass();
+    test_candidate_suppression();
+    test_duplicate_candidate_pixel_collision();
     test_detector_guards();
     std::cout << "All Bete line detector tests passed.\n";
     return 0;
