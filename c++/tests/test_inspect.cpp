@@ -45,11 +45,48 @@ void test_degenerate_points_rejected() {
     assert(!fit_ellipse({{0,0},{1,0},{0,1},{1,1},{2,2}}).has_value());
 }
 
+
+void test_residual_mass_components() {
+    bete::image::GrayImage image(120, 90, 0.97f);
+    for (int y = 18; y < 58; ++y)
+        for (int x = 14; x < 42; ++x) image.at(x,y) = 0.04f;
+    for (int y = 20; y < 60; ++y)
+        for (int x = 72; x < 100; ++x) image.at(x,y) = 0.04f;
+
+    const auto masses = bete::inspect::inspect_masses(image, {});
+    assert(masses.size() == 2);
+    assert(masses[0].x < masses[1].x);
+    assert(std::abs(masses[0].x - 27.5) < 1.0);
+    assert(std::abs(masses[0].y - 37.5) < 1.0);
+    assert(masses[0].area > 900.0);
+    assert(masses[0].bbox[0] == 14 && masses[0].bbox[2] == 41);
+    assert(masses[0].bbox[1] == 18 && masses[0].bbox[3] == 57);
+    assert(masses[0].solidity.has_value() && *masses[0].solidity > 0.8);
+    assert(!masses[0].hollow);
+}
+
+void test_hollow_residual_mass() {
+    bete::image::GrayImage image(100, 100, 0.97f);
+    for (int y = 0; y < image.height; ++y) {
+        for (int x = 0; x < image.width; ++x) {
+            const double r = std::hypot(x - 50.0, y - 50.0);
+            if (r >= 9.0 && r <= 17.0) image.at(x,y) = 0.04f;
+        }
+    }
+    const auto masses = bete::inspect::inspect_masses(image, {});
+    assert(masses.size() == 1);
+    assert(masses.front().hole_area > 100.0);
+    assert(masses.front().hollow);
+    assert(masses.front().fill < 0.9);
+}
+
 } // namespace
 
 int main() {
     test_rotated_ellipse_with_outliers();
     test_degenerate_points_rejected();
+    test_residual_mass_components();
+    test_hollow_residual_mass();
     std::cout << "Bete inspect ellipse tests defined and executed.\n";
     return 0;
 }
