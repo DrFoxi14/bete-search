@@ -1,41 +1,45 @@
 # Starea migrării C++17
 
-Status general: trei componente C++ native există; proiectul complet nu este încă portat.
+Status general: portare în progres. Nucleul muzical a fost extins; pipeline-ul complet al detectorului și modulele de analiză/relatare nu sunt încă portate.
 
 ## Module
 
-| Sursă actuală | Destinație | Status real |
+| Sursă JavaScript | Destinație C++ | Status |
 |---|---|---|
-| `brain.js` | `src/brain.cpp` + `src/brain_parts/*.inc` | Parțial portat: fracții exacte, DP ritmic, tuplete, o parte din reparații/probe, PitchTracker și tie carry |
-| primitive din `lines.js` | `include/bete/image.hpp` + `src/image.cpp` | Portate: grayscale, resampling, downsampling, bilinear, nuclee Gaussiene și convoluție X/Y |
-| detectarea din `lines.js` | `include/bete/lines.hpp` + `src/lines.cpp` | Parțial portată: Steger ridge/valley pe o scară, recuperare centru sub-pixel, blob extremum, accumulator fine/coarse, Canny/Devernay edge scan |
-| restul `lines.js` | `src/lines.cpp` | Neportat: estimateNoise, modelul cernelii, suppression, tracking/linking, bridge, segmentare și clasificare completă |
-| `inspect.js` | `src/inspect.cpp` | Neportat |
-| `relations.js` | `src/relations.cpp` | Neportat |
-| `dialog.js` | `src/dialog.cpp` | Neportat |
-| JS inline din `index.html` | `src/wasm/bindings.cpp` + bootstrap | Neportat |
-| `test/*.js` | `tests/*.cpp` | Suite native inițiale pentru Brain, Image și Lines; paritatea completă lipsește |
+| brain.js | src/brain.cpp + src/brain_parts/*.inc | Port extins: fracții exacte, DP ritmic, tuplete, suport de candidați, reparații, probe Minimax, separare multi-voce, bară ratată, anacruză, îmbinare de măsuri, ancore temporale, PitchTracker și tie carry. Necesită încă testare de paritate completă. |
+| primitive din lines.js | include/bete/image.hpp + src/image.cpp | Implementate: RGBA/grayscale, resampling, downsampling, bilinear, nuclee Gaussiene și convoluție X/Y. |
+| detectarea din lines.js | include/bete/lines.hpp + src/lines.cpp | Parțial: Steger ridge/valley la o scară, recuperare sub-pixel, accumulator fine/coarse și scanare edge cu corecție sub-pixel. |
+| restul lines.js | src/lines.cpp | Neportat: model de zgomot/cernelă, suppression, tracking/linking, bridging, segmentare, clasificare, skeleton/peel, sesiuni/cache și explicații. |
+| inspect.js | src/inspect.cpp | Neportat. |
+| relations.js | src/relations.cpp | Neportat. |
+| dialog.js și logica UI | nucleu C++ + punte browser minimală | Neportat / încă neclasificat complet între logică de domeniu și interacțiune UI. |
+| JS inline din index.html | bindings WASM + bootstrap | Neportat. HTML/CSS rămân. |
+| test/*.js | tests/*.cpp | Teste native inițiale; încă nu există comparație automată completă JS ↔ C++ pe fixtures comune. |
 
-## Implementat
+## Extinderi recente în Brain
 
-- Brain: aritmetică rațională exactă, solver ritmic forward/backward cu numărare exactă, tuplete, ipoteze de reparare/probe, mapare de note, armuri, alterații și tie carry.
-- Image: RGBA/grayscale, integrare pe arie, downsampling, bilinear, nuclee Gaussiene integrate pe pixel și convoluție separabilă.
-- Lines: Steger ridge/valley cu pas sub-pixel, recuperare de centru între pixeli, accumulator pe straturi fine/coarse și extragere sub-pixel a marginilor Canny/Devernay.
-- CMake construiește bibliotecile `bete_brain`, `bete_image` și `bete_lines` în C++17.
-- Testele native Debug pentru cele trei componente trec local: 3/3.
+- solve_measure include escaladarea pentru voci independente cu tije opuse, tratând unisonul comun în ambele voci.
+- solve_score procesează succesiunea de măsuri și verifică anacruza și posibilele bare false.
+- system_anchors influențează scorarea pozițiilor de onset în DP.
+- Measure transportă datele de înălțime pentru PitchTracker, inclusiv alterații locale și tie carry.
+- Cazurile de ambiguitate directă păstrează întrebările Minimax; cerneala reziduală puternică împiedică o concluzie prematură la nivelul 0.
+- Au fost adăugate teste pentru multi-voce, scor pe mai multe măsuri, anacruza, bara falsă, ancore și probe.
 
-## Găuri rămase
+## Verificare
 
-- restul pipeline-ului de detecție din `lines.js` și paritatea lui pe pagini reale;
-- inspectarea componentelor de cerneală;
-- graful geometric și muzical `relations`;
-- separarea multi-voce și `solveScore` complet;
-- interacțiunile dialog/browser și bindings WebAssembly;
-- comparație automată între testele JS și implementarea C++ pe fixture-uri comune.
+Comenzile de build sunt:
+
+```bash
+cmake -S c++ -B c++/build -DCMAKE_BUILD_TYPE=Debug -DBETE_BUILD_TESTS=ON
+cmake --build c++/build --parallel 2
+ctest --test-dir c++/build --output-on-failure
+```
+
+**Nu există încă o rulare de compilare/testare confirmată pentru commit-urile curente.** În această sesiune, checkout-ul local nu a putut accesa GitHub (rezoluția DNS a eșuat), iar workflow-ul GitHub Actions din branch nu a pornit un job. Prin urmare, testele nou adăugate sunt scrise, dar rezultatul lor nu trebuie considerat trecut până la o execuție reală.
 
 ## Reguli de migrare
 
-1. HTML/CSS rămân; logica de procesare migrează în C++17.
-2. Browserul va folosi WebAssembly; va rămâne o punte minimă de încărcare și transfer de date.
-3. Niciun modul JS nu este șters înainte ca echivalentul C++ să existe și să treacă testele.
-4. Compilarea nu demonstrează paritate; trebuie comparate aceleași imagini, aceleași intrări și aceleași ieșiri.
+1. HTML/CSS rămân în forma originală.
+2. Logica de procesare și inferență migrează în C++17; browserul va păstra doar bootstrap-ul necesar pentru WebAssembly și transferul de date.
+3. Niciun modul JS original nu este șters sau modificat în această etapă.
+4. Fiecare port trebuie comparat cu implementarea JS pe aceleași intrări și fixtures; compilarea singură nu demonstrează paritate.
