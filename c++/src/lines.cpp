@@ -1231,4 +1231,206 @@ std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
     stage.postprocessed=true;
     return alive;
 }
+
+
+LinkedChains link_candidates(const DetectionStageResult& stage,const LinkOptions& options) {
+    const auto& points=stage.candidates;
+    const std::size_t count=points.size();
+    if(!(options.threshold_low>=0.0)||!(options.threshold_high>=0.0)||
+       !(options.noise_low>=0.0)||!(options.noise_high>=0.0)||
+       !(options.max_turn_degrees>=0.0&&options.max_turn_degrees<90.0))
+        throw std::invalid_argument("invalid chain-linking thresholds or turn angle");
+
+    LinkedChains result;
+    result.used.assign(count,0);
+    std::array<std::unordered_map<std::uint64_t,std::size_t>,2> maps;
+    const auto key=[](int x,int y){
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))<<32) |
+                static_cast<std::uint32_t>(y);
+    };
+    for(std::size_t i=0;i<count;++i){
+        const auto& p=points[i];
+        if(!p.alive)continue;
+        result.max_downsample=std::max(result.max_downsample,p.downsample);
+        const int x=static_cast<int>(std::lround(p.x));
+        const int y=static_cast<int>(std::lround(p.y));
+        auto& layer=maps[p.coarse_layer?1:0];
+        const auto k=key(x,y);
+        const auto found=layer.find(k);
+        if(found==layer.end()||p.strength>points[found->second].strength)layer[k]=i;
+    }
+
+    const double cos_turn=std::cos(options.max_turn_degrees*3.14159265358979323846/180.0);
+    const double cos15=std::cos(15.0*3.14159265358979323846/180.0);
+    const auto low_of=[&](std::size_t i){
+        return std::max(options.threshold_low,options.noise_low*points[i].noise);
+    };
+    const auto high_of=[&](std::size_t i){
+        return std::max(options.threshold_high,options.noise_high*points[i].noise);
+    };
+    const auto width_of=[&](std::size_t i){
+        const auto& p=points[i];
+        return p.profile_contrast>0.0
+            ?p.profile_area/p.profile_contrast
+            :p.width>0.0?p.width:1.0;
+    };
+    for(const auto& p:points)result.max_downsample=std::max(result.max_downsample,p.downsample);
+
+    std::vector<std::size_t> seeds;
+    for(std::size_t i=0;i<count;++i)
+        if(points[i].alive&&points[i].kind==PointKind::line&&
+           points[i].strength>=high_of(i))seeds.push_back(i);
+    std::stable_sort(seeds.begin(),seeds.end(),[&](std::size_t a,std::size_t b){
+        return points[a].strength>points[b].strength;
+    });
+
+    struct FitLine { double mx,my,ux,uy; };
+    const auto follow=[&](std::size_t seed,int sign)->std::vector<std::size_t>{
+        std::vector<std::size_t> output;
+        std::size_t current=seed;
+        double dx=-points[seed].normal_y*sign;
+        double dy= points[seed].normal_x*sign;
+        double widen=1.0;
+        std::vector<double> width_history{width_of(seed)};
+        std::vector<double> contrast_history{points[seed].profile_contrast};
+        double width_run=width_history.front();
+        double contrast_run=contrast_history.front();
+        std::vector<double> hx{points[seed].x},hy{points[seed].y};
+        std::optional<FitLine> line_fit;
+
+        const auto refit=[&](){
+            line_fit.reset();
+            const std::size_t n=hx.size();
+            if(n<8)return;
+            double mx=0.0,my=0.0;
+            for(std::size_t k=0;k<n;++k){mx+=hx[k];my+=hy[k];}
+            mx/=n;my/=n;
+            double sxx=0.0,syy=0.0,sxy=0.0;
+            for(std::size_t k=0;k<n;++k){
+                const double a=hx[k]-mx,b=hy[k]-my;
+                sxx+=a*a;syy+=b*b;sxy+=a*b;
+            }
+            const double theta=0.5*std::atan2(2.0*sxy,sxx-syy);
+            const double ux=std::cos(theta),uy=std::sin(theta);
+            double squared=0.0;
+            for(std::size_t k=0;k<n;++k){
+                const double dv=-(hx[k]-mx)*uy+(hy[k]-my)*ux;
+                squared+=dv*dv;
+            }
+            const double span=std::hypot(hx.back()-hx.front(),hy.back()-hy.front());
+            if(span>=4.0*std::max(width_run,1.0)&&
+               std::sqrt(squared/static_cast<double>(n))<0.08+0.03*width_run)
+                line_fit=FitLine{mx,my,ux,uy};
+        };
+
+        // A chain cannot consume more than the number of candidates; this also guards malformed cycles.
+        for(std::size_t guard=0;guard<count;++guard){
+            const auto& cur=points[current];
+            const double radius=(1.2*cur.downsample+1.5)*widen;
+            const int R=static_cast<int>(std::ceil(radius));
+            const int cx=static_cast<int>(std::lround(cur.x));
+            const int cy=static_cast<int>(std::lround(cur.y));
+            const double lateral_tolerance=std::max(0.8,0.5*width_of(current));
+            std::size_t best=count;
+            double best_cost=std::numeric_limits<double>::infinity();
+            std::vector<std::pair<std::size_t,double>> seen;
+            for(int y=cy-R;y<=cy+R;++y){
+                for(int x=cx-R;x<=cx+R;++x){
+                    for(const auto& layer:maps){
+                        const auto found=layer.find(key(x,y));
+                        if(found==layer.end())continue;
+                        const std::size_t q_index=found->second;
+                        const auto& q=points[q_index];
+                        if(q_index==current||q.kind!=PointKind::line||result.used[q_index]==2)continue;
+                        if(q.polarity!=cur.polarity||q.strength<low_of(q_index))continue;
+                        const double vx=q.x-cur.x,vy=q.y-cur.y;
+                        const double distance=std::hypot(vx,vy);
+                        if(distance>radius)continue;
+                        double alignment=-q.normal_y*dx+q.normal_x*dy;
+                        if(options.edge_mode){if(alignment<=0.0)continue;}
+                        else alignment=std::abs(alignment);
+                        const double projection=vx*dx+vy*dy;
+                        const double lateral=std::abs(-vx*dy+vy*dx);
+                        if(result.used[q_index]==0&&alignment>cos15&&lateral<lateral_tolerance)
+                            seen.emplace_back(q_index,projection);
+                        if(alignment<cos_turn||distance<1e-3||projection/distance<0.5)continue;
+                        if(widen>1.0&&
+                           (q.downsample<=cur.downsample||
+                            distance>1.2*q.downsample+1.5))continue;
+                        if(!options.edge_mode){
+                            const double width=width_of(q_index);
+                            if(width>1.8*width_run+0.6||width<0.55*width_run-0.3)continue;
+                            if(contrast_run>0.0&&q.profile_contrast>0.0&&
+                               (q.profile_contrast<0.5*contrast_run||
+                                q.profile_contrast>2.0*contrast_run+0.05))continue;
+                        }
+                        if(line_fit){
+                            const double deviation=std::abs(
+                                -(q.x-line_fit->mx)*line_fit->uy+
+                                 (q.y-line_fit->my)*line_fit->ux);
+                            if(deviation>std::max(0.6,0.3*width_run))continue;
+                        }
+                        const double cost=distance+2.5*lateral+6.0*(1.0-alignment);
+                        if(cost<best_cost){best_cost=cost;best=q_index;}
+                    }
+                }
+            }
+
+            const double best_projection=best<count
+                ?(points[best].x-cur.x)*dx+(points[best].y-cur.y)*dy:0.6;
+            for(const auto& candidate:seen){
+                if(candidate.first!=best&&candidate.second>-0.6&&
+                   candidate.second<best_projection+0.4&&result.used[candidate.first]==0)
+                    result.used[candidate.first]=2;
+            }
+            if(best==count&&widen==1.0&&result.max_downsample>1){
+                widen=std::min(2.5,
+                    (1.2*result.max_downsample+1.5)/(1.2*cur.downsample+1.5));
+                if(widen>1.05)continue;
+            }
+            widen=1.0;
+            if(best==count||result.used[best]==1)break;
+            result.used[best]=1;
+            output.push_back(best);
+
+            width_history.push_back(width_of(best));
+            if(width_history.size()>15)width_history.erase(width_history.begin());
+            width_run=sample_median(width_history);
+            if(points[best].profile_contrast>0.0){
+                contrast_history.push_back(points[best].profile_contrast);
+                if(contrast_history.size()>15)contrast_history.erase(contrast_history.begin());
+                contrast_run=sample_median(contrast_history);
+            }
+            hx.push_back(points[best].x);hy.push_back(points[best].y);
+            while(hx.size()>3&&std::hypot(hx.back()-hx.front(),hy.back()-hy.front())>
+                  8.0*std::max(width_run,1.0)){
+                hx.erase(hx.begin());hy.erase(hy.begin());
+            }
+            refit();
+            double tx=-points[best].normal_y;
+            double ty= points[best].normal_x;
+            if(tx*dx+ty*dy<0.0){tx=-tx;ty=-ty;}
+            double sx=0.55*dx+0.45*tx,sy=0.55*dy+0.45*ty;
+            const double norm=std::hypot(sx,sy);
+            if(norm>0.0){dx=sx/norm;dy=sy/norm;}
+            current=best;
+        }
+        return output;
+    };
+
+    for(const auto seed:seeds){
+        if(result.used[seed])continue;
+        result.used[seed]=1;
+        auto forward=follow(seed,1);
+        auto backward=follow(seed,-1);
+        std::reverse(backward.begin(),backward.end());
+        std::vector<std::size_t> chain;
+        chain.reserve(backward.size()+1+forward.size());
+        chain.insert(chain.end(),backward.begin(),backward.end());
+        chain.push_back(seed);
+        chain.insert(chain.end(),forward.begin(),forward.end());
+        result.chains.push_back(std::move(chain));
+    }
+    return result;
+}
 } // namespace bete::lines
