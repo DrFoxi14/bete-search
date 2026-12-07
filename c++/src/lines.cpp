@@ -915,4 +915,171 @@ std::optional<BlobMeasurement> measure_blob(
     return BlobMeasurement{cx,cy,area,top,elongation};
 }
 
+
+
+std::size_t validate_candidates(const image::GrayImage& grayscale,
+                                DetectionStageResult& stage,
+                                double contrast) {
+    if(!grayscale.valid()||grayscale.width<3||grayscale.height<3)
+        throw std::invalid_argument("candidate validation requires an image at least 3x3");
+    if(!(contrast>=0.0)||!std::isfinite(contrast))
+        throw std::invalid_argument("contrast threshold must be finite and non-negative");
+    const double minimum_contrast=std::max(0.6*contrast,2.5*stage.noise_sigma);
+    std::unordered_map<int,image::GrayImage> downsample_cache;
+    std::size_t alive=0;
+    for(auto& point:stage.candidates){
+        if(!point.alive)continue;
+        bool accepted=false;
+        if(point.kind==PointKind::line){
+            const int factor=std::max(1,point.downsample);
+            auto measured=measure_profile(
+                grayscale,point.x,point.y,point.normal_x,point.normal_y,
+                point.sigma,point.polarity,
+                factor>1?0.5*factor+0.75:0.75);
+            bool haze=false;
+            if(factor>1){
+                auto found=downsample_cache.find(factor);
+                if(found==downsample_cache.end())
+                    found=downsample_cache.emplace(factor,image::box_down(grayscale,factor).image).first;
+                const auto& reduced=found->second;
+                const double half=(factor-1)*0.5;
+                const auto coarse=measure_profile(
+                    reduced,(point.x-half)/factor,(point.y-half)/factor,
+                    point.normal_x,point.normal_y,point.sigma/factor,
+                    point.polarity);
+                std::optional<ProfileMeasurement> scaled;
+                if(coarse){
+                    scaled=ProfileMeasurement{
+                        coarse->offset*factor,
+                        coarse->area*factor,
+                        coarse->contrast,
+                        coarse->variance*factor*factor
+                    };
+                }
+                const double width=scaled&&scaled->contrast>0.0
+                    ?scaled->area/scaled->contrast:0.0;
+                const double body=scaled?body_contrast(
+                    grayscale,point.x+scaled->offset*point.normal_x,
+                    point.y+scaled->offset*point.normal_y,
+                    point.normal_x,point.normal_y,width,point.polarity):0.0;
+                const double center=scaled?body_contrast(
+                    grayscale,point.x+scaled->offset*point.normal_x,
+                    point.y+scaled->offset*point.normal_y,
+                    point.normal_x,point.normal_y,width,point.polarity,0.15):0.0;
+                if(!scaled||body<std::max(0.5*minimum_contrast,0.4*scaled->contrast)||
+                   center<0.15*scaled->contrast){
+                    measured.reset();
+                    haze=scaled.has_value();
+                }else if(!(measured&&measured->area>=0.7*scaled->area)){
+                    measured=scaled;
+                }
+            }
+
+            // Detect multiple parallel strokes separated by a narrow paper gap.
+            if(measured&&measured->contrast>0.0&&
+               measured->area/measured->contrast>=3.0){
+                const double width=measured->area/measured->contrast;
+                const double cx=point.x+measured->offset*point.normal_x;
+                const double cy=point.y+measured->offset*point.normal_y;
+                const double plus=image::bilinear(grayscale,
+                    cx+point.normal_x*(width*0.5+1.5),
+                    cy+point.normal_y*(width*0.5+1.5));
+                const double minus=image::bilinear(grayscale,
+                    cx-point.normal_x*(width*0.5+1.5),
+                    cy-point.normal_y*(width*0.5+1.5));
+                const double paper=point.polarity>=0?std::max(plus,minus):std::min(plus,minus);
+                const auto ink_fraction=[&](double offset){
+                    const double value=image::bilinear(grayscale,
+                        cx+point.normal_x*offset,cy+point.normal_y*offset);
+                    return (point.polarity>=0?paper-value:value-paper)/measured->contrast;
+                };
+                bool seen_ink=false,in_gap=false;
+                int gaps=0;
+                for(double offset=-width*0.5+0.5;offset<=width*0.5-0.5+1e-9;offset+=0.5){
+                    const double value=ink_fraction(offset);
+                    if(value>=0.6){if(in_gap)++gaps;seen_ink=true;in_gap=false;}
+                    else if(value<0.3&&seen_ink)in_gap=true;
+                }
+                point.striped=point.striped||gaps>=1;
+            }
+
+            // Fine-scale offset convergence: a nearby center-of-mass should converge to the ridge.
+            if(measured&&factor==1&&std::abs(measured->offset)>0.75&&
+               std::abs(measured->offset)<=1.6&&measured->contrast>=minimum_contrast){
+                const double x=point.x+measured->offset*point.normal_x;
+                const double y=point.y+measured->offset*point.normal_y;
+                const auto second=measure_profile(grayscale,x,y,point.normal_x,point.normal_y,
+                                                  point.sigma,point.polarity);
+                if(second&&std::abs(second->offset)<=0.3){
+                    measured=ProfileMeasurement{
+                        measured->offset+second->offset,second->area,second->contrast,
+                        second->variance
+                    };
+                    point.centered=true;
+                }
+            }
+            const double width=measured&&measured->contrast>0.0
+                ?measured->area/measured->contrast:0.0;
+            const bool centered=measured&&(point.centered||
+                std::abs(measured->offset)<=std::max({0.75,0.6*point.downsample,
+                    factor>1?0.3*width:0.0}));
+            if(measured&&measured->contrast>=minimum_contrast&&centered&&
+               width>=0.3*point.sigma-0.3){
+                point.x+=measured->offset*point.normal_x;
+                point.y+=measured->offset*point.normal_y;
+                point.profile_area=measured->area;
+                point.profile_contrast=measured->contrast;
+                point.profile_variance=measured->variance;
+                point.width=width;
+                point.centered=true;
+                accepted=true;
+            }else{
+                point.validation_reason=!measured?(haze?2:1):
+                    measured->contrast<minimum_contrast?3:
+                    !centered?4:5;
+                if(measured)point.profile_contrast=measured->contrast;
+            }
+        }else{
+            const auto measured=measure_blob(grayscale,point.x,point.y,point.sigma,point.polarity);
+            if(measured&&measured->contrast>=minimum_contrast&&
+               std::hypot(measured->x-point.x,measured->y-point.y)<=
+                   std::max(1.5,0.75*point.sigma)){
+                point.x=measured->x;point.y=measured->y;
+                point.profile_area=measured->area;
+                point.profile_contrast=measured->contrast;
+                point.width=2.0*std::sqrt(std::max(0.0,measured->area/3.14159265358979323846));
+                accepted=true;
+            }else{
+                point.validation_reason=measured&&measured->contrast<minimum_contrast?3:6;
+                if(measured)point.profile_contrast=measured->contrast;
+            }
+        }
+        point.validated=true;
+        point.alive=accepted;
+        if(accepted){
+            point.pixel_index=static_cast<std::size_t>(std::max(0,
+                static_cast<int>(std::floor(point.y+0.5))))*
+                static_cast<std::size_t>(grayscale.width)+
+                static_cast<std::size_t>(std::max(0,static_cast<int>(std::floor(point.x+0.5))));
+            ++alive;
+        }
+    }
+
+    // Estimate image blur from fine-scale line profiles after validating candidates.
+    std::vector<double> blur_samples;
+    for(const auto& point:stage.candidates){
+        if(point.alive&&point.kind==PointKind::line&&point.downsample==1&&
+           point.profile_variance>0.0&&point.profile_contrast>0.0){
+            const double width=point.profile_area/point.profile_contrast;
+            blur_samples.push_back(point.profile_variance-width*width/12.0);
+        }
+    }
+    if(blur_samples.size()>=50){
+        const double median_blur=sample_percentile(std::move(blur_samples),0.5)-0.25;
+        stage.psf=std::sqrt(std::max(0.0,median_blur));
+    }
+    stage.alive_points=alive;
+    stage.postprocessed=true;
+    return alive;
+}
 } // namespace bete::lines
