@@ -1083,4 +1083,140 @@ std::size_t validate_candidates(const image::GrayImage& grayscale,
     stage.postprocessed=false;
     return alive;
 }
+
+
+std::size_t suppress_candidates(DetectionStageResult& stage,bool inner_detail) {
+    auto& points=stage.candidates;
+    const std::size_t count=points.size();
+    std::array<std::unordered_map<std::uint64_t,std::size_t>,2> maps;
+    const auto key=[](int x,int y){
+        return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(x))<<32) |
+                static_cast<std::uint32_t>(y);
+    };
+    for(std::size_t i=0;i<count;++i){
+        auto& point=points[i];
+        if(!point.alive)continue;
+        const int x=static_cast<int>(std::lround(point.x));
+        const int y=static_cast<int>(std::lround(point.y));
+        const int layer=point.coarse_layer?1:0;
+        const auto k=key(x,y);
+        const auto found=maps[layer].find(k);
+        if(found==maps[layer].end()||point.strength>points[found->second].strength)
+            maps[layer][k]=i;
+    }
+
+    constexpr double kDeg=3.14159265358979323846/180.0;
+    const double cos20=std::cos(20.0*kDeg);
+    const double cos25=std::cos(25.0*kDeg);
+    const double cos30=std::cos(30.0*kDeg);
+    std::vector<double> robust_width(count,0.0);
+    for(std::size_t i=0;i<count;++i){
+        const auto& p=points[i];
+        if(!p.alive||p.kind!=PointKind::line||p.profile_contrast<=0.0)continue;
+        double width=p.width>0.0?p.width:p.profile_area/p.profile_contrast;
+        const int cx=static_cast<int>(std::lround(p.x));
+        const int cy=static_cast<int>(std::lround(p.y));
+        const int radius=static_cast<int>(std::ceil(std::max(2.0,2.5*p.sigma)));
+        for(int y=cy-radius;y<=cy+radius;++y){
+            for(int x=cx-radius;x<=cx+radius;++x){
+                for(const auto& layer_map:maps){
+                    const auto found=layer_map.find(key(x,y));
+                    if(found==layer_map.end())continue;
+                    const std::size_t j=found->second;
+                    if(j==i||!points[j].alive||points[j].profile_contrast<=0.0)continue;
+                    const auto& q=points[j];
+                    const double dot=std::abs(q.normal_x*p.normal_x+q.normal_y*p.normal_y);
+                    if(dot<cos20)continue;
+                    const double dx=q.x-p.x,dy=q.y-p.y;
+                    if(std::abs(dx*p.normal_x+dy*p.normal_y)>
+                       std::max(0.75,0.3*p.sigma))continue;
+                    const double candidate_width=q.width>0.0?q.width:q.profile_area/q.profile_contrast;
+                    width=std::min(width,candidate_width);
+                }
+            }
+        }
+        robust_width[i]=width;
+    }
+
+    std::vector<std::size_t> order;
+    order.reserve(count);
+    for(std::size_t i=0;i<count;++i)order.push_back(i);
+    std::stable_sort(order.begin(),order.end(),[&](std::size_t a,std::size_t b){
+        return points[a].strength>points[b].strength;
+    });
+    std::vector<std::uint8_t> dead(count,0);
+    for(std::size_t i=0;i<count;++i)if(!points[i].alive)dead[i]=1;
+    const auto each_nearby=[&](int cx,int cy,int radius,const auto& visitor){
+        for(int y=cy-radius;y<=cy+radius;++y){
+            for(int x=cx-radius;x<=cx+radius;++x){
+                for(const auto& layer_map:maps){
+                    const auto found=layer_map.find(key(x,y));
+                    if(found!=layer_map.end())visitor(found->second);
+                }
+            }
+        }
+    };
+
+    for(const std::size_t i:order){
+        if(dead[i])continue;
+        const auto& p=points[i];
+        const double sx=p.x,sy=p.y,s=p.sigma,strength=p.strength;
+        const int cx=static_cast<int>(std::lround(sx));
+        const int cy=static_cast<int>(std::lround(sy));
+        if(p.kind==PointKind::isolated_blob){
+            const double core=1.2*s+1.0,radial=6.0*s+2.0;
+            const int radius=static_cast<int>(std::ceil(radial));
+            each_nearby(cx,cy,radius,[&](std::size_t j){
+                if(j==i||dead[j]||points[j].strength>=strength||
+                   points[j].polarity!=p.polarity)return;
+                const double dx=points[j].x-sx,dy=points[j].y-sy;
+                const double distance=std::hypot(dx,dy);
+                if(distance<=core){dead[j]=1;return;}
+                const double reach=1.5*std::hypot(points[j].sigma,s)+1.0;
+                if(distance>std::min(radial,reach)||points[j].kind!=PointKind::line)return;
+                const double cross=distance>0.0
+                    ?std::abs(-points[j].normal_y*dx+points[j].normal_x*dy)/distance:0.0;
+                if(cross>cos25)dead[j]=1;
+            });
+        }else{
+            const double measured=robust_width[i];
+            const double scale_half=1.2*s+0.5;
+            const double real_half=measured>0.0
+                ?std::min(scale_half,0.5*measured+0.25):scale_half;
+            const double half=inner_detail?scale_half:real_half;
+            const double along=std::max(1.0,0.75*p.downsample);
+            const int radius=static_cast<int>(std::ceil(std::max(half,along)+0.5));
+            each_nearby(cx,cy,radius,[&](std::size_t j){
+                if(j==i||dead[j])return;
+                const auto& q=points[j];
+                if(q.sigma>s)return;
+                if(p.striped&&q.downsample==1)return;
+                const double alignment=std::abs(q.normal_x*p.normal_x+q.normal_y*p.normal_y);
+                if(q.strength>=strength&&
+                   (inner_detail||q.strength>=2.0*strength||q.sigma>0.5*s||alignment<cos30))
+                    return;
+                const double dx=q.x-sx,dy=q.y-sy;
+                const double normal_distance=std::abs(dx*p.normal_x+dy*p.normal_y);
+                const double tangent_distance=std::abs(-dx*p.normal_y+dy*p.normal_x);
+                const double limit=alignment>=cos30?half:real_half;
+                if(normal_distance>=(q.strength>=strength?0.0:0.75)&&
+                   normal_distance<=limit&&tangent_distance<=along)dead[j]=1;
+            });
+        }
+    }
+
+    std::size_t alive=0;
+    for(std::size_t i=0;i<count;++i){
+        if(dead[i]){
+            points[i].alive=false;
+            if(points[i].validation_reason==0)points[i].validation_reason=7;
+        }else if(points[i].striped&&points[i].alive){
+            points[i].alive=false;
+            points[i].validation_reason=8;
+        }else if(points[i].alive)++alive;
+    }
+    stage.alive_points=alive;
+    stage.postprocessed=true;
+    return alive;
+}
 } // namespace bete::lines
