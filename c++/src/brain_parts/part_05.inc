@@ -1,6 +1,10 @@
             const ProbeQuery query = ranked.front();
             const ProbeAnswer answer = options.probe(query);
-            executed.push_back(query);
+            ProbeQuery recorded = query;
+            recorded.answered = true;
+            recorded.confirmed = answer.confirmed;
+            recorded.answer_confidence = answer.confidence;
+            executed.push_back(std::move(recorded));
             auto ev = std::find_if(repaired.begin(), repaired.end(), [&](const Event& e) { return e.id == query.event_id; });
             if (ev != repaired.end()) {
                 if (!answer.confirmed) {
