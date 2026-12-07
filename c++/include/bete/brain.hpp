@@ -67,6 +67,8 @@ struct ProbeQuery {
     double u{0.0}, v{0.0};
     std::string reading;
     std::size_t support_in_top_k{0};
+    bool answered{false}, confirmed{false};
+    double answer_confidence{0.95};
 };
 struct ProbeAnswer { bool confirmed{false}; double confidence{0.95}; };
 using Probe = std::function<ProbeAnswer(const ProbeQuery&)>;
