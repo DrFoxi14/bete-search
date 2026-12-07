@@ -141,7 +141,7 @@ void test_named_projector_and_mass_shape() {
 void test_axial_helpers() {
     assert(std::abs(angular_difference(0.01,kPi-0.01)-0.02)<1e-8);
     assert(std::abs(distance_to_segment(5,3,0,0,10,0)-3.0)<1e-9);
-    assert(std::abs(union_length({{{0,10}},{{5,15}},{{20,22}}})-17.0)<1e-9);
+    assert(std::abs(union_length({{0,10},{5,15},{20,22}})-17.0)<1e-9);
 }
 } // namespace
 
