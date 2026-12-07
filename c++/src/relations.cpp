@@ -6,6 +6,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 
 namespace bete::relations {
 namespace {
@@ -317,6 +318,18 @@ std::optional<Projection> project_point(const Frame& frame,
         if(score<best_score){best_score=score;best=candidate;}
     }
     return best;
+}
+
+Projector::Projector(Frame frame,std::vector<Staff> staves)
+    : frame_(std::move(frame)),staves_(std::move(staves)) {}
+
+std::optional<Projection> Projector::operator()(double x,double y,
+        std::optional<std::size_t> staff_id) const {
+    return project_point(frame_,staves_,x,y,staff_id);
+}
+
+Projector make_projector(Frame frame,std::vector<Staff> staves) {
+    return Projector(std::move(frame),std::move(staves));
 }
 
 std::optional<Shape> shape_of(const inspect::Mass& mass) {
