@@ -65,6 +65,10 @@ void test_rejected_repairs_are_contradiction() {
     const auto r = solve_measure(m,opts);
     assert(r.verdict == "contradiction_confirmed");
     assert(r.raw_sum == Rational(5,4));
+    assert(!r.probes.empty());
+    assert(std::all_of(r.probes.begin(),r.probes.end(),[](const ProbeQuery& q) {
+        return q.answered && !q.confirmed;
+    }));
 }
 
 void test_implicit_triplet() {
@@ -86,6 +90,10 @@ void test_probe_repair() {
     const auto r=solve_measure(m,opts);
     assert(r.verdict=="resolved_by_constraint"&&!r.solutions.empty());
     assert(r.solutions.front().events[1].duration==Rational(1,4));
+    const auto confirmed = std::find_if(r.probes.begin(),r.probes.end(),[](const ProbeQuery& q) {
+        return q.event_id=="n2" && q.hypothesis=="fill_flip";
+    });
+    assert(confirmed!=r.probes.end() && confirmed->answered && confirmed->confirmed);
 }
 
 
