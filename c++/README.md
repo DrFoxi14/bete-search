@@ -27,7 +27,17 @@ Portarea mută logica de procesare și inferență din JavaScript în C++17. HTM
 - răspuns Steger ridge/valley la o scară, cu normală și centru sub-pixel;
 - recuperarea cazurilor în care centrul cade între doi pixeli;
 - detectarea extremelor izolate;
-- scanare Canny-style a marginilor cu corecție sub-pixel parabolică.
+- scanare edge Canny-style cu corecție sub-pixel;
+- estimarea zgomotului de fond;
+- model local de hârtie și cerneală, mască binară și transformata de distanță chamfer.
+
+### Inspect — src/inspect.cpp și src/inspect_mass.cpp
+- ajustare robustă de elipsă Halír–Flusser, cu distanță Sampson și filtrare MAD;
+- mască de cerneală reziduală și acoperire calculată din liniile primite;
+- componente conexe cu buget limitat de traversare peste liniile explicate;
+- completarea pixelilor acoperiți în interiorul înfășurătoarei convexe;
+- separare de componente la „talii”, cu reîmbinare când un gol închis indică un inel;
+- arie ponderată, centru, momente, elipsă de contur, gol, fill, hollow, center ratio și solidity.
 
 Fragmentele src/brain_parts/*.inc formează o singură unitate de compilare inclusă de brain.cpp. API-urile sunt în include/bete/.
 
@@ -43,12 +53,12 @@ cmake --build c++/build --parallel 2
 ctest --test-dir c++/build --output-on-failure
 ```
 
-**Atenție:** testele au fost extinse, dar build-ul și testele pentru starea curentă a branch-ului nu au fost încă verificate într-un runner. Nu considera testele trecute până când comenzile de mai sus nu rulează cu succes.
+**Atenție:** testele au fost extinse pentru Brain, Image, Lines și Inspect, dar build-ul și testele pentru starea curentă a branch-ului nu au fost încă verificate într-un runner. Nu considera testele trecute până când comenzile de mai sus nu rulează cu succes.
 
 ## Ce rămâne de portat
 
-- restul detectorului din lines.js: estimarea zgomotului, suppression, tracking/linking, bridging, segmentare, clasificare, skeleton/peel, cache și explicații;
-- inspect.js: mase de cerneală, fit de elipsă și verificări locale;
+- restul detectorului din lines.js: orchestrarea multiscale, suppression, tracking/linking, bridging, segmentare, clasificare, skeleton/peel, cache și explanations;
+- inspect.js: prepare, inspect, inspectRegion, inspectEnd, inspectAlong și toate detaliile contextului/indexării locale;
 - relations.js: portative, simboluri, clasificare și graful relațiilor;
 - dialog.js și logica de interacțiune a browserului, după separarea logicii de domeniu de UI;
 - bindings WASM și comparația automată JS ↔ C++ pe fixtures reale și sintetice.
