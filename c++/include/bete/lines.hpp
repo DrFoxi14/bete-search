@@ -181,6 +181,7 @@ struct DetectionStageResult {
     int polarity{0};
     std::size_t raw_points{0};
     std::size_t alive_points{0};  // zero until validate/suppress are executed
+    bool validated{false};
     bool postprocessed{false};
     double noise_sigma{0.0};
     double psf{0.0};
