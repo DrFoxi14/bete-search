@@ -247,13 +247,13 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 	// (bucățile: trăsături fără regiuni, nu de portativ, nu tije; o muchie de portativ CONȚINUTĂ și în banda primitivei
 	//  care deține bucata e cerneala comună a grinzii cu linia: capetele muchiei sunt ale grinzii)
-	struct Piece { int stroke; ISet nodes; };
+	struct Piece { int stroke; ISet nodes; ISet ext; }; // ext: nodurile din care bucata continuă prin cerneala comună
 	std::vector<Piece> allPieces;
 	for (const auto& b : strokes) {
 		if (isStaff(b.id) || stemOf.count(b.id) || touchesRegion(b.id)) continue;
 		ISet ids;
 		for (int e : b.edges) if (!edges[e].lineIds.empty()) { const int id = edges[e].lineIds[0]; if (!rowOf.has(id)) ids.add(id); }
-		ISet ns;
+		ISet ns, ext;
 		for (int n : b.nodes) ns.add(n);
 		for (int n : b.nodes) for (int z : strokesAt[n]) if (isStaff(z)) for (int e : strokes[z].edges) {
 			const auto& E = edges[e];
@@ -266,9 +266,9 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (const auto& q : E.points) if (!lineBand(*L, q[0], q[1])) { all = false; break; }
 				if (all) { any = true; break; }
 			}
-			if (any) { ns.add(E.a); ns.add(E.b); }
+			if (any) { ns.add(E.a); ns.add(E.b); ext.add(n); }
 		}
-		allPieces.push_back(Piece{b.id, std::move(ns)});
+		allPieces.push_back(Piece{b.id, std::move(ns), std::move(ext)});
 	}
 	// (bucăți legate prin noduri comune formează o grindă; contează cele care ating partea liberă a unei tije)
 	std::vector<int> ppar(allPieces.size());
@@ -337,6 +337,62 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		if (ids.size() < 2) continue;
 		signals.push_back(jobj({{"kind", jstr("grindă-ambiguă")}, {"stems", jints(ids)}, {"stroke", jnum(kv.first)}, {"readings", jstrs({"grindă pe linie", "fără grindă"})}}));
 		for (int k : ids) { auto& st = stems[k]; if (!contains(st.altBeamCounts, st.beamCount + 1)) st.altBeamCounts.push_back(st.beamCount + 1); }
+	}
+	// 6b. (S1-A · A3, D-S1-1 a) grinda care intră pe o linie și se TERMINĂ pe ea: un capăt al unei bucăți de grindă (din
+	//     grupul legat de partea liberă a cel puțin unei tije) stă pe un rând de portativ, dar nu la o tijă. De la el, de-a
+	//     lungul muchiilor aceluiași rând, primul capăt liber de tijă în fiecare direcție (ordinea pe rând, nicio
+	//     distanță): dacă grupul nu atinge acea tijă, între capătul grinzii și ea e numai cerneala rândului — dacă grinda
+	//     continuă pe linie până la ea nu se poate citi (Single-Pen, ca la P2b). Ambele citiri, niciuna aleasă (Stratul 4:
+	//     o grindă în plus pe toate tijele numite sau pe niciuna). Rândul (Stratul 2), nu trăsătura: aceeași linie poate
+	//     avea mai multe primitive, deci mai multe trăsături. Nu e un capăt: nodul din care bucata continuă prin cerneala
+	//     comună cu linia (ext, banda de mai sus) sau prin altă bucată a aceluiași grup.
+	{
+		std::unordered_map<int, std::vector<int>> freeEndAt; // nod → tijele al căror capăt liber e acolo
+		for (const auto& st : stems) if (st.free >= 0) freeEndAt[strokes[st.stroke].ends[st.free]].push_back(st.id);
+		std::unordered_map<int, std::vector<int>> edgesAt; // nod → muchiile lui
+		for (const auto& E : edges) { edgesAt[E.a].push_back(E.id); if (E.b != E.a) edgesAt[E.b].push_back(E.id); }
+		auto sameRow = [&](int sid, const RowRef& R) { const RowRef& Q = rowOfStroke[sid]; return Q.staff == R.staff && Q.row == R.row; };
+		std::unordered_map<int, int> pieceOfStroke;
+		for (size_t i = 0; i < allPieces.size(); i++) pieceOfStroke[allPieces[i].stroke] = (int)i;
+		for (const auto& kv : bgroups.items) {
+			ISet reached;
+			for (int pi : kv.second) for (int n : pieces[pi].at) for (int k : *freeAt.get(n)) reached.add(k);
+			std::vector<int> members; // bucățile grupului (indici în allPieces)
+			for (int pi : kv.second) for (int z0 : pieces[pi].strokes) members.push_back(pieceOfStroke.at(z0));
+			ISet more; int onStroke = -1;
+			for (int m : members) {
+				const int z0 = allPieces[m].stroke;
+				if (strokes[z0].closed) continue;
+				for (int n : strokes[z0].ends) {
+					if (freeAt.has(n) || allPieces[m].ext.has(n)) continue; // capătul e la o tijă / continuă prin cerneala comună
+					bool goesOn = false; // altă bucată a grupului continuă din n
+					for (int q : members) if (q != m && allPieces[q].nodes.has(n)) { goesOn = true; break; }
+					if (goesOn) continue;
+					for (int z : strokesAt[n]) {
+						if (!isStaff(z)) continue;
+						const RowRef R = rowOfStroke[z];
+						// de la n, pe muchiile rândului R; fiecare drum se oprește la primul capăt liber de tijă
+						std::vector<int> st{n}; std::unordered_set<int> seenN{n};
+						while (!st.empty()) {
+							const int v = st.back(); st.pop_back();
+							if (v != n) { auto f = freeEndAt.find(v); if (f != freeEndAt.end()) { for (int k : f->second) if (!reached.has(k) && more.add(k)) onStroke = z; continue; } }
+							for (int e : edgesAt[v]) {
+								if (!sameRow(strokeOf[e], R)) continue;
+								const int o = edges[e].a == v ? edges[e].b : edges[e].a;
+								if (seenN.insert(o).second) st.push_back(o);
+							}
+						}
+					}
+				}
+			}
+			if (!more.size()) continue;
+			ISet ids;
+			for (int k : reached.v) ids.add(k);
+			for (int k : more.v) ids.add(k);
+			const std::vector<int> sid = sortedInts(ids.v);
+			signals.push_back(jobj({{"kind", jstr("grindă-ambiguă")}, {"stems", jints(sid)}, {"stroke", jnum(onStroke)}, {"readings", jstrs({"grindă pe linie", "fără grindă"})}, {"note", jstr("grinda intră pe linie și se termină pe ea, nu la o tijă")}}));
+			for (int k : sid) { auto& stm = stems[k]; if (!contains(stm.altBeamCounts, stm.beamCount + 1)) stm.altBeamCounts.push_back(stm.beamCount + 1); }
+		}
 	}
 
 	// 7. barele de măsură: fără regiuni, nu tijă sau grindă, atinge în ordine toate cele 5 rânduri ale unui portativ

@@ -215,6 +215,11 @@ inline bool gapAt(const Line& L, size_t k) { return k < L.gapFlags.size() && L.g
 // (în JS aceleași funcții primesc obiecte { x, y, … }: aici un accesor gx/gy pe fiecare tip)
 struct XY { double x = 0, y = 0; };
 struct SkPt { double x = 0, y = 0, w = js::NaN; bool tip = false; }; // punctul unei ramuri de schelet { x, y, w, tip }
+// colțul cel mai ascuțit al unei bucle închise de schelet (dense[0] = dense[N], N = dense.size() − 1): punctul k în care
+// cotitura dintre brațul de mm puncte dinainte și cel de mm puncte de după e cea mai mare (skeleton.cpp, pasul 8);
+// k = −1 dacă nu există niciunul sau dacă fereastra nu încape în buclă (2·mm ≥ N: bucla rămâne întreagă)
+struct LoopCorner { long k = -1; double turn = 0; };
+LoopCorner loopCorner(const std::vector<SkPt>& dense, long mm);
 inline double gx(const PtP& p) { return p->x; } inline double gy(const PtP& p) { return p->y; }
 inline double gx(const XY& p) { return p.x; } inline double gy(const XY& p) { return p.y; }
 inline double gx(const SkPt& p) { return p.x; } inline double gy(const SkPt& p) { return p.y; }

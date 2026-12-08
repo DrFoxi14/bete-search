@@ -48,3 +48,8 @@ echo "build/idsr (surse $SRC_FP)"
 # 4. verificarea aritmeticii exacte a Stratului 4 (src/brain/rat.hpp), folosită de test/brain-cpp.js
 $CXX $FLAGS -DIDSR_SRC_FP="\"$SRC_FP\"" tools/rat_check.cpp -o build/rat_check
 echo "build/rat_check"
+
+# 5. colțul unei bucle închise de schelet (lines::loopCorner, src/lines/util.cpp), pe bucle construite direct;
+#    rulat de test/relations-cpp.js
+$CXX $FLAGS -DIDSR_SRC_FP="\"$SRC_FP\"" tools/loop_check.cpp src/lines/util.cpp -o build/loop_check
+echo "build/loop_check"

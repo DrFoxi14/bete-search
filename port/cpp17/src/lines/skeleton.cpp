@@ -315,16 +315,9 @@ SkRes skeletonPass(const F32& gray, int w, int h, const std::vector<LineP>& line
 		bool closedLoop = closed;
 		if (closed && o.cornerAngle > 0 && dense.size() >= 8) {
 			const long N = (long)dense.size() - 1, mm = (long)js::max2(2, js::round(wd / PX + 1));
-			long bk = -1; double bt = 0;
-			for (long k = 0; k < N; k++) {
-				const long ia = (k - mm + N) % N, ic = (k + mm) % N;
-				if (ia < 0) throw std::runtime_error("TypeError (JS): dense[" + std::to_string(ia) + "] în skeletonPass (bucla cu colțuri)");
-				const SkPt& a = dense[ia]; const SkPt& q = dense[k]; const SkPt& c = dense[ic];
-				const double l1 = js::orv(js::hypot(q.x - a.x, q.y - a.y), 1), l2 = js::orv(js::hypot(c.x - q.x, c.y - q.y), 1);
-				const double t = angBetween((q.x - a.x) / l1, (q.y - a.y) / l1, (c.x - q.x) / l2, (c.y - q.y) / l2);
-				if (t > bt) { bt = t; bk = k; }
-			}
-			if (bt >= o.cornerAngle * DEG) {
+			const LoopCorner lc = loopCorner(dense, mm);
+			const long bk = lc.k;
+			if (lc.turn >= o.cornerAngle * DEG) {
 				std::vector<SkPt> rot(dense.begin() + bk, dense.begin() + N);
 				rot.insert(rot.end(), dense.begin(), dense.begin() + bk + 1);
 				dense = rot; closedLoop = false;

@@ -62,6 +62,22 @@ double distToSeg(double px, double py, double x1, double y1, double x2, double y
 	return js::hypot(px - x1 - t * dx, py - y1 - t * dy);
 }
 double angBetween(double ax, double ay, double bx, double by) { return js::acos(clamp(ax * bx + ay * by, -1, 1)); }
+LoopCorner loopCorner(const std::vector<SkPt>& dense, long mm) {
+	const long N = (long)dense.size() - 1;
+	LoopCorner r;
+	// fereastra lui k (mm puncte înainte, mm după) are 2·mm + 1 puncte distincte numai dacă 2·mm < N; altfel brațele se
+	// suprapun pe buclă (sau indicele iese din ea, ca în lines.js: dense[−2]) și cotitura nu e definită: bucla rămâne
+	// întreagă, fără o tăietură inventată (abatere de la lines.js, S1-A · A1)
+	if (2 * mm >= N) return r;
+	for (long k = 0; k < N; k++) {
+		const long ia = (k - mm + N) % N, ic = (k + mm) % N;
+		const SkPt& a = dense[ia]; const SkPt& q = dense[k]; const SkPt& c = dense[ic];
+		const double l1 = js::orv(js::hypot(q.x - a.x, q.y - a.y), 1), l2 = js::orv(js::hypot(c.x - q.x, c.y - q.y), 1);
+		const double t = angBetween((q.x - a.x) / l1, (q.y - a.y) / l1, (c.x - q.x) / l2, (c.y - q.y) / l2);
+		if (t > r.turn) { r.turn = t; r.k = k; }
+	}
+	return r;
+}
 
 // ------------------------------------------------------------------ 1. imagine → gri
 F32 toGray(const std::vector<uint8_t>& rgba, int w, int h) {

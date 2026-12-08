@@ -114,6 +114,64 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 	auto adj = [&](int a, int b) { return a != b && std::abs((a % W) - (b % W)) <= 1 && std::abs((a / W) - (b / W)) <= 1; };
 	auto rest = [&](int i) { return ink[i] && !(hasCore && core[i]); };
 
+	// 0. ramurile șterse de subțiere (abatere de la lines.js, S1-A · A2): scheletul își reconstituie cerneala ca reuniune
+	//    a discurilor înscrise (pixelul s, raza dt[s], cu podeaua de eșantionare PX), iar masele o au pe a lor. Cerneala
+	//    din afara reuniunii e o ramură pe care subțierea a topit-o fără urmă (Zhang–Suen șterge o ramură de 2 px pe
+	//    diagonală, cu capăt liber, de la vârf până la îmbinare). Fiecare bucată 8-conexă de astfel de cerneală își leagă
+	//    vârful (pixelul cel mai depărtat pe cerneală de schelet și de mase) înapoi, pe drumul cel mai scurt prin cerneală,
+	//    de pixelul de schelet sau de masa de care atârnă; ramura intră în schelet numai dacă iese din discul punctului de
+	//    care atârnă cu mai mult decât podeaua de eșantionare — regula mustăților de la pasul 3, întoarsă. O bucată fără
+	//    niciun drum prin cerneală spre schelet sau spre o masă rămâne cum era (pasul 7: un nod izolat).
+	{
+		const double CH[8] = {1, 1.414, 1, 1.414, 1, 1.414, 1, 1.414};
+		auto anchorP = [&](int i) { return sk[i] || (hasCore && core[i]); };
+		for (bool again = true; again;) {
+			again = false;
+			std::vector<uint8_t> cov((size_t)N, 0);
+			for (int s = 0; s < N; s++) {
+				if (!sk[s]) continue;
+				const double r = dt[s] + PX; const int R = (int)js::ceil(r), sx = s % W, sy = s / W;
+				for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+					const int x = sx + dx, y = sy + dy;
+					if (x < 0 || y < 0 || x >= W || y >= H || dx * dx + dy * dy > r * r) continue;
+					cov[(size_t)y * W + x] = 1;
+				}
+			}
+			auto orphan = [&](int i) { return ink[i] && !cov[i] && !(hasCore && core[i]); };
+			std::vector<std::vector<int>> parts;
+			{
+				std::vector<uint8_t> seen((size_t)N, 0);
+				for (int i = 0; i < N; i++) {
+					if (seen[i] || !orphan(i)) continue;
+					std::vector<int> C{i}; seen[i] = 1;
+					for (size_t h = 0; h < C.size(); h++) for (int d : NB) { const int b = C[h] + d; if (!seen[b] && orphan(b)) { seen[b] = 1; C.push_back(b); } }
+					parts.push_back(std::move(C));
+				}
+			}
+			if (parts.empty()) break;
+			// distanța pe cerneală (șanfren 1 / √2) de la schelet și de la mase; la egalitate, indicele mai mic
+			std::vector<double> g((size_t)N, js::INF); std::vector<int32_t> from((size_t)N, -1);
+			std::set<std::pair<double, int>> open;
+			for (int i = 0; i < N; i++) if (ink[i] && anchorP(i)) { g[i] = 0; open.insert({0, i}); }
+			while (!open.empty()) {
+				const auto [da, a] = *open.begin(); open.erase(open.begin());
+				for (int k = 0; k < 8; k++) {
+					const int b = a + NB[k]; if (!ink[b]) continue;
+					const double nd = da + CH[k];
+					if (nd < g[b]) { if (g[b] < js::INF) open.erase({g[b], b}); g[b] = nd; from[b] = a; open.insert({nd, b}); }
+				}
+			}
+			for (const auto& C : parts) {
+				int t = C[0]; for (int c : C) if (g[c] > g[t]) t = c;
+				if (!(g[t] < js::INF)) continue;
+				int a = t; while (from[a] >= 0) a = from[a];
+				if (dist(t, a) + dt[t] <= dt[a] + PX) continue; // mustață: rămâne în discul punctului de care atârnă
+				for (int c = t; c != a; c = from[c]) if (!(hasCore && core[c])) sk[c] = 1;
+				again = true;
+			}
+		}
+	}
+
 	// 1. masele: componentele 8-conexe ale petelor 2D
 	std::vector<int32_t> massOf((size_t)N, -1);
 	std::vector<MassW> masses;
@@ -507,6 +565,32 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 	};
 	std::vector<std::vector<int>> lid(edges.size());
 	for (size_t k = 0; k < edges.size(); k++) if (edges[k].alive) lid[k] = lineIdsOf(edges[k]);
+	// cerneala comună (abatere de la lines.js, S1-A · A3): o muchie revendicată de două trăsături (o grindă care intră
+	// într-o linie și se contopește cu ea) aparține trăsăturii care o TRAVERSEAZĂ, nu celei care se TERMINĂ în ea. Numărul
+	// de pixeli i-o dă uneori celei care se termină: atunci, dacă la fiecare capăt al muchiei o singură altă trăsătură
+	// deține o muchie vecină (o continuă de ambele părți), ea devine prima revendicantă. „Se termină în muchie” = la unul
+	// dintre capete nicio altă muchie nu mai e revendicată de ea; „deține” = e prima revendicantă (aceeași noțiune ca la
+	// perechile `through`). Altfel (proprietarul continuă și el, sau nu există un singur traversator — ex. două trăsături
+	// care se încrucișează razant, P2c) rămâne numărul de pixeli, ca în lines.js. Totul pe revendicările de dinainte.
+	{
+		auto claimsAt = [&](int l, int F, int n) { for (int f : inc[n]) if (f != F && edges[f].alive && indexOf(lid[f], l) >= 0) return true; return false; };
+		auto ownsAt = [&](int l, int F, int n) { for (int f : inc[n]) if (f != F && edges[f].alive && !lid[f].empty() && lid[f][0] == l) return true; return false; };
+		std::vector<int> owner(edges.size(), -1);
+		for (size_t k = 0; k < edges.size(); k++) {
+			const Edge& F = edges[k];
+			if (!F.alive || F.a == F.b || lid[k].size() < 2) continue;
+			const int p = lid[k][0];
+			if (claimsAt(p, (int)k, F.a) && claimsAt(p, (int)k, F.b)) continue; // proprietarul continuă de ambele părți
+			std::vector<int> through;
+			for (size_t j = 1; j < lid[k].size(); j++) { const int l = lid[k][j]; if (ownsAt(l, (int)k, F.a) && ownsAt(l, (int)k, F.b)) through.push_back(l); }
+			if (through.size() == 1) owner[k] = through[0];
+		}
+		for (size_t k = 0; k < edges.size(); k++) if (owner[k] >= 0) {
+			std::vector<int>& v = lid[k];
+			v.erase(v.begin() + indexOf(v, owner[k]));
+			v.insert(v.begin(), owner[k]);
+		}
+	}
 	std::unordered_map<int, std::vector<int>> elPix;
 	for (int i = 0; i < N; i++) if (rest(i)) { const int el = elAt[own[i]]; if (el) elPix[el].push_back(i); }
 	for (size_t mi = 0; mi < masses.size(); mi++) {
