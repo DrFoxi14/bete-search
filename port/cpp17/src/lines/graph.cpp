@@ -1,0 +1,696 @@
+// IDSR · port C++17 · lines.js §13b: GRAFUL TRĂSĂTURILOR (res.graph) — localCore, strokeGraph, mapGraph, 1:1 cu JS.
+// Stratul 1: numai cerneală, nicio interpretare muzicală. Invarianții (conexitate, incluziune, relativi la grosimea
+// locală a cernelii) și comentariile lor stau în lines.js; aici doar portarea lor fidelă.
+//   • Map/Set din JS: unde ordinea contează (iterare) — vector/OMap în ordinea inserției; unde se sortează după
+//     (masele unui nod, cheile golurilor) — std::set/std::map, aceeași ordine finală.
+//   • Float32Array (halfW, bestD, dt): js::F32 — stocare float, comparații în double, ca în JS.
+//   • nodurile și muchiile stau în std::deque: referințele rămân valide când se adaugă altele (ca obiectele JS).
+#pragma STDC FP_CONTRACT OFF
+
+#include <algorithm>
+#include <cstdlib>
+#include <deque>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+
+#include "lines.hpp"
+
+namespace lines {
+
+namespace {
+
+// ------------------------------------------------------------------ pata 2D LOCALĂ (amendamentul D10 la Pasul 1)
+std::vector<uint8_t> localCore(const InkModel& model, const std::vector<LineP>& lines, const std::vector<uint8_t>& core0, bool hasCore0, bool& any) {
+	const int W = model.W, H = model.H, N = W * H; const auto& ink = model.m; const F32& dt = model.dt;
+	std::vector<uint8_t> claimed((size_t)N, 0); F32 halfW((size_t)N);
+	for (const auto& Lp : lines) {
+		const Line& L = *Lp;
+		const auto& p = L.points; const double hw = U(L.thickness) / 2, r = hw + PX;
+		auto seg = [&](double ax, double ay, double bx, double by) {
+			const int x0 = (int)js::max2(0, js::floor(js::min2(ax, bx) - r)), x1 = (int)js::min2(W - 3, js::ceil(js::max2(ax, bx) + r));
+			const int y0 = (int)js::max2(0, js::floor(js::min2(ay, by) - r)), y1 = (int)js::min2(H - 3, js::ceil(js::max2(ay, by) + r));
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+				const int i = (y + 1) * W + x + 1; if (!ink[i] || distToSeg(x, y, ax, ay, bx, by) > r) continue;
+				claimed[i] = 1; if (hw > halfW[i]) halfW[i] = hw;
+			}
+		};
+		for (size_t k = 1; k < p.size(); k++) if (!gapAt(L, k)) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+		if (L.closed && p.size() > 2) seg(p.back()[0], p.back()[1], p[0][0], p[0][1]);
+	}
+	const int NB[8] = {-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1};
+	const double CH[8] = {1, 1.414, 1, 1.414, 1, 1.414, 1, 1.414};
+	auto freeP = [&](int i) { return ink[i] && !claimed[i] && !(hasCore0 && core0[i]); };
+	std::vector<uint8_t> seen((size_t)N, 0), out((size_t)N, 0);
+	any = false;
+	for (int i0 = 0; i0 < N; i0++) {
+		if (seen[i0] || !freeP(i0)) continue;
+		std::vector<int> C{i0}; seen[i0] = 1;
+		for (size_t h = 0; h < C.size(); h++) for (int d : NB) { const int b = C[h] + d; if (!seen[b] && freeP(b)) { seen[b] = 1; C.push_back(b); } }
+		// referința: cea mai lată trăsătură care atinge componenta (fără niciuna: doar podeaua de eșantionare)
+		double ref = 0;
+		for (int a : C) for (int d : NB) { const int b = a + d; if (claimed[b] && halfW[b] > ref) ref = halfW[b]; }
+		const double R0 = ref + PX;
+		std::vector<int> G; for (int a : C) if (dt[a] > R0) G.push_back(a);
+		if (G.empty()) continue;
+		// reuniunea discurilor: miezul (mai gros decât R0 și decât orice primitivă care îl explică) …
+		std::unordered_set<int> inG(G.begin(), G.end());
+		for (size_t h = 0; h < G.size(); h++) for (int d : NB) {
+			const int b = G[h] + d;
+			if (inG.count(b) || !ink[b] || !(dt[b] > R0) || (claimed[b] && !(dt[b] > halfW[b] + PX))) continue;
+			inG.insert(b); G.push_back(b);
+		}
+		// … plus raza (R0 + PX), pe cerneală (distanța de șanfren, ca în coreOf)
+		const double lim = R0 + PX;
+		std::unordered_map<int, double> dist; std::vector<int> q;
+		for (int a : G) { dist[a] = 0; q.push_back(a); }
+		for (size_t h = 0; h < q.size(); h++) {
+			const int a = q[h]; const double da = dist[a];
+			for (int k = 0; k < 8; k++) {
+				const int b = a + NB[k]; const double nd = da + CH[k];
+				if (!ink[b] || nd > lim) continue;
+				auto it = dist.find(b);
+				if (it != dist.end() && it->second <= nd) continue;
+				dist[b] = nd; q.push_back(b);
+			}
+		}
+		for (const auto& kv : dist) out[kv.first] = 1;
+		any = true;
+	}
+	return out;
+}
+
+struct Node { std::string kind; std::vector<int> px; bool alive = true; std::set<int> masses; bool hasLineIds = false; int lineIds[2] = {0, 0}; };
+struct Edge { std::vector<int> p; int a = 0, b = 0; bool alive = true; std::vector<int> extra; };
+struct Cut { int at = 0, id = 0; };
+struct MassW { std::vector<int> px; int holes = 0; std::vector<int> faces; };
+struct FaceW { double x = 0, y = 0; int area = 0; std::vector<Run> runs; std::vector<int> E, Ms; };
+struct Nb { int n = 0; int v[8]; };
+
+inline int indexOf(const std::vector<int>& a, int x) { for (size_t i = 0; i < a.size(); i++) if (a[i] == x) return (int)i; return -1; }
+
+} // namespace
+
+Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<LineP>& lines) {
+	const int W = model.W, H = model.H, N = W * H; const auto& ink = model.m; const F32& dt = model.dt;
+	// petele: cele scoase din schelet înainte de subțiere (coreOf) și cele LOCALE (localCore); pixelii de schelet din
+	// petele locale ies din graf, ca și cum ar fi fost scoși înainte de subțiere
+	bool hasCore0 = false, hasLoc = false;
+	const std::vector<uint8_t> core0 = coreOf(model, raw.mW, hasCore0);
+	const std::vector<uint8_t> loc = localCore(model, lines, core0, hasCore0, hasLoc);
+	bool hasCore = hasCore0;
+	std::vector<uint8_t> core = core0, sk = raw.m; // (raw.m există mereu în JS: un Uint8Array, deci „sk” e mereu adevărat)
+	if (hasLoc) {
+		if (!hasCore0) core.assign((size_t)N, 0);
+		hasCore = true;
+		for (int i = 0; i < N; i++) if (loc[i]) { core[i] = 1; sk[i] = 0; }
+	}
+	const int NB[8] = {-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1};
+	auto toX = [&](int i) { return (i % W) - 1; };
+	auto toY = [&](int i) { return (i / W) - 1; };
+	auto dist = [&](int a, int b) { return js::hypot((a % W) - (b % W), (a / W) - (b / W)); };
+	auto adj = [&](int a, int b) { return a != b && std::abs((a % W) - (b % W)) <= 1 && std::abs((a / W) - (b / W)) <= 1; };
+	auto rest = [&](int i) { return ink[i] && !(hasCore && core[i]); };
+
+	// 1. masele: componentele 8-conexe ale petelor 2D
+	std::vector<int32_t> massOf((size_t)N, -1);
+	std::vector<MassW> masses;
+	if (hasCore) for (int i = 0; i < N; i++) {
+		if (!core[i] || massOf[i] >= 0) continue;
+		MassW M; M.px.push_back(i); massOf[i] = (int)masses.size();
+		for (size_t h = 0; h < M.px.size(); h++) for (int d : NB) { const int b = M.px[h] + d; if (core[b] && massOf[b] < 0) { massOf[b] = (int)masses.size(); M.px.push_back(b); } }
+		masses.push_back(std::move(M));
+	}
+
+	// 2. graful pixelilor de schelet (vezi lines.js): vecinii pe latură, plus vecinii pe diagonală fără vecin comun pe latură
+	std::deque<Node> nodes; std::deque<Edge> edges;
+	auto mkNode = [&](const std::string& kind, std::vector<int> px) { Node n; n.kind = kind; n.px = std::move(px); nodes.push_back(std::move(n)); return (int)nodes.size() - 1; };
+	auto mkEdge = [&](std::vector<int> p, int a, int b, std::vector<int> extra) { Edge e; e.p = std::move(p); e.a = a; e.b = b; e.extra = std::move(extra); edges.push_back(std::move(e)); return (int)edges.size() - 1; };
+	// tăierea unei muchii în noduri noi (colțuri, atașări); o buclă fără nod se rotește ca să înceapă din prima tăietură
+	auto splitEdge = [&](int k, std::vector<Cut> cuts) {
+		Edge& e = edges[k];
+		std::vector<int> p = e.p; int a = e.a, b = e.b;
+		std::stable_sort(cuts.begin(), cuts.end(), [](const Cut& u, const Cut& v) { return u.at < v.at; });
+		if (a == b && nodes[a].kind == "loop") {
+			const int c0 = cuts[0].at;
+			nodes[a].alive = false;
+			std::vector<int> np(p.begin() + c0, p.end());
+			np.insert(np.end(), p.begin() + std::min<size_t>(1, p.size()), p.begin() + std::min<size_t>((size_t)c0 + 1, p.size()));
+			p = np;
+			for (auto& c : cuts) c.at -= c0;
+			a = b = cuts[0].id; cuts.erase(cuts.begin());
+		}
+		e.alive = false;
+		const std::vector<int> extra = e.extra;
+		std::vector<int> made;
+		int s = 0, from = a;
+		for (const Cut& c : cuts) { made.push_back(mkEdge(std::vector<int>(p.begin() + s, p.begin() + c.at + 1), from, c.id, {})); s = c.at; from = c.id; }
+		made.push_back(mkEdge(std::vector<int>(p.begin() + s, p.end()), from, b, {}));
+		for (int i : extra) { // pixelii absorbiți merg la bucata cea mai apropiată
+			int bk = made[0]; double bd = js::INF;
+			for (int mk : made) for (int j : edges[mk].p) { const double dd = dist(i, j); if (dd < bd) { bd = dd; bk = mk; } }
+			edges[bk].extra.push_back(i);
+		}
+	};
+
+	{
+		const int E4[4] = {-W, 1, W, -1};
+		const int DG[4][3] = {{-W + 1, -W, 1}, {W + 1, W, 1}, {W - 1, W, -1}, {-W - 1, -W, -1}};
+		auto block = [&](int i) { return sk[i + W] && sk[i + W + 1]; }; // latura de sus (i, i + 1) a unui pătrat 2×2 plin
+		auto nbr = [&](int i) {
+			Nb out;
+			for (int d : E4) {
+				if (!sk[i + d]) continue;
+				if ((d == 1 && block(i)) || (d == -1 && block(i - 1))) continue;
+				out.v[out.n++] = i + d;
+			}
+			for (const auto& g : DG) if (sk[i + g[0]] && !sk[i + g[1]] && !sk[i + g[2]]) out.v[out.n++] = i + g[0];
+			return out;
+		};
+		std::vector<uint8_t> deg((size_t)N, 0); std::vector<int32_t> nodeOf((size_t)N, -1); std::vector<int> pxs;
+		for (int i = 0; i < N; i++) if (sk[i]) { pxs.push_back(i); deg[i] = (uint8_t)nbr(i).n; }
+		for (int i : pxs) {
+			if (deg[i] == 2 || nodeOf[i] >= 0) continue;
+			if (deg[i] < 3) { nodeOf[i] = mkNode(deg[i] == 1 ? "end" : "dot", {i}); continue; }
+			const int id = mkNode("junction", {});
+			std::vector<int> st{i};
+			nodeOf[i] = id;
+			while (!st.empty()) {
+				const int c = st.back(); st.pop_back(); nodes[id].px.push_back(c);
+				const Nb nb = nbr(c);
+				for (int t = 0; t < nb.n; t++) { const int q = nb.v[t]; if (deg[q] >= 3 && nodeOf[q] < 0) { nodeOf[q] = id; st.push_back(q); } }
+			}
+		}
+		std::vector<uint8_t> vis((size_t)N, 0); std::unordered_set<int64_t> seen;
+		auto walk = [&](int a, int b) {
+			std::vector<int> p{a, b};
+			for (int prev = a, cur = b; nodeOf[cur] < 0;) {
+				vis[cur] = 1;
+				const Nb nb = nbr(cur); int nx = -1;
+				for (int t = 0; t < nb.n; t++) if (nb.v[t] != prev) { nx = nb.v[t]; break; }
+				if (nx < 0) throw std::runtime_error("strokeGraph: lanț de schelet fără continuare (imposibil în JS)");
+				p.push_back(nx); prev = cur; cur = nx;
+			}
+			return p;
+		};
+		for (int i : pxs) {
+			if (nodeOf[i] < 0) continue;
+			const Nb nb = nbr(i);
+			for (int t = 0; t < nb.n; t++) {
+				const int q = nb.v[t];
+				if (nodeOf[q] >= 0) { // două noduri vecine: o muchie de doi pixeli (nu în interiorul aceleiași îmbinări)
+					const int64_t key = (int64_t)std::min(i, q) * N + std::max(i, q);
+					if (nodeOf[q] != nodeOf[i] && !seen.count(key)) { seen.insert(key); mkEdge({i, q}, nodeOf[i], nodeOf[q], {}); }
+					continue;
+				}
+				if (vis[q]) continue;
+				const std::vector<int> p = walk(i, q);
+				mkEdge(p, nodeOf[i], nodeOf[p.back()], {});
+			}
+		}
+		for (int i : pxs) { // lanțuri închise fără niciun nod: o buclă
+			if (nodeOf[i] >= 0 || vis[i]) continue;
+			nodeOf[i] = mkNode("loop", {i});
+			const std::vector<int> p = walk(i, nbr(i).v[0]);
+			mkEdge(p, nodeOf[i], nodeOf[i], {});
+		}
+	}
+	auto incidence = [&]() {
+		std::vector<std::vector<int>> A(nodes.size());
+		for (size_t k = 0; k < edges.size(); k++) { const Edge& e = edges[k]; if (e.alive) { A[e.a].push_back((int)k); A[e.b].push_back((int)k); } }
+		return A;
+	};
+	auto endAt = [&](const Edge& e, int id) { return e.a == id ? e.p[0] : e.p.back(); };
+
+	// 3. mustățile: ramura cu capăt liber care nu iese din pata îmbinării se topește în îmbinare
+	for (bool changed = true; changed;) {
+		changed = false;
+		const auto A = incidence();
+		for (size_t id = 0; id < A.size(); id++) {
+			Node& J = nodes[id];
+			if (!J.alive || J.kind != "junction" || A[id].size() < 3) continue;
+			std::vector<int> spurs;
+			for (int k : A[id]) {
+				const Edge& e = edges[k]; if (e.a == e.b) continue;
+				const int o = e.a == (int)id ? e.b : e.a; if (nodes[o].kind != "end" || A[o].size() != 1) continue;
+				const int j = endAt(e, (int)id), E = endAt(e, o);
+				if (dist(E, j) + dt[E] <= dt[j] + PX) spurs.push_back(k);
+			}
+			if (spurs.empty() || spurs.size() == A[id].size()) continue; // o stea doar din mustăți rămâne cum e
+			for (int k : spurs) {
+				Edge& e = edges[k]; const int o = e.a == (int)id ? e.b : e.a;
+				e.alive = false; nodes[o].alive = false;
+				for (int i : e.p) if (indexOf(J.px, i) < 0) J.px.push_back(i);
+			}
+			changed = true;
+		}
+	}
+
+	// 4. punțile: două îmbinări legate de o ramură care stă în pata lor sunt o singură îmbinare
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (size_t k = 0; k < edges.size(); k++) {
+			Edge& e = edges[k];
+			if (!e.alive || e.a == e.b || nodes[e.a].kind != "junction" || nodes[e.b].kind != "junction") continue;
+			Node& A = nodes[e.a]; Node& B = nodes[e.b]; const int gone = e.b;
+			auto inDisc = [&](int i, const std::vector<int>& px) { for (int q : px) if (dist(i, q) <= dt[q]) return true; return false; };
+			bool every = true;
+			for (int i : e.p) if (!(inDisc(i, A.px) || inDisc(i, B.px))) { every = false; break; }
+			if (!every) continue;
+			e.alive = false; B.alive = false;
+			std::vector<int> cat = e.p; cat.insert(cat.end(), B.px.begin(), B.px.end());
+			for (int i : cat) if (indexOf(A.px, i) < 0) A.px.push_back(i);
+			for (auto& f : edges) if (f.alive) { if (f.a == gone) f.a = e.a; if (f.b == gone) f.b = e.a; }
+			changed = true;
+		}
+	}
+
+	// 5. îmbinările rămase cu două ramuri (după mustăți) nu mai sunt noduri: ramurile se leagă prin pata lor
+	auto linkIn = [&](const std::vector<int>& px, int s, int t) -> std::vector<int> { // drumul (fără capete) de la s la t
+		if (s == t || adj(s, t)) return {};
+		const std::unordered_set<int> set(px.begin(), px.end());
+		std::unordered_map<int, int> prev; prev[s] = -1;
+		std::vector<int> q{s};
+		for (size_t h = 0; h < q.size() && !prev.count(t); h++) for (int d : NB) { const int b = q[h] + d; if (set.count(b) && !prev.count(b)) { prev[b] = q[h]; q.push_back(b); } }
+		if (!prev.count(t)) return {};
+		std::vector<int> out; for (int c = prev[t]; c != s; c = prev[c]) out.push_back(c);
+		std::reverse(out.begin(), out.end());
+		return out;
+	};
+	for (bool changed = true; changed;) {
+		changed = false;
+		const auto A = incidence();
+		for (size_t id = 0; id < nodes.size() && !changed; id++) {
+			Node& J = nodes[id]; if (!J.alive || J.kind != "junction") continue;
+			const size_t d = A[id].size();
+			if (d == 0) J.kind = "dot";
+			else if (d == 1) J.kind = "end";
+			else if (d == 2 && A[id][0] == A[id][1]) J.kind = "loop";
+			else if (d == 2) {
+				Edge& e1 = edges[A[id][0]]; Edge& e2 = edges[A[id][1]];
+				std::vector<int> p1 = e1.p, p2 = e2.p;
+				if (e1.b != (int)id) std::reverse(p1.begin(), p1.end());
+				if (e2.a != (int)id) std::reverse(p2.begin(), p2.end());
+				const int c1 = p1.back(), c2 = p2[0];
+				const std::vector<int> mid = linkIn(J.px, c1, c2);
+				std::vector<int> p = p1;
+				p.insert(p.end(), mid.begin(), mid.end());
+				p.insert(p.end(), p2.begin() + (c1 == c2 ? 1 : 0), p2.end());
+				const std::unordered_set<int> on(p.begin(), p.end());
+				std::vector<int> extra = e1.extra;
+				extra.insert(extra.end(), e2.extra.begin(), e2.extra.end());
+				for (int i : J.px) if (!on.count(i)) extra.push_back(i);
+				e1.alive = false; e2.alive = false; J.alive = false;
+				const int na = e1.b == (int)id ? e1.a : e1.b, nb = e2.a == (int)id ? e2.b : e2.a;
+				mkEdge(p, na, nb, extra);
+				changed = true;
+			}
+		}
+	}
+
+	// 6. colțurile: ce primitivă (din res.lines) revendică fiecare pixel al ramurilor
+	std::vector<uint8_t> want((size_t)N, 0);
+	for (const auto& e : edges) if (e.alive) for (int i : e.p) want[i] = 1;
+	std::vector<int32_t> bestL((size_t)N, -1); F32 bestD((size_t)N); bestD.fill(js::INF);
+	std::unordered_map<int, std::vector<int>> claims; // (Set: liniile vin în ordine crescătoare, deci fără dubluri cu back())
+	for (size_t li = 0; li < lines.size(); li++) {
+		const Line& L = *lines[li];
+		const auto& p = L.points; const double r = U(L.thickness) / 2 + PX;
+		auto seg = [&](double ax, double ay, double bx, double by) {
+			const int x0 = (int)js::max2(0, js::floor(js::min2(ax, bx) - r)), x1 = (int)js::min2(W - 3, js::ceil(js::max2(ax, bx) + r));
+			const int y0 = (int)js::max2(0, js::floor(js::min2(ay, by) - r)), y1 = (int)js::min2(H - 3, js::ceil(js::max2(ay, by) + r));
+			for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+				const int i = (y + 1) * W + x + 1; if (!want[i]) continue;
+				const double d = distToSeg(x, y, ax, ay, bx, by); if (d > r) continue;
+				auto& c = claims[i]; if (c.empty() || c.back() != (int)li) c.push_back((int)li);
+				if (d < bestD[i]) { bestD[i] = d; bestL[i] = (int)li; }
+			}
+		};
+		for (size_t k = 1; k < p.size(); k++) if (!gapAt(L, k)) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+		if (L.closed && p.size() > 2) seg(p.back()[0], p.back()[1], p[0][0], p[0][1]);
+	}
+	auto claimedBy = [&](int i, int li) { auto it = claims.find(i); return it != claims.end() && indexOf(it->second, li) >= 0; };
+	for (size_t k = 0, nE = edges.size(); k < nE; k++) {
+		const Edge& e = edges[k]; if (!e.alive) continue;
+		const std::vector<int>& p = e.p; const int n = (int)p.size();
+		auto inJ = [&](int j, int end) { const int q = end == e.a ? p[0] : p[n - 1]; return nodes[end].kind == "junction" && dist(p[j], q) <= dt[q]; };
+		struct RunL { int l, k0, k1; };
+		std::vector<RunL> runs;
+		for (int j = 0; j < n; j++) {
+			const int l = bestL[p[j]]; if (l < 0 || inJ(j, e.a) || inJ(j, e.b)) continue;
+			if (!runs.empty() && runs.back().l == l) runs.back().k1 = j;
+			else runs.push_back({l, j, j});
+		}
+		// granița A|B e colț numai dacă ramura iese de ambele părți din revendicarea celeilalte (vezi lines.js)
+		std::vector<Cut> cuts;
+		for (size_t r = 1; r < runs.size(); r++) {
+			const RunL R = runs[r - 1], S = runs[r];
+			bool ownR = false, ownS = false;
+			for (int j = 0; j <= R.k1 && !ownR; j++) if (!claimedBy(p[j], S.l)) ownR = true;
+			for (int j = S.k0; j < n && !ownS; j++) if (!claimedBy(p[j], R.l)) ownS = true;
+			if (!ownR || !ownS) continue;
+			const int at = (int)js::round((R.k1 + S.k0) / 2.0);
+			if (at <= 0 || at >= n - 1 || (!cuts.empty() && cuts.back().at == at)) continue;
+			const int id = mkNode("corner", {p[at]}); nodes[id].hasLineIds = true; nodes[id].lineIds[0] = R.l; nodes[id].lineIds[1] = S.l;
+			cuts.push_back({at, id});
+		}
+		if (!cuts.empty()) splitEdge((int)k, cuts);
+	}
+
+	// 7. cui aparține fiecare pixel de cerneală subțire: celui mai apropiat pixel de schelet (pe cerneală); bucățile
+	//    fără schelet devin un nod izolat
+	std::vector<int32_t> own((size_t)N, -1);
+	{
+		std::vector<int> q;
+		for (int i = 0; i < N; i++) if (sk[i]) { own[i] = i; q.push_back(i); }
+		for (size_t h = 0; h < q.size(); h++) for (int d : NB) { const int b = q[h] + d; if (own[b] < 0 && rest(b)) { own[b] = own[q[h]]; q.push_back(b); } }
+	}
+	for (int i = 0; i < N; i++) {
+		if (own[i] >= 0 || !rest(i)) continue;
+		std::vector<int> comp{i}; own[i] = i;
+		for (size_t h = 0; h < comp.size(); h++) for (int d : NB) { const int b = comp[h] + d; if (own[b] < 0 && rest(b)) { own[b] = i; comp.push_back(b); } }
+		int c = i; for (int j : comp) if (dt[j] > dt[c]) c = j;
+		for (int j : comp) own[j] = c;
+		mkNode("dot", {c});
+	}
+	// pixelii de schelet care nu țin de nicio ramură și nu ating niciuna: un nod izolat
+	{
+		std::vector<uint8_t> on((size_t)N, 0), seenL((size_t)N, 0);
+		for (const auto& e : edges) if (e.alive) { for (int i : e.p) on[i] = 1; for (int i : e.extra) on[i] = 1; }
+		for (const auto& v : nodes) if (v.alive) for (int i : v.px) on[i] = 1;
+		for (int i = 0; i < N; i++) {
+			if (!sk[i] || on[i] || seenL[i]) continue;
+			std::vector<int> g{i}; bool touches = false;
+			seenL[i] = 1;
+			for (size_t h = 0; h < g.size(); h++) for (int d : NB) { const int b = g[h] + d; if (!sk[b]) continue; if (on[b]) touches = true; else if (!seenL[b]) { seenL[b] = 1; g.push_back(b); } }
+			if (!touches) mkNode("dot", g);
+		}
+	}
+	std::vector<int32_t> elAt((size_t)N, 0); // muchia k → k + 1, nodul id → −(id + 1)
+	auto buildEl = [&]() {
+		std::fill(elAt.begin(), elAt.end(), 0);
+		for (size_t k = 0; k < edges.size(); k++) {
+			const Edge& e = edges[k]; if (!e.alive) continue;
+			for (size_t j = 1; j + 1 < e.p.size(); j++) elAt[e.p[j]] = (int)k + 1;
+			for (int i : e.extra) elAt[i] = (int)k + 1;
+		}
+		for (size_t id = 0; id < nodes.size(); id++) if (nodes[id].alive) for (int i : nodes[id].px) elAt[i] = -((int)id + 1);
+		std::vector<int> left; // pixelii de schelet rămași în afara ramurilor (colțul unei trepte): elementul unui vecin
+		for (int i = 0; i < N; i++) if (sk[i] && !elAt[i]) left.push_back(i);
+		while (!left.empty()) {
+			std::vector<int> next;
+			for (int i : left) {
+				bool got = false;
+				for (int d : NB) if (elAt[i + d] && sk[i + d]) { elAt[i] = elAt[i + d]; got = true; break; }
+				if (!got) next.push_back(i);
+			}
+			if (next.size() == left.size()) break;
+			left = next;
+		}
+	};
+	buildEl();
+
+	// 8. atașările la mase: cerneala subțire care atinge o masă își dă pixelul de schelet; pe muchie, contactul devine
+	//    capătul ei (dacă e în discul capătului) sau un nod nou de atașare
+	std::map<int, std::vector<Cut>> cutsOf;
+	for (size_t mi = 0; mi < masses.size(); mi++) {
+		std::unordered_set<int> seen; std::map<int, std::map<int, int>> hits;
+		for (int a : masses[mi].px) for (int d : NB) {
+			const int c = a + d; if (!rest(c) || seen.count(c)) continue;
+			seen.insert(c);
+			const int s = own[c], el = elAt[s];
+			if (el < 0) { nodes[-el - 1].masses.insert((int)mi); continue; }
+			if (!el) continue;
+			const int k = el - 1; const std::vector<int>& p = edges[k].p;
+			int j = indexOf(p, s);
+			if (j < 0) { double bd = js::INF; for (size_t jj = 0; jj < p.size(); jj++) { const double dd = dist(s, p[jj]); if (dd < bd) { bd = dd; j = (int)jj; } } }
+			hits[k][j]++;
+		}
+		for (auto& kh : hits) {
+			const int k = kh.first; const std::map<int, int>& hj = kh.second;
+			const Edge& e = edges[k]; const std::vector<int>& p = e.p; const int n = (int)p.size();
+			std::vector<std::vector<int>> groups;
+			for (const auto& jc : hj) {
+				const int j = jc.first;
+				if (!groups.empty() && j - groups.back().back() <= 1 + dt[p[groups.back().back()]]) groups.back().push_back(j);
+				else groups.push_back({j});
+			}
+			for (const auto& g : groups) {
+				bool n0 = false, n1 = false;
+				for (int j : g) if (dist(p[j], p[0]) <= dt[p[0]] + PX) { n0 = true; break; }
+				for (int j : g) if (dist(p[j], p[n - 1]) <= dt[p[n - 1]] + PX) { n1 = true; break; }
+				if (n0) nodes[e.a].masses.insert((int)mi);
+				if (n1) nodes[e.b].masses.insert((int)mi);
+				if (n0 || n1) continue;
+				int at = g[0]; for (int j : g) if (hj.at(j) > hj.at(at)) at = j;
+				std::vector<Cut>& cs = cutsOf[k];
+				const Cut* old = nullptr; for (const Cut& c : cs) if (c.at == at) { old = &c; break; }
+				if (old) { nodes[old->id].masses.insert((int)mi); continue; }
+				const int id = mkNode("attach", {p[at]}); nodes[id].masses.insert((int)mi);
+				cs.push_back({at, id});
+			}
+		}
+	}
+	for (auto& kc : cutsOf) splitEdge(kc.first, kc.second);
+	for (auto& v : nodes) if (v.alive && v.kind == "end" && !v.masses.empty()) v.kind = "attach";
+	buildEl();
+	const auto inc = incidence();
+
+	// pixelii unei regiuni ca șiruri pe rânduri: [y, x0, x1]
+	auto runsOf = [&](const std::vector<int>& px) {
+		std::map<int, std::vector<int>> rows; std::vector<Run> runs;
+		for (int a : px) rows[toY(a)].push_back(toX(a));
+		for (auto& yr : rows) {
+			std::vector<int>& xs = yr.second;
+			std::stable_sort(xs.begin(), xs.end());
+			int x0 = xs[0];
+			for (size_t j = 1; j <= xs.size(); j++) if (j == xs.size() || xs[j] != xs[j - 1] + 1) { runs.push_back(Run{{(double)yr.first, (double)x0, (double)xs[j - 1]}}); if (j < xs.size()) x0 = xs[j]; }
+		}
+		return runs;
+	};
+	// 9. fețele: hârtia 4-conexă închisă (componenta care atinge chenarul e hârtia de afară)
+	std::vector<int32_t> fid((size_t)N, -1); std::vector<FaceW> faces;
+	for (int i = 0, comp = 0; i < N; i++) {
+		if (ink[i] || fid[i] >= 0) continue;
+		std::vector<int> px{i}; fid[i] = comp;
+		for (size_t h = 0; h < px.size(); h++) {
+			const int a = px[h], x = a % W;
+			const int bs[4] = {x > 0 ? a - 1 : -1, x < W - 1 ? a + 1 : -1, a - W, a + W};
+			for (int b : bs) if (b >= 0 && b < N && !ink[b] && fid[b] < 0) { fid[b] = comp; px.push_back(b); }
+		}
+		if (comp++ == 0) continue;
+		std::set<int> E, Ms;
+		double sx = 0, sy = 0;
+		for (int a : px) {
+			sx += toX(a); sy += toY(a);
+			for (int d : NB) {
+				const int c = a + d; if (!ink[c]) continue;
+				if (hasCore && core[c]) { Ms.insert(massOf[c]); continue; }
+				const int el = elAt[own[c]];
+				if (el > 0) E.insert(el - 1); else if (el < 0) for (int k : inc[-el - 1]) E.insert(k);
+			}
+		}
+		FaceW F; F.x = sx / (double)px.size(); F.y = sy / (double)px.size(); F.area = (int)px.size(); F.runs = runsOf(px);
+		F.E.assign(E.begin(), E.end()); F.Ms.assign(Ms.begin(), Ms.end());
+		faces.push_back(std::move(F));
+	}
+	// gaura unei mase: hârtia închisă de masă împreună cu coardele ei PROPRII (vezi lines.js)
+	auto lineIdsOf = [&](const Edge& e) {
+		std::map<int, int> cnt;
+		for (int i : e.p) if (bestL[i] >= 0) cnt[bestL[i]]++;
+		std::vector<std::pair<int, int>> v(cnt.begin(), cnt.end());
+		std::stable_sort(v.begin(), v.end(), [](const std::pair<int, int>& u, const std::pair<int, int>& w) { return w.second != u.second ? w.second < u.second : u.first < w.first; });
+		std::vector<int> out; for (const auto& lc : v) out.push_back(lc.first);
+		return out;
+	};
+	std::vector<std::vector<int>> lid(edges.size());
+	for (size_t k = 0; k < edges.size(); k++) if (edges[k].alive) lid[k] = lineIdsOf(edges[k]);
+	std::unordered_map<int, std::vector<int>> elPix;
+	for (int i = 0; i < N; i++) if (rest(i)) { const int el = elAt[own[i]]; if (el) elPix[el].push_back(i); }
+	for (size_t mi = 0; mi < masses.size(); mi++) {
+		MassW& M = masses[mi];
+		auto on = [&](int id) { return nodes[id].masses.count((int)mi) > 0; };
+		std::vector<int> att;
+		for (size_t k = 0; k < edges.size(); k++) { const Edge& e = edges[k]; if (e.alive && (on(e.a) || on(e.b))) att.push_back((int)k); }
+		std::vector<int> wall = M.px;
+		for (int k : att) {
+			const Edge& e = edges[k];
+			if (!on(e.a) || !on(e.b)) continue;
+			if (!lid[k].empty()) {
+				const int l = lid[k][0];
+				bool other = false;
+				auto chk = [&](int f) { if (f != k && !lid[f].empty() && lid[f][0] == l) other = true; };
+				for (int f : att) { chk(f); if (other) break; }
+				if (!other) for (int f : inc[e.a]) { chk(f); if (other) break; }
+				if (!other) for (int f : inc[e.b]) { chk(f); if (other) break; }
+				if (other) continue;
+			}
+			for (int el : {k + 1, -(e.a + 1), -(e.b + 1)}) { auto it = elPix.find(el); if (it != elPix.end()) wall.insert(wall.end(), it->second.begin(), it->second.end()); }
+		}
+		int x0 = W, y0 = H, x1 = 0, y1 = 0;
+		for (int i : wall) { const int x = i % W, y = i / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+		x0 = std::max(0, x0 - 1); y0 = std::max(0, y0 - 1); x1 = std::min(W - 1, x1 + 1); y1 = std::min(H - 1, y1 + 1);
+		const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+		std::vector<uint8_t> st((size_t)bw * bh, 0); std::vector<int> q; // 1 perete, 2 hârtie de afară, 3 gaură
+		for (int i : wall) st[(size_t)((i / W) - y0) * bw + (i % W) - x0] = 1;
+		auto go = [&](int c, uint8_t v) { if (!st[c]) { st[c] = v; q.push_back(c); } };
+		for (int x = 0; x < bw; x++) { go(x, 2); go((bh - 1) * bw + x, 2); }
+		for (int y = 0; y < bh; y++) { go(y * bw, 2); go(y * bw + bw - 1, 2); }
+		for (size_t h = 0; h < q.size(); h++) {
+			const int c = q[h], x = c % bw; const uint8_t v = st[c];
+			if (x > 0) go(c - 1, v);
+			if (x < bw - 1) go(c + 1, v);
+			if (c >= bw) go(c - bw, v);
+			if (c + bw < bw * bh) go(c + bw, v);
+		}
+		q.clear();
+		std::set<int> fs;
+		int holes = 0;
+		for (int c = 0; c < bw * bh; c++) { // componentele închise care au și hârtie (nu doar cerneala altor trăsături)
+			if (st[c]) continue;
+			std::vector<int> comp{c};
+			st[c] = 3;
+			for (size_t h = 0; h < comp.size(); h++) {
+				const int d = comp[h], x = d % bw;
+				const int bs[4] = {x > 0 ? d - 1 : -1, x < bw - 1 ? d + 1 : -1, d >= bw ? d - bw : -1, d + bw < bw * bh ? d + bw : -1};
+				for (int b : bs) if (b >= 0 && !st[b]) { st[b] = 3; comp.push_back(b); }
+			}
+			bool paper = false;
+			for (int d : comp) { const int i = (y0 + d / bw) * W + x0 + (d % bw); if (!ink[i]) { paper = true; if (fid[i] > 0) fs.insert(fid[i] - 1); } }
+			if (paper) holes++;
+		}
+		M.holes = holes; M.faces.assign(fs.begin(), fs.end());
+	}
+
+	// 10. ieșirea: id-uri compacte; primitivele care revendică fiecare muchie (cea mai revendicată întâi); `through`
+	std::vector<int> nodeId(nodes.size(), -1), edgeId(edges.size(), -1);
+	{ int c = 0; for (size_t id = 0; id < nodes.size(); id++) if (nodes[id].alive) nodeId[id] = c++; }
+	{ int c = 0; for (size_t k = 0; k < edges.size(); k++) if (edges[k].alive) edgeId[k] = c++; }
+	auto NID = [&](int id) { if (nodeId[id] < 0) throw std::runtime_error("strokeGraph: muchie vie spre un nod mort (JS ar scrie undefined)"); return nodeId[id]; };
+	auto pairs = [&](const std::vector<int>& ks) { // muchiile (distincte) revendicate în primul rând de aceeași primitivă, câte două
+		std::vector<int> uniq; std::unordered_set<int> sk2;
+		for (int k : ks) if (sk2.insert(k).second) uniq.push_back(k);
+		js::OMap<int, std::vector<int>> by;
+		for (int k : uniq) { if (lid[k].empty()) continue; by.at(lid[k][0]).push_back(k); }
+		std::vector<IPair> out;
+		for (const auto& g : by.items) if (g.second.size() == 2) { int u = edgeId[g.second[0]], v = edgeId[g.second[1]]; if (v < u) std::swap(u, v); out.push_back(IPair{{u, v}}); }
+		return out;
+	};
+	auto pos = [&](const std::vector<int>& px) {
+		double sx = 0, sy = 0; for (int i : px) { sx += toX(i); sy += toY(i); }
+		sx /= (double)px.size(); sy /= (double)px.size();
+		int c = px[0]; double bd = js::INF;
+		for (int i : px) { const double dx = toX(i) - sx, dy = toY(i) - sy, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; c = i; } }
+		return c;
+	};
+	// punctele muchiilor: centrul cernelii pe normala locală (mijlocul porțiunii continue cu cel puțin jumătate de cerneală)
+	std::unordered_map<int, Pair> ref;
+	auto centerOn = [&](const std::vector<int>& p, int j) -> Pair {
+		const int i = p[j]; const double x = toX(i), y = toY(i);
+		const int a = p[std::max(0, j - 2)], b = p[std::min((int)p.size() - 1, j + 2)];
+		double ux = toX(b) - toX(a), uy = toY(b) - toY(a);
+		const double l = js::hypot(ux, uy);
+		if (l < 1e-9) return Pair{{x, y}};
+		ux /= l; uy /= l;
+		const double nx = -uy, ny = ux, smax = dt[i] + PX, st = PX / 4;
+		auto side = [&](double sg) {
+			double prev = model.inkAt(x, y), s = 0;
+			for (; s + st <= smax; s += st) {
+				const double v = model.inkAt(x + sg * (s + st) * nx, y + sg * (s + st) * ny);
+				if (v < 0.5) return s + st * (prev - 0.5) / js::max2(1e-9, prev - v);
+				prev = v;
+			}
+			return s;
+		};
+		const double s1 = side(1), s2 = side(-1), c = (s1 - s2) / 2;
+		return Pair{{x + c * nx, y + c * ny}};
+	};
+	Graph G;
+	for (size_t k = 0; k < edges.size(); k++) {
+		const Edge& e = edges[k]; if (!e.alive) continue;
+		GEdge o; o.id = edgeId[k]; o.a = NID(e.a); o.b = NID(e.b);
+		for (size_t j = 0; j < e.p.size(); j++) { const Pair q = centerOn(e.p, (int)j); if (!ref.count(e.p[j])) ref[e.p[j]] = q; o.points.push_back(q); }
+		double len = 0; for (size_t j = 1; j < o.points.size(); j++) len += js::hypot(o.points[j][0] - o.points[j - 1][0], o.points[j][1] - o.points[j - 1][1]);
+		for (int i : e.p) o.widths.push_back(js::max2(PX, 2 * dt[i] - PX));
+		o.length = len;
+		for (int l : lid[k]) o.lineIds.push_back(l + 1);
+		G.edges.push_back(std::move(o));
+	}
+	for (size_t id = 0; id < nodes.size(); id++) {
+		const Node& v = nodes[id]; if (!v.alive) continue;
+		const int c = pos(v.px);
+		GNode o; o.id = nodeId[id]; o.kind = v.kind;
+		auto it = ref.find(c);
+		if (it != ref.end()) { o.x = it->second[0]; o.y = it->second[1]; } else { o.x = toX(c); o.y = toY(c); }
+		for (int i : v.px) o.pixels.push_back(Pair{{(double)toX(i), (double)toY(i)}});
+		o.degree = (int)inc[id].size(); o.width = js::max2(PX, 2 * dt[c] - PX);
+		if (inc[id].size() >= 3) {
+			std::vector<int> ks;
+			for (size_t j = 0; j < inc[id].size(); j++) { const int k = inc[id][j]; if (indexOf(inc[id], k) == (int)j && edges[k].a != edges[k].b) ks.push_back(k); }
+			o.through = pairs(ks);
+		}
+		o.masses.assign(v.masses.begin(), v.masses.end());
+		if (v.hasLineIds) { o.hasLineIds = true; o.lineIds = IPair{{v.lineIds[0] + 1, v.lineIds[1] + 1}}; }
+		G.nodes.push_back(std::move(o));
+	}
+	for (size_t mi = 0; mi < masses.size(); mi++) {
+		const MassW& M = masses[mi];
+		double sx = 0, sy = 0; for (int i : M.px) { sx += toX(i); sy += toY(i); }
+		GMass o; o.id = (int)mi; o.x = sx / (double)M.px.size(); o.y = sy / (double)M.px.size(); o.area = (double)M.px.size(); o.runs = runsOf(M.px);
+		std::vector<int> ks;
+		for (size_t id = 0; id < nodes.size(); id++) if (nodes[id].alive && nodes[id].masses.count((int)mi)) { o.nodes.push_back(nodeId[id]); for (int k : inc[id]) ks.push_back(k); }
+		o.holes = M.holes; o.faces = M.faces;
+		std::vector<int> ks2; for (int k : ks) if (edges[k].a != edges[k].b) ks2.push_back(k);
+		o.through = pairs(ks2);
+		G.masses.push_back(std::move(o));
+	}
+	for (size_t fi = 0; fi < faces.size(); fi++) {
+		const FaceW& F = faces[fi];
+		GFace o; o.id = (int)fi; o.x = F.x; o.y = F.y; o.area = F.area; o.runs = F.runs;
+		for (int k : F.E) o.edges.push_back(edgeId[k]);
+		o.masses = F.Ms;
+		G.faces.push_back(std::move(o));
+	}
+	// golurile primitivelor (hârtie sau cerneala altcuiva): `ink` = cât din gol stă pe cerneală
+	for (size_t li = 0; li < lines.size(); li++) {
+		const Line& L = *lines[li];
+		if (L.gapFlags.empty()) continue;
+		for (size_t k = 1; k < L.points.size(); k++) {
+			if (!gapAt(L, k)) continue;
+			const double ax = L.points[k - 1][0], ay = L.points[k - 1][1], bx = L.points[k][0], by = L.points[k][1];
+			const int n = (int)js::max2(2, js::ceil(js::hypot(bx - ax, by - ay) / PX) + 1);
+			int on = 0;
+			for (int j = 0; j < n; j++) {
+				const double x = js::round(ax + (bx - ax) * j / (n - 1)), y = js::round(ay + (by - ay) * j / (n - 1));
+				if (x >= 0 && y >= 0 && x < W - 2 && y < H - 2 && ink[(size_t)((y + 1) * W + x + 1)]) on++;
+			}
+			GGap g; g.line = (int)li + 1; g.k = (int)k; g.a = Pair{{ax, ay}}; g.b = Pair{{bx, by}}; g.ink = (double)on / n;
+			G.gaps.push_back(g);
+		}
+	}
+	return G;
+}
+
+void mapGraph(Graph& g, const std::function<Pair(const Pair&)>& P, const std::function<double(double)>& S, const std::function<double(double)>& A, const std::function<double(double)>* R) {
+	for (auto& v : g.nodes) {
+		const Pair q = P(Pair{{v.x, v.y}}); v.x = q[0]; v.y = q[1];
+		for (auto& p : v.pixels) p = P(p);
+		v.width = S(v.width);
+	}
+	for (auto& e : g.edges) {
+		for (auto& p : e.points) p = P(p);
+		for (auto& w : e.widths) w = S(w);
+		double len = 0; for (size_t j = 1; j < e.points.size(); j++) len += js::hypot(e.points[j][0] - e.points[j - 1][0], e.points[j][1] - e.points[j - 1][1]);
+		e.length = R ? (*R)(e.length) : len;
+	}
+	auto runs = [&](std::vector<Run>& rs) {
+		for (auto& r : rs) { const Pair a = P(Pair{{r[1], r[0]}}), b = P(Pair{{r[2], r[0]}}); r = Run{{a[1], a[0], b[0]}}; }
+	};
+	for (auto& M : g.masses) { const Pair q = P(Pair{{M.x, M.y}}); M.x = q[0]; M.y = q[1]; M.area = A(M.area); runs(M.runs); }
+	for (auto& F : g.faces) { const Pair q = P(Pair{{F.x, F.y}}); F.x = q[0]; F.y = q[1]; F.area = A(F.area); runs(F.runs); }
+	for (auto& G : g.gaps) { G.a = P(G.a); G.b = P(G.b); if (R) G.ink = (*R)(G.ink); }
+}
+
+} // namespace lines

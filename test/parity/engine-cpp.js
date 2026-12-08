@@ -1,6 +1,7 @@
-/* IDSR · adaptorul motorului C++17 (port/cpp17/build/idsr --batch): UN singur proces pentru tot lotul.
+/* IDSR · adaptorul motorului C++17 (port/cpp17/build/idsr --batch): UN singur proces pentru un lot.
    Cererea: antet JSON pe o linie + octeții imaginii (gray-f32le sau rgba8); răspunsul: o linie NDJSON pe cerere.
-   Adaptorul NU completează nimic din ce motorul nu dă: ce lipsește (CP1: res.graph) se semnalează explicit. */
+   Adaptorul NU completează nimic din ce motorul nu dă: ce lipsește se semnalează explicit (inclusiv o întrebare
+   inspect care n-a fost pusă în „want”). */
 'use strict';
 const { spawnSync } = require('child_process');
 const fs = require('fs');
@@ -9,7 +10,7 @@ const path = require('path');
 
 const BIN = process.env.IDSR_BIN || path.join(__dirname, '..', '..', 'port', 'cpp17', 'build', 'idsr');
 
-// reqs: [{ id, image: { gray: Float32Array | data: Uint8ClampedArray, width, height }, opts? }] → Map id → răspuns
+// reqs: [{ id, image: { gray: Float32Array | data: Uint8ClampedArray, width, height }, opts?, want? }] → Map id → răspuns
 function runBatch(reqs) {
 	if (!fs.existsSync(BIN)) throw new Error(`motorul C++ lipsește: ${path.relative(process.cwd(), BIN)} (rulează port/cpp17/build.sh)`);
 	if (os.endianness() !== 'LE') throw new Error('protocolul gray-f32le cere o mașină little-endian');
@@ -23,7 +24,9 @@ function runBatch(reqs) {
 		} else {
 			format = 'rgba8'; bytes = Buffer.from(im.data.buffer, im.data.byteOffset, im.data.byteLength);
 		}
-		parts.push(Buffer.from(JSON.stringify({ id: r.id, width: im.width, height: im.height, format, opts: r.opts || {} }) + '\n'), bytes);
+		const hdr = { id: r.id, width: im.width, height: im.height, format, opts: r.opts || {} };
+		if (r.want && r.want.length) hdr.want = r.want;
+		parts.push(Buffer.from(JSON.stringify(hdr) + '\n'), bytes);
 	}
 	const p = spawnSync(BIN, ['--batch'], { input: Buffer.concat(parts), maxBuffer: 1 << 30 });
 	if (p.error) throw p.error;
@@ -38,8 +41,79 @@ function runBatch(reqs) {
 function resultOf(batch, id, need = []) {
 	const r = batch.get(id);
 	if (!r.ok) throw new Error(`motorul C++: ${r.error}`);
-	for (const k of need) if (!(k in r.res)) throw new Error(`motorul C++ nu dă încă res.${k} (neportat în acest punct de control)`);
+	for (const k of need) if (!(k in r.res) || r.res[k] === null) throw new Error(`motorul C++ nu dă res.${k}`);
 	return r.res;
 }
 
-module.exports = { BIN, runBatch, resultOf };
+// ------------------------------------------------------------------ întrebările inspect (protocolul „want”)
+// forma canonică a unei întrebări (aceeași cheie pentru JS și C++: exclude/keep absente = null, ca în inspect.js)
+const Q = {
+	masses: () => ({ q: 'masses' }),
+	ends: () => ({ q: 'ends' }),
+	region: (x, y, r, exclude, keep) => ({ q: 'region', x, y, r, exclude: exclude || null, keep: keep || null }),
+	end: (line, end) => ({ q: 'end', line, end: end ? 1 : 0 }),
+	along: (line) => ({ q: 'along', line }),
+	allEnds: () => ({ q: 'end', line: '*' }),
+	allAlong: () => ({ q: 'along', line: '*' }),
+};
+const qkey = (q) => JSON.stringify(q);
+
+// răspunsul JS la aceeași întrebare (P = inspect.js prepare(image, res)); o excepție devine { error } ca în C++
+function answerJS(P, res, q) {
+	try {
+		switch (q.q) {
+			case 'masses': return P.masses();
+			case 'ends': return P.ends();
+			case 'region': return P.inspectRegion(q.x, q.y, q.r, q.exclude, q.keep);
+			case 'end': return q.line === '*' ? res.lines.map((L) => [P.inspectEnd(L.id, 0), P.inspectEnd(L.id, 1)]) : P.inspectEnd(q.line, q.end);
+			case 'along': return q.line === '*' ? res.lines.map((L) => P.inspectAlong(L.id)) : P.inspectAlong(q.line);
+		}
+	} catch (e) { return { error: String(e && e.message) }; }
+	throw new Error(`întrebare inspect necunoscută: ${q.q}`);
+}
+
+// P (forma inspect.js prepare) din răspunsurile C++ la `want`: doar întrebările puse; altele → eroare explicită
+function inspectOf(batch, id, res, want) {
+	const r = batch.get(id);
+	if (!r.ok) throw new Error(`motorul C++: ${r.error}`);
+	if (!Array.isArray(r.inspect) || r.inspect.length !== want.length) throw new Error('motorul C++ nu a răspuns la toate întrebările inspect');
+	const map = new Map(want.map((q, k) => [qkey(q), r.inspect[k]]));
+	const get = (q) => {
+		const k = qkey(q);
+		if (!map.has(k)) throw new Error(`motorul C++: întrebarea inspect ${k} nu a fost pusă în „want”`);
+		const a = map.get(k);
+		if (a && !Array.isArray(a) && typeof a.error === 'string') throw new Error(`motorul C++ (inspect): ${a.error}`);
+		return JSON.parse(JSON.stringify(a)); // (o copie: consumatorul n-are cum să schimbe răspunsul păstrat)
+	};
+	const idx = (lineId) => res.lines.findIndex((L) => L.id === lineId);
+	return {
+		masses: () => get(Q.masses()),
+		ends: () => get(Q.ends()),
+		inspectRegion: (x, y, rr, exclude, keep) => get(Q.region(x, y, rr, exclude, keep)),
+		inspectEnd: (lineId, end) => { const k = idx(lineId); return k < 0 ? null : get(Q.allEnds())[k][end ? 1 : 0]; },
+		inspectAlong: (lineId) => { const k = idx(lineId); return k < 0 ? null : get(Q.allAlong())[k]; },
+	};
+}
+
+// P înfășurat: aceleași răspunsuri, plus jurnalul întrebărilor puse (pentru paritate: răspunsul JS, în forma JSON)
+function recording(P, res) {
+	const log = new Map();
+	const rec = (q, f) => {
+		let v, err = null;
+		try { v = f(); } catch (e) { err = e; }
+		const k = qkey(q);
+		if (!log.has(k)) log.set(k, { q, js: err ? { error: String(err && err.message) } : JSON.parse(JSON.stringify(v === undefined ? null : v)) });
+		if (err) throw err;
+		return v;
+	};
+	const W = {
+		masses: () => rec(Q.masses(), () => P.masses()),
+		ends: () => rec(Q.ends(), () => P.ends()),
+		inspectRegion: (x, y, r, exclude, keep) => rec(Q.region(x, y, r, exclude, keep), () => P.inspectRegion(x, y, r, exclude, keep)),
+		inspectEnd: (lineId, end) => rec(Q.end(lineId, end), () => P.inspectEnd(lineId, end)),
+		inspectAlong: (lineId) => rec(Q.along(lineId), () => P.inspectAlong(lineId)),
+	};
+	return { P: W, log, res };
+}
+
+module.exports = { BIN, runBatch, resultOf, Q, qkey, answerJS, inspectOf, recording };

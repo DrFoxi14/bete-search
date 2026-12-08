@@ -1,6 +1,7 @@
 #!/bin/sh
 # IDSR · port C++17 · construcția: doar STL, clang++ -std=c++17 -O3, fără contracții FMA (paritate cu V8).
-#   ./build.sh            → build/idsr
+#   ./build.sh            → build/idsr (motorul + src/inspect/, rulat doar la cererile cu "want")
+#   INSPECT=0 ./build.sh  → build/idsr fără inspect (producție: "want" e refuzat explicit)
 #   CXX=g++ ./build.sh    → alt compilator C++17
 set -eu
 cd "$(dirname "$0")"
@@ -29,6 +30,10 @@ if ! $CXX -std=c++17 -O2 build/tc_check.cpp -o build/tc_check 2> build/tc_check.
 fi
 build/tc_check || { echo "build.sh: std::to_chars(double) dă o formă greșită cu $CXX" >&2; exit 1; }
 
-# 2. motorul
-$CXX $FLAGS src/main.cpp src/lines/*.cpp -o build/idsr
+# 2. motorul (inspect.js e un modul separat: motorul nu depinde de el)
+if [ "${INSPECT:-1}" = "0" ]; then
+	$CXX $FLAGS -DIDSR_NO_INSPECT src/main.cpp src/lines/*.cpp -o build/idsr
+else
+	$CXX $FLAGS src/main.cpp src/lines/*.cpp src/inspect/*.cpp -o build/idsr
+fi
 echo "build/idsr"

@@ -70,6 +70,21 @@ inline double hypot(double a, double b) {
 	const double p = x / m, q = y / m;
 	return std::sqrt(p * p + q * q) * m;
 }
+// Math.hypot cu 3 argumente (nullVec din inspect.js): același algoritm ca mai sus, scris la aritatea lui — valorile
+// normalizate la maxim, însumate compensat (Kahan; la 2 argumente compensarea e exact 0 și dă formula de sus), √ × maxim.
+inline double hypot3(double a, double b, double c) {
+	const double v[3] = {std::fabs(a), std::fabs(b), std::fabs(c)};
+	bool nan = false; double m = 0;
+	for (double x : v) { if (std::isnan(x)) nan = true; else if (x > m) m = x; }
+	if (std::isinf(m)) return INF;
+	if (nan) return NaN;
+	if (m == 0) return 0;
+	double sum = 0, comp = 0;
+	for (double x : v) { const double n = x / m, s = n * n - comp, p = sum + s; comp = (p - sum) - s; sum = p; }
+	return std::sqrt(sum) * m;
+}
+// atan2 / acos / cos: <cmath> diferă de V8 cu ~1 ulp pe o parte din argumente (elipsele din inspect). Decizia D-C5,
+// 2026-12-08: rămân pe <cmath>; paritatea admite abaterea doar pe câmpurile continue (test/parity/view.js, LIBM_FIELDS).
 inline double atan2(double y, double x) { return std::atan2(y, x); }
 inline double atan(double x) { return std::atan(x); }
 inline double acos(double x) { return std::acos(x); }

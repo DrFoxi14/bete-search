@@ -19,6 +19,7 @@ constexpr double PX = 1;
 constexpr double DEG = js::PI / 180;
 inline double U(double t) { return t > PX ? t : PX; } // grosimea, cu podeaua de eșantionare
 inline double clamp(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+using Pair = std::array<double, 2>;
 
 // ------------------------------------------------------------------ intrarea
 struct Image {
@@ -113,6 +114,7 @@ struct Det {
 struct InkModel {
 	bool dark = true;
 	const js::F32* gray = nullptr; int w = 0, h = 0;
+	std::shared_ptr<const js::F32> grayKeep; // (opțional) ține în viață imaginea la care arată `gray`: modelul rămâne valid oricum s-ar muta rezultatul
 	int T = 0, tx = 0, ty = 0;
 	js::F32 Pm;
 	double Q = 0, minC = 0;
@@ -143,13 +145,30 @@ struct Stats {
 	long long msDetect = 0, msGroup = 0;
 };
 struct SkRaw { std::vector<uint8_t> m; double mW = 0; };
+
+// ------------------------------------------------------------------ graful trăsăturilor (res.graph, §13b) — numai cerneală
+// (coordonatele sunt double: după mapBack/finalize, pixelii și șirurile devin numere oarecare)
+using IPair = std::array<int, 2>;
+using Run = std::array<double, 3>; // [y, x0, x1]
+struct GNode {
+	int id = 0; std::string kind; double x = 0, y = 0;
+	std::vector<Pair> pixels; int degree = 0; double width = 0;
+	std::vector<IPair> through; std::vector<int> masses;
+	bool hasLineIds = false; IPair lineIds{{0, 0}};
+};
+struct GEdge { int id = 0, a = 0, b = 0; std::vector<Pair> points; std::vector<double> widths; double length = 0; std::vector<int> lineIds; };
+struct GMass { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> nodes; int holes = 0; std::vector<int> faces; std::vector<IPair> through; };
+struct GFace { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> edges, masses; };
+struct GGap { int line = 0, k = 0; Pair a{{0, 0}}, b{{0, 0}}; double ink = 0; };
+struct Graph { std::vector<GNode> nodes; std::vector<GEdge> edges; std::vector<GMass> masses; std::vector<GFace> faces; std::vector<GGap> gaps; };
+
 struct Result {
 	std::vector<LineP> lines;
 	int chains = 0, tokens = 0;
+	bool hasGraph = false; Graph graph; // (JS: res.graph = null fără model sau fără schelet brut)
 	Stats stats;
-	// (pentru graful trăsăturilor, CP2)
 	InkModelP model; bool hasRaw = false; SkRaw raw;
-	js::F32 gray; int w = 0, h = 0; double fx = 1, fy = 1, f = 1;
+	std::shared_ptr<const js::F32> gray; int w = 0, h = 0; double fx = 1, fy = 1, f = 1; // (gray: imaginea de lucru, pe heap)
 };
 
 // opțiunile cererii: doar calea DEFAULTS (orice altă opțiune e refuzată înainte de apel, D-C3)
@@ -184,12 +203,18 @@ void convX3(const F32& src, int w, int h, const Kernels& K, float* dG, float* d1
 void convY5(const float* tG, const float* t1, const float* t2, int w, int h, const Kernels& K, float* rx, float* ry, float* rxx, float* rxy, float* ryy);
 InkModelP inkModel(const F32& gray, int w, int h, double noise, int pol, double tile, double frac);
 std::vector<uint8_t> coreOf(const InkModel& model, double mW, bool& any);
+// graful trăsăturilor (graph.cpp): pe coordonatele de lucru, înainte de mapBack/finalize
+Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<LineP>& lines);
+// coordonatele grafului: P puncte, S mărimi fără direcție, A arii; R (la rotunjire) și pe lungimi și fracții;
+// fără R (nullptr), lungimea muchiei se măsoară din nou pe punctele transformate
+void mapGraph(Graph& g, const std::function<Pair(const Pair&)>& P, const std::function<double(double)>& S, const std::function<double(double)>& A, const std::function<double(double)>* R);
+// golul k (între punctele k − 1 și k) al unei linii: ca „L.gapFlags && L.gapFlags[k]” din JS
+inline bool gapAt(const Line& L, size_t k) { return k < L.gapFlags.size() && L.gapFlags[k] != 0; }
 
 // ------------------------------------------------------------------ geometria lanțurilor (§9), pe orice fel de punct
 // (în JS aceleași funcții primesc obiecte { x, y, … }: aici un accesor gx/gy pe fiecare tip)
 struct XY { double x = 0, y = 0; };
 struct SkPt { double x = 0, y = 0, w = js::NaN; bool tip = false; }; // punctul unei ramuri de schelet { x, y, w, tip }
-using Pair = std::array<double, 2>;
 inline double gx(const PtP& p) { return p->x; } inline double gy(const PtP& p) { return p->y; }
 inline double gx(const XY& p) { return p.x; } inline double gy(const XY& p) { return p.y; }
 inline double gx(const SkPt& p) { return p.x; } inline double gy(const SkPt& p) { return p.y; }

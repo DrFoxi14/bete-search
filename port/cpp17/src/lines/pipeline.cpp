@@ -1,5 +1,5 @@
 // IDSR · port C++17 · lines.js: prepare, toWorking, laterStages, coverageOf, mapBack, smoothStraight, finalize, statsOf,
-// detect — calea DEFAULTS (D-C3), 1:1 cu JS. Stratul 1. Graful trăsăturilor (strokeGraph, mapGraph) vine în CP2.
+// detect — calea DEFAULTS (D-C3), 1:1 cu JS. Stratul 1. Graful trăsăturilor (strokeGraph, mapGraph) e în graph.cpp.
 #pragma STDC FP_CONTRACT OFF
 
 #include <chrono>
@@ -77,7 +77,7 @@ bool coverageOf(const std::vector<LineP>& lines, const InkModel* model, double& 
 	return true;
 }
 
-void mapBack(std::vector<LineP>& lines, double fx, double fy) {
+void mapBack(std::vector<LineP>& lines, Graph* graph, double fx, double fy) {
 	if (fx == 1 && fy == 1) return;
 	const double f = js::sqrt(fx * fy);
 	auto X = [&](double v) { return (v + 0.5) * fx - 0.5; };
@@ -94,6 +94,7 @@ void mapBack(std::vector<LineP>& lines, double fx, double fy) {
 		} else L.length = chainLen(L.points) + (L.closed ? js::hypot(L.points[0][0] - L.points.back()[0], L.points[0][1] - L.points.back()[1]) : 0);
 		if (L.hasCircle) L.circle = Circle{X(L.circle.cx), Y(L.circle.cy), L.circle.r * f, L.circle.rms * f};
 	}
+	if (graph) mapGraph(*graph, [&](const Pair& p) { return Pair{{X(p[0]), Y(p[1])}}; }, [&](double v) { return v * f; }, [&](double v) { return v * fx * fy; }, nullptr);
 }
 
 void smoothStraight(Line& L, double f) {
@@ -115,7 +116,7 @@ void smoothStraight(Line& L, double f) {
 	}
 }
 
-void finalize(std::vector<LineP>& lines, double f) {
+void finalize(std::vector<LineP>& lines, Graph* graph, double f) {
 	auto r3 = [](double v) { return js::round(v * 1000) / 1000; };
 	for (size_t i = 0; i < lines.size(); i++) {
 		Line& L = *lines[i];
@@ -126,6 +127,10 @@ void finalize(std::vector<LineP>& lines, double f) {
 		L.length = r3(L.length); L.angle = r3(L.angle); L.thickness = r3(L.thickness); L.contrast = r3(L.contrast);
 		L.maxDev = r3(L.maxDev); L.rms = r3(L.rms); L.gapLength = r3(L.gapLength);
 	}
+	if (graph) {
+		const std::function<double(double)> R = r3;
+		mapGraph(*graph, [&](const Pair& p) { return Pair{{r3(p[0]), r3(p[1])}}; }, R, R, &R);
+	}
 }
 
 } // namespace
@@ -134,8 +139,10 @@ Result detect(const Image& image) {
 	const auto t0 = std::chrono::steady_clock::now();
 	Result R;
 	Prep prep = prepare(image);
-	R.gray = std::move(prep.gray); // (modelul cernelii ține un pointer la R.gray: nu se mai mută după acest punct)
-	const F32& gray = R.gray; const int w = prep.w, h = prep.h; const double f = prep.f;
+	// imaginea de lucru stă pe heap: modelul cernelii arată la ea (și o ține în viață), oricum s-ar muta rezultatul
+	const auto grayP = std::make_shared<const F32>(std::move(prep.gray));
+	R.gray = grayP;
+	const F32& gray = *grayP; const int w = prep.w, h = prep.h; const double f = prep.f;
 	Opts& o0 = prep.o;
 	thresholds(o0);
 	Opts o = toWorking(o0, f);
@@ -146,6 +153,7 @@ Result detect(const Image& image) {
 	GroupRes gr = groupStage(gray, w, h, det, ol);
 	std::vector<LineP> lines = gr.lines;
 	InkModelP model = inkModel(gray, w, h, det.noise, det.pol, tileOf(ol, w, h, &det), 0);
+	if (model) model->grayKeep = grayP;
 	const std::vector<LineP> extra = peelPass(gray, w, h, lines, ol, det.noise, model.get());
 	lines.insert(lines.end(), extra.begin(), extra.end());
 	const double p95 = widthP95(&det), skMaxWidth = p95 > 0 ? js::min2(ol.maxWidth, js::max2(3 * PX, 2 * p95)) : ol.maxWidth;
@@ -159,9 +167,11 @@ Result detect(const Image& image) {
 		lines = kept;
 	}
 	double cov = 0; const bool hasCov = coverageOf(lines, model.get(), cov);
+	// graful trăsăturilor (numai cerneală): scheletul brut + masele 2D + fețele, legate de primitivele de mai sus
+	if (sk.hasRaw && model) { R.hasGraph = true; R.graph = strokeGraph(*model, sk.raw, lines); }
 	const auto t2 = std::chrono::steady_clock::now();
-	mapBack(lines, prep.fx, prep.fy);
-	finalize(lines, f);
+	mapBack(lines, R.hasGraph ? &R.graph : nullptr, prep.fx, prep.fy);
+	finalize(lines, R.hasGraph ? &R.graph : nullptr, f);
 	R.lines = lines; R.chains = gr.chains; R.tokens = gr.tokens;
 	R.model = model; R.hasRaw = sk.hasRaw; R.raw = sk.raw;
 	R.w = w; R.h = h; R.fx = prep.fx; R.fy = prep.fy; R.f = f;

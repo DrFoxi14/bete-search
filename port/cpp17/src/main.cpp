@@ -2,14 +2,16 @@
 //
 //   idsr --batch
 //     stdin : pentru fiecare cerere, o linie JSON (antetul) terminată cu '\n', urmată imediat de octeții imaginii:
-//             {"id":…, "width":W, "height":H, "format":"gray-f32le"|"rgba8", "opts":{}, "want":[]}
+//             {"id":…, "width":W, "height":H, "format":"gray-f32le"|"rgba8", "opts":{}, "want":[…]}
 //             gray-f32le = W·H valori float32 little-endian (0 = negru … 1 = alb), rând cu rând (Float32Array);
 //             rgba8      = W·H·4 octeți RGBA, rând cu rând (ImageData.data).
-//     stdout: câte o linie JSON pe cerere: {"id":…,"ok":true,"res":{lines, chains, tokens, stats}}
+//     stdout: câte o linie JSON pe cerere: {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats}[,"inspect":[…]]}
 //             sau {"id":…,"ok":false,"error":"…"} — o cerere greșită nu oprește lotul.
 //
-// D-C3: doar calea DEFAULTS. Orice cheie în "opts" e refuzată explicit (nu se ignoră în tăcere). "want" (inspect)
-// și res.graph sosesc în CP2; până atunci "want" nevid e refuzat explicit.
+// D-C3: doar calea DEFAULTS. Orice cheie în "opts" e refuzată explicit (nu se ignoră în tăcere).
+// "want": întrebările pentru inspect.js (src/inspect/, decuplat de motor; vezi inspect.hpp). Fără "want" (sau gol),
+// inspecția nu rulează deloc; răspunsurile vin în "inspect", în ordinea întrebărilor. Un executabil construit cu
+// INSPECT=0 (IDSR_NO_INSPECT) refuză explicit orice "want" nevid.
 #pragma STDC FP_CONTRACT OFF
 
 #include <cstdio>
@@ -19,6 +21,9 @@
 
 #include "io/json.hpp"
 #include "lines/lines.hpp"
+#ifndef IDSR_NO_INSPECT
+#include "inspect/inspect.hpp"
+#endif
 
 namespace {
 
@@ -54,6 +59,68 @@ void writeStats(io::JW& j, const lines::Stats& S) {
 	j.ki("chains", S.chains); j.ki("tokens", S.tokens);
 	j.key("coveragePct"); if (S.hasCoverage) j.num(S.coveragePct); else j.null();
 	j.ki("msDetect", S.msDetect); j.ki("msGroup", S.msGroup);
+	j.endObj();
+}
+
+void writePair(io::JW& j, const lines::Pair& p) { j.beginArr(); j.num(p[0]); j.num(p[1]); j.endArr(); }
+void writeInts(io::JW& j, const std::vector<int>& v) { j.beginArr(); for (int x : v) j.integer(x); j.endArr(); }
+void writeIPairs(io::JW& j, const std::vector<lines::IPair>& v) { j.beginArr(); for (const auto& p : v) { j.beginArr(); j.integer(p[0]); j.integer(p[1]); j.endArr(); } j.endArr(); }
+void writeRuns(io::JW& j, const std::vector<lines::Run>& v) { j.beginArr(); for (const auto& r : v) { j.beginArr(); j.num(r[0]); j.num(r[1]); j.num(r[2]); j.endArr(); } j.endArr(); }
+
+// res.graph, cu cheile în ordinea din lines.js (strokeGraph §10)
+void writeGraph(io::JW& j, const lines::Graph& g) {
+	j.beginObj();
+	j.key("nodes"); j.beginArr();
+	for (const auto& v : g.nodes) {
+		j.beginObj();
+		j.ki("id", v.id); j.ks("kind", v.kind); j.kn("x", v.x); j.kn("y", v.y);
+		j.key("pixels"); j.beginArr(); for (const auto& p : v.pixels) writePair(j, p); j.endArr();
+		j.ki("degree", v.degree); j.kn("width", v.width);
+		j.key("through"); writeIPairs(j, v.through);
+		j.key("masses"); writeInts(j, v.masses);
+		if (v.hasLineIds) { j.key("lineIds"); j.beginArr(); j.integer(v.lineIds[0]); j.integer(v.lineIds[1]); j.endArr(); }
+		j.endObj();
+	}
+	j.endArr();
+	j.key("edges"); j.beginArr();
+	for (const auto& e : g.edges) {
+		j.beginObj();
+		j.ki("id", e.id); j.ki("a", e.a); j.ki("b", e.b);
+		j.key("points"); j.beginArr(); for (const auto& p : e.points) writePair(j, p); j.endArr();
+		j.key("widths"); j.beginArr(); for (double w : e.widths) j.num(w); j.endArr();
+		j.kn("length", e.length);
+		j.key("lineIds"); writeInts(j, e.lineIds);
+		j.endObj();
+	}
+	j.endArr();
+	j.key("masses"); j.beginArr();
+	for (const auto& M : g.masses) {
+		j.beginObj();
+		j.ki("id", M.id); j.kn("x", M.x); j.kn("y", M.y); j.kn("area", M.area);
+		j.key("runs"); writeRuns(j, M.runs);
+		j.key("nodes"); writeInts(j, M.nodes);
+		j.ki("holes", M.holes);
+		j.key("faces"); writeInts(j, M.faces);
+		j.key("through"); writeIPairs(j, M.through);
+		j.endObj();
+	}
+	j.endArr();
+	j.key("faces"); j.beginArr();
+	for (const auto& F : g.faces) {
+		j.beginObj();
+		j.ki("id", F.id); j.kn("x", F.x); j.kn("y", F.y); j.kn("area", F.area);
+		j.key("runs"); writeRuns(j, F.runs);
+		j.key("boundary"); j.beginObj(); j.key("edges"); writeInts(j, F.edges); j.key("masses"); writeInts(j, F.masses); j.endObj();
+		j.endObj();
+	}
+	j.endArr();
+	j.key("gaps"); j.beginArr();
+	for (const auto& G : g.gaps) {
+		j.beginObj();
+		j.ki("line", G.line); j.ki("k", G.k); j.key("a"); writePair(j, G.a); j.key("b"); writePair(j, G.b); j.kn("ink", G.ink);
+		j.endObj();
+	}
+	j.endArr();
 	j.endObj();
 }
 
@@ -104,10 +171,14 @@ int batch() {
 				if (o->kind != io::JV::Obj) throw std::runtime_error("cererea: \"opts\" trebuie să fie un obiect");
 				if (!o->o.empty()) throw std::runtime_error("neportat: opțiunea \"" + o->o[0].first + "\" (D-C3: doar calea DEFAULTS)");
 			}
-			if (const io::JV* wnt = h.get("want")) {
-				if (wnt->kind != io::JV::Arr) throw std::runtime_error("cererea: \"want\" trebuie să fie un tablou");
-				if (!wnt->a.empty()) throw std::runtime_error("neportat încă: \"want\" (inspect.js vine în CP2)");
-			}
+			const io::JV* wnt = h.get("want");
+			if (wnt && wnt->kind != io::JV::Arr) throw std::runtime_error("cererea: \"want\" trebuie să fie un tablou");
+			const bool wantInspect = wnt && !wnt->a.empty();
+#ifdef IDSR_NO_INSPECT
+			if (wantInspect) throw std::runtime_error("cererea: \"want\" cere inspect.js, dar executabilul e construit fără el (INSPECT=0)");
+#else
+			const std::vector<inspect::Query> queries = wantInspect ? inspect::parseWant(*wnt) : std::vector<inspect::Query>();
+#endif
 			lines::Image img; img.width = w; img.height = hh;
 			if (fmt->s == "gray-f32le") {
 				img.hasGray = true; img.gray = js::F32((size_t)w * hh);
@@ -121,8 +192,16 @@ int batch() {
 			j.key("res"); j.beginObj();
 			j.key("lines"); j.beginArr(); for (const auto& L : R.lines) writeLine(j, *L); j.endArr();
 			j.ki("chains", R.chains); j.ki("tokens", R.tokens);
+			j.key("graph"); if (R.hasGraph) writeGraph(j, R.graph); else j.null();
 			j.key("stats"); writeStats(j, R.stats);
 			j.endObj();
+#ifndef IDSR_NO_INSPECT
+			if (wantInspect) { // inspect.js pe imaginea ORIGINALĂ și pe rezultatul final, doar citit
+				const js::F32 g0 = img.hasGray ? img.gray : lines::toGray(img.rgba, w, hh);
+				inspect::Inspector P(g0, w, hh, R.lines, R.stats.polarity == "light");
+				j.key("inspect"); inspect::writeAnswers(j, P, queries, R.lines);
+			}
+#endif
 			j.endObj();
 		} catch (const std::exception& e) {
 			if (!payloadRead) { std::fprintf(stderr, "idsr: antet de nefolosit, lotul se oprește: %s\n", e.what()); io::JW k; k.beginObj(); k.key("id"); k.null(); k.kb("ok", false); k.ks("error", e.what()); k.endObj(); std::fputs((k.out + "\n").c_str(), stdout); return 2; }
