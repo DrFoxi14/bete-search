@@ -3026,7 +3026,6 @@ function LineDetectorFactory() {
 		if (!model) model = inkModel(gray, w, h, noise, pol, { tile: tileOf(o, w, h) });
 		if (!model) return none;
 		const { dark, Pat, Q, inkAt, W, H, dt } = model;
-		const chamfer = (src, dst) => chamferDT(W, H, src, dst);
 		// grosimea de lucru a scheletului (plafonată după grosimile măsurate la detecție; altfel grosimea maximă căutată)
 		const mW = o.skMaxWidth || o.maxWidth;
 		// subțierea depinde doar de imagine și de grosimea de lucru: se ține minte
@@ -3036,14 +3035,8 @@ function LineDetectorFactory() {
 		else {
 		m = model.m.slice();
 		// pete mai groase decât grosimea maximă nu sunt linii: se scot (și grăbesc subțierea)
-		const R0 = mW / 2 + PX;
-		let anyCore = false;
-		for (let i = 0; i < W * H; i++) if (dt[i] > R0) { anyCore = true; break; }
-		if (anyCore) {
-			const d2 = new Float32Array(W * H);
-			chamfer((i) => !(dt[i] > R0), d2);
-			for (let i = 0; i < W * H; i++) if (m[i] && d2[i] <= R0 + PX) m[i] = 0;
-		}
+		const core = coreOf(model, mW);
+		if (core) for (let i = 0; i < W * H; i++) if (core[i]) m[i] = 0;
 
 		// 3. subțiere Zhang–Suen
 		cand = [];
@@ -3073,7 +3066,7 @@ function LineDetectorFactory() {
 		if (store) store.thin = { key: thinKey, m: m.slice(), cand: cand.slice() };
 		}
 		const sk = cand;
-		if (!sk.length) return none;
+		if (!sk.length) return Object.assign({}, none, { raw: { m, mW } });
 
 		// 4. noduri: capete (o singură trecere) și îmbinări (≥ 3 treceri), grupate pe insule
 		const NB = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
@@ -3146,6 +3139,8 @@ function LineDetectorFactory() {
 			node[i] = 3; vis[i] = 1;
 			branches.push(trace(i, q));
 		}
+		// scheletul subțiat (nimic din ce urmează nu-l mai schimbă): din el se face graful trăsăturilor (strokeGraph)
+		const raw = { m, mW };
 
 		// 6. curățare: mustățile (ramuri scurte cu un capăt liber, născute din colțurile unei trăsături groase)
 		const BR = branches.filter((p) => p.length >= 2).map((p) => ({ p, alive: true }));
@@ -3496,7 +3491,7 @@ function LineDetectorFactory() {
 				k = e + 1;
 			}
 		}
-		if (!add.length) return Object.assign({}, none, { rejected: skRej });
+		if (!add.length) return Object.assign({}, none, { rejected: skRej, raw });
 
 		// 10. capăt la capăt: o bucată nouă care continuă o linie veche scurtă (cotitură mai mică decât un colț,
 		//     aceeași grosime) devine o singură linie cu ea — piciorul unui „A” prins pe jumătate de prima trecere
@@ -3559,7 +3554,518 @@ function LineDetectorFactory() {
 				});
 			}
 		}
-		return { add: add.filter((N) => !N.stub), drop, rejected: skRej };
+		return { add: add.filter((N) => !N.stub), drop, rejected: skRej, raw };
+	}
+
+	// pixelii de cerneală prea groși pentru grosimea de lucru (petele 2D): exact cei pe care trecerea de schelet îi scoate
+	function coreOf(model, mW) {
+		const { W, H, m, dt } = model, R0 = mW / 2 + PX;
+		let any = false;
+		for (let i = 0; i < W * H; i++) if (dt[i] > R0) { any = true; break; }
+		if (!any) return null;
+		const d2 = new Float32Array(W * H), core = new Uint8Array(W * H);
+		chamferDT(W, H, (i) => !(dt[i] > R0), d2);
+		for (let i = 0; i < W * H; i++) if (m[i] && d2[i] <= R0 + PX) core[i] = 1;
+		return core;
+	}
+
+	// ------------------------------------------------------------------
+	// 13b. GRAFUL TRĂSĂTURILOR (res.graph) — numai cerneală, nicio interpretare muzicală.
+	//     Scheletul BRUT (pașii 4–5 de mai sus, înainte de curățările și unificările cu praguri de unghi) devine graf:
+	//       noduri — capete libere, îmbinări, colțuri, atașări la o masă, bucle fără nod, puncte izolate;
+	//       muchii — lanțuri de pixeli de schelet între două noduri (deci mereu pe cerneală), cu grosimea locală;
+	//       mase   — petele 2D, prea groase ca să fie trăsături (scoase din schelet), cu nodurile care le ating;
+	//       fețe   — hârtia închisă de cerneală (componente 4-conexe mărginite), cu elementele care o mărginesc.
+	//     Invarianții (toți de conexitate sau incluziune, relativi la grosimea locală a cernelii):
+	//       • o mustață (ramură cu capăt liber) al cărei disc de la capăt stă în discul înscris al îmbinării (plus un
+	//         eșantion) e colțul petei de îmbinare, nu o trăsătură;
+	//       • două îmbinări legate de o punte care stă în pata lor (reuniunea discurilor înscrise ale pixelilor lor) sunt o
+	//         singură îmbinare (încrucișarea întinsă pe o pată groasă);
+	//       • colțul (L) n-are nod în schelet (o singură trecere): nodul lui e granița dintre porțiunile revendicate pe
+	//         aceeași ramură de două primitive diferite din res.lines (cea mai apropiată primitivă a fiecărui pixel), dacă
+	//         ramura iese de ambele părți din revendicarea celeilalte (într-o suprapunere nu e colț);
+	//       • gaura unei mase = hârtia închisă de masă împreună cu coardele ei proprii (muchii cu ambele capete pe masă
+	//         care nu sunt bucata unei trăsături ce trece mai departe): un buzunar dintre cap și o linie nu e gaura capului;
+	//       • `through`: două muchii dintr-un nod (sau de pe o masă) revendicate de aceeași primitivă sunt aceeași
+	//         trăsătură care trece mai departe.
+	//     Nimic nu depinde de orientare, de unghiuri, de raporturi fixe sau de grosimi comparate între trăsături.
+	// ------------------------------------------------------------------
+	function strokeGraph(model, raw, lines) {
+		const { W, H, m: ink, dt } = model, N = W * H;
+		const core = coreOf(model, raw.mW), sk = raw.m;
+		const NB = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
+		const toX = (i) => (i % W) - 1, toY = (i) => ((i / W) | 0) - 1;
+		const dist = (a, b) => Math.hypot((a % W) - (b % W), ((a / W) | 0) - ((b / W) | 0));
+		const adj = (a, b) => a !== b && Math.abs((a % W) - (b % W)) <= 1 && Math.abs(((a / W) | 0) - ((b / W) | 0)) <= 1;
+		const rest = (i) => ink[i] && !(core && core[i]);
+
+		// 1. masele: componentele 8-conexe ale petelor 2D
+		const massOf = new Int32Array(N).fill(-1), masses = [];
+		if (core) for (let i = 0; i < N; i++) {
+			if (!core[i] || massOf[i] >= 0) continue;
+			const px = [i]; massOf[i] = masses.length;
+			for (let h = 0; h < px.length; h++) for (const d of NB) { const b = px[h] + d; if (core[b] && massOf[b] < 0) { massOf[b] = masses.length; px.push(b); } }
+			masses.push({ px, nodes: new Set(), holes: 0, faces: [] });
+		}
+
+		// 2. graful pixelilor de schelet: vecinii pe latură, plus vecinii pe diagonală care nu au deja un vecin comun pe latură
+		//    (trei pixeli vecini între ei ar închide un „ciclu” fără hârtie în el; la fel un pătrat 2×2, care pierde o latură);
+		//    conexitatea rămâne aceeași. Nodurile = pixelii cu alt număr de vecini decât 2 (capete 1, îmbinări ≥ 3, grupate
+		//    când se ating; 0 = punct izolat), muchiile = lanțurile dintre ele, iar un lanț închis fără niciun nod e o buclă.
+		const nodes = [], edges = [];
+		const mkNode = (kind, px) => { nodes.push({ kind, px, alive: true, masses: new Set(), lineIds: null }); return nodes.length - 1; };
+		const mkEdge = (p, a, b, extra) => { edges.push({ p, a, b, alive: true, extra: extra || [] }); return edges.length - 1; };
+		// tăierea unei muchii în noduri noi (colțuri, atașări); o buclă fără nod se rotește ca să înceapă din prima tăietură
+		const splitEdge = (k, cuts) => {
+			const e = edges[k];
+			let p = e.p, a = e.a, b = e.b;
+			cuts = cuts.slice().sort((u, v) => u.at - v.at);
+			if (a === b && nodes[a].kind === 'loop') {
+				const c0 = cuts[0].at;
+				nodes[a].alive = false;
+				p = p.slice(c0).concat(p.slice(1, c0 + 1));
+				cuts = cuts.map((c) => ({ at: c.at - c0, id: c.id }));
+				a = b = cuts[0].id; cuts = cuts.slice(1);
+			}
+			e.alive = false;
+			const made = [];
+			let s = 0, from = a;
+			for (const c of cuts) { made.push(mkEdge(p.slice(s, c.at + 1), from, c.id)); s = c.at; from = c.id; }
+			made.push(mkEdge(p.slice(s), from, b));
+			for (const i of e.extra) { // pixelii absorbiți merg la bucata cea mai apropiată
+				let bk = made[0], bd = Infinity;
+				for (const mk of made) for (const j of edges[mk].p) { const dd = dist(i, j); if (dd < bd) { bd = dd; bk = mk; } }
+				edges[bk].extra.push(i);
+			}
+		};
+
+		if (sk) {
+			const E4 = [-W, 1, W, -1], DG = [[-W + 1, -W, 1], [W + 1, W, 1], [W - 1, W, -1], [-W - 1, -W, -1]];
+			const block = (i) => sk[i + W] && sk[i + W + 1]; // latura de sus (i, i + 1) a unui pătrat 2×2 plin
+			const nbr = (i) => {
+				const out = [];
+				for (const d of E4) {
+					if (!sk[i + d]) continue;
+					if ((d === 1 && block(i)) || (d === -1 && block(i - 1))) continue;
+					out.push(i + d);
+				}
+				for (const [d, u, v] of DG) if (sk[i + d] && !sk[i + u] && !sk[i + v]) out.push(i + d);
+				return out;
+			};
+			const deg = new Uint8Array(N), nodeOf = new Int32Array(N).fill(-1), pxs = [];
+			for (let i = 0; i < N; i++) if (sk[i]) { pxs.push(i); deg[i] = nbr(i).length; }
+			for (const i of pxs) {
+				if (deg[i] === 2 || nodeOf[i] >= 0) continue;
+				if (deg[i] < 3) { nodeOf[i] = mkNode(deg[i] === 1 ? 'end' : 'dot', [i]); continue; }
+				const id = mkNode('junction', []), st = [i];
+				nodeOf[i] = id;
+				while (st.length) { const c = st.pop(); nodes[id].px.push(c); for (const q of nbr(c)) if (deg[q] >= 3 && nodeOf[q] < 0) { nodeOf[q] = id; st.push(q); } }
+			}
+			const vis = new Uint8Array(N), seen = new Set();
+			const walk = (a, b) => {
+				const p = [a, b];
+				for (let prev = a, cur = b; nodeOf[cur] < 0;) { vis[cur] = 1; const nx = nbr(cur).find((q) => q !== prev); p.push(nx); prev = cur; cur = nx; }
+				return p;
+			};
+			for (const i of pxs) {
+				if (nodeOf[i] < 0) continue;
+				for (const q of nbr(i)) {
+					if (nodeOf[q] >= 0) { // două noduri vecine: o muchie de doi pixeli (nu în interiorul aceleiași îmbinări)
+						const key = Math.min(i, q) * N + Math.max(i, q);
+						if (nodeOf[q] !== nodeOf[i] && !seen.has(key)) { seen.add(key); mkEdge([i, q], nodeOf[i], nodeOf[q]); }
+						continue;
+					}
+					if (vis[q]) continue;
+					const p = walk(i, q);
+					mkEdge(p, nodeOf[i], nodeOf[p[p.length - 1]]);
+				}
+			}
+			for (const i of pxs) { // lanțuri închise fără niciun nod: o buclă
+				if (nodeOf[i] >= 0 || vis[i]) continue;
+				nodeOf[i] = mkNode('loop', [i]);
+				const p = walk(i, nbr(i)[0]);
+				mkEdge(p, nodeOf[i], nodeOf[i]);
+			}
+		}
+		const incidence = () => {
+			const A = nodes.map(() => []);
+			edges.forEach((e, k) => { if (e.alive) { A[e.a].push(k); A[e.b].push(k); } });
+			return A;
+		};
+		const endAt = (e, id) => (e.a === id ? e.p[0] : e.p[e.p.length - 1]);
+
+		// 3. mustățile: ramura cu capăt liber care nu iese din pata îmbinării se topește în îmbinare
+		for (let changed = true; changed;) {
+			changed = false;
+			const A = incidence();
+			nodes.forEach((J, id) => {
+				if (!J.alive || J.kind !== 'junction' || A[id].length < 3) return;
+				const spurs = A[id].filter((k) => {
+					const e = edges[k]; if (e.a === e.b) return false;
+					const o = e.a === id ? e.b : e.a; if (nodes[o].kind !== 'end' || A[o].length !== 1) return false;
+					const j = endAt(e, id), E = endAt(e, o);
+					return dist(E, j) + dt[E] <= dt[j] + PX;
+				});
+				if (!spurs.length || spurs.length === A[id].length) return; // o stea doar din mustăți rămâne cum e
+				for (const k of spurs) {
+					const e = edges[k], o = e.a === id ? e.b : e.a;
+					e.alive = false; nodes[o].alive = false;
+					for (const i of e.p) if (J.px.indexOf(i) < 0) J.px.push(i);
+				}
+				changed = true;
+			});
+		}
+
+		// 4. punțile: două îmbinări legate de o ramură care stă în pata lor (reuniunea discurilor înscrise ale pixelilor
+		//    lor) sunt o singură îmbinare
+		for (let changed = true; changed;) {
+			changed = false;
+			for (const e of edges) {
+				if (!e.alive || e.a === e.b || nodes[e.a].kind !== 'junction' || nodes[e.b].kind !== 'junction') continue;
+				const A = nodes[e.a], B = nodes[e.b], gone = e.b, inDisc = (i, px) => px.some((q) => dist(i, q) <= dt[q]);
+				if (!e.p.every((i) => inDisc(i, A.px) || inDisc(i, B.px))) continue;
+				e.alive = false; B.alive = false;
+				for (const i of e.p.concat(B.px)) if (A.px.indexOf(i) < 0) A.px.push(i);
+				for (const f of edges) if (f.alive) { if (f.a === gone) f.a = e.a; if (f.b === gone) f.b = e.a; }
+				changed = true;
+			}
+		}
+
+		// 5. îmbinările rămase cu două ramuri (după mustăți) nu mai sunt noduri: ramurile se leagă prin pata lor
+		const linkIn = (px, s, t) => { // drumul (fără capete) de la s la t prin pixelii nodului
+			if (s === t || adj(s, t)) return [];
+			const set = new Set(px), prev = new Map([[s, -1]]), q = [s];
+			for (let h = 0; h < q.length && !prev.has(t); h++) for (const d of NB) { const b = q[h] + d; if (set.has(b) && !prev.has(b)) { prev.set(b, q[h]); q.push(b); } }
+			if (!prev.has(t)) return [];
+			const out = []; for (let c = prev.get(t); c !== s; c = prev.get(c)) out.push(c);
+			return out.reverse();
+		};
+		for (let changed = true; changed;) {
+			changed = false;
+			const A = incidence();
+			for (let id = 0; id < nodes.length && !changed; id++) {
+				const J = nodes[id]; if (!J.alive || J.kind !== 'junction') continue;
+				const d = A[id].length;
+				if (d === 0) J.kind = 'dot';
+				else if (d === 1) J.kind = 'end';
+				else if (d === 2 && A[id][0] === A[id][1]) J.kind = 'loop';
+				else if (d === 2) {
+					const e1 = edges[A[id][0]], e2 = edges[A[id][1]];
+					const p1 = e1.b === id ? e1.p : e1.p.slice().reverse(), p2 = e2.a === id ? e2.p : e2.p.slice().reverse();
+					const c1 = p1[p1.length - 1], c2 = p2[0], mid = linkIn(J.px, c1, c2);
+					const p = p1.concat(mid, c1 === c2 ? p2.slice(1) : p2), on = new Set(p);
+					const extra = e1.extra.concat(e2.extra, J.px.filter((i) => !on.has(i)));
+					e1.alive = false; e2.alive = false; J.alive = false;
+					mkEdge(p, e1.b === id ? e1.a : e1.b, e2.a === id ? e2.b : e2.a, extra);
+					changed = true;
+				}
+			}
+		}
+
+		// 6. colțurile: ce primitivă (din res.lines) revendică fiecare pixel al ramurilor
+		const want = new Uint8Array(N);
+		for (const e of edges) if (e.alive) for (const i of e.p) want[i] = 1;
+		const bestL = new Int32Array(N).fill(-1), bestD = new Float32Array(N).fill(Infinity), claims = new Map();
+		lines.forEach((L, li) => {
+			const p = L.points, r = U(L.thickness) / 2 + PX;
+			const seg = (ax, ay, bx, by) => {
+				const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), x1 = Math.min(W - 3, Math.ceil(Math.max(ax, bx) + r));
+				const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), y1 = Math.min(H - 3, Math.ceil(Math.max(ay, by) + r));
+				for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+					const i = (y + 1) * W + x + 1; if (!want[i]) continue;
+					const d = distToSeg(x, y, ax, ay, bx, by); if (d > r) continue;
+					if (!claims.has(i)) claims.set(i, new Set());
+					claims.get(i).add(li);
+					if (d < bestD[i]) { bestD[i] = d; bestL[i] = li; }
+				}
+			};
+			for (let k = 1; k < p.length; k++) if (!(L.gapFlags && L.gapFlags[k])) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+			if (L.closed && p.length > 2) seg(p[p.length - 1][0], p[p.length - 1][1], p[0][0], p[0][1]);
+		});
+		const claimedBy = (i, li) => claims.has(i) && claims.get(i).has(li);
+		for (let k = 0, nE = edges.length; k < nE; k++) {
+			const e = edges[k]; if (!e.alive) continue;
+			const p = e.p, n = p.length, inJ = (j, end) => nodes[end].kind === 'junction' && dist(p[j], end === e.a ? p[0] : p[n - 1]) <= dt[end === e.a ? p[0] : p[n - 1]];
+			const runs = [];
+			for (let j = 0; j < n; j++) {
+				const l = bestL[p[j]]; if (l < 0 || inJ(j, e.a) || inJ(j, e.b)) continue;
+				if (runs.length && runs[runs.length - 1].l === l) runs[runs.length - 1].k1 = j;
+				else runs.push({ l, k0: j, k1: j });
+			}
+			// granița A|B e colț numai dacă ramura ajunge, de partea lui A, undeva unde B nu revendică și, de partea lui B,
+			// undeva unde A nu revendică (într-o suprapunere ambele revendică tot: pâlpâirea dintre ele nu e colț)
+			const cuts = [];
+			for (let r = 1; r < runs.length; r++) {
+				const R = runs[r - 1], S = runs[r];
+				let ownR = false, ownS = false;
+				for (let j = 0; j <= R.k1 && !ownR; j++) if (!claimedBy(p[j], S.l)) ownR = true;
+				for (let j = S.k0; j < n && !ownS; j++) if (!claimedBy(p[j], R.l)) ownS = true;
+				if (!ownR || !ownS) continue;
+				const at = Math.round((R.k1 + S.k0) / 2);
+				if (at <= 0 || at >= n - 1 || (cuts.length && cuts[cuts.length - 1].at === at)) continue;
+				const id = mkNode('corner', [p[at]]); nodes[id].lineIds = [R.l, S.l];
+				cuts.push({ at, id });
+			}
+			if (cuts.length) splitEdge(k, cuts);
+		}
+
+		// 7. cui aparține fiecare pixel de cerneală subțire: celui mai apropiat pixel de schelet (pe cerneală); bucățile
+		//    fără schelet (un punct, un pătrățel șters de subțiere) devin un nod izolat
+		const own = new Int32Array(N).fill(-1), q = [];
+		if (sk) for (let i = 0; i < N; i++) if (sk[i]) { own[i] = i; q.push(i); }
+		for (let h = 0; h < q.length; h++) for (const d of NB) { const b = q[h] + d; if (own[b] < 0 && rest(b)) { own[b] = own[q[h]]; q.push(b); } }
+		for (let i = 0; i < N; i++) {
+			if (own[i] >= 0 || !rest(i)) continue;
+			const comp = [i]; own[i] = i;
+			for (let h = 0; h < comp.length; h++) for (const d of NB) { const b = comp[h] + d; if (own[b] < 0 && rest(b)) { own[b] = i; comp.push(b); } }
+			let c = i; for (const j of comp) if (dt[j] > dt[c]) c = j;
+			for (const j of comp) own[j] = c;
+			mkNode('dot', [c]);
+		}
+		// pixelii de schelet care nu țin de nicio ramură și nu ating niciuna (o bucățică de sine stătătoare): un nod izolat
+		if (sk) {
+			const on = new Uint8Array(N), seenL = new Uint8Array(N);
+			for (const e of edges) if (e.alive) for (const i of e.p.concat(e.extra)) on[i] = 1;
+			for (const v of nodes) if (v.alive) for (const i of v.px) on[i] = 1;
+			for (let i = 0; i < N; i++) {
+				if (!sk[i] || on[i] || seenL[i]) continue;
+				const g = [i]; let touches = false;
+				seenL[i] = 1;
+				for (let h = 0; h < g.length; h++) for (const d of NB) { const b = g[h] + d; if (!sk[b]) continue; if (on[b]) touches = true; else if (!seenL[b]) { seenL[b] = 1; g.push(b); } }
+				if (!touches) mkNode('dot', g);
+			}
+		}
+		const elAt = new Int32Array(N); // muchia k → k + 1, nodul id → −(id + 1)
+		const buildEl = () => {
+			elAt.fill(0);
+			edges.forEach((e, k) => { if (!e.alive) return; for (let j = 1; j < e.p.length - 1; j++) elAt[e.p[j]] = k + 1; for (const i of e.extra) elAt[i] = k + 1; });
+			nodes.forEach((v, id) => { if (v.alive) for (const i of v.px) elAt[i] = -(id + 1); });
+			let left = []; // pixelii de schelet rămași în afara ramurilor (colțul unei trepte): elementul unui vecin
+			if (sk) for (let i = 0; i < N; i++) if (sk[i] && !elAt[i]) left.push(i);
+			while (left.length) {
+				const next = left.filter((i) => { for (const d of NB) if (elAt[i + d] && sk[i + d]) { elAt[i] = elAt[i + d]; return false; } return true; });
+				if (next.length === left.length) break;
+				left = next;
+			}
+		};
+		buildEl();
+
+		// 8. atașările la mase: cerneala subțire care atinge o masă își dă pixelul de schelet; pe muchie, contactul devine
+		//    capătul ei (dacă e în discul capătului) sau un nod nou de atașare
+		const cutsOf = new Map();
+		masses.forEach((M, mi) => {
+			const seen = new Set(), hits = new Map();
+			for (const a of M.px) for (const d of NB) {
+				const c = a + d; if (!rest(c) || seen.has(c)) continue;
+				seen.add(c);
+				const s = own[c], el = elAt[s];
+				if (el < 0) { nodes[-el - 1].masses.add(mi); continue; }
+				if (!el) continue;
+				const k = el - 1, p = edges[k].p;
+				let j = p.indexOf(s);
+				if (j < 0) { let bd = Infinity; p.forEach((t, jj) => { const dd = dist(s, t); if (dd < bd) { bd = dd; j = jj; } }); }
+				if (!hits.has(k)) hits.set(k, new Map());
+				hits.get(k).set(j, (hits.get(k).get(j) || 0) + 1);
+			}
+			for (const [k, hj] of [...hits].sort((u, v) => u[0] - v[0])) {
+				const e = edges[k], p = e.p, n = p.length, ks = [...hj.keys()].sort((u, v) => u - v), groups = [];
+				for (const j of ks) { const g = groups[groups.length - 1]; if (g && j - g[g.length - 1] <= 1 + dt[p[g[g.length - 1]]]) g.push(j); else groups.push([j]); }
+				for (const g of groups) {
+					const n0 = g.some((j) => dist(p[j], p[0]) <= dt[p[0]] + PX), n1 = g.some((j) => dist(p[j], p[n - 1]) <= dt[p[n - 1]] + PX);
+					if (n0) nodes[e.a].masses.add(mi);
+					if (n1) nodes[e.b].masses.add(mi);
+					if (n0 || n1) continue;
+					let at = g[0]; for (const j of g) if (hj.get(j) > hj.get(at)) at = j;
+					if (!cutsOf.has(k)) cutsOf.set(k, []);
+					const cs = cutsOf.get(k);
+					const old = cs.find((c) => c.at === at);
+					if (old) { nodes[old.id].masses.add(mi); continue; }
+					const id = mkNode('attach', [p[at]]); nodes[id].masses.add(mi);
+					cs.push({ at, id });
+				}
+			}
+		});
+		for (const [k, cs] of [...cutsOf].sort((u, v) => u[0] - v[0])) splitEdge(k, cs);
+		nodes.forEach((v) => { if (v.alive && v.kind === 'end' && v.masses.size) v.kind = 'attach'; });
+		buildEl();
+		const inc = incidence();
+
+		// pixelii unei regiuni ca șiruri pe rânduri: [y, x0, x1]
+		const runsOf = (px) => {
+			const rows = new Map(), runs = [];
+			for (const a of px) { const y = toY(a), r = rows.get(y); if (!r) rows.set(y, [toX(a)]); else r.push(toX(a)); }
+			for (const y of [...rows.keys()].sort((u, v) => u - v)) {
+				const xs = rows.get(y).sort((u, v) => u - v);
+				let x0 = xs[0];
+				for (let j = 1; j <= xs.length; j++) if (j === xs.length || xs[j] !== xs[j - 1] + 1) { runs.push([y, x0, xs[j - 1]]); x0 = xs[j]; }
+			}
+			return runs;
+		};
+		// 9. fețele: hârtia 4-conexă închisă (componenta care atinge chenarul e hârtia de afară)
+		const fid = new Int32Array(N).fill(-1), faces = [];
+		for (let i = 0, comp = 0; i < N; i++) {
+			if (ink[i] || fid[i] >= 0) continue;
+			const px = [i]; fid[i] = comp;
+			for (let h = 0; h < px.length; h++) {
+				const a = px[h], x = a % W;
+				for (const b of [x > 0 ? a - 1 : -1, x < W - 1 ? a + 1 : -1, a - W, a + W]) if (b >= 0 && b < N && !ink[b] && fid[b] < 0) { fid[b] = comp; px.push(b); }
+			}
+			if (comp++ === 0) continue;
+			const E = new Set(), Ms = new Set();
+			let sx = 0, sy = 0;
+			for (const a of px) {
+				sx += toX(a); sy += toY(a);
+				for (const d of NB) {
+					const c = a + d; if (!ink[c]) continue;
+					if (core && core[c]) { Ms.add(massOf[c]); continue; }
+					const el = elAt[own[c]];
+					if (el > 0) E.add(el - 1); else if (el < 0) for (const k of inc[-el - 1]) E.add(k);
+				}
+			}
+			faces.push({ x: sx / px.length, y: sy / px.length, area: px.length, runs: runsOf(px), E: [...E].sort((u, v) => u - v), Ms: [...Ms].sort((u, v) => u - v) });
+		}
+		// gaura unei mase: hârtia închisă de masă împreună cu coardele ei PROPRII — muchii cu ambele capete pe masă care nu
+		// sunt bucata unei trăsături ce trece mai departe (aceeași primitivă revendică în primul rând și o muchie vecină ori
+		// atașată masei). O linie care atinge capul în două locuri închide cu el un buzunar, nu o gaură a lui; o linie care
+		// taie gaura unui inel nu o împarte în două.
+		const lineIdsOf = (e) => {
+			const cnt = new Map();
+			for (const i of e.p) if (bestL[i] >= 0) cnt.set(bestL[i], (cnt.get(bestL[i]) || 0) + 1);
+			return [...cnt].sort((u, v) => v[1] - u[1] || u[0] - v[0]).map(([l]) => l);
+		};
+		const lid = new Map(); edges.forEach((e, k) => { if (e.alive) lid.set(k, lineIdsOf(e)); });
+		const elPix = new Map();
+		for (let i = 0; i < N; i++) if (rest(i)) { const el = elAt[own[i]]; if (el) { if (!elPix.has(el)) elPix.set(el, []); elPix.get(el).push(i); } }
+		masses.forEach((M, mi) => {
+			const on = (id) => nodes[id].masses.has(mi), att = [];
+			edges.forEach((e, k) => { if (e.alive && (on(e.a) || on(e.b))) att.push(k); });
+			const wall = M.px.slice();
+			for (const k of att) {
+				const e = edges[k], l = lid.get(k)[0];
+				if (!on(e.a) || !on(e.b)) continue;
+				if (l !== undefined && att.concat(inc[e.a], inc[e.b]).some((f) => f !== k && lid.get(f)[0] === l)) continue;
+				for (const el of [k + 1, -(e.a + 1), -(e.b + 1)]) for (const i of elPix.get(el) || []) wall.push(i);
+			}
+			let x0 = W, y0 = H, x1 = 0, y1 = 0;
+			for (const i of wall) { const x = i % W, y = (i / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+			x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(W - 1, x1 + 1); y1 = Math.min(H - 1, y1 + 1);
+			const bw = x1 - x0 + 1, bh = y1 - y0 + 1, st = new Uint8Array(bw * bh), q = []; // 1 perete, 2 hârtie de afară, 3 gaură
+			for (const i of wall) st[(((i / W) | 0) - y0) * bw + (i % W) - x0] = 1;
+			const go = (c, v) => { if (!st[c]) { st[c] = v; q.push(c); } };
+			for (let x = 0; x < bw; x++) { go(x, 2); go((bh - 1) * bw + x, 2); }
+			for (let y = 0; y < bh; y++) { go(y * bw, 2); go(y * bw + bw - 1, 2); }
+			const fill = () => {
+				for (let h = 0; h < q.length; h++) {
+					const c = q[h], x = c % bw, v = st[c];
+					if (x > 0) go(c - 1, v); if (x < bw - 1) go(c + 1, v); if (c >= bw) go(c - bw, v); if (c + bw < bw * bh) go(c + bw, v);
+				}
+				q.length = 0;
+			};
+			fill();
+			const fs = new Set();
+			let holes = 0;
+			for (let c = 0; c < bw * bh; c++) { // componentele închise care au și hârtie (nu doar cerneala altor trăsături)
+				if (st[c]) continue;
+				const comp = [c];
+				st[c] = 3;
+				for (let h = 0; h < comp.length; h++) {
+					const d = comp[h], x = d % bw;
+					for (const b of [x > 0 ? d - 1 : -1, x < bw - 1 ? d + 1 : -1, d >= bw ? d - bw : -1, d + bw < bw * bh ? d + bw : -1]) if (b >= 0 && !st[b]) { st[b] = 3; comp.push(b); }
+				}
+				let paper = false;
+				for (const d of comp) { const i = (y0 + ((d / bw) | 0)) * W + x0 + (d % bw); if (!ink[i]) { paper = true; if (fid[i] > 0) fs.add(fid[i] - 1); } }
+				if (paper) holes++;
+			}
+			M.holes = holes; M.faces = [...fs].sort((u, v) => u - v);
+		});
+		// 10. ieșirea: id-uri compacte; primitivele care revendică fiecare muchie (cea mai revendicată întâi); `through`
+		const nodeId = new Map(), edgeId = new Map();
+		nodes.forEach((v, id) => { if (v.alive) nodeId.set(id, nodeId.size); });
+		edges.forEach((e, k) => { if (e.alive) edgeId.set(k, edgeId.size); });
+		const pairs = (ks) => { // muchiile (distincte) revendicate în primul rând de aceeași primitivă, câte două
+			const by = new Map();
+			for (const k of new Set(ks)) { const l = lid.get(k)[0]; if (l === undefined) continue; if (!by.has(l)) by.set(l, []); by.get(l).push(k); }
+			return [...by.values()].filter((g) => g.length === 2).map((g) => g.map((k) => edgeId.get(k)).sort((u, v) => u - v));
+		};
+		const pos = (px) => {
+			let sx = 0, sy = 0; for (const i of px) { sx += toX(i); sy += toY(i); }
+			sx /= px.length; sy /= px.length;
+			let c = px[0], bd = Infinity; for (const i of px) { const dd = (toX(i) - sx) ** 2 + (toY(i) - sy) ** 2; if (dd < bd) { bd = dd; c = i; } }
+			return c;
+		};
+		// punctele muchiilor: centrul cernelii pe normala locală — mijlocul porțiunii continue cu cel puțin jumătate de
+		// cerneală (pragul măștii), deci tot pe cerneală; pixelul de schelet e doar o eșantionare a ei
+		const { inkAt } = model, ref = new Map();
+		const centerOn = (p, j) => {
+			const i = p[j], x = toX(i), y = toY(i), a = p[Math.max(0, j - 2)], b = p[Math.min(p.length - 1, j + 2)];
+			let ux = toX(b) - toX(a), uy = toY(b) - toY(a);
+			const l = Math.hypot(ux, uy);
+			if (l < 1e-9) return [x, y];
+			ux /= l; uy /= l;
+			const nx = -uy, ny = ux, smax = dt[i] + PX, st = PX / 4;
+			const side = (sg) => {
+				let prev = inkAt(x, y), s = 0;
+				for (; s + st <= smax; s += st) {
+					const v = inkAt(x + sg * (s + st) * nx, y + sg * (s + st) * ny);
+					if (v < 0.5) return s + st * (prev - 0.5) / Math.max(1e-9, prev - v);
+					prev = v;
+				}
+				return s;
+			};
+			const c = (side(1) - side(-1)) / 2;
+			return [x + c * nx, y + c * ny];
+		};
+		const outEdges = [];
+		edges.forEach((e, k) => {
+			if (!e.alive) return;
+			const points = e.p.map((i, j) => { const q = centerOn(e.p, j); if (!ref.has(i)) ref.set(i, q); return q; });
+			let len = 0; for (let j = 1; j < points.length; j++) len += Math.hypot(points[j][0] - points[j - 1][0], points[j][1] - points[j - 1][1]);
+			outEdges.push({ id: edgeId.get(k), a: nodeId.get(e.a), b: nodeId.get(e.b), points, widths: e.p.map((i) => Math.max(PX, 2 * dt[i] - PX)), length: len, lineIds: lid.get(k).map((l) => l + 1) });
+		});
+		const outNodes = [];
+		nodes.forEach((v, id) => {
+			if (!v.alive) return;
+			const c = pos(v.px), [x, y] = ref.get(c) || [toX(c), toY(c)];
+			const o = { id: nodeId.get(id), kind: v.kind, x, y, pixels: v.px.map((i) => [toX(i), toY(i)]), degree: inc[id].length, width: Math.max(PX, 2 * dt[c] - PX), through: inc[id].length >= 3 ? pairs(inc[id].filter((k, j, s) => s.indexOf(k) === j && edges[k].a !== edges[k].b)) : [], masses: [...v.masses].sort((u, w) => u - w) };
+			if (v.lineIds) o.lineIds = v.lineIds.map((l) => l + 1);
+			outNodes.push(o);
+		});
+		const outMasses = masses.map((M, mi) => {
+			let sx = 0, sy = 0; for (const i of M.px) { sx += toX(i); sy += toY(i); }
+			const ns = [], ks = [];
+			nodes.forEach((v, id) => { if (v.alive && v.masses.has(mi)) { ns.push(nodeId.get(id)); for (const k of inc[id]) ks.push(k); } });
+			return { id: mi, x: sx / M.px.length, y: sy / M.px.length, area: M.px.length, runs: runsOf(M.px), nodes: ns, holes: M.holes, faces: M.faces, through: pairs(ks.filter((k) => edges[k].a !== edges[k].b)) };
+		});
+		const outFaces = faces.map((F, fi) => ({ id: fi, x: F.x, y: F.y, area: F.area, runs: F.runs, boundary: { edges: F.E.map((k) => edgeId.get(k)), masses: F.Ms } }));
+		// golurile primitivelor (hârtie sau cerneala altcuiva): `ink` = cât din gol stă pe cerneală
+		const gaps = [];
+		lines.forEach((L, li) => {
+			if (!L.gapFlags) return;
+			for (let k = 1; k < L.points.length; k++) {
+				if (!L.gapFlags[k]) continue;
+				const [ax, ay] = L.points[k - 1], [bx, by] = L.points[k], n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / PX) + 1);
+				let on = 0;
+				for (let j = 0; j < n; j++) { const x = Math.round(ax + (bx - ax) * j / (n - 1)), y = Math.round(ay + (by - ay) * j / (n - 1)); if (x >= 0 && y >= 0 && x < W - 2 && y < H - 2 && ink[(y + 1) * W + x + 1]) on++; }
+				gaps.push({ line: li + 1, k, a: [ax, ay], b: [bx, by], ink: on / n });
+			}
+		});
+		return { nodes: outNodes, edges: outEdges, masses: outMasses, faces: outFaces, gaps };
+	}
+
+	// coordonatele grafului: aceeași transformare ca liniile — P puncte, S mărimi fără direcție, A arii; R (la rotunjire)
+	// se aplică și lungimilor și fracțiilor; fără R, lungimea muchiei se măsoară din nou pe punctele transformate
+	function mapGraph(g, P, S, A, R) {
+		for (const v of g.nodes) { [v.x, v.y] = P([v.x, v.y]); v.pixels = v.pixels.map(P); v.width = S(v.width); }
+		for (const e of g.edges) {
+			e.points = e.points.map(P); e.widths = e.widths.map(S);
+			let len = 0; for (let j = 1; j < e.points.length; j++) len += Math.hypot(e.points[j][0] - e.points[j - 1][0], e.points[j][1] - e.points[j - 1][1]);
+			e.length = R ? R(e.length) : len;
+		}
+		const runs = (rs) => rs.map(([y, x0, x1]) => [P([x0, y])[1], P([x0, y])[0], P([x1, y])[0]]);
+		for (const M of g.masses) { [M.x, M.y] = P([M.x, M.y]); M.area = A(M.area); M.runs = runs(M.runs); }
+		for (const F of g.faces) { [F.x, F.y] = P([F.x, F.y]); F.area = A(F.area); F.runs = runs(F.runs); }
+		for (const G of g.gaps) { G.a = P(G.a); G.b = P(G.b); if (R) G.ink = R(G.ink); }
+		return g;
 	}
 
 	// ------------------------------------------------------------------
@@ -3779,6 +4285,7 @@ function LineDetectorFactory() {
 			} else L.length = chainLen(L.points.map(([x, y]) => ({ x, y }))) + (L.closed ? Math.hypot(L.points[0][0] - L.points[L.points.length - 1][0], L.points[0][1] - L.points[L.points.length - 1][1]) : 0);
 			if (L.circle) L.circle = { cx: X(L.circle.cx), cy: Y(L.circle.cy), r: L.circle.r * f, rms: L.circle.rms * f };
 		}
+		if (res.graph) mapGraph(res.graph, ([x, y]) => [X(x), Y(y)], (v) => v * f, (v) => v * fx * fy, null);
 		return res;
 	}
 
@@ -3804,14 +4311,15 @@ function LineDetectorFactory() {
 	}
 
 	function finalize(res, f) {
+		const r3 = (v) => Math.round(v * 1000) / 1000;
 		res.lines.forEach((L, i) => {
 			L.id = i + 1;
 			if (L.type === 'straight') smoothStraight(L, f);
-			const r3 = (v) => Math.round(v * 1000) / 1000;
 			L.points = L.points.map(([x, y]) => [r3(x), r3(y)]);
 			L.seg = { x1: r3(L.seg.x1), y1: r3(L.seg.y1), x2: r3(L.seg.x2), y2: r3(L.seg.y2) };
 			['length', 'angle', 'thickness', 'contrast', 'maxDev', 'rms', 'gapLength'].forEach((k) => { L[k] = r3(L[k]); });
 		});
+		if (res.graph) mapGraph(res.graph, ([x, y]) => [r3(x), r3(y)], r3, r3, r3);
 		return res;
 	}
 
@@ -3837,6 +4345,8 @@ function LineDetectorFactory() {
 		const sk = skeletonPass(gray, w, h, res.lines, Object.assign({}, o, { skMaxWidth }), det.noise, det.pol, model, store);
 		res.lines = res.lines.filter((L) => !sk.drop.has(L)).concat(sk.add).sort((a, b) => b.length - a.length);
 		res.coveragePct = coverageOf(res, model);
+		// graful trăsăturilor (numai cerneală): scheletul brut + masele 2D + fețele, legate de primitivele de mai sus
+		res.graph = sk.raw && model ? strokeGraph(model, sk.raw, res.lines) : null;
 		return { res, model, sk };
 	}
 

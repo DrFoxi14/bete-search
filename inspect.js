@@ -318,7 +318,9 @@ function InspectFactory(LD) {
 		// descriere (hollowFrac): un buzunar de un pixel între două mase lipite nu le transformă într-un inel.
 		{
 			let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-			for (const i of pix) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+			// (cutia cuprinde și zidurile: „afară” e hârtia de dincolo de tot ce poate închide o gaură, nu marginea unei cutii
+			//  care ar putea trece chiar prin gaură — o gaură împinsă spre tija care o închide)
+			for (const i of pix.concat(pix.wall || [])) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
 			x0--; y0--; x1++; y1++;
 			const bw = x1 - x0 + 1, bh = y1 - y0 + 1, st = new Int32Array(bw * bh).fill(0); // 0 necunoscut, 1 afară, 2.. găuri
 			const own = (x, y) => idx.has(y * w + x) || wallSet.has(y * w + x) || faintWall(x, y, (xx, yy) => idx.has(yy * w + xx), ctx.model.inkAt);
@@ -382,9 +384,13 @@ function InspectFactory(LD) {
 		const tr = cxx + cyy, rt = Math.hypot(cxx - cyy, 2 * cxy), l1 = (tr + rt) / 2, l2 = Math.max(0, (tr - rt) / 2);
 		const moments = { a: 2 * Math.sqrt(l1), b: 2 * Math.sqrt(l2), angle: ((-0.5 * Math.atan2(2 * cxy, cxx - cyy) / DEG) % 180 + 180) % 180 };
 		if (2 * moments.b < o.minMinor * PX) return null; // o așchie de margine (1 eșantion lățime), nu o masă 2D
-		// găurile: pixelii din cutie (cu margine 1) la care hârtia nu ajunge de pe margine fără să treacă prin masă
+		// găurile: pixelii la care hârtia nu ajunge de afară fără să treacă prin masă sau prin zidurile ei. „Afară” = marginea
+		// cutiei care cuprinde masa ȘI zidurile (+ 1): o cutie doar a masei poate trece chiar prin gaură, când gaura e împinsă
+		// spre zidul care o închide (inelul lipit de tijă), și ar găsi-o „deschisă”
 		const own = new Set(pix);
-		const bx0 = Math.max(0, x0 - 1), by0 = Math.max(0, y0 - 1), bx1 = Math.min(w - 1, x1 + 1), by1 = Math.min(h - 1, y1 + 1);
+		let wx0 = x0, wy0 = y0, wx1 = x1, wy1 = y1;
+		for (const i of pix.wall || []) { const x = i % w, y = (i / w) | 0; wx0 = Math.min(wx0, x); wy0 = Math.min(wy0, y); wx1 = Math.max(wx1, x); wy1 = Math.max(wy1, y); }
+		const bx0 = Math.max(0, wx0 - 1), by0 = Math.max(0, wy0 - 1), bx1 = Math.min(w - 1, wx1 + 1), by1 = Math.min(h - 1, wy1 + 1);
 		const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, seen = new Uint8Array(bw * bh), st = [];
 		const wallSet = new Set(pix.wall || []);
 		const wall = (x, y) => own.has(y * w + x) || wallSet.has(y * w + x) || faintWall(x, y, (xx, yy) => own.has(yy * w + xx), inkAt);
