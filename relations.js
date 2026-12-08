@@ -5,15 +5,16 @@
    contextul pregătit de inspect.js (prepare: mase, inspectAlong, inspectEnd,
    inspectRegion) și construiește GRAFUL DE RELAȚII al unei partituri,
    ancorat pe tije:
-     • portative: 5 linii lungi, subțiri, paralele și echidistante;
+     • portative: 5 trăsături ale grafului care nu se ating, atinse în aceeași
+       ordine de cel puțin doi martori (staffCore, Pasul 2.4; D7, D12);
      • tije ↔ capete de notă (inspectAlong / inspectEnd), cu secunde lipite;
      • grinzi ↔ tije (grupuri, numărul de grinzi suprapuse la fiecare tijă);
      • alterații (diez, becar, bemol) → cap de notă → tijă; armura.
    lines.js și inspect.js rămân oarbe la muzică: tot ce știe despre muzică e aici.
 
-   INVARIANȚĂ la rotație și la scară: întâi se deduce sistemul local al
-   portativului din date — direcția thetaStaff și pasul S (distanța dintre două
-   linii vecine) — apoi ORICE unghi se măsoară față de thetaStaff și ORICE
+   INVARIANȚĂ la rotație și la scară: portativul se găsește din incidențe;
+   din el se deduce sistemul local de ieșire — direcția thetaStaff și pasul S
+   (distanța dintre două linii vecine) — apoi ORICE unghi se măsoară față de thetaStaff și ORICE
    distanță sau grosime în multipli de S. Nu există pixeli ficși și nici
    „orizontal / vertical”: sensul portativului (încotro e „dreapta”, adică
    timpul) se alege din conținut — alterațiile stau la STÂNGA capetelor de notă.
@@ -22,14 +23,6 @@ function RelationsFactory() {
 	'use strict';
 	const DEG = Math.PI / 180;
 
-	// Pragurile portativului (findStaves, zona capetelor) — se mută pe topologie în Pasul 2.4.
-	const DEFAULTS = {
-		rowAngle: 3,          // ° — bucățile unui rând de portativ sunt paralele cu direcția dominantă (± atât)
-		staffEq: 0.2,         // cei 4 pași dintre cele 5 linii: fiecare în ± 20% din mediana lor
-		staffCover: 0.6,      // fiecare linie acoperă cel puțin 60% din lungimea celei mai lungi din portativ
-		staffMinLen: 8,       // un portativ e lung de cel puțin 8 S
-		headZone: 6,          // un cap de notă stă la cel mult atâția S de linia din mijloc a portativului (linii suplimentare)
-	};
 	// CARANTINA LEGACY (decizia D6): pragurile simbolurilor încă fără scene în Pen Test — alterații, armură, bemoli,
 	// steaguri, note întregi, puncte, pauze, legato-uri, felul barelor compuse. Le citește DOAR codul din carantină, hrănit
 	// cu datele nucleului; nucleul notelor (noteCore: capete, tije, bare, grinzi) nu le vede. Se mută în Pasul 2b.
@@ -48,6 +41,7 @@ function RelationsFactory() {
 		chordLen: 4,          // sondele de-a lungul unei linii lungi (acord) — doar pentru bemoli
 		barThick: 0.3,        // bară groasă (finală) ≥ atât × S — doar pentru FELUL barei compuse, nu pentru existența ei
 		barGroup: 0.9,        // barele la cel mult atâția S una de alta formează o bară compusă (dublă, finală)
+		headZone: 6,          // notele întregi, pauzele, bemolii: la cel mult atâția S de linia din mijloc (linii suplimentare)
 	};
 
 	// ------------------------------------------------------------------
@@ -66,114 +60,16 @@ function RelationsFactory() {
 		const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
 		return Math.hypot(x - ax - t * dx, y - ay - t * dy);
 	};
-	// reuniunea unor intervale [a, b]: lungimea acoperită
-	const unionLen = (iv) => {
-		const s = iv.slice().sort((p, q) => p[0] - q[0]); let tot = 0, a = -Infinity, b = -Infinity;
-		for (const [p, q] of s) { if (p > b) { if (b > a) tot += b - a; a = p; b = q; } else if (q > b) b = q; }
-		if (b > a) tot += b - a; return tot;
+	// banda unei primitive: aceeași cu care Stratul 1 revendică pixelii (jumătate din grosime + un eșantion), fără golurile ei
+	const lineBand = (L, x, y) => {
+		const p = L.points || [], r = Math.max(L.thickness || 0, 1) / 2 + 1;
+		for (let k = 1; k < p.length; k++) if (!(L.gapFlags && L.gapFlags[k]) && distToSeg(x, y, p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]) <= r) return true;
+		return p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) <= r;
 	};
 
 	// ------------------------------------------------------------------
-	// 1. SISTEMUL PORTATIVULUI
-	// Direcția dominantă: histogramă axială a liniilor drepte, ponderată cu lungimea² (liniile de portativ, cele mai
-	// lungi dintre toate, domină; tijele, multe dar scurte, nu). Apoi rânduri: bucățile paralele cu direcția, grupate
-	// după distanța perpendiculară; apoi portative: câte 5 rânduri lungi, subțiri, echidistante (pasul S).
+	// 1. SISTEMUL PORTATIVULUI: portativele vin din graf (staffCore, Pasul 2.4); aici doar coordonatele lor de ieșire.
 	// ------------------------------------------------------------------
-	function dominantDirection(lines) {
-		const B = 720, hist = new Float64Array(B);
-		for (const L of lines) {
-			if (L.type !== 'straight' || L.closed) continue;
-			const a = axial(L); if (a === null) continue;
-			hist[Math.floor(a / Math.PI * B) % B] += (L.length || 0) ** 2;
-		}
-		const sm = new Float64Array(B); // netezire circulară (± 1°)
-		for (let i = 0; i < B; i++) for (let k = -4; k <= 4; k++) sm[i] += hist[(i + k + B) % B] * (5 - Math.abs(k));
-		let bi = 0; for (let i = 1; i < B; i++) if (sm[i] > sm[bi]) bi = i;
-		// rafinare: media (pe unghiul dublat) a liniilor din ± 1.5° de vârf
-		const a0 = (bi + 0.5) / B * Math.PI; let sx = 0, sy = 0;
-		for (const L of lines) {
-			if (L.type !== 'straight' || L.closed) continue;
-			const a = axial(L); if (a === null || angDiff(a, a0) > 1.5 * DEG) continue;
-			const wgt = (L.length || 0) ** 2; sx += wgt * Math.cos(2 * a); sy += wgt * Math.sin(2 * a);
-		}
-		return sx || sy ? (((Math.atan2(sy, sx) / 2) % Math.PI) + Math.PI) % Math.PI : a0;
-	}
-
-	function findStaves(lines, th, o) {
-		const d = [Math.cos(th), Math.sin(th)], n = [-d[1], d[0]];
-		const U = (p) => p[0] * d[0] + p[1] * d[1], V = (p) => p[0] * n[0] + p[1] * n[1];
-		// bucățile paralele cu direcția portativului
-		const pieces = [];
-		for (const L of lines) {
-			if (L.type !== 'straight' || L.closed || !(L.thickness > 0)) continue;
-			const a = axial(L); if (a === null || angDiff(a, th) > o.rowAngle * DEG) continue;
-			const [p, q] = endsOf(L), u1 = U(p), u2 = U(q);
-			pieces.push({ id: L.id, u0: Math.min(u1, u2), u1: Math.max(u1, u2), v: (V(p) + V(q)) / 2, vA: u1 < u2 ? V(p) : V(q), vB: u1 < u2 ? V(q) : V(p), t: L.thickness, len: Math.abs(u2 - u1) });
-		}
-		pieces.sort((a, b) => a.v - b.v);
-		// rânduri: bucăți la aceeași distanță perpendiculară (cât grosimea celei mai subțiri, cel puțin un eșantion: o
-		// bucată groasă de grindă de lângă o linie nu lărgește toleranța și nu leagă rândul de cel vecin)
-		const rows = [];
-		for (const P of pieces) {
-			const R = rows.length ? rows[rows.length - 1] : null;
-			if (R && P.v - R.vLast <= Math.max(1, 0.75 * Math.min(P.t, R.tMin))) { R.ps.push(P); R.vLast = P.v; R.tMin = Math.min(R.tMin, P.t); }
-			else rows.push({ ps: [P], vLast: P.v, tMin: P.t });
-		}
-		// grosimea rândului: mediana ponderată cu lungimea (doar pentru ieșire și pentru pragurile de portativ din Pasul 2.4)
-		const wMedian = (ps) => { const s = ps.slice().sort((p, q) => p.t - q.t), tot = s.reduce((a, P) => a + P.len, 0); let acc = 0; for (const P of s) { acc += P.len; if (acc >= tot / 2) return P.t; } return s.length ? s[s.length - 1].t : 0; };
-		const rowInfo = rows.map((R0) => {
-			// (toate bucățile coliniare ale rândului îi aparțin — fără filtru de grosime relativă (Single-Pen): o primitivă
-			//  degenerată, subțire, nu mai poate scoate din rând bucățile adevărate ale liniei)
-			const tRow = wMedian(R0.ps), R = { ps: R0.ps };
-			const wsum = R.ps.reduce((s, P) => s + P.len, 0) || 1;
-			// dreapta rândului, v = a + b·u, prin capetele bucăților (ponderate cu lungimea)
-			let su = 0, sv = 0, suu = 0, suv = 0, sw = 0;
-			for (const P of R.ps) for (const [u, v] of [[P.u0, P.vA], [P.u1, P.vB]]) { const w = P.len + 1e-6; su += w * u; sv += w * v; suu += w * u * u; suv += w * u * v; sw += w; }
-			const den = sw * suu - su * su, b = Math.abs(den) > 1e-9 ? (sw * suv - su * sv) / den : 0, a = (sv - b * su) / sw;
-			return {
-				ids: R.ps.map((P) => P.id), v: R.ps.reduce((s, P) => s + P.v * P.len, 0) / wsum, a, b,
-				t: tRow, cover: unionLen(R.ps.map((P) => [P.u0, P.u1])),
-				u0: Math.min(...R.ps.map((P) => P.u0)), u1: Math.max(...R.ps.map((P) => P.u1)),
-			};
-		}).sort((p, q) => p.v - q.v);
-		const overlap = (A, B) => Math.max(0, Math.min(A.u1, B.u1) - Math.max(A.u0, B.u0)) / Math.max(1e-9, Math.min(A.u1 - A.u0, B.u1 - B.u0));
-		// (grosimile: la fel de subțiri față de pasul dintre rânduri — o linie de 1 px și una de 2 px, pe o scanare care
-		//  „sare” o jumătate de pixel, sunt aceeași linie de portativ; toleranța e relativă la pas, nu în pixeli)
-		const similar = (A, B, gap) => overlap(A, B) >= 0.5 && Math.min(A.cover, B.cover) >= o.staffCover * Math.max(A.cover, B.cover) && Math.max(A.t, B.t) <= 2.5 * Math.min(A.t, B.t) + 0.25 * gap;
-		const used = new Set(), staves = [];
-		for (let i = 0; i < rowInfo.length; i++) {
-			if (used.has(i)) continue;
-			const A = rowInfo[i];
-			// al doilea rând: primul rând de sub A, asemănător (lungime, grosime, aceeași porțiune de portativ)
-			let j = -1;
-			for (let k = i + 1; k < rowInfo.length; k++) { if (used.has(k)) continue; if (similar(A, rowInfo[k], rowInfo[k].v - A.v)) { j = k; break; } }
-			if (j < 0) continue;
-			const g = rowInfo[j].v - A.v, pick = [i, j];
-			for (let m = 2; m < 5; m++) { // următoarele trei, la pasul g
-				const want = A.v + m * g; let best = -1, bd = o.staffEq * g;
-				for (let k = pick[pick.length - 1] + 1; k < rowInfo.length && rowInfo[k].v <= want + bd; k++) {
-					if (used.has(k) || !similar(A, rowInfo[k], g)) continue;
-					const dd = Math.abs(rowInfo[k].v - want); if (dd <= bd) { bd = dd; best = k; }
-				}
-				if (best < 0) break;
-				pick.push(best);
-			}
-			if (pick.length < 5) continue;
-			const R5 = pick.map((k) => rowInfo[k]), gaps = [1, 2, 3, 4].map((k) => R5[k].v - R5[k - 1].v), S = median(gaps);
-			if (gaps.some((x) => Math.abs(x - S) > o.staffEq * S)) continue;
-			const tMax = Math.max(...R5.map((R) => R.t)), cMax = Math.max(...R5.map((R) => R.cover));
-			if (S < 3 * tMax || R5.some((R) => R.cover < o.staffCover * cMax) || cMax < o.staffMinLen * S) continue;
-			pick.forEach((k) => used.add(k));
-			staves.push({
-				rows: R5.map((R) => ({ a: R.a, b: R.b, ids: R.ids, t: R.t })), S, thickness: median(R5.map((R) => R.t)),
-				// (începutul și sfârșitul: mediana celor 5 linii — o bucată rătăcită pe un rând nu le mută)
-				U0: median(R5.map((R) => R.u0)), U1: median(R5.map((R) => R.u1)),
-				slope: median(R5.map((R) => R.b)),
-			});
-		}
-		return staves;
-	}
-
 	// Coordonatele de portativ ale unui punct (în sistemul provizoriu: d, n). pos: 0 = linia din mijloc, ±2 = liniile
 	// de margine, în S — interpolat între cele 5 linii la locul punctului (portativul poate fi ușor neuniform sau curbat).
 	function staffPosProv(St, U, V) {
@@ -218,14 +114,29 @@ function RelationsFactory() {
 	// result: ieșirea lui lines.js; P: inspect.js prepare(image, result) — ambele doar citite.
 	// ------------------------------------------------------------------
 	function build(result, P, opts) {
-		const t0 = Date.now(), o = Object.assign({}, DEFAULTS, LEGACY, opts || {});
+		const t0 = Date.now(), o = Object.assign({}, LEGACY, opts || {});
 		const lines = (result && result.lines) || [], byId = new Map(lines.map((L) => [L.id, L]));
-		const th = dominantDirection(lines), staves = findStaves(lines, th, o);
 		// indexul topologic al grafului trăsăturilor (Stratul 1): trăsături și atingeri, doar citit
 		const topo = strokeIndex(result && result.graph);
-		const empty = { frame: { theta: th / DEG, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], systems: [], measures: [], bars: [], barlines: [], stems: [], heads: [], wholeNotes: [], rests: [], dots: [], beams: [], accidentals: [], ties: [], slurs: [], ledgerLines: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [], headDot: [], stemFlag: [], tie: [], slur: [] }, stats: { ms: Date.now() - t0 } };
+		// portativul din graf (Pasul 2.4): rândurile, martorii, semnalele (D7, D12); geometria doar pentru ieșire
+		const SC = topo ? staffCore(topo) : { staves: [], signals: [] };
+		const SG = SC.staves.length ? staffGeometry(topo, SC, lines) : null, staves = SG ? SG.staves : [], th = SG ? SG.th : null;
+		// (semnalele portativului: trăsăturile numite și prin primitivele lor, pentru desen)
+		const linesOfStrokes = (zs) => [...new Set(zs.flatMap((z) => topo.strokes[z].edges.map((e) => (topo.edges[e].lineIds || [])[0]).filter((id) => id !== undefined)))].sort((a, b) => a - b);
+		const staffSignals = SC.signals.map((sg) => {
+			const out = Object.assign({}, sg);
+			if (sg.rows) out.rowLineIds = sg.rows.map(linesOfStrokes);
+			if (sg.witnesses) out.witnessLineIds = linesOfStrokes(sg.witnesses);
+			if (sg.candidates) out.candidates = sg.candidates.map((c) => Object.assign({}, c, { rowLineIds: c.rows.map(linesOfStrokes), witnessLineIds: linesOfStrokes(c.witnesses) }));
+			if (sg.kind === 'rânduri-atinse') { const R = sg.strokes.map((z) => SG.rowOfStroke[z]); out.staff = R[0].staff; out.rows = R.map((r) => r.row); out.lineIds = sg.strokes.map((z) => linesOfStrokes([z])); }
+			return out;
+		});
+		// (D7: niciun portativ validat — nu se ghicește; un mare portativ ale cărui transversale trec toate prin 10 linii nu
+		//  are propunător de exact 5 și se raportează aici, fără să fie împărțit în 5 + 5)
+		if (!staves.length) staffSignals.push({ kind: 'niciun-portativ', note: 'nicio trăsătură nu atinge exact 5 rânduri confirmate de al doilea martor (D7, D12)' });
+		const empty = { frame: { theta: null, thetaStaff: null, S: null, sign: 1, orientation: 'nedeterminată' }, staves: [], systems: [], measures: [], bars: [], barlines: [], stems: [], heads: [], wholeNotes: [], rests: [], dots: [], beams: [], accidentals: [], ties: [], slurs: [], ledgerLines: [], beamGroups: [], links: { headStem: [], beamStem: [], accidentalHead: [], headDot: [], stemFlag: [], tie: [], slur: [] }, staffSignals, stats: { ms: Date.now() - t0 } };
 		if (!staves.length) return empty;
-		const d0 = [Math.cos(th), Math.sin(th)], n0 = [-d0[1], d0[0]];
+		const d0 = SG.d0, n0 = SG.n0;
 		// imaginea (opțională, doar citită): nivelul de gri într-un punct (0 = negru, 1 = alb)
 		const img = o.image || null;
 		const grayAt = !img ? null : img.gray
@@ -285,8 +196,7 @@ function RelationsFactory() {
 		// --- NUCLEUL (Pașii 2.1–2.2): capete, tije, bare de măsură, grinzi — numai din graful trăsăturilor (noteCore) ---
 		// Aici doar se traduc obiectele nucleului în înregistrările de ieșire: coordonate, portativul (pentru u/v), forma
 		// capului. Nicio decizie de identitate nu se ia în acest bloc.
-		const rowOf0 = new Map(); staves.forEach((St, k) => St.rows.forEach((R, r) => R.ids.forEach((id) => rowOf0.set(id, { staff: k, row: r }))));
-		const core = topo ? noteCore(topo, rowOf0, lines) : { rowOf: rowOf0, regions: [], stems: [], beams: [], bars: [], signals: [], rowOfStroke: [] };
+		const core = noteCore(topo, SG.rowOf, lines, SG.rowOfStroke);
 		const rowOf = core.rowOf;
 		const gN = topo ? topo.nodes : [], gE = topo ? topo.edges : [];
 		// (primitivele care dețin muchiile unor trăsături — fără rândurile de portativ —, cea mai lungă întâi)
@@ -315,7 +225,7 @@ function RelationsFactory() {
 			const sh = shapeOfPts(pts) || { cx: g.x, cy: g.y, a: 0, b: 0, axis: 0 };
 			// (LEGACY: masa din inspect.js în care cade capul — punctele, pauzele și steagurile din carantină nu o mai iau)
 			const pm = masses.filter((M) => M.bbox && g.x >= M.bbox[0] && g.x <= M.bbox[2] && g.y >= M.bbox[1] && g.y <= M.bbox[3]).sort((p, q) => Math.hypot(p.x - g.x, p.y - g.y) - Math.hypot(q.x - g.x, q.y - g.y))[0];
-			const Hh = { id: heads.length, x: g.x, y: g.y, a: sh.a, b: sh.b, axis: sh.axis, area: g.kind === 'masă' ? g.area : Math.PI * sh.a * sh.b, hollow: g.kind === 'inel' || g.holes > 0, centerEmpty: false, massId: pm ? pm.id : null, stems: [], split: false, region: rid, regionKind: g.kind, graphMass: g.kind === 'masă' ? g.mass : null };
+			const Hh = { id: heads.length, x: g.x, y: g.y, a: sh.a, b: sh.b, axis: sh.axis, area: g.kind === 'masă' ? g.area : Math.PI * sh.a * sh.b, hollow: g.fill === 'gol', fillAlternatives: g.fillAlternatives, massId: pm ? pm.id : null, stems: [], split: false, region: rid, regionKind: g.kind, graphMass: g.kind === 'masă' ? g.mass : null };
 			Hh.U = Ucoord(Hh.x, Hh.y); heads.push(Hh); headOfRegion.set(rid, Hh.id);
 			return Hh;
 		};
@@ -999,12 +909,43 @@ function RelationsFactory() {
 		const stOut = staves.map((St, k) => ({ id: k, S: St.S, thickness: St.thickness, U0: St.U0, U1: St.U1, rows: St.rows.map((R) => ({ a: R.a, b: R.b, lineIds: R.ids })), lineIds: St.rows.map((R) => R.ids) }));
 		const project = makeProjector({ d: d0, n: n0, sign }, staves);
 
+		// poziția unui cap din nucleu (Pasul 2.4): incidență și ordine față de rânduri, nu rotunjirea unei distanțe. Cerneala
+		// capului (pixelii masei în afara benzilor primitivelor care o ating, punctele inelului) din afara benzilor rândurilor
+		// se așază, fiecare punct, în „spațiul” dat de
+		// ordinea lui față de cele 5 rânduri (0 = deasupra primului … 5 = sub ultimul). Un singur spațiu între rânduri: capul
+		// stă între ele (k + ½); două spații vecine: rândul dintre ele trece PRIN cap (k). În afara portativului (liniile
+		// suplimentare, LEGACY) rămâne proiecția; cerneala de ambele părți a două rânduri e o contradicție — se expune.
+		const rowBandLines = new Map(); for (const [id, R] of SG.rowOf) { const L = byId.get(id); if (!L) continue; const key = R.staff + ':' + R.row; if (!rowBandLines.has(key)) rowBandLines.set(key, []); rowBandLines.get(key).push(L); }
+		const posSignals = [];
+		const posOf = (Hh, q) => {
+			const proj = Math.round(2 * q.v) / 2, g = Hh.region !== undefined ? core.regions[Hh.region] : null; if (!g) return proj;
+			const St = staves[Hh.staff], pts = g.kind === 'masă' ? runPts(g.runs) : g.points || [], slots = new Set();
+			// (cerneala proprie a masei: fără benzile primitivelor care o ating — rădăcina tijei e a tijei, nu a capului)
+			const touching = [];
+			if (g.kind === 'masă') { const ids = new Set(); for (const n of topo.masses[g.mass].nodes || []) for (const z of topo.strokesAt[n] || []) for (const e of topo.strokes[z].edges) for (const id of gE[e].lineIds || []) ids.add(id); for (const id of ids) if (byId.has(id)) touching.push(byId.get(id)); }
+			for (const [x, y] of pts) {
+				if (St.rows.some((R, j) => (rowBandLines.get(Hh.staff + ':' + j) || []).some((L) => lineBand(L, x, y))) || touching.some((L) => lineBand(L, x, y))) continue;
+				const U = x * d0[0] + y * d0[1], V = x * n0[0] + y * n0[1];
+				slots.add(St.rows.filter((R) => V > R.a + R.b * U).length);
+			}
+			const sl = [...slots].sort((a, b) => a - b);
+			if (!sl.length) return proj;
+			let pv = null;
+			if (sl.length === 1 && sl[0] >= 1 && sl[0] <= 4) pv = sl[0] - 2.5; // între rândurile sl−1 și sl
+			else if (sl.length === 2 && sl[1] === sl[0] + 1) pv = sl[0] - 2; // rândul sl[0] trece prin cap
+			else if (sl.length > 2 || (sl.length === 2 && sl[1] !== sl[0] + 1)) {
+				posSignals.push({ kind: 'poziție-contradictorie', regions: [Hh.region], spaces: sl, note: 'cerneala capului e de ambele părți a mai multor rânduri' });
+				return proj;
+			}
+			return pv === null ? proj : sign * pv;
+		};
+
 		// capete: numerotare finală (doar cele legate de tije păstrate)
 		const headMap = new Map(); const headsOut = [];
 		heads.forEach((Hh) => {
 			if (!usedHead.has(Hh.id)) return;
 			const q = project(Hh.x, Hh.y, Hh.staff);
-			const nh = { id: headsOut.length, x: Hh.x, y: Hh.y, staff: Hh.staff, u: q.u, v: q.v, pos: Math.round(2 * q.v) / 2, hollow: Hh.hollow, centerEmpty: Hh.centerEmpty, massId: Hh.massId, area: (Hh.area || 0) / (staves[Hh.staff].S ** 2), size: [2 * Hh.a / staves[Hh.staff].S, 2 * Hh.b / staves[Hh.staff].S], axis: Hh.axis, split: Hh.split, stems: [] };
+			const nh = { id: headsOut.length, x: Hh.x, y: Hh.y, staff: Hh.staff, u: q.u, v: q.v, pos: posOf(Hh, q), hollow: Hh.hollow, fillAlternatives: Hh.fillAlternatives, massId: Hh.massId, area: (Hh.area || 0) / (staves[Hh.staff].S ** 2), size: [2 * Hh.a / staves[Hh.staff].S, 2 * Hh.b / staves[Hh.staff].S], axis: Hh.axis, split: Hh.split, stems: [] };
 			headMap.set(Hh.id, nh.id); headsOut.push(nh);
 		});
 		const headStem = [];
@@ -1021,7 +962,7 @@ function RelationsFactory() {
 				out.heads.push(h.id); if (h.stems.indexOf(st.id) < 0) h.stems.push(st.id);
 				const side = h.u < uS ? 'stânga' : 'dreapta';
 				const end = he === null ? null : he === top ? 'sus' : 'jos';
-				headStem.push({ stemId: st.id, headId: h.id, massId: h.massId, side, end, hollow: h.hollow, centerEmpty: h.centerEmpty, v: h.v, pos: h.pos, split: h.split });
+				headStem.push({ stemId: st.id, headId: h.id, massId: h.massId, side, end, hollow: h.hollow, v: h.v, pos: h.pos, split: h.split });
 			}
 			return out;
 		});
@@ -1048,7 +989,7 @@ function RelationsFactory() {
 		const flagBeam = new Set();
 		for (const s of stemsOut) {
 			// (doar notele cu cap plin au steaguri: o doime nu are niciodată)
-			if (!s.heads.length || !s.freePoint || s.heads.every((k) => headsOut[k].hollow || headsOut[k].centerEmpty)) { s.flagCount = 0; continue; }
+			if (!s.heads.length || !s.freePoint || s.heads.every((k) => headsOut[k].hollow)) { s.flagCount = 0; continue; }
 			const own = s.beams.map((b) => beamsOut.find((B) => B.id === b)).filter(Boolean);
 			const solo = own.length && own.every((B) => B.stems.length === 1);
 			if (own.length && !solo) { s.flagCount = 0; continue; }
@@ -1298,12 +1239,13 @@ function RelationsFactory() {
 		}
 
 		// --- 10. DURATE (în pătrimi): cap gol cu tijă = 2, întreagă = 4, cap plin = 1 / 2^(grinzi + steaguri); puncte ×1.5, ×1.75
-		// (o notă cu grinzi sau steaguri are capul PLIN — în afară de tremolo: un cap „gol” pe o tijă cu grinzi e o gaură
-		//  măsurată greșit la rezoluție mică, nu o doime; capul se marchează plin, cu alternativa „gol” în contract)
+		// (un cap gol pe o tijă cu grinzi sau steaguri contrazice regula notației — în afară de tremolo. Umplerea vine din
+		//  topologie și nu se rescrie aici: contradicția se semnalează pe măsură, cu ambele fapte, iar Stratul 4 decide)
+		const fillSignals = [];
 		for (const h of headsOut) {
 			const s = h.stems.length ? stemById.get(h.stems[0]) : null, k = s ? s.beamCount + (s.flagCount || 0) : 0;
-			if (k > 0 && !h.whole && (h.hollow || h.centerEmpty)) { h.hollow = false; h.centerEmpty = false; h.fillOverride = 'grinzi/steaguri ⇒ plin'; }
-			let d = h.whole ? 4 : (h.hollow || h.centerEmpty) ? 2 : 1 / 2 ** k;
+			if (k > 0 && !h.whole && h.hollow) fillSignals.push({ kind: 'contradicție-umplere', heads: [h.id], stems: [s.id], fill: 'gol', beamCount: s.beamCount, flagCount: s.flagCount || 0, note: 'cap gol pe o tijă cu grinzi sau steaguri' });
+			let d = h.whole ? 4 : h.hollow ? 2 : 1 / 2 ** k;
 			h.duration = d * (h.dots === 1 ? 1.5 : h.dots === 2 ? 1.75 : 1);
 		}
 
@@ -1586,15 +1528,15 @@ function RelationsFactory() {
 		// preliminară a duratelor și semnalele de imposibilitate locală. Nicio decizie de aici nu aruncă informația: ce e
 		// incert are alternativele lângă el, ce n-a fost explicat rămâne listat. ---
 		const clamp01 = (x) => +Math.max(0.02, Math.min(0.98, x)).toFixed(2);
-		const medArea = median(headsOut.filter((h) => !(h.hollow || h.centerEmpty) && h.area > 0).map((h) => h.area)) || 1;
+		const medArea = median(headsOut.filter((h) => !h.hollow && h.area > 0).map((h) => h.area)) || 1;
 		headsOut.forEach((h) => {
 			// forma: aria față de capul tipic al paginii și alungirea elipsei (un cap: ~1.2–1.8 : 1)
 			const ar = h.area > 0 ? Math.abs(Math.log(h.area / medArea)) : 1, el = h.size && h.size[1] > 0 ? h.size[0] / h.size[1] : 1.5;
 			let c = 0.85 - 0.5 * Math.min(1, ar) - (el < 1.05 || el > 2.4 ? 0.15 : 0) + (h.stems.length || h.whole ? 0.05 : -0.2);
 			h.confidence = clamp01(c);
-			h.alternatives = [];
-			if (h.centerEmpty && !h.hollow) h.alternatives.push({ fill: 'plin', p: 0.3 }); // gaură doar în centru: poate fi un cap plin cu luciu
-			else if (h.hollow && !h.whole) h.alternatives.push({ fill: 'plin', p: 0.1 });
+			// (umplerea: doar citirile expuse de nucleu — cazul D5; un cap cu o singură citire topologică n-are alternativă)
+			h.alternatives = (h.fillAlternatives || []).map((a) => Object.assign({ p: 0.5 }, a));
+			delete h.fillAlternatives;
 		});
 		const beamById = new Map(beamsFinal.map((B) => [B.id, B]));
 		beamsFinal.forEach((B) => {
@@ -1629,10 +1571,16 @@ function RelationsFactory() {
 		const inAccBox = (k, q) => accOut.some((a) => a.staff === k && Math.abs(a.u - q.u) <= 0.8 && Math.abs(a.v - q.v) <= 1.8);
 		const inHeadOut = (k, x, y) => headsOut.some((h) => h.staff === k && Math.hypot(h.x - x, h.y - y) <= headR(h));
 		measures.forEach((m) => { m.unclaimed = { lines: [], masses: [] }; m.signals = []; });
-		// (semnalele nucleului: ambiguitățile expuse, pe măsura primei tije numite)
-		for (const sg of core.signals) {
+		// (semnalele nucleului — ambiguitățile expuse — și contradicțiile de umplere, pe măsura primei tije numite; regiunile
+		//  nucleului se numesc prin capetele de ieșire)
+		const headOfRegionOut = new Map(); heads.forEach((Hh) => { if (headMap.has(Hh.id)) headOfRegionOut.set(Hh.region, headMap.get(Hh.id)); });
+		posSignals.forEach((sg) => { sg.stems = sg.regions.filter((r) => headOfRegionOut.has(r)).flatMap((r) => headsOut[headOfRegionOut.get(r)].stems); });
+		for (const sg of core.signals.concat(fillSignals, posSignals)) {
 			const ids = (sg.stems || []).filter((id) => stemById.has(id)), s0 = ids.length ? stemById.get(ids[0]) : null, m = s0 && s0.measure !== null && s0.measure !== undefined ? measures[s0.measure] : null;
-			if (m) m.signals.push(Object.assign({}, sg, { stems: ids }));
+			if (!m) continue;
+			const out = Object.assign({}, sg, { stems: ids });
+			if (sg.regions) { out.heads = sg.regions.filter((r) => headOfRegionOut.has(r)).map((r) => headOfRegionOut.get(r)); delete out.regions; }
+			m.signals.push(out);
 		}
 		for (const L of lines) {
 			if (claimedLine.has(L.id) || !(L.length > 0) || !L.points || !L.points.length) continue;
@@ -1697,22 +1645,275 @@ function RelationsFactory() {
 				tie: ties.map((t) => ({ tieId: t.id, fromHead: t.fromHead, toHead: t.toHead })),
 				slur: slurs.map((sl) => ({ slurId: sl.id, fromHead: sl.fromHead, toHead: sl.toHead })),
 			},
+			staffSignals,
 			stats: { ms: Date.now() - t0, candidates: perpLines.length, inspected: keep.length, strokes: topo ? topo.strokes.length : null },
 		};
+	}
+
+	// ------------------------------------------------------------------
+	// PORTATIVUL DIN GRAF (Pasul 2.4; D7, D12) — DOAR din incidențele trăsăturilor (strokeIndex), fără unghiuri, lungimi,
+	// grosimi sau distanțe. „Atingere” = un nod comun al celor două trăsături (o masă între ele e un al treilea obiect).
+	//   • martorul care PROPUNE: o trăsătură deschisă a cărei secvență ÎNTREAGĂ de atingeri (în ordinea de pe ea) are exact
+	//     5 trăsături deschise, distincte, care nu se ating între ele — rândurile, în ordine. Nu se iau ferestre de 5 dintr-o
+	//     secvență mai lungă: o linie care trece prin 15–20 de verticale nu propune nimic;
+	//   • același portativ: două propuneri au o trăsătură-rând comună pe același rang (o linie nu e în două portative), sau
+	//     toate rangurile lor se leagă prin continuări (trăsături care se termină una în alta, fără să atingă alt rang).
+	//     Celelalte ranguri sunt forțate de planaritate (două rânduri nu se pot încrucișa fără să se atingă); verificare:
+	//     rândurile unite nu se ating între ele;
+	//   • martorii portativului: propunătorii și transversalele PURE (ating numai rânduri de candidați — bara de sistem
+	//     care trece prin 10 linii — și toate cele 5 rânduri ale acestuia, într-un singur sens). D12 (ii): portativul e
+	//     valid cu cel puțin doi martori; cu unul singur e raportat nedetectabil (D7), nu ghicit;
+	//   • extinderea unui portativ valid: fereastra de 5 a altei trăsături care are deja cel puțin două rânduri cunoscute pe
+	//     rangurile lor dă rangul celorlalte (planaritatea), dacă rangurile de-a lungul ei merg într-un singur sens; nu se
+	//     ia o trăsătură atinsă doar la capătul ei, unde se termină și ea (capul de la capătul tijei, colțul L). Linia
+	//     întreruptă de o trăsătură Z care trece prin ea își continuă rândul: bucata care se termină pe Z în același nod
+	//     cu o bucată a rândului (Z martor) sau în nodul vecin pe Z (Z a înghițit o muchie a liniei), singura acolo, fără
+	//     să atingă alt rang; Z trebuie să treacă prin ambele noduri (capătul lui Z, colțul L, nu taie nimic). Apoi
+	//     bucățile dintre două bucăți ale aceluiași rând, legate capăt–capăt (nod sau masă comună);
+	//   • D12 (iii): două portative valide care își împart o trăsătură (rând într-unul, rând sau martor în celălalt) nu se
+	//     aleg: se expun amândouă, ca semnal, și nu intră în graf.
+	// ------------------------------------------------------------------
+	function staffCore(T) {
+		const { nodes, strokes, strokesAt } = T, N = strokes.length;
+		const touchSet = strokes.map((s) => { const z = new Set(); for (const n of s.nodes) for (const t of strokesAt[n]) if (t !== s.id) z.add(t); return z; });
+		const touch = (a, b) => touchSet[a].has(b);
+		// secvența atingerilor de-a lungul unei trăsături (fiecare atingere o dată pe loc)
+		const seqs = strokes.map((s) => { const q = []; for (const n of s.nodes) for (const z of strokesAt[n]) if (z !== s.id && q[q.length - 1] !== z) q.push(z); return q; });
+		const apart = (w) => {
+			if (new Set(w).size !== w.length || w.some((z) => strokes[z].closed)) return false;
+			for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) if (touch(w[i], w[j])) return false;
+			return true;
+		};
+		// 1. propunerile
+		const props = [];
+		for (const s of strokes) if (!s.closed && seqs[s.id].length === 5 && apart(seqs[s.id])) props.push({ w: s.id, m: seqs[s.id] });
+		// 2. continuările: stricte = două trăsături se termină în același nod sau pe aceeași masă; largi = și una se
+		//    termină pe un nod al celeilalte (doar pentru a lega două propuneri, nu pentru a adăuga bucăți)
+		const ending = new Map();
+		for (const s of strokes) if (!s.closed) for (const n of s.ends) {
+			for (const key of ['n' + n, ...(nodes[n].masses || []).map((m) => 'm' + m)]) { if (!ending.has(key)) ending.set(key, []); ending.get(key).push(s.id); }
+		}
+		const strict = strokes.map(() => new Set()), loose = strokes.map(() => new Set());
+		for (const list of ending.values()) for (const a of list) for (const b of list) if (a !== b) { strict[a].add(b); loose[a].add(b); }
+		for (const s of strokes) if (!s.closed) for (const n of s.ends) for (const z of strokesAt[n]) if (z !== s.id && !strokes[z].closed) { loose[s.id].add(z); loose[z].add(s.id); }
+		// drumul de continuări de la o trăsătură a mulțimii `from` la una din `to`, fără cele interzise: interiorul sau null
+		const path = (from, to, forbid, C) => {
+			const prev = new Map(), q = []; for (const a of from) { prev.set(a, -1); q.push(a); }
+			for (let h = 0; h < q.length; h++) for (const y of [...C[q[h]]].sort((p, r) => p - r)) {
+				if (prev.has(y) || forbid.has(y)) continue;
+				prev.set(y, q[h]);
+				if (to.has(y)) { const out = []; for (let z = prev.get(y); z !== -1 && !from.has(z); z = prev.get(z)) out.push(z); return out; }
+				q.push(y);
+			}
+			return null;
+		};
+		// (interzise pentru rangul k: celelalte ranguri, martorii și orice trăsătură care atinge alt rang — o transversală)
+		const forbidFor = (rows, k, wit) => {
+			const f = new Set(wit);
+			rows.forEach((r, j) => { if (j === k) return; for (const y of r) { f.add(y); for (const z of touchSet[y]) if (!rows[k].has(z)) f.add(z); } });
+			return f;
+		};
+		// 3. propunerile care sunt același portativ
+		const groups = [];
+		const joined = (G, P) => {
+			for (const m of [P.m, P.m.slice().reverse()]) {
+				if (G.rows.some((r) => r.has(P.w)) || m.some((z) => G.wit.has(z))) continue;
+				if (m.some((z, k) => G.rows.some((r, j) => j !== k && r.has(z)))) continue; // aceeași trăsătură pe alt rang
+				if (!m.some((z, k) => G.rows[k].has(z))) {
+					const wit = new Set([...G.wit, P.w]); let all = true;
+					for (let k = 0; k < 5 && all; k++) {
+						const rows = G.rows.map((r, j) => (j === k ? r : new Set([...r, m[j]])));
+						if (path(new Set([m[k]]), G.rows[k], forbidFor(rows, k, wit), loose) === null) all = false;
+					}
+					if (!all) continue;
+				}
+				const rows = G.rows.map((r, k) => new Set([...r, m[k]]));
+				let bad = false;
+				for (let i = 0; i < 5 && !bad; i++) for (let j = i + 1; j < 5 && !bad; j++) for (const a of rows[i]) if ([...rows[j]].some((b) => touch(a, b))) { bad = true; break; }
+				if (!bad) return rows;
+			}
+			return null;
+		};
+		for (const P of props) {
+			let G = null, rows = null;
+			for (const H of groups) { rows = joined(H, P); if (rows) { G = H; break; } }
+			if (G) { G.rows = rows; G.wit.add(P.w); G.props.push(P.w); } else groups.push({ rows: P.m.map((z) => new Set([z])), wit: new Set([P.w]), props: [P.w] });
+		}
+		// 4. martorii (propunătorii + transversalele pure)
+		const witnessesOf = () => {
+			const anyRow = new Set(); for (const G of groups) for (const r of G.rows) for (const z of r) anyRow.add(z);
+			for (const G of groups) {
+				G.witnesses = new Set(G.wit);
+				const rankOf = new Map(); G.rows.forEach((r, k) => r.forEach((z) => rankOf.set(z, k)));
+				for (const s of strokes) {
+					if (s.closed || rankOf.has(s.id) || G.witnesses.has(s.id) || !seqs[s.id].length || !seqs[s.id].every((z) => anyRow.has(z))) continue;
+					const q = []; for (const z of seqs[s.id]) if (rankOf.has(z) && q[q.length - 1] !== rankOf.get(z)) q.push(rankOf.get(z));
+					if (new Set(q).size === 5 && (q.every((r, i) => i === 0 || r > q[i - 1]) || q.every((r, i) => i === 0 || r < q[i - 1]))) G.witnesses.add(s.id);
+				}
+			}
+		};
+		witnessesOf();
+		const valid = (G) => G.witnesses.size >= 2;
+		// 5. extinderea portativelor valide prin ferestrele altor trăsături
+		for (let changed = true; changed;) {
+			changed = false;
+			const role = new Set(); for (const G of groups) if (valid(G)) { G.rows.forEach((r) => r.forEach((z) => role.add(z))); G.witnesses.forEach((z) => role.add(z)); }
+			for (const W of strokes) {
+				const q = seqs[W.id]; if (W.closed || q.length < 5) continue;
+				// (atinse doar într-un capăt al lui W în care se termină și ele: nu sunt traversate de W — capul de la capătul tijei,
+				//  continuarea tijei printr-un colț; nici colțul L al barei cu linia nu se deosebește topologic de ele, deci nici el)
+				const at = new Map(); for (const n of W.nodes) for (const z of strokesAt[n]) if (z !== W.id) { if (!at.has(z)) at.set(z, []); at.get(z).push(n); }
+				const endOnly = (z) => at.get(z).every((n) => W.ends.indexOf(n) >= 0 && strokes[z].ends.indexOf(n) >= 0);
+				for (const G of groups) {
+					if (!valid(G) || G.rows.some((r) => r.has(W.id))) continue;
+					for (let i = 0; i + 5 <= q.length; i++) {
+						if (!apart(q.slice(i, i + 5))) continue;
+						for (const m of [q.slice(i, i + 5), q.slice(i, i + 5).reverse()]) {
+							if (m.filter((z, k) => G.rows[k].has(z)).length < 2) continue;
+							if (m.some((z, k) => !G.rows[k].has(z) && role.has(z))) continue;
+							const rk = (z) => { const j = m.indexOf(z); if (j >= 0) return j; for (let k = 0; k < 5; k++) if (G.rows[k].has(z)) return k; return -1; };
+							const rr = []; for (const z of q) { const r = rk(z); if (r >= 0 && rr[rr.length - 1] !== r) rr.push(r); }
+							if (!rr.every((r, i2) => i2 === 0 || r > rr[i2 - 1]) && !rr.every((r, i2) => i2 === 0 || r < rr[i2 - 1])) continue;
+							m.forEach((z, k) => { if (!G.rows[k].has(z) && !endOnly(z)) { G.rows[k].add(z); role.add(z); changed = true; } });
+						}
+					}
+				}
+			}
+			// (linia întreruptă de o trăsătură Z: o bucată a rândului k se termină pe Z în nodul a, iar Y se termină pe Z în
+			//  același nod — dacă Z e martor — sau în nodul vecin al lui a pe Z — Z a înghițit o muchie a liniei, ca grinda
+			//  care o taie sub unghi mic. Y continuă rândul dacă e singura care se termină acolo și nu atinge alt rang)
+			for (const G of groups) {
+				if (!valid(G)) continue;
+				for (const Z of strokes) {
+					if (G.rows.some((r) => r.has(Z.id))) continue;
+					const endsAt = (n) => strokesAt[n].filter((y) => y !== Z.id && !strokes[y].closed && strokes[y].ends.indexOf(n) >= 0);
+					const through = (n) => n !== undefined && Z.ends.indexOf(n) < 0; // (Z trece prin nod; în capătul ei nu taie nimic)
+					for (let i = 0; i < Z.nodes.length; i++) {
+						const a = Z.nodes[i]; if (!through(a)) continue;
+						const k = G.rows.findIndex((r) => endsAt(a).some((x) => r.has(x))); if (k < 0) continue;
+						const f = forbidFor(G.rows, k, G.witnesses);
+						const bs = (G.witnesses.has(Z.id) ? [a] : []).concat([Z.nodes[i - 1], Z.nodes[i + 1]].filter((b) => through(b) && b !== a));
+						for (const b of bs) {
+							const ys = endsAt(b).filter((y) => !G.rows[k].has(y));
+							if (ys.length === 1 && !role.has(ys[0]) && !f.has(ys[0])) { G.rows[k].add(ys[0]); role.add(ys[0]); changed = true; }
+						}
+					}
+				}
+			}
+			if (changed) witnessesOf();
+		}
+		// 6. bucățile dintre două bucăți ale aceluiași rând, legate capăt–capăt
+		for (const G of groups) {
+			if (!valid(G)) continue;
+			for (let k = 0; k < 5; k++) for (let again = true; again;) {
+				again = false;
+				const r = [...G.rows[k]], f = forbidFor(G.rows, k, G.witnesses);
+				for (let i = 1; i < r.length; i++) {
+					const p = path(new Set([r[0]]), new Set([r[i]]), f, strict);
+					if (p) for (const z of p) if (!G.rows[k].has(z)) { G.rows[k].add(z); again = true; }
+				}
+			}
+		}
+		witnessesOf();
+		// 7. validarea și conflictele
+		const ok = groups.filter(valid), signals = [];
+		const bad = new Set();
+		for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
+			const A = ok[i], B = ok[j], rowsA = new Set(A.rows.flatMap((r) => [...r])), rowsB = new Set(B.rows.flatMap((r) => [...r]));
+			const shared = [...rowsA].filter((z) => rowsB.has(z) || B.witnesses.has(z)).concat([...rowsB].filter((z) => A.witnesses.has(z)));
+			if (shared.length) { bad.add(A); bad.add(B); signals.push({ kind: 'portative-în-conflict', candidates: [A, B].map((G) => ({ rows: G.rows.map((r) => [...r].sort((p, q2) => p - q2)), witnesses: [...G.witnesses].sort((p, q2) => p - q2) })), strokes: [...new Set(shared)].sort((p, q2) => p - q2) }); }
+		}
+		const roleOk = new Set(); for (const G of ok) { G.rows.forEach((r) => r.forEach((z) => roleOk.add(z))); G.witnesses.forEach((z) => roleOk.add(z)); }
+		for (const G of groups) if (!valid(G) && !G.rows.some((r) => [...r].some((z) => roleOk.has(z))) && ![...G.witnesses].some((z) => roleOk.has(z)))
+			signals.push({ kind: 'portativ-nedetectabil', rows: G.rows.map((r) => [...r].sort((p, q2) => p - q2)), witnesses: [...G.witnesses].sort((p, q2) => p - q2), note: 'un singur martor (D7, D12 ii)' });
+		const staves = ok.filter((G) => !bad.has(G)).map((G) => ({ rows: G.rows.map((r) => [...r].sort((p, q2) => p - q2)), witnesses: [...G.witnesses].sort((p, q2) => p - q2), proposers: G.props.slice() }));
+		// (contradicție expusă, nu rezolvată: o bucată de rând care atinge o bucată a altui rang — două linii nu se ating;
+		//  de regulă o primitivă din Stratul 1 care unește linia cu alt simbol, „himera”)
+		for (const St of staves) for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) for (const a of St.rows[i]) for (const b of St.rows[j]) if (touch(a, b))
+			signals.push({ kind: 'rânduri-atinse', strokes: [a, b], note: 'două rânduri ale aceluiași portativ se ating' });
+		return { staves, signals };
+	}
+
+	// Geometria portativelor găsite în graf — DOAR pentru ieșire (u, v, S) și ORDINE; nicio decizie de identitate.
+	//   θ: direcția medie a rândurilor (axa principală a punctelor fiecărui rând); fiecare rând: dreapta v = a + b·u prin
+	//   punctele lui; S: mediana celor 4 pași dintre rânduri la mijlocul portativului; primitivele rândului (lineIds): cele
+	//   care dețin mai mult din trăsăturile rândului decât din restul grafului.
+	function staffGeometry(T, SC, lines) {
+		const { strokes, edges } = T, byId = new Map((lines || []).map((L) => [L.id, L]));
+		const ptsOf = (zs) => zs.flatMap((z) => strokes[z].edges.flatMap((e) => edges[e].points || []));
+		let sx = 0, sy = 0;
+		for (const St of SC.staves) for (const r of St.rows) {
+			const p = ptsOf(r); if (p.length < 2) continue;
+			let mx = 0, my = 0; for (const [x, y] of p) { mx += x; my += y; } mx /= p.length; my /= p.length;
+			let xx = 0, yy = 0, xy = 0; for (const [x, y] of p) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); }
+			const a2 = Math.atan2(2 * xy, xx - yy); sx += p.length * Math.cos(a2); sy += p.length * Math.sin(a2);
+		}
+		// (convenția axei: d0 spre dreapta imaginii, θ în (−90°, 90°] — doar alegerea sensului de coordonate; sensul muzical
+		//  îl votează conținutul mai jos. Fără ea, un portativ drept ar sări între 0° și 180° după zgomot)
+		let th = Math.atan2(sy, sx) / 2; if (th <= -Math.PI / 2) th += Math.PI;
+		const d0 = [Math.cos(th), Math.sin(th)], n0 = [-d0[1], d0[0]];
+		// primitivele rândurilor (doar atribuire, pentru ieșire și banda Stratului 1): o primitivă e a rândului pe care stă cea
+		// mai mare parte din muchiile pe care e prima (stăpâna lor), dacă stă acolo mai mult decât în rest, și dacă nu e
+		// cuprinsă cu totul în altă primitivă a rândului (toate muchiile pe care apare, pe orice loc, sunt și ale aceleia, iar
+		// aceea are mai multe): pauza lipită de linie, a cărei cerneală e deja a liniei, e a altui simbol
+		const rankOf = new Map(); SC.staves.forEach((St, k) => St.rows.forEach((r, j) => r.forEach((z) => rankOf.set(z, { staff: k, row: j }))));
+		const onRow = new Map(), offRow = new Map(), edgesOfPrim = new Map();
+		for (const s of strokes) for (const e of s.edges) {
+			const L = edges[e].length || 0, R = rankOf.get(s.id), ids = edges[e].lineIds || [];
+			if (!ids.length) continue;
+			for (const id of ids) { if (!edgesOfPrim.has(id)) edgesOfPrim.set(id, new Set()); edgesOfPrim.get(id).add(e); }
+			if (!R) { offRow.set(ids[0], (offRow.get(ids[0]) || 0) + L); continue; }
+			const key0 = ids[0] + ':' + R.staff + ':' + R.row; onRow.set(key0, (onRow.get(key0) || 0) + L);
+		}
+		const best = new Map();
+		for (const [key, w] of onRow) { const [id, k, j] = key.split(':').map(Number); const b = best.get(id); if (!b || w > b.w) best.set(id, { w, staff: k, row: j }); }
+		const cand = [...best].filter(([id, b]) => b.w > (offRow.get(id) || 0));
+		const rowOf = new Map();
+		for (const [id, b] of cand) {
+			const E = edgesOfPrim.get(id);
+			const inside = cand.some(([id2, b2]) => { const E2 = edgesOfPrim.get(id2); return id2 !== id && b2.staff === b.staff && b2.row === b.row && E2.size > E.size && [...E].every((e) => E2.has(e)); });
+			if (!inside) rowOf.set(id, { staff: b.staff, row: b.row });
+		}
+		const staves = SC.staves.map((St, k) => {
+			const rows = St.rows.map((r, j) => {
+				const p = ptsOf(r).map(([x, y]) => [x * d0[0] + y * d0[1], x * n0[0] + y * n0[1]]);
+				let su = 0, sv = 0, suu = 0, suv = 0; for (const [u, v] of p) { su += u; sv += v; suu += u * u; suv += u * v; }
+				const n = p.length || 1, den = n * suu - su * su, b = Math.abs(den) > 1e-9 ? (n * suv - su * sv) / den : 0, a = (sv - b * su) / n;
+				const ids = [...rowOf.entries()].filter(([, R]) => R.staff === k && R.row === j).map(([id]) => id).sort((x, y) => x - y);
+				// (grosimea rândului: mediana grosimilor primitivelor lui, ponderată cu lungimea — doar pentru ieșire și carantina LEGACY)
+				const ps = ids.map((id) => byId.get(id)).filter((L) => L && L.thickness > 0).sort((P, Q) => P.thickness - Q.thickness), tot = ps.reduce((acc, L) => acc + (L.length || 0), 0);
+				let acc = 0, t = ps.length ? ps[ps.length - 1].thickness : 0; for (const L of ps) { acc += L.length || 0; if (acc >= tot / 2) { t = L.thickness; break; } }
+				// (întinderea rândului: capetele măsurate ale primitivelor lui (Stratul 1) — scheletul e mai scurt la capete —,
+				//  altfel din trăsături)
+				const us = ps.length ? ps.flatMap((L) => (endsOf(L) || []).map(([x, y]) => x * d0[0] + y * d0[1])) : p.map((q) => q[0]);
+				return { a, b, u0: Math.min(...us), u1: Math.max(...us), t, ids, strokes: r.slice() };
+			});
+			const U0 = median(rows.map((R) => R.u0)), U1 = median(rows.map((R) => R.u1)), um = (U0 + U1) / 2;
+			if (rows[0].a + rows[0].b * um > rows[4].a + rows[4].b * um) rows.reverse(); // (rangurile merg în ordinea normalei)
+			const gaps = [1, 2, 3, 4].map((j) => (rows[j].a + rows[j].b * um) - (rows[j - 1].a + rows[j - 1].b * um));
+			return { rows, S: median(gaps), thickness: median(rows.map((R) => R.t)), U0, U1, slope: median(rows.map((R) => R.b)), witnesses: St.witnesses.slice(), mid: rows[2].a + rows[2].b * um };
+		});
+		staves.sort((A, B) => A.mid - B.mid);
+		const rowOfStroke = strokes.map(() => null);
+		staves.forEach((St, k) => St.rows.forEach((R, j) => R.strokes.forEach((z) => { rowOfStroke[z] = { staff: k, row: j }; })));
+		const rowOfOut = new Map(); staves.forEach((St, k) => St.rows.forEach((R, j) => R.ids.forEach((id) => rowOfOut.set(id, { staff: k, row: j }))));
+		return { th, d0, n0, staves, rowOf: rowOfOut, rowOfStroke };
 	}
 
 	// ------------------------------------------------------------------
 	// NUCLEUL NOTELOR (Pașii 2.1–2.2): capete, tije, bare, grinzi — DOAR din incidențele grafului de trăsături
 	// (strokeIndex peste res.graph). Coordonatele servesc ieșirii și ORDINII de-a lungul unei trăsături; nicio
 	// lungime, grosime, unghi, raport sau prag nu decide identitatea unui obiect.
-	//   • trăsătura de portativ: primitiva care deține cele mai multe dintre muchiile ei (prima din lineIds, după
-	//     lungime) e o linie dintr-un rând de portativ (rowOf: id de linie → { staff, row });
+	//   • trăsătura de portativ: un rând găsit în graf de staffCore (rowOfStroke: trăsătură → { staff, row }); rowOf (id de
+	//     primitivă → rând) dă doar banda cu care Stratul 1 revendică pixelii liniei;
 	//   • regiunea: o masă (plină; goală când are găuri) sau un INEL — fețele lipite între ele peste muchii de portativ
 	//     (linia care taie inelul nu-l deschide), închise numai de muchii care nu sunt de portativ. Un inel atins de o
 	//     masă rămâne pe seama masei (gaura închisă cu ajutorul altui simbol e cazul D5, Pasul 2.3);
 	//   • tija: o trăsătură deschisă, nu de portativ, care atinge o regiune — trece prin masă, se prinde de ea sau atinge
 	//     inelul (și când merge tangent pe latura lui) — și are o parte liberă. Regiunile atinse sunt capetele ei. Un
 	//     ciclu făcut din bucăți ale mai multor trăsături exterioare (tije între grinzi) e un cadru, nu un inel;
+	//   • umplerea (Pasul 2.3): inelul și masa cu gaură proprie sunt goale, masa fără față închisă e plină; masa al cărei
+	//     singur gol e un buzunar închis cu ajutorul altui simbol (D5) primește ambele citiri, expuse (semnal + alternativă);
 	//   • partea liberă: cea al cărei capăt poartă o altă trăsătură (grindă, steag); altfel cea care merge mai departe
 	//     de capete pe trăsătură (P6b: tija trece prin cap și iese de cealaltă parte — doar ordinea pe trăsătură). Când
 	//     nici una nu se deosebește, sensul rămâne nedecis și se semnalează;
@@ -1724,40 +1925,10 @@ function RelationsFactory() {
 	//   • bara de măsură: o trăsătură fără regiuni, care nu e tijă sau grindă și atinge, în ordine, toate cele 5 rânduri
 	//     ale unui portativ (poate trece dincolo de ele).
 	// ------------------------------------------------------------------
-	function noteCore(T, rowOf, lines) {
+	function noteCore(T, rowOf, lines, rowOfStroke) {
 		const { nodes, edges, masses, faces, strokes, strokeOf, strokesAt } = T;
-		// banda unei primitive: aceeași cu care Stratul 1 revendică pixelii (jumătate din grosime + un eșantion), fără golurile ei
-		const lineById = new Map((lines || []).map((L) => [L.id, L]));
-		const inBand = (L, x, y) => {
-			const p = L.points || [], r = Math.max(L.thickness || 0, 1) / 2 + 1;
-			for (let k = 1; k < p.length; k++) if (!(L.gapFlags && L.gapFlags[k]) && distToSeg(x, y, p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]) <= r) return true;
-			return p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) <= r;
-		};
-		// 1. trăsăturile de portativ
-		const rowOfStroke = strokes.map((s) => {
-			const w = new Map();
-			for (const e of s.edges) {
-				const E = edges[e], id = (E.lineIds || [])[0]; if (id === undefined) continue;
-				const R = rowOf.get(id), key = R ? 'R' + R.staff + ':' + R.row : 'L' + id;
-				w.set(key, (w.get(key) || 0) + (E.length || 0));
-			}
-			let best = null, bw = -1; for (const [k, v] of w) if (v > bw) { best = k; bw = v; }
-			// (la un colț, Stratul 1 declară care două primitive se întâlnesc: trăsătura care pleacă din colț e a celei pe
-			//  care o poartă muchia ei de capăt — un arc scurt de cap lipit de linie e al capului, chiar dacă linia îi
-			//  revendică mai mulți pixeli)
-			const decl = new Set();
-			if (!s.closed) s.ends.forEach((n, j) => {
-				const v = nodes[n]; if (v.kind !== 'corner' || !v.lineIds) return;
-				const e = edges[s.edges[j === 0 ? 0 : s.edges.length - 1]];
-				for (const id of v.lineIds) if ((e.lineIds || []).indexOf(id) >= 0) decl.add(rowOf.has(id));
-			});
-			if (decl.size === 1) { if (!decl.has(true)) return null; } else if (!best || best[0] !== 'R') return null;
-			if (!best || best[0] !== 'R') { // (colțul spune „portativ”, votul nu: rândul primitivei declarate)
-				for (const n of s.ends) for (const id of nodes[n].lineIds || []) if (rowOf.has(id)) return rowOf.get(id);
-				return null;
-			}
-			const [k, r] = best.slice(1).split(':').map(Number); return { staff: k, row: r };
-		});
+		const lineById = new Map((lines || []).map((L) => [L.id, L])), inBand = lineBand;
+		// 1. trăsăturile de portativ: rândurile găsite în graf (staffCore, Pasul 2.4) — aici doar citite
 		const isStaff = (sid) => rowOfStroke[sid] !== null;
 		// muchia de portativ (pentru inele): CONȚINUTĂ în banda unei primitive de rând — aceeași bandă cu care Stratul 1
 		// revendică pixelii (jumătate din grosime + un eșantion), fără golurile ei. Arcul unui cap lipit de linie iese din
@@ -1874,6 +2045,23 @@ function RelationsFactory() {
 			const st = { id: stems.length, stroke: s.id, s, pos, contacts: cs, arm, free, regions: [...new Set(cs.map((c) => c.region))], iLo, iHi, beams: [], beamCount: 0, alternatives: [] };
 			if (free === null) signals.push({ kind: 'sens-tijă-nedecis', stems: [st.id] });
 			stems.push(st); stemOf.set(s.id, st.id);
+		}
+
+		// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi:
+		//   • inelul (ciclu de trăsături) e gol; masa cu o gaură proprie (fața mărginită numai de ea, sau și de linia care
+		//     trece prin gaură) e goală; masa fără nicio față închisă e plină — o singură citire, fermă;
+		//   • masa fără gaură proprie, dar cu un buzunar (fața închisă de masă ÎMPREUNĂ cu muchia altui simbol) e cazul D5:
+		//     aceeași incidență o are un cap gol mic a cărui gaură e acoperită de o linie și un cap plin cu o crestătură
+		//     sub linie. Se expun ambele citiri (semnal + alternativă), nu se alege în tăcere.
+		for (const g of regions) {
+			if (g.kind === 'inel' || g.holes > 0) { g.fill = 'gol'; g.fillAlternatives = []; continue; }
+			g.fill = 'plin';
+			g.fillAlternatives = g.pockets.length ? [{ fill: 'gol', source: 'buzunar închis cu ajutorul altui simbol (D5)', faces: g.pockets.slice() }] : [];
+		}
+		for (const g of regions) {
+			if (!g.fillAlternatives.length) continue;
+			const ids = stems.filter((st) => st.regions.indexOf(g.id) >= 0).map((st) => st.id);
+			if (ids.length) signals.push({ kind: 'umplere-ambiguă', regions: [g.id], stems: ids, faces: g.pockets.slice(), readings: ['plin', 'gol'] });
 		}
 
 		// 5. grinzile: pe partea liberă a tijelor (nodurile de după ultimul cap, spre capătul liber)
@@ -2058,7 +2246,7 @@ function RelationsFactory() {
 		return makeProjector({ d: graph.frame.d0, n: graph.frame.n0, sign: graph.frame.sign }, St)(x, y, staffId);
 	}
 
-	return { DEFAULTS, LEGACY, build, project, strokeIndex, noteCore, dominantDirection, findStaves, shapeOf, axial, angDiff, endsOf, median };
+	return { LEGACY, build, project, strokeIndex, staffCore, noteCore, shapeOf, axial, angDiff, endsOf, median };
 }
 
 if (typeof self !== 'undefined') self.RelationsFactory = RelationsFactory;
