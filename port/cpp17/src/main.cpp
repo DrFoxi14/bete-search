@@ -6,11 +6,25 @@
 //             gray-f32le = W·H valori float32 little-endian (0 = negru … 1 = alb), rând cu rând (Float32Array);
 //             rgba8      = W·H·4 octeți RGBA, rând cu rând (ImageData.data).
 //     stdout: câte o linie JSON pe cerere:
-//             {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…}[,"inspect":[…]]}
-//             sau {"id":…,"ok":false,"error":"…"} — o cerere greșită nu oprește lotul.
+//             {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…},"brain":{…}[,"inspect":[…]]}
+//             sau {"id":…,"ok":false,"error":"…"} — o cerere greșită nu oprește lotul (un antet de nefolosit, da:
+//             lungimea imaginii nu mai e sigură).
 //             "relations" = nucleul lui relations.js (src/relations/, CP3) pe res.lines + res.graph: portative, capete,
 //             tije, grinzi, bare, sisteme, durata minimă (D-C1 a) și semnalele nucleului; fără carantina LEGACY și fără
 //             inspect.js (rulează și în executabilul construit cu INSPECT=0).
+//             "brain" = Stratul 4 nativ (src/brain/), calculat DOAR din JSON-ul "relations" (contractul serializat):
+//             măsurile, evenimentele, ecuația exactă și verdictele (sau {"error":"…"}, fără să ascundă restul răspunsului).
+//             "meter" (opțional, în antet, NU în "opts"): metrul
+//             dat ca fapt extern, "n/d"; fără el, metrul se deduce din consistența măsurilor închise sau rămâne necunoscut.
+//     Limita: width · height ≤ 2^31 − 1 (indicii de pixel ai motorului sunt int32); peste ea, antetul e refuzat explicit.
+//
+//   idsr --brain
+//     Stratul 4 singur, pe un G dat din afară (teste izolate de Straturile 1–3). stdin: o linie JSON pe cerere,
+//     {"id":…, "meter":"n/d"|null, "relations":{…G, contractul nucleului…}}; stdout: {"id":…,"ok":true,"brain":{…}} sau
+//     {"id":…,"ok":false,"error":"…"} (o linie greșită nu oprește lotul).
+//
+//   idsr --version
+//     {"engine":"idsr-cpp17","src":"<amprenta surselor src/** + tools/** + build.sh, calculată de build.sh>","inspect":true|false}
 //
 // D-C3: doar calea DEFAULTS. Orice cheie în "opts" e refuzată explicit (nu se ignoră în tăcere).
 // "want": întrebările pentru inspect.js (src/inspect/, decuplat de motor; vezi inspect.hpp). Fără "want" (sau gol),
@@ -18,16 +32,21 @@
 // INSPECT=0 (IDSR_NO_INSPECT) refuză explicit orice "want" nevid.
 #pragma STDC FP_CONTRACT OFF
 
+#include <climits>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include <string>
 
+#include "brain/brain.hpp"
 #include "io/json.hpp"
 #include "lines/lines.hpp"
 #include "relations/relations.hpp"
 #ifndef IDSR_NO_INSPECT
 #include "inspect/inspect.hpp"
+#endif
+#ifndef IDSR_SRC_FP
+#define IDSR_SRC_FP "necunoscută"
 #endif
 
 namespace {
@@ -166,6 +185,7 @@ int batch() {
 			id = h.get("id");
 			if (id && id->kind != io::JV::Null && id->kind != io::JV::Str && id->kind != io::JV::Num) { id = nullptr; throw std::runtime_error("cererea: \"id\" trebuie să fie șir sau număr"); }
 			const int w = need(h, "width"), hh = need(h, "height");
+			if ((long long)w * hh > INT_MAX) throw std::runtime_error("cererea: width·height = " + std::to_string((long long)w * hh) + " pixeli depășește 2^31 − 1 (indicii de pixel ai motorului sunt int32): refuzat explicit");
 			const io::JV* fmt = h.get("format");
 			if (!fmt || fmt->kind != io::JV::Str || (fmt->s != "gray-f32le" && fmt->s != "rgba8")) throw std::runtime_error("cererea: \"format\" trebuie să fie \"gray-f32le\" sau \"rgba8\"");
 			const size_t nb = (size_t)w * hh * 4;
@@ -179,6 +199,7 @@ int batch() {
 			const io::JV* wnt = h.get("want");
 			if (wnt && wnt->kind != io::JV::Arr) throw std::runtime_error("cererea: \"want\" trebuie să fie un tablou");
 			const bool wantInspect = wnt && !wnt->a.empty();
+			const brain::Meter meter = brain::parseMeter(h.get("meter"));
 #ifdef IDSR_NO_INSPECT
 			if (wantInspect) throw std::runtime_error("cererea: \"want\" cere inspect.js, dar executabilul e construit fără el (INSPECT=0)");
 #else
@@ -200,7 +221,14 @@ int batch() {
 			j.key("graph"); if (R.hasGraph) writeGraph(j, R.graph); else j.null();
 			j.key("stats"); writeStats(j, R.stats);
 			j.endObj();
-			j.key("relations"); relations::write(j, relations::build(R));
+			// Stratul 3 → JSON; Stratul 4 citește DOAR acest JSON (contractul serializat), nu structurile interne
+			io::JW jr; relations::write(jr, relations::build(R));
+			j.key("relations"); j.raw(jr.out);
+			// (o eroare a Stratului 4 — ex. un G respins de citirea strictă — nu ascunde ieșirea Straturilor 1–3: stă în "brain")
+			io::JW jb;
+			try { brain::write(jb, brain::run(brain::fromJSON(io::JR(jr.out).parse()), meter)); }
+			catch (const std::exception& e) { jb = io::JW(); jb.beginObj(); jb.ks("error", std::string("Stratul 4: ") + e.what()); jb.endObj(); }
+			j.key("brain"); j.raw(jb.out);
 #ifndef IDSR_NO_INSPECT
 			if (wantInspect) { // inspect.js pe imaginea ORIGINALĂ și pe rezultatul final, doar citit
 				const js::F32 g0 = img.hasGray ? img.gray : lines::toGray(img.rgba, w, hh);
@@ -219,14 +247,55 @@ int batch() {
 	return 0;
 }
 
+// Stratul 4 singur: o linie JSON pe cerere, fără imagine
+int brainOnly() {
+	std::string line;
+	while (readHeader(line)) {
+		if (line.empty()) continue;
+		io::JW j;
+		const io::JV* id = nullptr;
+		io::JV q;
+		try {
+			q = io::JR(line).parse();
+			if (q.kind != io::JV::Obj) throw std::runtime_error("cererea: linia trebuie să fie un obiect JSON");
+			id = q.get("id");
+			if (id && id->kind != io::JV::Null && id->kind != io::JV::Str && id->kind != io::JV::Num) { id = nullptr; throw std::runtime_error("cererea: \"id\" trebuie să fie șir sau număr"); }
+			const brain::Meter meter = brain::parseMeter(q.get("meter"));
+			const io::JV* G = q.get("relations");
+			if (!G) throw std::runtime_error("cererea: lipsește \"relations\" (G, contractul nucleului)");
+			const brain::Out o = brain::run(brain::fromJSON(*G), meter);
+			j.beginObj(); writeId(j, id); j.kb("ok", true);
+			j.key("brain"); brain::write(j, o);
+			j.endObj();
+		} catch (const std::exception& e) {
+			io::JW k; k.beginObj(); writeId(k, id); k.kb("ok", false); k.ks("error", e.what()); k.endObj();
+			j = k;
+		}
+		std::fwrite(j.out.data(), 1, j.out.size(), stdout); std::fputc('\n', stdout); std::fflush(stdout);
+	}
+	return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-	bool isBatch = false;
+	int mode = 0; // 1 = --batch, 2 = --brain, 3 = --version
 	for (int i = 1; i < argc; i++) {
-		if (!std::strcmp(argv[i], "--batch")) isBatch = true;
-		else { std::fprintf(stderr, "idsr: argument necunoscut: %s\n", argv[i]); return 2; }
+		const int m = !std::strcmp(argv[i], "--batch") ? 1 : !std::strcmp(argv[i], "--brain") ? 2 : !std::strcmp(argv[i], "--version") ? 3 : 0;
+		if (!m || (mode && mode != m)) { std::fprintf(stderr, "idsr: argument necunoscut sau în plus: %s\n", argv[i]); return 2; }
+		mode = m;
 	}
-	if (!isBatch) { std::fprintf(stderr, "folosire: idsr --batch  (vezi antetul din src/main.cpp)\n"); return 2; }
-	return batch();
+	if (mode == 1) return batch();
+	if (mode == 2) return brainOnly();
+	if (mode == 3) {
+#ifdef IDSR_NO_INSPECT
+		const char* insp = "false";
+#else
+		const char* insp = "true";
+#endif
+		std::printf("{\"engine\":\"idsr-cpp17\",\"src\":\"%s\",\"inspect\":%s}\n", IDSR_SRC_FP, insp);
+		return 0;
+	}
+	std::fprintf(stderr, "folosire: idsr --batch | --brain | --version  (vezi antetul din src/main.cpp)\n");
+	return 2;
 }

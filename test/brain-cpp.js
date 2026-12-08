@@ -1,0 +1,290 @@
+/* STRATUL 4 NATIV (port/cpp17/src/brain/) — testele dedicate, Checkpoint A (L4-0 … L4-2).
+     node test/brain-cpp.js            (cere port/cpp17/build.sh rulat pe sursele curente)
+   1. aritmetica exactă (src/brain/rat.hpp) față de BigInt din Node, prin build/rat_check: aceeași fracție redusă, iar
+      „depășire” EXACT atunci când forma redusă nu încape în 64 de biți (nici mai devreme, nici mai târziu);
+   2. Stratul 4 izolat (idsr --brain) pe G-uri sintetice — contractul nucleului scris de mână, deci fără defectele
+      Straturilor 1–3 — cu verdictul așteptat fixat AICI, înainte de rulare;
+   3. invarianțe: u oglindit, u scalat și translatat, tablourile lui G permutate (u servește doar ordinii);
+   4. scenele Pen Test prin motorul întreg (--batch): „brain” din lot = idsr --brain pe JSON-ul „relations” al aceluiași
+      lot (Stratul 4 citește doar contractul serializat); fără metru, niciun verdict pe ecuație (D-L6);
+   5. protocolul: width·height peste 2^31 − 1 e refuzat explicit; o imagine albă dă un Stratul 4 gol, fără eroare. */
+'use strict';
+const { spawnSync } = require('child_process');
+const path = require('path');
+const EC = require('./parity/engine-cpp.js');
+const SCN = require('./pentest-scenes.js');
+
+let pass = 0, fail = 0;
+const failures = [];
+const ok = (cond, msg) => { if (cond) pass++; else { fail++; failures.push(msg); console.log('   ✗ ' + msg); } return !!cond; };
+const section = (t) => console.log('\n' + t);
+
+// ------------------------------------------------------------------ 0. binarele sunt ale surselor din arbore
+section('0. binarele');
+const V = EC.checkFresh();
+const RAT = path.join(EC.PORT, 'build', 'rat_check');
+const rv = JSON.parse(spawnSync(RAT, ['--version']).stdout.toString());
+ok(rv.src === V.src, `rat_check e construit din aceleași surse (${rv.src} = ${V.src})`);
+console.log(`   idsr și rat_check: surse ${V.src}`);
+
+// ------------------------------------------------------------------ 1. Rat și BigNat față de BigInt
+section('1. aritmetica exactă față de BigInt');
+const MAX = (1n << 63n) - 1n, M64 = (1n << 64n) - 1n;
+let st = 0x2545F4914F6CDD1Dn;
+const next = () => { st = (st + 0x9E3779B97F4A7C15n) & M64; let z = st; z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & M64; z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M64; return z ^ (z >> 31n); };
+const below = (n) => next() % n;
+const mag = () => { // mărimi din toate clasele: mici, 32 de biți, 62 de biți, lângă 2^63 − 1, puteri ale lui 2, produse de prime mici
+	switch (Number(below(6n))) {
+		case 0: return 1n + below(100n);
+		case 1: return 1n + below(1n << 31n);
+		case 2: return 1n + below(1n << 62n);
+		case 3: return MAX - below(1000n);
+		case 4: return 1n << below(63n);
+		default: { let x = 1n; const P = [2n, 3n, 5n, 7n, 11n, 13n]; for (;;) { const y = x * P[Number(below(6n))]; if (y > MAX) return x; x = y; if (!below(9n)) return x; } }
+	}
+};
+const absB = (x) => (x < 0n ? -x : x);
+const gcdB = (a, b) => { a = absB(a); b = absB(b); while (b) [a, b] = [b, a % b]; return a; };
+const red = (n, d) => { if (d === 0n) return 'zero'; if (d < 0n) { n = -n; d = -d; } const g = gcdB(n, d) || 1n; n /= g; d /= g; return absB(n) > MAX || d > MAX ? 'depășire' : d === 1n ? `${n}` : `${n}/${d}`; };
+const parsed = (s) => { const m = /^(-?)(\d+)(?:\/(\d+))?$/.exec(s); let n = BigInt(m[2]), d = m[3] === undefined ? 1n : BigInt(m[3]); if (m[1]) n = -n; const g = gcdB(n, d) || 1n; return [n / g, d / g]; };
+const ratStr = () => { const n = below(7n) ? mag() : 0n, d = mag(); return `${below(2n) ? '-' : ''}${n}${below(4n) ? '/' + d : ''}`; };
+const cases = [];
+const OPS = {
+	add: ([a, b], [c, d]) => red(a * d + c * b, b * d),
+	sub: ([a, b], [c, d]) => red(a * d - c * b, b * d),
+	mul: ([a, b], [c, d]) => red(a * c, b * d),
+	div: ([a, b], [c, d]) => (c === 0n ? 'zero' : red(a * d, b * c)),
+	cmp: ([a, b], [c, d]) => { const x = a * d - c * b; return x < 0n ? '-1' : x > 0n ? '1' : '0'; },
+};
+for (let i = 0; i < 25000; i++) {
+	const op = Object.keys(OPS)[i % 5], a = ratStr(), b = ratStr();
+	cases.push({ line: `${op} ${a} ${b}`, want: OPS[op](parsed(a), parsed(b)) });
+}
+for (let i = 0; i < 2000; i++) { const a = ratStr(); cases.push({ line: `norm ${a}`, want: red(...parsed(a)) }); }
+for (let k = 0; k <= 70; k++) cases.push({ line: `pow2 ${k}`, want: k <= 62 ? (k ? `1/${1n << BigInt(k)}` : '1') : 'depășire' });
+for (const [s, w] of [['9223372036854775807', '9223372036854775807'], ['-9223372036854775807', '-9223372036854775807'], ['9223372036854775808', 'depășire'],
+	['-9223372036854775808', 'depășire'], ['1/9223372036854775808', 'depășire'], ['1/0', 'zero'], ['0/7', '0'], ['-0', '0'], ['6/4', '3/2'], ['-6/4', '-3/2'],
+	['6/-4', 'invalid'], ['+3', 'invalid'], ['1/', 'invalid'], ['/2', 'invalid'], ['1.5', 'invalid'], ['x', 'invalid']]) cases.push({ line: `norm ${s}`, want: w });
+// cazuri-limită construite: rezultatul redus încape deși produsele intermediare nu încap, și invers
+cases.push({ line: `mul 9223372036854775807/2 2/9223372036854775807`, want: '1' });
+cases.push({ line: `add 9223372036854775807 1`, want: 'depășire' });
+cases.push({ line: `add 9223372036854775807 -1`, want: '9223372036854775806' });
+cases.push({ line: `sub -9223372036854775807 1`, want: 'depășire' });
+cases.push({ line: `add 1/4611686018427387904 1/4611686018427387904`, want: '1/2305843009213693952' });
+cases.push({ line: `div 1/3 0`, want: 'zero' });
+// sumele (RatSum, totalul unei măsuri): aceeași regulă scrisă cu BigInt — sume parțiale reduse, în [−2^127, 2^127 − 1],
+// rezultatul redus în 64 de biți; plus aceeași sumă în altă ordine dă același rezultat (când nicio parțială nu trece de 2^127)
+const LIM = 1n << 127n, fits128 = (x) => x >= -LIM && x < LIM;
+const sumB = (terms) => {
+	let n = 0n, d = 1n;
+	for (const t of terms) {
+		const [tn, td] = parsed(t), g = gcdB(d, td), xg = td / g, dg = d / g;
+		const a = n * xg, b = tn * dg, nn = a + b, dd = d * xg;
+		if (!fits128(a) || !fits128(b) || !fits128(nn) || !fits128(dd) || nn === -LIM) return 'depășire';
+		const r = gcdB(nn, dd) || 1n;
+		n = nn / r; d = dd / r;
+	}
+	return red(n, d);
+};
+const durStr = () => { const k = below(64n); return below(5n) ? (k ? `1/${1n << (k > 62n ? 62n : k)}` : '1') : '2'; }; // durate nominale: 2 sau 2^−k
+let nSum = 0, nPerm = 0;
+for (let i = 0; i < 4000; i++) {
+	const n = 2 + Number(below(7n)), terms = [];
+	for (let k = 0; k < n; k++) terms.push(i % 2 ? durStr() : ratStr());
+	const want = sumB(terms);
+	cases.push({ line: `sum ${terms.join(' ')}`, want }); nSum++;
+	const perm = terms.slice().reverse(), wantP = sumB(perm);
+	if (want !== 'depășire' || wantP !== 'depășire') { cases.push({ line: `sum ${perm.join(' ')}`, want }); nPerm++; } // (aceeași valoare, altă ordine)
+}
+cases.push({ line: 'sum 1/4611686018427387904 2 1/4611686018427387904', want: '4611686018427387905/2305843009213693952' }); // (parțiala 2 + 2^−62 nu încape în 64 de biți, totalul da)
+cases.push({ line: 'sum 1/4611686018427387904 2 2', want: 'depășire' });
+const dec = () => { let s = String(below(10n)); const n = Number(below(120n)); for (let i = 0; i < n; i++) s += String(below(10n)); return s; };
+for (let i = 0; i < 3000; i++) { const a = dec(), b = dec(); cases.push({ line: `nadd ${a} ${b}`, want: String(BigInt(a) + BigInt(b)) }); cases.push({ line: `nmul ${a} ${b}`, want: String(BigInt(a) * BigInt(b)) }); }
+{
+	const p = spawnSync(RAT, [], { input: cases.map((c) => c.line).join('\n') + '\n', maxBuffer: 1 << 28 });
+	const got = p.stdout.toString('utf8').split('\n');
+	let bad = 0;
+	const kinds = {};
+	cases.forEach((c, i) => {
+		const k = c.line.split(' ')[0];
+		kinds[k] = kinds[k] || { n: 0, over: 0 };
+		kinds[k].n++; if (c.want === 'depășire') kinds[k].over++;
+		if (got[i] !== c.want) { bad++; if (bad <= 10) ok(false, `rat_check «${c.line}» = ${got[i]} (BigInt: ${c.want})`); }
+	});
+	ok(bad === 0, `${cases.length} operații, ${bad} diferite de BigInt (dintre ele ${nSum} sume și ${nPerm} aceleași sume în ordine inversă)`);
+	console.log('   ' + Object.entries(kinds).map(([k, v]) => `${k} ${v.n}${v.over ? ` (${v.over} depășiri)` : ''}`).join(' · '));
+	console.log(`   ${bad ? '✗' : '✓'} ${cases.length} operații: ${cases.length - bad} identice cu BigInt (inclusiv ${nPerm} sume reluate în ordine inversă: același total)`);
+}
+
+// ------------------------------------------------------------------ 2. Stratul 4 izolat (idsr --brain)
+// G sintetic: doar câmpurile contractului pe care le citește Stratul 4 (plus câteva din contract, ignorate)
+class GB {
+	constructor() { this.G = { frame: {}, staves: [], systems: [], barlines: [], stems: [], heads: [], beams: [], beamGroups: [], links: { headStem: [], beamStem: [] }, signals: [], staffSignals: [], stats: {} }; }
+	staff(id) { this.G.staves.push({ id, system: 0 }); return this; }
+	bar(staves, u) { const id = this.G.barlines.length; this.G.barlines.push({ id, staves, u: Object.fromEntries(staves.map((s) => [String(s), typeof u === 'object' && u !== null ? u[s] : u])), multi: staves.length > 1 }); return id; }
+	// o tijă (u, sens, grinzi) cu capetele ei: heads = [{ hollow, du, altFill, staff }]; întoarce id-ul tijei
+	note({ staff = 0, u, dir = 'sus', beams = 0, heads = [{}], altBeams = null }) {
+		const sid = this.G.stems.length, st = { id: sid, staff, u, dir, heads: [], beams: [], beamCount: beams, alternatives: altBeams === null ? [] : [{ p: 0.5, beamCount: altBeams, source: 'grindă pe linie' }] };
+		this.G.stems.push(st);
+		for (const h of heads) {
+			const hid = this.G.heads.length;
+			this.G.heads.push({ id: hid, staff: h.staff !== undefined ? h.staff : staff, u: u + (h.du !== undefined ? h.du : -0.25), pos: 0, hollow: !!h.hollow, stems: [sid], duration: 0, alternatives: h.altFill ? [{ p: 0.5, fill: h.hollow ? 'plin' : 'gol', source: 'D5' }] : [] });
+			st.heads.push(hid);
+		}
+		return sid;
+	}
+	q(u, o) { return this.note(Object.assign({ u }, o)); }
+	h(u, o) { return this.note(Object.assign({ u, heads: [{ hollow: true }] }, o)); }
+	e(u, o) { return this.note(Object.assign({ u, beams: 1 }, o)); }
+	lone(u, o = {}) { const hid = this.G.heads.length; this.G.heads.push({ id: hid, staff: o.staff || 0, u, pos: 0, hollow: !!o.hollow, stems: [], duration: 0, alternatives: [] }); return hid; }
+	link(hid, sid) { this.G.heads[hid].stems.push(sid); this.G.stems[sid].heads.push(hid); }
+	group(ids) { this.G.beamGroups.push(ids); }
+	json() { return JSON.parse(JSON.stringify(this.G)); }
+}
+const base = () => { const g = new GB().staff(0); g.bar([0], 0); g.bar([0], 10); return g; }; // o măsură închisă (0, 10)
+const M = (B, i = 0) => B.measures[i];
+const verdicts = (B) => B.measures.map((m) => m.verdict).join(',');
+
+const CASES = [
+	{ name: 'închisă, Σ = T, metrul din cerere → dovedit', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.e(6), b = g.e(8); g.group([a, b]); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit', `verdict ${M(B).verdict}`], [M(B).total === '4' && M(B).readings === '1' && M(B).solutions === '1', `total ${M(B).total}, citiri ${M(B).readings}, soluții ${M(B).solutions}`], [B.events.map((e) => e.duration).join(' ') === '1 2 1/2 1/2', `durate ${B.events.map((e) => e.duration).join(' ')}`]] },
+	{ name: 'lipsă exactă → contradicție (nicio pauză, niciun punct inventat)', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(5); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B)['lipsă'] === '1' && M(B).solutions === '0', `${M(B).verdict}, lipsă ${M(B)['lipsă']}, soluții ${M(B).solutions}`], [B.events.length === 2, `${B.events.length} evenimente (2 în cerneală)`], [!M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'un deficit nu se explică prin polifonie']] },
+	{ name: 'exces cu tije în ambele sensuri → contradicție + posibil-polifonie', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4, { dir: 'jos' }); g.h(6); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1', `${M(B).verdict}, exces ${M(B).exces}`], [M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'semnal posibil-polifonie']] },
+	{ name: 'exces într-un singur sens → fără posibil-polifonie', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); g.h(6); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1', `${M(B).verdict}, exces ${M(B).exces}`], [!M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'fără posibil-polifonie']] },
+	{ name: 'acordul = o tijă: trei capete pe o tijă se numără o dată', meter: '2/4', make: () => { const g = base(); g.note({ u: 3, heads: [{}, { du: 0.3 }, { du: -0.3 }] }); g.q(6); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '2', `${M(B).verdict}, Σ ${M(B).total}`], [B.events.length === 2 && B.events[0].heads.length === 3, `${B.events.length} evenimente`]] },
+	{ name: 'acord gol + plin pe aceeași tijă → necitit (acord-contradictoriu)', meter: '4/4', make: () => { const g = base(); g.note({ u: 3, heads: [{ hollow: true }, {}] }); g.h(6); return g; },
+		check: (B) => [[M(B).verdict === 'necitit' && B.events[0].why.includes('acord-contradictoriu'), `${M(B).verdict}, de ce: ${B.events[0].why}`], [M(B).total === null && M(B).sumReadable === '2', `total ${M(B).total}, suma citită ${M(B).sumReadable}`]] },
+	{ name: 'intervale deschise: început Σ < T → parțială; sfârșit Σ = T → dovedit; Σ > T → contradicție', meter: '4/4', make: () => { const g = new GB().staff(0); g.bar([0], 10); g.bar([0], 20); g.q(5); g.h(12); g.h(15); g.h(22); g.h(25); g.q(28); return g; },
+		check: (B) => [[verdicts(B) === 'parțială,dovedit,contradicție', `verdicte ${verdicts(B)}`], [M(B, 0).bounds === 'deschisă-la-început' && M(B, 0)['lipsă'] === '3', `${M(B, 0).bounds}, lipsă ${M(B, 0)['lipsă']}`], [M(B, 2).bounds === 'deschisă-la-sfârșit' && M(B, 2).exces === '1', `${M(B, 2).bounds}, exces ${M(B, 2).exces}`]] },
+	{ name: 'fără metru, o singură măsură închisă → nedeterminat (nu se ghicește T)', make: () => { const g = base(); g.q(2); g.h(4); g.q(6); return g; },
+		check: (B) => [[M(B).verdict === 'nedeterminat' && M(B).total === '4' && M(B).solutions === undefined, `${M(B).verdict}, Σ ${M(B).total}`], [B.meter.source === 'necunoscut' && B.meter.T === null && B.meter.reason === 'prea-puține-măsuri-închise', JSON.stringify(B.meter)]] },
+	{ name: 'fără metru, două măsuri închise egale → T din consistență, „consistent” (nu „dovedit”)', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); g.q(12); g.q(14); g.q(16); g.q(25); return g; },
+		check: (B) => [[B.meter.source === 'consistență' && B.meter.T === '3' && JSON.stringify(B.meter.measures) === '[0,1]', JSON.stringify(B.meter)], [verdicts(B) === 'consistent,consistent,parțială', `verdicte ${verdicts(B)}`]] },
+	{ name: 'fără metru, totaluri diferite → metru-inconsistent, fără vot majoritar', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.q(2); g.h(4); g.q(12); g.h(14); g.h(22); return g; },
+		check: (B) => [[B.meter.source === 'necunoscut' && B.meter.reason === 'metru-inconsistent', JSON.stringify(B.meter)], [JSON.stringify(B.meter.totals) === '[{"total":"2","measures":[2]},{"total":"3","measures":[0,1]}]', JSON.stringify(B.meter.totals)], [verdicts(B) === 'nedeterminat,nedeterminat,nedeterminat', `verdicte ${verdicts(B)}`]] },
+	{ name: 'interval închis fără evenimente → gol (bară compusă sau conținut absent din nucleu), nu contradicție', meter: '4/4', make: () => { const g = base(); g.bar([0], 10.5); g.q(2); g.h(4); g.q(6); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit,gol', `verdicte ${verdicts(B)}`], [M(B, 1).total === null && M(B, 1).alternatives.length === 2, 'două citiri deschise']] },
+	{ name: 'tijă fără cap și cap fără tijă → necitit, semnalate', meter: '4/4', make: () => { const g = base(); g.q(2); g.note({ u: 4, heads: [] }); g.lone(6); return g; },
+		check: (B) => [[M(B).verdict === 'necitit', `verdict ${M(B).verdict}`], [B.events.some((e) => e.why.includes('tijă-fără-cap')) && B.events.some((e) => e.stem === null && e.why.includes('cap-fără-tijă')), 'evenimentele necitite și de ce'], [B.signals.some((s) => s.kind === 'cap-fără-tijă'), 'semnal cap-fără-tijă']] },
+	{ name: 'alternativele Stratului 3 nu se aleg în tăcere (variabile în Checkpoint B) → necitit', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }), b = g.q(4, { altBeams: 1 }); g.G.signals.push({ kind: 'grindă-ambiguă', stems: [a, b], stroke: 0, readings: [] }); g.note({ u: 6, heads: [{ altFill: true }] }); g.note({ u: 8, beams: 1, heads: [{ hollow: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'necitit', `verdict ${M(B).verdict}`], [JSON.stringify(B.events.map((e) => e.why)) === '[["grindă-ambiguă"],["grindă-ambiguă"],["umplere-ambiguă"],["contradicție-umplere"]]', JSON.stringify(B.events.map((e) => e.why))], [M(B).signals.some((s) => s.kind === 'grindă-ambiguă' && s.source === 'Stratul 3'), 'semnalul Stratului 3 urmărit pe măsură']] },
+	// (T = 1: 1 + 2^−62 = (2^62 + 1)/2^62 încape; 4 + 2^−62 = (2^64 + 1)/2^62 nu încape; 2^−63 nu încape)
+	{ name: '62 de grinzi: exact; o sumă care nu încape și 63 de grinzi: depășire-aritmetică explicită', meter: '1/4', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.q(2, { beams: 62 }); g.q(4); g.q(12, { beams: 62 }); g.h(14); g.h(16); g.q(22, { beams: 63 }); return g; },
+		check: (B) => [[M(B, 0).verdict === 'contradicție' && M(B, 0).total === '4611686018427387905/4611686018427387904' && M(B, 0).exces === '1/4611686018427387904', `${M(B, 0).verdict}, Σ ${M(B, 0).total}, exces ${M(B, 0).exces}`],
+			[M(B, 1).verdict === 'depășire-aritmetică' && /18446744073709551617\/4611686018427387904 nu încape în 64 de biți/.test(M(B, 1).overflow), `${M(B, 1).verdict}: ${M(B, 1).overflow}`],
+			[M(B, 2).verdict === 'depășire-aritmetică' && B.events[5].why.includes('depășire-aritmetică') && B.events[5].duration === null, `${M(B, 2).verdict}: ${M(B, 2).overflow}`]] },
+	{ name: 'totalul nu depinde de ordine: 2^−62 + 2 + 2^−62 = (2^62 + 1)/2^61, deși parțiala 2 + 2^−62 nu încape în 64 de biți', meter: '1/4', make: () => { const g = base(); g.q(2, { beams: 62 }); g.h(4); g.q(6, { beams: 62 }); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).total === '4611686018427387905/2305843009213693952' && M(B).exces === '2305843009213693953/2305843009213693952', `${M(B).verdict}, Σ ${M(B).total}, exces ${M(B).exces}`]] },
+	{ name: 'cap pe două tije → necitit (polifonie: în afara v1)', meter: '4/4', make: () => { const g = base(); const a = g.q(2), b = g.q(2.5, { dir: 'jos', heads: [] }); g.link(g.G.stems[a].heads[0], b); g.h(5); return g; },
+		check: (B) => [[M(B).verdict === 'necitit' && B.events.filter((e) => e.why.includes('cap-pe-mai-multe-tije')).length === 2, `${M(B).verdict}, ${JSON.stringify(B.events.map((e) => e.why))}`]] },
+	{ name: 'capul de partea cealaltă a barei față de tija lui → eveniment-pe-bară', meter: '4/4', make: () => { const g = base(); g.note({ u: 0.1, heads: [{ du: -0.2 }] }); g.h(4); g.h(6); return g; },
+		check: (B) => [[B.events[0].why.includes('eveniment-pe-bară') && M(B).verdict === 'necitit', `${M(B).verdict}, ${JSON.stringify(B.events[0].why)}`]] },
+	{ name: 'două portative sub aceleași bare de sistem, totaluri diferite → portative-nealiniate', make: () => { const g = new GB().staff(0).staff(1); g.bar([0, 1], { 0: 0, 1: 0.2 }); g.bar([0, 1], { 0: 10, 1: 10.1 }); g.q(2); g.h(4); g.q(6); g.q(2, { staff: 1 }); g.h(5, { staff: 1 }); return g; },
+		check: (B) => [[B.measures.every((m) => m.signals.some((s) => s.kind === 'portative-nealiniate')), 'semnal pe ambele măsuri'], [B.meter.reason === 'metru-inconsistent', JSON.stringify(B.meter)]] },
+	{ name: 'grupă de grinzi întreruptă de altă notă / peste o bară → semnalate', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); const a = g.e(2), b = g.e(6); g.h(4); g.q(7); g.group([a, b]); const c = g.e(9), d = g.e(12); g.group([c, d]); g.h(14); g.q(16.5); return g; },
+		check: (B) => [[M(B, 0).signals.some((s) => s.kind === 'grupă-necontiguă' && JSON.stringify(s.between) === '[2]'), 'grupă-necontiguă (între: evenimentul 2)'], [M(B, 0).signals.some((s) => s.kind === 'grupă-peste-măsuri') && M(B, 1).signals.some((s) => s.kind === 'grupă-peste-măsuri'), 'grupă-peste-măsuri pe ambele']] },
+	{ name: 'aceeași poziție u pentru două evenimente → ordine-egală (ordinea nu e dată de cerneală)', meter: '4/4', make: () => { const g = base(); g.h(3); g.h(3); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && M(B).signals.some((s) => s.kind === 'ordine-egală'), `${M(B).verdict}, ${M(B).signals.map((s) => s.kind)}`]] },
+	{ name: 'bară fără poziție pe portativ → portativ-nedelimitat (nu se ghicește unde e)', meter: '4/4', make: () => { const g = base(); g.G.barlines[1].u['0'] = null; g.q(2); return g; },
+		check: (B) => [[B.measures.length === 0 && B.signals.some((s) => s.kind === 'portativ-nedelimitat'), `${B.measures.length} măsuri, ${B.signals.map((s) => s.kind)}`], [B.events[0].measure === null, 'evenimentul fără măsură']] },
+];
+// cererile greșite: refuz explicit, nimic completat
+const BAD = [
+	{ name: 'legătură cap → tijă nesimetrică', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.heads[0].stems = []; return g; }, want: /nu numește/ },
+	{ name: 'tijă pe un portativ inexistent', meter: '4/4', make: () => { const g = base(); g.q(2, { staff: 7 }); return g; }, want: /portativul 7 nu există/ },
+	{ name: 'cheie lipsă (stems[0].u)', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.stems[0].u; return g; }, want: /lipsește stems\[0\]\.u/ },
+	{ name: 'metru „4/0”', meter: '4/0', make: base, want: /meter/ },
+	{ name: 'metru „patru”', meter: 'patru', make: base, want: /meter/ },
+	{ name: 'metru numeric', meter: 4, make: base, want: /meter/ },
+];
+section('2. Stratul 4 izolat (idsr --brain), verdictele fixate înainte de rulare');
+const reqs = CASES.map((c, i) => ({ id: 'c' + i, meter: c.meter, relations: c.make().json() })).concat(BAD.map((c, i) => ({ id: 'b' + i, meter: c.meter, relations: c.make().json() })));
+const R = EC.runBrain(reqs);
+CASES.forEach((c, i) => {
+	const r = R.get('c' + i);
+	if (!ok(r && r.ok, `${c.name}: ${r ? r.error : 'niciun răspuns'}`)) return;
+	const res = c.check(r.brain);
+	const good = res.every(([x]) => x);
+	console.log(`   ${good ? '✓' : '✗'} ${c.name}`);
+	for (const [x, msg] of res) ok(x, `${c.name}: ${msg}`);
+});
+BAD.forEach((c, i) => {
+	const r = R.get('b' + i);
+	const good = r && !r.ok && c.want.test(r.error);
+	console.log(`   ${good ? '✓' : '✗'} refuz: ${c.name}${r && !r.ok ? ` — «${r.error}»` : ''}`);
+	ok(good, `refuz: ${c.name}: ${r ? (r.ok ? 'acceptat' : r.error) : 'niciun răspuns'}`);
+});
+
+// ------------------------------------------------------------------ 3. invarianțe
+section('3. invarianțe (u servește doar ordinii)');
+const mapU = (G, f) => { for (const s of G.stems) s.u = f(s.u); for (const h of G.heads) h.u = f(h.u); for (const b of G.barlines) for (const k of Object.keys(b.u)) if (b.u[k] !== null) b.u[k] = f(b.u[k]); return G; };
+const permute = (G) => { G.stems.reverse(); G.heads.reverse(); G.barlines.reverse(); G.staves.reverse(); return G; };
+// rezumatul unei ieșiri, independent de sensul parcurgerii: măsurile după mulțimea tijelor și barelor lor
+const evKey = (e) => (e.stem !== null ? 't' + e.stem : 'c' + e.heads.join('.'));
+const summary = (B) => B.measures.map((m) => [m.events.map((e) => evKey(B.events[e])).sort().join('+') + '|' + m.bars.filter((x) => x !== null).sort().join('+'), m.verdict, m.total, m['lipsă'] || '', m.exces || '', m.signals.map((s) => s.kind).sort().join('+')].join(' ')).sort().join('\n');
+const inv = [];
+CASES.forEach((c, i) => {
+	const G = c.make().json();
+	inv.push({ id: `s${i}`, meter: c.meter, relations: mapU(c.make().json(), (u) => 1000 * u + 7) });
+	inv.push({ id: `p${i}`, meter: c.meter, relations: permute(c.make().json()) });
+	inv.push({ id: `m${i}`, meter: c.meter, relations: mapU(G, (u) => -u) });
+});
+const RI = EC.runBrain(inv);
+let nS = 0, nP = 0, nM = 0;
+CASES.forEach((c, i) => {
+	const r0 = R.get('c' + i);
+	if (!r0 || !r0.ok) return;
+	const a = JSON.stringify(r0.brain);
+	if (ok(JSON.stringify(RI.get(`s${i}`).brain) === a, `${c.name}: u → 1000·u + 7 schimbă ieșirea`)) nS++;
+	if (ok(JSON.stringify(RI.get(`p${i}`).brain) === a, `${c.name}: tablourile permutate schimbă ieșirea`)) nP++;
+	const rm = RI.get(`m${i}`);
+	if (ok(rm && rm.ok && summary(rm.brain) === summary(r0.brain), `${c.name}: u oglindit schimbă verdictele\n${rm && rm.ok ? summary(rm.brain) : rm && rm.error}\n≠\n${summary(r0.brain)}`)) nM++;
+});
+console.log(`   u scalat + translatat: ${nS}/${CASES.length} identice bit cu bit · tablouri permutate: ${nP}/${CASES.length} identice · u oglindit: ${nM}/${CASES.length} aceleași măsuri și verdicte`);
+
+// ------------------------------------------------------------------ 4. scenele Pen Test, motorul întreg
+section('4. scenele Pen Test prin motorul întreg (--batch)');
+const items = SCN.list();
+const imgs = items.map((it) => { const sc = it.make(); return { id: it.id, image: { gray: sc.gray, width: sc.w, height: sc.h } }; });
+const B44 = EC.runBatch(imgs.map((r) => Object.assign({ meter: '4/4' }, r)));
+const B0 = EC.runBatch(imgs);
+const back = EC.runBrain(items.map((it) => ({ id: it.id, meter: '4/4', relations: EC.relationsOf(B44, it.id) })));
+let same = 0, honest = 0;
+const tally = {}, tally0 = {};
+for (const it of items) {
+	const b = EC.brainOf(B44, it.id), b0 = EC.brainOf(B0, it.id), r = back.get(it.id);
+	if (ok(r && r.ok && JSON.stringify(r.brain) === JSON.stringify(b), `${it.id}: „brain” din lot ≠ idsr --brain pe „relations” din același lot`)) same++;
+	for (const m of b.measures) tally[m.verdict] = (tally[m.verdict] || 0) + 1;
+	for (const m of b0.measures) tally0[m.verdict] = (tally0[m.verdict] || 0) + 1;
+	// D-L6: fără metru, nicio măsură nu primește verdict pe ecuație
+	if (ok(b0.meter.source === 'necunoscut' && b0.measures.every((m) => ['nedeterminat', 'necitit', 'gol'].includes(m.verdict)), `${it.id} fără metru: ${b0.measures.map((m) => m.verdict)} (${b0.meter.source})`)) honest++;
+	console.log(`   ${it.id.padEnd(6)} ${it.label.padEnd(30)} 4/4: ${b.measures.map((m) => `${m.verdict}${m.total ? ' Σ=' + m.total : ''}${m['lipsă'] ? ' lipsă ' + m['lipsă'] : ''}${m.exces ? ' exces ' + m.exces : ''}${m.unread ? ' [' + [...new Set(m.unread.flatMap((e) => b.events[e].why))].join(', ') + ']' : ''}`).join(' ; ')}   ·   fără metru: ${b0.measures.map((m) => m.verdict).join(', ')}`);
+}
+ok(same === items.length, `„brain” din lot = --brain pe „relations”: ${same}/${items.length}`);
+ok(honest === items.length, `fără metru, niciun verdict pe ecuație: ${honest}/${items.length}`);
+console.log(`   lotul = --brain pe contractul serializat: ${same}/${items.length} · fără metru (D-L6): ${honest}/${items.length} fără verdict pe ecuație`);
+console.log(`   verdicte cu 4/4: ${Object.entries(tally).map(([k, v]) => `${k} ${v}`).join(' · ')}   ·   fără metru: ${Object.entries(tally0).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+
+// ------------------------------------------------------------------ 5. protocolul: limita width·height
+section('5. protocolul --batch: width·height ≤ 2^31 − 1; imaginea albă');
+for (const [w, h] of [[46341, 46341], [100000, 21475], [100000, 100000]]) {
+	const p = spawnSync(EC.BIN, ['--batch'], { input: JSON.stringify({ id: 'mare', width: w, height: h, format: 'gray-f32le', opts: {} }) + '\n' });
+	const line = p.stdout.toString().trim(), r = line ? JSON.parse(line) : null;
+	const good = p.status === 2 && r && r.ok === false && /2\^31 − 1/.test(r.error);
+	console.log(`   ${good ? '✓' : '✗'} ${w}×${h} = ${w * h} px: ${r ? r.error : '(nimic)'} · cod ${p.status}`);
+	ok(good, `${w}×${h}: refuzul explicit lipsește (${line}, cod ${p.status})`);
+}
+
+{
+	const B = EC.runBatch([{ id: 'alb', meter: '4/4', image: { gray: new Float32Array(64 * 48).fill(1), width: 64, height: 48 } }]).get('alb');
+	const good = B.ok && B.brain && !B.brain.error && B.brain.measures.length === 0 && B.brain.events.length === 0;
+	console.log(`   ${good ? '✓' : '✗'} imagine albă: răspuns ok, Stratul 4 fără măsuri și fără eroare`);
+	ok(good, `imagine albă: ${JSON.stringify(B).slice(0, 200)}`);
+}
+
+console.log(`\n${fail ? '✗' : '✓'} test/brain-cpp.js: ${pass} verificări trecute, ${fail} căzute`);
+process.exitCode = fail ? 1 : 0;
