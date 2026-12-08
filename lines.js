@@ -3590,9 +3590,81 @@ function LineDetectorFactory() {
 	//         trăsătură care trece mai departe.
 	//     Nimic nu depinde de orientare, de unghiuri, de raporturi fixe sau de grosimi comparate între trăsături.
 	// ------------------------------------------------------------------
+	// Pata 2D LOCALĂ (amendamentul D10 la Pasul 1). Scheletul brut a scos înainte de subțiere doar petele mai groase
+	// decât grosimea de lucru a paginii (coreOf, fixată de res.lines): pe o pagină cu trăsături groase (grinzi tipărite)
+	// un cap plin trece sub ea și se strânge într-un nod. Aici pata se recunoaște LOCAL:
+	//   • cerneala EXPLICATĂ = în banda unei primitive din res.lines (aceeași bandă care revendică pixelii la colțuri,
+	//     U(t)/2 + PX, fără golurile ei albe); o încrucișare X/T și o grindă groasă sunt explicate în întregime de benzile
+	//     propriilor trăsături — n-au cerneală neexplicată;
+	//   • o componentă de cerneală NEEXPLICATĂ e pată dacă ține un disc mai lat decât cea mai lată trăsătură care o atinge
+	//     (raza ei + un eșantion): o bucată de trăsătură neurmărită, o așchie de la o îmbinare, nu;
+	//   • pata = reuniunea discurilor ei: pixelii legați de sămânță care sunt mai groși decât raza de referință și decât
+	//     orice primitivă care îi explică (linia care trece prin cap e a petei, grinda lipită de ea nu), plus raza lor.
+	// Nicio statistică a paginii și nicio comparație între trăsături: referința e trăsătura care atinge pata.
+	function localCore(model, lines, core0) {
+		const { W, H, m: ink, dt } = model, N = W * H;
+		const claimed = new Uint8Array(N), halfW = new Float32Array(N);
+		lines.forEach((L) => {
+			const p = L.points || [], hw = U(L.thickness) / 2, r = hw + PX;
+			const seg = (ax, ay, bx, by) => {
+				const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), x1 = Math.min(W - 3, Math.ceil(Math.max(ax, bx) + r));
+				const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), y1 = Math.min(H - 3, Math.ceil(Math.max(ay, by) + r));
+				for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+					const i = (y + 1) * W + x + 1; if (!ink[i] || distToSeg(x, y, ax, ay, bx, by) > r) continue;
+					claimed[i] = 1; if (hw > halfW[i]) halfW[i] = hw;
+				}
+			};
+			for (let k = 1; k < p.length; k++) if (!(L.gapFlags && L.gapFlags[k])) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+			if (L.closed && p.length > 2) seg(p[p.length - 1][0], p[p.length - 1][1], p[0][0], p[0][1]);
+		});
+		const NB = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1], CH = [1, 1.414, 1, 1.414, 1, 1.414, 1, 1.414];
+		const free = (i) => ink[i] && !claimed[i] && !(core0 && core0[i]);
+		const seen = new Uint8Array(N), out = new Uint8Array(N);
+		let any = false;
+		for (let i0 = 0; i0 < N; i0++) {
+			if (seen[i0] || !free(i0)) continue;
+			const C = [i0]; seen[i0] = 1;
+			for (let h = 0; h < C.length; h++) for (const d of NB) { const b = C[h] + d; if (!seen[b] && free(b)) { seen[b] = 1; C.push(b); } }
+			// referința: cea mai lată trăsătură care atinge componenta (fără niciuna: doar podeaua de eșantionare)
+			let ref = 0;
+			for (const a of C) for (const d of NB) { const b = a + d; if (claimed[b] && halfW[b] > ref) ref = halfW[b]; }
+			const R0 = ref + PX, G = C.filter((a) => dt[a] > R0);
+			if (!G.length) continue;
+			// reuniunea discurilor: miezul (mai gros decât R0 și decât orice primitivă care îl explică) …
+			const inG = new Set(G);
+			for (let h = 0; h < G.length; h++) for (const d of NB) {
+				const b = G[h] + d;
+				if (inG.has(b) || !ink[b] || !(dt[b] > R0) || (claimed[b] && !(dt[b] > halfW[b] + PX))) continue;
+				inG.add(b); G.push(b);
+			}
+			// … plus raza (R0 + PX), pe cerneală (distanța de șanfren, ca în coreOf)
+			const lim = R0 + PX, dist = new Map(), q = [];
+			for (const a of G) { dist.set(a, 0); q.push(a); }
+			for (let h = 0; h < q.length; h++) {
+				const a = q[h], da = dist.get(a);
+				for (let k = 0; k < 8; k++) {
+					const b = a + NB[k], nd = da + CH[k];
+					if (!ink[b] || nd > lim || (dist.has(b) && dist.get(b) <= nd)) continue;
+					dist.set(b, nd); q.push(b);
+				}
+			}
+			for (const a of dist.keys()) out[a] = 1;
+			any = true;
+		}
+		return any ? out : null;
+	}
+
 	function strokeGraph(model, raw, lines) {
 		const { W, H, m: ink, dt } = model, N = W * H;
-		const core = coreOf(model, raw.mW), sk = raw.m;
+		// petele: cele scoase din schelet înainte de subțiere (coreOf, grosimea de lucru a paginii) și cele LOCALE
+		// (localCore); pixelii de schelet din petele locale ies din graf, ca și cum ar fi fost scoși înainte de subțiere
+		const core0 = coreOf(model, raw.mW), loc = localCore(model, lines, core0);
+		let core = core0, sk = raw.m;
+		if (loc) {
+			core = core0 ? core0.slice() : new Uint8Array(N);
+			if (sk) sk = sk.slice();
+			for (let i = 0; i < N; i++) if (loc[i]) { core[i] = 1; if (sk) sk[i] = 0; }
+		}
 		const NB = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
 		const toX = (i) => (i % W) - 1, toY = (i) => ((i / W) | 0) - 1;
 		const dist = (a, b) => Math.hypot((a % W) - (b % W), ((a / W) | 0) - ((b / W) | 0));
