@@ -127,6 +127,12 @@ void writeGraph(io::JW& j, const lines::Graph& g) {
 		j.ki("holes", M.holes);
 		j.key("faces"); writeInts(j, M.faces);
 		j.key("through"); writeIPairs(j, M.through);
+		j.key("lobes"); j.beginArr();
+		for (const auto& L : M.lobes) { j.beginObj(); j.kn("x", L.x); j.kn("y", L.y); j.kn("r", L.r); j.endObj(); }
+		j.endArr();
+		j.key("saddles"); j.beginArr();
+		for (const auto& S : M.saddles) { j.beginObj(); j.ki("a", S.a); j.ki("b", S.b); j.kn("x", S.x); j.kn("y", S.y); j.kn("r", S.r); j.endObj(); }
+		j.endArr();
 		j.endObj();
 	}
 	j.endArr();

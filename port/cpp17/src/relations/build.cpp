@@ -157,7 +157,10 @@ Out build(const lines::Result& R) {
 		for (const auto& r : runs) for (double x = js::round(r[1]); x <= js::round(r[2]); x++) out.push_back(Pair{{x, r[0]}});
 		return out;
 	};
-	struct IHead { int id; double x, y, a, b, axis, area; bool hollow; int region; std::vector<int> stems; int staff = -1; };
+	// (D11, S1-B: o masă despicată prin incidență are părți — fiecare un cap al ieșirii; amb: [i, fanta] = tăietura dintre
+	//  părțile i și i+1 e ambiguă, cu citirea „un cap” în fanta dată)
+	struct HPart { std::vector<int> lobes, slots; std::vector<Pair> pts; double x = 0, y = 0, a = 0, b = 0, axis = 0, area = 0; };
+	struct IHead { int id; double x, y, a, b, axis, area; bool hollow; int region; std::vector<int> stems; int staff = -1; std::vector<HPart> parts; std::vector<std::array<int, 2>> amb; };
 	std::vector<IHead> heads;
 	std::unordered_map<int, int> headOfRegion;
 	auto headFor = [&](int rid) -> IHead& {
@@ -213,8 +216,179 @@ Out build(const lines::Result& R) {
 		o.x1 = na.x; o.y1 = na.y; o.x2 = nb.x; o.y2 = nb.y; o.U = Ucoord((na.x + nb.x) / 2, (na.y + nb.y) / 2); o.stroke = b.stroke;
 		barlines.push_back(std::move(o));
 	}
+	// --- D11 (S1-B): capetele lipite se despart DOAR prin incidență — rânduri, tijă —, niciodată prin mărimi ---
+	// fanta unui punct față de rândurile portativului k: pe rândul j (în banda unei primitive a lui, aceeași cu care Stratul 1
+	// revendică pixelii) → 2·(rândurile de deasupra) + 1; altfel → 2·(rândurile de deasupra). Ordine și incidență, nu distanțe.
+	auto slotAt = [&](int k, double x, double y) {
+		const GStaff& St = staves[k];
+		const double U = x * d0[0] + y * d0[1], V = x * n0[0] + y * n0[1];
+		int band = -1;
+		for (int j = 0; j < (int)St.rows.size() && band < 0; j++) for (int id : St.rows[j].ids) { auto it = byId.find(id); if (it != byId.end() && lineBand(*it->second, x, y)) { band = j; break; } }
+		int c = 0;
+		for (int j = 0; j < (int)St.rows.size(); j++) if (j != band && V > St.rows[j].a + St.rows[j].b * U) c++;
+		return band >= 0 ? 2 * c + 1 : 2 * c;
+	};
+	// (fanta → poziția în sistemul provizoriu: rândul c → c − 2; spațiul dintre rândurile c−1 și c → c − 2.5; în afara
+	//  portativului fanta nu dă o poziție exactă)
+	auto slotPv = [](int s, double& pv) {
+		if (s % 2) { pv = (double)((s - 1) / 2) - 2; return true; }
+		const int c = s / 2;
+		if (c >= 1 && c <= 4) { pv = c - 2.5; return true; }
+		return false;
+	};
+	auto lobeSlots = [&](int k, const lines::GMass& M) { std::vector<int> r; for (const auto& L : M.lobes) r.push_back(slotAt(k, L.x, L.y)); return r; };
+	auto oneSlot = [](const std::vector<int>& r, int& out) { if (r.empty()) return false; for (int v : r) if (v != r[0]) return false; out = r[0]; return true; };
+	std::unordered_map<int, size_t> keepAt;
+	for (size_t i = 0; i < keep.size(); i++) keepAt[keep[i].id] = i;
+	// (contactul: o muchie fără primitivă între nodurile a două mase — Stratul 1, B1 — e cerneala lor continuă. O masă fără
+	//  tijă care atinge o masă cu tijă e în acordul ei DOAR dacă un rând le desparte fantele (rânduri diferite sau un rând
+	//  între ele); aceeași fantă sau fante vecine — rămâne cum era. Două spații cu rândul dintre ele: și citirea „un cap”.)
+	struct CAmb { int ha, hb, slot; };
+	std::vector<CAmb> contactAmb;
+	if (!staves.empty()) {
+		std::unordered_map<int, int> regOfMassB;
+		for (const auto& g : core.regions) if (!g.ring) regOfMassB[g.mass] = g.id;
+		std::vector<std::array<int, 2>> contacts;
+		for (const auto& E : gE) {
+			if (!E.lineIds.empty()) continue;
+			for (int ma : gN[E.a].masses) for (int mb : gN[E.b].masses) {
+				if (ma == mb) continue;
+				auto ia = regOfMassB.find(ma), ib = regOfMassB.find(mb);
+				if (ia != regOfMassB.end() && ib != regOfMassB.end()) contacts.push_back({{ia->second, ib->second}});
+			}
+		}
+		bool grew = true;
+		while (grew) {
+			grew = false;
+			for (const auto& c : contacts) for (int d = 0; d < 2; d++) {
+				const int rs = c[d], rq = c[1 - d]; // rs: masa cu tije; rq: masa fără
+				auto hs = headOfRegion.find(rs);
+				if (hs == headOfRegion.end() || heads[hs->second].stems.empty()) continue;
+				auto hq = headOfRegion.find(rq);
+				if (hq != headOfRegion.end() && !heads[hq->second].stems.empty()) continue;
+				const Region &gs = core.regions[rs], &gq = core.regions[rq];
+				if (gs.holes > 0 || gq.holes > 0) continue;
+				const int k = provAt(gs.x, gs.y).k;
+				if (k < 0 || provAt(gq.x, gq.y).k != k) continue;
+				int a = 0, b = 0;
+				if (!oneSlot(lobeSlots(k, T.g->masses[gs.mass]), a) || !oneSlot(lobeSlots(k, T.g->masses[gq.mass]), b)) continue;
+				const int lo = std::min(a, b), hi = std::max(a, b);
+				if (hi - lo < 2) continue;
+				const int hsId = hs->second;
+				const std::vector<int> sts = heads[hsId].stems;
+				const int hqId = headFor(rq).id;
+				for (int sid : sts) {
+					if (!contains(heads[hqId].stems, sid)) heads[hqId].stems.push_back(sid);
+					auto& kh = keep[keepAt[sid]].heads;
+					if (!contains(kh, hqId)) kh.push_back(hqId);
+				}
+				if (lo % 2 == 0 && hi % 2 == 0 && hi - lo == 2) contactAmb.push_back(CAmb{hsId, hqId, lo + 1});
+				grew = true;
+			}
+		}
+	}
 	// portativul fiecărui cap cu tije (în sistemul provizoriu)
 	for (auto& Hh : heads) { if (Hh.stems.empty()) continue; Hh.staff = provAt(Hh.x, Hh.y).k; }
+	// (de ce parte a drumului unei trăsături stă un punct: ±1; 0 dacă cel mai apropiat punct al drumului e un capăt al lui —
+	//  trăsătura nu trece prin dreptul punctului)
+	auto polyOf = [&](int z) {
+		std::vector<Pair> P;
+		const auto& es = T.strokes[z].edges;
+		for (size_t i = 0; i < es.size(); i++) {
+			const auto& q = gE[es[i]].points;
+			if (q.empty()) continue;
+			bool rev = false;
+			if (!P.empty()) { const Pair& t = P.back(); rev = js::hypot(q.back()[0] - t[0], q.back()[1] - t[1]) < js::hypot(q.front()[0] - t[0], q.front()[1] - t[1]); }
+			else if (i + 1 < es.size() && !gE[es[i + 1]].points.empty()) {
+				const auto& r = gE[es[i + 1]].points;
+				auto dmin = [&](const Pair& p) { return js::min2(js::hypot(p[0] - r.front()[0], p[1] - r.front()[1]), js::hypot(p[0] - r.back()[0], p[1] - r.back()[1])); };
+				rev = dmin(q.front()) < dmin(q.back());
+			}
+			if (rev) for (size_t k = q.size(); k-- > 0;) P.push_back(q[k]);
+			else for (const auto& p : q) P.push_back(p);
+		}
+		return P;
+	};
+	auto sideOf = [](const std::vector<Pair>& P, double x, double y) {
+		if (P.size() < 2) return 0;
+		double bd = js::INF, bt = 0;
+		size_t bk = 0;
+		for (size_t k = 1; k < P.size(); k++) {
+			const double ax = P[k - 1][0], ay = P[k - 1][1], dx = P[k][0] - ax, dy = P[k][1] - ay, l2 = dx * dx + dy * dy;
+			const double t = l2 > 0 ? js::max2(0, js::min2(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+			const double d = js::hypot(x - ax - t * dx, y - ay - t * dy);
+			if (d < bd) { bd = d; bk = k; bt = t; }
+		}
+		if ((bk == 1 && bt <= 0) || (bk == P.size() - 1 && bt >= 1)) return 0;
+		const double cr = (P[bk][0] - P[bk - 1][0]) * (y - P[bk - 1][1]) - (P[bk][1] - P[bk - 1][1]) * (x - P[bk - 1][0]);
+		return cr > 0 ? 1 : cr < 0 ? -1 : 0;
+	};
+	// (despicarea unei mase fără gaură proprie cu mai mulți lobi: lobii se grupează după fantă — aceeași fantă, același cap;
+	//  între grupuri, o tăietură doar dacă un rând trece printre ele, dacă sunt pe rânduri diferite sau dacă tija le desparte)
+	for (auto& Hh : heads) {
+		if (Hh.stems.empty() || Hh.staff < 0) continue;
+		const Region& g = core.regions[Hh.region];
+		if (g.ring || g.holes > 0) continue;
+		const lines::GMass& M = T.g->masses[g.mass];
+		if (M.lobes.size() < 2) continue;
+		const std::vector<int> ls = lobeSlots(Hh.staff, M);
+		std::vector<int> sl;
+		for (int v : ls) if (!contains(sl, v)) sl.push_back(v);
+		sl = sortedInts(sl);
+		if (sl.size() < 2) continue;
+		// (o fantă e reprezentată de primul ei lob în ordinea Stratului 1)
+		auto repOf = [&](int v) { for (size_t i = 0; i < ls.size(); i++) if (ls[i] == v) return (int)i; return -1; };
+		auto stemBetween = [&](int u, int v) {
+			const auto &A = M.lobes[repOf(u)], &B = M.lobes[repOf(v)];
+			for (int sid : Hh.stems) { const auto P = polyOf(keep[keepAt[sid]].stroke); if (sideOf(P, A.x, A.y) * sideOf(P, B.x, B.y) < 0) return true; }
+			return false;
+		};
+		// (părțile, pe șirurile de fante consecutive)
+		std::vector<std::vector<int>> parts;
+		std::vector<std::array<int, 2>> amb;
+		for (size_t i = 0; i < sl.size();) {
+			size_t j = i + 1;
+			while (j < sl.size() && sl[j] == sl[j - 1] + 1) j++;
+			if (!parts.empty()) {
+				// (între două șiruri trece cel puțin un rând; două spații cu rândul dintre ele, fără lob pe rând: și „un cap”)
+				const int a = parts.back().back(), b = sl[i];
+				if (a % 2 == 0 && b % 2 == 0 && b - a == 2) amb.push_back({{(int)parts.size() - 1, a + 1}});
+			}
+			const size_t n = j - i;
+			if (n == 1) parts.push_back({sl[i]});
+			else if (n == 2) {
+				// (un rând și spațiul de lângă el: niciun rând între ele — un singur cap, afară de tija care trece printre ele)
+				if (stemBetween(sl[i], sl[i + 1])) { parts.push_back({sl[i]}); parts.push_back({sl[i + 1]}); }
+				else parts.push_back({sl[i], sl[i + 1]});
+			} else if (n == 3) {
+				// (talia: grupul din mijloc — rândul dintre două spații sau spațiul dintre două rânduri — nu e un cap, ci locul
+				//  unde se ating vecinii lui; tăietura dintre ei e ambiguă: două capete sau un cap în fanta taliei)
+				parts.push_back({sl[i]});
+				amb.push_back({{(int)parts.size() - 1, sl[i + 1]}});
+				parts.push_back({sl[i + 2]});
+			} else parts.push_back(std::vector<int>(sl.begin() + (long)i, sl.begin() + (long)j)); // (secunde lipite: amânate, D-S1B)
+			i = j;
+		}
+		if (parts.size() < 2) continue;
+		// (pixelii masei, la lobul cel mai apropiat al unei părți — DOAR pentru ieșire: centrul și mărimea fiecărui cap)
+		std::vector<HPart> P(parts.size());
+		for (size_t p = 0; p < parts.size(); p++) { P[p].slots = parts[p]; for (size_t l = 0; l < ls.size(); l++) if (contains(parts[p], ls[l])) P[p].lobes.push_back((int)l); }
+		const std::vector<Pair> pts = runPts(g.runs);
+		for (const auto& q : pts) {
+			int bp = -1;
+			double bd = js::INF;
+			for (size_t p = 0; p < P.size(); p++) for (int l : P[p].lobes) { const double d = js::hypot(q[0] - M.lobes[l].x, q[1] - M.lobes[l].y); if (d < bd) { bd = d; bp = (int)p; } }
+			if (bp >= 0) P[bp].pts.push_back(q);
+		}
+		for (auto& Pp : P) {
+			Shape sh{M.lobes[Pp.lobes[0]].x, M.lobes[Pp.lobes[0]].y, 0, 0, 0};
+			shapeOfPts(Pp.pts, sh);
+			Pp.x = sh.cx; Pp.y = sh.cy; Pp.a = sh.a; Pp.b = sh.b; Pp.axis = sh.axis;
+			Pp.area = pts.empty() ? 0 : g.area * (double)Pp.pts.size() / (double)pts.size();
+		}
+		Hh.parts = std::move(P);
+		Hh.amb = std::move(amb);
+	}
 	// --- 5. SENSUL PORTATIVULUI: votul vine din carantină (alterații, bemoli); fără ea e 0 ⇒ regula implicită (D-C1) ---
 	const int vote = 0;
 	const int sign = d0[0] > 1e-9 || (js::abs(d0[0]) <= 1e-9 && d0[1] > 0) ? 1 : -1;
@@ -257,11 +431,10 @@ Out build(const lines::Result& R) {
 	std::unordered_map<int, std::vector<const lines::Line*>> rowBandLines;
 	for (const auto& kv : rowOf.items) { auto it = byId.find(kv.first); if (it == byId.end()) continue; rowBandLines[kv.second.staff * 16 + kv.second.row].push_back(it->second); }
 	std::vector<JV> posSignals;
-	auto posOf = [&](const IHead& Hh, const Proj& q) {
+	auto posOfPts = [&](const IHead& Hh, const Proj& q, const std::vector<Pair>& pts) {
 		const double proj = js::round(2 * q.v) / 2;
 		const Region& g = core.regions[Hh.region];
 		const GStaff& St = staves[Hh.staff];
-		const std::vector<Pair> pts = g.ring ? g.points : runPts(g.runs);
 		// (cerneala proprie a masei: fără benzile primitivelor care o ating — rădăcina tijei e a tijei, nu a capului)
 		std::vector<const lines::Line*> touching;
 		if (!g.ring) {
@@ -296,20 +469,36 @@ Out build(const lines::Result& R) {
 		}
 		return has ? sign * pv : proj;
 	};
+	auto posOf = [&](const IHead& Hh, const Proj& q) { const Region& g = core.regions[Hh.region]; return posOfPts(Hh, q, g.ring ? g.points : runPts(g.runs)); };
 
-	// capete: numerotare finală (doar cele legate de tije păstrate)
-	std::unordered_map<int, int> headMap;
+	// capete: numerotare finală (doar cele legate de tije păstrate); o masă despicată (D11) dă câte un cap pentru fiecare parte
+	std::unordered_map<int, std::vector<int>> headMap;
 	for (const auto& Hh : heads) {
 		if (!usedHead.count(Hh.id)) continue;
-		const Proj q = project(Hh.x, Hh.y, Hh.staff);
 		const double S = staves[Hh.staff].S;
-		OHead h;
-		h.id = (int)G.heads.size(); h.x = Hh.x; h.y = Hh.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.pos = posOf(Hh, q); h.hollow = Hh.hollow;
-		h.area = js::orv(Hh.area, 0) / (S * S); h.size0 = 2 * Hh.a / S; h.size1 = 2 * Hh.b / S; h.axis = Hh.axis; h.split = false;
 		const Region& g = core.regions[Hh.region];
-		h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
-		headMap[Hh.id] = h.id;
-		G.heads.push_back(std::move(h));
+		if (Hh.parts.empty()) {
+			const Proj q = project(Hh.x, Hh.y, Hh.staff);
+			OHead h;
+			h.id = (int)G.heads.size(); h.x = Hh.x; h.y = Hh.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.pos = posOf(Hh, q); h.hollow = Hh.hollow;
+			h.area = js::orv(Hh.area, 0) / (S * S); h.size0 = 2 * Hh.a / S; h.size1 = 2 * Hh.b / S; h.axis = Hh.axis; h.split = false;
+			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
+			headMap[Hh.id].push_back(h.id);
+			G.heads.push_back(std::move(h));
+			continue;
+		}
+		for (const auto& Pp : Hh.parts) {
+			const Proj q = project(Pp.x, Pp.y, Hh.staff);
+			double pv = 0;
+			OHead h;
+			h.id = (int)G.heads.size(); h.x = Pp.x; h.y = Pp.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.hollow = Hh.hollow;
+			// (poziția părții: fanta lobilor ei; o parte cu mai multe fante sau în afara portativului — din cerneala ei)
+			h.pos = Pp.slots.size() == 1 && slotPv(Pp.slots[0], pv) ? sign * pv : posOfPts(Hh, q, Pp.pts);
+			h.area = Pp.area / (S * S); h.size0 = 2 * Pp.a / S; h.size1 = 2 * Pp.b / S; h.axis = Pp.axis; h.split = true;
+			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
+			headMap[Hh.id].push_back(h.id);
+			G.heads.push_back(std::move(h));
+		}
 	}
 	for (const auto& st : finalStems) {
 		const Proj pA = project(st.x1, st.y1, st.staff), pB = project(st.x2, st.y2, st.staff);
@@ -329,10 +518,12 @@ Out build(const lines::Result& R) {
 		for (int k : st.heads) {
 			auto hm = headMap.find(k);
 			if (hm == headMap.end()) continue;
-			OHead& h = G.heads[hm->second];
-			o.heads.push_back(h.id);
-			if (!contains(h.stems, st.id)) h.stems.push_back(st.id);
-			G.headStem.push_back(OHeadStem{st.id, h.id, h.u < uS, he < 0 ? 0 : he == top ? 1 : 2, h.hollow, h.v, h.pos, h.split});
+			for (int hid : hm->second) {
+				OHead& h = G.heads[hid];
+				o.heads.push_back(h.id);
+				if (!contains(h.stems, st.id)) h.stems.push_back(st.id);
+				G.headStem.push_back(OHeadStem{st.id, h.id, h.u < uS, he < 0 ? 0 : he == top ? 1 : 2, h.hollow, h.v, h.pos, h.split});
+			}
 		}
 		G.stems.push_back(std::move(o));
 	}
@@ -396,11 +587,11 @@ Out build(const lines::Result& R) {
 
 	// --- semnalele nucleului — ambiguitățile expuse — și contradicțiile de umplere și de poziție, cu id-urile de ieșire
 	// (în JS stau pe măsura primei tije numite; măsurile sunt ale carantinei, deci aici stau într-o listă) ---
-	std::unordered_map<int, int> headOfRegionOut;
+	std::unordered_map<int, std::vector<int>> headOfRegionOut;
 	for (const auto& Hh : heads) { auto hm = headMap.find(Hh.id); if (hm != headMap.end()) headOfRegionOut[Hh.region] = hm->second; }
 	for (auto& sg : posSignals) {
 		std::vector<int> st;
-		for (int r : jintsOf(*sg.get("regions"))) { auto it = headOfRegionOut.find(r); if (it != headOfRegionOut.end()) for (int id : G.heads[it->second].stems) st.push_back(id); }
+		for (int r : jintsOf(*sg.get("regions"))) { auto it = headOfRegionOut.find(r); if (it != headOfRegionOut.end()) for (int hid : it->second) for (int id : G.heads[hid].stems) if (!contains(st, id)) st.push_back(id); }
 		jset(sg, "stems", jints(st));
 	}
 	std::vector<const JV*> all;
@@ -414,11 +605,32 @@ Out build(const lines::Result& R) {
 		jset(out, "stems", jints(ids));
 		if (const JV* rs = sg->get("regions")) {
 			std::vector<int> hs;
-			for (int r : jintsOf(*rs)) { auto it = headOfRegionOut.find(r); if (it != headOfRegionOut.end()) hs.push_back(it->second); }
+			for (int r : jintsOf(*rs)) { auto it = headOfRegionOut.find(r); if (it != headOfRegionOut.end()) for (int hid : it->second) hs.push_back(hid); }
 			jset(out, "heads", jints(hs));
 			jdel(out, "regions");
 		}
 		G.signals.push_back(out);
+	}
+	// D11 (S1-B): capul-sau-acordul — o tăietură ambiguă a unei mase despicate sau un contact ambiguu: aceeași cerneală e
+	// două capete (citirea dată) sau un singur cap în fanta dintre ele (alternatives); ambele citiri expuse, niciuna aleasă
+	auto ambSignal = [&](const std::vector<int>& hs, int slot) {
+		std::vector<int> st;
+		for (int hid : hs) for (int id : G.heads[hid].stems) if (!contains(st, id)) st.push_back(id);
+		double pv = 0;
+		slotPv(slot, pv);
+		G.signals.push_back(jobj({{"kind", jstr("cap-sau-acord")}, {"heads", jints(hs)}, {"stems", jints(st)}, {"readings", jstrs({"acord", "un cap"})},
+			{"alternatives", jarr({jobj({{"reading", jstr("un cap")}, {"pos", jarr({jnum(sign * pv)})}})})},
+			{"note", jstr(slot % 2 ? "capete în spațiile de o parte și de alta a unui rând care trece printre ele: un acord sau un singur cap pe rând" : "capete pe două rânduri vecine, lipite în spațiul dintre ele: un acord sau un singur cap în spațiu")}}));
+	};
+	for (const auto& Hh : heads) {
+		if (Hh.amb.empty()) continue;
+		auto hm = headMap.find(Hh.id);
+		if (hm == headMap.end()) continue;
+		for (const auto& a : Hh.amb) ambSignal({hm->second[a[0]], hm->second[a[0] + 1]}, a[1]);
+	}
+	for (const auto& c : contactAmb) {
+		auto ha = headMap.find(c.ha), hb = headMap.find(c.hb);
+		if (ha != headMap.end() && hb != headMap.end()) ambSignal({ha->second[0], hb->second[0]}, c.slot);
 	}
 	G.inspected = (int)keep.size();
 	G.strokes = (int)T.strokes.size();

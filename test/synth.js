@@ -249,6 +249,12 @@ class PenCanvas extends Canvas {
 		this._fill(cx - R, cy - R, cx + R, cy + R, (x, y) => inE(x, y, O) && !(hole && inE(x, y, hole)));
 		this.shapes.push({ kind: 'ellipse', cx, cy, a, b, ang, hole, tag: this.cur });
 	}
+	// regiune plină oarecare: cutia [bx0, bx1] × [by0, by1] și predicatul inside(x, y) (ex. reuniunea a două elipse — capul
+	// „ciupit” din martorii P8); adăugată pentru acordurile P8 / C1, nu schimbă nimic din desenele de mai sus
+	region(bx0, by0, bx1, by1, inside) {
+		this._fill(bx0, by0, bx1, by1, inside);
+		this.shapes.push({ kind: 'region', bx0, by0, bx1, by1, tag: this.cur });
+	}
 	// masca exactă (supra-eșantionată) a unui simbol, în fereastra lui: { X0, Y0, W, H, bits }
 	symbolMask(tag) {
 		if (this.masks.has(tag)) return this.masks.get(tag);

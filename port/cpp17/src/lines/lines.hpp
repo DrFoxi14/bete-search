@@ -157,7 +157,11 @@ struct GNode {
 	bool hasLineIds = false; IPair lineIds{{0, 0}};
 };
 struct GEdge { int id = 0, a = 0, b = 0; std::vector<Pair> points; std::vector<double> widths; double length = 0; std::vector<int> lineIds; };
-struct GMass { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> nodes; int holes = 0; std::vector<int> faces; std::vector<IPair> through; };
+// lobii unei mase (S1-B · B1): maximele regionale ale razei discului înscris (dt) pe masă, fiecare cu punctul și raza
+// lui; șeile: unde se întâlnesc, coborând pe dt, două componente cu lobi (a, b = lobii reprezentanți, cel mai înalt întâi)
+struct GLobe { double x = 0, y = 0, r = 0; };
+struct GSaddle { int a = 0, b = 0; double x = 0, y = 0, r = 0; };
+struct GMass { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> nodes; int holes = 0; std::vector<int> faces; std::vector<IPair> through; std::vector<GLobe> lobes; std::vector<GSaddle> saddles; };
 struct GFace { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> edges, masses; };
 struct GGap { int line = 0, k = 0; Pair a{{0, 0}}, b{{0, 0}}; double ink = 0; };
 struct Graph { std::vector<GNode> nodes; std::vector<GEdge> edges; std::vector<GMass> masses; std::vector<GFace> faces; std::vector<GGap> gaps; };

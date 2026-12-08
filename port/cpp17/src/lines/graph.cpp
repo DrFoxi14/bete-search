@@ -512,6 +512,43 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 		}
 	}
 	for (auto& kc : cutsOf) splitEdge(kc.first, kc.second);
+	// 8b. (abatere de la lines.js, S1-B · B1) nodul izolat (pasul 7) care atinge EXACT două mase e o incidență între ele:
+	//     muchia masă–masă. Drumul ei: cel mai scurt prin cerneala nodului (lățime întâi, vecinii în ordinea NB), de la un
+	//     pixel care atinge prima masă la unul care o atinge pe a doua; capetele, două noduri de atașare (câte unul pe
+	//     fiecare masă). Cerneala nodului trece la pixelul de drum cel mai apropiat (pe cerneală). Cu trei sau mai multe
+	//     mase nodul rămâne cum era (expus, nicio alegere).
+	for (size_t id = 0, n0 = nodes.size(); id < n0; id++) {
+		if (!nodes[id].alive || nodes[id].kind != "dot" || nodes[id].masses.size() != 2) continue;
+		const int mA = *nodes[id].masses.begin(), mB = *std::next(nodes[id].masses.begin());
+		const std::unordered_set<int> mine(nodes[id].px.begin(), nodes[id].px.end());
+		std::vector<int> comp;
+		std::unordered_set<int> inC;
+		for (int c : nodes[id].px) { const int o = own[c]; if (o >= 0 && mine.count(o) && inC.insert(c).second) comp.push_back(c); }
+		for (size_t h = 0; h < comp.size(); h++) for (int d : NB) { const int b = comp[h] + d; if (rest(b) && own[b] >= 0 && mine.count(own[b]) && inC.insert(b).second) comp.push_back(b); }
+		std::sort(comp.begin(), comp.end());
+		auto touchM = [&](int i, int m) { for (int d : NB) if (hasCore && core[i + d] && massOf[i + d] == m) return true; return false; };
+		std::unordered_map<int, int> prev; std::vector<int> q;
+		for (int i : comp) if (touchM(i, mA)) { prev[i] = -1; q.push_back(i); }
+		int end = -1;
+		for (size_t h = 0; h < q.size(); h++) {
+			const int a = q[h];
+			if (touchM(a, mB)) { end = a; break; }
+			for (int d : NB) { const int b = a + d; if (!inC.count(b) || prev.count(b)) continue; prev[b] = a; q.push_back(b); }
+		}
+		if (end < 0) continue;
+		std::vector<int> P;
+		for (int i = end; i != -1; i = prev[i]) P.push_back(i);
+		std::reverse(P.begin(), P.end());
+		if (P.size() == 1) P.push_back(P[0]);
+		nodes[id].alive = false;
+		const int na = mkNode("attach", {P.front()}), nb = mkNode("attach", {P.back()});
+		nodes[na].masses.insert(mA); nodes[nb].masses.insert(mB);
+		mkEdge(P, na, nb, {});
+		std::vector<int> fr;
+		std::unordered_set<int> done;
+		for (int i : P) if (done.insert(i).second) { own[i] = i; fr.push_back(i); }
+		for (size_t h = 0; h < fr.size(); h++) for (int d : NB) { const int b = fr[h] + d; if (inC.count(b) && done.insert(b).second) { own[b] = own[fr[h]]; fr.push_back(b); } }
+	}
 	for (auto& v : nodes) if (v.alive && v.kind == "end" && !v.masses.empty()) v.kind = "attach";
 	buildEl();
 	const auto inc = incidence();
@@ -691,6 +728,62 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 		const double s1 = side(1), s2 = side(-1), c = (s1 - s2) / 2;
 		return Pair{{x + c * nx, y + c * ny}};
 	};
+	// lobii și șeile unei mase (abatere de la lines.js, S1-B · B1). Lobul: un platou 8-conex de dt egal pe masă, fără niciun
+	// vecin de cerneală mai gros (maximul regional al razei discului înscris); punctul lui e pixelul platoului cel mai
+	// apropiat de centrul platoului, raza e dt. Șaua: coborând pe dt (la egalitate, indicele pixelului), pixelul care
+	// unește două componente ale masei care au fiecare câte un lob — a = lobul cel mai gros al uneia, b al celeilalte
+	// (cel mai gros întâi; la egalitate, indicele mai mic). Fiecare maxim e un lob: niciun prag de adâncime, de raport
+	// sau de mărime; ce înseamnă lobii hotărăște Stratul 3, prin incidență.
+	auto lobesOf = [&](const MassW& M, std::vector<GLobe>& lobes, std::vector<GSaddle>& saddles) {
+		const std::vector<int>& px = M.px; const int n = (int)px.size();
+		std::unordered_map<int, int> at;
+		for (int k = 0; k < n; k++) at[px[k]] = k;
+		std::vector<int> lobeOf((size_t)n, -1), peak;
+		std::vector<char> seen((size_t)n, 0);
+		for (int k0 = 0; k0 < n; k0++) {
+			if (seen[k0]) continue;
+			const double d0 = dt[px[k0]];
+			std::vector<int> P{k0}; seen[k0] = 1; bool top = true;
+			for (size_t h = 0; h < P.size(); h++) for (int d : NB) {
+				const int b = px[P[h]] + d; if (!ink[b]) continue;
+				if (dt[b] > d0) top = false;
+				auto it = at.find(b);
+				if (it == at.end() || seen[it->second] || !(dt[b] == d0)) continue;
+				seen[it->second] = 1; P.push_back(it->second);
+			}
+			if (!top) continue;
+			std::vector<int> pp; for (int k : P) pp.push_back(px[k]);
+			const int L = (int)peak.size();
+			peak.push_back(pos(pp));
+			for (int k : P) lobeOf[k] = L;
+		}
+		// (ordinea lobilor: cel mai gros întâi; la egalitate, indicele pixelului)
+		std::vector<int> ord(peak.size()), rank(peak.size());
+		for (size_t L = 0; L < peak.size(); L++) ord[L] = (int)L;
+		std::stable_sort(ord.begin(), ord.end(), [&](int u, int v) { return dt[peak[u]] != dt[peak[v]] ? dt[peak[u]] > dt[peak[v]] : peak[u] < peak[v]; });
+		for (size_t r = 0; r < ord.size(); r++) { rank[ord[r]] = (int)r; const int c = peak[ord[r]]; lobes.push_back(GLobe{(double)toX(c), (double)toY(c), (double)dt[c]}); }
+		for (int& L : lobeOf) if (L >= 0) L = rank[L];
+		std::vector<int> byDt((size_t)n);
+		for (int k = 0; k < n; k++) byDt[k] = k;
+		std::stable_sort(byDt.begin(), byDt.end(), [&](int u, int v) { return dt[px[u]] != dt[px[v]] ? dt[px[u]] > dt[px[v]] : px[u] < px[v]; });
+		std::vector<int> par((size_t)n, -1), rep((size_t)n, -1);
+		auto find = [&](int k) { while (par[k] != k) { par[k] = par[par[k]]; k = par[k]; } return k; };
+		for (int k : byDt) {
+			par[k] = k; rep[k] = lobeOf[k];
+			for (int d : NB) {
+				auto it = at.find(px[k] + d);
+				if (it == at.end() || par[it->second] < 0) continue;
+				const int a = find(k), b = find(it->second); if (a == b) continue;
+				const int la = rep[a], lb = rep[b];
+				par[b] = a;
+				if (la >= 0 && lb >= 0 && la != lb) {
+					const int hi = std::min(la, lb), lo = std::max(la, lb); // (rangul: cel mai gros întâi)
+					saddles.push_back(GSaddle{hi, lo, (double)toX(px[k]), (double)toY(px[k]), (double)dt[px[k]]});
+					rep[a] = hi;
+				} else rep[a] = la >= 0 ? la : lb;
+			}
+		}
+	};
 	Graph G;
 	for (size_t k = 0; k < edges.size(); k++) {
 		const Edge& e = edges[k]; if (!e.alive) continue;
@@ -728,6 +821,7 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 		o.holes = M.holes; o.faces = M.faces;
 		std::vector<int> ks2; for (int k : ks) if (edges[k].a != edges[k].b) ks2.push_back(k);
 		o.through = pairs(ks2);
+		lobesOf(M, o.lobes, o.saddles);
 		G.masses.push_back(std::move(o));
 	}
 	for (size_t fi = 0; fi < faces.size(); fi++) {
@@ -772,7 +866,11 @@ void mapGraph(Graph& g, const std::function<Pair(const Pair&)>& P, const std::fu
 	auto runs = [&](std::vector<Run>& rs) {
 		for (auto& r : rs) { const Pair a = P(Pair{{r[1], r[0]}}), b = P(Pair{{r[2], r[0]}}); r = Run{{a[1], a[0], b[0]}}; }
 	};
-	for (auto& M : g.masses) { const Pair q = P(Pair{{M.x, M.y}}); M.x = q[0]; M.y = q[1]; M.area = A(M.area); runs(M.runs); }
+	for (auto& M : g.masses) {
+		const Pair q = P(Pair{{M.x, M.y}}); M.x = q[0]; M.y = q[1]; M.area = A(M.area); runs(M.runs);
+		for (auto& L : M.lobes) { const Pair c = P(Pair{{L.x, L.y}}); L.x = c[0]; L.y = c[1]; L.r = S(L.r); }
+		for (auto& Sd : M.saddles) { const Pair c = P(Pair{{Sd.x, Sd.y}}); Sd.x = c[0]; Sd.y = c[1]; Sd.r = S(Sd.r); }
+	}
 	for (auto& F : g.faces) { const Pair q = P(Pair{{F.x, F.y}}); F.x = q[0]; F.y = q[1]; F.area = A(F.area); runs(F.runs); }
 	for (auto& G : g.gaps) { G.a = P(G.a); G.b = P(G.b); if (R) G.ink = (*R)(G.ink); }
 }
