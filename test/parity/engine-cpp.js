@@ -45,6 +45,14 @@ function resultOf(batch, id, need = []) {
 	return r.res;
 }
 
+// ieșirea Stratului 3 (nucleul relations.js, CP3): graful de relații dat de motorul C++ pentru cerere
+function relationsOf(batch, id) {
+	const r = batch.get(id);
+	if (!r.ok) throw new Error(`motorul C++: ${r.error}`);
+	if (!r.relations || typeof r.relations !== 'object') throw new Error('motorul C++ nu dă „relations” (nucleul relations.js)');
+	return r.relations;
+}
+
 // ------------------------------------------------------------------ întrebările inspect (protocolul „want”)
 // forma canonică a unei întrebări (aceeași cheie pentru JS și C++: exclude/keep absente = null, ca în inspect.js)
 const Q = {
@@ -116,4 +124,4 @@ function recording(P, res) {
 	return { P: W, log, res };
 }
 
-module.exports = { BIN, runBatch, resultOf, Q, qkey, answerJS, inspectOf, recording };
+module.exports = { BIN, runBatch, resultOf, relationsOf, Q, qkey, answerJS, inspectOf, recording };

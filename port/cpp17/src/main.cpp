@@ -5,8 +5,12 @@
 //             {"id":…, "width":W, "height":H, "format":"gray-f32le"|"rgba8", "opts":{}, "want":[…]}
 //             gray-f32le = W·H valori float32 little-endian (0 = negru … 1 = alb), rând cu rând (Float32Array);
 //             rgba8      = W·H·4 octeți RGBA, rând cu rând (ImageData.data).
-//     stdout: câte o linie JSON pe cerere: {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats}[,"inspect":[…]]}
+//     stdout: câte o linie JSON pe cerere:
+//             {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…}[,"inspect":[…]]}
 //             sau {"id":…,"ok":false,"error":"…"} — o cerere greșită nu oprește lotul.
+//             "relations" = nucleul lui relations.js (src/relations/, CP3) pe res.lines + res.graph: portative, capete,
+//             tije, grinzi, bare, sisteme, durata minimă (D-C1 a) și semnalele nucleului; fără carantina LEGACY și fără
+//             inspect.js (rulează și în executabilul construit cu INSPECT=0).
 //
 // D-C3: doar calea DEFAULTS. Orice cheie în "opts" e refuzată explicit (nu se ignoră în tăcere).
 // "want": întrebările pentru inspect.js (src/inspect/, decuplat de motor; vezi inspect.hpp). Fără "want" (sau gol),
@@ -21,6 +25,7 @@
 
 #include "io/json.hpp"
 #include "lines/lines.hpp"
+#include "relations/relations.hpp"
 #ifndef IDSR_NO_INSPECT
 #include "inspect/inspect.hpp"
 #endif
@@ -195,6 +200,7 @@ int batch() {
 			j.key("graph"); if (R.hasGraph) writeGraph(j, R.graph); else j.null();
 			j.key("stats"); writeStats(j, R.stats);
 			j.endObj();
+			j.key("relations"); relations::write(j, relations::build(R));
 #ifndef IDSR_NO_INSPECT
 			if (wantInspect) { // inspect.js pe imaginea ORIGINALĂ și pe rezultatul final, doar citit
 				const js::F32 g0 = img.hasGray ? img.gray : lines::toGray(img.rgba, w, hh);

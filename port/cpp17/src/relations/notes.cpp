@@ -1,0 +1,370 @@
+// IDSR · port C++17 · relations.js noteCore (Pașii 2.1–2.3): capete, tije, bare, grinzi, umplerea — DOAR din incidențele
+// grafului de trăsături. Coordonatele servesc ieșirii și ORDINII de-a lungul unei trăsături; nicio lungime, grosime,
+// unghi, raport sau prag nu decide identitatea unui obiect.
+#pragma STDC FP_CONTRACT OFF
+
+#include "relations.hpp"
+
+namespace relations {
+
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke) {
+	const auto& nodes = T.g->nodes;
+	const auto& edges = T.g->edges;
+	const auto& masses = T.g->masses;
+	const auto& faces = T.g->faces;
+	const auto& strokes = T.strokes;
+	const auto& strokeOf = T.strokeOf;
+	const auto& strokesAt = T.strokesAt;
+	std::unordered_map<int, const lines::Line*> lineById;
+	for (const auto& L : lines) lineById[L->id] = L.get();
+	auto lineOf = [&](int id) -> const lines::Line* { auto it = lineById.find(id); return it == lineById.end() ? nullptr : it->second; };
+	// 1. trăsăturile de portativ: rândurile găsite în graf (staffCore) — aici doar citite
+	auto isStaff = [&](int sid) { return rowOfStroke[sid].staff >= 0; };
+	auto rowKey = [](const RowRef& R) { return R.staff * 16 + R.row; };
+	// muchia de portativ (pentru inele): CONȚINUTĂ în banda unei primitive de rând (banda rândului = reuniunea benzilor)
+	std::unordered_map<int, std::vector<const lines::Line*>> rowLines;
+	for (const auto& kv : rowOf.items) { const lines::Line* L = lineOf(kv.first); if (!L) continue; rowLines[rowKey(kv.second)].push_back(L); }
+	std::vector<char> staffEdgeSet(edges.size(), 0);
+	for (const auto& E : edges) {
+		ISet rows;
+		for (int id : E.lineIds) { const RowRef* R = rowOf.get(id); if (R) rows.add(rowKey(*R)); }
+		const lines::GNode* ends[2] = {&nodes[E.a], &nodes[E.b]};
+		for (int k : rows.v) {
+			const auto& RL = rowLines[k];
+			auto inRow = [&](int id) { const RowRef* R = rowOf.get(id); return R && rowKey(*R) == k; };
+			auto inRowBand = [&](double x, double y) { for (const auto* L : RL) if (lineBand(*L, x, y)) return true; return false; };
+			bool onRowEnd[2];
+			for (int i = 0; i < 2; i++) onRowEnd[i] = inRowBand(ends[i]->x, ends[i]->y);
+			// (în afara benzii au voie doar punctele din cerneala nodurilor de capăt: discul unui nod de pe rând sau, la un colț
+			//  al rândului cu altă primitivă, banda acesteia — colțul e cerneala amândurora)
+			auto inEnd = [&](double x, double y) {
+				for (int i = 0; i < 2; i++) {
+					const auto& v = *ends[i];
+					if (onRowEnd[i] && js::hypot(x - v.x, y - v.y) <= js::orv(v.width, 1) / 2 + 1) return true;
+					if (v.kind == "corner" && v.hasLineIds) {
+						bool anyIn = false, anyOut = false;
+						for (int id : v.lineIds) if (inRow(id)) anyIn = true;
+						if (anyIn) for (int id : v.lineIds) { const lines::Line* L = lineOf(id); if (!inRow(id) && L && lineBand(*L, x, y)) { anyOut = true; break; } }
+						if (anyIn && anyOut) return true;
+					}
+				}
+				return false;
+			};
+			bool all = true;
+			for (const auto& q : E.points) if (!(inRowBand(q[0], q[1]) || inEnd(q[0], q[1]))) { all = false; break; }
+			if (all) { staffEdgeSet[E.id] = 1; break; }
+		}
+	}
+	auto staffEdge = [&](int e) { return staffEdgeSet[e] != 0; };
+
+	// 2. regiunile: masele și inelele
+	NoteCore C;
+	auto& regions = C.regions;
+	std::unordered_map<int, int> regOfMass;
+	std::unordered_map<int, std::vector<int>> ringAt;
+	for (const auto& M : masses) {
+		regOfMass[M.id] = (int)regions.size();
+		// (gaura proprie: o față mărginită numai de masă — sau și de linia care TRAVERSEAZĂ gaura; alta e un buzunar, D5)
+		std::vector<const lines::GFace*> fs;
+		for (int f : M.faces) if (f >= 0 && f < (int)faces.size()) fs.push_back(&faces[f]);
+		auto crossing = [&](int e, const lines::GFace* F) {
+			if (!staffEdge(e)) return false;
+			for (const auto* G : fs) if (G != F && contains(G->edges, e)) return true;
+			return false;
+		};
+		std::vector<int> own, pockets;
+		for (const auto* F : fs) {
+			bool all = true;
+			for (int e : F->edges) if (!crossing(e, F)) { all = false; break; }
+			(all ? own : pockets).push_back(F->id);
+		}
+		Region R;
+		R.id = (int)regions.size(); R.ring = false; R.mass = M.id; R.holes = (int)own.size(); R.pockets = pockets;
+		R.x = M.x; R.y = M.y; R.area = M.area; R.runs = M.runs;
+		regions.push_back(std::move(R));
+	}
+	// (inelele: componentele 2-muchie-conexe ale grafului fără muchiile de portativ; excepție — cerneala comună: o muchie de
+	//  portativ CONȚINUTĂ și în banda unei primitive proprii care nu e a niciunui rând)
+	auto sharedWall = [&](const lines::GEdge& E) {
+		for (int id : E.lineIds) {
+			const lines::Line* L = lineOf(id);
+			if (rowOf.has(id) || !L) continue;
+			bool all = true;
+			for (const auto& q : E.points) if (!lineBand(*L, q[0], q[1])) { all = false; break; }
+			if (all) return true;
+		}
+		return false;
+	};
+	js::OMap<int, std::vector<std::array<int, 2>>> adj; // nod → [vecin, muchie], în ordinea inserției
+	for (const auto& E : edges) {
+		if (staffEdge(E.id) && !sharedWall(E)) continue;
+		adj.at(E.a).push_back({{E.b, E.id}});
+		adj.at(E.b).push_back({{E.a, E.id}});
+	}
+	std::unordered_map<int, int> tin, low;
+	std::unordered_set<int> bridge;
+	int timer = 0;
+	struct Fr { int u, pe; size_t i; };
+	for (const auto& kv : adj.items) {
+		const int r0 = kv.first;
+		if (tin.count(r0)) continue;
+		tin[r0] = timer; low[r0] = timer; timer++;
+		std::vector<Fr> stack{Fr{r0, -1, 0}};
+		while (!stack.empty()) {
+			const int u = stack.back().u, pe = stack.back().pe;
+			const auto& list = *adj.get(u);
+			if (stack.back().i < list.size()) {
+				const auto ve = list[stack.back().i++];
+				const int v = ve[0], e = ve[1];
+				if (e == pe) continue;
+				if (tin.count(v)) { low[u] = std::min(low[u], tin[v]); continue; }
+				tin[v] = timer; low[v] = timer; timer++;
+				stack.push_back(Fr{v, e, 0});
+			} else {
+				stack.pop_back();
+				if (!stack.empty()) { const int p = stack.back().u; low[p] = std::min(low[p], low[u]); if (low[u] > tin[p]) bridge.insert(pe); }
+			}
+		}
+	}
+	std::unordered_map<int, int> ringOfNode;
+	for (const auto& kv : adj.items) {
+		const int r0 = kv.first;
+		if (ringOfNode.count(r0)) continue;
+		bool anyNonBridge = false;
+		for (const auto& ve : kv.second) if (!bridge.count(ve[1])) anyNonBridge = true;
+		if (!anyNonBridge) continue;
+		const int id = (int)regions.size();
+		ISet rim;
+		std::vector<int> ns{r0};
+		ringOfNode[r0] = id;
+		for (size_t h = 0; h < ns.size(); h++) for (const auto& ve : *adj.get(ns[h])) {
+			const int v = ve[0], e = ve[1];
+			if (bridge.count(e)) continue;
+			rim.add(e);
+			if (!ringOfNode.count(v)) { ringOfNode[v] = id; ns.push_back(v); }
+		}
+		// (centrul și forma doar pentru ieșire: punctele laturilor)
+		std::vector<Pair> pts;
+		for (int e : rim.v) for (const auto& q : edges[e].points) pts.push_back(q);
+		double sx = 0, sy = 0;
+		for (const auto& q : pts) { sx += q[0]; sy += q[1]; }
+		// (un ciclu din bucăți ale cel puțin două trăsături care continuă în afara lui — tije între două grinzi — e un cadru)
+		ISet sharers;
+		for (int e : rim.v) {
+			const int z = strokeOf[e];
+			if (isStaff(z)) continue;
+			for (int f : strokes[z].edges) if (!rim.has(f)) { sharers.add(z); break; }
+		}
+		Region R;
+		R.id = id; R.ring = true; R.holes = 1; R.x = sx / pts.size(); R.y = sy / pts.size(); R.area = 0;
+		R.points = pts; R.edges = rim; R.nodes = ns; R.frame = sharers.size() >= 2;
+		regions.push_back(std::move(R));
+		for (int n : ns) ringAt[n] = {id};
+	}
+
+	// 3. ordinea pe trăsătură: drumul parcurs până la fiecare nod (doar pentru a compara, pe aceeași trăsătură)
+	auto posOf = [&](const Stroke& s) {
+		std::vector<double> pos{0};
+		size_t k = 0;
+		double t = 0;
+		for (int e : s.edges) {
+			const auto& E = edges[e];
+			const int cur = s.nodes[k];
+			if (E.a != cur && E.b != cur) { const int nx = s.nodes[k + 1]; t += js::hypot(nodes[nx].x - nodes[cur].x, nodes[nx].y - nodes[cur].y); k++; pos.push_back(t); }
+			t += js::orv(E.length, 0); k++; pos.push_back(t);
+		}
+		return pos;
+	};
+	// atingerile unei trăsături cu regiunile: { region, i } (i = indicele nodului în s.nodes)
+	struct Contact { int region, i; };
+	auto contactsOf = [&](const Stroke& s) {
+		std::vector<Contact> out;
+		for (size_t i = 0; i < s.nodes.size(); i++) {
+			const int n = s.nodes[i];
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); out.push_back(Contact{it == regOfMass.end() ? -1 : it->second, (int)i}); }
+			auto ra = ringAt.find(n);
+			if (ra != ringAt.end()) for (int r : ra->second) {
+				if (regions[r].frame) continue;
+				bool outside = false;
+				for (int e : s.edges) if (!regions[r].edges.has(e)) { outside = true; break; }
+				if (outside) out.push_back(Contact{r, (int)i});
+			}
+		}
+		return out;
+	};
+	std::vector<signed char> hasContacts(strokes.size(), -1); // (contactsOf(s).length, ținut minte: funcție pură)
+	auto touchesRegion = [&](int z) { if (hasContacts[z] < 0) hasContacts[z] = contactsOf(strokes[z]).empty() ? 0 : 1; return hasContacts[z] == 1; };
+
+	// 4. tijele
+	auto& stems = C.stems;
+	auto& signals = C.signals;
+	std::unordered_map<int, int> stemOf;
+	for (const auto& s : strokes) {
+		if (isStaff(s.id) || s.closed) continue;
+		const auto cs = contactsOf(s);
+		if (cs.empty()) continue;
+		const auto pos = posOf(s);
+		const double L = pos.back();
+		int iLo = cs[0].i, iHi = cs[0].i;
+		for (const auto& c : cs) { iLo = std::min(iLo, c.i); iHi = std::max(iHi, c.i); }
+		const double arm[2] = {pos[iLo], L - pos[iHi]};
+		if (!(arm[0] > 0) && !(arm[1] > 0)) continue; // regiuni la ambele capete: o legătură între capete, nu o tijă
+		// (capătul care poartă o altă trăsătură — nu de portativ și fără regiuni: o grindă, un steag)
+		bool carries[2] = {false, false};
+		for (int e = 0; e < 2; e++) for (int z : strokesAt[s.ends[e]]) if (z != s.id && !isStaff(z) && !touchesRegion(z)) { carries[e] = true; break; }
+		int free;
+		if (!(arm[0] > 0)) free = 1;
+		else if (!(arm[1] > 0)) free = 0;
+		else if (carries[0] != carries[1]) free = carries[0] ? 0 : 1;
+		else free = arm[0] > arm[1] ? 0 : arm[1] > arm[0] ? 1 : -1;
+		CoreStem st;
+		st.id = (int)stems.size(); st.stroke = s.id; st.pos = pos; st.free = free; st.iLo = iLo; st.iHi = iHi;
+		for (const auto& c : cs) if (!contains(st.regions, c.region)) st.regions.push_back(c.region);
+		if (free < 0) signals.push_back(jobj({{"kind", jstr("sens-tijă-nedecis")}, {"stems", jints({st.id})}}));
+		stemOf[s.id] = st.id;
+		stems.push_back(std::move(st));
+	}
+
+	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
+	for (auto& g : regions) {
+		if (g.ring || g.holes > 0) { g.hollow = true; g.hasFillAlt = false; continue; }
+		g.hollow = false;
+		g.hasFillAlt = !g.pockets.empty();
+	}
+	for (const auto& g : regions) {
+		if (!g.hasFillAlt) continue;
+		std::vector<int> ids;
+		for (const auto& st : stems) if (contains(st.regions, g.id)) ids.push_back(st.id);
+		if (!ids.empty()) signals.push_back(jobj({{"kind", jstr("umplere-ambiguă")}, {"regions", jints({g.id})}, {"stems", jints(ids)}, {"faces", jints(g.pockets)}, {"readings", jstrs({"plin", "gol"})}}));
+	}
+
+	// 5. grinzile: pe partea liberă a tijelor (nodurile de după ultimul cap, spre capătul liber)
+	js::OMap<int, std::vector<int>> freeAt; // nod → tijele care îl au pe partea liberă
+	for (const auto& st : stems) {
+		if (st.free < 0) continue;
+		const auto& n = strokes[st.stroke].nodes;
+		for (int i = 0; i < (int)n.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) { auto& l = freeAt.at(n[i]); if (!contains(l, st.id)) l.push_back(st.id); }
+	}
+	// (bucățile: trăsături fără regiuni, nu de portativ, nu tije; o muchie de portativ CONȚINUTĂ și în banda primitivei
+	//  care deține bucata e cerneala comună a grinzii cu linia: capetele muchiei sunt ale grinzii)
+	struct Piece { int stroke; ISet nodes; };
+	std::vector<Piece> allPieces;
+	for (const auto& b : strokes) {
+		if (isStaff(b.id) || stemOf.count(b.id) || touchesRegion(b.id)) continue;
+		ISet ids;
+		for (int e : b.edges) if (!edges[e].lineIds.empty()) { const int id = edges[e].lineIds[0]; if (!rowOf.has(id)) ids.add(id); }
+		ISet ns;
+		for (int n : b.nodes) ns.add(n);
+		for (int n : b.nodes) for (int z : strokesAt[n]) if (isStaff(z)) for (int e : strokes[z].edges) {
+			const auto& E = edges[e];
+			if (E.a != n && E.b != n) continue;
+			bool any = false;
+			for (int id : ids.v) {
+				const lines::Line* L = lineOf(id);
+				if (!L) continue;
+				bool all = true;
+				for (const auto& q : E.points) if (!lineBand(*L, q[0], q[1])) { all = false; break; }
+				if (all) { any = true; break; }
+			}
+			if (any) { ns.add(E.a); ns.add(E.b); }
+		}
+		allPieces.push_back(Piece{b.id, std::move(ns)});
+	}
+	// (bucăți legate prin noduri comune formează o grindă; contează cele care ating partea liberă a unei tije)
+	std::vector<int> ppar(allPieces.size());
+	for (size_t i = 0; i < ppar.size(); i++) ppar[i] = (int)i;
+	auto pr = [&](int i) { while (ppar[i] != i) { ppar[i] = ppar[ppar[i]]; i = ppar[i]; } return i; };
+	std::unordered_map<int, int> firstAt;
+	for (size_t i = 0; i < allPieces.size(); i++) for (int n : allPieces[i].nodes.v) {
+		auto it = firstAt.find(n);
+		if (it != firstAt.end()) { const int l = pr((int)i); const int r = pr(it->second); ppar[l] = r; }
+		else firstAt[n] = (int)i;
+	}
+	js::OMap<int, std::vector<int>> chains; // rădăcină → bucățile (indici), în ordinea primei apariții
+	for (size_t i = 0; i < allPieces.size(); i++) chains.at(pr((int)i)).push_back((int)i);
+	struct BPiece { int stroke; std::vector<int> strokes, at; };
+	std::vector<BPiece> pieces;
+	for (const auto& kv : chains.items) {
+		std::vector<int> at;
+		for (int pi : kv.second) for (int n : allPieces[pi].nodes.v) if (freeAt.has(n) && !contains(at, n)) at.push_back(n);
+		if (at.empty()) continue;
+		BPiece P;
+		P.stroke = allPieces[kv.second[0]].stroke;
+		for (int pi : kv.second) P.strokes.push_back(allPieces[pi].stroke);
+		P.at = at;
+		pieces.push_back(std::move(P));
+	}
+	// (bucățile care se întâlnesc într-un nod de pe partea liberă a unei tije sunt aceeași grindă)
+	std::vector<int> bpar(pieces.size());
+	for (size_t i = 0; i < bpar.size(); i++) bpar[i] = (int)i;
+	auto br = [&](int i) { while (bpar[i] != i) { bpar[i] = bpar[bpar[i]]; i = bpar[i]; } return i; };
+	std::unordered_map<int, int> byNode;
+	for (size_t i = 0; i < pieces.size(); i++) for (int n : pieces[i].at) {
+		auto it = byNode.find(n);
+		if (it != byNode.end()) { const int l = br((int)i); const int r = br(it->second); bpar[l] = r; }
+		else byNode[n] = (int)i;
+	}
+	js::OMap<int, std::vector<int>> bgroups;
+	for (size_t i = 0; i < pieces.size(); i++) bgroups.at(br((int)i)).push_back((int)i);
+	auto& beams = C.beams;
+	for (const auto& kv : bgroups.items) {
+		ISet sts;
+		for (int pi : kv.second) for (int n : pieces[pi].at) for (int k : *freeAt.get(n)) sts.add(k);
+		if (sts.size() < 2) continue; // o bucată prinsă de o singură tijă: steag sau grindă fracționară (LEGACY)
+		CoreBeam B;
+		B.id = (int)beams.size();
+		ISet bs;
+		for (int pi : kv.second) for (int z : pieces[pi].strokes) bs.add(z);
+		B.strokes = bs.v;
+		B.stems = sortedInts(sts.v);
+		for (int k : B.stems) stems[k].beams.push_back(B.id);
+		beams.push_back(std::move(B));
+	}
+	for (auto& st : stems) st.beamCount = (int)st.beams.size();
+
+	// 6. P2b: capetele libere a două tije pe aceeași trăsătură de portativ, care trece de amândouă
+	js::OMap<int, std::vector<int>> onRow; // trăsătura de portativ → tijele cu capătul liber pe ea
+	for (const auto& st : stems) {
+		if (st.free < 0) continue;
+		const int F = strokes[st.stroke].ends[st.free];
+		for (int z : strokesAt[F]) {
+			if (!isStaff(z) || strokes[z].closed || contains(strokes[z].ends, F)) continue;
+			onRow.at(z).push_back(st.id);
+		}
+	}
+	for (const auto& kv : onRow.items) {
+		const auto& ids = kv.second;
+		if (ids.size() < 2) continue;
+		signals.push_back(jobj({{"kind", jstr("grindă-ambiguă")}, {"stems", jints(ids)}, {"stroke", jnum(kv.first)}, {"readings", jstrs({"grindă pe linie", "fără grindă"})}}));
+		for (int k : ids) { auto& st = stems[k]; if (!contains(st.altBeamCounts, st.beamCount + 1)) st.altBeamCounts.push_back(st.beamCount + 1); }
+	}
+
+	// 7. barele de măsură: fără regiuni, nu tijă sau grindă, atinge în ordine toate cele 5 rânduri ale unui portativ
+	std::unordered_set<int> beamStroke;
+	for (const auto& B : beams) for (int z : B.strokes) beamStroke.insert(z);
+	for (const auto& s : strokes) {
+		if (isStaff(s.id) || stemOf.count(s.id) || beamStroke.count(s.id) || s.closed || touchesRegion(s.id)) continue;
+		js::OMap<int, std::vector<int>> seq; // portativ → rândurile atinse, în ordinea de pe trăsătură
+		for (int n : s.nodes) for (int z : strokesAt[n]) {
+			const RowRef R = rowOfStroke[z];
+			if (R.staff < 0) continue;
+			auto& q = seq.at(R.staff);
+			if (q.empty() || q.back() != R.row) q.push_back(R.row);
+		}
+		std::vector<int> staves;
+		for (const auto& kv : seq.items) {
+			const auto& q = kv.second;
+			std::vector<int> u = q;
+			std::sort(u.begin(), u.end());
+			u.erase(std::unique(u.begin(), u.end()), u.end());
+			if (u.size() < 5) continue;
+			bool up = true, down = true;
+			for (size_t i = 1; i < q.size(); i++) { if (q[i] < q[i - 1]) up = false; if (q[i] > q[i - 1]) down = false; }
+			if (up || down) staves.push_back(kv.first);
+		}
+		if (!staves.empty()) C.bars.push_back(CoreBar{(int)C.bars.size(), s.id, staves});
+	}
+	return C;
+}
+
+} // namespace relations

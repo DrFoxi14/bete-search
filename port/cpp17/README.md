@@ -7,12 +7,12 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 |---|---|---|
 | CP1 | `js/` (semantica numerică JS), `io/` (JSON), protocolul `--batch`, `lines.js` → `res.lines` | gata: `res.lines` identic bit cu bit pe 29/29 scene |
 | CP2 | `res.graph` (strokeGraph) + `src/inspect/` decuplat (`want`) | gata: `res.graph` identic 29/29; inspect exact, cu abaterea libm (D-C5) doar pe câmpurile continue ale elipselor |
-| CP3 | nucleul `relations.js` + regula minimă de durată | — |
+| CP3 | `src/relations/`: nucleul `relations.js` (`strokeIndex`, `staffCore`, `staffGeometry`, `noteCore`, `posOf`, nucleul lui `build()`) + regula minimă de durată (D-C1 a) | gata: matricea `--engine=cpp` = baseline-ul; G 29/29 pe contractul nucleului, cu abaterea libm (D-C5) doar pe coordonatele / unghiurile continue |
 
 ## Construcție
 
-    ./build.sh            # verifică întâi std::to_chars(double), apoi → build/idsr (motor + src/inspect/)
-    INSPECT=0 ./build.sh  # fără inspect (producție): orice "want" nevid e refuzat explicit
+    ./build.sh            # verifică întâi std::to_chars(double), apoi → build/idsr (lines + relations + src/inspect/)
+    INSPECT=0 ./build.sh  # fără inspect (producție): detect + relations; orice "want" nevid e refuzat explicit
 
 ## Protocol
 
@@ -25,8 +25,19 @@ Pe stdin, pentru fiecare cerere: o linie JSON (antetul), apoi octeții imaginii.
 - `gray-f32le`: W·H float32 little-endian (Float32Array, 0 = negru … 1 = alb).
 - `rgba8`: W·H·4 octeți (ImageData.data).
 
-Pe stdout: câte o linie NDJSON pe cerere, `{"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"inspect":[…]}`
-sau `{"id":…,"ok":false,"error":"…"}`. Orice cheie în `opts` e refuzată explicit (D-C3).
+Pe stdout: câte o linie NDJSON pe cerere,
+`{"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…},"inspect":[…]}` sau
+`{"id":…,"ok":false,"error":"…"}`. Orice cheie în `opts` e refuzată explicit (D-C3).
+
+`relations` = G, graful de relații al NUCLEULUI din `relations.js` (`src/relations/`), calculat numai din `res.lines` și
+`res.graph`: fără inspect.js (rulează și cu `INSPECT=0`) și fără carantina LEGACY (D6, D-C1), care nu e portată.
+Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), `staves`, `systems`, `barlines` (fără
+`thick`), `stems` (fără `accidentals`, steaguri, `measure`, `confidence`), `heads` (fără `massId`, `dots`, `measure`,
+`confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
+(semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
+`poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY), `staffSignals`, `stats`.
+Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
+suplimentare și legăturile lor.
 
 `want` (opțional) = întrebările pentru inspect.js (`src/inspect/`, decuplat: motorul nu depinde de el, iar fără `want`
 nu rulează deloc). Răspunsurile vin în `inspect`, în ordinea întrebărilor, în forma JSON a lui inspect.js (numerele
@@ -43,17 +54,19 @@ ne-finite → `null`, ca la `JSON.stringify`); o întrebare care aruncă dă `{"
 ## Paritate
 
     node test/pentest.js --parity        # ambele motoare, comparație exactă (fără toleranță) + matricea JS
-    node test/pentest.js --engine=cpp    # matricea din motorul C++: res.lines, res.graph și inspect din C++;
-                                         # relations.js (CP3) lipsește explicit: coloanele CAP-COADĂ / legacy sunt FAIL°
+    node test/pentest.js --engine=cpp    # matricea din motorul C++: res.lines, res.graph, inspect și G din C++
     IDSR_BIN=/alt/idsr node test/pentest.js --parity
 
-`--parity` compară trei părți, separat: res (lines, chains, tokens, stats fără timpi), `res.graph` și inspect. Pentru
+`--parity` compară patru părți, separat: res (lines, chains, tokens, stats fără timpi), `res.graph`, inspect și G. Pentru
 inspect: întrebările judecătorului (lotul 1, cu `"*"`) și, înregistrate, TOATE întrebările puse lui inspect.js pe
 rezultatul JS (judecătorul și relations.js; lotul 2), cu răspunsul JS de la momentul întrebării.
 res și `res.graph` se compară exact. În inspect, la fel tot ce e structură, întreg, boolean, șir sau null; doar câmpurile
 continue din `LIBM_FIELDS` (`test/parity/view.js`: elipsele, momentele și, în coridor, coordonatele luate din centrul
-elipsei) acceptă |Δ| ≤ 1e-11 (D-C5). `--engine=cpp` se compară cu baseline-ul exact, celulă cu celulă; celulele pe care
-C++ nu le calculează încă (relations.js, CP3) sunt numărate și excluse explicit.
+elipsei) acceptă |Δ| ≤ 1e-11 (D-C5). G (CP3): G-ul JS proiectat pe contractul nucleului (`CORE`) se compară cu
+`relations` din C++ — cheile identice, în aceeași ordine; nicio cheie C++ în afara contractului; semnalele nucleului ca
+multimulțime față de cele de pe măsurile JS. Doar coordonatele și unghiurile continue derivate din θ și axa capului
+(`G_LIBM_FIELDS`) acceptă |Δ| ≤ 1e-11; id-urile, `pos`, durata, sensul, latura, umplerea, listele și semnalele — exact.
+`--engine=cpp` se compară cu baseline-ul exact, celulă cu celulă.
 
 Adaptorul: `test/parity/engine-cpp.js` (un proces `--batch` pe lot; `inspectOf` = P din răspunsurile C++, doar pentru
 întrebările puse; `recording` = jurnalul întrebărilor JS), `test/parity/view.js` (prima diferență, cu drumul ei).
