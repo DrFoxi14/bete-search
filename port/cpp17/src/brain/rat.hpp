@@ -138,6 +138,10 @@ public:
 		n_ = n / r; d_ = d / r;
 	}
 	Rat value() const { return Rat::of(n_, d_); }
+	// (cheie de dicționar în căutarea exactă: ordinea e STRUCTURALĂ — pe forma redusă (n, d) —, nu numerică; egalitatea e
+	// însă exactă, pentru că forma redusă e unică)
+	friend bool operator<(const RatSum& a, const RatSum& b) { return a.n_ < b.n_ || (a.n_ == b.n_ && a.d_ < b.d_); }
+	friend bool operator==(const RatSum& a, const RatSum& b) { return a.n_ == b.n_ && a.d_ == b.d_; }
 
 private:
 	static constexpr i128 MIN128 = -(i128)(((u128)1 << 127) - 1) - 1;
@@ -157,6 +161,7 @@ public:
 		return r;
 	}
 	bool isZero() const { return v_.empty(); }
+	bool isOne() const { return v_.size() == 1 && v_[0] == 1; }
 	friend BigNat operator+(const BigNat& a, const BigNat& b) {
 		BigNat r;
 		const size_t n = a.v_.size() > b.v_.size() ? a.v_.size() : b.v_.size();

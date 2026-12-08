@@ -21,7 +21,8 @@
 //   idsr --brain
 //     Stratul 4 singur, pe un G dat din afară (teste izolate de Straturile 1–3). stdin: o linie JSON pe cerere,
 //     {"id":…, "meter":"n/d"|null, "relations":{…G, contractul nucleului…}}; stdout: {"id":…,"ok":true,"brain":{…}} sau
-//     {"id":…,"ok":false,"error":"…"} (o linie greșită nu oprește lotul).
+//     {"id":…,"ok":false,"error":"…"} (o linie greșită nu oprește lotul). G poate avea, opțional, "tuplets":
+//     [{"stems":[…],"p":p,"q":q}] — tupletele explicite (p în timpul lui q), pe care Stratul 3 nu le dă încă.
 //
 //   idsr --version
 //     {"engine":"idsr-cpp17","src":"<amprenta surselor src/** + tools/** + build.sh, calculată de build.sh>","inspect":true|false}

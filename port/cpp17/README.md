@@ -9,6 +9,7 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 | CP2 | `res.graph` (strokeGraph) + `src/inspect/` decuplat (`want`) | gata: `res.graph` identic 29/29; inspect exact, cu abaterea libm (D-C5) doar pe câmpurile continue ale elipselor |
 | CP3 | `src/relations/`: nucleul `relations.js` (`strokeIndex`, `staffCore`, `staffGeometry`, `noteCore`, `posOf`, nucleul lui `build()`) + regula minimă de durată (D-C1 a) | gata: matricea `--engine=cpp` = baseline-ul; G 29/29 pe contractul nucleului, cu abaterea libm (D-C5) doar pe coordonatele / unghiurile continue |
 | L4-A | Stratul 4 NATIV (`src/brain/`, fără geamăn JS): aritmetica exactă (`rat.hpp`), măsurile din G, ecuația obișnuită, verdictele, `--brain`; motorul C++ devine motorul principal al Pen Test-ului (T1–T2) | gata: `test/brain-cpp.js`; matricea Pen Test neschimbată |
+| L4-B | Stratul 4: variabilele Stratului 3 (P2b, D5, contradicție-umplere), căutarea exactă pe componente, metrul pe mulțimi, tupletele (explicit din `G.tuplets`, implicit pe grupe întregi la 0 soluții); coloanele Pen Test `m.masuri`, `m.durate`, `m.onest` + testul de mutație | gata: `test/brain-cpp.js` (cu mutația); coloanele Straturilor 1–3 neschimbate; coloana LEGACY `e.durate` retrasă; matricea rescrisă în baseline din motorul C++ |
 
 De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`lines.js`, `inspect.js`, `relations.js`,
 `brain.js`, `dialog.js`) e referința înghețată.
@@ -68,7 +69,7 @@ ne-finite → `null`, ca la `JSON.stringify`); o întrebare care aruncă dă `{"
 | `{"q":"end","line":id,"end":0\|1}` · `{"q":"end","line":"*"}` | `P.inspectEnd(id, end)` · `[[end0, end1]…]` pe `res.lines` |
 | `{"q":"along","line":id}` · `{"q":"along","line":"*"}` | `P.inspectAlong(id)` · `[…]` pe `res.lines` |
 
-## Stratul 4 (`src/brain/`, Checkpoint A)
+## Stratul 4 (`src/brain/`, Checkpoint A + B)
 
     build/idsr --brain    # Stratul 4 singur: o linie JSON pe cerere, {"id":…,"meter":"n/d"|null,"relations":{…G…}}
                           #   → {"id":…,"ok":true,"brain":{…}} sau {"id":…,"ok":false,"error":"…"}
@@ -82,29 +83,64 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   totalul nu depinde de ordinea termenilor. `BigNat` = numărările (citiri, soluții). Cere `__int128` (clang / gcc).
 - **Măsurile**: intervalele dintre barele consecutive incidente portativului, în ordinea lui `u`; la marginea
   portativului intervalul e deschis (`deschisă-la-început` / `deschisă-la-sfârșit`, în ordinea lui `u`).
-- **Evenimentele**: o tijă cu capetele ei (acordul = tijă comună, numărat o dată); durata nominală exactă, în pătrimi:
-  cap gol 2, cap plin 2^−k (k = grinzile tijei) — din faptele nucleului, nu din `G.heads.duration`.
-- **Metrul** (D-L2 a): din cerere; altfel, dacă cel puțin două măsuri închise citite au TOATE același total, acela (sursa
-  `consistență`); altfel necunoscut (`prea-puține-măsuri-închise` / `metru-inconsistent`, cu totalurile distincte).
-  Fără vot majoritar.
-- **Verdictele**: `dovedit` (metru din cerere, Σ = T) · `consistent` (Σ = T, dar T dedus din măsuri: „dovedit” ar fi
-  circular) · `parțială` (interval deschis, Σ < T) · `contradicție` (lipsa / excesul exact; nimic inventat) ·
-  `nedeterminat` (T necunoscut) · `necitit` (un eveniment fără o singură citire: tijă fără cap, cap fără tijă, cap pe mai
-  multe tije, acord contradictoriu, eveniment pe bară, sau o alternativă a Stratului 3 — P2b, D5, contradicție-umplere —,
-  care devine variabilă în Checkpoint B) · `gol` (interval închis fără evenimente: bară compusă SAU conținut absent din
-  nucleu) · `depășire-aritmetică`.
+- **Evenimentele**: o tijă cu capetele ei (acordul = tijă comună, numărat o dată); citirile exacte, în pătrimi: cap gol 2,
+  cap plin 2^−k (k = grinzile tijei) — din faptele nucleului, nu din `G.heads.duration`. Un eveniment are una sau mai
+  multe citiri (`events[].readings`, durate distincte), exact cele declarate de Stratul 3 (L4-3):
+  - `grindă-ambiguă` (P2b) = O SINGURĂ variabilă comună tuturor tijelor semnalului (`variables[]`: 0 „fără grindă” /
+    1 „grindă pe linie”; nicio citire amestecată), care poate lega măsuri; o tijă numită de mai multe semnale primește
+    câte o grindă pentru fiecare variabilă activă, iar atribuirea e admisă doar dacă numărul rezultat e declarat în
+    `stems[].alternatives`; semnalele cu aceeași mulțime de tije = aceeași variabilă; o tijă cu alternative, dar fără
+    semnal de legare = alegere locală (`grindă-alternativă`);
+  - `umplere-ambiguă` (D5) = alegerea capului (plin / gol), locală;
+  - cap gol pe o tijă cu grinzi (D-L4 a, `contradicție-umplere`) = 2 SAU 2^−k, ambele cu `contradicție-în-cerneală`;
+  - acordul: duratele comune tuturor capetelor (o durată e „curată” dacă un drum curat duce la ea; cere contradicție dacă
+    vreun cap o cere); niciuna comună → `acord-contradictoriu`.
+  `duration` = citirea, dacă e una singură; `value` = durata REALĂ (cu tupletele) din soluțiile măsurii, dacă e aceeași în
+  toate; `options` = citirile rămase în soluții (doar la evenimentele cu mai multe citiri).
+- **Căutarea**: exactă, pe sumele parțiale (cheia = fracția exactă), cu numărări `BigNat` (citiri, soluții, citiri fără
+  contradicție), pentru fiecare atribuire a variabilelor comune; măsurile legate de variabile formează componente
+  rezolvate împreună (o măsură care nu are soluții nu constrânge variabilele vecinelor). Limita de RESURSE `SEARCH_LIMIT`
+  = 2^16 (stări pe pas, atribuiri enumerate; 16 variabile pe tijă): peste ea, `căutare-incompletă` — niciodată un verdict
+  pe ecuație, niciodată `contradicție`.
+- **Tupletele** (L4-4, `tuplet.cpp`): operatorul exact q/p. EXPLICIT din cheia opțională `G.tuplets`
+  (`[{"stems":[…],"p":3,"q":2}]` = p în timpul lui q; Stratul 3 nu o dă încă), parte din ecuația obișnuită. IMPLICIT doar
+  pe grupele ÎNTREGI de grinzi (o măsură, contigue, fără tuplet explicit) și doar când ecuația obișnuită a măsurii are 0
+  soluții: suma nominală redusă p/q → 2^⌊log₂p⌋/q (regula binară, D-L3 a); toate explicațiile se numără. NEACOPERIT,
+  explicit: tupletele față de un timp compus 3·2^k (ex. 5:6 în 6/8) — rămân `contradicție` până la tupletele explicite.
+- **Metrul** (D-L2 a): din cerere; altfel din consistență, pe MULȚIMI: intersecția totalurilor posibile ale măsurilor
+  închise citibile (cel puțin două), păstrând doar candidații pe care toate le pot da ÎMPREUNĂ (variabilele comune);
+  un candidat → T (sursa `consistență`); altfel necunoscut (`prea-puține-măsuri-închise` / `metru-inconsistent` /
+  `metru-ambiguu` cu `candidates` / `căutare-incompletă`). Fără vot majoritar.
+- **Verdictele**: `dovedit` (metru din cerere, o singură citire, Σ = T, fără contradicție în cerneală) · `consistent`
+  (la fel, dar T dedus din măsuri: „dovedit” ar fi circular) · `rezolvat-prin-ecuație` (mai multe citiri, exact o soluție:
+  `solution` + `eliminated`) · `rezolvat-prin-tuplet-implicit` · `ambiguu` (mai multe soluții: `options`, nimic ales) ·
+  `parțială` (interval deschis, unica soluție are Σ < T) · `contradicție` (nicio citire nu satisface: lipsa / excesul
+  exact sau `totals`; ori `cuplaj`: măsura are soluții, dar nu împreună cu cele legate de aceleași variabile) ·
+  `nedeterminat` (T necunoscut: `totals`) · `necitit` (un eveniment fără nicio citire: tijă fără cap, cap fără tijă, cap
+  pe mai multe tije, acord contradictoriu, eveniment pe bară) · `gol` · `căutare-incompletă` · `depășire-aritmetică`.
+  Marcajul `modifiers: ["contradicție-în-cerneală"]`: o soluție admisă citește un cap gol pe o tijă cu grinzi; măsura nu
+  e niciodată `dovedit` / `consistent`.
 - **Semnalele măsurii**: `posibil-polifonie` (doar pe exces cu tije în ambele sensuri: un deficit nu se explică prin
   voci), `portative-nealiniate` (aceleași bare de sistem, totaluri diferite), `grupă-necontiguă`, `grupă-peste-măsuri`,
-  `ordine-egală`, plus semnalele Stratului 3 pe evenimentele măsurii.
+  `grupă-suprapusă`, `tuplet-peste-măsuri`, `tuplet-necontiguu`, `contradicție-prin-cuplaj`, `ordine-egală`, plus
+  semnalele Stratului 3 pe evenimentele măsurii.
 - `uncovered`: clasele de simboluri care schimbă ecuația, dar pe care nucleul nu le dă încă (pauze, puncte, steaguri,
-  note întregi, tuplete, note ornamentale, cifra de metru): verdictele sunt relative la faptele observate.
+  note întregi, cifre și paranteze de tuplet, tuplete față de un timp compus, note ornamentale, cifra de metru):
+  verdictele sunt relative la faptele observate.
 
 Ce nu se portează din `brain.js` / `dialog.js` (LEGACY): încrederile, priorii și penalizările, ipotezele de reparație,
 bara „ratată” dedusă din distanțe, clasamentul k-best, regula 2^m / 3·2^m a grupelor de grinzi, coloanele după distanță,
 `graphEye` (citea pixeli).
 
-Testul: `node test/brain-cpp.js` (aritmetica față de BigInt; cazuri izolate prin `--brain`; invarianțe la oglindirea,
-scalarea și permutarea lui `u` / a tablourilor; scenele Pen Test prin `--batch`; limita `width · height`).
+Testul: `node test/brain-cpp.js` (aritmetica față de BigInt; cazuri izolate prin `--brain`, cu verdictele fixate înainte
+de rulare; invarianțe la oglindirea, scalarea și permutarea lui `u` / a tablourilor; scenele Pen Test prin `--batch`,
+inclusiv rularea fără metru; limita `width · height`; mutația coloanelor Pen Test ale Stratului 4).
+
+Pen Test (`test/pentest.js`, judecătorul `test/pentest-l4.js`): coloanele STRATUL 4 — `m.masuri` (măsurile ↔ măsurile
+adevărate, cu exact notele lor), `m.durate` (durata reală a fiecărei note = adevărul), `m.onest` (nimic fals afirmat:
+fără metru niciun verdict pe ecuație, o măsură rezolvată are exact adevărul, „ambiguu” păstrează adevărul, niciun tuplet
+inventat, P2b nu e „dovedit”). Metrul scenei e dat ca fapt extern (`truth.meter`, D-L6); rularea fără metru e
+obligatorie (`idsr --brain` pe același contract).
 
 ## Paritate
 

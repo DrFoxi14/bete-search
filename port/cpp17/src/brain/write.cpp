@@ -24,8 +24,8 @@ void idOrNull(io::JW& j, const char* k, int id) { j.key(k); if (id < 0) j.null()
 
 // clasele de simboluri care schimbă ecuația unei măsuri, dar pe care nucleul Stratului 3 nu le dă încă: verdictele sunt
 // relative la faptele observate, iar o lipsă sau un exces se dă exact, fără să fie „explicat” de un simbol neobservat
-const char* const UNCOVERED[] = {"pauze", "puncte de augmentare", "steaguri", "note întregi", "cifre și paranteze de tuplet", "note ornamentale", "cifra de metru"};
-const char* const VERDICTS[] = {"dovedit", "consistent", "parțială", "contradicție", "nedeterminat", "necitit", "gol", "depășire-aritmetică"};
+const char* const UNCOVERED[] = {"pauze", "puncte de augmentare", "steaguri", "note întregi", "cifre și paranteze de tuplet (G.tuplets e citit, dar nucleul nu-l dă încă)", "tuplete implicite față de un timp compus 3·2^k (ex. 5:6 în 6/8)", "note ornamentale", "cifra de metru"};
+const char* const VERDICTS[] = {"dovedit", "consistent", "rezolvat-prin-ecuație", "rezolvat-prin-tuplet-implicit", "ambiguu", "parțială", "contradicție", "nedeterminat", "necitit", "gol", "căutare-incompletă", "depășire-aritmetică"};
 
 const char* bounds(const Measure& m) {
 	if (m.barL < 0 && m.barR < 0) return "deschisă";
@@ -50,6 +50,7 @@ void write(io::JW& j, const Out& o) {
 		j.key("totals"); j.beginArr();
 		for (const auto& t : M.totals) { j.beginObj(); j.ks("total", t.first.str()); j.key("measures"); ints(j, t.second); j.endObj(); }
 		j.endArr();
+		if (!M.candidates.empty()) { j.key("candidates"); writeJV(j, jrats(M.candidates)); }
 	}
 	j.endObj();
 
@@ -62,11 +63,17 @@ void write(io::JW& j, const Out& o) {
 		j.key("events"); ints(j, m.events);
 		j.ks("verdict", m.verdict);
 		j.key("total"); if (m.hasTotal) j.str(m.total.str()); else j.null();
+		if (m.totals.size() > 1) { j.key("totals"); writeJV(j, jrats(m.totals)); }
 		if (!m.gapKind.empty()) j.ks(m.gapKind.c_str(), m.gap.str());
-		if (m.hasTotal) j.ks("readings", m.readings.str());
+		if (m.counted) j.ks("readings", m.readings.str());
 		if (m.hasSolutions) j.ks("solutions", m.solutions.str());
-		if (m.verdict == "necitit") { j.key("unread"); ints(j, m.unread); j.ks("sumReadable", m.sumReadable.str()); }
+		if (!m.via.empty()) j.ks("via", m.via);
+		if (m.inkContradiction) { j.key("modifiers"); j.beginArr(); j.str("contradicție-în-cerneală"); j.endArr(); }
+		if (!m.vars.empty()) { j.key("vars"); ints(j, m.vars); }
+		for (const auto& kv : m.detail) { j.key(kv.first.c_str()); writeJV(j, kv.second); }
+		if (m.verdict == "necitit") { j.key("unread"); ints(j, m.unread); if (m.hasSumReadable) j.ks("sumReadable", m.sumReadable.str()); }
 		if (m.verdict == "depășire-aritmetică") j.ks("overflow", m.overflow);
+		if (m.verdict == "căutare-incompletă") j.ks("search", m.search);
 		if (m.verdict == "gol") { j.key("alternatives"); j.beginArr(); j.str("bară compusă (două trăsături)"); j.str("măsură al cărei conținut nu apare în nucleu (ex. pauză, notă întreagă, note nerecunoscute de straturile de dedesubt)"); j.endArr(); }
 		j.key("signals"); j.beginArr(); for (const auto& s : m.signals) writeJV(j, s); j.endArr();
 		j.endObj();
@@ -80,8 +87,38 @@ void write(io::JW& j, const Out& o) {
 		j.ki("staff", e.staff); idOrNull(j, "measure", e.measure);
 		j.key("dir"); if (e.dir == 0) j.null(); else j.str(e.dir == 1 ? "sus" : "jos");
 		j.ks("fill", e.fill); j.ki("beamCount", e.beamCount);
-		j.key("duration"); if (e.readable) j.str(e.dur.str()); else j.null();
+		// durata nominală, dacă e una singură; altfel citirile (pentru fiecare atribuire a variabilelor comune ale tijei)
+		j.key("duration"); if (e.readable && e.single) j.str(e.dur.str()); else j.null();
+		if (e.readable) {
+			j.key("readings"); j.beginArr();
+			for (size_t b = 0; b < e.byBeta.size(); b++) for (const Reading& r : e.byBeta[b]) {
+				j.beginObj();
+				j.ks("duration", r.dur.str());
+				if (!e.vars.empty()) { j.key("when"); j.beginArr(); for (size_t k = 0; k < e.vars.size(); k++) { j.beginArr(); j.integer(e.vars[k]); j.integer((int)((b >> k) & 1u)); j.endArr(); } j.endArr(); }
+				if (r.flag) j.kb("contradicție-în-cerneală", true);
+				j.endObj();
+			}
+			j.endArr();
+		}
+		if (!e.sources.empty()) { j.key("sources"); j.beginArr(); for (const auto& w : e.sources) j.str(w); j.endArr(); }
+		if (!e.vars.empty()) { j.key("vars"); ints(j, e.vars); }
+		if (!e.tuplets.empty()) { j.key("tuplets"); ints(j, e.tuplets); j.ks("factor", e.factor.str()); }
+		// durata REALĂ din soluțiile măsurii (aceeași în toate), sau null
+		j.key("value"); if (e.hasValue) j.str(e.value.str()); else j.null();
+		if (!e.options.empty()) { j.key("options"); writeJV(j, jrats(e.options)); }
 		j.key("why"); j.beginArr(); for (const auto& w : e.why) j.str(w); j.endArr();
+		j.endObj();
+	}
+	j.endArr();
+
+	j.key("variables"); j.beginArr();
+	for (const auto& v : o.vars) {
+		j.beginObj();
+		j.ki("id", v.id); j.ks("kind", v.kind);
+		j.key("stems"); ints(j, v.stems); j.key("events"); ints(j, v.events); j.key("measures"); ints(j, v.measures);
+		j.key("readings"); j.beginArr(); j.str("fără grindă"); j.str("grindă pe linie"); j.endArr();
+		j.key("options"); ints(j, v.options);
+		j.key("value"); if (v.value < 0) j.null(); else j.integer(v.value);
 		j.endObj();
 	}
 	j.endArr();
@@ -89,7 +126,7 @@ void write(io::JW& j, const Out& o) {
 	j.key("signals"); j.beginArr(); for (const auto& s : o.signals) writeJV(j, s); j.endArr();
 	j.key("uncovered"); j.beginArr(); for (const char* u : UNCOVERED) j.str(u); j.endArr();
 	j.key("stats"); j.beginObj();
-	j.ki("measures", (long long)o.measures.size()); j.ki("events", (long long)o.events.size());
+	j.ki("measures", (long long)o.measures.size()); j.ki("events", (long long)o.events.size()); j.ki("variables", (long long)o.vars.size());
 	j.key("verdicts"); j.beginObj();
 	for (const char* v : VERDICTS) { long long c = 0; for (const auto& m : o.measures) if (m.verdict == v) c++; j.ki(v, c); }
 	j.endObj();

@@ -1,20 +1,30 @@
-// IDSR · port C++17 · STRATUL 4 (matematic / muzical), nativ — Checkpoint A (L4-0 … L4-2).
+// IDSR · port C++17 · STRATUL 4 (matematic / muzical), nativ — Checkpoint A (L4-0 … L4-2) + Checkpoint B (L4-3, L4-4).
 //
 // Intrarea: DOAR contractul nucleului Stratului 3, serializat (JSON-ul "relations" scris de src/relations/; în modul
 // `idsr --brain`, același JSON dat din afară). Fără pixeli, fără res.lines, fără inspect.js: stratul nu are cum să
 // atingă ceva de dedesubt. Din geometrie citește numai `u` (poziția de-a lungul portativului), și numai pentru ORDINE
 // (comparații: care bară e înaintea cărei note); S, grosimi, unghiuri, lungimi — niciodată.
 //
-// Ce face (Checkpoint A):
-//   • măsurile din G: intervalul dintre două bare consecutive incidente portativului (ordonate după u); la începutul /
+// Ce face:
+//   • (A) măsurile din G: intervalul dintre două bare consecutive incidente portativului (ordonate după u); la începutul /
 //     sfârșitul portativului intervalul e deschis (marginea portativului e o graniță de cerneală, nu o bară);
-//   • evenimentele: o tijă cu capetele ei (acordul = tijă comună, numărat o dată); durata nominală, exactă (Rat):
+//   • (A) evenimentele: o tijă cu capetele ei (acordul = tijă comună, numărat o dată); durata nominală, exactă (Rat):
 //     cap gol = 2 pătrimi, cap plin = 2^−k pătrimi (k = grinzile incidente tijei) — din faptele nucleului, nu din
 //     G.heads.duration;
-//   • ecuația obișnuită Σ = T pe fiecare măsură, cu verdict explicit; metrul T vine din cerere sau, altfel, din
-//     consistența măsurilor închise (D-L2 a); fără vot majoritar, fără scoruri, fără priori.
-// Ce NU face încă: variabilele din ambiguitățile Stratului 3 (P2b, D5, contradicție-umplere) și tupletele — Checkpoint
-// B. Până atunci, un eveniment cu mai multe citiri posibile e „necitit”, iar măsura lui nu primește verdict pe ecuație.
+//   • (B, L4-3) citirile multiple expuse de Stratul 3 devin VARIABILE, fără nicio preferință între citiri:
+//       grindă-ambiguă (P2b)  — O SINGURĂ variabilă comună tuturor tijelor numite de semnal (aceeași trăsătură de
+//                               portativ e sau nu grindă pentru toate: nicio citire amestecată); poate lega măsuri;
+//       umplere-ambiguă (D5)  — o alegere a capului (plin / gol), locală evenimentului;
+//       contradicție-umplere  — cap gol pe o tijă cu grinzi (D-L4 a): două citiri, 2 sau 2^−k, ambele cu marcajul
+//                               „contradicție-în-cerneală” (măsura nu poate fi niciodată „dovedit”);
+//     acordul trebuie să fie consistent (toate capetele aceleiași tije, aceeași durată). Ecuația se rezolvă exact (căutare
+//     exhaustivă pe sumele parțiale, numărări BigNat), pe componente de măsuri legate de variabile comune;
+//   • (B, L4-4) tupletele: operator exact p/q pe un interval; EXPLICIT când faptul intră în nucleu (cheia opțională
+//     G.tuplets), IMPLICIT doar pe grupe întregi de grinzi și doar când ecuația obișnuită a măsurii are 0 soluții (D-L3 a);
+//     toate explicațiile se numără;
+//   • ecuația Σ = T pe fiecare măsură, cu verdict explicit; metrul T vine din cerere sau, altfel, din consistența
+//     măsurilor închise (D-L2 a, pe MULȚIMI de totaluri posibile: intersecția lor, verificată pe soluțiile comune); fără
+//     vot majoritar, fără scoruri, fără priori.
 #pragma once
 
 #include <string>
@@ -38,6 +48,9 @@ struct IStem {
 };
 struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; };
 struct ISignal { std::string kind; std::vector<int> stems, heads; };
+// tuplet EXPLICIT (cheia opțională G.tuplets — Stratul 3 nu o dă încă): „p în timpul lui q” pe tijele numite: fiecare
+// durată nominală se înmulțește exact cu q/p
+struct ITuplet { std::vector<int> stems; int64_t p = 0, q = 0; };
 struct In {
 	std::vector<int> staves;
 	std::vector<IBar> bars;
@@ -45,6 +58,7 @@ struct In {
 	std::vector<IHead> heads;
 	std::vector<std::vector<int>> beamGroups;
 	std::vector<ISignal> signals;
+	std::vector<ITuplet> tuplets;
 };
 // citire STRICTĂ: o cheie lipsă, un tip greșit, un id necunoscut sau o legătură nesimetrică (cap ↔ tijă) = eroare
 In fromJSON(const JV& G);
@@ -57,54 +71,91 @@ struct Meter {
 	std::string source;        // "cerere" | "consistență" | "necunoscut"
 	std::string reason;        // (necunoscut) de ce nu se poate deduce
 	std::vector<int> witnesses;                         // (consistență) măsurile închise care îl dau
-	std::vector<std::pair<Rat, std::vector<int>>> totals; // (necunoscut, inconsistent) totalurile distincte și măsurile lor
+	std::vector<std::pair<Rat, std::vector<int>>> totals; // (necunoscut, inconsistent) totalurile posibile și măsurile care le pot da
+	std::vector<Rat> candidates;                        // (necunoscut, metru-ambiguu) totalurile comune tuturor măsurilor
 };
 // absent / null → necunoscut (de dedus); "n/d" cu n, d întregi pozitivi → cerere; altfel eroare explicită
 Meter parseMeter(const JV* v);
 
 // ------------------------------------------------------------------ ieșirea
+// o citire a unui eveniment: durata (cu factorul tupletelor explicite) și dacă cere „contradicție-în-cerneală” (toate
+// drumurile spre durata asta trec printr-un cap gol citit pe o tijă cu grinzi)
+struct Reading { Rat dur; bool flag = false; };
+
+// variabilă comună (P2b): aceeași trăsătură de portativ e grindă (1) sau nu (0) pentru TOATE tijele ei
+struct Var {
+	int id = 0;
+	std::string kind;                      // "grindă-ambiguă"
+	std::vector<int> stems, events, measures;
+	std::vector<int> options;              // valorile care apar în soluții (după ecuație); gol = neevaluat
+	int value = -1;                        // valoarea unică din soluții, −1 = nehotărât
+};
+
 struct Event {
 	int id = 0, stem = -1;               // stem −1 = cap fără tijă
 	std::vector<int> heads;
 	int staff = 0; double u = 0; int dir = 0;
 	int measure = -1;
-	bool readable = false; Rat dur;
 	std::string fill;                    // "gol" | "plin" | "mixt" | ""
 	int beamCount = 0;
-	std::vector<std::string> why;        // de ce nu se poate citi (gol dacă readable)
+	std::vector<std::string> why;        // de ce nu are nicio citire (structural; gol dacă readable)
+	std::vector<std::string> sources;    // de unde vin citirile multiple (ambiguitățile Stratului 3)
+	std::vector<int> vars;               // variabilele comune care numesc tija (ordonate)
+	std::vector<std::vector<Reading>> byBeta; // citirile pentru fiecare atribuire a lui vars (bitul i = vars[i])
+	bool readable = false;
+	bool single = false; Rat dur;        // exact o citire, în toate atribuirile (durata nominală)
+	Rat factor = Rat(1);                 // produsul tupletelor explicite
+	std::vector<int> tuplets;            // tupletele explicite care îl cuprind
+	bool hasValue = false; Rat value;    // durata REALĂ din soluțiile măsurii, dacă e aceeași în toate
+	std::vector<Rat> options;            // (ambiguu) duratele nominale care apar în soluții
 };
 struct Measure {
 	int id = 0, staff = 0, index = 0, barL = -1, barR = -1; // bară −1 = marginea portativului (interval deschis)
 	std::vector<int> events;                                // în ordinea u, apoi id
+	std::vector<std::pair<int, int>> groups;                // grupele întregi de grinzi (poziții în events, [a, b]) — candidații tupletului implicit
+	std::vector<std::vector<int>> groupStems;
 	std::string verdict;
-	bool hasTotal = false; Rat total;
+	bool hasTotal = false; Rat total;                       // un singur total nominal posibil
+	std::vector<Rat> totals;                                // toate totalurile nominale posibile (ordonate)
 	std::string gapKind; Rat gap;                           // "lipsă" | "exces" | ""
-	std::vector<int> unread; Rat sumReadable;               // (necitit) evenimentele necitite și suma celorlalte
-	BigNat readings;                                        // (cu total) citirile complete ale măsurii
+	std::vector<int> unread; bool hasSumReadable = false; Rat sumReadable; // (necitit)
+	bool counted = false; BigNat readings;                  // citirile complete ale măsurii (local)
 	bool hasSolutions = false; BigNat solutions;            // (metru cunoscut) citirile care satisfac ecuația
-	std::string overflow;                                   // (depășire-aritmetică) mesajul
+	std::string via;                                        // "ecuație" | "tuplet-implicit"
+	bool inkContradiction = false;                          // marcajul contradicție-în-cerneală
+	std::vector<int> vars;
+	std::string overflow, search;                           // (depășire-aritmetică / căutare-incompletă) mesajul
+	std::vector<std::pair<std::string, JV>> detail;         // soluția, citirile eliminate, opțiunile, cuplajul
 	std::vector<JV> signals;
 };
 struct Out {
 	Meter meter;
 	std::vector<Measure> measures;
 	std::vector<Event> events;
+	std::vector<Var> vars;
 	std::vector<JV> signals; // la nivel de partitură (portativ nedelimitat, cap fără tijă …)
 };
 Out run(const In& in, const Meter& meter);
 void write(io::JW& j, const Out& o);
 
 namespace detail {
-// (measures.cpp) evenimentele, măsurile și semnalele lor structurale; (solve.cpp) ecuația, metrul și verdictele
+// (measures.cpp) evenimentele, citirile lor, variabilele comune, măsurile și semnalele lor structurale;
+// (solve.cpp) ecuația, metrul și verdictele; (tuplet.cpp) regula tupletului implicit
 void buildMeasures(const In& in, Out& o);
+// regula binară a tupletului implicit (D-L3 a): suma nominală redusă p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
+// deja binară (p putere a lui 2) sau suma nu e diadică
+bool implicitTuplet(const Rat& sum, Rat& actual, int64_t& p, int64_t& inTimeOf);
 }
 
 // ------------------------------------------------------------------ valori JSON ordonate (semnalele)
 inline JV jnum(double x) { JV v; v.kind = JV::Num; v.n = x; return v; }
 inline JV jstr(const std::string& s) { JV v; v.kind = JV::Str; v.s = s; return v; }
+inline JV jbool(bool b) { JV v; v.kind = JV::Bool; v.b = b; return v; }
+inline JV jnull() { JV v; v.kind = JV::Null; return v; }
 inline JV jints(const std::vector<int>& a) { JV v; v.kind = JV::Arr; for (int x : a) v.a.push_back(jnum(x)); return v; }
 inline JV jarr(std::vector<JV> a) { JV v; v.kind = JV::Arr; v.a = std::move(a); return v; }
 inline JV jobj(std::vector<std::pair<std::string, JV>> kv) { JV v; v.kind = JV::Obj; v.o = std::move(kv); return v; }
+inline JV jrats(const std::vector<Rat>& a) { JV v; v.kind = JV::Arr; for (const Rat& x : a) v.a.push_back(jstr(x.str())); return v; }
 void writeJV(io::JW& j, const JV& v);
 
 } // namespace brain

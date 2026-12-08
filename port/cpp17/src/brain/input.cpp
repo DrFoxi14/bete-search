@@ -172,7 +172,32 @@ In fromJSON(const JV& G) {
 		o.kind = k.s;
 		if (s.get("stems")) o.stems = intsOf(s, "stems", w);
 		if (s.get("heads")) o.heads = intsOf(s, "heads", w);
+		// grindă-ambiguă DEFINEȘTE o variabilă a Stratului 4: tijele ei trebuie să existe și să-și declare citirea cealaltă
+		// (alternatives[].beamCount) — un semnal fără ele ar fi un contract care se contrazice
+		if (o.kind == "grindă-ambiguă") {
+			if (o.stems.empty()) bad(w + ": grindă-ambiguă fără tije");
+			for (int sid : o.stems) {
+				auto it = stemAt.find(sid);
+				if (it == stemAt.end()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu există");
+				if (in.stems[it->second].altBeamCounts.empty()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu are alternatives[].beamCount");
+			}
+		}
 		in.signals.push_back(std::move(o));
+	}
+	// tupletele EXPLICITE (cheie opțională: Stratul 3 nu le dă încă; când apar, sunt fapte de cerneală — cifră, paranteză)
+	if (const JV* tp = G.get("tuplets")) {
+		if (tp->kind != JV::Arr) bad("G.tuplets trebuie să fie un tablou");
+		for (size_t i = 0; i < tp->a.size(); i++) {
+			const JV& t = tp->a[i];
+			const std::string w = at("tuplets", i);
+			ITuplet o;
+			o.stems = intsOf(t, "stems", w);
+			if (o.stems.empty()) bad(w + ": tuplet fără tije");
+			for (int sid : o.stems) if (!stemAt.count(sid)) bad(w + ": tija " + std::to_string(sid) + " nu există");
+			o.p = intOf(t, "p", w); o.q = intOf(t, "q", w);
+			if (o.p <= 0 || o.q <= 0) bad(w + ": p și q trebuie să fie întregi strict pozitivi (p în timpul lui q)");
+			in.tuplets.push_back(std::move(o));
+		}
 	}
 	return in;
 }

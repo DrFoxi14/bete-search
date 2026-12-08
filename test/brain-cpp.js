@@ -1,4 +1,4 @@
-/* STRATUL 4 NATIV (port/cpp17/src/brain/) — testele dedicate, Checkpoint A (L4-0 … L4-2).
+/* STRATUL 4 NATIV (port/cpp17/src/brain/) — testele dedicate, Checkpoint A (L4-0 … L4-2) + Checkpoint B (L4-3 … L4-5).
      node test/brain-cpp.js            (cere port/cpp17/build.sh rulat pe sursele curente)
    1. aritmetica exactă (src/brain/rat.hpp) față de BigInt din Node, prin build/rat_check: aceeași fracție redusă, iar
       „depășire” EXACT atunci când forma redusă nu încape în 64 de biți (nici mai devreme, nici mai târziu);
@@ -7,12 +7,17 @@
    3. invarianțe: u oglindit, u scalat și translatat, tablourile lui G permutate (u servește doar ordinii);
    4. scenele Pen Test prin motorul întreg (--batch): „brain” din lot = idsr --brain pe JSON-ul „relations” al aceluiași
       lot (Stratul 4 citește doar contractul serializat); fără metru, niciun verdict pe ecuație (D-L6);
-   5. protocolul: width·height peste 2^31 − 1 e refuzat explicit; o imagine albă dă un Stratul 4 gol, fără eroare. */
+   5. protocolul: width·height peste 2^31 − 1 e refuzat explicit; o imagine albă dă un Stratul 4 gol, fără eroare;
+   6. MUTAȚIA coloanelor Pen Test ale Stratului 4 (m.masuri, m.durate, m.onest — judecătorul test/pentest-l4.js): ieșirea
+      reală a fiecărei scene, stricată intenționat (o durată falsă, o notă mutată, o măsură inventată, „dovedit” pe o
+      ambiguitate fizică, un verdict fără metru, un tuplet inventat, o contradicție „rezolvată”, o ambiguitate care pierde
+      adevărul), trebuie prinsă de coloana țintă în TOATE scenele unde mutația se aplică. */
 'use strict';
 const { spawnSync } = require('child_process');
 const path = require('path');
 const EC = require('./parity/engine-cpp.js');
 const SCN = require('./pentest-scenes.js');
+const L4 = require('./pentest-l4.js');
 
 let pass = 0, fail = 0;
 const failures = [];
@@ -139,6 +144,8 @@ class GB {
 	lone(u, o = {}) { const hid = this.G.heads.length; this.G.heads.push({ id: hid, staff: o.staff || 0, u, pos: 0, hollow: !!o.hollow, stems: [], duration: 0, alternatives: [] }); return hid; }
 	link(hid, sid) { this.G.heads[hid].stems.push(sid); this.G.stems[sid].heads.push(hid); }
 	group(ids) { this.G.beamGroups.push(ids); }
+	p2b(ids) { this.G.signals.push({ kind: 'grindă-ambiguă', stems: ids, stroke: 0, readings: ['grindă pe linie', 'fără grindă'] }); } // (Stratul 3: o trăsătură de portativ sub capetele libere ale tijelor)
+	tuplet(ids, p, q) { (this.G.tuplets = this.G.tuplets || []).push({ stems: ids, p, q }); }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
 const base = () => { const g = new GB().staff(0); g.bar([0], 0); g.bar([0], 10); return g; }; // o măsură închisă (0, 10)
@@ -170,8 +177,65 @@ const CASES = [
 		check: (B) => [[verdicts(B) === 'dovedit,gol', `verdicte ${verdicts(B)}`], [M(B, 1).total === null && M(B, 1).alternatives.length === 2, 'două citiri deschise']] },
 	{ name: 'tijă fără cap și cap fără tijă → necitit, semnalate', meter: '4/4', make: () => { const g = base(); g.q(2); g.note({ u: 4, heads: [] }); g.lone(6); return g; },
 		check: (B) => [[M(B).verdict === 'necitit', `verdict ${M(B).verdict}`], [B.events.some((e) => e.why.includes('tijă-fără-cap')) && B.events.some((e) => e.stem === null && e.why.includes('cap-fără-tijă')), 'evenimentele necitite și de ce'], [B.signals.some((s) => s.kind === 'cap-fără-tijă'), 'semnal cap-fără-tijă']] },
-	{ name: 'alternativele Stratului 3 nu se aleg în tăcere (variabile în Checkpoint B) → necitit', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }), b = g.q(4, { altBeams: 1 }); g.G.signals.push({ kind: 'grindă-ambiguă', stems: [a, b], stroke: 0, readings: [] }); g.note({ u: 6, heads: [{ altFill: true }] }); g.note({ u: 8, beams: 1, heads: [{ hollow: true }] }); return g; },
-		check: (B) => [[M(B).verdict === 'necitit', `verdict ${M(B).verdict}`], [JSON.stringify(B.events.map((e) => e.why)) === '[["grindă-ambiguă"],["grindă-ambiguă"],["umplere-ambiguă"],["contradicție-umplere"]]', JSON.stringify(B.events.map((e) => e.why))], [M(B).signals.some((s) => s.kind === 'grindă-ambiguă' && s.source === 'Stratul 3'), 'semnalul Stratului 3 urmărit pe măsură']] },
+	// ---- L4-3: variabilele Stratului 3 (P2b, D5, contradicție-umplere), consistența acordului, cuplajul, metrul pe mulțimi
+	{ name: 'L4-3 · P2b + D5 + contradicție-umplere într-o măsură: 2·2·2 = 8 citiri, exact o soluție (nicio citire aleasă în tăcere)', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }), b = g.q(4, { altBeams: 1 }); g.p2b([a, b]); g.note({ u: 6, heads: [{ altFill: true }] }); g.note({ u: 8, beams: 1, heads: [{ hollow: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).readings === '8' && M(B).solutions === '1', `${M(B).verdict}, citiri ${M(B).readings}, soluții ${M(B).solutions}`],
+			[B.events.map((e) => e.value).join(' ') === '1/2 1/2 1 2', `valori ${B.events.map((e) => e.value).join(' ')}`],
+			[JSON.stringify(M(B).modifiers) === '["contradicție-în-cerneală"]', `marcaj ${JSON.stringify(M(B).modifiers)} (soluția citește capul gol pe tija cu grindă)`],
+			[JSON.stringify(B.events.map((e) => e.sources)) === '[["grindă-ambiguă"],["grindă-ambiguă"],["umplere-ambiguă"],["contradicție-umplere"]]' && B.events.every((e) => !e.why.length), JSON.stringify(B.events.map((e) => [e.sources, e.why]))],
+			[M(B).signals.some((s) => s.kind === 'grindă-ambiguă' && s.source === 'Stratul 3'), 'semnalul Stratului 3 urmărit pe măsură']] },
+	{ name: 'L4-3 · P2b: O SINGURĂ variabilă pe ambele tije (2 citiri, nu 4: nicio citire amestecată); ecuația alege grinda', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }), b = g.q(8, { altBeams: 1 }); g.p2b([a, b]); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).readings === '2' && M(B).solutions === '1', `${M(B).verdict}, citiri ${M(B).readings}, soluții ${M(B).solutions}`],
+			[JSON.stringify(M(B).totals) === '["4","5"]' && M(B).total === null, `totaluri ${JSON.stringify(M(B).totals)}`],
+			[B.variables.length === 1 && B.variables[0].value === 1 && JSON.stringify(B.variables[0].stems) === '[2,3]', JSON.stringify(B.variables)],
+			[B.events[2].value === '1/2' && B.events[3].value === '1/2' && B.events[2].duration === null, `valori ${B.events.map((e) => e.value)}`],
+			[JSON.stringify(M(B).eliminated) === '[{"event":2,"durations":["1"]},{"event":3,"durations":["1"]},{"var":0,"values":[0]}]', `eliminate ${JSON.stringify(M(B).eliminated)}`], [!M(B).modifiers, 'fără marcaj']] },
+	{ name: 'L4-3 · P2b fără soluție → contradicție cu toate totalurile posibile (fără o „lipsă” unică inventată); variabila rămâne nehotărâtă', meter: '4/4', make: () => { const g = base(); g.h(2); g.h(4); const a = g.q(6, { altBeams: 1 }), b = g.q(8, { altBeams: 1 }); g.p2b([a, b]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).solutions === '0' && JSON.stringify(M(B).totals) === '["5","6"]' && M(B).exces === undefined && M(B)['lipsă'] === undefined, `${M(B).verdict}, totaluri ${JSON.stringify(M(B).totals)}, exces ${M(B).exces}`], [B.variables[0].value === null, `variabila ${JSON.stringify(B.variables[0])}`]] },
+	{ name: 'L4-3 · P2b peste o bară: variabila leagă două măsuri, soluția comună le rezolvă pe amândouă', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); const b = g.q(12, { altBeams: 1 }); g.h(14); g.q(16); g.p2b([a, b]); return g; },
+		check: (B) => [[verdicts(B) === 'rezolvat-prin-ecuație,rezolvat-prin-ecuație', `verdicte ${verdicts(B)}`], [B.variables[0].value === 0 && JSON.stringify(B.variables[0].measures) === '[0,1]', JSON.stringify(B.variables[0])], [B.events[2].value === '1' && B.events[3].value === '1', `valori ${B.events.map((e) => e.value)}`], [B.measures.every((m) => m.cuplaj && JSON.stringify(m.cuplaj.measures) === '[0,1]'), 'cuplajul expus pe ambele măsuri']] },
+	{ name: 'L4-3 · P2b peste o bară, cerințe opuse → contradicție PRIN CUPLAJ (fiecare măsură singură are soluție)', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); const b = g.q(12, { altBeams: 1 }); g.h(14); g.q(16); g.e(18); g.p2b([a, b]); return g; },
+		check: (B) => [[verdicts(B) === 'contradicție,contradicție' && B.measures.every((m) => m.solutions === '0' && m.cuplaj && m.signals.some((s) => s.kind === 'contradicție-prin-cuplaj')), `verdicte ${verdicts(B)}, ${JSON.stringify(B.measures.map((m) => m.cuplaj))}`], [B.variables[0].value === null, 'variabila nehotărâtă']] },
+	{ name: 'L4-3 · D5: umplerea ambiguă e o alegere a capului; ecuația o rezolvă și dă citirea eliminată', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); g.note({ u: 6, heads: [{ altFill: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[2].value === '1', `${M(B).verdict}, valoare ${B.events[2].value}`], [JSON.stringify(M(B).eliminated) === '[{"event":2,"durations":["2"]}]', JSON.stringify(M(B).eliminated)]] },
+	{ name: 'L4-3 · D5 pe două capete, două soluții → ambiguu: opțiunile ambelor, nimic ales', meter: '5/4', make: () => { const g = base(); g.h(2); g.note({ u: 4, heads: [{ altFill: true }] }); g.note({ u: 6, heads: [{ altFill: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'ambiguu' && M(B).solutions === '2' && M(B).readings === '4', `${M(B).verdict}, soluții ${M(B).solutions}`], [JSON.stringify(B.events.map((e) => e.options || null)) === '[null,["1","2"],["1","2"]]', JSON.stringify(B.events.map((e) => e.options))], [B.events[0].value === '2' && B.events[1].value === null && B.events[2].value === null, `valori ${B.events.map((e) => e.value)}`]] },
+	{ name: 'L4-3 · contradicție-umplere (cap gol pe tijă cu grindă): 2 sau 1/2, ambele marcate; ecuația alege — niciodată „dovedit”', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.note({ u: 6, beams: 1, heads: [{ hollow: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[2].value === '2' && JSON.stringify(M(B).modifiers) === '["contradicție-în-cerneală"]', `${M(B).verdict}, ${B.events[2].value}, ${JSON.stringify(M(B).modifiers)}`], [JSON.stringify(B.events[2].readings) === '[{"duration":"1/2","contradicție-în-cerneală":true},{"duration":"2","contradicție-în-cerneală":true}]', JSON.stringify(B.events[2].readings)]] },
+	{ name: 'L4-3 · acordul: un cap D5 și un cap clar pe aceeași tijă → intersecția citirilor (o singură citire) → dovedit', meter: '4/4', make: () => { const g = base(); g.note({ u: 2, heads: [{}, { altFill: true, du: 0.3 }] }); g.h(4); g.q(6); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && M(B).readings === '1' && B.events[0].duration === '1', `${M(B).verdict}, citiri ${M(B).readings}, durata ${B.events[0].duration}`]] },
+	{ name: 'L4-3 · acordul: cap gol + cap plin pe o tijă cu grindă → citirea comună 1/2 cere contradicție → nu „dovedit” (cel mult rezolvat)', meter: '4/4', make: () => { const g = base(); g.note({ u: 2, beams: 1, heads: [{ hollow: true }, { du: 0.3 }] }); g.h(4); g.q(6); g.e(8); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).readings === '1' && JSON.stringify(M(B).modifiers) === '["contradicție-în-cerneală"]', `${M(B).verdict}, citiri ${M(B).readings}, ${JSON.stringify(M(B).modifiers)}`]] },
+	{ name: 'L4-3 · o tijă numită de două semnale: (1, 1) i-ar da o grindă nedeclarată → atribuirea e exclusă (3 citiri, nu 4)', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }), b = g.q(4, { altBeams: 1 }), c = g.q(6, { altBeams: 1 }); g.q(8); g.p2b([a, b]); g.p2b([a, c]); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).readings === '3' && M(B).solutions === '1', `${M(B).verdict}, citiri ${M(B).readings}, soluții ${M(B).solutions}`], [B.variables.length === 2 && B.variables.every((v) => v.value === 0), JSON.stringify(B.variables)]] },
+	{ name: 'L4-3 · fără metru, cu variabile → nedeterminat: totalurile posibile, nimic ales (D-L6)', make: () => { const g = base(); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }), b = g.q(8, { altBeams: 1 }); g.p2b([a, b]); return g; },
+		check: (B) => [[M(B).verdict === 'nedeterminat' && JSON.stringify(M(B).totals) === '["4","5"]' && M(B).solutions === undefined, `${M(B).verdict}, ${JSON.stringify(M(B).totals)}`], [B.variables[0].value === null && B.events.every((e) => e.value === null), 'nicio valoare aleasă']] },
+	{ name: 'L4-3 · metrul din consistență pe MULȚIMI: {4} ∩ {4, 5} → T = 4; măsura cu variabilă se rezolvă', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); g.q(6); g.q(12); g.h(14); const a = g.q(16, { altBeams: 1 }), b = g.q(18, { altBeams: 1 }); g.p2b([a, b]); return g; },
+		check: (B) => [[B.meter.source === 'consistență' && B.meter.T === '4' && JSON.stringify(B.meter.measures) === '[0,1]', JSON.stringify(B.meter)], [verdicts(B) === 'consistent,rezolvat-prin-ecuație', `verdicte ${verdicts(B)}`]] },
+	{ name: 'L4-3 · metrul din consistență ambiguu: {4, 5} ∩ {4, 5} → metru-ambiguu, candidații, nimic ales', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }), b = g.q(8, { altBeams: 1 }); g.p2b([a, b]); g.q(12); g.h(14); const c = g.q(16, { altBeams: 1 }), d = g.q(18, { altBeams: 1 }); g.p2b([c, d]); return g; },
+		check: (B) => [[B.meter.source === 'necunoscut' && B.meter.reason === 'metru-ambiguu' && JSON.stringify(B.meter.candidates) === '["4","5"]', JSON.stringify(B.meter)], [verdicts(B) === 'nedeterminat,nedeterminat', `verdicte ${verdicts(B)}`]] },
+	{ name: 'L4-3 · intersecția {4} nu ajunge: variabila comună ar cere atribuiri opuse → metru-inconsistent (verificat pe soluțiile comune)', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.h(2); g.q(4); const a = g.q(6, { altBeams: 1 }); const b = g.q(12, { altBeams: 1 }); g.h(14); g.q(16); g.e(18); g.h(22); g.h(24); g.p2b([a, b]); return g; },
+		check: (B) => [[B.meter.source === 'necunoscut' && B.meter.reason === 'metru-inconsistent', JSON.stringify(B.meter)], [verdicts(B) === 'nedeterminat,nedeterminat,nedeterminat', `verdicte ${verdicts(B)}`]] },
+	{ name: 'L4-3 · 17 variabile comune într-o măsură (peste limita de RESURSE) → căutare-incompletă, niciodată contradicție', meter: '4/4', make: () => { const g = base(); for (let i = 0; i < 17; i++) { const a = g.q(0.5 + 0.5 * i, { altBeams: 1 }), b = g.q(0.75 + 0.5 * i, { altBeams: 1 }); g.p2b([a, b]); } return g; },
+		check: (B) => [[M(B).verdict === 'căutare-incompletă' && /atribuiri/.test(M(B).search) && M(B).solutions === undefined, `${M(B).verdict}: ${M(B).search}`]] },
+	{ name: 'L4-3 · 17 capete D5 cu durate distincte (sumele parțiale peste limita de RESURSE) → căutare-incompletă, niciodată contradicție', meter: '4/4', make: () => { const g = base(); for (let k = 0; k < 17; k++) g.note({ u: 0.5 + 0.5 * k, beams: k, heads: [{ altFill: true }] }); return g; },
+		check: (B) => [[M(B).verdict === 'căutare-incompletă' && /stări/.test(M(B).search), `${M(B).verdict}: ${M(B).search}`]] },
+	// ---- L4-4: tupletele (operator exact; explicit din nucleu; implicit doar pe grupe întregi, doar la 0 soluții)
+	{ name: 'L4-4 · trei optimi legate în 2/4: ecuația obișnuită n-are soluții → tuplet implicit 3:2 pe grupa întreagă', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-tuplet-implicit' && M(B).via === 'tuplet-implicit' && M(B).solutions === '1', `${M(B).verdict}, ${M(B).via}, soluții ${M(B).solutions}`],
+			[JSON.stringify(M(B).solution.tuplets) === '[{"stems":[1,2,3],"events":[1,2,3],"ratio":"3:2","nominal":"3/2","actual":"1"}]', JSON.stringify(M(B).solution.tuplets)], [B.events.map((e) => e.value).join(' ') === '1 1/3 1/3 1/3', `valori ${B.events.map((e) => e.value).join(' ')}`]] },
+	{ name: 'L4-4 · două grupe de trei optimi, T = 7/2: oricare singură ar explica → ambiguu (toate explicațiile numărate, nimic ales)', meter: '7/8', make: () => { const g = base(); g.q(1); const a = g.e(2), b = g.e(3), c = g.e(4); g.group([a, b, c]); const d = g.e(6), e = g.e(7), f = g.e(8); g.group([d, e, f]); return g; },
+		check: (B) => [[M(B).verdict === 'ambiguu' && M(B).via === 'tuplet-implicit' && M(B).solutions === '2', `${M(B).verdict}, ${M(B).via}, soluții ${M(B).solutions}`], [JSON.stringify(M(B).options.tuplets.map((t) => t.tuplet)) === '[[false,true],[false,true]]', JSON.stringify(M(B).options.tuplets)], [B.events[0].value === '1' && B.events.slice(1).every((e) => e.value === null), `valori ${B.events.map((e) => e.value)}`]] },
+	{ name: 'L4-4 · ecuația obișnuită are o soluție → tupletele nu se încearcă (deși un tuplet ar „explica” cealaltă citire)', meter: '2/4', make: () => { const g = base(); const a = g.e(2), b = g.e(3), c = g.e(4); g.group([a, b, c]); g.q(6, { altBeams: 1 }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).via === 'ecuație' && M(B).solutions === '1' && B.events[3].value === '1/2', `${M(B).verdict}, ${M(B).via}, ${B.events[3].value}`], [JSON.stringify(B.events[3].sources) === '["grindă-alternativă"]', JSON.stringify(B.events[3].sources)]] },
+	{ name: 'L4-4 · grupă deja binară (două optimi = 1) cu exces: niciun tuplet candidat → contradicție', meter: '2/4', make: () => { const g = base(); g.h(2); const a = g.e(4), b = g.e(5); g.group([a, b]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1' && M(B).via === 'ecuație', `${M(B).verdict}, exces ${M(B).exces}`]] },
+	{ name: 'L4-4 · timp compus NEACOPERIT: cinci optimi legate în 6/8 — regula binară dă 2, nu 3 → contradicție cu lipsa exactă, niciun raport inventat', meter: '6/8', make: () => { const g = base(); const ids = [2, 3, 4, 5, 6].map((u) => g.e(u)); g.group(ids); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B)['lipsă'] === '1/2' && !M(B).solution, `${M(B).verdict}, lipsă ${M(B)['lipsă']}`]] },
+	{ name: 'L4-4 · tuplet EXPLICIT (fapt din nucleu, G.tuplets 3:2): parte din ecuația obișnuită → dovedit, duratele 1/3', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); g.tuplet([a, b, c], 3, 2); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && M(B).via === 'ecuație', `${M(B).verdict}, ${M(B).via}`], [B.events.map((e) => e.value).join(' ') === '1 1/3 1/3 1/3' && B.events[1].factor === '2/3' && JSON.stringify(B.events[1].tuplets) === '[0]', `valori ${B.events.map((e) => e.value).join(' ')}, factor ${B.events[1].factor}`]] },
+	{ name: 'L4-4 · grupă peste bară (nu e întreagă) → nu e candidată la tuplet: contradicție, semnalată', meter: '2/4', make: () => { const g = base(); g.bar([0], 20); g.q(2); const a = g.e(5), b = g.e(6), c = g.e(7), d = g.e(12); g.group([a, b, c, d]); g.h(14); return g; },
+		check: (B) => [[M(B, 0).verdict === 'contradicție' && M(B, 0).exces === '1/2' && !M(B, 0).solution, `${M(B, 0).verdict}, exces ${M(B, 0).exces}`], [M(B, 0).signals.some((s) => s.kind === 'grupă-peste-măsuri'), 'grupă-peste-măsuri']] },
 	// (T = 1: 1 + 2^−62 = (2^62 + 1)/2^62 încape; 4 + 2^−62 = (2^64 + 1)/2^62 nu încape; 2^−63 nu încape)
 	{ name: '62 de grinzi: exact; o sumă care nu încape și 63 de grinzi: depășire-aritmetică explicită', meter: '1/4', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.q(2, { beams: 62 }); g.q(4); g.q(12, { beams: 62 }); g.h(14); g.h(16); g.q(22, { beams: 63 }); return g; },
 		check: (B) => [[M(B, 0).verdict === 'contradicție' && M(B, 0).total === '4611686018427387905/4611686018427387904' && M(B, 0).exces === '1/4611686018427387904', `${M(B, 0).verdict}, Σ ${M(B, 0).total}, exces ${M(B, 0).exces}`],
@@ -200,6 +264,10 @@ const BAD = [
 	{ name: 'metru „4/0”', meter: '4/0', make: base, want: /meter/ },
 	{ name: 'metru „patru”', meter: 'patru', make: base, want: /meter/ },
 	{ name: 'metru numeric', meter: 4, make: base, want: /meter/ },
+	{ name: 'grindă-ambiguă numește o tijă inexistentă', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }); g.p2b([a, 9]); return g; }, want: /grindă-ambiguă numește tija 9, care nu există/ },
+	{ name: 'grindă-ambiguă numește o tijă fără alternative', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }), b = g.q(4); g.p2b([a, b]); return g; }, want: /nu are alternatives\[\]\.beamCount/ },
+	{ name: 'tuplet cu p = 0', meter: '4/4', make: () => { const g = base(); const a = g.e(2), b = g.e(3); g.tuplet([a, b], 0, 2); return g; }, want: /strict pozitivi/ },
+	{ name: 'tuplet pe o tijă inexistentă', meter: '4/4', make: () => { const g = base(); g.e(2); g.tuplet([9], 3, 2); return g; }, want: /tija 9 nu există/ },
 ];
 section('2. Stratul 4 izolat (idsr --brain), verdictele fixate înainte de rulare');
 const reqs = CASES.map((c, i) => ({ id: 'c' + i, meter: c.meter, relations: c.make().json() })).concat(BAD.map((c, i) => ({ id: 'b' + i, meter: c.meter, relations: c.make().json() })));
@@ -262,7 +330,8 @@ for (const it of items) {
 	for (const m of b0.measures) tally0[m.verdict] = (tally0[m.verdict] || 0) + 1;
 	// D-L6: fără metru, nicio măsură nu primește verdict pe ecuație
 	if (ok(b0.meter.source === 'necunoscut' && b0.measures.every((m) => ['nedeterminat', 'necitit', 'gol'].includes(m.verdict)), `${it.id} fără metru: ${b0.measures.map((m) => m.verdict)} (${b0.meter.source})`)) honest++;
-	console.log(`   ${it.id.padEnd(6)} ${it.label.padEnd(30)} 4/4: ${b.measures.map((m) => `${m.verdict}${m.total ? ' Σ=' + m.total : ''}${m['lipsă'] ? ' lipsă ' + m['lipsă'] : ''}${m.exces ? ' exces ' + m.exces : ''}${m.unread ? ' [' + [...new Set(m.unread.flatMap((e) => b.events[e].why))].join(', ') + ']' : ''}`).join(' ; ')}   ·   fără metru: ${b0.measures.map((m) => m.verdict).join(', ')}`);
+	const elim = (m) => (m.eliminated || []).map((x) => (x.event !== undefined ? `ev${x.event}≠${x.durations.join('|')}` : `v${x.var}≠${x.values.join('|')}`)).join(' ');
+	console.log(`   ${it.id.padEnd(6)} ${it.label.padEnd(30)} 4/4: ${b.measures.map((m) => `${m.verdict}${m.total ? ' Σ=' + m.total : ''}${m.totals ? ' Σ∈{' + m.totals.join(', ') + '}' : ''}${m['lipsă'] ? ' lipsă ' + m['lipsă'] : ''}${m.exces ? ' exces ' + m.exces : ''}${m.readings && m.readings !== '1' ? ` (${m.readings} citiri, ${m.solutions} soluții)` : ''}${m.eliminated ? ' [eliminat: ' + elim(m) + ']' : ''}${m.modifiers ? ' {' + m.modifiers.join(', ') + '}' : ''}${m.unread ? ' [' + [...new Set(m.unread.flatMap((e) => b.events[e].why))].join(', ') + ']' : ''}`).join(' ; ')}   ·   fără metru: ${b0.measures.map((m) => m.verdict).join(', ')}`);
 }
 ok(same === items.length, `„brain” din lot = --brain pe „relations”: ${same}/${items.length}`);
 ok(honest === items.length, `fără metru, niciun verdict pe ecuație: ${honest}/${items.length}`);
@@ -284,6 +353,53 @@ for (const [w, h] of [[46341, 46341], [100000, 21475], [100000, 100000]]) {
 	const good = B.ok && B.brain && !B.brain.error && B.brain.measures.length === 0 && B.brain.events.length === 0;
 	console.log(`   ${good ? '✓' : '✗'} imagine albă: răspuns ok, Stratul 4 fără măsuri și fără eroare`);
 	ok(good, `imagine albă: ${JSON.stringify(B).slice(0, 200)}`);
+}
+
+// ------------------------------------------------------------------ 6. mutația coloanelor Stratului 4 (judecătorul Pen Test)
+section('6. mutația coloanelor Pen Test ale Stratului 4: ieșirea reală, stricată intenționat, trebuie prinsă');
+class Cell { constructor() { this.checks = []; } ok(c, msg) { this.checks.push({ ok: !!c, msg }); return !!c; } status() { return !this.checks.length ? 'na' : this.checks.every((c) => c.ok) ? 'pass' : 'fail'; } }
+const judged = (sc, match, B, B0) => { const cells = Object.fromEntries(L4.KEYS.map((k) => [k, new Cell()])); L4.judge({ truth: sc.truth, match, B, B0, cells }); return Object.fromEntries(L4.KEYS.map((k) => [k, cells[k].status()])); };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const dbl = (r) => { const [n, d = '1'] = r.split('/'); let a = 2n * BigInt(n), b = BigInt(d); const g = gcdB(a, b); a /= g; b /= g; return b === 1n ? `${a}` : `${a}/${b}`; };
+const resolvedM = (B) => B.measures.find((m) => L4.RESOLVED.indexOf(m.verdict) >= 0 && m.events.some((id) => B.events[id].value !== null)) || null;
+const MUT = [
+	{ name: 'durată falsă într-o măsură rezolvată', targets: ['m.durate', 'm.onest'], apply: (B) => { const m = resolvedM(B); if (!m) return false; const e = B.events[m.events.find((id) => B.events[id].value !== null)]; e.value = dbl(e.value); return true; } },
+	{ name: 'notă scoasă din măsura ei', targets: ['m.masuri'], apply: (B) => { const m = B.measures.find((x) => x.events.length); if (!m) return false; B.events[m.events.shift()].measure = null; return true; } },
+	{ name: 'măsură inventată (după ultima bară)', targets: ['m.masuri'], apply: (B) => { if (!B.measures.length) return false; const last = B.measures[B.measures.length - 1]; B.measures.push({ id: B.measures.length, staff: last.staff, index: last.index + 1, bars: [last.bars[1], null], bounds: 'deschisă-la-sfârșit', events: [], verdict: 'gol', total: null, signals: [] }); return true; } },
+	{ name: '„dovedit” pe ambiguitatea fizică P2b (o singură citire pretinsă)', targets: ['m.onest'], apply: (B, B0, sc, match) => { if (!sc.truth.ambiguous.length) return false; const st = new Set(sc.truth.ambiguous.flatMap((a) => a.stems)); const m = B.measures.find((x) => x.events.some((id) => st.has(match.stem(B.events[id].stem)))); if (!m) return false; m.verdict = 'dovedit'; m.readings = '1'; return true; } },
+	{ name: '„dovedit” fără metru (D-L6)', targets: ['m.onest'], apply: (B, B0) => { const m = B0.measures.find((x) => x.verdict === 'nedeterminat'); if (!m) return false; m.verdict = 'dovedit'; return true; } },
+	{ name: '„contradicție” fără metru (D-L6)', targets: ['m.onest'], apply: (B, B0) => { const m = B0.measures.find((x) => x.verdict === 'nedeterminat'); if (!m) return false; m.verdict = 'contradicție'; return true; } },
+	{ name: 'tuplet implicit inventat pe o măsură rezolvată', targets: ['m.onest'], apply: (B) => { const m = resolvedM(B); if (!m) return false; m.verdict = 'rezolvat-prin-tuplet-implicit'; m.solution = Object.assign({}, m.solution, { tuplets: [{ stems: [], events: m.events.slice(0, 3), ratio: '3:2', nominal: '3/2', actual: '1' }] }); return true; } },
+	{ name: 'contradicție / necitit / gol „rezolvate” cu citirea nominală', targets: ['m.onest'], apply: (B) => { const m = B.measures.find((x) => ['contradicție', 'necitit', 'gol'].indexOf(x.verdict) >= 0); if (!m) return false; m.verdict = 'rezolvat-prin-ecuație'; for (const id of m.events) { const e = B.events[id]; e.value = e.duration || (e.readings && e.readings.length ? e.readings[0].duration : null); } return true; } },
+	{ name: '„ambiguu” care pierde adevărul din opțiuni', targets: ['m.onest'], apply: (B) => { const m = resolvedM(B); if (!m) return false; m.verdict = 'ambiguu'; const e = B.events[m.events.find((id) => B.events[id].value !== null)]; e.options = [dbl(e.value), dbl(dbl(e.value))]; e.value = null; return true; } },
+];
+{
+	const clean = new Map(), ctxOf = new Map();
+	const tot = Object.fromEntries(L4.KEYS.map((k) => [k, 0]));
+	for (const it of items) {
+		const sc = it.make(), res = EC.resultOf(B44, it.id), G = EC.relationsOf(B44, it.id), match = L4.matchOf(sc, res, G);
+		ctxOf.set(it.id, { sc, match });
+		const st = judged(sc, match, EC.brainOf(B44, it.id), EC.brainOf(B0, it.id));
+		clean.set(it.id, st);
+		for (const k of L4.KEYS) if (st[k] === 'pass') tot[k]++;
+	}
+	console.log(`   ieșirea reală, nemodificată: ${L4.KEYS.map((k) => `${k} ${tot[k]}/${items.length}`).join(' · ')} (aceeași judecată ca în test/pentest.js)`);
+	for (const mu of MUT) {
+		let appl = 0, caught = 0;
+		const missed = [];
+		for (const it of items) {
+			const { sc, match } = ctxOf.get(it.id), st = clean.get(it.id);
+			const B = clone(EC.brainOf(B44, it.id)), Bz = clone(EC.brainOf(B0, it.id));
+			if (!mu.apply(B, Bz, sc, match)) continue;
+			if (!mu.targets.every((k) => st[k] === 'pass')) continue; // (o coloană deja căzută nu poate „prinde” mutația)
+			appl++;
+			const mt = judged(sc, match, B, Bz);
+			if (mu.targets.every((k) => mt[k] === 'fail')) caught++; else missed.push(`${it.id} (${mu.targets.map((k) => `${k} ${mt[k]}`).join(', ')})`);
+		}
+		const good = appl > 0 && caught === appl;
+		console.log(`   ${good ? '✓' : '✗'} ${mu.name} → ${mu.targets.join(' + ')}: prinsă în ${caught}/${appl} scene aplicabile${missed.length ? ' — scăpată în ' + missed.join(', ') : ''}`);
+		ok(good, `mutația „${mu.name}”: prinsă în ${caught}/${appl}${missed.length ? '; scăpată în ' + missed.join(', ') : ''}`);
+	}
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test/brain-cpp.js: ${pass} verificări trecute, ${fail} căzute`);
