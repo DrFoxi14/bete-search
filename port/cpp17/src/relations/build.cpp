@@ -348,6 +348,42 @@ Out build(const lines::Result& R) {
 	}
 	// portativul fiecărui cap cu tije (în sistemul provizoriu)
 	for (auto& Hh : heads) { if (Hh.stems.empty()) continue; Hh.staff = provAt(Hh.x, Hh.y).k; }
+	// (M2 · D-M7) CAPUL DIN GOLUL dintre două portative ale aceluiași sistem: cerneala lui nu atinge niciun rând (niciun nod
+	//  comun cu o trăsătură-rând) și TOATE punctele ei stau, în ordinea normalei, după ultimul rând al portativului A și
+	//  înaintea primului rând al lui B (A, B consecutive, legate de bare în același sistem). Apartenența nu se citește din
+	//  cerneală: scorul metric al lui provAt (|pv| + 4·out) nu se mai folosește pentru el. Citirea dată e A — primul în ordinea
+	//  normalei, un reprezentant determinist, nu o alegere muzicală —, iar ambele citiri se expun (portativ-ambiguu). Incidența
+	//  tijei sau a grinzii lui cu un portativ NU decide (cross-staff: tija / grinda pot trece în celălalt portativ): rămâne
+	//  ambiguu, iar incidența se dă în semnal ca dată.
+	std::vector<int> sysPar(staves.size());
+	for (size_t k = 0; k < sysPar.size(); k++) sysPar[k] = (int)k;
+	auto sysRoot = [&](int k) { while (sysPar[k] != k) { sysPar[k] = sysPar[sysPar[k]]; k = sysPar[k]; } return k; };
+	for (const auto& b : core.bars) for (size_t i = 1; i < b.staves.size(); i++) { const int l = sysRoot(b.staves[i]); const int r = sysRoot(b.staves[0]); sysPar[l] = r; }
+	std::unordered_map<int, int> gapOf; // cap (intern) → A (citirea dată); B = A + 1
+	for (auto& Hh : heads) {
+		if (Hh.stems.empty() || staves.size() < 2) continue;
+		const Region& g = core.regions[Hh.region];
+		// (incidența cu un rând: un nod al cernelii capului e și al unei trăsături-rând)
+		bool onRow = false;
+		for (int n : g.ring ? g.nodes : T.g->masses[g.mass].nodes) { for (int z : T.strokesAt[n]) if (SG.rowOfStroke[z].staff >= 0) { onRow = true; break; } if (onRow) break; }
+		if (onRow) continue;
+		const std::vector<Pair> pts = g.ring ? g.points : runPts(g.runs);
+		int A = -1;
+		bool gap = !pts.empty();
+		for (const auto& p : pts) {
+			const double U = Ucoord(p[0], p[1]), V = p[0] * n0[0] + p[1] * n0[1];
+			int a = -1;
+			for (size_t k = 0; k + 1 < staves.size(); k++) {
+				const GRow &last = staves[k].rows.back(), &first = staves[k + 1].rows.front();
+				if (V > last.a + last.b * U && V < first.a + first.b * U) { a = (int)k; break; }
+			}
+			if (a < 0 || (A >= 0 && a != A)) { gap = false; break; }
+			A = a;
+		}
+		if (!gap || sysRoot(A) != sysRoot(A + 1)) continue;
+		Hh.staff = A;
+		gapOf[Hh.id] = A;
+	}
 	// (de ce parte a drumului unei trăsături stă un punct: ±1; 0 dacă cel mai apropiat punct al drumului e un capăt al lui —
 	//  trăsătura nu trece prin dreptul punctului)
 	auto polyOf = [&](int z) {
@@ -448,6 +484,16 @@ Out build(const lines::Result& R) {
 		Hh.parts = std::move(P);
 		Hh.amb = std::move(amb);
 	}
+	// (M2 · D-M7) tija ale cărei capete sunt TOATE în același gol ia citirea dată a capetelor (A), nu scorul metric de la
+	//  mijlocul ei: evenimentul Stratului 4 stă pe portativul capului; cealaltă citire e în semnal
+	for (size_t i = 0; i < keep.size(); i++) {
+		auto& st = keep[i];
+		int a = -1;
+		bool all = !st.heads.empty();
+		for (int hid : st.heads) { auto it = gapOf.find(hid); if (it == gapOf.end() || (a >= 0 && it->second != a)) { all = false; break; } a = it->second; }
+		if (!all) continue;
+		st.staff = a; st.S = staves[a].S; st.len = core.stems[i].pos.back() / st.S;
+	}
 	// --- 5. SENSUL PORTATIVULUI: votul vine din carantină (alterații, bemoli); fără ea e 0 ⇒ regula implicită (D-C1) ---
 	const int vote = 0;
 	const int sign = d0[0] > 1e-9 || (js::abs(d0[0]) <= 1e-9 && d0[1] > 0) ? 1 : -1;
@@ -532,14 +578,24 @@ Out build(const lines::Result& R) {
 
 	// capete: numerotare finală (doar cele legate de tije păstrate); o masă despicată (D11) dă câte un cap pentru fiecare parte
 	std::unordered_map<int, std::vector<int>> headMap;
+	// (M2 · D-M7) citirea cealaltă a capului din gol: poziția față de portativul B (aceeași regulă posOf, alt portativ)
+	std::unordered_map<int, double> gapAltPos; // cap de ieșire → poziția lui față de B
+	auto altPosOf = [&](const IHead& Hh, double x, double y, const std::vector<Pair>* pts) {
+		IHead Hb = Hh;
+		Hb.staff = gapOf.at(Hh.id) + 1;
+		const Proj q = project(x, y, Hb.staff);
+		return pts ? posOfPts(Hb, q, *pts) : posOf(Hb, q);
+	};
 	for (const auto& Hh : heads) {
 		if (!usedHead.count(Hh.id)) continue;
 		const double S = staves[Hh.staff].S;
 		const Region& g = core.regions[Hh.region];
+		const bool inGap = gapOf.count(Hh.id) > 0;
 		if (Hh.parts.empty()) {
 			const Proj q = project(Hh.x, Hh.y, Hh.staff);
 			OHead h;
 			h.id = (int)G.heads.size(); h.x = Hh.x; h.y = Hh.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.pos = posOf(Hh, q); h.hollow = Hh.hollow;
+			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Hh.x, Hh.y, nullptr);
 			h.area = js::orv(Hh.area, 0) / (S * S); h.size0 = 2 * Hh.a / S; h.size1 = 2 * Hh.b / S; h.axis = Hh.axis; h.split = false;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
 			headMap[Hh.id].push_back(h.id);
@@ -553,6 +609,7 @@ Out build(const lines::Result& R) {
 			h.id = (int)G.heads.size(); h.x = Pp.x; h.y = Pp.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.hollow = Hh.hollow;
 			// (poziția părții: fanta lobilor ei; o parte cu mai multe fante sau în afara portativului — din cerneala ei)
 			h.pos = Pp.slots.size() == 1 && slotPv(Pp.slots[0], pv) ? sign * pv : posOfPts(Hh, q, Pp.pts);
+			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Pp.x, Pp.y, &Pp.pts);
 			h.area = Pp.area / (S * S); h.size0 = 2 * Pp.a / S; h.size1 = 2 * Pp.b / S; h.axis = Pp.axis; h.split = true;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
 			headMap[Hh.id].push_back(h.id);
@@ -644,6 +701,270 @@ Out build(const lines::Result& R) {
 	for (auto& St : G.staves) St.system = sysMap[sroot(St.id)];
 	G.barlines = std::move(barlines);
 
+	// --- 12. GRUPELE și COLOANELE (M2; D-M4) — numai incidența bară–portativ și ORDINEA barelor pe fiecare portativ (u) ---
+	// grupele: mulțimile distincte de portative pe care le leagă aceeași bară, cu barele lor (în ordinea u pe primul portativ)
+	std::vector<JV> colSignals;
+	{
+		std::map<std::vector<int>, std::vector<std::pair<double, int>>> bySet;
+		for (const auto& b : G.barlines) {
+			std::vector<int> ks = sortedInts(b.staves);
+			double u0 = 0;
+			for (const auto& ku : b.u) if (ku.first == ks[0]) u0 = ku.second;
+			bySet[ks].emplace_back(u0, b.id);
+		}
+		std::vector<std::pair<int, std::vector<int>>> order; // (sistem, portative) în ordinea sistemelor, apoi a mulțimilor
+		for (const auto& kv : bySet) order.emplace_back(G.staves[kv.first[0]].system, kv.first);
+		std::stable_sort(order.begin(), order.end(), [](const auto& p, const auto& q) { return p.first < q.first; });
+		for (const auto& o : order) {
+			auto bars = bySet[o.second];
+			std::stable_sort(bars.begin(), bars.end());
+			std::vector<int> ids;
+			for (const auto& x : bars) ids.push_back(x.second);
+			G.groups.push_back(jobj({{"id", jnum((double)G.groups.size())}, {"system", jnum(o.first)}, {"staves", jints(o.second)}, {"bars", jints(ids)}}));
+		}
+	}
+	// (capătul portativului: toate cele 5 rânduri ale lui k își au CAPĂTUL pe bara b — nodul de capăt al unei bucăți a rândului
+	//  e un nod al trăsăturii barei sau stă pe o masă atinsă de ea; incidență, nicio distanță)
+	auto edgeBar = [&](int b, int k) {
+		const Stroke& z = T.strokes[G.barlines[b].stroke];
+		std::unordered_set<int> zn(z.nodes.begin(), z.nodes.end()), zm;
+		for (int n : z.nodes) for (int mm : gN[n].masses) zm.insert(mm);
+		std::array<bool, 5> ends{{false, false, false, false, false}};
+		for (size_t r = 0; r < T.strokes.size(); r++) {
+			const RowRef& Rr = SG.rowOfStroke[r];
+			if (Rr.staff != k || T.strokes[r].closed) continue;
+			for (int n : T.strokes[r].ends) {
+				bool on = zn.count(n) > 0;
+				for (int mm : gN[n].masses) if (zm.count(mm)) on = true;
+				if (on) ends[Rr.row] = true;
+			}
+		}
+		for (bool e : ends) if (!e) return false;
+		return true;
+	};
+	// șirul barelor fiecărui portativ, în ordinea u (egalitate: id)
+	std::vector<std::vector<int>> barSeq(staves.size());
+	for (size_t k = 0; k < staves.size(); k++) {
+		std::vector<std::pair<double, int>> us;
+		for (const auto& b : G.barlines) for (const auto& ku : b.u) if (ku.first == (int)k) us.emplace_back(ku.second, b.id);
+		std::stable_sort(us.begin(), us.end());
+		for (const auto& x : us) barSeq[k].push_back(x.second);
+	}
+	// (B) GRANIȚA COMPUSĂ (M2): două bare cu ACEEAȘI mulțime de portative, vecine în ordinea barelor pe fiecare dintre ele, între
+	//     care nu stă NICIO altă cerneală — trăsătură, masă sau rest 2f —, sunt o singură graniță de coloană (bara dublă, bara
+	//     finală, paranteza lipită de bara inițială). „Între” e numai ORDINE: de partea fiecărei bare spre cealaltă (drumul ei,
+	//     prelungit pe segmentele de capăt) și, pe normală, între rândul dinspre ele al portativelor vecine (ultimul rând al celui
+	//     de deasupra, primul al celui de dedesubt); nu contează cât de aproape sunt barele, nici grosimea lor. Excluse: cele două
+	//     bare, rândurile și cerneala de încrucișare atinsă numai de ele. Unitatea (lanțul) se exportă; măsurile rămân ale
+	//     Stratului 4 (M3).
+	// (de ce parte a drumului stă un punct, cu drumul prelungit pe segmentele de capăt: ±1; 0 doar pe drum)
+	auto sideExt = [](const std::vector<Pair>& P, double x, double y) {
+		double bd = js::INF;
+		size_t bk = 0;
+		for (size_t k = 1; k < P.size(); k++) {
+			const double ax = P[k - 1][0], ay = P[k - 1][1], dx = P[k][0] - ax, dy = P[k][1] - ay, l2 = dx * dx + dy * dy;
+			if (!(l2 > 0)) continue;
+			const double t = js::max2(0, js::min2(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+			const double d = js::hypot(x - ax - t * dx, y - ay - t * dy);
+			if (d < bd) { bd = d; bk = k; }
+		}
+		if (!bk) return 0;
+		const double cr = (P[bk][0] - P[bk - 1][0]) * (y - P[bk - 1][1]) - (P[bk][1] - P[bk - 1][1]) * (x - P[bk - 1][0]);
+		return cr > 0 ? 1 : cr < 0 ? -1 : 0;
+	};
+	auto emptyBetween = [&](int b1, int b2, const std::vector<int>& S) {
+		const OBar &B1 = G.barlines[b1], &B2 = G.barlines[b2];
+		const int z1 = B1.stroke, z2 = B2.stroke;
+		const std::vector<Pair> P1 = polyOf(z1), P2 = polyOf(z2);
+		const int s12 = sideExt(P1, (B2.x1 + B2.x2) / 2, (B2.y1 + B2.y2) / 2), s21 = sideExt(P2, (B1.x1 + B1.x2) / 2, (B1.y1 + B1.y2) / 2);
+		if (!s12 || !s21) return false; // (ordinea nu se poate stabili: nimic dovedit)
+		const int kTop = S.front(), kBot = S.back();
+		// (cerneala de PE rândul dinspre ele al unui portativ vecin — în banda primitivelor lui, aceeași cu care Stratul 1
+		//  revendică pixelii — e a acelui portativ, nu a golului)
+		auto onRow = [&](int k, int j, double x, double y) {
+			auto it = rowBandLines.find(k * 16 + j);
+			if (it != rowBandLines.end()) for (const auto* L : it->second) if (lineBand(*L, x, y)) return true;
+			return false;
+		};
+		auto inRegion = [&](double x, double y) {
+			if (sideExt(P1, x, y) != s12 || sideExt(P2, x, y) != s21) return false;
+			const double U = Ucoord(x, y), V = x * n0[0] + y * n0[1];
+			if (kTop > 0) { const GRow& r = staves[kTop - 1].rows.back(); if (!(V > r.a + r.b * U) || onRow(kTop - 1, 4, x, y)) return false; }
+			if (kBot + 1 < (int)staves.size()) { const GRow& r = staves[kBot + 1].rows.front(); if (!(V < r.a + r.b * U) || onRow(kBot + 1, 0, x, y)) return false; }
+			return true;
+		};
+		auto own = [&](int z) { return z == z1 || z == z2 || SG.rowOfStroke[z].staff >= 0; };
+		auto ownNode = [&](int n) { for (int z : T.strokesAt[n]) if (!own(z)) return false; return true; };
+		auto crossing = [&](int m) { const auto& M = T.g->masses[m]; if (M.nodes.empty()) return false; for (int n : M.nodes) if (!ownNode(n)) return false; return true; };
+		for (const auto& s : T.strokes) {
+			if (own(s.id)) continue;
+			for (int e : s.edges) for (const auto& q : gE[e].points) if (inRegion(q[0], q[1])) return false;
+			for (int n : s.nodes) if (inRegion(gN[n].x, gN[n].y)) return false;
+		}
+		for (size_t m = 0; m < T.g->masses.size(); m++) {
+			if (crossing((int)m)) continue;
+			for (const auto& r : T.g->masses[m].runs) for (double x = js::round(r[1]); x <= js::round(r[2]); x++) if (inRegion(x, r[0])) return false;
+		}
+		for (const auto& Rz : R.graph.residual) {
+			const auto& t = Rz.touches;
+			bool mine = !(t.edges.empty() && t.nodes.empty() && t.masses.empty());
+			for (int e : t.edges) if (!own(T.strokeOf[e])) mine = false;
+			for (int n : t.nodes) if (!ownNode(n)) mine = false;
+			for (int m : t.masses) if (!crossing(m)) mine = false;
+			if (mine) continue;
+			const auto& b = Rz.box;
+			for (const auto& p : {Pair{{b[0], b[1]}}, Pair{{b[2], b[1]}}, Pair{{b[0], b[3]}}, Pair{{b[2], b[3]}}, Pair{{(b[0] + b[2]) / 2, (b[1] + b[3]) / 2}}}) if (inRegion(p[0], p[1])) return false;
+		}
+		return true;
+	};
+	// (lanțurile: b → bara următoare a aceleiași granițe compuse; cheia unei unități = prima ei bară în ordinea u)
+	std::vector<int> nextIn(G.barlines.size(), -1), prevIn(G.barlines.size(), -1);
+	for (const auto& b1 : G.barlines) {
+		const std::vector<int> S = sortedInts(b1.staves);
+		const auto& q0 = barSeq[S[0]];
+		const auto it = std::find(q0.begin(), q0.end(), b1.id);
+		if (it == q0.end() || it + 1 == q0.end()) continue;
+		const int b2 = *(it + 1);
+		if (sortedInts(G.barlines[b2].staves) != S) continue;
+		bool adj = true;
+		for (int k : S) { const auto& q = barSeq[k]; const auto i1 = std::find(q.begin(), q.end(), b1.id); if (i1 == q.end() || i1 + 1 == q.end() || *(i1 + 1) != b2) adj = false; }
+		if (adj && emptyBetween(b1.id, b2, S)) { nextIn[b1.id] = b2; prevIn[b2] = b1.id; }
+	}
+	std::vector<int> unitKey(G.barlines.size(), -1);
+	std::map<int, std::vector<int>> unitBars; // cheie → barele unității, în ordinea u
+	for (const auto& b : G.barlines) {
+		if (prevIn[b.id] >= 0) continue;
+		for (int x = b.id; x >= 0; x = nextIn[x]) { unitKey[x] = b.id; unitBars[b.id].push_back(x); }
+	}
+	auto firstBar = [&](int key) { return unitBars.at(key).front(); };
+	auto lastBar = [&](int key) { return unitBars.at(key).back(); };
+	{
+		// (granițele compuse, în ordinea sistemelor și a lui u pe primul lor portativ)
+		std::vector<std::pair<std::pair<int, double>, int>> list;
+		for (const auto& kv : unitBars) {
+			if (kv.second.size() < 2) continue;
+			const int k0 = sortedInts(G.barlines[kv.first].staves)[0];
+			double u0 = 0;
+			for (const auto& ku : G.barlines[kv.first].u) if (ku.first == k0) u0 = ku.second;
+			list.push_back({{G.staves[k0].system, u0}, kv.first});
+		}
+		std::stable_sort(list.begin(), list.end(), [](const auto& p, const auto& q) { return p.first < q.first; });
+		for (const auto& e : list) {
+			const int key = e.second;
+			const std::vector<int> S = sortedInts(G.barlines[key].staves);
+			const std::vector<int>& bars = unitBars.at(key);
+			G.compound.push_back(jobj({{"id", jnum((double)G.compound.size())}, {"system", jnum(e.first.first)}, {"staves", jints(S)}, {"bars", jints(bars)}}));
+			// (A) bară-sau-paranteză: granița compusă stă la marginea portativelor ei (prima sau ultima unitate pe fiecare),
+			//     rândurile se termină pe bara EXTERIOARĂ (edgeBar), iar trăsătura ei are ambele capete LIBERE (nicio altă
+			//     trăsătură, nicio masă în nodul de capăt) dincolo de rândurile de margine (prima și ultima atingere de-a lungul
+			//     ei sunt rânduri). Depășirea NU e un criteriu de identitate (o bară trasă în grabă depășește liniile): e doar
+			//     declanșatorul expunerii; bara rămâne în ieșire, cu ambele citiri numite.
+			bool atStart = true, atEnd = true;
+			for (int k : S) { if (unitKey[barSeq[k].front()] != key) atStart = false; if (unitKey[barSeq[k].back()] != key) atEnd = false; }
+			if (!atStart && !atEnd) continue;
+			const int outer = atStart ? bars.front() : bars.back();
+			bool edge = true;
+			for (int k : S) if (!edgeBar(outer, k)) edge = false;
+			if (!edge) continue;
+			const int z = G.barlines[outer].stroke;
+			const Stroke& s = T.strokes[z];
+			if (s.closed || s.ends.size() != 2) continue;
+			bool free = true;
+			for (int n : s.ends) { if (!gN[n].masses.empty()) free = false; for (int y : T.strokesAt[n]) if (y != z) free = false; }
+			std::vector<int> tq;
+			for (int n : s.nodes) for (int y : T.strokesAt[n]) if (y != z && (tq.empty() || tq.back() != y)) tq.push_back(y);
+			if (!free || tq.empty() || SG.rowOfStroke[tq.front()].staff < 0 || SG.rowOfStroke[tq.back()].staff < 0) continue;
+			colSignals.push_back(jobj({{"kind", jstr("bară-sau-paranteză")}, {"barlines", jints({outer})}, {"compound", jints(bars)}, {"staves", jints(S)}, {"system", jnum(e.first.first)},
+				{"edge", jstr(atStart ? "început" : "sfârșit")}, {"readings", jstrs({"bară", "paranteză"})},
+				{"note", jstr("graniță compusă la marginea portativelor: rândurile se termină pe transversala exterioară, iar ea continuă liberă dincolo de rândurile de margine — o bară (bara dublă) sau o paranteză; cerneala nu decide, depășirea nu e un criteriu de identitate")}}));
+		}
+	}
+	// coloanele, per sistem, pe UNITĂȚI de graniță (o bară sau o graniță compusă): ANCORELE = unitățile incidente TUTUROR
+	// portativelor sistemului (granița dovedită prin cerneală). Ancorele împart șirul de unități al fiecărui portativ în
+	// segmente (și cele deschise, de la margini); într-un segment, unitățile PROPRII ale portativelor se aliniază prin ordine —
+	// a i-a cu a i-a — DOAR când numărul lor e același pe toate portativele (granițe „aliniere-prin-ordine”); un segment
+	// deschis, doar dacă e și închis prin cerneală (rândurile fiecărui portativ se termină pe bara lui exterioară); altfel
+	// segmentul se expune (coloane-nealiniate) și nu dă coloane. Măsura unei coloane pe un portativ: de la ULTIMA bară a unității
+	// din stânga la PRIMA bară a unității din dreapta; „between” = ancorele segmentului (null = segment deschis). Nicio distanță.
+	{
+		JV nul;
+		auto unitsJV = [&](const std::vector<int>& keys) { std::vector<JV> a; for (int key : keys) a.push_back(jints(unitBars.at(key))); return jarr(a); };
+		auto barsOf = [&](const std::vector<int>& keys) { std::vector<int> a; for (int key : keys) for (int b : unitBars.at(key)) a.push_back(b); return a; };
+		for (const auto& sys : G.systems) {
+			const std::vector<int>& K = sys.staves;
+			// șirul unităților fiecărui portativ, în ordinea u
+			std::vector<std::vector<int>> seq(K.size());
+			for (size_t i = 0; i < K.size(); i++) for (int b : barSeq[K[i]]) if (unitKey[b] == b) seq[i].push_back(b);
+			auto isAnchor = [&](int key) { for (int k : K) if (!contains(G.barlines[key].staves, k)) return false; return true; };
+			// ordinea ancorelor trebuie să fie aceeași pe toate portativele (altfel: contradicție expusă, nicio coloană)
+			std::vector<int> anc;
+			for (int b : seq[0]) if (isAnchor(b)) anc.push_back(b);
+			bool same = true;
+			for (size_t i = 1; i < K.size() && same; i++) { std::vector<int> a; for (int b : seq[i]) if (isAnchor(b)) a.push_back(b); if (a != anc) same = false; }
+			if (!same) {
+				colSignals.push_back(jobj({{"kind", jstr("coloane-nealiniate")}, {"system", jnum(sys.id)}, {"between", jarr({nul, nul})}, {"bars", jarr({})}, {"reason", jstr("ancore-în-altă-ordine")},
+					{"note", jstr("barele comune ale sistemului nu stau în aceeași ordine pe toate portativele: coloanele nu se pot forma")}}));
+				continue;
+			}
+			// granițele, în ordine; o ruptură (segment nealiniat) desparte granițele dintre care nu se face coloană
+			struct Bd { bool ink = false, brk = false; std::vector<int> units; int segL = -1, segR = -1; };
+			std::vector<Bd> bds;
+			const size_t m = anc.size();
+			for (size_t j = 0; j <= m; j++) {
+				const int aL = j > 0 ? anc[j - 1] : -1, aR = j < m ? anc[j] : -1;
+				// unitățile proprii din segment, pe fiecare portativ (strict între ancore, în ordinea u)
+				std::vector<std::vector<int>> own(K.size());
+				for (size_t i = 0; i < K.size(); i++) {
+					bool in = aL < 0;
+					for (int b : seq[i]) {
+						if (b == aL) { in = true; continue; }
+						if (b == aR) break;
+						if (in && !isAnchor(b)) own[i].push_back(b);
+					}
+				}
+				bool eq = true;
+				for (size_t i = 1; i < K.size(); i++) if (own[i].size() != own[0].size()) eq = false;
+				// (un segment DESCHIS — fără ancoră de o parte — se aliniază doar dacă e închis prin cerneală pe fiecare portativ:
+				//  rândurile lui se termină pe bara exterioară a ultimei / încep pe a primei lui unități proprii; altfel nimic nu
+				//  dovedește că portativele se termină împreună, iar numărarea ar putea împerechea bare străine)
+				bool closed = true;
+				if (eq && !own[0].empty()) for (size_t i = 0; i < K.size(); i++) {
+					if (aR < 0 && !edgeBar(lastBar(own[i].back()), K[i])) closed = false;
+					if (aL < 0 && !edgeBar(firstBar(own[i].front()), K[i])) closed = false;
+				}
+				if (eq && closed) for (size_t n = 0; n < own[0].size(); n++) {
+					Bd d; d.segL = aL; d.segR = aR;
+					for (size_t i = 0; i < K.size(); i++) d.units.push_back(own[i][n]);
+					bds.push_back(d);
+				} else {
+					std::vector<JV> per;
+					for (size_t i = 0; i < K.size(); i++) per.push_back(jobj({{"staff", jnum(K[i])}, {"bars", jints(barsOf(own[i]))}, {"units", unitsJV(own[i])}}));
+					colSignals.push_back(jobj({{"kind", jstr("coloane-nealiniate")}, {"system", jnum(sys.id)}, {"between", jarr({aL < 0 ? nul : jnum(lastBar(aL)), aR < 0 ? nul : jnum(firstBar(aR))})}, {"bars", jarr(per)},
+						{"reason", jstr(eq ? "segment-deschis" : "număr-diferit")},
+						{"note", jstr(eq ? "segment fără bară comună de o parte, iar rândurile unui portativ nu se termină pe bara lui de margine: măsurile nu se aliniază prin ordine (nu se ghicește)"
+							: "între aceleași bare comune, portativele au un număr diferit de granițe proprii: măsurile nu se aliniază prin ordine (nu se ghicește)")}}));
+					Bd d; d.brk = true; bds.push_back(d);
+				}
+				if (j < m) { Bd d; d.ink = true; d.segL = aR; d.segR = aR; d.units.assign(K.size(), aR); bds.push_back(d); }
+			}
+			// coloanele: perechile de granițe consecutive fără ruptură între ele
+			int index = 0;
+			for (size_t i = 0; i + 1 < bds.size(); i++) {
+				const Bd &L = bds[i], &Rb = bds[i + 1];
+				if (L.brk || Rb.brk) continue;
+				// (segmentul coloanei: al graniței proprii, dacă are una; între două ancore — ele)
+				const int sL = !L.ink ? L.segL : !Rb.ink ? Rb.segL : L.units[0], sR = !L.ink ? L.segR : !Rb.ink ? Rb.segR : Rb.units[0];
+				std::vector<JV> ms;
+				for (size_t k = 0; k < K.size(); k++) ms.push_back(jobj({{"staff", jnum(K[k])}, {"bars", jints({lastBar(L.units[k]), firstBar(Rb.units[k])})}}));
+				const char* pL = L.ink ? "cerneală" : "aliniere-prin-ordine";
+				const char* pR = Rb.ink ? "cerneală" : "aliniere-prin-ordine";
+				G.columns.push_back(jobj({{"id", jnum((double)G.columns.size())}, {"system", jnum(sys.id)}, {"index", jnum(index++)},
+					{"alignment", jstr(L.ink && Rb.ink ? "cerneală" : "aliniere-prin-ordine")}, {"proof", jarr({jstr(pL), jstr(pR)})},
+					{"between", jarr({sL < 0 ? nul : jnum(lastBar(sL)), sR < 0 ? nul : jnum(firstBar(sR))})}, {"measures", jarr(ms)}}));
+			}
+		}
+	}
+
 	// --- semnalele nucleului — ambiguitățile expuse — și contradicțiile de umplere și de poziție, cu id-urile de ieșire
 	// (în JS stau pe măsura primei tije numite; măsurile sunt ale carantinei, deci aici stau într-o listă) ---
 	std::unordered_map<int, std::vector<int>> headOfRegionOut;
@@ -691,6 +1012,45 @@ Out build(const lines::Result& R) {
 		auto ha = headMap.find(c.ha), hb = headMap.find(c.hb);
 		if (ha != headMap.end() && hb != headMap.end()) ambSignal({ha->second[0], hb->second[0]}, c.slot);
 	}
+	// (M2 · D-M7) portativ-ambiguu: capul din golul dintre două portative ale aceluiași sistem — citirea dată (A, primul în
+	// ordinea normalei) și cealaltă (B, cu poziția față de B), niciuna aleasă. Incidența tijelor lui cu rândurile unui
+	// portativ și grinzile lor sunt date, NU criterii: o tijă sau o grindă care trece în alt portativ e tocmai forma
+	// notației cross-staff, deci nu decide apartenența capului.
+	std::unordered_map<int, const OBeam*> beamById;
+	for (const auto& b : G.beams) beamById[b.id] = &b;
+	for (const auto& Hh : heads) {
+		auto ga = gapOf.find(Hh.id);
+		auto hm = headMap.find(Hh.id);
+		if (ga == gapOf.end() || hm == headMap.end()) continue;
+		const int A = ga->second, B = A + 1;
+		std::vector<int> st, bs, bst;
+		std::set<std::pair<int, int>> rows;
+		std::vector<JV> posA, posB;
+		for (int hid : hm->second) {
+			posA.push_back(jnum(G.heads[hid].pos));
+			posB.push_back(jnum(gapAltPos.at(hid)));
+			for (int id : G.heads[hid].stems) if (!contains(st, id)) st.push_back(id);
+		}
+		for (int id : st) {
+			const OStem& s = *stemById.at(id);
+			for (int n : T.strokes[keep[keepAt.at(id)].stroke].nodes) for (int z : T.strokesAt[n]) if (SG.rowOfStroke[z].staff >= 0) rows.insert({SG.rowOfStroke[z].staff, SG.rowOfStroke[z].row});
+			for (int b : s.beams) {
+				addU(bs, b);
+				auto bi = beamById.find(b);
+				if (bi != beamById.end()) for (int o : bi->second->stems) if (!contains(st, o)) addU(bst, o);
+			}
+		}
+		std::vector<JV> rj;
+		for (const auto& r : rows) rj.push_back(jints({r.first, r.second}));
+		G.signals.push_back(jobj({{"kind", jstr("portativ-ambiguu")}, {"heads", jints(hm->second)}, {"stems", jints(sortedInts(st))}, {"staves", jints({A, B})},
+			{"readings", jarr({jstr("portativul " + std::to_string(A)), jstr("portativul " + std::to_string(B))})},
+			{"alternatives", jarr({jobj({{"reading", jstr("portativul " + std::to_string(B))}, {"staff", jnum(B)}, {"pos", jarr(posB)}})})},
+			{"given", jobj({{"staff", jnum(A)}, {"pos", jarr(posA)}})},
+			{"incidence", jobj({{"rows", jarr(rj)}, {"beams", jints(sortedInts(bs))}, {"beamStems", jints(sortedInts(bst))}})},
+			{"note", jstr("capul e în golul dintre două portative ale aceluiași sistem și nu atinge niciun rând: apartenența nu se citește din cerneală; incidența tijei sau a grinzii cu un portativ nu o decide (cross-staff)")}}));
+	}
+	// (M2 · D-M4) segmentele în care coloanele nu se aliniază prin ordine
+	for (auto& sg : colSignals) G.signals.push_back(std::move(sg));
 	// (2f) hărțile contextului (obiectele ieșirii, cu id-urile lor), apoi portativul și măsura fiecărui element
 	for (size_t z = 0; z < SG.rowOfStroke.size(); z++) if (SG.rowOfStroke[z].staff >= 0) rowOfZ[(int)z] = {{SG.rowOfStroke[z].staff, SG.rowOfStroke[z].row}};
 	for (const auto& st : finalStems) addU(stemOfZ[st.stroke], st.id);
@@ -856,6 +1216,9 @@ void write(io::JW& j, const Out& G) {
 	}
 	j.endArr();
 	j.key("systems"); j.beginArr(); for (const auto& s : G.systems) { j.beginObj(); j.ki("id", s.id); j.key("staves"); ints(j, s.staves); j.endObj(); } j.endArr();
+	j.key("groups"); j.beginArr(); for (const auto& s : G.groups) writeJV(j, s); j.endArr();
+	j.key("columns"); j.beginArr(); for (const auto& s : G.columns) writeJV(j, s); j.endArr();
+	j.key("compound"); j.beginArr(); for (const auto& s : G.compound) writeJV(j, s); j.endArr();
 	j.key("barlines"); j.beginArr();
 	for (const auto& b : G.barlines) {
 		j.beginObj();

@@ -159,6 +159,11 @@ struct Out {
 	double theta = 0, thetaStaff = 0, S = 0; std::array<double, 2> d{{0, 0}}, n{{0, 0}}, d0{{0, 0}}, n0{{0, 0}}; int sign = 1, votes = 0;
 	std::vector<OStaff> staves;
 	std::vector<OSystem> systems;
+	// (M2 · D-M4) grupele: mulțimile distincte de portative legate de aceeași bară; coloanele: per sistem, intervalele dintre
+	// granițele lui — ancorele (o bară incidentă TUTUROR portativelor sistemului: cerneală) și barele proprii aliniate prin
+	// ordine (aliniere-prin-ordine, doar la număr egal pe toate portativele). Numai incidență și ordine; nicio măsură.
+	// compound: granițele compuse — bare vecine peste aceleași portative, fără nicio cerneală între ele (o singură graniță).
+	std::vector<JV> groups, columns, compound;
 	std::vector<OBar> barlines;
 	std::vector<OStem> stems;
 	std::vector<OHead> heads;
