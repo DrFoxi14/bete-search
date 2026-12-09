@@ -8,7 +8,9 @@
 
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <map>
+#include <set>
 
 #include "relations.hpp"
 
@@ -84,10 +86,67 @@ Out build(const lines::Result& R) {
 		}
 		G.staffSignals.push_back(out);
 	}
+	// (2f) CONTEXTUL fiecărui element din res.residual / res.disagree (Stratul 1): obiectele nucleului pe care le atinge, prin
+	//      muchiile, nodurile și masele lui — muchie → trăsătura ei → rând de portativ, tijă, grindă, bară sau inelul unui cap;
+	//      masă → capul ei; altfel trăsătura / masa rămâne neclasificată —, apoi portativul (prin incidență, altfel prin
+	//      incluziune între rândurile de margine) și măsura (ordinea u față de bare). Numai incidență și ordine: nicio
+	//      distanță, nicio durată, niciun verdict. Hărțile se umplu după nucleu; fără portativ rămân goale.
+	std::unordered_map<int, std::array<int, 2>> rowOfZ;                       // trăsătură → (portativ, rând)
+	std::unordered_map<int, std::vector<int>> stemOfZ, beamOfZ, barOfZ;      // trăsătură → tijele / grinzile / barele ieșirii
+	std::unordered_map<int, std::vector<int>> headOfE, headOfM;              // muchie (inel) / masă → capetele ieșirii
+	auto addU = [](std::vector<int>& v, int x) { if (!contains(v, x)) v.push_back(x); };
+	auto touchJV = [&](const lines::GTouch& t) {
+		std::vector<int> hs, ss, bs, ba, zs, ms;
+		std::set<std::pair<int, int>> rs;
+		auto edge = [&](int e) {
+			const int z = T.strokeOf[e];
+			bool any = false;
+			if (auto it = rowOfZ.find(z); it != rowOfZ.end()) { rs.insert({it->second[0], it->second[1]}); any = true; }
+			if (auto it = stemOfZ.find(z); it != stemOfZ.end()) { for (int x : it->second) addU(ss, x); any = true; }
+			if (auto it = beamOfZ.find(z); it != beamOfZ.end()) { for (int x : it->second) addU(bs, x); any = true; }
+			if (auto it = barOfZ.find(z); it != barOfZ.end()) { for (int x : it->second) addU(ba, x); any = true; }
+			if (auto it = headOfE.find(e); it != headOfE.end()) { for (int x : it->second) addU(hs, x); any = true; }
+			if (!any) addU(zs, z);
+		};
+		auto mass = [&](int m) {
+			if (auto it = headOfM.find(m); it != headOfM.end()) for (int x : it->second) addU(hs, x);
+			else addU(ms, m);
+		};
+		for (int e : t.edges) edge(e);
+		for (int n : t.nodes) { for (int e : T.inc[n]) edge(e); for (int m : T.g->nodes[n].masses) mass(m); }
+		for (int m : t.masses) mass(m);
+		std::vector<JV> rows;
+		for (const auto& r : rs) rows.push_back(jints({r.first, r.second}));
+		return jobj({{"heads", jints(sortedInts(hs))}, {"stems", jints(sortedInts(ss))}, {"beams", jints(sortedInts(bs))}, {"barlines", jints(sortedInts(ba))},
+			{"rows", jarr(rows)}, {"strokes", jints(sortedInts(zs))}, {"masses", jints(sortedInts(ms))}});
+	};
+	// where(cutie, atingeri, element): pune "staves" și "measures" în element
+	auto emit2f = [&](const std::function<void(const std::array<double, 4>&, const JV&, JV&)>& where) {
+		if (!topo) return;
+		for (const auto& Rz : R.graph.residual) {
+			const JV tc = touchJV(Rz.touches);
+			// clasa: „contur-masă” rămâne numai dacă singura masă atinsă e un cap clasificat de nucleu; altfel „neexplicat”
+			const bool rim = Rz.cls == "contur-masă" && Rz.touches.masses.size() == 1 && headOfM.count(Rz.touches.masses[0]);
+			JV o = jobj({{"id", jnum(Rz.id)}, {"class", jstr(rim ? "contur-masă" : "neexplicat")}});
+			where(Rz.box, tc, o);
+			jset(o, "touches", tc);
+			G.residual.push_back(o);
+		}
+		for (const auto& D : R.graph.disagree) {
+			const JV tc = touchJV(D.touches);
+			JV o = jobj({{"id", jnum(D.id)}, {"kind", jstr(D.kind)}});
+			if (!D.cls.empty()) jset(o, "class", jstr(D.cls));
+			where(D.box, tc, o);
+			jset(o, "touches", tc);
+			if (D.kind == "conexiune") { jset(o, "a", touchJV(D.a)); jset(o, "b", touchJV(D.b)); }
+			G.disagree.push_back(o);
+		}
+	};
 	// (D7: niciun portativ validat — nu se ghicește)
 	if (staves.empty()) {
 		G.staffSignals.push_back(jobj({{"kind", jstr("niciun-portativ")}, {"note", jstr("nicio trăsătură nu atinge exact 5 rânduri confirmate de al doilea martor (D7, D12)")}}));
 		G.empty = true;
+		emit2f([&](const std::array<double, 4>&, const JV&, JV& o) { jset(o, "staves", jints({})); jset(o, "measures", jarr({})); });
 		G.ms = msSince();
 		return G;
 	}
@@ -632,6 +691,123 @@ Out build(const lines::Result& R) {
 		auto ha = headMap.find(c.ha), hb = headMap.find(c.hb);
 		if (ha != headMap.end() && hb != headMap.end()) ambSignal({ha->second[0], hb->second[0]}, c.slot);
 	}
+	// (2f) hărțile contextului (obiectele ieșirii, cu id-urile lor), apoi portativul și măsura fiecărui element
+	for (size_t z = 0; z < SG.rowOfStroke.size(); z++) if (SG.rowOfStroke[z].staff >= 0) rowOfZ[(int)z] = {{SG.rowOfStroke[z].staff, SG.rowOfStroke[z].row}};
+	for (const auto& st : finalStems) addU(stemOfZ[st.stroke], st.id);
+	for (const auto& b : G.beams) for (int z : b.strokes) addU(beamOfZ[z], b.id);
+	for (const auto& b : G.barlines) addU(barOfZ[b.stroke], b.id);
+	for (const auto& Hh : heads) {
+		auto hm = headMap.find(Hh.id);
+		if (hm == headMap.end()) continue;
+		const Region& g = core.regions[Hh.region];
+		if (g.ring) { for (int e : g.edges.v) for (int hid : hm->second) addU(headOfE[e], hid); }
+		else for (int hid : hm->second) addU(headOfM[g.mass], hid);
+	}
+	std::unordered_map<int, std::vector<int>> stavesOfBeam;
+	for (const auto& b : G.beams) for (int sid : b.stems) { auto it = stemById.find(sid); if (it != stemById.end()) addU(stavesOfBeam[b.id], it->second->staff); }
+	const auto where2f = [&](const std::array<double, 4>& box, const JV& tc, JV& o) {
+		// portativul: prin incidență (rândurile, capetele, tijele, barele, grinzile atinse) …
+		std::vector<int> st;
+		for (const auto& r : tc.get("rows")->a) addU(st, (int)r.a[0].n);
+		for (int h : jintsOf(*tc.get("heads"))) addU(st, G.heads[h].staff);
+		for (int s : jintsOf(*tc.get("stems"))) { auto it = stemById.find(s); if (it != stemById.end()) addU(st, it->second->staff); }
+		for (int b : jintsOf(*tc.get("barlines"))) for (int k : G.barlines[b].staves) addU(st, k);
+		for (int b : jintsOf(*tc.get("beams"))) for (int k : stavesOfBeam[b]) addU(st, k);
+		// … altfel prin incluziune: centrul cutiei între rândurile de margine (ordinea V) și în [U0, U1]
+		const double cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+		if (st.empty()) for (size_t k = 0; k < staves.size(); k++) {
+			const GStaff& S = staves[k];
+			const double U = cx * d0[0] + cy * d0[1], V = cx * n0[0] + cy * n0[1];
+			const GRow &r0 = S.rows.front(), &r4 = S.rows.back();
+			if (U >= S.U0 && U <= S.U1 && (V - (r0.a + r0.b * U)) * (V - (r4.a + r4.b * U)) < 0) addU(st, (int)k);
+		}
+		st = sortedInts(st);
+		// măsura: barele portativului de o parte și de alta a intervalului u al cutiei; cele dinăuntru sunt traversate
+		std::vector<JV> ms;
+		JV nul;
+		for (int k : st) {
+			double uMin = js::INF, uMax = -js::INF;
+			for (const auto& c : {Pair{{box[0], box[1]}}, Pair{{box[2], box[1]}}, Pair{{box[0], box[3]}}, Pair{{box[2], box[3]}}}) {
+				const double u = project(c[0], c[1], k).u;
+				uMin = js::min2(uMin, u); uMax = js::max2(uMax, u);
+			}
+			int left = -1, right = -1;
+			double lu = -js::INF, ru = js::INF;
+			std::vector<int> cross;
+			for (const auto& b : G.barlines) for (const auto& ku : b.u) {
+				if (ku.first != k) continue;
+				const double u = ku.second;
+				if (u <= uMin && u > lu) { lu = u; left = b.id; }
+				if (u >= uMax && u < ru) { ru = u; right = b.id; }
+				if (u > uMin && u < uMax) cross.push_back(b.id);
+			}
+			ms.push_back(jobj({{"staff", jnum(k)}, {"bars", jarr({left < 0 ? nul : jnum(left), right < 0 ? nul : jnum(right)})}, {"crosses", jints(sortedInts(cross))}}));
+		}
+		jset(o, "staves", jints(st));
+		jset(o, "measures", jarr(ms));
+	};
+	emit2f(where2f);
+	// (2f · partea 2) TRĂSĂTURILE și MASELE pe care nucleul NU le clasifică — nici rând de portativ, nici tijă, grindă, bară,
+	// inelul unui cap sau masa unui cap —, fiecare cu ce atinge (aceleași hărți ca mai sus), portativul și măsura ei, și
+	// contactul cu fiecare tijă finală: nodul comun e capătul LIBER al trăsăturii tijei, capătul ei dinspre CAP, un nod
+	// interior al trăsăturii (CORP), ori un capăt al unei tije fără sens hotărât (NEDECIS). Numai apartenență și incidență
+	// (capetele trăsăturii și sensul tijei, din noteCore); nicio mărime, nicio durată, niciun verdict.
+	{
+		std::unordered_map<int, const CoreStem*> coreOfZ;
+		for (const auto& cs : core.stems) coreOfZ[cs.stroke] = &cs;
+		std::unordered_set<int> ringE;
+		for (const auto& kv : headOfE) ringE.insert(kv.first);
+		auto contacts = [&](const std::vector<int>& nodes) {
+			std::vector<JV> out;
+			for (const auto& st : finalStems) {
+				const auto it = coreOfZ.find(st.stroke);
+				if (it == coreOfZ.end()) continue;
+				const CoreStem& cs = *it->second;
+				const Stroke& se = T.strokes[st.stroke];
+				for (int n : se.nodes) {
+					if (!contains(nodes, n)) continue;
+					const bool end = se.ends.size() == 2 && (n == se.ends[0] || n == se.ends[1]);
+					const char* at = !end ? "corp" : cs.free < 0 ? "nedecis" : n == se.ends[cs.free] ? "liber" : "cap";
+					out.push_back(jobj({{"stem", jnum(st.id)}, {"at", jstr(at)}}));
+				}
+			}
+			return out;
+		};
+		for (size_t z = 0; z < T.strokes.size(); z++) {
+			const int zi = (int)z;
+			if (rowOfZ.count(zi) || stemOfZ.count(zi) || beamOfZ.count(zi) || barOfZ.count(zi)) continue;
+			bool ring = false;
+			for (int e : T.strokes[z].edges) if (ringE.count(e)) ring = true;
+			if (ring) continue;
+			std::vector<int> li;
+			std::array<double, 4> bx{{js::INF, js::INF, -js::INF, -js::INF}};
+			for (int e : T.strokes[z].edges) {
+				for (int id : gE[e].lineIds) if (!contains(li, id)) li.push_back(id);
+				for (const auto& q : gE[e].points) { bx[0] = js::min2(bx[0], q[0]); bx[1] = js::min2(bx[1], q[1]); bx[2] = js::max2(bx[2], q[0]); bx[3] = js::max2(bx[3], q[1]); }
+			}
+			lines::GTouch t; t.nodes = T.strokes[z].nodes;
+			const JV tc = touchJV(t);
+			JV o = jobj({{"id", jnum(zi)}, {"kind", jstr("trăsătură")}, {"lineIds", jints(sortedInts(li))}, {"edges", jints(T.strokes[z].edges)},
+				{"box", jarr({jnum(bx[0]), jnum(bx[1]), jnum(bx[2]), jnum(bx[3])})}});
+			where2f(bx, tc, o);
+			jset(o, "touches", tc);
+			jset(o, "stemContacts", jarr(contacts(T.strokes[z].nodes)));
+			G.unexplained.push_back(o);
+		}
+		for (size_t m = 0; m < T.g->masses.size(); m++) {
+			if (headOfM.count((int)m)) continue;
+			const auto& M = T.g->masses[m];
+			std::array<double, 4> bx{{js::INF, js::INF, -js::INF, -js::INF}};
+			for (const auto& r : M.runs) { bx[0] = js::min2(bx[0], r[1]); bx[2] = js::max2(bx[2], r[2]); bx[1] = js::min2(bx[1], r[0]); bx[3] = js::max2(bx[3], r[0]); }
+			lines::GTouch t; t.masses = {(int)m}; t.nodes = M.nodes;
+			const JV tc = touchJV(t);
+			JV o = jobj({{"id", jnum((double)m)}, {"kind", jstr("masă")}, {"area", jnum(M.area)}, {"box", jarr({jnum(bx[0]), jnum(bx[1]), jnum(bx[2]), jnum(bx[3])})}});
+			where2f(bx, tc, o);
+			jset(o, "touches", tc);
+			jset(o, "stemContacts", jarr(contacts(M.nodes)));
+			G.unexplained.push_back(o);
+		}
+	}
 	G.inspected = (int)keep.size();
 	G.strokes = (int)T.strokes.size();
 	G.ms = msSince();
@@ -746,6 +922,9 @@ void write(io::JW& j, const Out& G) {
 	j.endObj();
 	j.key("signals"); j.beginArr(); for (const auto& s : G.signals) writeJV(j, s); j.endArr();
 	j.key("staffSignals"); j.beginArr(); for (const auto& s : G.staffSignals) writeJV(j, s); j.endArr();
+	j.key("residual"); j.beginArr(); for (const auto& s : G.residual) writeJV(j, s); j.endArr();
+	j.key("disagree"); j.beginArr(); for (const auto& s : G.disagree) writeJV(j, s); j.endArr();
+	j.key("unexplained"); j.beginArr(); for (const auto& s : G.unexplained) writeJV(j, s); j.endArr();
 	j.key("stats"); j.beginObj(); j.ki("ms", G.ms); if (!G.empty) { j.ki("inspected", G.inspected); j.ki("strokes", G.strokes); } j.endObj();
 	j.endObj();
 }

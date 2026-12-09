@@ -450,6 +450,16 @@
 	const link = (kind, id, text) => `<a href="#" data-sel="${kind}:${id}">${esc(text !== undefined ? text : kind + ' ' + id)}</a>`;
 	const kv = (rows) => `<div class="kv">${rows.filter(Boolean).map(([k, v]) => `<div>${esc(k)}</div><div>${v}</div>`).join('')}</div>`;
 	const jsonBlock = (o) => `<pre class="json">${esc(JSON.stringify(o, null, 1))}</pre>`;
+	// (2f) elementele neexplicate ale straturilor de dedesubt: sursa și id-ul, rolul în verdict, contactele cu tijele și
+	// obiectele de ritm atinse (cu legături în inspector)
+	const ROLE_NOTE = { 'blochează': 'atinge un obiect de ritm al măsurii (regula a2)', 'neexplicat': 'contează doar cu lipsă / exces (regula b)', 'scutit': 'doar pe capătul liber al unei tije cu grindă-ambiguă', 'explicat': 'clasificat prin incidență' };
+	const uTable = (L) => '<table class="t"><tr><th>element</th><th>rol</th><th>contacte pe tije</th><th>atinge</th></tr>' + L.map((u) => {
+		const what = `${esc(u.source)} ${u.id}${u.kind ? ' · ' + esc(u.kind) : ''}${u.class ? ' · <span class="muted">' + esc(u.class) + '</span>' : ''}`;
+		const cs = u.contacts.map((c) => `${link('stem', c.stem, 'tija ' + c.stem)} @${esc(c.at)}${u.exempt.includes(c.stem) && c.at === 'liber' ? ' <span class="muted">(scutit)</span>' : ''}`).join(', ');
+		const tc = [].concat(u.heads.map((h) => link('head', h, 'cap ' + h)), u.stems.map((t) => link('stem', t, 'tija ' + t)), u.beams.map((b) => link('beam', b, 'grinda ' + b))).join(', ');
+		return `<tr><td>${what}</td><td><span class="pill r-${esc(u.role)}" title="${esc(ROLE_NOTE[u.role] || '')}">${esc(u.role)}</span></td><td>${cs || '<span class="muted">–</span>'}</td><td>${tc || '<span class="muted">–</span>'}</td></tr>`;
+	}).join('') + '</table>';
+	const uCount = (L) => L.filter((u) => u.role === 'blochează' || u.role === 'neexplicat').length;
 
 	function measureName(mid) { const m = S.idx.measure.get(mid); return m ? `măsura ${m.index + 1} (portativ ${m.staff})` : `măsura ${mid}`; }
 	function eventRows(e) {
@@ -573,7 +583,7 @@
 		if (kind === 'measure') {
 			const m = S.idx.measure.get(id), v = S.idx.verdict.get(id), sp = S.idx.span.get(id);
 			html += `<h2>Măsura ${m.index + 1} <span class="muted">· portativ ${m.staff} · id ${m.id}</span></h2>`;
-			if (v) html += `<p>${pill(v.verdict)}${v.inkContradiction ? ' <span class="pill v-contradicție">contradicție-în-cerneală</span>' : ''}</p>`;
+			if (v) html += `<p>${pill(v.verdict)}${v.inkContradiction ? ' <span class="pill v-contradicție">contradicție-în-cerneală</span>' : ''}${v.verdict === 'incomplet' ? ` <span class="muted">împiedică ${esc(v.blocked)} · regula ${esc(v.rule)}</span>` : ''}${v.tupletForbidden ? ' <span class="pill v-incomplet">tuplet-implicit-interzis</span>' : ''}</p>`;
 			html += kv([
 				['bare', m.bars.map((b) => (b === null ? 'margine' : link('bar', b, 'bara ' + b))).join(' → ')],
 				['delimitare', esc(m.bounds)],
@@ -595,6 +605,7 @@
 			}).join('') + '</table>';
 			if (v && v.detail && Object.keys(v.detail).length) html += '<h3>Detaliul Stratului 4</h3>' + jsonBlock(v.detail);
 			if (v && v.signals.length) html += '<h3>Semnale</h3>' + jsonBlock(v.signals);
+			if (v && v.unexplained.length) html += `<h3>Cerneală neexplicată (${uCount(v.unexplained)} din ${v.unexplained.length})</h3>` + uTable(v.unexplained);
 			const alts = new Set();
 			for (const eid of m.events) { const e = S.idx.event.get(eid); if (e.stem !== null) altsOf('stem', e.stem).forEach((i) => alts.add(i)); e.heads.forEach((h) => altsOf('head', h).forEach((i) => alts.add(i))); }
 			if (alts.size) html += '<h3>Alternative (comută vizual)</h3>' + [...alts].map(altBlock).join('');
@@ -685,7 +696,7 @@
 	}
 
 	// ------------------------------------------------------------------ fila Măsuri și fila Fișier .idsr
-	const LEGEND = [['dovedit', '--v-dovedit'], ['consistent', '--v-consistent'], ['rezolvat-prin-ecuație', '--v-ecuatie'], ['rezolvat-prin-tuplet-implicit', '--v-tuplet'], ['ambiguu', '--v-ambiguu'], ['parțială', '--v-partiala'], ['contradicție', '--v-contradictie'], ['necitit', '--v-necitit'], ['gol', '--v-gol'], ['nedeterminat', '--v-nedeterminat'], ['căutare-incompletă / depășire-aritmetică', '--v-depasire']];
+	const LEGEND = [['dovedit', '--v-dovedit'], ['consistent', '--v-consistent'], ['rezolvat-prin-ecuație', '--v-ecuatie'], ['rezolvat-prin-tuplet-implicit', '--v-tuplet'], ['ambiguu', '--v-ambiguu'], ['parțială', '--v-partiala'], ['contradicție', '--v-contradictie'], ['incomplet', '--v-incomplet'], ['necitit', '--v-necitit'], ['gol', '--v-gol'], ['nedeterminat', '--v-nedeterminat'], ['căutare-incompletă / depășire-aritmetică', '--v-depasire']];
 	function measuresTab() {
 		const pane = $('#pane-meas');
 		if (!S.doc) { pane.innerHTML = ''; return; }
@@ -693,12 +704,13 @@
 		const counts = {};
 		for (const v of d.ambg.measures) counts[v.verdict] = (counts[v.verdict] || 0) + 1;
 		pane.innerHTML = `<h2>Măsuri și verdicte</h2><p class="note">${Object.entries(counts).map(([k, n]) => `${pill(k)} ×${n}`).join(' ') || 'nicio măsură'}</p>`
-			+ '<table class="t"><tr><th>port.</th><th>#</th><th>verdict</th><th>total</th><th>lipsă / exces</th><th>ev.</th></tr>'
+			+ '<table class="t"><tr><th>port.</th><th>#</th><th>verdict</th><th>total</th><th>lipsă / exces</th><th>ev.</th><th title="elemente neexplicate care contează (blochează / neexplicat) · toate">neexpl.</th></tr>'
 			+ d.musc.measures.map((m) => {
 				const v = S.idx.verdict.get(m.id) || {};
 				const on = S.sel && S.sel.kind === 'measure' && S.sel.id === m.id;
-				return `<tr class="click${on ? ' on' : ''}" data-sel="measure:${m.id}"><td class="num">${m.staff}</td><td class="num">${m.index + 1}</td><td>${v.verdict ? pill(v.verdict) : '–'}</td><td class="mono">${esc(v.total || (v.totals && v.totals.length ? v.totals.join('|') : '–'))}</td><td class="mono">${v.gapKind ? esc(v.gapKind + ' ' + v.gap) : ''}</td><td class="num">${m.events.length}</td></tr>`;
+				return `<tr class="click${on ? ' on' : ''}" data-sel="measure:${m.id}"><td class="num">${m.staff}</td><td class="num">${m.index + 1}</td><td>${v.verdict ? pill(v.verdict) : '–'}</td><td class="mono">${esc(v.total || (v.totals && v.totals.length ? v.totals.join('|') : '–'))}</td><td class="mono">${v.gapKind ? esc(v.gapKind + ' ' + v.gap) : ''}</td><td class="num">${m.events.length}</td><td class="num">${v.unexplained && v.unexplained.length ? uCount(v.unexplained) + ' / ' + v.unexplained.length : ''}</td></tr>`;
 			}).join('') + '</table>'
+			+ (d.ambg.unexplained.length ? `<h3>Cerneală neexplicată în afara măsurilor (${d.ambg.unexplained.length})</h3>` + uTable(d.ambg.unexplained) : '')
 			+ '<h3>Legendă</h3><div class="legend">' + LEGEND.map(([k, c]) => `<i style="background:var(${c})"></i><span>${esc(k)}</span>`).join('') + '</div>'
 			+ `<h3>Neacoperit încă de nucleu</h3><p class="note">${esc(d.ambg.uncovered.join(' · '))}</p>`;
 	}
@@ -707,7 +719,7 @@
 		if (tag === 'GEOM') { const rows = d.geom.staffLines.reduce((s, x) => s + x.rows.length, 0), pcs = d.geom.staffLines.reduce((s, x) => s + x.rows.reduce((t, r) => t + r.pieces.length, 0), 0); return `${rows} rânduri (${pcs} primitive) · ${d.geom.bars.length} bare · ${d.geom.heads.length} capete · ${d.geom.stems.length} tije · ${d.geom.beams.length} grinzi`; }
 		if (tag === 'MUSC') return `${d.musc.notes.length} note · ${d.musc.events.length} evenimente · ${d.musc.measures.length} măsuri · ${d.musc.headStem.length + d.musc.beamStem.length} legături · ${d.musc.tuplets.length} tuplete`;
 		if (tag === 'PERF') return `${d.perf.notes.length} note · ${d.perf.spans.length} măsuri · ${d.perf.tempos.length} tempo`;
-		if (tag === 'AMBG') return `${d.ambg.measures.length} verdicte · ${d.ambg.variables.length} variabile · ${d.ambg.layer3Signals.length} semnale S3 · ${d.ambg.alternatives.length} alternative`;
+		if (tag === 'AMBG') { const L = d.ambg.measures.reduce((a, m) => a.concat(m.unexplained), d.ambg.unexplained.slice()); return `${d.ambg.measures.length} verdicte · ${d.ambg.variables.length} variabile · ${d.ambg.layer3Signals.length} semnale S3 · ${d.ambg.alternatives.length} alternative · ${uCount(L)} neexplicate (din ${L.length})`; }
 		return 'necunoscut — sărit';
 	}
 	function chunksTab() {

@@ -152,16 +152,24 @@ struct Perf {
 };
 
 // ------------------------------------------------------------------ AMBG
+// (2f) un element neexplicat al straturilor de dedesubt, cum îl vede Stratul 4: sursa (0 trăsătură · 1 masă ·
+// 2 residual · 3 disagree), id-ul în lista sursei, felul (disagree) / clasa, rolul (0 explicat · 1 neexplicat ·
+// 2 blochează · 3 scutit), contactele cu tijele (loc: 0 liber · 1 corp · 2 cap · 3 nedecis), tijele scutite, obiectele
+// purtătoare de ritm atinse
+struct UContact { int32_t stem = 0; uint8_t at = 0; };
+struct UElem { uint8_t source = 0, role = 0; int32_t id = 0; std::string kind, cls; std::vector<UContact> contacts; I32s exempt, heads, stems, beams; };
 struct MVerdict {
 	int32_t measure = 0;
 	std::string verdict;
-	uint8_t flags = 0;                      // bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable
+	uint8_t flags = 0;                      // bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis (2f)
 	Rat64 total, gap, sumReadable;
 	std::vector<Rat64> totals;
 	std::string gapKind, readings, solutions, via, overflow, search;
 	I32s vars, unread;
 	Val detail;                             // soluția / citirile eliminate / opțiunile / cuplajul — obiect VAL
 	std::vector<Val> signals;
+	std::string blocked, rule;              // (2f) incomplet: verdictul împiedicat și regula (a2 · b); altfel ""
+	std::vector<UElem> unexplained;         // (2f) elementele neexplicate ale măsurii, cu rolul lor
 };
 struct Var { int32_t id = 0, value = -1; std::string kind; I32s stems, events, measures, options; std::vector<std::string> readings; };
 struct Alt { int32_t signal = 0; std::string kind; I32s stems, heads; std::vector<std::string> readings; std::vector<double> altPos; };
@@ -175,6 +183,7 @@ struct Ambg {
 	std::vector<Val> staffSignals;    // G.staffSignals
 	std::vector<Val> scoreSignals;    // brain.signals (la nivel de partitură)
 	std::vector<std::string> uncovered;
+	std::vector<UElem> unexplained;   // (2f) elementele neexplicate din afara oricărei măsuri
 };
 
 // ------------------------------------------------------------------ documentul

@@ -22,7 +22,12 @@
 //   gol                           interval închis fără niciun eveniment (bară compusă SAU conținut absent din nucleu);
 //   căutare-incompletă            căutarea exactă a depășit limita de RESURSE (SEARCH_LIMIT): nu se știe — NICIODATĂ
 //                                 raportat drept contradicție (defectul lui brain.js `truncated` nu se repetă);
-//   depășire-aritmetică           o valoare exactă nu încape în 64 de biți: explicit, nicio aproximare.
+//   depășire-aritmetică           o valoare exactă nu încape în 64 de biți: explicit, nicio aproximare;
+//   incomplet                     (2f) cerneala neexplicată a straturilor de dedesubt împiedică un verdict sigur: un element
+//                                 pe un obiect purtător de ritm al măsurii (regula a2), ori o lipsă / un exces / o anacruză
+//                                 cu orice element neexplicat în măsură (regula b; tupletul implicit e atunci interzis).
+//                                 Se dau verdictul împiedicat („blocked”), totalurile și lipsa / excesul citite, elementele;
+//                                 nicio durată reală (values) și nicio soluție nu se afirmă.
 // Marcajul „contradicție-în-cerneală”: o soluție admisă citește un cap gol pe o tijă cu grinzi (D-L4 a); o asemenea
 // măsură nu e niciodată „dovedit” / „consistent” (cel mult rezolvat-prin-ecuație).
 #include <algorithm>
@@ -222,7 +227,7 @@ Meter inferMeter(const Out& o, std::vector<ME>& me) {
 	Meter M;
 	M.source = "necunoscut";
 	std::vector<int> closed;
-	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable) closed.push_back(m.id);
+	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable && !m.blocking()) closed.push_back(m.id); // (2f: o măsură blocată nu e martor)
 	std::vector<std::pair<Rat, std::vector<int>>> totals;
 	for (int id : closed) for (const Rat& t : o.measures[id].totals) {
 		auto it = std::find_if(totals.begin(), totals.end(), [&](const std::pair<Rat, std::vector<int>>& x) { return x.first == t; });
@@ -378,6 +383,7 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T) {
 Out run(const In& in, const Meter& meter) {
 	Out o;
 	detail::buildMeasures(in, o);
+	detail::attachUnexplained(in, o);
 	std::vector<ME> me(o.measures.size());
 
 	// 1. fiecare măsură: citirile complete și distribuția totalurilor nominale (sau de ce nu există)
@@ -444,14 +450,18 @@ Out run(const In& in, const Meter& meter) {
 				std::vector<Cnt> ts;
 				Cnt own;
 				for (uint32_t b = 0; b < (1u << m.vars.size()); b++) { ts.push_back(admissible(dpTup(x.P, b, Fix()), M.T, closedM(m))); addCnt(own, ts.back()); }
-				if (!own.all.isZero()) { x.tuplet = true; x.sol = ts; x.own = own; }
+				// (2f, regula b) cu cerneală neexplicată în măsură, tupletul implicit NU explică lipsa / excesul: se notează doar
+				// că ar fi „explicat-o”
+				if (!own.all.isZero()) { if (m.anyUnexplained()) m.tupletForbidden = true; else { x.tuplet = true; x.sol = ts; x.own = own; } }
 			}
-			if (!x.own.all.isZero()) constraining.push_back(m.id);
+			if (!x.own.all.isZero() && !m.blocking()) constraining.push_back(m.id); // (2f: o măsură blocată nu constrânge variabilele)
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
 	JointOut J;
 	if (M.known) J = joint(o, me, constraining);
+	// (2f) o măsură blocată: soluțiile ei luate singură (verdictul pe care elementele neexplicate îl împiedică)
+	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && m.blocking() && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
 
 	// 5. verdictele pe ecuație
 	if (M.known) for (auto& m : o.measures) {
@@ -501,6 +511,21 @@ Out run(const In& in, const Meter& meter) {
 			}
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); m.detail.clear(); }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; m.detail.clear(); }
+	}
+	// 5b. (2f) cerneala neexplicată: (a2) un element pe un obiect de ritm al măsurii oprește orice afirmație și orice
+	//     contradicție; (b) o lipsă / un exces (contradicție pe ecuație, nu prin cuplaj) sau o anacruză (parțială), cu orice
+	//     element neexplicat în măsură. Verdictul împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
+	for (auto& m : o.measures) {
+		const std::string& v = m.verdict;
+		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit" || v == "ambiguu" || v == "parțială";
+		const bool gap = (v == "contradicție" && me[m.id].coupled != 1) || v == "parțială";
+		char rule = 0;
+		if (m.blocking() && (claims || v == "contradicție")) rule = 'a';
+		else if (m.anyUnexplained() && gap) rule = 'b';
+		if (!rule) continue;
+		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
+		for (int id : m.events) { Event& e = o.events[id]; e.hasValue = false; e.options.clear(); }
+		m.detail.erase(std::remove_if(m.detail.begin(), m.detail.end(), [](const std::pair<std::string, JV>& kv) { return kv.first == "solution" || kv.first == "options" || kv.first == "eliminated"; }), m.detail.end());
 	}
 	for (auto& v : o.vars) {
 		auto it = J.varOptions.find(v.id);

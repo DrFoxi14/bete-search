@@ -250,17 +250,29 @@
 		return p;
 	}
 
+	// (2f) un element neexplicat: aceleași chei și enumerări ca JSON-ul C++
+	const U_SOURCES = ['trăsătură', 'masă', 'residual', 'disagree'], U_ROLES = ['explicat', 'neexplicat', 'blochează', 'scutit'], U_PLACES = ['liber', 'corp', 'cap', 'nedecis'];
+	function uelem(r) {
+		const u = { source: U_SOURCES[r.e8(3, 'AMBG.unexplained.source')], id: r.i32(), kind: r.str(), class: r.str(), role: null, contacts: [] };
+		u.role = U_ROLES[r.e8(3, 'AMBG.unexplained.role')];
+		for (let c = r.count(5); c--;) { const x = { stem: r.i32(), at: null }; x.at = U_PLACES[r.e8(3, 'AMBG.unexplained.contact.at')]; u.contacts.push(x); }
+		u.exempt = r.i32s(); u.heads = r.i32s(); u.stems = r.i32s(); u.beams = r.i32s();
+		return u;
+	}
+
 	function ambg(r) {
 		const a = { ok: !!r.e8(1, 'AMBG.ok'), error: r.str(), measures: [], variables: [] };
-		for (let c = r.count(98); c--;) {
+		for (let c = r.count(110); c--;) {
 			const x = { measure: r.i32(), verdict: r.str() };
-			const f = r.e8(7, 'AMBG.measure.flags');
+			const f = r.e8(15, 'AMBG.measure.flags');
 			x.total = r.ratOr(f & 1); x.totals = r.rats();
 			x.gapKind = r.str(); x.gap = r.ratOr(x.gapKind !== ''); x.inkContradiction = !!(f & 2);
 			x.readings = r.str(); x.solutions = r.str(); x.via = r.str();
 			x.vars = r.i32s(); x.unread = r.i32s(); x.sumReadable = r.ratOr(f & 4);
 			x.overflow = r.str(); x.search = r.str();
 			x.detail = r.val(); x.signals = r.vals();
+			x.blocked = r.str(); x.rule = r.str(); x.tupletForbidden = !!(f & 8); x.unexplained = [];
+			for (let k = r.count(34); k--;) x.unexplained.push(uelem(r));
 			a.measures.push(x);
 		}
 		for (let c = r.count(32); c--;) {
@@ -276,6 +288,8 @@
 			a.alternatives.push(x);
 		}
 		a.staffSignals = r.vals(); a.scoreSignals = r.vals(); a.uncovered = r.strs();
+		a.unexplained = [];
+		for (let c = r.count(34); c--;) a.unexplained.push(uelem(r));
 		return a;
 	}
 
@@ -311,6 +325,9 @@
 		for (const s of d.perf.spans) { inn(measures, s.measure, 'PERF.span.measure'); inn(staves, s.staff, 'PERF.span.staff'); }
 		for (const n of d.perf.notes) { inn(staves, n.staff, 'PERF.note.staff'); inn(events, n.event, 'PERF.note.event'); inn(notes, n.head, 'PERF.note.head'); inn(measures, n.measure, 'PERF.note.measure'); }
 		for (const m of d.ambg.measures) { inn(measures, m.measure, 'AMBG.measure'); all(vars, m.vars, 'AMBG.measure.vars'); all(events, m.unread, 'AMBG.measure.unread'); }
+		const uRefs = (u) => { for (const c of u.contacts) inn(stems, c.stem, 'AMBG.unexplained.contact.stem'); all(stems, u.exempt, 'AMBG.unexplained.exempt'); all(heads, u.heads, 'AMBG.unexplained.heads'); all(stems, u.stems, 'AMBG.unexplained.stems'); all(beams, u.beams, 'AMBG.unexplained.beams'); };
+		for (const m of d.ambg.measures) m.unexplained.forEach(uRefs);
+		d.ambg.unexplained.forEach(uRefs);
 		for (const v of d.ambg.variables) { all(stems, v.stems, 'AMBG.variable.stems'); all(events, v.events, 'AMBG.variable.events'); all(measures, v.measures, 'AMBG.variable.measures'); }
 		for (const x of d.ambg.alternatives) {
 			if (x.signal < 0 || x.signal >= d.ambg.layer3Signals.length) fail(`AMBG.alternative.signal: indice în afara semnalelor Stratului 3: ${x.signal}`);

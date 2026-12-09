@@ -25,7 +25,23 @@ void idOrNull(io::JW& j, const char* k, int id) { j.key(k); if (id < 0) j.null()
 // clasele de simboluri care schimbă ecuația unei măsuri, dar pe care nucleul Stratului 3 nu le dă încă: verdictele sunt
 // relative la faptele observate, iar o lipsă sau un exces se dă exact, fără să fie „explicat” de un simbol neobservat
 const char* const UNCOVERED[] = {"pauze", "puncte de augmentare", "steaguri", "note întregi", "cifre și paranteze de tuplet (G.tuplets e citit, dar nucleul nu-l dă încă)", "tuplete implicite față de un timp compus 3·2^k (ex. 5:6 în 6/8)", "note ornamentale", "cifra de metru"};
-const char* const VERDICTS[] = {"dovedit", "consistent", "rezolvat-prin-ecuație", "rezolvat-prin-tuplet-implicit", "ambiguu", "parțială", "contradicție", "nedeterminat", "necitit", "gol", "căutare-incompletă", "depășire-aritmetică"};
+const char* const VERDICTS[] = {"dovedit", "consistent", "rezolvat-prin-ecuație", "rezolvat-prin-tuplet-implicit", "ambiguu", "parțială", "contradicție", "incomplet", "nedeterminat", "necitit", "gol", "căutare-incompletă", "depășire-aritmetică"};
+const char* const SOURCES[] = {"trăsătură", "masă", "residual", "disagree"};
+const char* const ROLES[] = {"explicat", "neexplicat", "blochează", "scutit"};
+const char* const PLACES[] = {"liber", "corp", "cap", "nedecis"};
+
+// (2f) un element neexplicat: sursa, id-ul în lista ei, felul (disagree; altfel "") / clasa (residual, disagree; altfel ""),
+// rolul, contactele cu tijele (trăsătură / masă), tijele scutite, obiectele de ritm atinse — toate cheile, mereu
+void item(io::JW& j, const UItem& u) {
+	j.beginObj();
+	j.ks("source", SOURCES[u.source]); j.ki("id", u.id); j.ks("kind", u.kind); j.ks("class", u.cls); j.ks("role", ROLES[u.role]);
+	j.key("contacts"); j.beginArr();
+	for (const auto& c : u.contacts) { j.beginObj(); j.ki("stem", c.first); j.ks("at", PLACES[c.second]); j.endObj(); }
+	j.endArr();
+	j.key("exempt"); ints(j, u.exempt);
+	j.key("heads"); ints(j, u.heads); j.key("stems"); ints(j, u.stems); j.key("beams"); ints(j, u.beams);
+	j.endObj();
+}
 
 const char* bounds(const Measure& m) {
 	if (m.barL < 0 && m.barR < 0) return "deschisă";
@@ -62,6 +78,8 @@ void write(io::JW& j, const Out& o) {
 		j.ks("bounds", bounds(m));
 		j.key("events"); ints(j, m.events);
 		j.ks("verdict", m.verdict);
+		if (m.verdict == "incomplet") { j.ks("blocked", m.blocked); j.ks("rule", m.rule == 'a' ? "a2" : "b"); }
+		if (m.tupletForbidden) j.kb("tupletForbidden", true);
 		j.key("total"); if (m.hasTotal) j.str(m.total.str()); else j.null();
 		if (m.totals.size() > 1) { j.key("totals"); writeJV(j, jrats(m.totals)); }
 		if (!m.gapKind.empty()) j.ks(m.gapKind.c_str(), m.gap.str());
@@ -76,6 +94,7 @@ void write(io::JW& j, const Out& o) {
 		if (m.verdict == "căutare-incompletă") j.ks("search", m.search);
 		if (m.verdict == "gol") { j.key("alternatives"); j.beginArr(); j.str("bară compusă (două trăsături)"); j.str("măsură al cărei conținut nu apare în nucleu (ex. pauză, notă întreagă, note nerecunoscute de straturile de dedesubt)"); j.endArr(); }
 		j.key("signals"); j.beginArr(); for (const auto& s : m.signals) writeJV(j, s); j.endArr();
+		j.key("unexplained"); j.beginArr(); for (const auto& u : m.unexplained) item(j, u); j.endArr();
 		j.endObj();
 	}
 	j.endArr();
@@ -124,6 +143,7 @@ void write(io::JW& j, const Out& o) {
 	j.endArr();
 
 	j.key("signals"); j.beginArr(); for (const auto& s : o.signals) writeJV(j, s); j.endArr();
+	j.key("unexplained"); j.beginArr(); for (const auto& u : o.unexplained) item(j, u); j.endArr();
 	j.key("uncovered"); j.beginArr(); for (const char* u : UNCOVERED) j.str(u); j.endArr();
 	j.key("stats"); j.beginObj();
 	j.ki("measures", (long long)o.measures.size()); j.ki("events", (long long)o.events.size()); j.ki("variables", (long long)o.vars.size());

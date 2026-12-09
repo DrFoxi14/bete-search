@@ -68,7 +68,16 @@ double secondsAt(const std::vector<Tempo>& tempos, const brain::Rat& q) {
 	return sec;
 }
 
-const char* const BASIS = "provizoriu: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4, MIDI 71), fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0)";
+const char* const BASIS = "provizoriu: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4, MIDI 71), fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / incomplet / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0)";
+
+// (2f) un element neexplicat al Stratului 4 → AMBG (enumerările au aceleași valori)
+UElem uelem(const brain::UItem& u) {
+	UElem e;
+	e.source = (uint8_t)u.source; e.role = (uint8_t)u.role; e.id = u.id; e.kind = u.kind; e.cls = u.cls;
+	for (const auto& c : u.contacts) e.contacts.push_back(UContact{c.first, (uint8_t)c.second});
+	e.exempt = i32s(u.exempt); e.heads = i32s(u.heads); e.stems = i32s(u.stems); e.beams = i32s(u.beams);
+	return e;
+}
 
 // PERF: stratul de redare, derivat DETERMINIST din MUSC + verdictele AMBG + metru, fără nicio alegere între citiri
 Perf perfOf(const Doc& d, const brain::Out& B) {
@@ -92,7 +101,7 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 			for (const brain::Measure* m : ms) {
 				std::string reason;
 				const std::string& v = m->verdict;
-				if (v == "necitit" || v == "gol" || v == "căutare-incompletă" || v == "depășire-aritmetică") reason = "verdict " + v;
+				if (v == "necitit" || v == "gol" || v == "incomplet" || v == "căutare-incompletă" || v == "depășire-aritmetică") reason = "verdict " + v;
 				else if (m->events.empty()) reason = "fără evenimente";
 				std::vector<PNote> out;
 				brain::Rat tt = t;
@@ -330,7 +339,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 		for (const auto& x : B->measures) {
 			MVerdict v;
 			v.measure = x.id; v.verdict = x.verdict;
-			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0));
+			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0) | (x.tupletForbidden ? 8 : 0));
 			if (x.hasTotal) v.total = r64(x.total);
 			for (const auto& t : x.totals) v.totals.push_back(r64(t));
 			v.gapKind = x.gapKind; if (!x.gapKind.empty()) v.gap = r64(x.gap);
@@ -341,8 +350,11 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 			v.overflow = x.overflow; v.search = x.search;
 			v.detail = jobj(x.detail);
 			v.signals = x.signals;
+			if (x.verdict == "incomplet") { v.blocked = x.blocked; v.rule = x.rule == 'a' ? "a2" : "b"; }
+			for (const auto& u : x.unexplained) v.unexplained.push_back(uelem(u));
 			a.measures.push_back(std::move(v));
 		}
+		for (const auto& u : B->unexplained) a.unexplained.push_back(uelem(u));
 		for (const auto& x : B->vars) {
 			Var v; v.id = x.id; v.kind = x.kind; v.stems = i32s(x.stems); v.events = i32s(x.events); v.measures = i32s(x.measures);
 			v.readings = {"fără grindă", "grindă pe linie"}; v.options = i32s(x.options); v.value = x.value;

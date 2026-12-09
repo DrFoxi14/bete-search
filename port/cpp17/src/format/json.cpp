@@ -205,6 +205,19 @@ void writeJSON(io::JW& j, const Doc& d) {
 
 	// AMBG
 	const Ambg& a = d.ambg;
+	static const char* const SOURCES[] = {"trăsătură", "masă", "residual", "disagree"};
+	static const char* const ROLES[] = {"explicat", "neexplicat", "blochează", "scutit"};
+	static const char* const PLACES[] = {"liber", "corp", "cap", "nedecis"};
+	const auto uelems = [&](const char* k, const std::vector<UElem>& L) {
+		j.key(k); j.beginArr();
+		for (const auto& u : L) {
+			j.beginObj(); j.ks("source", SOURCES[u.source]); j.ki("id", u.id); j.ks("kind", u.kind); j.ks("class", u.cls); j.ks("role", ROLES[u.role]);
+			j.key("contacts"); j.beginArr(); for (const auto& c : u.contacts) { j.beginObj(); j.ki("stem", c.stem); j.ks("at", PLACES[c.at]); j.endObj(); } j.endArr();
+			kints(j, "exempt", u.exempt); kints(j, "heads", u.heads); kints(j, "stems", u.stems); kints(j, "beams", u.beams);
+			j.endObj();
+		}
+		j.endArr();
+	};
 	j.key("ambg"); j.beginObj();
 	j.kb("ok", a.ok); j.ks("error", a.error);
 	j.key("measures"); j.beginArr();
@@ -217,6 +230,8 @@ void writeJSON(io::JW& j, const Doc& d) {
 		j.ks("overflow", x.overflow); j.ks("search", x.search);
 		j.key("detail"); val(j, x.detail);
 		kvals(j, "signals", x.signals);
+		j.ks("blocked", x.blocked); j.ks("rule", x.rule); j.kb("tupletForbidden", x.flags & 8);
+		uelems("unexplained", x.unexplained);
 		j.endObj();
 	}
 	j.endArr();
@@ -236,6 +251,7 @@ void writeJSON(io::JW& j, const Doc& d) {
 	}
 	j.endArr();
 	kvals(j, "staffSignals", a.staffSignals); kvals(j, "scoreSignals", a.scoreSignals); kstrs(j, "uncovered", a.uncovered);
+	uelems("unexplained", a.unexplained);
 	j.endObj();
 	j.endObj();
 }

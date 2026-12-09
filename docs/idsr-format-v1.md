@@ -10,8 +10,8 @@ Ce păstrează, fără pierderi și fără alegeri ascunse:
 - **muzica exactă**: duratele și tupletele ca fracții `Rat` (int64/int64), fără `divisions` rotunjite; evenimentele nu
   stau în „cutii de măsuri” (barele sunt obiecte independente, măsura e doar o delimitare care numește barele și
   evenimentele); grinzile sunt obiecte libere care numesc direct tijele;
-- **onestitatea**: verdictele Stratului 4 pe măsuri, variabilele și alternativele Stratului 3, contradicțiile — nimic
-  colapsat într-o ghicire;
+- **onestitatea**: verdictele Stratului 4 pe măsuri, variabilele și alternativele Stratului 3, contradicțiile și
+  cerneala pe care straturile de dedesubt n-o explică — nimic colapsat într-o ghicire;
 - **redarea** (`PERF`): un strat MIDI+ cronologic, derivat determinist (provizoriu).
 
 Implementări de referință: `port/cpp17/src/format/` (C++17: cod, decodare, JSON de diagnostic) și
@@ -155,7 +155,7 @@ Regula v1 (fără nicio alegere între citiri):
 2. pe un portativ, măsurile în ordinea `index`; evenimentele unei măsuri în ordinea `u`, unul după altul (monofonic);
    un acord = toate capetele evenimentului, la același onset;
 3. durata unui eveniment = `value` (durata reală unică din soluții) sau, fără ea, `duration` × `factor` (citirea
-   nominală unică); o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `căutare-incompletă` sau
+   nominală unică); o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `incomplet`, `căutare-incompletă` sau
    `depășire-aritmetică`, dacă nu are evenimente sau dacă vreun eveniment nu are o durată unică (ex. `ambiguu`) ori
    vreun cap nu are o înălțime redabilă; ea durează atunci T (metrul cunoscut) sau 0 și își notează motivul;
 4. înălțimea: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4 = MIDI 71), pasul diatonic → do major
@@ -168,13 +168,32 @@ Regula v1 (fără nicio alegere între citiri):
 |---|---|---|
 | ok | u8 | 0/1: Stratul 4 a rulat |
 | error | str | eroarea Stratului 4 (dacă ok = 0) |
-| measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals` |
+| measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `incomplet`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis: un tuplet implicit ar fi „explicat” lipsa / excesul, dar în măsură e cerneală neexplicată), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals`, `str blocked` (verdictul pe care `incomplet` îl împiedică; `""` altfel), `str rule` (`"a2"` · `"b"` la `incomplet`; `""` altfel), `list<uelem> unexplained` (elementele neexplicate ale măsurii) |
 | variables | list | `i32 id`, `str kind` (`grindă-ambiguă`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (0 „fără grindă” · 1 „grindă pe linie”), `ids options`, `i32 value` (−1 = nehotărât) |
 | layer3Signals | list<val> | semnalele Stratului 3 (G.signals), neschimbate |
 | alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”) |
 | staffSignals | list<val> | semnalele portativelor (G.staffSignals, ex. `niciun-portativ`) |
 | scoreSignals | list<val> | semnalele Stratului 4 la nivel de partitură (ex. `cap-fără-tijă`) |
 | uncovered | list<str> | clasele de simboluri pe care nucleul nu le dă încă: verdictele sunt relative la faptele observate |
+| unexplained | list<uelem> | elementele neexplicate din afara oricărei măsuri |
+
+`uelem` — un element de cerneală pe care Straturile 1–3 nu-l explică (2f), cum îl vede Stratul 4: `u8 source`
+(0 `trăsătură` · 1 `masă` — neclasificate de Stratul 3, `G.unexplained`; 2 `residual` · 3 `disagree` — Stratul 1, cu
+contextul Stratului 2), `i32 id` (în lista sursei; nu e un id al fișierului), `str kind` (disagree: `gaură-deschisă`,
+`ciclu-fără-gaură` …; altfel `""`), `str class` (residual: `contur-masă` / `neexplicat`; disagree: `contur-conex` /
+`contur-rupt`; altfel `""`), `u8 role` (0 `explicat` — clasificat prin incidență, doar listat · 1 `neexplicat` — contează
+doar cu o lipsă / un exces / o anacruză · 2 `blochează` — atinge un obiect purtător de ritm al măsurii · 3 `scutit` —
+singurele contacte de blocare sunt capete libere de tije numite de `grindă-ambiguă`), `list contacts` (`i32 stem`,
+`u8 at`: 0 `liber` · 1 `corp` · 2 `cap` · 3 `nedecis`), `ids exempt` (tijele cu contactul liber scutit), `ids heads`,
+`ids stems`, `ids beams` (obiectele purtătoare de ritm atinse). Un element apare la fiecare măsură pe care o acoperă sau o
+blochează, cu rolul lui acolo.
+
+Verdictul `incomplet` (Stratul 4, 2f): (a2) un element pe capătul liber / corpul unei tije a măsurii, ori un residual /
+disagree neclasificat pe un cap, o tijă sau o grindă a ei, oprește orice verdict care afirmă (`dovedit` … `parțială`,
+`ambiguu`) și orice `contradicție`; (b) o lipsă / un exces (sau o anacruză `parțială`) cu orice element neexplicat în
+măsură → `incomplet`, iar tupletul implicit e interzis. O măsură `incomplet` nu dă durate reale (`value`), nici soluții,
+nu e martor al metrului dedus și nu constrânge variabilele comune ale altor măsuri; `solutions` / `readings` rămân cele
+ale verdictului împiedicat.
 
 ## 9. Citirea (strictă) și compatibilitatea
 
@@ -206,7 +225,9 @@ chunk-urile cunoscute în ordinea fixă); chunk-urile necunoscute nu se re-scriu
 `idsr --decode-idsr` (C++) și `IDSR.decode()` (web) dau aceeași formă: `{ ok, file, chunks, head, geom, musc, perf,
 ambg }`. Convenții: `rat` → șir `"n"` sau `"n/d"`; `i64` → șir zecimal; id-ul −1 → `null`; codurile mici → cuvintele lor
 (`"plin"`, `"sus"`, `"închisă"`, `"curve"` …); `f64` ne-finit → `null`; o fracție nefolosită → `null`. O eroare:
-`{ ok: false, code, error, offset }` (C++, codul de ieșire 1) / `IdsrError { code, message, offset }` (web).
+`{ ok: false, code, error, offset }` (C++, codul de ieșire 1) / `IdsrError { code, message, offset }` (web). În
+`ambg.measures`, bitul 3 al flag-urilor devine `tupletForbidden`; un `uelem` → `{ source, id, kind, class, role,
+contacts: [{ stem, at }], exempt, heads, stems, beams }`, cu cuvintele enumerărilor.
 
 ## 11. Producerea
 

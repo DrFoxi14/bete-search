@@ -116,6 +116,7 @@ for (const s of scenes) {
 			check(d.ambg.measures.length === B.measures.length && d.ambg.measures.every((m, i) => m.verdict === B.measures[i].verdict && KEYS.every((k) => cj(m.detail[k]) === cj(B.measures[i][k])) && cj(m.signals) === cj(B.measures[i].signals)), `${tag}: AMBG.measures = brain.measures (verdict, detaliu, semnale)`);
 			check(d.musc.measures.every((m, i) => JSON.stringify(m.bars) === JSON.stringify(B.measures[i].bars) && m.bounds === B.measures[i].bounds && JSON.stringify(m.events) === JSON.stringify(B.measures[i].events)), `${tag}: MUSC.measures = delimitările brain.measures`);
 			check(cj(d.ambg.uncovered) === cj(B.uncovered), `${tag}: AMBG.uncovered = brain.uncovered`);
+			check(d.ambg.measures.every((m, i) => m.blocked === (B.measures[i].blocked || '') && m.rule === (B.measures[i].rule || '') && m.tupletForbidden === !!B.measures[i].tupletForbidden && cj(m.unexplained) === cj(B.measures[i].unexplained)) && cj(d.ambg.unexplained) === cj(B.unexplained), `${tag}: AMBG (2f) = brain (incomplet: verdictul împiedicat, regula, tupletul interzis; elementele neexplicate, cu rolul lor)`);
 			// PERF: notele doar din măsurile redate, în ordine cronologică, cu înălțimea din cheia Sol implicită
 			const played = new Set(d.perf.spans.filter((x) => x.played).map((x) => x.measure));
 			check(d.perf.notes.every((n) => played.has(n.measure)) && d.perf.notes.every((n, i) => i === 0 || IDSR.ratValue(d.perf.notes[i - 1].onset) <= IDSR.ratValue(n.onset)), `${tag}: PERF.notes doar din măsurile redate, cronologic`);
@@ -200,6 +201,28 @@ negative('surogat UTF-8 (ED A0 80) în numele sursei', refit(set(base, (b) => { 
 	const C = cppDecode(fut), J = jsDecode(fut);
 	check(C.ok && J.ok && cj(C) === cj(J) && C.file.minor === 1 && cj(strip(C)) === cj(strip(cppDecode(base))), 'v1.1 (viitoare): câmpurile noi de la sfârșitul lui HEAD sunt ignorate, conținutul v1.0 rămâne');
 	negative('aceiași octeți în plus într-un fișier v1.0', refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4)), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)])), 'structură');
+}
+
+// (2f) elementele neexplicate din AMBG (C1#1: măsura incomplet, a2): rolul și locul unui contact în afara enumerării, o
+// tijă inexistentă. Elementul se găsește după octeții lui (sursa, id, kind, class, rol, contactele), unic în AMBG.
+{
+	const sc = scenes.find((x) => x.id === 'C1#1'), cb = encode(sc, sc.truth.meter), CD = jsDecode(cb), ct = Object.fromEntries(chunkTable(cb).map((c) => [c.tag, c]));
+	const m0 = CD.ambg.measures.find((m) => m.verdict === 'incomplet'), u = m0 && m0.unexplained.find((x) => x.contacts.length > 0);
+	check(m0 && m0.rule === 'a2' && u, `C1#1: o măsură incomplet (a2) cu un element care are contacte pe tije — ${m0 ? m0.verdict + ' ' + m0.rule : 'niciuna'}`);
+	if (u) {
+		const sb = (x) => { const t = Buffer.from(x, 'utf8'), n = Buffer.alloc(4); n.writeUInt32LE(t.length); return Buffer.concat([n, t]); };
+		const i32 = (v) => { const n = Buffer.alloc(4); n.writeInt32LE(v); return n; };
+		const SRC = ['trăsătură', 'masă', 'residual', 'disagree'], ROLE = ['explicat', 'neexplicat', 'blochează', 'scutit'], AT = ['liber', 'corp', 'cap', 'nedecis'];
+		const pat = Buffer.concat([Buffer.from([SRC.indexOf(u.source)]), i32(u.id), sb(u.kind), sb(u.class), Buffer.from([ROLE.indexOf(u.role)]), i32(u.contacts.length), i32(u.contacts[0].stem), Buffer.from([AT.indexOf(u.contacts[0].at)])]);
+		const amb = cb.subarray(ct.AMBG.at, ct.AMBG.at + 8 + ct.AMBG.len), k = amb.indexOf(pat);
+		check(k >= 0 && amb.indexOf(pat, k + 1) < 0, `C1#1: elementul găsit o singură dată în AMBG (${k})`);
+		if (k >= 0 && amb.indexOf(pat, k + 1) < 0) {
+			const at = ct.AMBG.at + k, roleAt = at + 1 + 4 + sb(u.kind).length + sb(u.class).length, stemAt = roleAt + 1 + 4;
+			negative('element neexplicat cu rolul 9', refit(set(cb, (b) => { b[roleAt] = 9; })), 'enum');
+			negative('contact pe tijă cu locul 7', refit(set(cb, (b) => { b[stemAt + 4] = 7; })), 'enum');
+			negative('contact pe o tijă inexistentă', refit(set(cb, (b) => b.writeInt32LE(9999, stemAt))), 'referință');
+		}
+	}
 }
 
 // ------------------------------------------------------------------ 8. dimensiuni

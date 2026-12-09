@@ -880,6 +880,256 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 			G.gaps.push_back(g);
 		}
 	}
+
+	// 11. (2f) CERNEALA NEEXPLICATĂ și DEZACORDURILE dintre reprezentări. Stratul 1 nu hotărăște nimic: expune tot, fără
+	//     niciun prag de mărime sau de contrast (un pixel neexplicat e raportat ca oricare altul). Invarianții: apartenența
+	//     fiecărui pixel de cerneală (masa, muchia sau nodul care îl deține — pasul 7), conexitatea 8 a măștii, regiunile
+	//     închise de graful desenat (conexitate 8/4), ciclurile din incidențe și incluziunea (punct în poligon); nicio
+	//     lungime, grosime, unghi sau raport. Clasele (residual, gaură-deschisă) se dau tot numai prin incidență.
+	{
+		const int nN = (int)nodes.size(), nE = (int)edges.size(), nM = (int)masses.size();
+		// proprietarul unui pixel de cerneală: masa m → m; muchia k → nM + k; nodul id → nM + nE + id; −1 = niciunul
+		auto ownerOf = [&](int i) -> int {
+			if (hasCore && core[i] && massOf[i] >= 0) return massOf[i];
+			const int o = own[i];
+			if (o < 0) return -1;
+			const int el = elAt[o];
+			return el > 0 ? nM + el - 1 : el < 0 ? nM + nE + (-el - 1) : -1;
+		};
+		auto isolated = [&](int id) { return (size_t)id >= inc.size() || inc[id].empty(); };
+		auto touchOut = [&](const std::set<int>& es, const std::set<int>& ns, const std::set<int>& ms) {
+			GTouch t;
+			for (int k : es) t.edges.push_back(edgeId[k]);
+			for (int id : ns) t.nodes.push_back(nodeId[id]);
+			t.masses.assign(ms.begin(), ms.end());
+			std::sort(t.edges.begin(), t.edges.end()); std::sort(t.nodes.begin(), t.nodes.end());
+			return t;
+		};
+		auto addOwner = [&](int q, std::set<int>& es, std::set<int>& ns, std::set<int>& ms) {
+			if (q < 0) return;
+			if (q < nM) ms.insert(q); else if (q < nM + nE) es.insert(q - nM); else ns.insert(q - nM - nE);
+		};
+		auto boxOf = [&](const std::vector<int>& px) {
+			std::array<double, 4> b{{js::INF, js::INF, -js::INF, -js::INF}};
+			for (int i : px) { const double x = toX(i), y = toY(i); b[0] = js::min2(b[0], x); b[1] = js::min2(b[1], y); b[2] = js::max2(b[2], x); b[3] = js::max2(b[3], y); }
+			return b;
+		};
+
+		// 11a. residual: pixelii deținuți de un nod izolat (grad 0: nicio muchie) sau de niciun element, în afara benzii oricărei
+		//      primitive (aceeași bandă cu care pasul 6 dă pixelii primitivelor; o primitivă de un singur punct — discul ei)
+		std::vector<uint8_t> cand((size_t)N, 0);
+		for (int i = 0; i < N; i++) {
+			if (!ink[i]) continue;
+			const int q = ownerOf(i);
+			if (q < 0 || (q >= nM + nE && isolated(q - nM - nE))) cand[i] = 1;
+		}
+		for (const auto& Lp : lines) {
+			const Line& L = *Lp;
+			const auto& p = L.points; const double r = U(L.thickness) / 2 + PX;
+			auto seg = [&](double ax, double ay, double bx, double by) {
+				const int x0 = (int)js::max2(0, js::floor(js::min2(ax, bx) - r)), x1 = (int)js::min2(W - 3, js::ceil(js::max2(ax, bx) + r));
+				const int y0 = (int)js::max2(0, js::floor(js::min2(ay, by) - r)), y1 = (int)js::min2(H - 3, js::ceil(js::max2(ay, by) + r));
+				for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+					const int i = (y + 1) * W + x + 1;
+					if (cand[i] && distToSeg(x, y, ax, ay, bx, by) <= r) cand[i] = 0;
+				}
+			};
+			for (size_t k = 1; k < p.size(); k++) if (!gapAt(L, k)) seg(p[k - 1][0], p[k - 1][1], p[k][0], p[k][1]);
+			if (L.closed && p.size() > 2) seg(p.back()[0], p.back()[1], p[0][0], p[0][1]);
+			if (p.size() == 1) seg(p[0][0], p[0][1], p[0][0], p[0][1]);
+		}
+		std::vector<int32_t> rz((size_t)N, -1);
+		for (int i0 = 0; i0 < N; i0++) {
+			if (!cand[i0] || rz[i0] >= 0) continue;
+			const int id = (int)G.residual.size();
+			std::vector<int> C{i0}; rz[i0] = id;
+			for (size_t h = 0; h < C.size(); h++) for (int d : NB) { const int b = C[h] + d; if (cand[b] && rz[b] < 0) { rz[b] = id; C.push_back(b); } }
+			std::sort(C.begin(), C.end());
+			GResidual R; R.id = id; R.area = (double)C.size(); R.runs = runsOf(C); R.box = boxOf(C);
+			std::set<int> ow, es, ns, ms;
+			double c = -js::INF;
+			for (int a : C) {
+				const int x = toX(a), y = toY(a);
+				c = js::max2(c, model.Pat(x, y) - model.svi(y * model.w + x));
+				const int q = ownerOf(a);
+				if (q >= nM + nE) { const int nd = q - nM - nE; ow.insert(nd); for (int m : nodes[nd].masses) ms.insert(m); }
+				for (int d : NB) { const int b = a + d; if (ink[b] && rz[b] != id) addOwner(ownerOf(b), es, ns, ms); }
+			}
+			R.contrast = c;
+			// clasa, numai prin incidență: nicio muchie și niciun alt nod în jur (nici primitivă — e în afara benzilor) și O
+			// SINGURĂ masă atinsă (direct sau prin nodul care deține cerneala) = cerneala de contur a acelei mase
+			R.cls = es.empty() && ns.empty() && ms.size() == 1 ? "contur-masă" : "neexplicat";
+			for (int nd : ow) R.owners.push_back(nodeId[nd]);
+			std::sort(R.owners.begin(), R.owners.end());
+			R.touches = touchOut(es, ns, ms);
+			G.residual.push_back(std::move(R));
+		}
+
+		// componentele grafului: nodurile și masele, unite de muchii și de incidențele nod–masă
+		std::vector<int> par((size_t)nN + nM);
+		for (size_t v = 0; v < par.size(); v++) par[v] = (int)v;
+		auto root = [&](int v) { while (par[v] != v) { par[v] = par[par[v]]; v = par[v]; } return v; };
+		auto unite = [&](int u, int v) { u = root(u); v = root(v); if (u == v) return false; par[v] = u; return true; };
+		for (const auto& e : edges) if (e.alive) unite(e.a, e.b);
+		for (int id = 0; id < nN; id++) if (nodes[id].alive) for (int m : nodes[id].masses) unite(id, nN + m);
+		auto compOf = [&](int q) { return q < 0 ? -1 : q < nM ? root(nN + q) : q < nM + nE ? root(edges[q - nM].a) : root(q - nM - nE); };
+
+		// 11b. conexiune: o componentă 8-conexă a măștii care ține două componente ale grafului (contactul lor, pe perechi)
+		std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> seam;
+		const int FW[4] = {1, W - 1, W, W + 1};
+		for (int i = 0; i < N; i++) {
+			if (!ink[i]) continue;
+			const int ci = compOf(ownerOf(i)); if (ci < 0) continue;
+			for (int d : FW) {
+				const int j = i + d; if (j >= N || !ink[j]) continue;
+				const int cj = compOf(ownerOf(j)); if (cj < 0 || cj == ci) continue;
+				if (ci < cj) seam[{ci, cj}].push_back({i, j}); else seam[{cj, ci}].push_back({j, i});
+			}
+		}
+		for (const auto& kv : seam) {
+			GDisagree D; D.kind = "conexiune";
+			std::set<int> pa, pb, ea, na, ma, eb, nb, mb;
+			for (const auto& ij : kv.second) { pa.insert(ij.first); pb.insert(ij.second); }
+			for (int i : pa) addOwner(ownerOf(i), ea, na, ma);
+			for (int i : pb) addOwner(ownerOf(i), eb, nb, mb);
+			std::set<int> all(pa.begin(), pa.end()); all.insert(pb.begin(), pb.end());
+			const std::vector<int> px(all.begin(), all.end());
+			D.box = boxOf(px);
+			for (int i : px) D.pixels.push_back(Pair{{(double)toX(i), (double)toY(i)}});
+			D.a = touchOut(ea, na, ma); D.b = touchOut(eb, nb, mb);
+			std::set<int> et = ea, nt = na, mt = ma; et.insert(eb.begin(), eb.end()); nt.insert(nb.begin(), nb.end()); mt.insert(mb.begin(), mb.end());
+			D.touches = touchOut(et, nt, mt);
+			G.disagree.push_back(std::move(D));
+		}
+
+		// 11c. gaură-deschisă: o față a măștii (hârtie închisă) pe al cărei contur graful n-are niciun ciclu — muchiile și masele
+		//      care o mărginesc (pasul 9) formează o pădure — și care nu e gaura proprie a unei mase
+		auto massHole = [&](const FaceW& F, int fi) { for (int m : F.Ms) if (indexOf(masses[m].faces, fi) >= 0) return true; return false; };
+		auto faceBox = [&](const FaceW& F) {
+			std::array<double, 4> b{{js::INF, js::INF, -js::INF, -js::INF}};
+			for (const auto& r : F.runs) { b[0] = js::min2(b[0], r[1]); b[1] = js::min2(b[1], r[0]); b[2] = js::max2(b[2], r[2]); b[3] = js::max2(b[3], r[0]); }
+			return b;
+		};
+		for (size_t fi = 0; fi < faces.size(); fi++) {
+			const FaceW& F = faces[fi];
+			if (massHole(F, (int)fi)) continue;
+			std::map<int, int> lp;
+			auto lf = [&](int v) { if (!lp.count(v)) lp[v] = v; while (lp[v] != v) { lp[v] = lp[lp[v]]; v = lp[v]; } return v; };
+			auto lu = [&](int u, int v) { u = lf(u); v = lf(v); if (u == v) return false; lp[v] = u; return true; };
+			bool cycle = false;
+			std::set<std::pair<int, int>> links;
+			for (int k : F.E) {
+				const Edge& e = edges[k]; if (!e.alive) continue;
+				if (e.a == e.b || !lu(e.a, e.b)) { cycle = true; break; }
+				for (int v : {e.a, e.b}) for (int m : nodes[v].masses) if (indexOf(F.Ms, m) >= 0) links.insert({v, m});
+			}
+			if (!cycle) for (const auto& l : links) if (!lu(l.first, nN + l.second)) { cycle = true; break; }
+			if (cycle) continue;
+			// clasa, numai prin incidență: elementele conturului (muchiile cu nodurile lor, masele) formează UN singur arbore
+			// („contur-conex”: graful are toate legăturile, masca are doar mai multe contacte între ele) sau mai mulți
+			// („contur-rupt”: graful nu leagă conturul pe care masca îl închide; și conturul fără niciun element)
+			std::set<int> parts;
+			for (int k : F.E) if (edges[k].alive) parts.insert(lf(edges[k].a));
+			for (int m : F.Ms) parts.insert(lf(nN + m));
+			GDisagree D; D.kind = "gaură-deschisă"; D.face = (int)fi; D.box = faceBox(F);
+			D.cls = parts.size() == 1 ? "contur-conex" : "contur-rupt";
+			std::set<int> es, ns, ms(F.Ms.begin(), F.Ms.end());
+			for (int k : F.E) if (edges[k].alive) { es.insert(k); ns.insert(edges[k].a); ns.insert(edges[k].b); }
+			D.touches = touchOut(es, ns, ms);
+			G.disagree.push_back(std::move(D));
+		}
+
+		// 11d. ciclu-fără-gaură: graful DESENAT în plan — fiecare masă ca regiune 2D (pixelii nucleului ei), fiecare muchie și
+		//      fiecare nod prin pixelii lor (elAt), fiecare incidență nod–masă prin cerneala contactului ei (celula pasului 7 a
+		//      pixelului de schelet a cărui cerneală atinge masa, când elementul lui e incident cu ea — pasul 8). Regiunile pe
+		//      care desenul le închide (componentele 4-conexe ale restului, fără cea a chenarului) au fie hârtie (o gaură pe care
+		//      o are și masca), fie numai cerneală. O regiune fără hârtie e un ciclu al GRAFULUI fără gaură numai dacă muchiile
+		//      de pe conturul ei, fără mase, închid un ciclu; dacă ciclul are nevoie de o masă, el trece prin regiunea 2D a
+		//      masei — o coardă care nu închide hârtie nu se numără. Numai incidență, conexitate 8/4 și apartenență.
+		{
+			std::vector<uint8_t> drawn((size_t)N, 0), seed((size_t)N, 0);
+			std::vector<int32_t> lab((size_t)N, -1);   // proprietarul desenat, în codul lui ownerOf
+			auto code = [&](int el) { return el > 0 ? nM + el - 1 : nM + nE + (-el - 1); };
+			for (int i = 0; i < N; i++) {
+				if (!ink[i]) continue;
+				if (hasCore && core[i] && massOf[i] >= 0) { drawn[i] = 1; lab[i] = massOf[i]; continue; }
+				if (elAt[i]) { drawn[i] = 1; lab[i] = code(elAt[i]); }
+			}
+			auto incident = [&](int el, int m) {
+				if (el < 0) return nodes[-el - 1].masses.count(m) > 0;
+				const Edge& e = edges[el - 1];
+				return nodes[e.a].masses.count(m) > 0 || nodes[e.b].masses.count(m) > 0;
+			};
+			for (int m = 0; m < nM; m++) for (int a : masses[m].px) for (int d : NB) {
+				const int c = a + d; if (!rest(c)) continue;
+				const int s = own[c]; if (s < 0 || !elAt[s]) continue;
+				if (incident(elAt[s], m)) seed[s] = 1;
+			}
+			for (int i = 0; i < N; i++) if (!drawn[i] && rest(i) && own[i] >= 0 && seed[own[i]]) { drawn[i] = 1; lab[i] = code(elAt[own[i]]); }
+			std::vector<int32_t> reg((size_t)N, -1);
+			for (int i0 = 0, rc = 0; i0 < N; i0++) {
+				if (drawn[i0] || reg[i0] >= 0) continue;
+				std::vector<int> px{i0}; reg[i0] = rc;
+				for (size_t h = 0; h < px.size(); h++) {
+					const int a = px[h], x = a % W;
+					const int bs[4] = {x > 0 ? a - 1 : -1, x < W - 1 ? a + 1 : -1, a - W, a + W};
+					for (int b2 : bs) if (b2 >= 0 && b2 < N && !drawn[b2] && reg[b2] < 0) { reg[b2] = rc; px.push_back(b2); }
+				}
+				if (rc++ == 0) continue; // afară (chenarul)
+				bool paper = false;
+				for (int a : px) if (!ink[a]) { paper = true; break; }
+				if (paper) continue;
+				std::set<int> es, ns, ms;
+				for (int a : px) for (int d : NB) { const int b2 = a + d; if (drawn[b2]) addOwner(lab[b2], es, ns, ms); }
+				std::map<int, int> lp;
+				auto lf = [&](int v) { if (!lp.count(v)) lp[v] = v; while (lp[v] != v) { lp[v] = lp[lp[v]]; v = lp[v]; } return v; };
+				bool cycle = false;
+				for (int k : es) {
+					const Edge& e = edges[k]; if (!e.alive) continue;
+					const int u = lf(e.a), v = lf(e.b);
+					if (u == v) { cycle = true; break; }
+					lp[v] = u;
+				}
+				if (!cycle) continue;
+				GDisagree D; D.kind = "ciclu-fără-gaură"; D.box = boxOf(px);
+				D.touches = touchOut(es, ns, ms);
+				G.disagree.push_back(std::move(D));
+			}
+		}
+
+		// 11e. inel-plin: o primitivă închisă în al cărei interior (punct în poligon, regula par–impar) nu cade niciun pixel de
+		//      hârtie închisă — închisă printre primitive, plină în mască; se dau elementele grafului a căror cerneală e înăuntru
+		for (size_t li = 0; li < lines.size(); li++) {
+			const Line& L = *lines[li];
+			const auto& p = L.points;
+			if (!L.closed || p.size() < 3) continue;
+			double bx0 = js::INF, by0 = js::INF, bx1 = -js::INF, by1 = -js::INF;
+			for (const auto& q : p) { bx0 = js::min2(bx0, q[0]); by0 = js::min2(by0, q[1]); bx1 = js::max2(bx1, q[0]); by1 = js::max2(by1, q[1]); }
+			auto inside = [&](double x, double y) {
+				bool in = false;
+				for (size_t a = 0, b = p.size() - 1; a < p.size(); b = a++) {
+					const double ya = p[a][1], yb = p[b][1];
+					if ((ya > y) != (yb > y) && x < (p[b][0] - p[a][0]) * (y - ya) / (yb - ya) + p[a][0]) in = !in;
+				}
+				return in;
+			};
+			const int x0 = (int)js::max2(0, js::floor(bx0)), x1 = (int)js::min2(W - 3, js::ceil(bx1));
+			const int y0 = (int)js::max2(0, js::floor(by0)), y1 = (int)js::min2(H - 3, js::ceil(by1));
+			bool hole = false;
+			std::set<int> es, ns, ms;
+			for (int y = y0; y <= y1 && !hole; y++) for (int x = x0; x <= x1; x++) {
+				if (!inside(x, y)) continue;
+				const int i = (y + 1) * W + x + 1;
+				if (!ink[i]) { if (fid[i] > 0) { hole = true; break; } continue; }
+				addOwner(ownerOf(i), es, ns, ms);
+			}
+			if (hole) continue;
+			GDisagree D; D.kind = "inel-plin"; D.line = (int)li + 1; D.box = {{bx0, by0, bx1, by1}};
+			D.touches = touchOut(es, ns, ms);
+			G.disagree.push_back(std::move(D));
+		}
+		for (size_t k = 0; k < G.disagree.size(); k++) G.disagree[k].id = (int)k;
+	}
 	return G;
 }
 
@@ -905,6 +1155,10 @@ void mapGraph(Graph& g, const std::function<Pair(const Pair&)>& P, const std::fu
 	}
 	for (auto& F : g.faces) { const Pair q = P(Pair{{F.x, F.y}}); F.x = q[0]; F.y = q[1]; F.area = A(F.area); runs(F.runs); }
 	for (auto& G : g.gaps) { G.a = P(G.a); G.b = P(G.b); if (R) G.ink = (*R)(G.ink); }
+	// (2f) cutiile, pixelii și șirurile cernelii neexplicate și ale dezacordurilor, ca restul grafului
+	auto box = [&](std::array<double, 4>& b) { const Pair a = P(Pair{{b[0], b[1]}}), c = P(Pair{{b[2], b[3]}}); b = {{a[0], a[1], c[0], c[1]}}; };
+	for (auto& Rz : g.residual) { box(Rz.box); Rz.area = A(Rz.area); runs(Rz.runs); if (R) Rz.contrast = (*R)(Rz.contrast); }
+	for (auto& D : g.disagree) { box(D.box); for (auto& p : D.pixels) p = P(p); }
 }
 
 } // namespace lines

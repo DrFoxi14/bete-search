@@ -164,7 +164,23 @@ struct GSaddle { int a = 0, b = 0; double x = 0, y = 0, r = 0; };
 struct GMass { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> nodes; int holes = 0; std::vector<int> faces; std::vector<IPair> through; std::vector<GLobe> lobes; std::vector<GSaddle> saddles; };
 struct GFace { int id = 0; double x = 0, y = 0, area = 0; std::vector<Run> runs; std::vector<int> edges, masses; };
 struct GGap { int line = 0, k = 0; Pair a{{0, 0}}, b{{0, 0}}; double ink = 0; };
-struct Graph { std::vector<GNode> nodes; std::vector<GEdge> edges; std::vector<GMass> masses; std::vector<GFace> faces; std::vector<GGap> gaps; };
+// (2f) cerneala NEEXPLICATĂ și DEZACORDURILE dintre reprezentări — numai incidență, conexitate și incluziune, fără niciun
+// prag de mărime: Stratul 1 nu hotărăște nimic, doar expune. Cutia: [x0, y0, x1, y1] pe centrele pixelilor.
+struct GTouch { std::vector<int> edges, nodes, masses; };
+// residual: o componentă 8-conexă de cerneală pe care n-o revendică nicio muchie, nicio masă și nicio primitivă (token):
+// pixelii unui nod izolat (grad 0) în afara benzii oricărei primitive; owners = nodurile izolate care o dețin, touches = ce
+// atinge (vecin-8), contrast = hârtia − griul celui mai adânc pixel (aceeași unitate ca Line.contrast); cls (numai prin
+// incidență) = „contur-masă” (nicio muchie, niciun alt nod, o singură masă atinsă) sau „neexplicat”
+struct GResidual { int id = 0; double area = 0, contrast = 0; std::array<double, 4> box{{0, 0, 0, 0}}; std::vector<Run> runs; std::vector<int> owners; GTouch touches; std::string cls; };
+// disagree: kind „conexiune” (masca leagă două componente ale grafului: a | b, pixelii de contact), „gaură-deschisă” (o față
+// a măștii fără niciun ciclu al grafului pe conturul ei; cls „contur-conex” = elementele conturului formează un singur
+// arbore, „contur-rupt” = altfel), „ciclu-fără-gaură” (o regiune închisă de graful desenat, fără hârtie, în jurul căreia
+// muchiile singure — fără mase — închid un ciclu), „inel-plin” (o primitivă închisă fără hârtie închisă în interior)
+struct GDisagree {
+	int id = 0; std::string kind, cls; std::array<double, 4> box{{0, 0, 0, 0}}; std::vector<Pair> pixels;
+	GTouch a, b, touches; int face = -1, line = -1;
+};
+struct Graph { std::vector<GNode> nodes; std::vector<GEdge> edges; std::vector<GMass> masses; std::vector<GFace> faces; std::vector<GGap> gaps; std::vector<GResidual> residual; std::vector<GDisagree> disagree; };
 
 struct Result {
 	std::vector<LineP> lines;

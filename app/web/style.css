@@ -17,6 +17,7 @@
 	--v-ambiguu: #ffb020;
 	--v-partiala: #8796ad;
 	--v-contradictie: #ff4d5e;
+	--v-incomplet: #e05cc4;
 	--v-necitit: #ff7a1a;
 	--v-gol: #8a909c;
 	--v-nedeterminat: #a3aab7;
@@ -88,6 +89,7 @@ main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
 .v-ambiguu { color: var(--v-ambiguu); }
 .v-parțială { color: var(--v-partiala); }
 .v-contradicție { color: var(--v-contradictie); }
+.v-incomplet { color: var(--v-incomplet); }
 .v-necitit { color: var(--v-necitit); }
 .v-gol { color: var(--v-gol); }
 .v-căutare-incompletă { color: var(--v-cautare); }
@@ -109,6 +111,7 @@ main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
 .band.b-ambiguu { fill: var(--v-ambiguu); color: var(--v-ambiguu); fill-opacity: 0.14; }
 .band.b-parțială { fill: var(--v-partiala); color: var(--v-partiala); }
 .band.b-contradicție { fill: var(--v-contradictie); color: var(--v-contradictie); fill-opacity: 0.15; }
+.band.b-incomplet { fill: var(--v-incomplet); color: var(--v-incomplet); fill-opacity: 0.15; }
 .band.b-necitit { fill: var(--v-necitit); color: var(--v-necitit); fill-opacity: 0.15; }
 .band.b-gol { fill: url(#hatch); color: var(--v-gol); fill-opacity: 0.25; }
 .band.b-nedeterminat { fill: var(--v-nedeterminat); color: var(--v-nedeterminat); fill-opacity: 0.06; }
@@ -138,6 +141,10 @@ aside#side { display: flex; flex-direction: column; min-height: 0; background: v
 .pill.v-consistent { background: rgba(43,179,163,0.18); color: var(--v-consistent); }
 .pill.v-rezolvat-prin-ecuație { background: rgba(76,157,255,0.18); }
 .pill.v-rezolvat-prin-tuplet-implicit { background: rgba(155,123,255,0.18); }
+.pill.v-incomplet { background: rgba(224,92,196,0.18); }
+.pill.r-blochează { background: rgba(224,92,196,0.18); color: var(--v-incomplet); }
+.pill.r-neexplicat { background: rgba(255,176,32,0.16); color: var(--v-ambiguu); }
+.pill.r-scutit, .pill.r-explicat { background: rgba(133,140,153,0.16); color: var(--muted); }
 .pill.v-ambiguu { background: rgba(255,176,32,0.18); }
 .pill.v-contradicție { background: rgba(255,77,94,0.18); }
 .pill.v-necitit { background: rgba(255,122,26,0.18); }

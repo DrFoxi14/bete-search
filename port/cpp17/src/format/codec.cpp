@@ -191,6 +191,12 @@ void perf(W& w, const Perf& p) {
 	w.rat(p.total); w.f64(p.totalSec);
 }
 
+void uelem(W& w, const UElem& u) {
+	w.u8(u.source); w.i32(u.id); w.str(u.kind); w.str(u.cls); w.u8(u.role);
+	w.count(u.contacts.size()); for (const auto& c : u.contacts) { w.i32(c.stem); w.u8(c.at); }
+	w.i32s(u.exempt); w.i32s(u.heads); w.i32s(u.stems); w.i32s(u.beams);
+}
+
 void ambg(W& w, const Ambg& a) {
 	w.u8(a.ok); w.str(a.error);
 	w.count(a.measures.size());
@@ -203,6 +209,8 @@ void ambg(W& w, const Ambg& a) {
 		w.rat(m.flags & 4 ? m.sumReadable : unused());
 		w.str(m.overflow); w.str(m.search);
 		w.val(m.detail); w.vals(m.signals);
+		w.str(m.blocked); w.str(m.rule);
+		w.count(m.unexplained.size()); for (const auto& u : m.unexplained) uelem(w, u);
 	}
 	w.count(a.vars.size());
 	for (const auto& v : a.vars) { w.i32(v.id); w.str(v.kind); w.i32s(v.stems); w.i32s(v.events); w.i32s(v.measures); w.strs(v.readings); w.i32s(v.options); w.i32(v.value); }
@@ -210,6 +218,7 @@ void ambg(W& w, const Ambg& a) {
 	w.count(a.alternatives.size());
 	for (const auto& x : a.alternatives) { w.i32(x.signal); w.str(x.kind); w.i32s(x.stems); w.i32s(x.heads); w.strs(x.readings); w.count(x.altPos.size()); for (double p : x.altPos) w.f64(p); }
 	w.vals(a.staffSignals); w.vals(a.scoreSignals); w.strs(a.uncovered);
+	w.count(a.unexplained.size()); for (const auto& u : a.unexplained) uelem(w, u);
 }
 
 // ------------------------------------------------------------------ citirea
@@ -397,11 +406,18 @@ void perf(Rd& r, Perf& p) {
 	p.total = r.rat(); p.totalSec = r.f64();
 }
 
+void uelem(Rd& r, UElem& u) {
+	u.source = r.e8(3, "AMBG.unexplained.source"); u.id = r.i32(); u.kind = r.str(); u.cls = r.str(); u.role = r.e8(3, "AMBG.unexplained.role");
+	u.contacts.resize(r.count(5));
+	for (auto& c : u.contacts) { c.stem = r.i32(); c.at = r.e8(3, "AMBG.unexplained.contact.at"); }
+	u.exempt = r.i32s(); u.heads = r.i32s(); u.stems = r.i32s(); u.beams = r.i32s();
+}
+
 void ambg(Rd& r, Ambg& a) {
 	a.ok = r.e8(1, "AMBG.ok"); a.error = r.str();
-	a.measures.resize(r.count(98));
+	a.measures.resize(r.count(110));
 	for (auto& m : a.measures) {
-		m.measure = r.i32(); m.verdict = r.str(); m.flags = r.e8(7, "AMBG.measure.flags");
+		m.measure = r.i32(); m.verdict = r.str(); m.flags = r.e8(15, "AMBG.measure.flags");
 		m.total = r.unusedRat(m.flags & 1); m.totals = r.rats();
 		m.gapKind = r.str(); m.gap = r.unusedRat(!m.gapKind.empty());
 		m.readings = r.str(); m.solutions = r.str(); m.via = r.str();
@@ -409,6 +425,9 @@ void ambg(Rd& r, Ambg& a) {
 		m.sumReadable = r.unusedRat(m.flags & 4);
 		m.overflow = r.str(); m.search = r.str();
 		m.detail = r.val(); m.signals = r.vals();
+		m.blocked = r.str(); m.rule = r.str();
+		m.unexplained.resize(r.count(34));
+		for (auto& u : m.unexplained) uelem(r, u);
 	}
 	a.vars.resize(r.count(32));
 	for (auto& v : a.vars) { v.id = r.i32(); v.kind = r.str(); v.stems = r.i32s(); v.events = r.i32s(); v.measures = r.i32s(); v.readings = r.strs(); v.options = r.i32s(); v.value = r.i32(); }
@@ -420,6 +439,8 @@ void ambg(Rd& r, Ambg& a) {
 		for (auto& p : x.altPos) p = r.f64();
 	}
 	a.staffSignals = r.vals(); a.scoreSignals = r.vals(); a.uncovered = r.strs();
+	a.unexplained.resize(r.count(34));
+	for (auto& u : a.unexplained) uelem(r, u);
 }
 
 // ------------------------------------------------------------------ referințele dintre chunk-uri
@@ -471,6 +492,13 @@ void checkRefs(const Doc& d, uint64_t at) {
 	for (const auto& s : d.perf.spans) { R.in(measures, s.measure, "PERF.span.measure"); R.in(staves, s.staff, "PERF.span.staff"); }
 	for (const auto& n : d.perf.notes) { R.in(staves, n.staff, "PERF.note.staff"); R.in(events, n.event, "PERF.note.event"); R.in(notes, n.head, "PERF.note.head"); R.in(measures, n.measure, "PERF.note.measure"); }
 	for (const auto& m : d.ambg.measures) { R.in(measures, m.measure, "AMBG.measure"); R.all(vars, m.vars, "AMBG.measure.vars"); R.all(events, m.unread, "AMBG.measure.unread"); }
+	const auto uRefs = [&](const UElem& u) {
+		for (const auto& c : u.contacts) R.in(stems, c.stem, "AMBG.unexplained.contact.stem");
+		R.all(stems, u.exempt, "AMBG.unexplained.exempt"); R.all(heads, u.heads, "AMBG.unexplained.heads");
+		R.all(stems, u.stems, "AMBG.unexplained.stems"); R.all(beams, u.beams, "AMBG.unexplained.beams");
+	};
+	for (const auto& m : d.ambg.measures) for (const auto& u : m.unexplained) uRefs(u);
+	for (const auto& u : d.ambg.unexplained) uRefs(u);
 	for (const auto& v : d.ambg.vars) { R.all(stems, v.stems, "AMBG.variable.stems"); R.all(events, v.events, "AMBG.variable.events"); R.all(measures, v.measures, "AMBG.variable.measures"); }
 	for (const auto& x : d.ambg.alternatives) {
 		if (x.signal < 0 || (size_t)x.signal >= d.ambg.layer3Signals.size()) R.fail("AMBG.alternative.signal: indice în afara semnalelor Stratului 3: " + std::to_string(x.signal));

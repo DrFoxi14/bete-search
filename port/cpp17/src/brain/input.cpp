@@ -199,6 +199,86 @@ In fromJSON(const JV& G) {
 			in.tuplets.push_back(std::move(o));
 		}
 	}
+	// (2f) cerneala neexplicată — cheile OBLIGATORII G.unexplained, G.residual, G.disagree (Straturile 1–3): o cheie lipsă
+	// nu înseamnă „nimic neexplicat”, ci un contract incomplet
+	{
+		const auto known = [&](const std::map<int, size_t>& at, int id, const std::string& what, const std::string& w) { if (!at.count(id)) bad(w + ": " + what + " " + std::to_string(id) + " nu există"); };
+		const auto common = [&](const JV& x, const std::string& w, IUnexplained& u) {
+			u.id = intOf(x, "id", w);
+			u.staves = intsOf(x, "staves", w);
+			for (int s : u.staves) knownStaff(s, w);
+			const JV& ms = arrOf(x, "measures", w);
+			for (size_t k = 0; k < ms.a.size(); k++) {
+				const std::string wm = w + ".measures[" + std::to_string(k) + "]";
+				IUMeasure m;
+				m.staff = intOf(ms.a[k], "staff", wm); knownStaff(m.staff, wm);
+				const JV& b = arrOf(ms.a[k], "bars", wm);
+				if (b.a.size() != 2) bad(wm + ".bars trebuie să aibă două elemente (stânga, dreapta)");
+				int lr[2] = {-1, -1};
+				for (int e = 0; e < 2; e++) {
+					if (b.a[e].kind == JV::Null) continue;
+					lr[e] = toInt(b.a[e], wm + ".bars");
+					if (!barIds.count(lr[e])) bad(wm + ": bara " + std::to_string(lr[e]) + " nu există");
+				}
+				m.left = lr[0]; m.right = lr[1];
+				m.crosses = intsOf(ms.a[k], "crosses", wm);
+				for (int c : m.crosses) if (!barIds.count(c)) bad(wm + ": bara " + std::to_string(c) + " nu există");
+				u.measures.push_back(std::move(m));
+			}
+			const JV& t = need(x, "touches", w);
+			u.heads = intsOf(t, "heads", w + ".touches"); for (int h : u.heads) known(headAt, h, "capul", w);
+			u.stems = intsOf(t, "stems", w + ".touches"); for (int s : u.stems) known(stemAt, s, "tija", w);
+			u.beams = intsOf(t, "beams", w + ".touches");
+			u.barlines = intsOf(t, "barlines", w + ".touches"); for (int b : u.barlines) if (!barIds.count(b)) bad(w + ": bara " + std::to_string(b) + " nu există");
+			u.rows = !arrOf(t, "rows", w + ".touches").a.empty();
+		};
+		const JV& ux = arrOf(G, "unexplained", "G");
+		for (size_t i = 0; i < ux.a.size(); i++) {
+			const std::string w = at("unexplained", i);
+			IUnexplained u;
+			const JV& k = need(ux.a[i], "kind", w);
+			if (k.kind != JV::Str || (k.s != "trăsătură" && k.s != "masă")) bad(w + ".kind trebuie să fie \"trăsătură\" sau \"masă\"");
+			u.source = k.s == "trăsătură" ? U_STROKE : U_MASS;
+			common(ux.a[i], w, u);
+			const JV& sc = arrOf(ux.a[i], "stemContacts", w);
+			for (size_t c = 0; c < sc.a.size(); c++) {
+				const std::string wc = w + ".stemContacts[" + std::to_string(c) + "]";
+				const int st = intOf(sc.a[c], "stem", wc); known(stemAt, st, "tija", wc);
+				const JV& a = need(sc.a[c], "at", wc);
+				int where = -1;
+				if (a.kind == JV::Str) where = a.s == "liber" ? AT_FREE : a.s == "corp" ? AT_BODY : a.s == "cap" ? AT_HEAD : a.s == "nedecis" ? AT_UNDECIDED : -1;
+				if (where < 0) bad(wc + ".at trebuie să fie \"liber\", \"corp\", \"cap\" sau \"nedecis\"");
+				u.contacts.emplace_back(st, where);
+			}
+			in.unexplained.push_back(std::move(u));
+		}
+		const JV& rz = arrOf(G, "residual", "G");
+		for (size_t i = 0; i < rz.a.size(); i++) {
+			const std::string w = at("residual", i);
+			IUnexplained u;
+			u.source = U_RESIDUAL;
+			const JV& c = need(rz.a[i], "class", w);
+			if (c.kind != JV::Str || (c.s != "contur-masă" && c.s != "neexplicat")) bad(w + ".class trebuie să fie \"contur-masă\" sau \"neexplicat\"");
+			u.cls = c.s;
+			common(rz.a[i], w, u);
+			in.unexplained.push_back(std::move(u));
+		}
+		const JV& dg = arrOf(G, "disagree", "G");
+		for (size_t i = 0; i < dg.a.size(); i++) {
+			const std::string w = at("disagree", i);
+			IUnexplained u;
+			u.source = U_DISAGREE;
+			const JV& k = need(dg.a[i], "kind", w);
+			if (k.kind != JV::Str || k.s.empty()) bad(w + ".kind trebuie să fie un șir nevid");
+			u.kind = k.s;
+			if (const JV* c = dg.a[i].get("class")) {
+				if (c->kind != JV::Str || (c->s != "contur-conex" && c->s != "contur-rupt")) bad(w + ".class trebuie să fie \"contur-conex\" sau \"contur-rupt\"");
+				u.cls = c->s;
+			}
+			common(dg.a[i], w, u);
+			in.unexplained.push_back(std::move(u));
+		}
+	}
 	return in;
 }
 

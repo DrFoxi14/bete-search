@@ -37,7 +37,7 @@ Pe stdin, pentru fiecare cerere: o linie JSON (antetul), apoi octeții imaginii.
 - `rgba8`: W·H·4 octeți (ImageData.data).
 
 Pe stdout: câte o linie NDJSON pe cerere,
-`{"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…},"brain":{…},"inspect":[…]}` sau
+`{"id":…,"ok":true,"res":{lines, chains, tokens, graph, residual, disagree, stats},"relations":{…},"brain":{…},"inspect":[…]}` sau
 `{"id":…,"ok":false,"error":"…"}`. Orice cheie în `opts` e refuzată explicit (D-C3). Limita: `width · height ≤ 2^31 − 1`
 (indicii de pixel ai motorului sunt `int32`); peste ea antetul e refuzat explicit și lotul se oprește (codul 2), ca la
 orice antet de nefolosit.
@@ -51,9 +51,31 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `thick`), `stems` (fără `accidentals`, steaguri, `measure`, `confidence`), `heads` (fără `massId`, `dots`, `measure`,
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
-`poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY), `staffSignals`, `stats`.
+`poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY), `staffSignals`, `residual`,
+`disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor.
+
+**2f (cerneala neexplicată, fără geamăn JS).** `res.residual[]` (Stratul 1): componentele 8-conexe de cerneală pe care
+nu le revendică nicio muchie, masă sau primitivă — `{id, class, area, box, contrast, runs, owners, touches{edges, nodes,
+masses}}`, fără niciun prag de mărime; `class` (numai prin incidență) = `contur-masă` (nicio muchie, niciun alt nod, o
+singură masă atinsă) sau `neexplicat`. `res.disagree[]`: dezacordurile dintre mască și graf/primitive — `kind`
+`conexiune` (masca leagă două componente ale grafului; `pixels`, `a`, `b`), `gaură-deschisă` (`face`: hârtie închisă
+fără ciclu al grafului pe contur; `class` `contur-conex` dacă elementele conturului formează un singur arbore, altfel
+`contur-rupt`), `ciclu-fără-gaură` (o regiune închisă de graful DESENAT — masele ca regiuni 2D, muchiile / nodurile prin
+pixelii lor, incidențele nod–masă prin cerneala contactului — fără hârtie, în jurul căreia muchiile singure închid un
+ciclu; o coardă a unei mase nu se numără dacă nu închide hârtie), `inel-plin` (`line`: primitivă închisă fără hârtie
+închisă înăuntru); fiecare cu `box` și `touches`. `relations.residual[]` / `relations.disagree[]` (același `id`):
+`class` (residual: `contur-masă` numai dacă singura masă e un cap clasificat de nucleu, altfel `neexplicat`;
+gaură-deschisă: clasa din res), `staves` (prin incidență, altfel prin incluziune între rândurile de margine), `measures
+[{staff, bars [stânga, dreapta], crosses}]` (ordinea u față de bare) și `touches {heads, stems, beams, barlines, rows
+[[portativ, rând]…], strokes, masses}` (trăsăturile / masele pe care nucleul nu le clasifică).
+`relations.unexplained[]` (2f · partea 2, Stratul 3): trăsăturile pe care nucleul nu le clasifică (nici rând de
+portativ, tijă, grindă, bară, nici inelul unui cap) — `{id (trăsătura), kind "trăsătură", lineIds, edges, box}` — și
+masele care nu sunt capete — `{id (masa), kind "masă", area, box}` —, fiecare cu `staves`, `measures`, `touches` (ca mai
+sus) și `stemContacts [{stem, at}]`: nodul comun cu trăsătura unei tije finale e capătul ei `liber`, capătul dinspre
+`cap`, un nod interior (`corp`) sau, la o tijă fără sens hotărât, un capăt `nedecis`. Numai incidență; nicio durată.
+Stratul 4 le citește pe toate trei (cheile sunt obligatorii în contractul lui).
 
 `brain` = Stratul 4 nativ (vezi „Stratul 4” mai jos), calculat DOAR din JSON-ul `relations` (motorul îl scrie, apoi îl
 citește înapoi: Stratul 4 nu vede structurile interne, pixelii sau `res.lines`).
@@ -118,9 +140,22 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   `parțială` (interval deschis, unica soluție are Σ < T) · `contradicție` (nicio citire nu satisface: lipsa / excesul
   exact sau `totals`; ori `cuplaj`: măsura are soluții, dar nu împreună cu cele legate de aceleași variabile) ·
   `nedeterminat` (T necunoscut: `totals`) · `necitit` (un eveniment fără nicio citire: tijă fără cap, cap fără tijă, cap
-  pe mai multe tije, acord contradictoriu, eveniment pe bară) · `gol` · `căutare-incompletă` · `depășire-aritmetică`.
+  pe mai multe tije, acord contradictoriu, eveniment pe bară) · `gol` · `căutare-incompletă` · `depășire-aritmetică` ·
+  `incomplet` (2f, mai jos).
   Marcajul `modifiers: ["contradicție-în-cerneală"]`: o soluție admisă citește un cap gol pe o tijă cu grinzi; măsura nu
   e niciodată `dovedit` / `consistent`.
+- **Cerneala neexplicată (2f, `unexplained.cpp`)**: fiecare element din `G.unexplained` / `G.residual` / `G.disagree` stă
+  în măsurile pe care Stratul 2 i le dă (barele lui) și în măsura evenimentului pe care îl atinge, cu un rol: `explicat`
+  (residual `contur-masă`, disagree `contur-conex`: listat, fără efect) · `blochează` (a2: trăsătură / masă pe capătul
+  `liber`, pe `corp` sau pe un capăt `nedecis` al unei tije a măsurii; residual / disagree neclasificat pe un cap, o tijă
+  sau o grindă a ei) · `scutit` (singurele contacte de blocare sunt capete libere ale unor tije numite de `grindă-ambiguă`
+  — semnalul numește trăsătura de PORTATIV, nu trăsătura neclasificată, deci scutirea e pe TIJĂ) · `neexplicat` (restul).
+  Verdictul `incomplet` (cu `blocked` = verdictul împiedicat și `rule`): (a2) un element `blochează` → orice verdict care
+  afirmă (`dovedit` … `parțială`, `ambiguu`) sau `contradicție`; (b) lipsă / exces (nu prin cuplaj) sau `parțială`, cu
+  orice element `blochează` / `neexplicat` în măsură — iar tupletul implicit e interzis (`tupletForbidden`). Fără lipsă,
+  elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
+  nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
+  `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
 - **Semnalele măsurii**: `posibil-polifonie` (doar pe exces cu tije în ambele sensuri: un deficit nu se explică prin
   voci), `portative-nealiniate` (aceleași bare de sistem, totaluri diferite), `grupă-necontiguă`, `grupă-peste-măsuri`,
   `grupă-suprapusă`, `tuplet-peste-măsuri`, `tuplet-necontiguu`, `contradicție-prin-cuplaj`, `ordine-egală`, plus

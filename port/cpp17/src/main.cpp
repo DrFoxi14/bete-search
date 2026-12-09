@@ -6,14 +6,19 @@
 //             gray-f32le = W·H valori float32 little-endian (0 = negru … 1 = alb), rând cu rând (Float32Array);
 //             rgba8      = W·H·4 octeți RGBA, rând cu rând (ImageData.data).
 //     stdout: câte o linie JSON pe cerere:
-//             {"id":…,"ok":true,"res":{lines, chains, tokens, graph, stats},"relations":{…},"brain":{…}[,"inspect":[…]]}
+//             {"id":…,"ok":true,"res":{lines, chains, tokens, graph, residual, disagree, stats},"relations":{…},"brain":{…}[,"inspect":[…]]}
 //             sau {"id":…,"ok":false,"error":"…"} — o cerere greșită nu oprește lotul (un antet de nefolosit, da:
 //             lungimea imaginii nu mai e sigură).
+//             res.residual / res.disagree (2f, Stratul 1; null fără graf) = cerneala neexplicată și dezacordurile dintre
+//             reprezentări (graph.cpp, pasul 11; formele lor în lines.hpp: GResidual, GDisagree).
 //             "relations" = nucleul lui relations.js (src/relations/, CP3) pe res.lines + res.graph: portative, capete,
 //             tije, grinzi, bare, sisteme, durata minimă (D-C1 a) și semnalele nucleului; fără carantina LEGACY și fără
-//             inspect.js (rulează și în executabilul construit cu INSPECT=0).
+//             inspect.js (rulează și în executabilul construit cu INSPECT=0). relations.residual / relations.disagree (2f)
+//             = contextul fiecărui element din res (același id): portativul, măsura și obiectele nucleului atinse;
+//             relations.unexplained (2f) = trăsăturile / masele pe care nucleul nu le clasifică, cu contactul pe tije.
 //             "brain" = Stratul 4 nativ (src/brain/), calculat DOAR din JSON-ul "relations" (contractul serializat):
-//             măsurile, evenimentele, ecuația exactă și verdictele (sau {"error":"…"}, fără să ascundă restul răspunsului).
+//             măsurile, evenimentele, ecuația exactă și verdictele, inclusiv „incomplet” (cerneala neexplicată, 2f)
+//             (sau {"error":"…"}, fără să ascundă restul răspunsului).
 //             "meter" (opțional, în antet, NU în "opts"): metrul
 //             dat ca fapt extern, "n/d"; fără el, metrul se deduce din consistența măsurilor închise sau rămâne necunoscut.
 //     Limita: width · height ≤ 2^31 − 1 (indicii de pixel ai motorului sunt int32); peste ea, antetul e refuzat explicit.
@@ -169,6 +174,40 @@ void writeGraph(io::JW& j, const lines::Graph& g) {
 	j.endObj();
 }
 
+// (2f) res.residual și res.disagree: cerneala neexplicată și dezacordurile dintre reprezentări (Stratul 1, fără praguri)
+void writeTouch(io::JW& j, const lines::GTouch& t) {
+	j.beginObj(); j.key("edges"); writeInts(j, t.edges); j.key("nodes"); writeInts(j, t.nodes); j.key("masses"); writeInts(j, t.masses); j.endObj();
+}
+void writeBox(io::JW& j, const std::array<double, 4>& b) { j.beginArr(); for (double v : b) j.num(v); j.endArr(); }
+void writeResidual(io::JW& j, const lines::Graph& g) {
+	j.beginArr();
+	for (const auto& R : g.residual) {
+		j.beginObj();
+		j.ki("id", R.id); j.ks("class", R.cls); j.kn("area", R.area); j.key("box"); writeBox(j, R.box); j.kn("contrast", R.contrast);
+		j.key("runs"); writeRuns(j, R.runs);
+		j.key("owners"); writeInts(j, R.owners);
+		j.key("touches"); writeTouch(j, R.touches);
+		j.endObj();
+	}
+	j.endArr();
+}
+void writeDisagree(io::JW& j, const lines::Graph& g) {
+	j.beginArr();
+	for (const auto& D : g.disagree) {
+		j.beginObj();
+		j.ki("id", D.id); j.ks("kind", D.kind); if (!D.cls.empty()) j.ks("class", D.cls); j.key("box"); writeBox(j, D.box);
+		if (D.kind == "conexiune") {
+			j.key("pixels"); j.beginArr(); for (const auto& p : D.pixels) writePair(j, p); j.endArr();
+			j.key("a"); writeTouch(j, D.a); j.key("b"); writeTouch(j, D.b);
+		}
+		if (D.face >= 0) j.ki("face", D.face);
+		if (D.line >= 0) j.ki("line", D.line);
+		j.key("touches"); writeTouch(j, D.touches);
+		j.endObj();
+	}
+	j.endArr();
+}
+
 void writeId(io::JW& j, const io::JV* id) {
 	j.key("id");
 	if (!id || id->kind == io::JV::Null) j.null();
@@ -240,6 +279,8 @@ int batch() {
 			j.key("lines"); j.beginArr(); for (const auto& L : R.lines) writeLine(j, *L); j.endArr();
 			j.ki("chains", R.chains); j.ki("tokens", R.tokens);
 			j.key("graph"); if (R.hasGraph) writeGraph(j, R.graph); else j.null();
+			j.key("residual"); if (R.hasGraph) writeResidual(j, R.graph); else j.null();
+			j.key("disagree"); if (R.hasGraph) writeDisagree(j, R.graph); else j.null();
 			j.key("stats"); writeStats(j, R.stats);
 			j.endObj();
 			// Stratul 3 → JSON; Stratul 4 citește DOAR acest JSON (contractul serializat), nu structurile interne

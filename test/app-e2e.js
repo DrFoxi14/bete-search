@@ -285,6 +285,12 @@ async function browser(base) {
 					page: [...IDSRApp.pageSize(), d.file.width, d.file.height, IDSRApp.S.image.width, IDSRApp.S.image.height], err: document.querySelector('#status').classList.contains('err') }; })()`);
 			ok(!r.err && ['heads', 'stems', 'beams', 'bars', 'bands'].every((k) => r[k][0] === r[k][1]) && r.headAt && r.stemAt && r.page[0] === r.page[2] && r.page[1] === r.page[3] && r.page[0] === r.page[4] && r.page[1] === r.page[5], `browser: demo ${slug} randat 1:1 ${JSON.stringify(r)}`);
 		}
+		// (2f) verdictul „incomplet” și cerneala neexplicată: banda, inspectorul măsurii și fila Măsuri (C1-1: m. 1 incomplet, a2)
+		const inc = await ev(`(async () => { await IDSRApp.loadDemo('C1-1'); const d = IDSRApp.S.doc, v = d.ambg.measures.find((x) => x.verdict === 'incomplet'); if (!v) return { none: true };
+			IDSRApp.select('measure', v.measure); const insp = document.querySelector('#pane-insp').innerHTML, meas = document.querySelector('#pane-meas').innerHTML;
+			const band = document.querySelector('#layerBands .band[data-id="' + v.measure + '"]');
+			return { rule: v.rule, blocked: v.blocked, n: v.unexplained.length, band: band && band.classList.contains('b-incomplet'), pill: insp.includes('pill v-incomplet'), why: insp.includes('regula ' + v.rule) && insp.includes('împiedică ' + v.blocked), table: (insp.match(/class="pill r-/g) || []).length, col: meas.includes('neexpl.'), legend: meas.includes('--v-incomplet') }; })()`);
+		ok(!inc.none && inc.rule === 'a2' && inc.n > 0 && inc.band && inc.pill && inc.why && inc.table === inc.n && inc.col && inc.legend, 'browser: incomplet + cerneala neexplicată afișate (bandă, inspector, fila Măsuri) ' + JSON.stringify(inc));
 		// imagine → reconstrucție (aceeași cale ca drag & drop): conținut identic cu demo-ul aceleiași imagini
 		const up = await ev(`(async () => { const b = await (await fetch('/api/demos/P5-1/image.png')).blob(); document.querySelector('#meterSel').value = '4/4'; await IDSRApp.openImageFile(new File([b], 'P5-1.png', { type: 'image/png' }));
 			const a = IDSRApp.S.bytes, c = new Uint8Array(await (await fetch('/api/demos/P5-1/scene.idsr')).arrayBuffer()); return { same: a.length === c.length && a.every((x, i) => x === c[i]), err: document.querySelector('#status').classList.contains('err') }; })()`);

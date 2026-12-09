@@ -168,6 +168,13 @@ struct Out {
 	std::vector<OBeamStem> beamStem;
 	std::vector<JV> signals;      // semnalele nucleului (nucleu + umplere + poziție), cu id-urile de ieșire
 	std::vector<JV> staffSignals;
+	// (2f) contextul fiecărui element din res.residual / res.disagree (același id): portativul, măsura (între ce bare cade)
+	// și obiectele atinse — numai incidență și ordine; nicio durată, niciun verdict
+	std::vector<JV> residual, disagree;
+	// (2f · partea 2) trăsăturile și masele pe care nucleul nu le clasifică: ce ating, unde (portativ, măsură) și contactul
+	// cu fiecare tijă finală (liber · corp · cap · nedecis); fără portativ validat (D7) lista e goală — nucleul nu clasifică
+	// nimic, iar semnalul niciun-portativ o spune
+	std::vector<JV> unexplained;
 	long long ms = 0; int inspected = 0, strokes = 0;
 };
 // lanțul nucleului pe rezultatul lui lines.js (doar citit): res.lines + res.graph

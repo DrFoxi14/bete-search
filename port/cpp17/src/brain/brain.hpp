@@ -25,6 +25,18 @@
 //   • ecuația Σ = T pe fiecare măsură, cu verdict explicit; metrul T vine din cerere sau, altfel, din consistența
 //     măsurilor închise (D-L2 a, pe MULȚIMI de totaluri posibile: intersecția lor, verificată pe soluțiile comune); fără
 //     vot majoritar, fără scoruri, fără priori.
+//   • (2f) cerneala NEEXPLICATĂ a straturilor de dedesubt (G.unexplained — trăsăturile / masele neclasificate de Stratul
+//     3; G.residual, G.disagree — Stratul 1, cu contextul Stratului 2) intră în verdict, prin incidență, fără nicio mărime:
+//       (a2) un element pe un obiect purtător de ritm al măsurii — trăsătură / masă neclasificată pe capătul liber sau pe
+//            corpul unei tije (partea pe care se prind grinzile și steagurile), ori residual / disagree neclasificat pe
+//            un cap, o tijă sau o grindă — oprește orice verdict care afirmă (dovedit … parțială) și orice contradicție:
+//            verdictul devine „incomplet”; scutit: contactul pe capătul liber al unei tije numite de grindă-ambiguă
+//            (semnalul numește trăsătura de portativ, nu trăsătura neclasificată, deci scutirea e pe TIJĂ);
+//       (b)  o lipsă / un exces (sau o anacruză) cu ORICE element neexplicat în măsură → „incomplet”, iar tupletul
+//            implicit e interzis (nu „explică” o măsură în care lipsește cerneală);
+//       (c)  elementele care ating doar rânduri de portativ, ori nimic, fără lipsă / exces: listate, fără efect; la fel cele
+//            clasificate prin incidență (contur-masă, contur-conex).
+//     O măsură blocată nu e martor al metrului dedus și nu constrânge variabilele comune ale altor măsuri.
 #pragma once
 
 #include <string>
@@ -51,6 +63,20 @@ struct ISignal { std::string kind; std::vector<int> stems, heads; };
 // tuplet EXPLICIT (cheia opțională G.tuplets — Stratul 3 nu o dă încă): „p în timpul lui q” pe tijele numite: fiecare
 // durată nominală se înmulțește exact cu q/p
 struct ITuplet { std::vector<int> stems; int64_t p = 0, q = 0; };
+// (2f) un element neexplicat al straturilor de dedesubt, cu contextul Stratului 2: ce atinge (prin incidență), portativul
+// și măsurile lui (bara de o parte și de alta — −1 = marginea portativului — și barele traversate) și, pentru o trăsătură /
+// masă neclasificată de Stratul 3, contactul cu fiecare tijă
+struct IUMeasure { int staff = 0, left = -1, right = -1; std::vector<int> crosses; };
+enum { U_STROKE = 0, U_MASS = 1, U_RESIDUAL = 2, U_DISAGREE = 3 };         // sursa
+enum { AT_FREE = 0, AT_BODY = 1, AT_HEAD = 2, AT_UNDECIDED = 3 };           // locul contactului pe tijă
+struct IUnexplained {
+	int source = 0, id = 0;
+	std::string kind, cls;                       // disagree: felul; residual / disagree: clasa dată prin incidență
+	std::vector<int> staves, heads, stems, beams, barlines;
+	bool rows = false;                           // atinge rânduri de portativ
+	std::vector<IUMeasure> measures;
+	std::vector<std::pair<int, int>> contacts;   // (tijă, loc)
+};
 struct In {
 	std::vector<int> staves;
 	std::vector<IBar> bars;
@@ -59,6 +85,7 @@ struct In {
 	std::vector<std::vector<int>> beamGroups;
 	std::vector<ISignal> signals;
 	std::vector<ITuplet> tuplets;
+	std::vector<IUnexplained> unexplained;   // G.unexplained, apoi G.residual, apoi G.disagree
 };
 // citire STRICTĂ: o cheie lipsă, un tip greșit, un id necunoscut sau o legătură nesimetrică (cap ↔ tijă) = eroare
 In fromJSON(const JV& G);
@@ -109,6 +136,19 @@ struct Event {
 	bool hasValue = false; Rat value;    // durata REALĂ din soluțiile măsurii, dacă e aceeași în toate
 	std::vector<Rat> options;            // (ambiguu) duratele nominale care apar în soluții
 };
+// (2f) un element neexplicat, cum îl vede o măsură (sau partitura) — rolul lui în verdict:
+//   0 explicat   clasificat prin incidență (contur-masă, contur-conex): listat, nu contează;
+//   1 neexplicat contează doar cu o lipsă / un exces / o anacruză (regula b);
+//   2 blochează  atinge un obiect purtător de ritm AL ACESTEI măsuri (regula a2);
+//   3 scutit     singurele lui contacte de blocare sunt capete libere de tije numite de grindă-ambiguă
+enum { R_EXPLAINED = 0, R_UNEXPLAINED = 1, R_BLOCKS = 2, R_EXEMPT = 3 };
+struct UItem {
+	int source = 0, id = 0, role = R_UNEXPLAINED;
+	std::string kind, cls;
+	std::vector<std::pair<int, int>> contacts;   // (tijă, loc)
+	std::vector<int> exempt;                     // tijele pe care contactul liber e scutit
+	std::vector<int> heads, stems, beams;        // obiectele purtătoare de ritm atinse
+};
 struct Measure {
 	int id = 0, staff = 0, index = 0, barL = -1, barR = -1; // bară −1 = marginea portativului (interval deschis)
 	std::vector<int> events;                                // în ordinea u, apoi id
@@ -127,6 +167,12 @@ struct Measure {
 	std::string overflow, search;                           // (depășire-aritmetică / căutare-incompletă) mesajul
 	std::vector<std::pair<std::string, JV>> detail;         // soluția, citirile eliminate, opțiunile, cuplajul
 	std::vector<JV> signals;
+	std::vector<UItem> unexplained;                         // (2f) elementele neexplicate ale măsurii, cu rolul lor
+	std::string blocked;                                    // (incomplet) verdictul pe care elementele îl împiedică
+	char rule = 0;                                          // (incomplet) 'a' (regula a2) sau 'b' (lipsă / exces + neexplicat)
+	bool tupletForbidden = false;                           // (regula b) un tuplet implicit ar fi „explicat” măsura: interzis
+	bool blocking() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS) return true; return false; }
+	bool anyUnexplained() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS || u.role == R_UNEXPLAINED) return true; return false; }
 };
 struct Out {
 	Meter meter;
@@ -134,6 +180,7 @@ struct Out {
 	std::vector<Event> events;
 	std::vector<Var> vars;
 	std::vector<JV> signals; // la nivel de partitură (portativ nedelimitat, cap fără tijă …)
+	std::vector<UItem> unexplained; // (2f) elementele neexplicate din afara oricărei măsuri
 };
 Out run(const In& in, const Meter& meter);
 void write(io::JW& j, const Out& o);
@@ -142,6 +189,8 @@ namespace detail {
 // (measures.cpp) evenimentele, citirile lor, variabilele comune, măsurile și semnalele lor structurale;
 // (solve.cpp) ecuația, metrul și verdictele; (tuplet.cpp) regula tupletului implicit
 void buildMeasures(const In& in, Out& o);
+// (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
+void attachUnexplained(const In& in, Out& o);
 // regula binară a tupletului implicit (D-L3 a): suma nominală redusă p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
 // deja binară (p putere a lui 2) sau suma nu e diadică
 bool implicitTuplet(const Rat& sum, Rat& actual, int64_t& p, int64_t& inTimeOf);
