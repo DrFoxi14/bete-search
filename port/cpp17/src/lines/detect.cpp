@@ -177,7 +177,9 @@ int suppress(PointsP& P, GridG& G, int w, int h, const Opts& o) {
 		const double sx = P.x[i], sy = P.y[i], s = P.sig[i], Si = P.S[i];
 		const int cx = (int)js::round(sx), cy = (int)js::round(sy);
 		if (P.kind[i] == 1) {
-			const double Rcore = 1.2 * s + PX, Rrad = 6 * s + 2 * PX; const int R = (int)js::ceil(Rrad);
+			// 2c: nucleul blobului e numai scara lui proprie (1.2·s), fără marja absolută de +PX care înghițea brațele
+			// trăsăturilor ce trec prin el la DPI mic; raza de influență (Rrad) și reach rămân neschimbate (vezi raportul 2c)
+			const double Rcore = 1.2 * s, Rrad = 6 * s + 2 * PX; const int R = (int)js::ceil(Rrad);
 			for (int yy = std::max(0, cy - R); yy <= std::min(h - 1, cy + R); yy++) {
 				for (int xx = std::max(0, cx - R); xx <= std::min(w - 1, cx + R); xx++) for (int mi = 0; mi < 2; mi++) {
 					const int j = maps[mi][(size_t)yy * w + xx];

@@ -147,11 +147,12 @@ GroupRes groupStage(const F32& gray, int w, int h, Det& det, const Opts& o) {
 		const Pt& pa = *e.p; const double cRef = pa.c > 0 ? pa.c : 0.3, bg = bgAt(pa), mw = U(js::orv(e.mw, 1));
 		auto inkAt = [&](double x, double y) { const double I = bil(x, y); return pa.pol >= 0 ? bg - I : I - bg; };
 		int paper = 0;
-		const double rMax = js::max2(3 * PX, 3 * mw), st = 0.5 * PX;
+		// 2c: raza și sondele laterale în lățimea proprie a capătului (mw = U(·) ≥ PX), nu în px absoluți; PX rămâne pasul
+		const double rMax = 3 * mw, st = 0.5 * PX;
 		for (double r = PX; r <= rMax + 1e-9; r += st) {
 			const double x = e.x + ux * r, y = e.y + uy * r, on = inkAt(x, y);
 			double off = 0;
-			for (double q : {0.5 * mw + PX, 0.5 * mw + 1.5 * PX}) off = js::max({off, inkAt(x - uy * q, y + ux * q), inkAt(x + uy * q, y - ux * q)});
+			for (double q : {1.5 * mw, 2 * mw}) off = js::max({off, inkAt(x - uy * q, y + ux * q), inkAt(x + uy * q, y - ux * q)});
 			if (on < 0.5 * cRef && off >= 0.5 * cRef) return true;
 			if (on < 0.5 * cRef && off < 0.35 * cRef) { if (++paper >= 2) return false; } else paper = 0;
 		}
@@ -163,9 +164,10 @@ GroupRes groupStage(const F32& gray, int w, int h, Det& det, const Opts& o) {
 		const double bg = pa.pol >= 0 ? js::max2(bl, bp) : js::min2(bl, bp), mw = U(js::orv(js::orv(e.mw, pa.wid), 0));
 		auto inkAt = [&](double x, double y) { const double I = bil(x, y); return (pa.pol >= 0 ? bg - I : I - bg) >= 0.5 * cRef; };
 		double t0 = 0;
-		for (double t = 0; t <= 0.5 * mw + 3 * PX; t += 0.25 * PX) { if (!inkAt(e.x + e.dx * t, e.y + e.dy * t)) break; t0 = t; }
+		// 2c: căutarea capului real de cerneală și inelul de sondare în lățimea proprie (mw), nu în px absoluți
+		for (double t = 0; t <= 3.5 * mw; t += 0.25 * PX) { if (!inkAt(e.x + e.dx * t, e.y + e.dy * t)) break; t0 = t; }
 		const double cx = e.x + e.dx * t0, cy = e.y + e.dy * t0;
-		for (double r : {1.5 * PX, 2.5 * PX}) for (int k = -5; k <= 5; k++) {
+		for (double r : {1.5 * mw, 2.5 * mw}) for (int k = -5; k <= 5; k++) {
 			const double t = k * 15 * DEG, ux = e.dx * js::cos(t) - e.dy * js::sin(t), uy = e.dx * js::sin(t) + e.dy * js::cos(t);
 			if (inkAt(cx + ux * (r + 0.5 * mw * js::abs(js::sin(t))), cy + uy * (r + 0.5 * mw * js::abs(js::sin(t))))) return false;
 		}
@@ -380,7 +382,8 @@ GroupRes groupStage(const F32& gray, int w, int h, Det& det, const Opts& o) {
 
 	auto extendEnd = [&](double x, double y, double ux, double uy, double wid, double cRef, double pol, double bgRef) -> double {
 		if (edge || !(cRef > 0)) return 0;
-		const double maxE = 0.5 * U(wid) + 1.5 * PX, half = js::max2(0.25 * PX, 0.25 * wid);
+		// 2c: capul rotund (½·U(w)) plus 1.5 lățimi proprii — plafonul crește cu trăsătura, nu e fixat în px
+		const double maxE = 2 * U(wid), half = js::max2(0.25 * PX, 0.25 * wid);
 		auto inkAt = [&](double t) {
 			double v = 0; int n = 0;
 			for (double q = -half; q <= half + 1e-9; q += js::max2(0.25, half)) {
@@ -487,7 +490,9 @@ GroupRes groupStage(const F32& gray, int w, int h, Det& det, const Opts& o) {
 		if (edge || !(cRef > 0) || piece.size() < 3) return {};
 		const size_t n = piece.size(); const PtP& E = end ? piece[n - 1] : piece[0];
 		XY r{E->x, E->y}; double acc = 0;
-		const double back = js::max2(3 * PX, 2.5 * thick);
+		// 2c: direcția de referință, banda laterală (hw) și sonda de vecin (so) în lățimea proprie U(thick), nu în px;
+		// cBase și pașii rămân în PX: sunt cuanta de eșantionare a rasterului, nu margini ale trăsăturii
+		const double back = 3 * U(thick);
 		std::vector<XY> path{XY{E->x, E->y}};
 		for (size_t k = 1; k < n && acc < back; k++) { const Pt& q = end ? *piece[n - 1 - k] : *piece[k]; acc += js::hypot(q.x - r.x, q.y - r.y); r = XY{q.x, q.y}; path.push_back(r); }
 		std::reverse(path.begin(), path.end());
@@ -502,7 +507,7 @@ GroupRes groupStage(const F32& gray, int w, int h, Det& det, const Opts& o) {
 			return false;
 		};
 		auto ink = [&](double x, double y) { const double I = bil(x, y); return pol >= 0 ? bgRef - I : I - bgRef; };
-		const double hw = 0.5 * thick + 0.75 * PX, so = 0.5 * thick + 1.5 * PX, maxL = 7 * U(thick);
+		const double hw = 0.5 * thick + 0.75 * U(thick), so = 0.5 * thick + 1.5 * U(thick), maxL = 7 * U(thick);
 		double x = E->x, y = E->y; int faint = 0; bool faded = false;
 		const double d0x = dx, d0y = dy;
 		Pts out;
