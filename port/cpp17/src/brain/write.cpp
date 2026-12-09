@@ -88,6 +88,8 @@ void write(io::JW& j, const Out& o) {
 		if (!m.via.empty()) j.ks("via", m.via);
 		if (m.inkContradiction) { j.key("modifiers"); j.beginArr(); j.str("contradicție-în-cerneală"); j.endArr(); }
 		if (!m.vars.empty()) { j.key("vars"); ints(j, m.vars); }
+		if (!m.guests.empty()) { j.key("guests"); ints(j, m.guests); }
+		if (m.column >= 0) j.ki("column", o.columns[(size_t)m.column].id);
 		for (const auto& kv : m.detail) { j.key(kv.first.c_str()); writeJV(j, kv.second); }
 		if (m.verdict == "necitit") { j.key("unread"); ints(j, m.unread); if (m.hasSumReadable) j.ks("sumReadable", m.sumReadable.str()); }
 		if (m.verdict == "depășire-aritmetică") j.ks("overflow", m.overflow);
@@ -122,6 +124,8 @@ void write(io::JW& j, const Out& o) {
 		if (!e.sources.empty()) { j.key("sources"); j.beginArr(); for (const auto& w : e.sources) j.str(w); j.endArr(); }
 		if (!e.vars.empty()) { j.key("vars"); ints(j, e.vars); }
 		if (!e.tuplets.empty()) { j.key("tuplets"); ints(j, e.tuplets); j.ks("factor", e.factor.str()); }
+		// (M3) apartenența ambiguă: variabila, măsura lui A (citirea dată, = measure) și măsura lui B din aceeași coloană
+		if (e.member >= 0) { j.key("membership"); j.beginObj(); j.ki("var", e.member); j.key("measures"); j.beginArr(); j.integer(e.measure); if (e.away < 0) j.null(); else j.integer(e.away); j.endArr(); j.endObj(); }
 		// durata REALĂ din soluțiile măsurii (aceeași în toate), sau null
 		j.key("value"); if (e.hasValue) j.str(e.value.str()); else j.null();
 		if (!e.options.empty()) { j.key("options"); writeJV(j, jrats(e.options)); }
@@ -135,13 +139,34 @@ void write(io::JW& j, const Out& o) {
 		j.beginObj();
 		j.ki("id", v.id); j.ks("kind", v.kind);
 		j.key("stems"); ints(j, v.stems); j.key("events"); ints(j, v.events); j.key("measures"); ints(j, v.measures);
-		j.key("readings"); j.beginArr(); j.str("fără grindă"); j.str("grindă pe linie"); j.endArr();
+		if (!v.staves.empty()) { j.key("staves"); ints(j, v.staves); }
+		if (v.signal >= 0) j.ki("signal", v.signal);
+		j.key("readings"); j.beginArr(); for (const auto& r : v.labels) j.str(r); j.endArr();
 		j.key("options"); ints(j, v.options);
 		j.key("value"); if (v.value < 0) j.null(); else j.integer(v.value);
 		j.endObj();
 	}
 	j.endArr();
 
+	// (M3) coloanele contractului Stratului 3, cum le vede Stratul 4: măsurile (id, null = lipsă), proveniența alinierii
+	// (copiată), verificarea totalurilor reale
+	j.key("columns"); j.beginArr();
+	for (const auto& c : o.columns) {
+		j.beginObj();
+		j.ki("id", c.id); j.ki("system", c.system); j.ki("index", c.index);
+		j.ks("alignment", c.ink ? "cerneală" : "aliniere-prin-ordine");
+		j.key("proof"); j.beginArr(); j.str(c.proofL ? "cerneală" : "aliniere-prin-ordine"); j.str(c.proofR ? "cerneală" : "aliniere-prin-ordine"); j.endArr();
+		j.key("between"); j.beginArr(); if (c.betweenL < 0) j.null(); else j.integer(c.betweenL); if (c.betweenR < 0) j.null(); else j.integer(c.betweenR); j.endArr();
+		j.key("staves"); ints(j, c.staves);
+		j.key("bars"); j.beginArr(); for (const auto& b : c.bars) { j.beginArr(); j.integer(b.first); j.integer(b.second); j.endArr(); } j.endArr();
+		j.key("measures"); j.beginArr(); for (int m : c.measures) { if (m < 0) j.null(); else j.integer(m); } j.endArr();
+		j.ks("check", c.check);
+		j.key("totals"); j.beginArr(); for (const auto& t : c.totals) { if (t.empty()) j.null(); else writeJV(j, jrats(t)); } j.endArr();
+		j.key("excluded"); j.beginArr(); for (const auto& x : c.excluded) { if (x.empty()) j.null(); else j.str(x); } j.endArr();
+		j.key("common"); writeJV(j, jrats(c.common));
+		j.endObj();
+	}
+	j.endArr();
 	j.key("signals"); j.beginArr(); for (const auto& s : o.signals) writeJV(j, s); j.endArr();
 	j.key("unexplained"); j.beginArr(); for (const auto& u : o.unexplained) item(j, u); j.endArr();
 	j.key("uncovered"); j.beginArr(); for (const char* u : UNCOVERED) j.str(u); j.endArr();

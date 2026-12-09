@@ -58,12 +58,20 @@ using Dist = std::vector<std::pair<Rat, Cnt>>; // total exact → numărări, or
 // restricțiile unei numărări: durata nominală impusă evenimentului din poziția pos; starea impusă unei grupe
 struct Fix { int pos = -1; Rat dur; int group = -1; int state = -1; };
 
-// o măsură pregătită pentru căutare: evenimentele în ordine, legătura variabilelor lor cu variabilele măsurii, grupele
+// (M3) citirea unui eveniment ABSENT din măsură (variabila lui de apartenență îl pune în cealaltă măsură): durata 0
+const std::vector<Reading>& absentReading() { static const std::vector<Reading> z = {Reading{Rat(0), false}}; return z; }
+
+// o măsură pregătită pentru căutare: evenimentele în ordine (apoi oaspeții, M3), legătura variabilelor lor cu variabilele
+// măsurii, grupele
 struct MP {
 	std::vector<const Event*> ev;
+	std::vector<int> ids;                 // id-urile evenimentelor din ev (Measure::events, apoi Measure::guests)
 	std::vector<std::vector<int>> bits;   // per eveniment: pentru fiecare variabilă a lui, bitul ei în Measure::vars
+	std::vector<int> presBit, presWhen;   // (M3) per eveniment: bitul variabilei de apartenență (−1) și valoarea la care e AICI
 	std::vector<int> groupAt, groupEnd;   // per poziție: grupa (index în Measure::groups) / grupa care se încheie aici; −1
+	bool present(size_t i, uint32_t beta) const { return presBit[i] < 0 || (int)((beta >> presBit[i]) & 1u) == presWhen[i]; }
 	const std::vector<Reading>& readings(size_t i, uint32_t beta) const {
+		if (!present(i, beta)) return absentReading();
 		uint32_t mask = 0;
 		for (size_t k = 0; k < bits[i].size(); k++) if ((beta >> bits[i][k]) & 1u) mask |= 1u << k;
 		return ev[i]->byBeta[mask];
@@ -71,14 +79,19 @@ struct MP {
 };
 MP prepare(const Out& o, const Measure& m) {
 	MP P;
-	for (int id : m.events) {
+	const auto bitOf = [&](int v) { return (int)(std::find(m.vars.begin(), m.vars.end(), v) - m.vars.begin()); };
+	const auto add = [&](int id, int when) {
 		const Event& e = o.events[id];
-		P.ev.push_back(&e);
+		P.ev.push_back(&e); P.ids.push_back(id);
 		std::vector<int> b;
-		for (int v : e.vars) b.push_back((int)(std::find(m.vars.begin(), m.vars.end(), v) - m.vars.begin()));
+		for (int v : e.vars) b.push_back(bitOf(v));
 		P.bits.push_back(std::move(b));
-	}
-	P.groupAt.assign(m.events.size(), -1); P.groupEnd.assign(m.events.size(), -1);
+		P.presBit.push_back(e.member >= 0 ? bitOf(e.member) : -1);
+		P.presWhen.push_back(when);
+	};
+	for (int id : m.events) add(id, 0);
+	for (int id : m.guests) add(id, 1);
+	P.groupAt.assign(P.ev.size(), -1); P.groupEnd.assign(P.ev.size(), -1);
 	for (size_t g = 0; g < m.groups.size(); g++) {
 		for (int i = m.groups[g].first; i <= m.groups[g].second; i++) P.groupAt[i] = (int)g;
 		P.groupEnd[m.groups[g].second] = (int)g;
@@ -260,12 +273,11 @@ Meter inferMeter(const Out& o, std::vector<ME>& me) {
 	return M;
 }
 
-JV varReading(int v) { return jstr(v ? "grindă pe linie" : "fără grindă"); }
-
-// duratele nominale distincte ale evenimentului i, pe atribuirile date
+// duratele nominale distincte ale evenimentului i, pe atribuirile date în care e în măsură (M3: nu și cele în care variabila
+// lui de apartenență îl pune în cealaltă măsură)
 std::vector<Rat> distinctDurs(const MP& P, size_t i, const std::set<uint32_t>& betas) {
 	std::vector<Rat> out;
-	for (uint32_t b : betas) for (const Reading& r : P.readings(i, b)) if (std::find(out.begin(), out.end(), r.dur) == out.end()) out.push_back(r.dur);
+	for (uint32_t b : betas) if (P.present(i, b)) for (const Reading& r : P.readings(i, b)) if (std::find(out.begin(), out.end(), r.dur) == out.end()) out.push_back(r.dur);
 	std::sort(out.begin(), out.end());
 	return out;
 }
@@ -278,8 +290,13 @@ Cnt countFix(const ME& x, const Measure& m, const Rat& T, const Fix& fx) {
 	return c;
 }
 
+// (M3) cine scrie durata reală a unui eveniment cu apartenență ambiguă: măsura lui A (acasă), afară de cazul în care
+// soluțiile comune îl pun DOAR în măsura lui B (variabila are o singură opțiune, 1) — atunci oaspetele din măsura lui B
+bool owns(const Event& e, bool guest, const std::set<int>& away) { return e.member < 0 ? !guest : guest == (away.count(e.member) > 0); }
+JV varLabel(const Out& o, int var, int v) { return jstr(o.vars[(size_t)var].labels[(size_t)v]); }
+
 // soluția unică: atribuirea, durata fiecărui eveniment, starea fiecărei grupe; duratele reale și totalul
-void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total) {
+void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, const std::set<int>& away) {
 	uint32_t beta = 0;
 	for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) beta = b;
 	const std::set<uint32_t> one = {beta};
@@ -314,34 +331,40 @@ void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total) {
 	RatSum ts;
 	std::vector<JV> evj;
 	for (size_t i = 0; i < n; i++) {
-		Event& e = o.events[m.events[i]];
-		e.hasValue = true; e.value = value[i];
+		if (!x.P.present(i, beta)) continue; // (M3: soluția pune evenimentul în cealaltă măsură)
+		Event& e = o.events[x.P.ids[i]];
+		const bool guest = i >= m.events.size();
+		if (owns(e, guest, away)) { e.hasValue = true; e.value = value[i]; }
 		ts.add(value[i]);
 		std::vector<std::pair<std::string, JV>> kv = {{"event", jnum(e.id)}, {"duration", jstr(value[i].str())}};
 		if (value[i] != dur[i]) kv.push_back({"nominal", jstr(dur[i].str())});
 		if (flag[i]) kv.push_back({"contradicție-în-cerneală", jbool(true)});
+		if (guest) kv.push_back({"guest", jbool(true)});
 		evj.push_back(jobj(kv));
 	}
 	total = ts.value();
+	m.hasReal = true; m.real = total;
 	std::vector<JV> vj;
-	for (size_t k = 0; k < m.vars.size(); k++) { const int v = (int)((beta >> k) & 1u); vj.push_back(jobj({{"var", jnum(m.vars[k])}, {"value", jnum(v)}, {"reading", varReading(v)}})); }
+	for (size_t k = 0; k < m.vars.size(); k++) { const int v = (int)((beta >> k) & 1u); vj.push_back(jobj({{"var", jnum(m.vars[k])}, {"value", jnum(v)}, {"reading", varLabel(o, m.vars[k], v)}})); }
 	std::vector<std::pair<std::string, JV>> sol = {{"total", jstr(total.str())}, {"events", jarr(evj)}, {"vars", jarr(vj)}};
 	if (x.tuplet) sol.push_back({"tuplets", jarr(tup)});
 	m.detail.push_back({"solution", jobj(sol)});
-	// citirile eliminate: ce mai declara Stratul 3 pentru fiecare eveniment / variabilă și nu e în soluție
+	// citirile eliminate: ce mai declara Stratul 3 pentru fiecare eveniment / variabilă și nu e în soluție (un eveniment pe
+	// care soluția îl pune în cealaltă măsură: eliminată e citirea variabilei lui de apartenență, nu duratele lui)
 	std::vector<JV> el;
 	const std::set<uint32_t> every = allBetas(m);
 	for (size_t i = 0; i < n; i++) {
+		if (!x.P.present(i, beta)) continue;
 		std::vector<Rat> rest;
 		for (const Rat& d : distinctDurs(x.P, i, every)) if (d != dur[i]) rest.push_back(d);
-		if (!rest.empty()) el.push_back(jobj({{"event", jnum(m.events[i])}, {"durations", jrats(rest)}}));
+		if (!rest.empty()) el.push_back(jobj({{"event", jnum(x.P.ids[i])}, {"durations", jrats(rest)}}));
 	}
 	for (size_t k = 0; k < m.vars.size(); k++) { const int v = (int)((beta >> k) & 1u); el.push_back(jobj({{"var", jnum(m.vars[k])}, {"values", jints({1 - v})}})); }
 	if (!el.empty()) m.detail.push_back({"eliminated", jarr(el)});
 }
 
 // mai multe soluții: opțiunile fiecărui eveniment, ale fiecărei variabile și ale fiecărei grupe; nu se alege nimic
-void listOptions(Out& o, const ME& x, Measure& m, const Rat& T) {
+void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<int>& away) {
 	const size_t n = x.P.ev.size();
 	std::vector<std::vector<int>> gopt(m.groups.size());
 	if (x.tuplet) for (size_t g = 0; g < m.groups.size(); g++) for (int s = 0; s < 2; s++) {
@@ -351,8 +374,10 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T) {
 	// (opțiunile se dau doar evenimentelor cu mai multe citiri: unul cu o singură citire are valoarea ei, dacă e reală)
 	std::vector<JV> evj;
 	for (size_t i = 0; i < n; i++) {
-		Event& e = o.events[m.events[i]];
+		Event& e = o.events[x.P.ids[i]];
+		const bool guest = i >= m.events.size();
 		const std::vector<Rat> durs = distinctDurs(x.P, i, x.betaSet);
+		if (durs.empty()) continue; // (M3: în nicio soluție a măsurii evenimentul nu e aici)
 		std::vector<Rat> opts;
 		for (const Rat& d : durs) {
 			Fix fx; fx.pos = (int)i; fx.dur = d;
@@ -360,6 +385,7 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T) {
 		}
 		const int g = x.P.groupAt[i];
 		const bool nominalIsReal = !x.tuplet || g < 0 || gopt[g] == std::vector<int>{0};
+		if (!owns(e, guest, away)) continue;
 		if (opts.size() == 1 && nominalIsReal) { e.hasValue = true; e.value = opts[0]; }
 		if (durs.size() > 1) { e.options = opts; evj.push_back(jobj({{"event", jnum(e.id)}, {"durations", jrats(opts)}})); }
 	}
@@ -389,7 +415,7 @@ Out run(const In& in, const Meter& meter) {
 	// 1. fiecare măsură: citirile complete și distribuția totalurilor nominale (sau de ce nu există)
 	for (auto& m : o.measures) {
 		ME& x = me[m.id];
-		if (m.events.empty()) { m.verdict = "gol"; continue; }
+		if (m.events.empty() && m.guests.empty()) { m.verdict = "gol"; continue; }
 		bool overflow = false, incomplete = false;
 		for (int id : m.events) {
 			const Event& e = o.events[id];
@@ -462,6 +488,10 @@ Out run(const In& in, const Meter& meter) {
 	if (M.known) J = joint(o, me, constraining);
 	// (2f) o măsură blocată: soluțiile ei luate singură (verdictul pe care elementele neexplicate îl împiedică)
 	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && m.blocking() && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
+	// (M3) variabilele de apartenență pe care soluțiile comune le pun DOAR pe portativul B: durata reală a evenimentului o
+	// scrie atunci măsura lui B (unde e oaspete), nu cea a lui A
+	std::set<int> away;
+	for (const auto& kv : J.varOptions) if (o.vars[(size_t)kv.first].kind == "portativ-ambiguu" && kv.second == std::set<int>{1}) away.insert(kv.first);
 
 	// 5. verdictele pe ecuație
 	if (M.known) for (auto& m : o.measures) {
@@ -499,7 +529,7 @@ Out run(const In& in, const Meter& meter) {
 		try {
 			if (S.all.isOne()) {
 				Rat total;
-				solveUnique(o, x, m, M.T, total);
+				solveUnique(o, x, m, M.T, total, away);
 				const bool single = m.readings.isOne() && !m.inkContradiction;
 				if (x.tuplet) m.verdict = "rezolvat-prin-tuplet-implicit";
 				else if (!closedM(m) && total < M.T) { m.verdict = "parțială"; m.gapKind = "lipsă"; m.gap = M.T - total; }
@@ -507,7 +537,7 @@ Out run(const In& in, const Meter& meter) {
 				else m.verdict = "rezolvat-prin-ecuație";
 			} else {
 				m.verdict = "ambiguu";
-				listOptions(o, x, m, M.T);
+				listOptions(o, x, m, M.T, away);
 			}
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); m.detail.clear(); }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; m.detail.clear(); }
@@ -524,7 +554,9 @@ Out run(const In& in, const Meter& meter) {
 		else if (m.anyUnexplained() && gap) rule = 'b';
 		if (!rule) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
-		for (int id : m.events) { Event& e = o.events[id]; e.hasValue = false; e.options.clear(); }
+		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }
+		for (int id : m.guests) { Event& e = o.events[id]; if (owns(e, true, away)) { e.hasValue = false; e.options.clear(); } }
+		m.hasReal = false;
 		m.detail.erase(std::remove_if(m.detail.begin(), m.detail.end(), [](const std::pair<std::string, JV>& kv) { return kv.first == "solution" || kv.first == "options" || kv.first == "eliminated"; }), m.detail.end());
 	}
 	for (auto& v : o.vars) {
@@ -534,18 +566,83 @@ Out run(const In& in, const Meter& meter) {
 		if (v.options.size() == 1) v.value = v.options[0];
 	}
 
-	// 6. portativele aceluiași sistem, între aceleași două bare (bare comune, cerneală): totaluri egale. Nu depinde de metru.
+	// 6. (M3) coloanele: măsurile aceluiași interval de timp pe portativele unui sistem au totaluri REALE egale. Coloanele
+	//    vin din contractul Stratului 3 (cerneală sau aliniere-prin-ordine, proveniența copiată); în plus, regula de cerneală
+	//    a Stratului 4 (aceleași două bare comune pe mai multe portative) pentru perechile pe care nicio coloană a
+	//    contractului nu le cuprinde. Totalurile reale posibile ale unei măsuri: totalul soluției unice; T pentru o măsură
+	//    închisă „ambiguu” (fiecare soluție are Σ = T); altfel totalurile nominale posibile (fără metru, contradicție). Scoase
+	//    din comparație, explicit: incomplet, necitit, gol, căutare-incompletă, depășire-aritmetică (totalul lor nu e citit),
+	//    și măsura care lipsește. Intersecție goală → „diferite” + portative-nealiniate; un singur total comun, nimic scos →
+	//    „egale”; o coloană cu un singur portativ → „fără-pereche” (nimic de comparat); altfel „nedecis”. Nu depinde de geometrie; cu metrul cunoscut, măsurile cu soluții au toate Σ = T.
+	const auto possible = [&](const Measure& m, std::string& why) -> std::vector<Rat> {
+		const std::string& v = m.verdict;
+		if (v == "incomplet" || v == "necitit" || v == "gol" || v == "căutare-incompletă" || v == "depășire-aritmetică" || v.empty()) { why = v.empty() ? "fără-verdict" : v; return {}; }
+		if (m.hasReal) return {m.real};
+		if (v == "ambiguu" && M.known && closedM(m)) return {M.T};
+		if (m.totals.empty()) { why = v; return {}; }
+		return m.totals;
+	};
+	struct Cmp { std::string check; std::vector<std::vector<Rat>> totals; std::vector<std::string> excluded; std::vector<Rat> common; };
+	const auto compare = [&](const std::vector<int>& ids) {
+		Cmp c;
+		std::vector<Rat> inter;
+		bool first = true;
+		int compared = 0;
+		bool allSingle = true;
+		for (int id : ids) {
+			std::string why;
+			std::vector<Rat> P;
+			if (id < 0) why = "fără-măsură";
+			else P = possible(o.measures[(size_t)id], why);
+			c.totals.push_back(P);
+			c.excluded.push_back(P.empty() ? why : "");
+			if (P.empty()) continue;
+			compared++;
+			allSingle = allSingle && P.size() == 1;
+			if (first) { inter = P; first = false; continue; }
+			std::vector<Rat> keep;
+			for (const Rat& t : inter) if (std::find(P.begin(), P.end(), t) != P.end()) keep.push_back(t);
+			inter = keep;
+		}
+		std::sort(inter.begin(), inter.end());
+		c.common = compared ? inter : std::vector<Rat>{};
+		bool anyExcluded = false;
+		for (const auto& e : c.excluded) anyExcluded = anyExcluded || !e.empty();
+		if (ids.size() < 2) c.check = "fără-pereche"; // (un singur portativ: nimic de comparat)
+		else if (compared >= 2 && inter.empty()) c.check = "diferite";
+		else if (compared >= 2 && !anyExcluded && allSingle) c.check = "egale";
+		else c.check = "nedecis";
+		return c;
+	};
+	const auto totalsJV = [](const std::vector<std::vector<Rat>>& T) { std::vector<JV> a; for (const auto& t : T) a.push_back(t.empty() ? jnull() : jrats(t)); return jarr(a); };
+	const auto measuresJV = [](const std::vector<int>& ids) { std::vector<JV> a; for (int id : ids) a.push_back(id < 0 ? jnull() : jnum(id)); return jarr(a); };
+	for (auto& col : o.columns) {
+		const Cmp c = compare(col.measures);
+		col.check = c.check; col.totals = c.totals; col.excluded = c.excluded; col.common = c.common;
+		if (c.check != "diferite") continue;
+		const char* al = col.ink ? "cerneală" : "aliniere-prin-ordine";
+		for (size_t k = 0; k < col.measures.size(); k++) {
+			if (col.measures[k] < 0 || !c.excluded[k].empty()) continue;
+			o.measures[(size_t)col.measures[k]].signals.push_back(jobj({{"kind", jstr("portative-nealiniate")}, {"column", jnum(col.id)}, {"alignment", jstr(al)},
+				{"proof", jarr({jstr(col.proofL ? "cerneală" : "aliniere-prin-ordine"), jstr(col.proofR ? "cerneală" : "aliniere-prin-ordine")})},
+				{"measures", measuresJV(col.measures)}, {"totals", totalsJV(c.totals)},
+				{"note", jstr(col.ink ? "coloană dovedită prin cerneală (aceleași bare comune): totalurile reale ale portativelor nu pot fi egale"
+					: "coloană aliniată prin ORDINE (nu prin cerneală): totalurile reale ale portativelor nu pot fi egale — fie măsurile nu sunt aliniate, fie conținutul lor e citit greșit")}}));
+		}
+	}
 	std::map<std::pair<int, int>, std::vector<int>> cols;
-	for (const auto& m : o.measures) if (closedM(m) && m.hasTotal) cols[{m.barL, m.barR}].push_back(m.id);
+	for (const auto& m : o.measures) if (closedM(m)) cols[{m.barL, m.barR}].push_back(m.id);
 	for (const auto& kv : cols) {
 		const auto& ids = kv.second;
-		std::set<std::pair<int64_t, int64_t>> ts;
-		std::set<int> staves;
-		for (int id : ids) { ts.insert({o.measures[id].total.num(), o.measures[id].total.den()}); staves.insert(o.measures[id].staff); }
-		if (ts.size() < 2 || staves.size() < 2) continue;
-		std::vector<JV> tv;
-		for (int id : ids) tv.push_back(jstr(o.measures[id].total.str()));
-		for (int id : ids) o.measures[id].signals.push_back(jobj({{"kind", jstr("portative-nealiniate")}, {"measures", jints(ids)}, {"totals", jarr(tv)}, {"note", jstr("aceleași bare comune, totaluri diferite pe portative")}}));
+		std::set<int> staves, inCol;
+		for (int id : ids) { staves.insert(o.measures[(size_t)id].staff); inCol.insert(o.measures[(size_t)id].column); }
+		if (staves.size() < 2 || (inCol.size() == 1 && *inCol.begin() >= 0)) continue; // (toate într-o coloană a contractului: verificate mai sus)
+		const Cmp c = compare(ids);
+		if (c.check != "diferite") continue;
+		for (size_t k = 0; k < ids.size(); k++) {
+			if (!c.excluded[k].empty()) continue;
+			o.measures[(size_t)ids[k]].signals.push_back(jobj({{"kind", jstr("portative-nealiniate")}, {"column", jnull()}, {"alignment", jstr("cerneală")}, {"measures", jints(ids)}, {"totals", totalsJV(c.totals)}, {"note", jstr("aceleași bare comune, totaluri diferite pe portative")}}));
+		}
 	}
 	return o;
 }

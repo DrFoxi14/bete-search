@@ -1,6 +1,7 @@
 /* IDSR · aplicația web: încărcare (imagine → server → .idsr, demo, .idsr local), randare SVG 1:1 din GEOM (fără nicio
    re-așezare: coordonatele paginii = pixelii sursei, centrul pixelului i la i), benzile măsurilor după verdictul AMBG,
-   inspectorul de onestitate (MUSC + AMBG, alternativele Stratului 3 comutabile vizual), redarea din PERF (player.js),
+   inspectorul de onestitate (MUSC + AMBG, alternativele Stratului 3 comutabile vizual; SYST: sistemele, grupele de bare,
+   granițele compuse, coloanele cu proveniența alinierii, apartenențele ambigue), redarea din PERF (player.js),
    microscopul (zoom până la 50 000 %, pixelii originalului desenați fără netezire pe un canvas, grila pixelilor la
    marginile x ± 0.5 / y ± 0.5, valoarea pixelului de sub cursor) și stratul brut al Stratului 1 (POST /api/debug-s1:
    res.lines + res.graph, independent de GEOM și de .idsr). Nimic din reconstrucție nu se calculează aici: aplicația
@@ -35,7 +36,7 @@
 
 	// ------------------------------------------------------------------ indexuri peste document
 	function buildIndex(d) {
-		const I = { staff: new Map(), rows: new Map(), head: new Map(), stem: new Map(), beam: new Map(), bar: new Map(), note: new Map(), event: new Map(), measure: new Map(), verdict: new Map(), span: new Map(), eventOfHead: new Map(), eventOfStem: new Map(), perfByHead: new Map(), beamsOfStem: new Map(), varOfStems: new Map() };
+		const I = { staff: new Map(), rows: new Map(), head: new Map(), stem: new Map(), beam: new Map(), bar: new Map(), note: new Map(), event: new Map(), measure: new Map(), verdict: new Map(), span: new Map(), eventOfHead: new Map(), eventOfStem: new Map(), perfByHead: new Map(), beamsOfStem: new Map(), varOfStems: new Map(), colOfMeasure: new Map(), ambOfHead: new Map(), ambOfMeasure: new Map(), clef: new Map() };
 		for (const s of d.head.staves) I.staff.set(s.id, s);
 		for (const sl of d.geom.staffLines) I.rows.set(sl.staff, sl.rows);
 		for (const h of d.geom.heads) I.head.set(h.id, h);
@@ -50,6 +51,13 @@
 		for (const n of d.perf.notes) { if (!I.perfByHead.has(n.head)) I.perfByHead.set(n.head, []); I.perfByHead.get(n.head).push(n); }
 		for (const l of d.musc.beamStem) { if (!I.beamsOfStem.has(l.stem)) I.beamsOfStem.set(l.stem, []); I.beamsOfStem.get(l.stem).push(l.beam); }
 		for (const v of d.ambg.variables) I.varOfStems.set([...v.stems].sort((a, b) => a - b).join(','), v);
+		// (SYST) coloana fiecărei măsuri; apartenențele ambigue, pe cap și pe măsurile lui A / B; cheia fiecărui portativ
+		for (const c of d.syst.columns) for (const m of c.measures) if (m.measure !== null) I.colOfMeasure.set(m.measure, c);
+		for (const a of d.syst.staffAmbiguous) {
+			for (const h of a.heads) I.ambOfHead.set(h, a);
+			for (const e of a.events) for (const mid of e.measures) if (mid !== null) { if (!I.ambOfMeasure.has(mid)) I.ambOfMeasure.set(mid, []); I.ambOfMeasure.get(mid).push(a); }
+		}
+		for (const c of d.perf.clefs) I.clef.set(c.staff, c);
 		I.F = d.head.frame ? { d: d.head.frame.d0, n: d.head.frame.n0, sign: d.head.frame.sign } : null;
 		return I;
 	}
@@ -462,6 +470,42 @@
 	const uCount = (L) => L.filter((u) => u.role === 'blochează' || u.role === 'neexplicat').length;
 
 	function measureName(mid) { const m = S.idx.measure.get(mid); return m ? `măsura ${m.index + 1} (portativ ${m.staff})` : `măsura ${mid}`; }
+	// (SYST) structura sistemelor, cum e în fișier: nimic recalculat
+	const CHECK_PILL = { 'egale': 'dovedit', 'diferite': 'contradicție', 'nedecis': 'ambiguu', 'neverificat': 'necitit', 'fără-pereche': 'gol' };
+	const provPill = (x) => `<span class="pill ${x === 'cerneală' ? 'v-dovedit' : 'v-ambiguu'}" title="${x === 'cerneală' ? 'bare comune tuturor portativelor' : 'a i-a bară proprie a fiecărui portativ: aliniere prin ORDINE, nu prin cerneală'}">${esc(x)}</span>`;
+	function clefSummary(d) {
+		const by = new Map();
+		for (const c of d.perf.clefs) { const k = `${c.clef} — ${c.status}`; by.set(k, (by.get(k) || 0) + 1); }
+		return [...by].map(([k, n]) => `${esc(k)} <span class="muted">(${n} portative)</span>`).join(' · ') + ' <span class="muted">· nicio cheie citită din cerneală, niciuna dedusă din poziție</span>';
+	}
+	function columnTxt(c, self) {
+		const others = c.measures.map((m) => (m.measure === null ? `<span class="muted">portativ ${m.staff}: fără măsură</span>` : m.measure === self ? `<b>${esc(measureName(m.measure))}</b>` : link('measure', m.measure, measureName(m.measure)))
+			+ (m.excluded ? ` <span class="muted">(scoasă: ${esc(m.excluded)})</span>` : m.totals.length ? ` <span class="muted">Σ ${esc(m.totals.join(' | '))}</span>` : ''));
+		return `${c.index + 1} a sistemului ${c.system} · ${provPill(c.alignment)} <span class="muted">(stânga ${esc(c.proof[0])}, dreapta ${esc(c.proof[1])})</span> · <span class="pill v-${CHECK_PILL[c.check]}">${esc(c.check)}</span>${c.common.length ? ` <span class="muted">comun ${esc(c.common.join(' | '))}</span>` : ''}<br>${others.join('<br>')}`;
+	}
+	function ambTxt(a) {
+		const v = a.var === null ? null : S.doc.ambg.variables.find((x) => x.id === a.var);
+		const val = !v ? '<span class="muted">fără variabilă (evenimentul nu e citibil sau n-are măsură)</span>' : v.value === null ? `<span class="pill v-ambiguu">nehotărât</span> <span class="muted">(var ${v.id}: ${esc(v.readings.join(' / '))})</span>` : `var ${v.id} = ${v.value}: <b>${esc(v.readings[v.value])}</b>`;
+		const ev = a.events.map((e) => `ev. ${e.event}: A ${e.measures[0] === null ? '–' : link('measure', e.measures[0], measureName(e.measures[0]))} · B ${e.measures[1] === null ? '<span class="muted">nicio măsură în aceeași coloană</span>' : link('measure', e.measures[1], measureName(e.measures[1]))}`);
+		return `portativul ${a.staves[0]} (citirea dată) sau ${a.staves[1]} · ${val}${ev.length ? '<br>' + ev.join('<br>') : ''}`;
+	}
+	function systemsBlock(d) {
+		const y = d.syst;
+		if (!d.head.systems.length) return '';
+		let html = '<h3>Sistemele (SYST)</h3>';
+		for (const sys of d.head.systems) {
+			const groups = y.groups.filter((g) => g.system === sys.id), comp = y.compound.filter((g) => g.system === sys.id), cols = y.columns.filter((c) => c.system === sys.id).sort((a, b) => a.index - b.index);
+			const bp = y.barOrBracket.filter((b) => b.system === sys.id), amb = y.staffAmbiguous.filter((a) => a.system === sys.id);
+			html += `<h4>Sistemul ${sys.id} <span class="muted">· portativele ${esc(sys.staves.join(', '))}</span></h4>` + kv([
+				['grupe de bare', groups.map((g) => `portativele ${esc(g.staves.join(','))}: ${g.bars.map((b) => link('bar', b, 'bara ' + b)).join(' ')}`).join('<br>') || '–'],
+				comp.length && ['granițe compuse', comp.map((g) => `${g.bars.map((b) => link('bar', b, 'bara ' + b)).join(' + ')} <span class="muted">(portativele ${esc(g.staves.join(','))}: între ele nicio măsură)</span>`).join('<br>')],
+				bp.length && ['bară-sau-paranteză', bp.map((b) => `${link('bar', b.bar, 'bara ' + b.bar)} la ${esc(b.edge)} <span class="muted">(granița compusă ${b.compound}; cerneala nu decide)</span>`).join('<br>')],
+				amb.length && ['portativ-ambiguu', amb.map((a) => a.heads.map((h) => link('head', h, 'cap ' + h)).join(', ') + ' · ' + ambTxt(a)).join('<br>')],
+			]);
+			if (cols.length) html += '<table class="t syst-cols"><tr><th>col.</th><th>aliniere</th><th>verificare</th><th>măsuri (portativ: Σ)</th></tr>' + cols.map((c) => `<tr><td class="num">${c.index + 1}</td><td>${provPill(c.alignment)}</td><td><span class="pill v-${CHECK_PILL[c.check]}">${esc(c.check)}</span>${c.common.length ? ` <span class="muted">${esc(c.common.join(' | '))}</span>` : ''}</td><td>${c.measures.map((m) => `${m.staff}: ${m.measure === null ? '<span class="muted">–</span>' : link('measure', m.measure, m.excluded ? 'scoasă (' + m.excluded + ')' : m.totals.join(' | ') || '?')}`).join(' · ')}</td></tr>`).join('') + '</table>';
+		}
+		return html;
+	}
 	function eventRows(e) {
 		const pitches = e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join(' + ');
 		return [
@@ -571,9 +615,10 @@
 				['metru', m.known ? `${esc(m.T)} pătrimi · ${esc(m.source)}${m.num ? ' (' + m.num + '/' + m.den + ')' : ''}` : `necunoscut <span class="muted">(${esc(m.reason)})</span>`],
 				['măsuri', String(d.musc.measures.length)], ['evenimente', String(d.musc.events.length)],
 				['alternative S3', String(d.ambg.alternatives.length)], ['variabile S4', String(d.ambg.variables.length)],
-				['redare', `${d.perf.notes.length} note · ${esc(d.perf.total)} pătrimi · ${fmt(d.perf.totalSec, 2)} s la 120 BPM`],
+				['redare', `${d.perf.notes.length} note · ${esc(d.perf.total)} pătrimi · ${fmt(d.perf.totalSec, 2)} s la 120 BPM · sincronizată pe coloane`],
+				['chei', clefSummary(d)],
 				!d.ambg.ok && ['Stratul 4', `<span class="pill v-contradicție">eroare</span> ${esc(d.ambg.error)}`],
-			]) + (d.ambg.alternatives.length ? '<h3>Alternativele Stratului 3</h3>' + d.ambg.alternatives.map((a, i) => altBlock(i)).join('') : '')
+			]) + systemsBlock(d) + (d.ambg.alternatives.length ? '<h3>Alternativele Stratului 3</h3>' + d.ambg.alternatives.map((a, i) => altBlock(i)).join('') : '')
 				+ (d.ambg.staffSignals.length || d.ambg.scoreSignals.length ? '<h3>Semnale</h3>' + jsonBlock(d.ambg.staffSignals.concat(d.ambg.scoreSignals)) : '')
 				+ '<p class="note">Clic pe o măsură, o notă, o tijă, o grindă sau o bară pentru datele exacte.</p>' + s1Summary();
 			return;
@@ -597,6 +642,8 @@
 				v && v.overflow && ['depășire', esc(v.overflow)],
 				v && v.search && ['căutare', esc(v.search)],
 				sp && ['redare', sp.played ? `de la ${esc(sp.start)} · ${esc(sp.length)} pătrimi` : `<span class="muted">nu se redă: ${esc(sp.reason)}</span> · durează ${esc(sp.length)}`],
+				S.idx.colOfMeasure.has(id) && ['coloana', columnTxt(S.idx.colOfMeasure.get(id), id)],
+				S.idx.ambOfMeasure.has(id) && ['apartenență ambiguă', S.idx.ambOfMeasure.get(id).map((a) => ambTxt(a)).join('<br>')],
 			]);
 			html += '<h3>Evenimente (MUSC)</h3><table class="t"><tr><th>ev.</th><th>note</th><th>nominal</th><th>real</th><th>opțiuni</th></tr>' + m.events.map((eid) => {
 				const e = S.idx.event.get(eid);
@@ -612,9 +659,11 @@
 		} else if (kind === 'head') {
 			const h = S.idx.head.get(id), n = S.idx.note.get(id), e = S.idx.eventOfHead.get(id);
 			const p = n && n.step !== null ? pitchOf(n.step) : null;
-			html += `<h2>Cap ${id}${p ? ` · ${p.name} <span class="muted">(MIDI ${p.midi}, cheia Sol implicită — provizoriu)</span>` : ''}</h2>`;
+			const cl = S.idx.clef.get(h.staff), amb = S.idx.ambOfHead.get(id);
+			html += `<h2>Cap ${id}${p ? ` · ${p.name} <span class="muted">(MIDI ${p.midi}, ${cl ? `cheia ${esc(cl.clef)} — ${esc(cl.status)}` : 'fără cheie'})</span>` : ''}</h2>`;
 			html += kv([
-				['poziție (pos)', `${fmt(n ? n.pos : NaN)} <span class="muted">(0 = linia din mijloc, + în jos)</span>`],
+				amb && ['portativul', `<span class="pill v-ambiguu">portativ-ambiguu</span> ${ambTxt(amb)}`],
+				['poziție (pos)', `${fmt(n ? n.pos : NaN)} <span class="muted">(0 = linia din mijloc, + în jos${amb ? '; față de portativul A, citirea dată' : ''})</span>`],
 				n && ['pas diatonic', n.step === null ? '–' : String(n.step)],
 				n && ['alterație', `${esc(n.alter)} <span class="muted">(${esc(n.alterSource)})</span>`],
 				['umplere', esc(h.fill) + (h.fillAmbiguous ? ' <span class="pill v-ambiguu">ambiguă</span>' : '') + (h.split ? ' <span class="muted">· parte a unei mase despicate</span>' : '')],
@@ -718,7 +767,8 @@
 		if (tag === 'HEAD') return `${d.head.staves.length} portative · ${d.head.systems.length} sisteme`;
 		if (tag === 'GEOM') { const rows = d.geom.staffLines.reduce((s, x) => s + x.rows.length, 0), pcs = d.geom.staffLines.reduce((s, x) => s + x.rows.reduce((t, r) => t + r.pieces.length, 0), 0); return `${rows} rânduri (${pcs} primitive) · ${d.geom.bars.length} bare · ${d.geom.heads.length} capete · ${d.geom.stems.length} tije · ${d.geom.beams.length} grinzi`; }
 		if (tag === 'MUSC') return `${d.musc.notes.length} note · ${d.musc.events.length} evenimente · ${d.musc.measures.length} măsuri · ${d.musc.headStem.length + d.musc.beamStem.length} legături · ${d.musc.tuplets.length} tuplete`;
-		if (tag === 'PERF') return `${d.perf.notes.length} note · ${d.perf.spans.length} măsuri · ${d.perf.tempos.length} tempo`;
+		if (tag === 'SYST') return `${d.syst.groups.length} grupe · ${d.syst.compound.length} granițe compuse · ${d.syst.columns.length} coloane (${d.syst.columns.filter((c) => c.alignment === 'aliniere-prin-ordine').length} prin ordine) · ${d.syst.staffAmbiguous.length + d.syst.barOrBracket.length} apartenențe ambigue`;
+		if (tag === 'PERF') return `${d.perf.clefs.length} chei provizorii · ${d.perf.notes.length} note · ${d.perf.spans.length} măsuri · ${d.perf.tempos.length} tempo`;
 		if (tag === 'AMBG') { const L = d.ambg.measures.reduce((a, m) => a.concat(m.unexplained), d.ambg.unexplained.slice()); return `${d.ambg.measures.length} verdicte · ${d.ambg.variables.length} variabile · ${d.ambg.layer3Signals.length} semnale S3 · ${d.ambg.alternatives.length} alternative · ${uCount(L)} neexplicate (din ${L.length})`; }
 		return 'necunoscut — sărit';
 	}

@@ -14,6 +14,9 @@ const SYNTH = SCN.SYNTH;
 // scenele Pen Test expuse (reprezentative: martorul tipografic, pixul curat, grinda pe linie, portativul de mână,
 // acordul, buclele deschise, combinatul) + cele sintetice
 const PENTEST = ['C0#1', 'P1#1', 'P2b#1', 'P5#1', 'P8#4', 'C1#1', 'P8#2', 'P4c#2', 'P7#1'];
+// (M3) scene P10 multi-portativ: pianul cu bare comune, paranteza lipită de bara inițială (graniță compusă +
+// bară-sau-paranteză), capul din golul dintre portative (portativ-ambiguu)
+const PENTEST_P10 = ['P10a#1', 'P10d#4', 'P10e#1'];
 
 const slugOf = (id) => id.replace('#', '-');
 let cache = null;
@@ -24,6 +27,11 @@ function list() {
 	const out = [];
 	for (const id of PENTEST) {
 		const sc = all.find((s) => s.id === id);
+		if (sc) out.push({ id, slug: slugOf(id), label: sc.label, kind: 'pentest', make: sc.make });
+	}
+	const p10 = SCN.p10();
+	for (const id of PENTEST_P10) {
+		const sc = p10.find((s) => s.id === id);
 		if (sc) out.push({ id, slug: slugOf(id), label: sc.label, kind: 'pentest', make: sc.make });
 	}
 	for (const [k, v] of Object.entries(SYNTH)) out.push({ id: 'SINT-' + k, slug: 'sint-' + k, label: v.label, kind: 'sintetic', make: () => SCN.build('SINT-' + k, v.label, v.cfg) });

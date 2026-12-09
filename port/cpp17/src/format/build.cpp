@@ -8,6 +8,9 @@
 //           capete; grosimea = a primitivei lor), G.beams (capete, grosime, unghi);
 //   MUSC  ← G.heads (pos), brain.events (duratele Rat, citirile, opțiunile), brain.measures (delimitările), G.links,
 //           G.beamGroups, tupletele implicite din soluțiile Stratului 4;
+//   SYST  ← G.groups, G.compound, G.columns (proveniența alinierii, neschimbată) + brain.columns (măsurile Stratului 4 și
+//           verificarea totalurilor), semnalele portativ-ambiguu (+ variabila Stratului 4 și măsurile A / B) și
+//           bară-sau-paranteză;
 //   AMBG  ← brain.measures (verdictele, cu detaliul lor exact), brain.variables, G.signals (+ indexul tipizat al
 //           alternativelor), G.staffSignals, brain.signals, brain.uncovered.
 // Singurul strat DERIVAT e PERF (redarea): vezi perfOf.
@@ -16,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 #include <unordered_map>
 
 #include "idsr.hpp"
@@ -68,7 +72,7 @@ double secondsAt(const std::vector<Tempo>& tempos, const brain::Rat& q) {
 	return sec;
 }
 
-const char* const BASIS = "provizoriu: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4, MIDI 71), fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / incomplet / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0)";
+const char* const BASIS = "provizoriu: cheia Sol implicită pe fiecare portativ, marcată „provizorie” în PERF.clefs (nicio cheie nu e citită din cerneală și niciuna nu se deduce din poziția portativului în sistem; linia din mijloc = Si4, MIDI 71), fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / incomplet / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0); sincronizarea pe coloane (SYST): în fiecare sistem, măsurile unei coloane pornesc toate la începutul coloanei = cel mai târziu sfârșit al conținutului anterior pe portativele ei, iar o măsură din afara coloanelor urmează măsura anterioară a portativului ei, deci o măsură neredată sau un metru necunoscut nu desincronizează celelalte portative; capul din golul dintre portative (portativ-ambiguu) se redă pe portativul pe care îl pune variabila lui, cu înălțimea citită față de acel portativ, iar cu variabila nehotărâtă măsurile ei nu se redau";
 
 // (2f) un element neexplicat al Stratului 4 → AMBG (enumerările au aceleași valori)
 UElem uelem(const brain::UItem& u) {
@@ -79,68 +83,136 @@ UElem uelem(const brain::UItem& u) {
 	return e;
 }
 
-// PERF: stratul de redare, derivat DETERMINIST din MUSC + verdictele AMBG + metru, fără nicio alegere între citiri
+// cheile per portativ: cheia Sol implicită, marcată „provizorie” (anti-OMR: niciuna citită, niciuna dedusă din poziție)
+std::vector<Clef> clefsOf(const Head& h) {
+	std::vector<Clef> c;
+	for (const auto& s : h.staves) c.push_back(Clef{s.id, "sol-implicită", 0});
+	return c;
+}
+
+// PERF: stratul de redare, derivat DETERMINIST din MUSC + SYST + verdictele AMBG + metru, fără nicio alegere între citiri.
+// Sincronizarea pe coloane: în fiecare sistem, coloanele (SYST, în ordinea indexului) se parcurg în ordine; pe fiecare
+// portativ al coloanei se redau întâi măsurile lui încă nepuse dinaintea măsurii din coloană (în ordinea indexului),
+// apoi coloana pornește la cel mai târziu sfârșit al portativelor ei și toate măsurile ei pornesc acolo. Măsurile rămase
+// (după ultima coloană, ori fără coloane) urmează fiecare măsura anterioară a portativului ei. Sistemul următor pornește
+// după cel mai lung portativ. Fără coloane (un singur portativ, Stratul 4 eșuat) — exact redarea secvențială.
 Perf perfOf(const Doc& d, const brain::Out& B) {
 	Perf p;
-	p.clef = "sol-implicită";
+	p.clefs = clefsOf(d.head);
 	p.basis = BASIS;
 	p.tempos.push_back(Tempo{Rat64{0, 1}, 120});
 	const bool known = B.meter.known;
 	const brain::Rat T = known ? B.meter.T : brain::Rat(0);
 	std::unordered_map<int, const Note*> noteOf;
 	for (const auto& n : d.musc.notes) noteOf[n.head] = &n;
+	// (portativ-ambiguu) poziția fiecărui cap față de portativul B, din alternativa semnalului Stratului 3
+	std::unordered_map<int, double> posB;
+	for (const auto& sa : d.syst.staffAmbiguous) {
+		const Val& sg = d.ambg.layer3Signals[(size_t)sa.signal];
+		const Val* alts = sg.get("alternatives");
+		const Val* ps = alts && !alts->a.empty() ? alts->a[0].get("pos") : nullptr;
+		if (!ps) continue;
+		for (size_t k = 0; k < sa.heads.size() && k < ps->a.size(); k++) posB[sa.heads[k]] = ps->a[k].n;
+	}
+	const auto memberValue = [&](const brain::Event& e) { return e.member < 0 ? -2 : B.vars[(size_t)e.member].value; };
+	// redarea unei măsuri la momentul t: notele și lungimea (sau motivul pentru care nu se redă)
+	const auto render = [&](const brain::Measure& m, const brain::Rat& t, std::vector<PNote>& out, std::string& reason) -> brain::Rat {
+		const std::string& v = m.verdict;
+		if (v == "necitit" || v == "gol" || v == "incomplet" || v == "căutare-incompletă" || v == "depășire-aritmetică") reason = "verdict " + v;
+		// evenimentele redate aici: ale măsurii (fără cele pe care variabila lor le pune pe B), apoi oaspeții puși aici,
+		// în ordinea u; o apartenență nehotărâtă oprește redarea
+		std::vector<std::pair<const brain::Event*, bool>> evs;
+		if (reason.empty()) {
+			for (int eid : m.events) {
+				const brain::Event& e = B.events[(size_t)eid];
+				const int mv = memberValue(e);
+				if (mv == -1) { reason = "apartenența evenimentului " + std::to_string(e.id) + " e nehotărâtă (portativ-ambiguu)"; break; }
+				if (mv == 1) continue;
+				evs.emplace_back(&e, false);
+			}
+			for (int eid : m.guests) {
+				if (!reason.empty()) break;
+				const brain::Event& e = B.events[(size_t)eid];
+				const int mv = memberValue(e);
+				if (mv == -1) { reason = "apartenența evenimentului " + std::to_string(e.id) + " e nehotărâtă (portativ-ambiguu)"; break; }
+				if (mv == 1) evs.emplace_back(&e, true);
+			}
+			std::stable_sort(evs.begin(), evs.end(), [](const auto& a, const auto& b) { return a.first->u < b.first->u; });
+			if (reason.empty() && evs.empty()) reason = "fără evenimente";
+		}
+		brain::Rat tt = t;
+		if (reason.empty()) {
+			try {
+				for (const auto& pe : evs) {
+					const brain::Event& e = *pe.first;
+					brain::Rat dur;
+					if (e.hasValue) dur = e.value;
+					else if (e.readable && e.single) dur = e.dur * e.factor;
+					else { reason = "eveniment " + std::to_string(e.id) + " fără durată unică (" + v + ")"; break; }
+					for (int h : e.heads) {
+						int32_t step = 0, midi = 0;
+						bool ok = false;
+						if (pe.second) { auto it = posB.find(h); ok = it != posB.end() && stepOf(it->second, step); }
+						else { auto it = noteOf.find(h); ok = it != noteOf.end() && it->second->stepValid; if (ok) step = it->second->step; }
+						if (!ok || !midiOf(step, midi)) { reason = "capul " + std::to_string(h) + " fără înălțime redabilă"; break; }
+						PNote n;
+						n.onset = r64(tt); n.dur = r64(dur); n.midi = midi; n.cents = 0; n.velocity = 80; n.channel = (uint8_t)(m.staff % 16);
+						n.staff = m.staff; n.event = e.id; n.head = h; n.measure = m.id;
+						out.push_back(n);
+					}
+					if (!reason.empty()) break;
+					tt = tt + dur;
+				}
+			} catch (const brain::Overflow&) { reason = "depășire-aritmetică"; }
+		}
+		if (!reason.empty()) { out.clear(); return known ? T : brain::Rat(0); }
+		return tt - t;
+	};
 	brain::Rat cursor(0);
 	for (const auto& sys : d.head.systems) {
 		const brain::Rat start = cursor;
-		brain::Rat sysLen(0);
-		for (int32_t k : sys.staves) {
-			std::vector<const brain::Measure*> ms;
-			for (const auto& m : B.measures) if (m.staff == k) ms.push_back(&m);
-			std::stable_sort(ms.begin(), ms.end(), [](const brain::Measure* a, const brain::Measure* b) { return a->index < b->index; });
-			brain::Rat t = start;
-			for (const brain::Measure* m : ms) {
-				std::string reason;
-				const std::string& v = m->verdict;
-				if (v == "necitit" || v == "gol" || v == "incomplet" || v == "căutare-incompletă" || v == "depășire-aritmetică") reason = "verdict " + v;
-				else if (m->events.empty()) reason = "fără evenimente";
-				std::vector<PNote> out;
-				brain::Rat tt = t;
-				if (reason.empty()) {
-					try {
-						for (int eid : m->events) {
-							const brain::Event& e = B.events[(size_t)eid];
-							brain::Rat dur;
-							if (e.hasValue) dur = e.value;
-							else if (e.readable && e.single) dur = e.dur * e.factor;
-							else { reason = "eveniment " + std::to_string(e.id) + " fără durată unică (" + v + ")"; break; }
-							for (int h : e.heads) {
-								auto it = noteOf.find(h);
-								int32_t midi = 0;
-								if (it == noteOf.end() || !it->second->stepValid || !midiOf(it->second->step, midi)) { reason = "capul " + std::to_string(h) + " fără înălțime redabilă"; break; }
-								PNote n;
-								n.onset = r64(tt); n.dur = r64(dur); n.midi = midi; n.cents = 0; n.velocity = 80; n.channel = (uint8_t)(k % 16);
-								n.staff = k; n.event = e.id; n.head = h; n.measure = m->id;
-								out.push_back(n);
-							}
-							if (!reason.empty()) break;
-							tt = tt + dur;
-						}
-					} catch (const brain::Overflow&) { reason = "depășire-aritmetică"; }
-				}
-				Span s;
-				s.measure = m->id; s.staff = k; s.start = r64(t);
-				if (reason.empty()) {
-					s.played = 1; s.length = r64(tt - t);
-					for (auto& n : out) p.notes.push_back(n);
-				} else {
-					s.played = 0; s.reason = reason; s.length = r64(known ? T : brain::Rat(0));
-				}
-				t = t + rOf(s.length);
-				p.spans.push_back(s);
+		std::map<int, std::vector<const brain::Measure*>> ms;
+		std::map<int, size_t> next;
+		std::map<int, brain::Rat> end;
+		for (int32_t k : sys.staves) { ms[k]; next[k] = 0; end[k] = start; }
+		for (const auto& m : B.measures) if (ms.count(m.staff)) ms[m.staff].push_back(&m);
+		for (auto& kv : ms) std::stable_sort(kv.second.begin(), kv.second.end(), [](const brain::Measure* a, const brain::Measure* b) { return a->index < b->index; });
+		std::set<int> placed;
+		const auto place = [&](const brain::Measure& m, const brain::Rat& t) {
+			std::vector<PNote> out;
+			std::string reason;
+			const brain::Rat len = render(m, t, out, reason);
+			Span sp;
+			sp.measure = m.id; sp.staff = m.staff; sp.start = r64(t); sp.length = r64(len); sp.played = reason.empty() ? 1 : 0; sp.reason = reason;
+			for (auto& n : out) p.notes.push_back(n);
+			p.spans.push_back(sp);
+			placed.insert(m.id);
+			end[m.staff] = t + len;
+		};
+		// până la (exclusiv) măsura dată, măsurile încă nepuse ale portativului ei, secvențial
+		const auto upTo = [&](int k, int mid) {
+			auto& L = ms[k];
+			while (next[k] < L.size() && L[next[k]]->id != mid) {
+				const brain::Measure& m = *L[next[k]++];
+				if (!placed.count(m.id)) place(m, end[k]);
 			}
-			if (t - start > sysLen) sysLen = t - start;
+			if (next[k] < L.size()) next[k]++;
+		};
+		std::vector<const brain::Column*> cols;
+		for (const auto& c : B.columns) if (c.system == sys.id) cols.push_back(&c);
+		std::stable_sort(cols.begin(), cols.end(), [](const brain::Column* a, const brain::Column* b) { return a->index < b->index; });
+		for (const brain::Column* c : cols) {
+			std::vector<const brain::Measure*> mem;
+			for (int mid : c->measures) if (mid >= 0 && !placed.count(mid) && ms.count(B.measures[(size_t)mid].staff)) mem.push_back(&B.measures[(size_t)mid]);
+			if (mem.empty()) continue;
+			brain::Rat cs = start;
+			for (const brain::Measure* m : mem) { upTo(m->staff, m->id); if (end[m->staff] > cs) cs = end[m->staff]; }
+			for (const brain::Measure* m : mem) place(*m, cs);
 		}
-		cursor = start + sysLen;
+		for (int32_t k : sys.staves) upTo(k, -1);
+		brain::Rat sysEnd = start;
+		for (const auto& kv : end) if (kv.second > sysEnd) sysEnd = kv.second;
+		cursor = sysEnd;
 	}
 	std::stable_sort(p.notes.begin(), p.notes.end(), [](const PNote& a, const PNote& b) {
 		const brain::Rat oa = rOf(a.onset), ob = rOf(b.onset);
@@ -160,13 +232,85 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 	return p;
 }
 
+// SYST: structura sistemelor, copiată din contractul Stratului 3 și din coloanele Stratului 4 (B = nullptr: neverificat)
+int32_t intIn(const Val& v, const char* k) { const Val* x = v.get(k); return x && x->kind == Val::Num ? (int32_t)x->n : -1; }
+I32s intsIn(const Val& v, const char* k) { I32s r; if (const Val* x = v.get(k)) for (const auto& e : x->a) r.push_back((int32_t)e.n); return r; }
+uint8_t proofCode(const Val* v) { return v && v->kind == Val::Str && v->s == "cerneală" ? 0 : 1; }
+Syst systOf(const relations::Out& G, const brain::Out* B) {
+	Syst y;
+	const auto family = [](const std::vector<Val>& src, std::vector<SGroup>& out) {
+		for (const auto& g : src) out.push_back(SGroup{intIn(g, "id"), intIn(g, "system"), intsIn(g, "staves"), intsIn(g, "bars")});
+	};
+	family(G.groups, y.groups);
+	family(G.compound, y.compound);
+	for (size_t i = 0; i < G.columns.size(); i++) {
+		const Val& c = G.columns[i];
+		SColumn o;
+		o.id = intIn(c, "id"); o.system = intIn(c, "system"); o.index = intIn(c, "index");
+		o.alignment = proofCode(c.get("alignment"));
+		if (const Val* pr = c.get("proof")) { o.proofL = proofCode(pr->a.size() > 0 ? &pr->a[0] : nullptr); o.proofR = proofCode(pr->a.size() > 1 ? &pr->a[1] : nullptr); }
+		if (const Val* bt = c.get("between")) {
+			if (bt->a.size() > 0 && bt->a[0].kind == Val::Num) o.betweenL = (int32_t)bt->a[0].n;
+			if (bt->a.size() > 1 && bt->a[1].kind == Val::Num) o.betweenR = (int32_t)bt->a[1].n;
+		}
+		const brain::Column* bc = B && i < B->columns.size() && B->columns[i].id == o.id ? &B->columns[i] : nullptr;
+		if (bc) { o.check = bc->check == "egale" ? 0 : bc->check == "diferite" ? 1 : bc->check == "nedecis" ? 2 : 4; for (const auto& r : bc->common) o.common.push_back(r64(r)); }
+		if (const Val* ms = c.get("measures")) for (size_t k = 0; k < ms->a.size(); k++) {
+			SColMeasure m;
+			m.staff = intIn(ms->a[k], "staff");
+			const I32s b = intsIn(ms->a[k], "bars");
+			if (b.size() == 2) { m.barL = b[0]; m.barR = b[1]; }
+			if (bc && k < bc->measures.size()) {
+				m.measure = bc->measures[k];
+				for (const auto& r : bc->totals[k]) m.totals.push_back(r64(r));
+				m.excluded = bc->excluded[k];
+			} else m.excluded = "neverificat";
+			o.measures.push_back(std::move(m));
+		}
+		y.columns.push_back(std::move(o));
+	}
+	std::unordered_map<int, int> systemOf;
+	for (const auto& s : G.staves) systemOf[s.id] = s.system;
+	for (size_t i = 0; i < G.signals.size(); i++) {
+		const Val& s = G.signals[i];
+		const Val* k = s.get("kind");
+		if (!k || k->kind != Val::Str) continue;
+		if (k->s == "portativ-ambiguu") {
+			SStaffAmb a;
+			a.signal = (int32_t)i;
+			const I32s st = intsIn(s, "staves");
+			a.staffA = st.size() > 0 ? st[0] : -1; a.staffB = st.size() > 1 ? st[1] : -1;
+			a.system = systemOf.count(a.staffA) ? systemOf[a.staffA] : -1;
+			a.heads = intsIn(s, "heads"); a.stems = intsIn(s, "stems");
+			if (B) for (const auto& v : B->vars) if (v.kind == "portativ-ambiguu" && v.signal == (int)i) {
+				a.var = v.id;
+				for (int e : v.events) a.events.push_back(SMember{e, B->events[(size_t)e].measure, B->events[(size_t)e].away});
+			}
+			y.staffAmbiguous.push_back(std::move(a));
+		} else if (k->s == "bară-sau-paranteză") {
+			SBarBracket b;
+			b.signal = (int32_t)i; b.system = intIn(s, "system");
+			const I32s bl = intsIn(s, "barlines");
+			b.bar = bl.empty() ? -1 : bl[0];
+			const I32s cb = intsIn(s, "compound");
+			b.compound = -1;
+			for (const auto& c : y.compound) if (c.bars == cb) b.compound = c.id;
+			const Val* e = s.get("edge");
+			b.edge = e && e->kind == Val::Str && e->s == "sfârșit" ? 1 : 0;
+			b.staves = intsIn(s, "staves");
+			y.barOrBracket.push_back(std::move(b));
+		}
+	}
+	return y;
+}
+
 // alternativele Stratului 3, indexate tipizat (semnalul rămâne întreg în layer3Signals)
 void altsOf(Ambg& a) {
 	for (size_t i = 0; i < a.layer3Signals.size(); i++) {
 		const Val& s = a.layer3Signals[i];
 		const Val* k = s.get("kind");
 		if (!k || k->kind != Val::Str) continue;
-		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere") continue;
+		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere" && k->s != "portativ-ambiguu") continue;
 		Alt x;
 		x.signal = (int32_t)i; x.kind = k->s;
 		if (const Val* v = s.get("stems")) for (const auto& e : v->a) x.stems.push_back((int32_t)e.n);
@@ -357,7 +501,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 		for (const auto& u : B->unexplained) a.unexplained.push_back(uelem(u));
 		for (const auto& x : B->vars) {
 			Var v; v.id = x.id; v.kind = x.kind; v.stems = i32s(x.stems); v.events = i32s(x.events); v.measures = i32s(x.measures);
-			v.readings = {"fără grindă", "grindă pe linie"}; v.options = i32s(x.options); v.value = x.value;
+			v.readings = x.labels; v.options = i32s(x.options); v.value = x.value;
 			a.vars.push_back(std::move(v));
 		}
 		a.scoreSignals = B->signals;
@@ -365,10 +509,11 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 		io::JW jb; brain::write(jb, *B);
 		const Val bj = io::JR(jb.out).parse();
 		if (const Val* u = bj.get("uncovered")) for (const auto& s : u->a) a.uncovered.push_back(s.s);
-		d.perf = perfOf(d, *B);
-	} else {
-		d.perf.clef = "sol-implicită"; d.perf.basis = BASIS; d.perf.tempos.push_back(Tempo{Rat64{0, 1}, 120});
 	}
+	// SYST (înainte de PERF: redarea se sincronizează pe coloanele lui)
+	d.syst = systOf(G, B);
+	if (B) d.perf = perfOf(d, *B);
+	else { d.perf.clefs = clefsOf(d.head); d.perf.basis = BASIS; d.perf.tempos.push_back(Tempo{Rat64{0, 1}, 120}); }
 	return d;
 }
 

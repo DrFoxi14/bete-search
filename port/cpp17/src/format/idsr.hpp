@@ -5,11 +5,12 @@
 //     totală a fișierului, CRC-32 al întregului fișier (cu câmpul CRC citit ca zero), precizia scării, dimensiunile
 //     paginii și factorul fizic mm_per_unit;
 //   • apoi chunk-uri TLV: tag de 4 octeți ASCII + lungime uint32 little-endian + payload. Un cititor sare peste orice
-//     chunk necunoscut; cele cunoscute (HEAD, GEOM, MUSC, PERF, AMBG) apar exact o dată, în această ordine.
+//     chunk necunoscut; cele cunoscute (HEAD, GEOM, MUSC, SYST, PERF, AMBG) apar exact o dată, în această ordine.
 //
 // Stratul formatului NU interpretează nimic: copiază fidel ieșirea Straturilor 1–4 (geometria 1:1 în unitățile paginii,
-// fracțiile exacte Rat, verdictele, variabilele și alternativele) și derivă determinist doar stratul de redare PERF
-// (provizoriu: cheia Sol implicită pe portativ, 120 BPM, fără nicio alegere între citiri). Nu modifică și nu re-rulează
+// fracțiile exacte Rat, verdictele, variabilele și alternativele, structura sistemelor) și derivă determinist doar stratul de
+// redare PERF (provizoriu: cheia Sol implicită pe portativ, marcată „provizorie”, 120 BPM, sincronizare pe coloane, fără
+// nicio alegere între citiri). Nu modifică și nu re-rulează
 // logica din src/lines/, src/relations/ sau src/brain/: le citește doar ieșirea.
 #pragma once
 #pragma STDC FP_CONTRACT OFF
@@ -139,12 +140,46 @@ struct Musc {
 	std::vector<Tuplet> tuplets;
 };
 
+// ------------------------------------------------------------------ SYST (M3, D-M5)
+// structura sistemelor cu mai multe portative, copiată din contractul Stratului 3 (G.groups, G.compound, G.columns, semnalele
+// portativ-ambiguu și bară-sau-paranteză) și din verificarea coloanelor a Stratului 4 (brain.columns). Nimic derivat aici.
+struct SGroup { int32_t id = 0, system = 0; I32s staves, bars; };       // grupa de bare / granița compusă
+// măsura unei coloane pe un portativ: barele contractului, măsura Stratului 4 (−1 = lipsește), totalurile reale posibile
+// comparate și motivul excluderii ("" = comparată)
+struct SColMeasure { int32_t staff = 0, barL = -1, barR = -1, measure = -1; std::vector<Rat64> totals; std::string excluded; };
+// alignment, proofL, proofR: 0 cerneală · 1 aliniere-prin-ordine; check: 0 egale · 1 diferite · 2 nedecis · 3 neverificat
+// (Stratul 4 n-a rulat) · 4 fără-pereche (coloana are un singur portativ: nimic de comparat); between: ancorele segmentului
+// (−1 = segment deschis)
+struct SColumn {
+	int32_t id = 0, system = 0, index = 0, betweenL = -1, betweenR = -1;
+	uint8_t alignment = 0, proofL = 0, proofR = 0, check = 3;
+	std::vector<Rat64> common;
+	std::vector<SColMeasure> measures;
+};
+// apartenența ambiguă a unui cap din golul dintre portative (portativ-ambiguu): semnalul (indice în AMBG.layer3Signals),
+// portativele A (citirea dată) și B, variabila Stratului 4 (−1 = niciuna: evenimentul nu e citibil / fără măsură) și, pe
+// eveniment, măsura lui A și măsura lui B din aceeași coloană (−1)
+struct SMember { int32_t event = 0, measureA = -1, measureB = -1; };
+struct SStaffAmb { int32_t signal = 0, system = 0, staffA = 0, staffB = 0, var = -1; I32s heads, stems; std::vector<SMember> events; };
+// bară-sau-paranteză: transversala exterioară a unei granițe compuse de la marginea portativelor (edge 0 început · 1 sfârșit)
+struct SBarBracket { int32_t signal = 0, system = 0, bar = 0, compound = 0; uint8_t edge = 0; I32s staves; };
+struct Syst {
+	std::vector<SGroup> groups, compound;
+	std::vector<SColumn> columns;
+	std::vector<SStaffAmb> staffAmbiguous;
+	std::vector<SBarBracket> barOrBracket;
+};
+
 // ------------------------------------------------------------------ PERF
+// cheia fiecărui portativ (anti-OMR): status 0 = provizorie (nicio cheie nu e citită din cerneală și niciuna nu se deduce
+// din poziția portativului în sistem); singura valoare a v1.0
+struct Clef { int32_t staff = 0; std::string clef; uint8_t status = 0; };
 struct Tempo { Rat64 at; double bpm = 0; };
 struct Span { int32_t measure = 0, staff = 0; Rat64 start, length; uint8_t played = 0; std::string reason; };
 struct PNote { Rat64 onset, dur; double onsetSec = 0, durSec = 0; int32_t midi = 0; double cents = 0; uint8_t velocity = 0, channel = 0; int32_t staff = 0, event = 0, head = 0, measure = 0; };
 struct Perf {
-	std::string clef, basis;
+	std::vector<Clef> clefs;  // una pe portativ, în ordinea HEAD.staves
+	std::string basis;
 	std::vector<Tempo> tempos;
 	std::vector<Span> spans;
 	std::vector<PNote> notes;
@@ -193,6 +228,7 @@ struct Doc {
 	Head head;
 	Geom geom;
 	Musc musc;
+	Syst syst;
 	Perf perf;
 	Ambg ambg;
 	std::vector<ChunkInfo> chunks; // (doar la decodare) tabelul chunk-urilor citite, cunoscute și sărite

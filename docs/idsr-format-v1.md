@@ -12,7 +12,9 @@ Ce păstrează, fără pierderi și fără alegeri ascunse:
   evenimentele); grinzile sunt obiecte libere care numesc direct tijele;
 - **onestitatea**: verdictele Stratului 4 pe măsuri, variabilele și alternativele Stratului 3, contradicțiile și
   cerneala pe care straturile de dedesubt n-o explică — nimic colapsat într-o ghicire;
-- **redarea** (`PERF`): un strat MIDI+ cronologic, derivat determinist (provizoriu).
+- **structura sistemelor** (`SYST`): grupele de bare, granițele compuse, coloanele de măsuri cu proveniența alinierii
+  (cerneală sau ordine) și verificarea totalurilor, apartenențele ambigue — copiate din Straturile 3 și 4;
+- **redarea** (`PERF`): un strat MIDI+ cronologic, derivat determinist (provizoriu), sincronizat pe coloane.
 
 Implementări de referință: `port/cpp17/src/format/` (C++17: cod, decodare, JSON de diagnostic) și
 `app/web/idsr-decoder.js` (decoderul web, același JSON). Testul: `node test/idsr-format.js`.
@@ -81,7 +83,8 @@ De la `headerSize` până exact la `fileSize`, o succesiune de chunk-uri:
 | 4 | u32 | lungimea payload-ului (L) |
 | 8 | L octeți | payload |
 
-Chunk-urile cunoscute în v1: `HEAD`, `GEOM`, `MUSC`, `PERF`, `AMBG` — fiecare **exact o dată, în această ordine**. Orice
+Chunk-urile cunoscute în v1: `HEAD`, `GEOM`, `MUSC`, `SYST`, `PERF`, `AMBG` — fiecare **exact o dată, în această
+ordine**. Orice
 alt tag e un chunk necunoscut: cititorul îl **sare** (lungimea îi spune cât) și îl raportează în tabelul de chunk-uri;
 chunk-urile necunoscute pot sta oriunde. Un payload cunoscut trebuie consumat exact (§9 pentru minorii viitori).
 
@@ -136,11 +139,29 @@ Toate coordonatele sunt în unitățile paginii (`f64`, biții exacți ai motoru
 
 Unitatea tuturor duratelor: **pătrimea**.
 
+## 6b. `SYST` — structura sistemelor cu mai multe portative
+
+Copiată, fără nicio interpretare nouă, din contractul Stratului 3 (`G.groups`, `G.compound`, `G.columns`, semnalele
+`portativ-ambiguu` și `bară-sau-paranteză`) și din verificarea coloanelor a Stratului 4 (`brain.columns`). Un sistem cu un
+singur portativ are aceeași formă (coloane cu o singură măsură).
+
+| listă | element |
+|---|---|
+| groups | o familie de bare (bare cu aceeași mulțime de portative): `i32 id`, `i32 system`, `ids staves`, `ids bars` |
+| compound | o graniță compusă (bare vecine pe aceleași portative, fără cerneală între ele — bara dublă, bara finală, paranteza lipită de bara inițială; între barele ei nu e nicio măsură): `i32 id`, `i32 system`, `ids staves`, `ids bars` |
+| columns | `i32 id`, `i32 system`, `i32 index`, `u8 alignment` (0 `cerneală` — ambele granițe sunt bare comune tuturor portativelor · 1 `aliniere-prin-ordine` — cel puțin o graniță e a i-a bară proprie a fiecărui portativ), `u8 proofL`, `u8 proofR` (aceeași enumerare, pe fiecare graniță; `alignment` = 0 dacă și numai dacă ambele sunt 0), `i32 betweenL`, `i32 betweenR` (ancorele segmentului; −1 = segment deschis), `u8 check` (verificarea Stratului 4: 0 `egale` — un singur total real comun, toate măsurile comparate · 1 `diferite` — niciun total comun: semnalul `portative-nealiniate` · 2 `nedecis` — o măsură scoasă din comparație sau mai multe totaluri comune posibile · 3 `neverificat` — Stratul 4 n-a rulat · 4 `fără-pereche` — un singur portativ, nimic de comparat), `list<rat> common` (intersecția totalurilor comparate), `list measures` (pe portativ: `i32 staff`, `i32 barL`, `i32 barR` — barele contractului, `i32 measure` — măsura Stratului 4 cu aceste bare, −1 dacă lipsește, `list<rat> totals` — totalurile reale posibile comparate, `str excluded` — de ce e scoasă din comparație: verdictul ei, `fără-măsură`, `neverificat`; `""` = comparată) |
+| staffAmbiguous | capul din golul dintre două portative ale aceluiași sistem: `i32 signal` (indice în `AMBG.layer3Signals`), `i32 system`, `i32 staffA` (citirea dată), `i32 staffB` (cealaltă), `i32 var` (variabila de apartenență a Stratului 4, −1 dacă nu există: evenimentul nu e citibil sau n-are măsură), `ids heads`, `ids stems`, `list events` (`i32 event`, `i32 measureA`, `i32 measureB` — măsura lui A și măsura lui B din aceeași coloană, −1) |
+| barOrBracket | transversala exterioară a unei granițe compuse de la marginea portativelor: `i32 signal`, `i32 system`, `i32 bar`, `i32 compound` (id-ul graniței compuse), `u8 edge` (0 început · 1 sfârșit), `ids staves` |
+
+Variabila de apartenență (`AMBG.variables`, `kind` = `portativ-ambiguu`, citirile „portativul A” · „portativul B”): cu
+valoarea 0 evenimentul numără în măsura lui A, cu 1 în măsura lui B (unde e „oaspete”); ecuațiile ambelor măsuri decid,
+iar o măsură cu o astfel de variabilă nu e niciodată `dovedit`.
+
 ## 7. `PERF` — stratul de redare MIDI+ (derivat, provizoriu)
 
 | câmp | tip | sens |
 |---|---|---|
-| clef | str | `"sol-implicită"` |
+| clefs | list | o cheie pe portativ, în ordinea `HEAD.staves`: `i32 staff`, `str clef` (`"sol-implicită"`), `u8 status` (0 `provizorie`: nicio cheie nu e citită din cerneală și niciuna nu se deduce din poziția portativului în sistem — singura valoare a v1.0) |
 | basis | str | regulile exacte cu care s-a derivat stratul (text) |
 | tempos | list | `rat at` (pătrimi), `f64 bpm` (pătrimi pe minut, finit > 0); v1: un singur tempo, 0 → 120 |
 | spans | list | pe măsură: `i32 measure`, `i32 staff`, `rat start`, `rat length`, `u8 played`, `str reason` (de ce nu se redă) |
@@ -153,13 +174,21 @@ Regula v1 (fără nicio alegere între citiri):
 1. sistemele se redau unul după altul; portativele unui sistem pornesc împreună; un sistem durează cât cel mai lung
    portativ al lui;
 2. pe un portativ, măsurile în ordinea `index`; evenimentele unei măsuri în ordinea `u`, unul după altul (monofonic);
-   un acord = toate capetele evenimentului, la același onset;
+   un acord = toate capetele evenimentului, la același onset; **sincronizarea pe coloane** (`SYST.columns`, în ordinea
+   `index`): pe fiecare portativ al coloanei se redau întâi măsurile lui încă nepuse dinaintea măsurii din coloană, apoi
+   toate măsurile coloanei pornesc la același moment = cel mai târziu sfârșit al portativelor ei; o măsură din afara
+   coloanelor urmează măsura anterioară a portativului ei — astfel o măsură neredată sau un metru necunoscut pe un
+   portativ nu desincronizează celelalte portative;
+2b. un eveniment cu apartenență ambiguă (`SYST.staffAmbiguous`) se redă în măsura în care îl pune variabila lui (cu
+   valoarea 1: pe portativul B, în ordinea `u` printre evenimentele lui B, cu înălțimea citită față de B — poziția
+   alternativă a semnalului); cu variabila nehotărâtă, nici măsura lui A, nici cea a lui B nu se redau;
 3. durata unui eveniment = `value` (durata reală unică din soluții) sau, fără ea, `duration` × `factor` (citirea
    nominală unică); o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `incomplet`, `căutare-incompletă` sau
    `depășire-aritmetică`, dacă nu are evenimente sau dacă vreun eveniment nu are o durată unică (ex. `ambiguu`) ori
    vreun cap nu are o înălțime redabilă; ea durează atunci T (metrul cunoscut) sau 0 și își notează motivul;
-4. înălțimea: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4 = MIDI 71), pasul diatonic → do major
-   (fără armură / alterații: nucleul nu le dă încă); `cents` = 0; velocity 80; canalul = portativ mod 16;
+4. înălțimea: cheia Sol implicită pe fiecare portativ, marcată `provizorie` în `clefs` (linia din mijloc = Si4 = MIDI
+   71), pasul diatonic → do major (fără armură / alterații: nucleul nu le dă încă); `cents` = 0; velocity 80; canalul =
+   portativ mod 16;
 5. ordinea notelor: onset, portativ, midi, cap, eveniment.
 
 ## 8. `AMBG` — onestitatea: verdicte, variabile, alternative
@@ -169,9 +198,9 @@ Regula v1 (fără nicio alegere între citiri):
 | ok | u8 | 0/1: Stratul 4 a rulat |
 | error | str | eroarea Stratului 4 (dacă ok = 0) |
 | measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `incomplet`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis: un tuplet implicit ar fi „explicat” lipsa / excesul, dar în măsură e cerneală neexplicată), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals`, `str blocked` (verdictul pe care `incomplet` îl împiedică; `""` altfel), `str rule` (`"a2"` · `"b"` la `incomplet`; `""` altfel), `list<uelem> unexplained` (elementele neexplicate ale măsurii) |
-| variables | list | `i32 id`, `str kind` (`grindă-ambiguă`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (0 „fără grindă” · 1 „grindă pe linie”), `ids options`, `i32 value` (−1 = nehotărât) |
+| variables | list | `i32 id`, `str kind` (`grindă-ambiguă` · `portativ-ambiguu`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (citirea valorii 0 și a valorii 1: „fără grindă” · „grindă pe linie”, respectiv „portativul A” · „portativul B”), `ids options`, `i32 value` (−1 = nehotărât) |
 | layer3Signals | list<val> | semnalele Stratului 3 (G.signals), neschimbate |
-| alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”) |
+| alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală · `portativ-ambiguu`), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”; portativ-ambiguu: poziția fiecărui cap față de portativul B) |
 | staffSignals | list<val> | semnalele portativelor (G.staffSignals, ex. `niciun-portativ`) |
 | scoreSignals | list<val> | semnalele Stratului 4 la nivel de partitură (ex. `cap-fără-tijă`) |
 | uncovered | list<str> | clasele de simboluri pe care nucleul nu le dă încă: verdictele sunt relative la faptele observate |
@@ -206,11 +235,15 @@ Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de ero
 3. precision > 2, unit ≠ 0, rezervat ≠ 0, regula mm_per_unit, dimensiuni ne-finite sau negative, flag-uri
    necunoscute → `antet`;
 4. chunk-urile: antet de chunk trunchiat, tag ne-ASCII, lungime peste sfârșit, chunk cunoscut dublu / lipsă / în afara
-   ordinii → `chunk`;
+   ordinii (`HEAD`, `GEOM`, `MUSC`, `SYST`, `PERF`, `AMBG`) → `chunk`;
 5. în payload: câmp după sfârșitul chunk-ului, listă care nu încape, octeți în plus → `structură`; enumerare →
-   `enum`; fracție necanonică sau nefolosită ≠ 0/1 → `rat`; UTF-8 → `utf8`; `val` → `val`; bpm ≤ 0, midi în afara
-   0…127, p/q < 1 → `valoare`;
-6. flag-urile antetului ≠ conținut → `antet`; un id necunoscut sau dublu între chunk-uri → `referință`.
+   `enum` (inclusiv `SYST` alignment / proof / check / edge și `PERF` clef.status ≠ 0); fracție necanonică sau
+   nefolosită ≠ 0/1 → `rat`; UTF-8 → `utf8`; `val` → `val`; bpm ≤ 0, midi în afara 0…127, p/q < 1 → `valoare`;
+6. flag-urile antetului ≠ conținut → `antet`; apoi referințele, în ordinea chunk-urilor: un id necunoscut sau dublu
+   între chunk-uri, un portativ din `SYST` care nu e al sistemului numit, măsura unei coloane care nu e a portativului
+   ei, un semnal `SYST` în afara `AMBG.layer3Signals`, o cheie `PERF` lipsă / dublă pe un portativ → `referință`;
+   o coloană a cărei `alignment` nu se potrivește cu `proof` (proveniența re-etichetată) sau un `staffAmbiguous` cu
+   A = B → `valoare`.
 
 **Compatibilitate.** Un major nou = schimbare incompatibilă (refuz `versiune`). Un minor nou = doar adăugiri: chunk-uri
 noi (sărite de cititorii vechi) și câmpuri noi la **sfârșitul** payload-ului unui chunk cunoscut sau al antetului
@@ -222,12 +255,16 @@ chunk-urile cunoscute în ordinea fixă); chunk-urile necunoscute nu se re-scriu
 
 ## 10. JSON-ul de diagnostic
 
-`idsr --decode-idsr` (C++) și `IDSR.decode()` (web) dau aceeași formă: `{ ok, file, chunks, head, geom, musc, perf,
-ambg }`. Convenții: `rat` → șir `"n"` sau `"n/d"`; `i64` → șir zecimal; id-ul −1 → `null`; codurile mici → cuvintele lor
+`idsr --decode-idsr` (C++) și `IDSR.decode()` (web) dau aceeași formă: `{ ok, file, chunks, head, geom, musc, syst,
+perf, ambg }`. Convenții: `rat` → șir `"n"` sau `"n/d"`; `i64` → șir zecimal; id-ul −1 → `null`; codurile mici → cuvintele lor
 (`"plin"`, `"sus"`, `"închisă"`, `"curve"` …); `f64` ne-finit → `null`; o fracție nefolosită → `null`. O eroare:
 `{ ok: false, code, error, offset }` (C++, codul de ieșire 1) / `IdsrError { code, message, offset }` (web). În
 `ambg.measures`, bitul 3 al flag-urilor devine `tupletForbidden`; un `uelem` → `{ source, id, kind, class, role,
-contacts: [{ stem, at }], exempt, heads, stems, beams }`, cu cuvintele enumerărilor.
+contacts: [{ stem, at }], exempt, heads, stems, beams }`, cu cuvintele enumerărilor. `syst` → `{ groups, compound,
+columns: [{ id, system, index, alignment, proof: [L, R], between: [L, R], check, common, measures: [{ staff, bars: [L, R],
+measure, totals, excluded }] }], staffAmbiguous: [{ signal, system, staves: [A, B], var, heads, stems, events: [{ event,
+measures: [A, B] }] }], barOrBracket: [{ signal, system, bar, compound, edge, staves }] }`; `perf.clefs` → `[{ staff,
+clef, status: "provizorie" }]`.
 
 ## 11. Producerea
 

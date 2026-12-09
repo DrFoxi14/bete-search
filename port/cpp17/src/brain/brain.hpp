@@ -37,6 +37,17 @@
 //       (c)  elementele care ating doar rânduri de portativ, ori nimic, fără lipsă / exces: listate, fără efect; la fel cele
 //            clasificate prin incidență (contur-masă, contur-conex).
 //     O măsură blocată nu e martor al metrului dedus și nu constrânge variabilele comune ale altor măsuri.
+//   • (M3) sistemele cu mai multe portative, din cheile OBLIGATORII G.groups / G.compound / G.columns:
+//       granița compusă — între barele aceleiași granițe compuse nu se face nicio măsură (bara dublă, bara finală,
+//                         paranteza lipită de bara inițială); măsura merge de la ULTIMA bară a unității din stânga la PRIMA
+//                         bară a celei din dreapta. Un eveniment între ele ar contrazice contractul: se expune
+//                         (conținut-în-graniță-compusă), intervalul rămâne măsură;
+//       coloanele        — fiecare coloană a contractului își numește măsurile (prin id-urile barelor), iar Stratul 4
+//                         verifică egalitatea EXACTĂ a totalurilor lor reale posibile, cu proveniența alinierii copiată
+//                         (cerneală / aliniere-prin-ordine); o măsură incompletă / necitită / goală e scoasă explicit;
+//       portativ-ambiguu — o variabilă: evenimentul capului din golul dintre portative numără în măsura portativului A
+//                         (citirea dată) sau în măsura portativului B din aceeași coloană; ecuațiile ambelor măsuri decid,
+//                         niciodată „dovedit”.
 #pragma once
 
 #include <string>
@@ -59,7 +70,22 @@ struct IStem {
 	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat)
 };
 struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; };
-struct ISignal { std::string kind; std::vector<int> stems, heads; };
+struct ISignal { std::string kind; std::vector<int> stems, heads, staves; };
+// (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
+//   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
+//   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
+//                ei nu e nicio măsură);
+//   coloana    — măsurile portativelor unui sistem cuprinse între aceleași granițe: dovedită prin cerneală (bare comune) sau
+//                aliniată prin ORDINE (a i-a graniță proprie cu a i-a) — proveniența se păstrează, nu se re-etichetează.
+struct IGroup { int id = 0, system = 0; std::vector<int> staves, bars; };
+struct IColMeasure { int staff = 0, barL = -1, barR = -1; };
+struct IColumn {
+	int id = 0, system = 0, index = 0;
+	bool ink = false;                        // alignment: "cerneală" (true) | "aliniere-prin-ordine"
+	bool proofL = false, proofR = false;     // fiecare graniță: dovedită prin cerneală (true) sau prin ordine
+	int betweenL = -1, betweenR = -1;        // ancorele segmentului (−1 = segment deschis)
+	std::vector<IColMeasure> measures;
+};
 // tuplet EXPLICIT (cheia opțională G.tuplets — Stratul 3 nu o dă încă): „p în timpul lui q” pe tijele numite: fiecare
 // durată nominală se înmulțește exact cu q/p
 struct ITuplet { std::vector<int> stems; int64_t p = 0, q = 0; };
@@ -86,6 +112,8 @@ struct In {
 	std::vector<ISignal> signals;
 	std::vector<ITuplet> tuplets;
 	std::vector<IUnexplained> unexplained;   // G.unexplained, apoi G.residual, apoi G.disagree
+	std::vector<IGroup> groups, compound;    // (M3) G.groups, G.compound
+	std::vector<IColumn> columns;            // (M3) G.columns
 };
 // citire STRICTĂ: o cheie lipsă, un tip greșit, un id necunoscut sau o legătură nesimetrică (cap ↔ tijă) = eroare
 In fromJSON(const JV& G);
@@ -109,10 +137,15 @@ Meter parseMeter(const JV* v);
 // drumurile spre durata asta trec printr-un cap gol citit pe o tijă cu grinzi)
 struct Reading { Rat dur; bool flag = false; };
 
-// variabilă comună (P2b): aceeași trăsătură de portativ e grindă (1) sau nu (0) pentru TOATE tijele ei
+// variabilă comună: (P2b, „grindă-ambiguă”) aceeași trăsătură de portativ e grindă (1) sau nu (0) pentru TOATE tijele ei;
+// (M3, „portativ-ambiguu”) capul din golul dintre două portative ale aceluiași sistem e al portativului A (0, citirea dată de
+// Stratul 3) sau al lui B (1): evenimentul lui numără în măsura lui A sau în măsura lui B din ACEEAȘI coloană
 struct Var {
 	int id = 0;
-	std::string kind;                      // "grindă-ambiguă"
+	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu"
+	std::vector<std::string> labels;       // citirea valorii 0 și a valorii 1
+	std::vector<int> staves;               // (portativ-ambiguu) [A, B]
+	int signal = -1;                       // (portativ-ambiguu) indicele semnalului în G.signals
 	std::vector<int> stems, events, measures;
 	std::vector<int> options;              // valorile care apar în soluții (după ecuație); gol = neevaluat
 	int value = -1;                        // valoarea unică din soluții, −1 = nehotărât
@@ -135,6 +168,10 @@ struct Event {
 	std::vector<int> tuplets;            // tupletele explicite care îl cuprind
 	bool hasValue = false; Rat value;    // durata REALĂ din soluțiile măsurii, dacă e aceeași în toate
 	std::vector<Rat> options;            // (ambiguu) duratele nominale care apar în soluții
+	// (M3) apartenența ambiguă (portativ-ambiguu): variabila, măsura ei (portativul A — citirea dată; aici e în `measure`) și
+	// măsura din aceeași coloană a portativului B (−1 dacă nicio coloană nu le leagă); evenimentul numără în măsura lui A
+	// când variabila e 0 și în cea a lui B când e 1
+	int member = -1, away = -1;
 };
 // (2f) un element neexplicat, cum îl vede o măsură (sau partitura) — rolul lui în verdict:
 //   0 explicat   clasificat prin incidență (contur-masă, contur-conex): listat, nu contează;
@@ -171,14 +208,33 @@ struct Measure {
 	std::string blocked;                                    // (incomplet) verdictul pe care elementele îl împiedică
 	char rule = 0;                                          // (incomplet) 'a' (regula a2) sau 'b' (lipsă / exces + neexplicat)
 	bool tupletForbidden = false;                           // (regula b) un tuplet implicit ar fi „explicat” măsura: interzis
+	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
+	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
+	bool hasReal = false; Rat real;                         // totalul REAL al soluției unice (cu tupletele implicite), dacă există
 	bool blocking() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS) return true; return false; }
 	bool anyUnexplained() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS || u.role == R_UNEXPLAINED) return true; return false; }
+};
+// (M3) o coloană a contractului, cum o vede Stratul 4: măsurile ei (−1 = portativul n-are măsura cu acele bare, ex.
+// portativ-nedelimitat) și verificarea egalității totalurilor reale — „egale” (un singur total comun, toate măsurile
+// comparabile), „diferite” (nicio valoare comună: semnalul portative-nealiniate), „nedecis” (o măsură scoasă din comparație
+// sau mai multe totaluri comune posibile). Proveniența alinierii (cerneală / aliniere-prin-ordine) e copiată neschimbată.
+struct Column {
+	int id = 0, system = 0, index = 0;
+	bool ink = false, proofL = false, proofR = false;
+	int betweenL = -1, betweenR = -1;
+	std::vector<int> staves, measures;
+	std::vector<std::pair<int, int>> bars;     // (barL, barR) pe fiecare portativ
+	std::string check;                         // "egale" | "diferite" | "nedecis" | "fără-pereche" (un singur portativ)
+	std::vector<std::vector<Rat>> totals;      // per măsură: totalurile reale posibile (gol = scoasă din comparație)
+	std::vector<std::string> excluded;         // per măsură: de ce e scoasă (verdictul ei, „fără-măsură”), "" = comparată
+	std::vector<Rat> common;                   // intersecția totalurilor măsurilor comparate
 };
 struct Out {
 	Meter meter;
 	std::vector<Measure> measures;
 	std::vector<Event> events;
 	std::vector<Var> vars;
+	std::vector<Column> columns;  // (M3) coloanele contractului, în ordinea lui
 	std::vector<JV> signals; // la nivel de partitură (portativ nedelimitat, cap fără tijă …)
 	std::vector<UItem> unexplained; // (2f) elementele neexplicate din afara oricărei măsuri
 };

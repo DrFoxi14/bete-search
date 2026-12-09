@@ -6,13 +6,15 @@
       aceleiași imagini; cereri paralele (coada de execuție) identice; cereri greșite refuzate cu JSON (400/404/403/413);
    4. POST /api/debug-s1 (Stratul 1 brut pentru microscop): exact vederea compactă a ieșirii `idsr-app --batch` directe
       (fără inspect), valorile copiate neschimbate, gzip la cerere, chiar și pe o pagină fără portativ; .idsr-ul aceleiași
-      imagini rămâne octet cu octet același (doar cele 5 chunk-uri), înainte și după;
+      imagini rămâne octet cu octet același (doar cele 6 chunk-uri cunoscute), înainte și după;
    5. fișierele statice (index.html, app.js, player.js, idsr-decoder.js, style.css) și protecția la traversare;
    6. opțional, dacă găsește un Chromium headless (env CHROME sau cache-ul Playwright; `--no-browser` îl sare): încarcă
       aplicația, deschide demo-uri, reconstruiește o imagine prin aceeași cale ca drag & drop, deschide un .idsr local și
       unul corupt, exportă SVG, pornește redarea; microscopul: zoom plafonat la 500×, pixelii originalului exacți pe
       canvas (fără interpolare), grila pe marginile pixelilor, valoarea pixelului de sub cursor, stratul S1 (linii + graf)
-      randat element cu element, inclusiv pe o pagină „niciun-portativ” — fără nicio eroare în consolă;
+      randat element cu element, inclusiv pe o pagină „niciun-portativ”; (M3) paginile multi-portativ P10 (pian, paranteză,
+      cap în golul dintre portative): sistemele, coloanele cu proveniența și verificarea lor, granița compusă,
+      bară-sau-paranteză, portativ-ambiguu, cheile provizorii, chunk-ul SYST — fără nicio eroare în consolă;
    7. oprește serverul curat (SIGTERM → ieșire 0).
    Rulare: node test/app-e2e.js [--no-browser] */
 'use strict';
@@ -64,7 +66,7 @@ async function api(base) {
 	ok(h.ok === true && h.engine.engine === 'idsr-cpp17' && h.engine.inspect === false && h.engine.src === engine.srcFp(), 'health: ' + JSON.stringify(h));
 	ok(h.format === `idsr v${IDSR.MAJOR}.${IDSR.MINOR}`, 'health: formatul ' + h.format);
 	const list = await (await fetch(base + 'api/demos')).json();
-	for (const id of ['C0#1', 'P1#1', 'P2b#1', 'P5#1', 'P8#4', 'C1#1']) ok(list.some((d) => d.id === id), 'lipsește demo-ul ' + id);
+	for (const id of ['C0#1', 'P1#1', 'P2b#1', 'P5#1', 'P8#4', 'C1#1', 'P10a#1', 'P10d#4', 'P10e#1']) ok(list.some((d) => d.id === id), 'lipsește demo-ul ' + id);
 	ok(list.some((d) => d.kind === 'sintetic'), 'lipsește un demo sintetic');
 	const sizes = [];
 	for (const d of list) {
@@ -190,7 +192,7 @@ async function debugLayer(base) {
 		// .idsr-ul rămâne curat și identic
 		const after = Buffer.from(await (await post(base, header, c.px)).arrayBuffer());
 		const doc = IDSR.decode(new Uint8Array(after));
-		ok(after.equals(before) && doc.chunks.map((k) => k.tag).join(',') === 'HEAD,GEOM,MUSC,PERF,AMBG', `${c.id}: .idsr neatins de debug-s1 (${doc.chunks.map((k) => k.tag).join(',')})`);
+		ok(after.equals(before) && doc.chunks.map((k) => k.tag).join(',') === IDSR.TAGS.join(','), `${c.id}: .idsr neatins de debug-s1 (${doc.chunks.map((k) => k.tag).join(',')})`);
 		if (c.id === 'fără-portativ') ok(doc.head.staves.length === 0 && doc.ambg.staffSignals.some((q) => q.kind === 'niciun-portativ'), 'fără portativ: .idsr spune „niciun-portativ”');
 	}
 	const plain = await fetch(base + 'api/debug-s1', { method: 'POST', body: Buffer.concat([Buffer.from(JSON.stringify({ width: ns.w, height: ns.h, format: 'rgba8' }) + '\n'), ns.px]), headers: { 'accept-encoding': 'identity' } });
@@ -276,7 +278,7 @@ async function browser(base) {
 		ok(await ev(`!!(window.IDSR && window.IDSRPlayer && window.IDSRApp)`), 'browser: scripturile s-au încărcat');
 		ok(await ev(`document.querySelectorAll('#demoSel option').length - 1`) >= 8, 'browser: lista de demo-uri');
 		// demo-urile: fiecare simbol din GEOM are elementul lui în SVG, la coordonatele lui (1:1)
-		for (const slug of ['C0-1', 'P2b-1', 'P5-1', 'P8-4', 'C1-1', 'sint-tipar-3m']) {
+		for (const slug of ['C0-1', 'P2b-1', 'P5-1', 'P8-4', 'C1-1', 'sint-tipar-3m', 'P10a-1', 'P10d-4', 'P10e-1']) {
 			const r = await ev(`(async () => { await IDSRApp.loadDemo('${slug}'); const d = IDSRApp.S.doc, q = (k) => document.querySelectorAll('#layerDigital [data-kind=' + k + ']').length;
 				const h = d.geom.heads[0], e = h && document.querySelector('#layerDigital [data-kind=head][data-id="' + h.id + '"] .sym');
 				const s = d.geom.stems[0], l = s && document.querySelector('#layerDigital [data-kind=stem][data-id="' + s.id + '"] .sym');
@@ -291,6 +293,36 @@ async function browser(base) {
 			const band = document.querySelector('#layerBands .band[data-id="' + v.measure + '"]');
 			return { rule: v.rule, blocked: v.blocked, n: v.unexplained.length, band: band && band.classList.contains('b-incomplet'), pill: insp.includes('pill v-incomplet'), why: insp.includes('regula ' + v.rule) && insp.includes('împiedică ' + v.blocked), table: (insp.match(/class="pill r-/g) || []).length, col: meas.includes('neexpl.'), legend: meas.includes('--v-incomplet') }; })()`);
 		ok(!inc.none && inc.rule === 'a2' && inc.n > 0 && inc.band && inc.pill && inc.why && inc.table === inc.n && inc.col && inc.legend, 'browser: incomplet + cerneala neexplicată afișate (bandă, inspector, fila Măsuri) ' + JSON.stringify(inc));
+		// (M3) pagini multi-portativ: inspectorul arată sistemele (SYST) — grupele, coloanele cu proveniența alinierii și
+		// verificarea lor, granița compusă, bară-sau-paranteză, portativ-ambiguu —, cheile provizorii și coloana fiecărei
+		// măsuri; fila Fișier listează chunk-ul SYST; PERF e sincronizat pe coloane
+		const sys = await ev(`(async () => {
+			const out = {};
+			for (const slug of ['P10a-1', 'P10d-4', 'P10e-1']) {
+				await IDSRApp.loadDemo(slug); IDSRApp.select(null);
+				const d = IDSRApp.S.doc, insp = document.querySelector('#pane-insp').innerHTML, chunks = document.querySelector('#pane-chunks').innerHTML;
+				const start = new Map(d.perf.spans.map((x) => [x.measure, x.start]));
+				const r = { staves: d.head.staves.length, systems: d.head.systems.length, cols: d.syst.columns.length, rows: document.querySelectorAll('#pane-insp table.syst-cols tr').length - document.querySelectorAll('#pane-insp table.syst-cols').length,
+					systH: insp.includes('Sistemele (SYST)'), prov: d.syst.columns.every((c) => insp.includes('pill ' + (c.alignment === 'cerneală' ? 'v-dovedit' : 'v-ambiguu') + '" title=')) && insp.includes(d.syst.columns[0].alignment),
+					check: d.syst.columns.every((c) => insp.includes(c.check)), clefs: d.perf.clefs.length === d.head.staves.length && d.perf.clefs.every((c) => c.status === 'provizorie') && insp.includes('sol-implicită — provizorie'),
+					compound: d.syst.compound.length, compoundShown: !d.syst.compound.length || insp.includes('granițe compuse'), bp: d.syst.barOrBracket.length, bpShown: !d.syst.barOrBracket.length || insp.includes('bară-sau-paranteză'),
+					amb: d.syst.staffAmbiguous.length, ambShown: !d.syst.staffAmbiguous.length || insp.includes('portativ-ambiguu'),
+					chunk: chunks.includes('>SYST<') && chunks.includes('coloane'), sync: d.syst.columns.every((c) => new Set(c.measures.filter((m) => m.measure !== null).map((m) => start.get(m.measure))).size <= 1),
+					gol: d.ambg.measures.filter((m) => m.verdict === 'gol').length };
+				const m0 = d.syst.columns[0].measures.find((m) => m.measure !== null);
+				IDSRApp.select('measure', m0.measure); const mi = document.querySelector('#pane-insp').innerHTML;
+				r.measureCol = mi.includes('coloana') && mi.includes(d.syst.columns[0].alignment) && d.syst.columns[0].measures.every((m) => m.measure === null || m.measure === m0.measure || mi.includes('data-sel="measure:' + m.measure + '"'));
+				if (d.syst.staffAmbiguous.length) {
+					const a = d.syst.staffAmbiguous[0]; IDSRApp.select('head', a.heads[0]); const hi = document.querySelector('#pane-insp').innerHTML;
+					r.headAmb = hi.includes('portativ-ambiguu') && hi.includes('portativul ' + a.staves[0] + ' (citirea dată)') && hi.includes('provizorie');
+				}
+				out[slug] = r;
+			}
+			return out; })()`);
+		ok(Object.values(sys).every((r) => r.staves >= 2 && r.systH && r.cols >= 1 && r.rows === r.cols && r.prov && r.check && r.clefs && r.compoundShown && r.bpShown && r.ambShown && r.chunk && r.sync && r.measureCol)
+			&& sys['P10d-4'].compound >= 1 && sys['P10d-4'].bp === 1 && sys['P10d-4'].gol === 0 && sys['P10e-1'].amb === 1 && sys['P10e-1'].headAmb === true,
+			'browser: pagini multi-portativ — sistemele, coloanele (proveniență + verificare), granița compusă, bară-sau-paranteză, portativ-ambiguu, chei provizorii, SYST, PERF pe coloane ' + JSON.stringify(sys));
+		console.log('  multi-portativ: ' + Object.entries(sys).map(([k, r]) => `${k} ${r.staves} portative · ${r.cols} coloane · ${r.compound} granițe compuse · ${r.bp} bară-sau-paranteză · ${r.amb} portativ-ambiguu · ${r.gol} gol`).join(' | '));
 		// imagine → reconstrucție (aceeași cale ca drag & drop): conținut identic cu demo-ul aceleiași imagini
 		const up = await ev(`(async () => { const b = await (await fetch('/api/demos/P5-1/image.png')).blob(); document.querySelector('#meterSel').value = '4/4'; await IDSRApp.openImageFile(new File([b], 'P5-1.png', { type: 'image/png' }));
 			const a = IDSRApp.S.bytes, c = new Uint8Array(await (await fetch('/api/demos/P5-1/scene.idsr')).arrayBuffer()); return { same: a.length === c.length && a.every((x, i) => x === c[i]), err: document.querySelector('#status').classList.contains('err') }; })()`);

@@ -28,7 +28,8 @@ uint32_t crc32(const uint8_t* p, size_t n, uint32_t crc) {
 
 namespace {
 
-const char* const TAGS[5] = {"HEAD", "GEOM", "MUSC", "PERF", "AMBG"};
+constexpr int NTAGS = 6;
+const char* const TAGS[NTAGS] = {"HEAD", "GEOM", "MUSC", "SYST", "PERF", "AMBG"};
 
 // UTF-8 strict (aceleași reguli ca TextDecoder fatal: fără supra-lungi, fără surogate, cel mult U+10FFFF)
 bool validUtf8(const std::string& s) {
@@ -177,8 +178,32 @@ void musc(W& w, const Musc& m) {
 	for (const auto& t : m.tuplets) { w.i32(t.id); w.i32(t.measure); w.u8(t.kind); w.i64(t.p); w.i64(t.q); w.rat(t.nominal); w.rat(t.actual); w.i32s(t.stems); w.i32s(t.events); }
 }
 
+void sgroups(W& w, const std::vector<SGroup>& a) { w.count(a.size()); for (const auto& g : a) { w.i32(g.id); w.i32(g.system); w.i32s(g.staves); w.i32s(g.bars); } }
+
+void syst(W& w, const Syst& y) {
+	sgroups(w, y.groups);
+	sgroups(w, y.compound);
+	w.count(y.columns.size());
+	for (const auto& c : y.columns) {
+		w.i32(c.id); w.i32(c.system); w.i32(c.index); w.u8(c.alignment); w.u8(c.proofL); w.u8(c.proofR); w.i32(c.betweenL); w.i32(c.betweenR);
+		w.u8(c.check); w.rats(c.common);
+		w.count(c.measures.size());
+		for (const auto& m : c.measures) { w.i32(m.staff); w.i32(m.barL); w.i32(m.barR); w.i32(m.measure); w.rats(m.totals); w.str(m.excluded); }
+	}
+	w.count(y.staffAmbiguous.size());
+	for (const auto& a : y.staffAmbiguous) {
+		w.i32(a.signal); w.i32(a.system); w.i32(a.staffA); w.i32(a.staffB); w.i32(a.var); w.i32s(a.heads); w.i32s(a.stems);
+		w.count(a.events.size());
+		for (const auto& e : a.events) { w.i32(e.event); w.i32(e.measureA); w.i32(e.measureB); }
+	}
+	w.count(y.barOrBracket.size());
+	for (const auto& b : y.barOrBracket) { w.i32(b.signal); w.i32(b.system); w.i32(b.bar); w.i32(b.compound); w.u8(b.edge); w.i32s(b.staves); }
+}
+
 void perf(W& w, const Perf& p) {
-	w.str(p.clef); w.str(p.basis);
+	w.count(p.clefs.size());
+	for (const auto& c : p.clefs) { w.i32(c.staff); w.str(c.clef); w.u8(c.status); }
+	w.str(p.basis);
 	w.count(p.tempos.size());
 	for (const auto& t : p.tempos) { w.rat(t.at); w.f64(t.bpm); }
 	w.count(p.spans.size());
@@ -385,8 +410,37 @@ void musc(Rd& r, Musc& m) {
 	}
 }
 
+void sgroups(Rd& r, std::vector<SGroup>& a) {
+	a.resize(r.count(16));
+	for (auto& g : a) { g.id = r.i32(); g.system = r.i32(); g.staves = r.i32s(); g.bars = r.i32s(); }
+}
+
+void syst(Rd& r, Syst& y) {
+	sgroups(r, y.groups);
+	sgroups(r, y.compound);
+	y.columns.resize(r.count(32));
+	for (auto& c : y.columns) {
+		c.id = r.i32(); c.system = r.i32(); c.index = r.i32();
+		c.alignment = r.e8(1, "SYST.column.alignment"); c.proofL = r.e8(1, "SYST.column.proof"); c.proofR = r.e8(1, "SYST.column.proof");
+		c.betweenL = r.i32(); c.betweenR = r.i32();
+		c.check = r.e8(4, "SYST.column.check"); c.common = r.rats();
+		c.measures.resize(r.count(24));
+		for (auto& m : c.measures) { m.staff = r.i32(); m.barL = r.i32(); m.barR = r.i32(); m.measure = r.i32(); m.totals = r.rats(); m.excluded = r.str(); }
+	}
+	y.staffAmbiguous.resize(r.count(32));
+	for (auto& a : y.staffAmbiguous) {
+		a.signal = r.i32(); a.system = r.i32(); a.staffA = r.i32(); a.staffB = r.i32(); a.var = r.i32(); a.heads = r.i32s(); a.stems = r.i32s();
+		a.events.resize(r.count(12));
+		for (auto& e : a.events) { e.event = r.i32(); e.measureA = r.i32(); e.measureB = r.i32(); }
+	}
+	y.barOrBracket.resize(r.count(21));
+	for (auto& b : y.barOrBracket) { b.signal = r.i32(); b.system = r.i32(); b.bar = r.i32(); b.compound = r.i32(); b.edge = r.e8(1, "SYST.barOrBracket.edge"); b.staves = r.i32s(); }
+}
+
 void perf(Rd& r, Perf& p) {
-	p.clef = r.str(); p.basis = r.str();
+	p.clefs.resize(r.count(9));
+	for (auto& c : p.clefs) { c.staff = r.i32(); c.clef = r.str(); c.status = r.e8(0, "PERF.clef.status"); }
+	p.basis = r.str();
 	p.tempos.resize(r.count(24));
 	for (auto& t : p.tempos) {
 		t.at = r.rat();
@@ -489,6 +543,51 @@ void checkRefs(const Doc& d, uint64_t at) {
 	for (const auto& l : d.musc.beamStem) { R.in(beams, l.beam, "MUSC.beamStem.beam"); R.in(stems, l.stem, "MUSC.beamStem.stem"); }
 	for (const auto& g : d.musc.beamGroups) R.all(stems, g, "MUSC.beamGroups");
 	for (const auto& t : d.musc.tuplets) { R.in(measures, t.measure, "MUSC.tuplet.measure", true); R.all(stems, t.stems, "MUSC.tuplet.stems"); R.all(events, t.events, "MUSC.tuplet.events"); }
+	// SYST: fiecare referință există; proveniența coloanei nu se re-etichetează („cerneală” doar cu ambele granițe prin
+	// cerneală); portativele unei măsuri de coloană / unei apartenențe sunt ale sistemului numit
+	const auto systemOfStaff = [&](int32_t st) { for (const auto& s : d.head.staves) if (s.id == st) return s.system; return -1; };
+	const auto inSystem = [&](int32_t sys, int32_t st, const char* what) { R.in(staves, st, what); if (systemOfStaff(st) != sys) R.fail(std::string(what) + ": portativul " + std::to_string(st) + " nu e în sistemul " + std::to_string(sys)); };
+	const auto sgroupRefs = [&](const std::vector<SGroup>& a, const char* what, const char* wSys, const char* wSt, const char* wBar) {
+		R.ids(a, [](const SGroup& g) { return g.id; }, what);
+		for (const auto& g : a) { R.in(systems, g.system, wSys); for (int32_t st : g.staves) inSystem(g.system, st, wSt); R.all(bars, g.bars, wBar); }
+	};
+	sgroupRefs(d.syst.groups, "SYST.groups", "SYST.group.system", "SYST.group.staves", "SYST.group.bars");
+	sgroupRefs(d.syst.compound, "SYST.compound", "SYST.compound.system", "SYST.compound.staves", "SYST.compound.bars");
+	const auto compound = R.ids(d.syst.compound, [](const SGroup& g) { return g.id; }, "SYST.compound");
+	std::unordered_map<int32_t, int32_t> staffOfMeasure;
+	for (const auto& m : d.musc.measures) staffOfMeasure[m.id] = m.staff;
+	R.ids(d.syst.columns, [](const SColumn& c) { return c.id; }, "SYST.columns");
+	for (const auto& c : d.syst.columns) {
+		R.in(systems, c.system, "SYST.column.system");
+		if (c.alignment != ((c.proofL | c.proofR) ? 1 : 0)) throw Error("valoare", "SYST.column.alignment: „" + std::string(c.alignment ? "aliniere-prin-ordine" : "cerneală") + "” nu se potrivește cu proof (coloana " + std::to_string(c.id) + ")", (long long)at);
+		R.in(bars, c.betweenL, "SYST.column.between", true); R.in(bars, c.betweenR, "SYST.column.between", true);
+		for (const auto& m : c.measures) {
+			inSystem(c.system, m.staff, "SYST.column.measure.staff");
+			R.in(bars, m.barL, "SYST.column.measure.barL"); R.in(bars, m.barR, "SYST.column.measure.barR");
+			R.in(measures, m.measure, "SYST.column.measure.measure", true);
+			if (m.measure != -1 && staffOfMeasure[m.measure] != m.staff) R.fail("SYST.column.measure.measure: măsura " + std::to_string(m.measure) + " nu e a portativului " + std::to_string(m.staff));
+		}
+	}
+	for (const auto& a : d.syst.staffAmbiguous) {
+		if (a.signal < 0 || (size_t)a.signal >= d.ambg.layer3Signals.size()) R.fail("SYST.staffAmbiguous.signal: indice în afara semnalelor Stratului 3: " + std::to_string(a.signal));
+		R.in(systems, a.system, "SYST.staffAmbiguous.system");
+		inSystem(a.system, a.staffA, "SYST.staffAmbiguous.staffA"); inSystem(a.system, a.staffB, "SYST.staffAmbiguous.staffB");
+		if (a.staffA == a.staffB) throw Error("valoare", "SYST.staffAmbiguous: portativele A și B coincid (" + std::to_string(a.staffA) + ")", (long long)at);
+		R.in(vars, a.var, "SYST.staffAmbiguous.var", true);
+		R.all(heads, a.heads, "SYST.staffAmbiguous.heads"); R.all(stems, a.stems, "SYST.staffAmbiguous.stems");
+		for (const auto& e : a.events) { R.in(events, e.event, "SYST.staffAmbiguous.event"); R.in(measures, e.measureA, "SYST.staffAmbiguous.measureA", true); R.in(measures, e.measureB, "SYST.staffAmbiguous.measureB", true); }
+	}
+	for (const auto& b : d.syst.barOrBracket) {
+		if (b.signal < 0 || (size_t)b.signal >= d.ambg.layer3Signals.size()) R.fail("SYST.barOrBracket.signal: indice în afara semnalelor Stratului 3: " + std::to_string(b.signal));
+		R.in(systems, b.system, "SYST.barOrBracket.system"); R.in(bars, b.bar, "SYST.barOrBracket.bar"); R.in(compound, b.compound, "SYST.barOrBracket.compound");
+		for (int32_t st : b.staves) inSystem(b.system, st, "SYST.barOrBracket.staves");
+	}
+	// PERF: o cheie pentru fiecare portativ, o singură dată
+	{
+		std::unordered_set<int32_t> seen;
+		for (const auto& c : d.perf.clefs) { R.in(staves, c.staff, "PERF.clef.staff"); if (!seen.insert(c.staff).second) R.fail("PERF.clefs: portativul " + std::to_string(c.staff) + " are două chei"); }
+		if (seen.size() != staves.size()) R.fail("PERF.clefs: " + std::to_string(staves.size() - seen.size()) + " portative fără cheie");
+	}
 	for (const auto& s : d.perf.spans) { R.in(measures, s.measure, "PERF.span.measure"); R.in(staves, s.staff, "PERF.span.staff"); }
 	for (const auto& n : d.perf.notes) { R.in(staves, n.staff, "PERF.note.staff"); R.in(events, n.event, "PERF.note.event"); R.in(notes, n.head, "PERF.note.head"); R.in(measures, n.measure, "PERF.note.measure"); }
 	for (const auto& m : d.ambg.measures) { R.in(measures, m.measure, "AMBG.measure"); R.all(vars, m.vars, "AMBG.measure.vars"); R.all(events, m.unread, "AMBG.measure.unread"); }
@@ -531,6 +630,7 @@ std::string encode(const Doc& d) {
 	{ W c; head(c, d.head); chunk("HEAD", c.b); }
 	{ W c; geom(c, d.geom); chunk("GEOM", c.b); }
 	{ W c; musc(c, d.musc); chunk("MUSC", c.b); }
+	{ W c; syst(c, d.syst); chunk("SYST", c.b); }
 	{ W c; perf(c, d.perf); chunk("PERF", c.b); }
 	{ W c; ambg(c, d.ambg); chunk("AMBG", c.b); }
 	const uint64_t size = w.b.size();
@@ -579,7 +679,7 @@ Doc decode(const std::string& bytes) {
 
 	// chunk-urile: TLV până la sfârșitul exact al fișierului
 	size_t at = F.headerSize;
-	int next = 0; // următorul chunk cunoscut așteptat (ordinea HEAD, GEOM, MUSC, PERF, AMBG)
+	int next = 0; // următorul chunk cunoscut așteptat (ordinea HEAD, GEOM, MUSC, SYST, PERF, AMBG)
 	while (at < n) {
 		if (n - at < 8) throw Error("chunk", "antet de chunk trunchiat la sfârșitul fișierului", (long long)at);
 		std::string tag((const char*)p + at, 4);
@@ -589,18 +689,19 @@ Doc decode(const std::string& bytes) {
 		if ((uint64_t)len > (uint64_t)(n - at - 8)) throw Error("chunk", "chunk-ul " + tag + " depășește sfârșitul fișierului", (long long)at);
 		ChunkInfo ci; ci.tag = tag; ci.offset = at; ci.length = len;
 		int known = -1;
-		for (int k = 0; k < 5; k++) if (tag == TAGS[k]) known = k;
+		for (int k = 0; k < NTAGS; k++) if (tag == TAGS[k]) known = k;
 		ci.known = known >= 0;
 		if (known >= 0) {
-			if (known < next) throw Error("chunk", "chunk-ul " + tag + " e dublu sau în afara ordinii HEAD, GEOM, MUSC, PERF, AMBG", (long long)at);
+			if (known < next) throw Error("chunk", "chunk-ul " + tag + " e dublu sau în afara ordinii HEAD, GEOM, MUSC, SYST, PERF, AMBG", (long long)at);
 			if (known > next) throw Error("chunk", std::string("lipsește chunk-ul ") + TAGS[next] + " înaintea lui " + tag, (long long)at);
 			Rd r(p + at + 8, len, at + 8);
 			switch (known) {
 				case 0: head(r, d.head); break;
 				case 1: geom(r, d.geom); break;
 				case 2: musc(r, d.musc); break;
-				case 3: perf(r, d.perf); break;
-				case 4: ambg(r, d.ambg); break;
+				case 3: syst(r, d.syst); break;
+				case 4: perf(r, d.perf); break;
+				case 5: ambg(r, d.ambg); break;
 			}
 			if (strict && r.i != r.n) r.fail("structură", "octeți în plus la sfârșitul chunk-ului " + tag);
 			next++;
@@ -608,7 +709,7 @@ Doc decode(const std::string& bytes) {
 		d.chunks.push_back(ci);
 		at += 8 + (size_t)len;
 	}
-	if (next < 5) throw Error("chunk", std::string("lipsește chunk-ul ") + TAGS[next], (long long)n);
+	if (next < NTAGS) throw Error("chunk", std::string("lipsește chunk-ul ") + TAGS[next], (long long)n);
 	if (((F.flags & FLAG_HAS_STAVES) != 0) != !d.head.staves.empty() || ((F.flags & FLAG_L4_OK) != 0) != (d.ambg.ok != 0) || ((F.flags & FLAG_METER_KNOWN) != 0) != (d.head.meter.known != 0))
 		throw Error("antet", "flag-urile antetului nu se potrivesc cu conținutul", 12);
 	checkRefs(d, F.headerSize);

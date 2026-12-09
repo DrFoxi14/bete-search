@@ -124,7 +124,7 @@ for (let i = 0; i < 3000; i++) { const a = dec(), b = dec(); cases.push({ line: 
 // ------------------------------------------------------------------ 2. Stratul 4 izolat (idsr --brain)
 // G sintetic: doar câmpurile contractului pe care le citește Stratul 4 (plus câteva din contract, ignorate)
 class GB {
-	constructor() { this.G = { frame: {}, staves: [], systems: [], barlines: [], stems: [], heads: [], beams: [], beamGroups: [], links: { headStem: [], beamStem: [] }, signals: [], staffSignals: [], residual: [], disagree: [], unexplained: [], stats: {} }; }
+	constructor() { this.G = { frame: {}, staves: [], systems: [], barlines: [], stems: [], heads: [], beams: [], beamGroups: [], links: { headStem: [], beamStem: [] }, signals: [], staffSignals: [], residual: [], disagree: [], unexplained: [], groups: [], columns: [], compound: [], stats: {} }; }
 	staff(id) { this.G.staves.push({ id, system: 0 }); return this; }
 	bar(staves, u) { const id = this.G.barlines.length; this.G.barlines.push({ id, staves, u: Object.fromEntries(staves.map((s) => [String(s), typeof u === 'object' && u !== null ? u[s] : u])), multi: staves.length > 1 }); return id; }
 	// o tijă (u, sens, grinzi) cu capetele ei: heads = [{ hollow, du, altFill, staff }]; întoarce id-ul tijei
@@ -153,6 +153,16 @@ class GB {
 	ux(o = {}) { const id = this.G.unexplained.length; this.G.unexplained.push(this.ctx({ id, kind: o.kind || 'trăsătură', lineIds: [], edges: [], box: [0, 0, 0, 0], stemContacts: (o.contacts || []).map(([stem, at]) => ({ stem, at })) }, o)); return id; }
 	rz(cls, o = {}) { const id = this.G.residual.length; this.G.residual.push(this.ctx({ id, class: cls }, o)); return id; }
 	dz(kind, cls, o = {}) { const id = this.G.disagree.length; const d = { id, kind }; if (cls) d.class = cls; this.G.disagree.push(this.ctx(d, o)); return id; }
+	// (M3) structura sistemului (Stratul 3, M2): granița compusă, grupa de bare, coloana (măsurile: [portativ, bara stânga,
+	// bara dreapta]; proof [stânga, dreapta]: „cerneală” / „aliniere-prin-ordine”), capul din golul dintre portative
+	cmp(staves, bars) { this.G.compound.push({ id: this.G.compound.length, system: 0, staves, bars }); return this; }
+	grp(staves, bars) { this.G.groups.push({ id: this.G.groups.length, system: 0, staves, bars }); return this; }
+	col(measures, proof = ['cerneală', 'cerneală'], between = null) {
+		const alignment = proof.every((x) => x === 'cerneală') ? 'cerneală' : 'aliniere-prin-ordine';
+		this.G.columns.push({ id: this.G.columns.length, system: 0, index: this.G.columns.length, alignment, proof, between: between || [measures[0][1], measures[0][2]], measures: measures.map(([staff, l, r]) => ({ staff, bars: [l, r] })) });
+		return this;
+	}
+	amb(stem, staves = [0, 1]) { const heads = this.G.stems[stem].heads.slice(); this.G.signals.push({ kind: 'portativ-ambiguu', heads, stems: [stem], staves, readings: [`portativul ${staves[0]}`, `portativul ${staves[1]}`], alternatives: [], given: staves[0], incidence: 'gol-între-portative' }); return this; }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
 const base = () => { const g = new GB().staff(0); g.bar([0], 0); g.bar([0], 10); return g; }; // o măsură închisă (0, 10)
@@ -165,6 +175,28 @@ const roles = (B, i = 0) => M(B, i).unexplained.map((u) => u.source + ':' + u.ro
 const full44 = () => { const g = base(); g.q(2); g.h(4); const a = g.e(6), b = g.e(8); g.group([a, b]); return g; };
 // 4/4 cu P2b pe tijele 2, 3: ecuația alege grinda (rezolvat-prin-ecuație)
 const p2b44 = () => { const g = base(); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }), b = g.q(8, { altBeams: 1 }); g.p2b([a, b]); return g; };
+// (M3) două portative ale unui sistem: barele comune 0 (u 0) și 1 (u 10); cuprinsul fiecărui portativ ca listă de durate
+// (q / h); opțional coloana dovedită prin cerneală
+const piano = (top, bottom, column = true) => {
+	const g = new GB().staff(0).staff(1);
+	g.bar([0, 1], 0); g.bar([0, 1], 10);
+	const put = (staff, xs) => { let u = 1; return xs.map((x) => { const sid = g[x](u, { staff }); u += 2; return sid; }); };
+	const sa = put(0, top), sb = put(1, bottom);
+	if (column) g.col([[0, 0, 1], [1, 0, 1]]);
+	return { g, sa, sb };
+};
+// (M3) două portative cu familii de bare diferite: bara 0 comună (u 0), dreapta 1 doar pe portativul 0 (u 10) și 2 doar pe
+// portativul 1 (u 10.3): coloana se aliniază prin ORDINE la dreapta
+const families = (top, bottom) => {
+	const g = new GB().staff(0).staff(1);
+	g.bar([0, 1], 0); g.bar([0], 10); g.bar([1], 10.3);
+	let u = 1; for (const x of top) { g[x](u, { staff: 0 }); u += 2; }
+	u = 1; for (const x of bottom) { g[x](u, { staff: 1 }); u += 2; }
+	g.grp([0, 1], [0]).grp([0], [1]).grp([1], [2]);
+	g.col([[0, 0, 1], [1, 0, 2]], ['cerneală', 'aliniere-prin-ordine'], [0, null]);
+	return g;
+};
+const nealiniate = (m) => (m.signals || []).filter((s) => s.kind === 'portative-nealiniate');
 
 const CASES = [
 	{ name: 'închisă, Σ = T, metrul din cerere → dovedit', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.e(6), b = g.e(8); g.group([a, b]); return g; },
@@ -300,6 +332,39 @@ const CASES = [
 		check: (B) => [[M(B, 0).verdict === 'rezolvat-prin-ecuație' && B.variables.length === 1 && B.variables[0].value === 0 && !M(B, 0).signals.some((s) => s.kind === 'contradicție-prin-cuplaj'), `măsura 0 ${M(B, 0).verdict}, variabila ${JSON.stringify(B.variables[0])}`]].concat(incomplete(B, 1, 'rezolvat-prin-ecuație', 'a2')) },
 	{ name: '2f · un element peste o bară (traversată) e listat în ambele măsuri', meter: '4/4', make: () => { const g = full44(); g.bar([0], 20); g.q(12); g.h(14); g.h(16); g.ux({ bars: [0, 2], crosses: [1] }); return g; },
 		check: (B) => [[verdicts(B) === 'dovedit,contradicție' || verdicts(B) === 'dovedit,incomplet', `verdicte ${verdicts(B)}`], [roles(B, 0) === 'trăsătură:neexplicat' && roles(B, 1) === 'trăsătură:neexplicat' && M(B, 1).verdict === 'incomplet' && M(B, 1).rule === 'b', `${roles(B, 0)} | ${roles(B, 1)} · ${M(B, 1).verdict}`]] },
+	// ---- (M3) granițele compuse, coloanele, portativ-ambiguu
+	{ name: 'M3 · control: fără granița compusă, intervalul dintre barele unei bare finale duble e o măsură goală', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit,gol', `verdicte ${verdicts(B)}`]] },
+	{ name: 'M3 · bara finală dublă = o graniță compusă → nicio măsură goală între barele ei', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); g.cmp([0], [1, 2]); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit' && M(B).bars.join() === '0,1', `verdicte ${verdicts(B)}, barele ${B.measures.map((m) => m.bars.join('-'))}`]] },
+	{ name: 'M3 · bară dublă la mijloc: măsura următoare pornește de la ULTIMA bară a graniței, fără măsură goală', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); g.bar([0], 20); g.q(12); g.h(14); g.q(16); g.cmp([0], [1, 2]); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit,dovedit', `verdicte ${verdicts(B)}`], [B.measures.map((m) => m.bars.join('-')).join() === '0-1,2-3', `barele ${B.measures.map((m) => m.bars.join('-'))}`]] },
+	{ name: 'M3 · paranteză lipită de bara inițială pe două portative (graniță compusă) + coloană prin cerneală → egale', meter: '4/4', make: () => { const g = new GB().staff(0).staff(1); g.bar([0, 1], 0); g.bar([0, 1], 0.5); g.bar([0, 1], 10); g.q(2); g.h(4); g.q(7); g.h(2, { staff: 1 }); g.h(6, { staff: 1 }); g.cmp([0, 1], [0, 1]); g.grp([0, 1], [0, 1, 2]); g.col([[0, 1, 2], [1, 1, 2]]); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit,dovedit', `verdicte ${verdicts(B)}`], [B.columns.length === 1 && B.columns[0].check === 'egale' && B.columns[0].alignment === 'cerneală' && B.columns[0].measures.join() === '0,1' && B.columns[0].common.join() === '4', JSON.stringify(B.columns)], [B.measures.every((m) => m.column === 0 && !nealiniate(m).length), 'coloana pe măsuri, fără alarmă']] },
+	{ name: 'M3 · eveniment între barele unei granițe compuse → intervalul rămâne măsură, conținut-în-graniță-compusă', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); g.q(10.2); g.cmp([0], [1, 2]); return g; },
+		check: (B) => { const m = B.measures.find((x) => x.bars.join() === '1,2'); return [[!!m, `barele ${B.measures.map((x) => x.bars.join('-'))}`], [!!m && m.signals.some((s) => s.kind === 'conținut-în-graniță-compusă' && s.compound === 0 && s.events.length === 1), m ? JSON.stringify(m.signals) : '–']]; } },
+	{ name: 'M3 · coloană prin cerneală, totaluri egale → egale, fără portative-nealiniate', meter: '4/4', make: () => piano(['q', 'h', 'q'], ['h', 'h']).g,
+		check: (B) => [[B.columns[0].check === 'egale' && B.columns[0].alignment === 'cerneală' && B.columns[0].proof.join() === 'cerneală,cerneală', JSON.stringify(B.columns[0])], [B.measures.every((m) => !nealiniate(m).length), 'fără alarmă']] },
+	{ name: 'M3 · coloană prin cerneală, conflict de durată → diferite + UN semnal portative-nealiniate (cerneală) pe fiecare măsură', meter: '4/4', make: () => piano(['q', 'h', 'q'], ['h', 'q']).g,
+		check: (B) => [[B.columns[0].check === 'diferite' && B.columns[0].totals.map((t) => t.join('|')).join() === '4,3', JSON.stringify(B.columns[0])], [B.measures.every((m) => nealiniate(m).length === 1 && nealiniate(m)[0].column === 0 && nealiniate(m)[0].alignment === 'cerneală'), JSON.stringify(B.measures.map(nealiniate))]] },
+	{ name: 'M3 · coloană aliniată prin ORDINE, totaluri egale → egale, proveniența „aliniere-prin-ordine” păstrată', meter: '4/4', make: () => families(['q', 'h', 'q'], ['h', 'h']),
+		check: (B) => [[B.columns[0].check === 'egale' && B.columns[0].alignment === 'aliniere-prin-ordine' && B.columns[0].proof.join() === 'cerneală,aliniere-prin-ordine' && B.columns[0].between[0] === 0 && B.columns[0].between[1] === null, JSON.stringify(B.columns[0])], [B.columns[0].bars.map((b) => b.join('-')).join() === '0-1,0-2' && B.measures.every((m) => m.column === 0 && !nealiniate(m).length), 'barele proprii ale fiecărui portativ, fără alarmă']] },
+	{ name: 'M3 · coloană aliniată prin ORDINE, conflict de durată → diferite + portative-nealiniate cu proveniența ordine', meter: '4/4', make: () => families(['q', 'h', 'q'], ['h', 'q']),
+		check: (B) => [[B.columns[0].check === 'diferite', JSON.stringify(B.columns[0])], [B.measures.every((m) => nealiniate(m).length === 1 && nealiniate(m)[0].alignment === 'aliniere-prin-ordine' && /ORDINE/.test(nealiniate(m)[0].note)), JSON.stringify(B.measures.map(nealiniate))]] },
+	{ name: 'M3 · fără metru: coloana compară totalurile posibile (aliniere-prin-ordine, 4 vs 3 → diferite)', make: () => families(['q', 'h', 'q'], ['h', 'q']),
+		check: (B) => [[B.measures.every((m) => m.verdict === 'nedeterminat') && B.columns[0].check === 'diferite', `${verdicts(B)} · ${JSON.stringify(B.columns[0])}`]] },
+	{ name: 'M3 · coloană cu o măsură incompletă (2f) → nedecis, măsura scoasă explicit, fără alarmă', meter: '4/4', make: () => { const { g, sb } = piano(['q', 'h', 'q'], ['h', 'q']); g.ux({ staff: 1, contacts: [[sb[1], 'liber']] }); return g; },
+		check: (B) => [[B.columns[0].check === 'nedecis' && B.columns[0].excluded[1] === 'incomplet' && B.columns[0].totals[1] === null, JSON.stringify(B.columns[0])], [B.measures.every((m) => !nealiniate(m).length), 'fără alarmă: totalul măsurii incomplete nu e citit']] },
+	{ name: 'M3 · portativ-ambiguu rezolvat spre A: variabilă, oaspete în măsura lui B, niciodată „dovedit”', meter: '4/4', make: () => { const { g, sa } = piano(['q', 'h', 'q'], ['h', 'h']); g.amb(sa[2]); return g; },
+		check: (B) => { const v = B.variables.find((x) => x.kind === 'portativ-ambiguu'), e = v && B.events[v.events[0]]; return [[!!v && v.value === 0 && v.readings.join() === 'portativul 0,portativul 1' && v.staves.join() === '0,1', JSON.stringify(B.variables)], [M(B, 0).verdict === 'rezolvat-prin-ecuație' && M(B, 1).verdict === 'rezolvat-prin-ecuație', `verdicte ${verdicts(B)}`], [!!e && e.membership && e.membership.measures.join() === '0,1' && e.duration === '1' && e.value === '1' && (M(B, 1).guests || []).join() === String(e.id), JSON.stringify(e)], [M(B, 0).solution.total === '4' && M(B, 1).solution.total === '4' && !M(B, 1).solution.events.some((x) => x.event === e.id), `${JSON.stringify(M(B, 0).solution)} | ${JSON.stringify(M(B, 1).solution)}`], [B.measures.every((m) => m.signals.some((s) => s.kind === 'portativ-ambiguu')) && B.columns[0].check === 'egale', 'semnalul pe ambele măsuri, coloana egală']]; } },
+	{ name: 'M3 · portativ-ambiguu rezolvat spre B: evenimentul numără în măsura lui B (oaspete), durata scrisă o dată', meter: '4/4', make: () => { const { g, sa } = piano(['h', 'h', 'q'], ['h', 'q']); g.amb(sa[2]); return g; },
+		check: (B) => { const v = B.variables.find((x) => x.kind === 'portativ-ambiguu'), e = v && B.events[v.events[0]]; return [[!!v && v.value === 1, JSON.stringify(B.variables)], [M(B, 0).solution.total === '4' && !M(B, 0).solution.events.some((x) => x.event === e.id) && M(B, 1).solution.total === '4' && M(B, 1).solution.events.some((x) => x.event === e.id && x.guest === true), `${JSON.stringify(M(B, 0).solution)} | ${JSON.stringify(M(B, 1).solution)}`], [e.value === '1' && M(B, 0).eliminated.some((x) => x.var === v.id), JSON.stringify(e)], [M(B, 0).verdict !== 'dovedit' && M(B, 1).verdict !== 'dovedit' && B.columns[0].check === 'egale', `verdicte ${verdicts(B)}`]]; } },
+	{ name: 'M3 · portativ-ambiguu + grindă-ambiguă pe aceeași tijă, oaspete pe B: ambele variabile în măsura lui B, ecuațiile le decid', meter: '4/4', make: () => { const g = new GB().staff(0).staff(1); g.bar([0, 1], 0); g.bar([0, 1], 10); g.h(1); g.h(3); const x = g.q(5, { altBeams: 1 }); g.h(1, { staff: 1 }); g.q(3, { staff: 1 }); g.col([[0, 0, 1], [1, 0, 1]]); g.p2b([x]); g.amb(x); return g; },
+		check: (B) => { const vb = B.variables.find((v) => v.kind === 'grindă-ambiguă'), vm = B.variables.find((v) => v.kind === 'portativ-ambiguu'); return [[!!vb && !!vm && vm.value === 1 && vb.value === 0, JSON.stringify(B.variables)], [vb.measures.join() === '0,1' && M(B, 1).vars.join() === [vb.id, vm.id].sort().join(), `var grindă pe măsurile ${vb.measures}, măsura 1 vars ${M(B, 1).vars}`], [M(B, 1).solution && M(B, 1).solution.total === '4' && M(B, 0).solution && M(B, 0).solution.total === '4', `${JSON.stringify(M(B, 0).solution)} | ${JSON.stringify(M(B, 1).solution)}`]]; } },
+	{ name: 'M3 · portativ-ambiguu fără metru: totalurile ambelor citiri pe ambele portative, nimic ales', make: () => { const { g, sa } = piano(['q', 'h', 'q'], ['h', 'h']); g.amb(sa[2]); return g; },
+		check: (B) => [[B.meter.source !== 'cerere' && B.measures.every((m) => m.verdict !== 'dovedit'), `${verdicts(B)} · ${JSON.stringify(B.meter)}`], [M(B, 0).totals.join() === '3,4' && M(B, 1).totals.join() === '4,5', `${M(B, 0).totals} | ${M(B, 1).totals}`]] },
+	{ name: 'M3 · portativ-ambiguu fără măsura lui B (nicio coloană): variabila rămâne, măsura lui A nu e „dovedit”', meter: '4/4', make: () => { const { g, sa } = piano(['q', 'h', 'q'], ['h', 'h'], false); g.amb(sa[2]); return g; },
+		check: (B) => { const v = B.variables.find((x) => x.kind === 'portativ-ambiguu'), e = v && B.events[v.events[0]]; return [[!!v && v.measures.join() === '0' && e.membership.measures[1] === null, JSON.stringify(e && e.membership)], [M(B, 0).verdict === 'rezolvat-prin-ecuație' && e.value === '1', `${M(B, 0).verdict}, valoare ${e && e.value}`]]; } },
 	{ name: 'bară fără poziție pe portativ → portativ-nedelimitat (nu se ghicește unde e)', meter: '4/4', make: () => { const g = base(); g.G.barlines[1].u['0'] = null; g.q(2); return g; },
 		check: (B) => [[B.measures.length === 0 && B.signals.some((s) => s.kind === 'portativ-nedelimitat'), `${B.measures.length} măsuri, ${B.signals.map((s) => s.kind)}`], [B.events[0].measure === null, 'evenimentul fără măsură']] },
 ];
@@ -321,6 +386,20 @@ const BAD = [
 	{ name: '2f · contact pe o tijă inexistentă', meter: '4/4', make: () => { const g = base(); g.q(2); g.ux({ contacts: [[9, 'liber']] }); return g; }, want: /tija 9 nu există/ },
 	{ name: '2f · residual cu o clasă necunoscută', meter: '4/4', make: () => { const g = base(); g.q(2); g.rz('poate'); return g; }, want: /class/ },
 	{ name: '2f · măsura unui element cu o singură bară', meter: '4/4', make: () => { const g = base(); g.q(2); g.ux({ bars: [0] }); return g; }, want: /două elemente/ },
+	{ name: 'M3 · cheia G.groups lipsă', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.groups; return g; }, want: /lipsește G\.groups/ },
+	{ name: 'M3 · cheia G.compound lipsă (nu înseamnă „nicio graniță compusă”)', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.compound; return g; }, want: /lipsește G\.compound/ },
+	{ name: 'M3 · cheia G.columns lipsă (nu înseamnă „nicio coloană”)', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.columns; return g; }, want: /lipsește G\.columns/ },
+	{ name: 'M3 · coloană cu alignment necunoscut', meter: '4/4', make: () => { const g = piano(['h', 'h'], ['h', 'h']).g; g.G.columns[0].alignment = 'poziție'; return g; }, want: /alignment trebuie să fie/ },
+	{ name: 'M3 · coloană „cerneală” cu o graniță dovedită doar prin ordine (proveniență re-etichetată)', meter: '4/4', make: () => { const g = families(['h', 'h'], ['h', 'h']); g.G.columns[0].alignment = 'cerneală'; return g; }, want: /nu se potrivește cu proof/ },
+	{ name: 'M3 · coloană cu proof de un singur element', meter: '4/4', make: () => { const g = piano(['h', 'h'], ['h', 'h']).g; g.G.columns[0].proof = ['cerneală']; return g; }, want: /proof trebuie să aibă două elemente/ },
+	{ name: 'M3 · coloana numește o bară care nu e a portativului', meter: '4/4', make: () => { const g = families(['h', 'h'], ['h', 'h']); g.G.columns[0].measures[1].bars = [0, 1]; return g; }, want: /nu e incidentă portativului 1/ },
+	{ name: 'M3 · coloana numește o bară inexistentă', meter: '4/4', make: () => { const g = piano(['h', 'h'], ['h', 'h']).g; g.G.columns[0].measures[0].bars = [0, 9]; return g; }, want: /bara 9 nu există/ },
+	{ name: 'M3 · coloana numește un portativ de două ori', meter: '4/4', make: () => { const g = piano(['h', 'h'], ['h', 'h']).g; g.G.columns[0].measures[1].staff = 0; return g; }, want: /apare de două ori în coloană/ },
+	{ name: 'M3 · graniță compusă cu o bară pe alte portative', meter: '4/4', make: () => { const g = families(['h', 'h'], ['h', 'h']); g.cmp([0, 1], [0, 1]); return g; }, want: /nu are exact portativele declarate/ },
+	{ name: 'M3 · graniță compusă cu barele neconsecutive pe portativ', meter: '4/4', make: () => { const g = full44(); g.bar([0], 20); g.q(12); g.cmp([0], [0, 2]); return g; }, want: /nu sunt consecutive/ },
+	{ name: 'M3 · aceeași bară în două granițe compuse', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); g.cmp([0], [1, 2]).cmp([0], [0, 1]); return g; }, want: /e în două granițe compuse/ },
+	{ name: 'M3 · portativ-ambiguu cu un cap care nu e pe portativul A', meter: '4/4', make: () => { const { g, sb } = piano(['h', 'h'], ['h', 'h']); g.amb(sb[0]); return g; }, want: /nu e pe portativul A/ },
+	{ name: 'M3 · portativ-ambiguu cu un singur portativ', meter: '4/4', make: () => { const { g, sa } = piano(['h', 'h'], ['h', 'h']); g.amb(sa[0], [0, 0]); return g; }, want: /două portative distincte/ },
 ];
 section('2. Stratul 4 izolat (idsr --brain), verdictele fixate înainte de rulare');
 const reqs = CASES.map((c, i) => ({ id: 'c' + i, meter: c.meter, relations: c.make().json() })).concat(BAD.map((c, i) => ({ id: 'b' + i, meter: c.meter, relations: c.make().json() })));

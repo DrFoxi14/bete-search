@@ -15,7 +15,7 @@
 	'use strict';
 
 	const MAJOR = 1, MINOR = 0, HEADER_SIZE = 56, VAL_MAX_DEPTH = 64;
-	const TAGS = ['HEAD', 'GEOM', 'MUSC', 'PERF', 'AMBG'];
+	const TAGS = ['HEAD', 'GEOM', 'MUSC', 'SYST', 'PERF', 'AMBG'];
 	const FLAG_HAS_STAVES = 1, FLAG_L4_OK = 2, FLAG_METER_KNOWN = 4;
 	const PRECISION = ['relative_only', 'calibrated_paper', 'exact_pdf'];
 	const FILL = ['plin', 'gol', 'mixt', ''];
@@ -230,8 +230,39 @@
 		return m;
 	}
 
+	// (M3, D-M5) structura sistemelor: grupele de bare, granițele compuse, coloanele (proveniența alinierii + verificarea
+	// Stratului 4), apartenențele ambigue (portativ-ambiguu, bară-sau-paranteză)
+	const PROOF = ['cerneală', 'aliniere-prin-ordine'], CHECK = ['egale', 'diferite', 'nedecis', 'neverificat', 'fără-pereche'];
+	function sgroups(r) { const a = []; for (let c = r.count(16); c--;) a.push({ id: r.i32(), system: r.i32(), staves: r.i32s(), bars: r.i32s() }); return a; }
+	function syst(r) {
+		const y = { groups: sgroups(r), compound: sgroups(r), columns: [], staffAmbiguous: [], barOrBracket: [] };
+		for (let c = r.count(32); c--;) {
+			const x = { id: r.i32(), system: r.i32(), index: r.i32() };
+			x.alignment = PROOF[r.e8(1, 'SYST.column.alignment')];
+			x.proof = [PROOF[r.e8(1, 'SYST.column.proof')], PROOF[r.e8(1, 'SYST.column.proof')]];
+			x.between = [r.id(), r.id()];
+			x.check = CHECK[r.e8(4, 'SYST.column.check')]; x.common = r.rats();
+			x.measures = [];
+			for (let k = r.count(24); k--;) x.measures.push({ staff: r.i32(), bars: [r.i32(), r.i32()], measure: r.id(), totals: r.rats(), excluded: r.str() });
+			y.columns.push(x);
+		}
+		for (let c = r.count(32); c--;) {
+			const a = { signal: r.i32(), system: r.i32(), staves: [r.i32(), r.i32()], var: r.id(), heads: r.i32s(), stems: r.i32s(), events: [] };
+			for (let k = r.count(12); k--;) a.events.push({ event: r.i32(), measures: [r.id(), r.id()] });
+			y.staffAmbiguous.push(a);
+		}
+		for (let c = r.count(21); c--;) {
+			const b = { signal: r.i32(), system: r.i32(), bar: r.i32(), compound: r.i32() };
+			b.edge = r.e8(1, 'SYST.barOrBracket.edge') ? 'sfârșit' : 'început'; b.staves = r.i32s();
+			y.barOrBracket.push(b);
+		}
+		return y;
+	}
+
 	function perf(r) {
-		const p = { clef: r.str(), basis: r.str(), tempos: [], spans: [], notes: [] };
+		const p = { clefs: [], basis: null, tempos: [], spans: [], notes: [] };
+		for (let c = r.count(9); c--;) { const x = { staff: r.i32(), clef: r.str(), status: null }; r.e8(0, 'PERF.clef.status'); x.status = 'provizorie'; p.clefs.push(x); }
+		p.basis = r.str();
 		for (let c = r.count(24); c--;) {
 			const at = r.rat(), b = r.i, bpm = r.f64();
 			if (!(Number.isFinite(bpm) && bpm > 0)) { r.i = b; r.fail('valoare', 'PERF.tempo.bpm trebuie să fie finit și > 0'); }
@@ -322,6 +353,50 @@
 		for (const l of d.musc.beamStem) { inn(beams, l.beam, 'MUSC.beamStem.beam'); inn(stems, l.stem, 'MUSC.beamStem.stem'); }
 		for (const g of d.musc.beamGroups) all(stems, g, 'MUSC.beamGroups');
 		for (const t of d.musc.tuplets) { inn(measures, t.measure, 'MUSC.tuplet.measure', true); all(stems, t.stems, 'MUSC.tuplet.stems'); all(events, t.events, 'MUSC.tuplet.events'); }
+		// SYST (aceeași ordine a verificărilor ca în C++: prima abatere dă același mesaj)
+		const systemOfStaff = new Map(d.head.staves.map((s) => [s.id, s.system]));
+		const inSystem = (sys, st, what) => { inn(staves, st, what); if (systemOfStaff.get(st) !== sys) fail(`${what}: portativul ${st} nu e în sistemul ${sys}`); };
+		const sgroupRefs = (a, what, wSys, wSt, wBar) => {
+			ids(a, (g) => g.id, what);
+			for (const g of a) { inn(systems, g.system, wSys); for (const st of g.staves) inSystem(g.system, st, wSt); all(bars, g.bars, wBar); }
+		};
+		sgroupRefs(d.syst.groups, 'SYST.groups', 'SYST.group.system', 'SYST.group.staves', 'SYST.group.bars');
+		sgroupRefs(d.syst.compound, 'SYST.compound', 'SYST.compound.system', 'SYST.compound.staves', 'SYST.compound.bars');
+		const compound = ids(d.syst.compound, (g) => g.id, 'SYST.compound');
+		const staffOfMeasure = new Map(d.musc.measures.map((m) => [m.id, m.staff]));
+		ids(d.syst.columns, (c) => c.id, 'SYST.columns');
+		for (const c of d.syst.columns) {
+			inn(systems, c.system, 'SYST.column.system');
+			const ordered = c.proof[0] !== 'cerneală' || c.proof[1] !== 'cerneală';
+			if ((c.alignment !== 'cerneală') !== ordered) throw new IdsrError('valoare', `SYST.column.alignment: „${c.alignment}” nu se potrivește cu proof (coloana ${c.id})`, at);
+			inn(bars, c.between[0], 'SYST.column.between', true); inn(bars, c.between[1], 'SYST.column.between', true);
+			for (const m of c.measures) {
+				inSystem(c.system, m.staff, 'SYST.column.measure.staff');
+				inn(bars, m.bars[0], 'SYST.column.measure.barL'); inn(bars, m.bars[1], 'SYST.column.measure.barR');
+				inn(measures, m.measure, 'SYST.column.measure.measure', true);
+				if (m.measure !== null && staffOfMeasure.get(m.measure) !== m.staff) fail(`SYST.column.measure.measure: măsura ${m.measure} nu e a portativului ${m.staff}`);
+			}
+		}
+		for (const a of d.syst.staffAmbiguous) {
+			if (a.signal < 0 || a.signal >= d.ambg.layer3Signals.length) fail(`SYST.staffAmbiguous.signal: indice în afara semnalelor Stratului 3: ${a.signal}`);
+			inn(systems, a.system, 'SYST.staffAmbiguous.system');
+			inSystem(a.system, a.staves[0], 'SYST.staffAmbiguous.staffA'); inSystem(a.system, a.staves[1], 'SYST.staffAmbiguous.staffB');
+			if (a.staves[0] === a.staves[1]) throw new IdsrError('valoare', `SYST.staffAmbiguous: portativele A și B coincid (${a.staves[0]})`, at);
+			inn(vars, a.var, 'SYST.staffAmbiguous.var', true);
+			all(heads, a.heads, 'SYST.staffAmbiguous.heads'); all(stems, a.stems, 'SYST.staffAmbiguous.stems');
+			for (const e of a.events) { inn(events, e.event, 'SYST.staffAmbiguous.event'); inn(measures, e.measures[0], 'SYST.staffAmbiguous.measureA', true); inn(measures, e.measures[1], 'SYST.staffAmbiguous.measureB', true); }
+		}
+		for (const b of d.syst.barOrBracket) {
+			if (b.signal < 0 || b.signal >= d.ambg.layer3Signals.length) fail(`SYST.barOrBracket.signal: indice în afara semnalelor Stratului 3: ${b.signal}`);
+			inn(systems, b.system, 'SYST.barOrBracket.system'); inn(bars, b.bar, 'SYST.barOrBracket.bar'); inn(compound, b.compound, 'SYST.barOrBracket.compound');
+			for (const st of b.staves) inSystem(b.system, st, 'SYST.barOrBracket.staves');
+		}
+		// PERF: o cheie pentru fiecare portativ, o singură dată
+		{
+			const seen = new Set();
+			for (const c of d.perf.clefs) { inn(staves, c.staff, 'PERF.clef.staff'); if (seen.has(c.staff)) fail(`PERF.clefs: portativul ${c.staff} are două chei`); seen.add(c.staff); }
+			if (seen.size !== staves.size) fail(`PERF.clefs: ${staves.size - seen.size} portative fără cheie`);
+		}
 		for (const s of d.perf.spans) { inn(measures, s.measure, 'PERF.span.measure'); inn(staves, s.staff, 'PERF.span.staff'); }
 		for (const n of d.perf.notes) { inn(staves, n.staff, 'PERF.note.staff'); inn(events, n.event, 'PERF.note.event'); inn(notes, n.head, 'PERF.note.head'); inn(measures, n.measure, 'PERF.note.measure'); }
 		for (const m of d.ambg.measures) { inn(measures, m.measure, 'AMBG.measure'); all(vars, m.vars, 'AMBG.measure.vars'); all(events, m.unread, 'AMBG.measure.unread'); }
@@ -373,7 +448,7 @@
 			chunks: [],
 		};
 		let at = headerSize, next = 0;
-		const parsers = [head, geom, musc, perf, ambg], keys = ['head', 'geom', 'musc', 'perf', 'ambg'];
+		const parsers = [head, geom, musc, syst, perf, ambg], keys = ['head', 'geom', 'musc', 'syst', 'perf', 'ambg'];
 		while (at < n) {
 			if (n - at < 8) throw new IdsrError('chunk', 'antet de chunk trunchiat la sfârșitul fișierului', at);
 			let tag = '';
@@ -386,7 +461,7 @@
 			if (len > n - at - 8) throw new IdsrError('chunk', `chunk-ul ${tag} depășește sfârșitul fișierului`, at);
 			const known = TAGS.indexOf(tag);
 			if (known >= 0) {
-				if (known < next) throw new IdsrError('chunk', `chunk-ul ${tag} e dublu sau în afara ordinii HEAD, GEOM, MUSC, PERF, AMBG`, at);
+				if (known < next) throw new IdsrError('chunk', `chunk-ul ${tag} e dublu sau în afara ordinii HEAD, GEOM, MUSC, SYST, PERF, AMBG`, at);
 				if (known > next) throw new IdsrError('chunk', `lipsește chunk-ul ${TAGS[next]} înaintea lui ${tag}`, at);
 				const r = new Rd(dv, at + 8, len, at + 8);
 				doc[keys[known]] = parsers[known](r);
@@ -396,12 +471,12 @@
 			doc.chunks.push({ tag, offset: at, length: len, known: known >= 0 });
 			at += 8 + len;
 		}
-		if (next < 5) throw new IdsrError('chunk', `lipsește chunk-ul ${TAGS[next]}`, n);
+		if (next < TAGS.length) throw new IdsrError('chunk', `lipsește chunk-ul ${TAGS[next]}`, n);
 		if (doc.file.flags.hasStaves !== (doc.head.staves.length > 0) || doc.file.flags.l4ok !== doc.ambg.ok || doc.file.flags.meterKnown !== doc.head.meter.known)
 			throw new IdsrError('antet', 'flag-urile antetului nu se potrivesc cu conținutul', 12);
 		checkRefs(doc, headerSize);
 		// (ordinea cheilor de nivel superior: ca în JSON-ul C++)
-		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, perf: doc.perf, ambg: doc.ambg };
+		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, syst: doc.syst, perf: doc.perf, ambg: doc.ambg };
 	}
 
 	// ------------------------------------------------------------------ ajutoare pentru aplicație (fracții exacte)

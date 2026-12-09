@@ -184,10 +184,63 @@ void writeJSON(io::JW& j, const Doc& d) {
 	j.endArr();
 	j.endObj();
 
+	// SYST
+	const Syst& y = d.syst;
+	static const char* const PROOF[2] = {"cerneală", "aliniere-prin-ordine"};
+	static const char* const CHECK[5] = {"egale", "diferite", "nedecis", "neverificat", "fără-pereche"};
+	const auto sgroups = [&](const char* k, const std::vector<SGroup>& a) {
+		j.key(k); j.beginArr();
+		for (const auto& g : a) { j.beginObj(); j.ki("id", g.id); j.ki("system", g.system); kints(j, "staves", g.staves); kints(j, "bars", g.bars); j.endObj(); }
+		j.endArr();
+	};
+	j.key("syst"); j.beginObj();
+	sgroups("groups", y.groups);
+	sgroups("compound", y.compound);
+	j.key("columns"); j.beginArr();
+	for (const auto& c : y.columns) {
+		j.beginObj(); j.ki("id", c.id); j.ki("system", c.system); j.ki("index", c.index);
+		j.ks("alignment", PROOF[c.alignment]);
+		j.key("proof"); j.beginArr(); j.str(PROOF[c.proofL]); j.str(PROOF[c.proofR]); j.endArr();
+		j.key("between"); j.beginArr(); if (c.betweenL == -1) j.null(); else j.integer(c.betweenL); if (c.betweenR == -1) j.null(); else j.integer(c.betweenR); j.endArr();
+		j.ks("check", CHECK[c.check]); krats(j, "common", c.common);
+		j.key("measures"); j.beginArr();
+		for (const auto& m : c.measures) {
+			j.beginObj(); j.ki("staff", m.staff);
+			j.key("bars"); j.beginArr(); j.integer(m.barL); j.integer(m.barR); j.endArr();
+			kid(j, "measure", m.measure); krats(j, "totals", m.totals); j.ks("excluded", m.excluded);
+			j.endObj();
+		}
+		j.endArr();
+		j.endObj();
+	}
+	j.endArr();
+	j.key("staffAmbiguous"); j.beginArr();
+	for (const auto& a : y.staffAmbiguous) {
+		j.beginObj(); j.ki("signal", a.signal); j.ki("system", a.system);
+		j.key("staves"); j.beginArr(); j.integer(a.staffA); j.integer(a.staffB); j.endArr();
+		kid(j, "var", a.var); kints(j, "heads", a.heads); kints(j, "stems", a.stems);
+		j.key("events"); j.beginArr();
+		for (const auto& e : a.events) { j.beginObj(); j.ki("event", e.event); j.key("measures"); j.beginArr(); if (e.measureA == -1) j.null(); else j.integer(e.measureA); if (e.measureB == -1) j.null(); else j.integer(e.measureB); j.endArr(); j.endObj(); }
+		j.endArr();
+		j.endObj();
+	}
+	j.endArr();
+	j.key("barOrBracket"); j.beginArr();
+	for (const auto& b : y.barOrBracket) {
+		j.beginObj(); j.ki("signal", b.signal); j.ki("system", b.system); j.ki("bar", b.bar); j.ki("compound", b.compound);
+		j.ks("edge", b.edge ? "sfârșit" : "început"); kints(j, "staves", b.staves);
+		j.endObj();
+	}
+	j.endArr();
+	j.endObj();
+
 	// PERF
 	const Perf& p = d.perf;
 	j.key("perf"); j.beginObj();
-	j.ks("clef", p.clef); j.ks("basis", p.basis);
+	j.key("clefs"); j.beginArr();
+	for (const auto& c : p.clefs) { j.beginObj(); j.ki("staff", c.staff); j.ks("clef", c.clef); j.ks("status", "provizorie"); j.endObj(); }
+	j.endArr();
+	j.ks("basis", p.basis);
 	j.key("tempos"); j.beginArr(); for (const auto& t : p.tempos) { j.beginObj(); krat(j, "at", t.at); kn(j, "bpm", t.bpm); j.endObj(); } j.endArr();
 	j.key("spans"); j.beginArr();
 	for (const auto& s : p.spans) { j.beginObj(); j.ki("measure", s.measure); j.ki("staff", s.staff); krat(j, "start", s.start); krat(j, "length", s.length); j.kb("played", s.played); j.ks("reason", s.reason); j.endObj(); }

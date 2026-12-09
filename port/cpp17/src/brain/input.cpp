@@ -172,6 +172,22 @@ In fromJSON(const JV& G) {
 		o.kind = k.s;
 		if (s.get("stems")) o.stems = intsOf(s, "stems", w);
 		if (s.get("heads")) o.heads = intsOf(s, "heads", w);
+		// (M3) portativ-ambiguu DEFINEȘTE o variabilă a Stratului 4: capetele, tijele și cele două portative (A — citirea
+		// dată —, B) trebuie să existe; capetele sunt ale lui A în contract
+		if (o.kind == "portativ-ambiguu") {
+			o.staves = intsOf(s, "staves", w);
+			if (o.staves.size() != 2 || o.staves[0] == o.staves[1]) bad(w + ": portativ-ambiguu cere două portative distincte (A, B)");
+			for (int st : o.staves) knownStaff(st, w);
+			if (!s.get("heads")) bad("lipsește " + w + ".heads");
+			if (!s.get("stems")) bad("lipsește " + w + ".stems");
+			if (o.heads.empty()) bad(w + ": portativ-ambiguu fără capete");
+			for (int hid : o.heads) {
+				auto it = headAt.find(hid);
+				if (it == headAt.end()) bad(w + ": portativ-ambiguu numește capul " + std::to_string(hid) + ", care nu există");
+				if (in.heads[it->second].staff != o.staves[0]) bad(w + ": portativ-ambiguu numește capul " + std::to_string(hid) + ", care nu e pe portativul A (" + std::to_string(o.staves[0]) + ")");
+			}
+			for (int sid : o.stems) if (!stemAt.count(sid)) bad(w + ": portativ-ambiguu numește tija " + std::to_string(sid) + ", care nu există");
+		}
 		// grindă-ambiguă DEFINEȘTE o variabilă a Stratului 4: tijele ei trebuie să existe și să-și declare citirea cealaltă
 		// (alternatives[].beamCount) — un semnal fără ele ar fi un contract care se contrazice
 		if (o.kind == "grindă-ambiguă") {
@@ -277,6 +293,88 @@ In fromJSON(const JV& G) {
 			}
 			common(dg.a[i], w, u);
 			in.unexplained.push_back(std::move(u));
+		}
+	}
+	// (M3) structura sistemelor — cheile OBLIGATORII G.groups, G.compound, G.columns (Stratul 3, M2): o cheie lipsă nu
+	// înseamnă „nicio graniță compusă” / „nicio coloană”, ci un contract incomplet. Fiecare referință trebuie să existe, iar
+	// structura să fie coerentă cu barele (aceleași portative, incidență); nimic nu se completează
+	{
+		std::map<int, const IBar*> barById;
+		for (const auto& b : in.bars) barById[b.id] = &b;
+		const auto sorted = [](std::vector<int> a) { std::sort(a.begin(), a.end()); return a; };
+		const auto knownBar = [&](int b, const std::string& w) -> const IBar& { auto it = barById.find(b); if (it == barById.end()) bad(w + ": bara " + std::to_string(b) + " nu există"); return *it->second; };
+		const auto distinct = [](const std::vector<int>& a) { std::set<int> s(a.begin(), a.end()); return s.size() == a.size(); };
+		// grupa și granița compusă: aceeași formă (id, system, staves, bars); fiecare bară are EXACT portativele declarate
+		const auto family = [&](const char* key, std::vector<IGroup>& out, size_t minBars) {
+			std::set<int> ids;
+			const JV& a = arrOf(G, key, "G");
+			for (size_t i = 0; i < a.a.size(); i++) {
+				const std::string w = at(key, i);
+				IGroup g;
+				g.id = intOf(a.a[i], "id", w);
+				if (!ids.insert(g.id).second) bad(w + ": id-ul " + std::to_string(g.id) + " apare de două ori");
+				g.system = intOf(a.a[i], "system", w);
+				g.staves = intsOf(a.a[i], "staves", w);
+				g.bars = intsOf(a.a[i], "bars", w);
+				if (g.staves.empty() || !distinct(g.staves)) bad(w + ".staves trebuie să fie nevid, fără repetiții");
+				for (int s : g.staves) knownStaff(s, w);
+				if (g.bars.size() < minBars || !distinct(g.bars)) bad(w + ".bars trebuie să aibă cel puțin " + std::to_string(minBars) + " bare distincte");
+				for (int b : g.bars) if (sorted(knownBar(b, w).staves) != sorted(g.staves)) bad(w + ": bara " + std::to_string(b) + " nu are exact portativele declarate");
+				out.push_back(std::move(g));
+			}
+		};
+		family("groups", in.groups, 1);
+		family("compound", in.compound, 2);
+		std::set<int> inCompound;
+		for (const auto& c : in.compound) for (int b : c.bars) if (!inCompound.insert(b).second) bad("compound: bara " + std::to_string(b) + " e în două granițe compuse");
+		std::set<int> colIds;
+		const JV& cs = arrOf(G, "columns", "G");
+		for (size_t i = 0; i < cs.a.size(); i++) {
+			const JV& c = cs.a[i];
+			const std::string w = at("columns", i);
+			IColumn o;
+			o.id = intOf(c, "id", w);
+			if (!colIds.insert(o.id).second) bad(w + ": id-ul " + std::to_string(o.id) + " apare de două ori");
+			o.system = intOf(c, "system", w);
+			o.index = intOf(c, "index", w);
+			const auto proofOf = [&](const JV& v, const std::string& wv) {
+				if (v.kind != JV::Str || (v.s != "cerneală" && v.s != "aliniere-prin-ordine")) bad(wv + " trebuie să fie \"cerneală\" sau \"aliniere-prin-ordine\"");
+				return v.s == "cerneală";
+			};
+			o.ink = proofOf(need(c, "alignment", w), w + ".alignment");
+			const JV& pr = arrOf(c, "proof", w);
+			if (pr.a.size() != 2) bad(w + ".proof trebuie să aibă două elemente (stânga, dreapta)");
+			o.proofL = proofOf(pr.a[0], w + ".proof[0]");
+			o.proofR = proofOf(pr.a[1], w + ".proof[1]");
+			// proveniența: „cerneală” doar dacă AMBELE granițe sunt dovedite prin cerneală (altfel coloana s-ar re-eticheta)
+			if (o.ink != (o.proofL && o.proofR)) bad(w + ": alignment „" + std::string(o.ink ? "cerneală" : "aliniere-prin-ordine") + "” nu se potrivește cu proof");
+			const JV& bt = arrOf(c, "between", w);
+			if (bt.a.size() != 2) bad(w + ".between trebuie să aibă două elemente (stânga, dreapta)");
+			int lr[2] = {-1, -1};
+			for (int e = 0; e < 2; e++) {
+				if (bt.a[e].kind == JV::Null) continue;
+				lr[e] = toInt(bt.a[e], w + ".between");
+				knownBar(lr[e], w + ".between");
+			}
+			o.betweenL = lr[0]; o.betweenR = lr[1];
+			const JV& ms = arrOf(c, "measures", w);
+			if (ms.a.empty()) bad(w + ".measures e gol");
+			std::set<int> stavesSeen;
+			for (size_t k = 0; k < ms.a.size(); k++) {
+				const std::string wm = w + ".measures[" + std::to_string(k) + "]";
+				IColMeasure m;
+				m.staff = intOf(ms.a[k], "staff", wm); knownStaff(m.staff, wm);
+				if (!stavesSeen.insert(m.staff).second) bad(wm + ": portativul " + std::to_string(m.staff) + " apare de două ori în coloană");
+				const JV& b = arrOf(ms.a[k], "bars", wm);
+				if (b.a.size() != 2) bad(wm + ".bars trebuie să aibă două elemente (stânga, dreapta)");
+				m.barL = toInt(b.a[0], wm + ".bars[0]"); m.barR = toInt(b.a[1], wm + ".bars[1]");
+				for (int x : {m.barL, m.barR}) {
+					const IBar& B = knownBar(x, wm);
+					if (std::find(B.staves.begin(), B.staves.end(), m.staff) == B.staves.end()) bad(wm + ": bara " + std::to_string(x) + " nu e incidentă portativului " + std::to_string(m.staff));
+				}
+				o.measures.push_back(m);
+			}
+			in.columns.push_back(std::move(o));
 		}
 	}
 	return in;

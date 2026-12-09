@@ -11,10 +11,18 @@
 // o tijă cu grinzi (incidență) — două citiri, niciuna aleasă. Pen Test: nicio mărime desenată nu intră; o grindă trasă
 // strâmb pe linie e tot o trăsătură comună. Grupele de grinzi candidate la tuplet: conectivitate (grinzile comune), nu
 // distanțe. Strat: 4 (citește doar contractul serializat al Stratului 3).
+// §5 · invariantul (M3): granița compusă = bare vecine în ORDINE pe fiecare portativ, fără cerneală între ele (contractul
+// Stratului 3) — între ele nu e nicio măsură; coloana își numește măsurile prin id-urile barelor (egalitate de id-uri, nicio
+// poziție); apartenența ambiguă a capului din gol e o variabilă cu exact cele două citiri ale contractului (A dat, B
+// alternativ), măsura lui B fiind cea din aceeași coloană. Pen Test: o bară dublă trasă în grabă, oricât de apropiate ori
+// groase ar fi barele, rămâne o pereche vecină fără cerneală între ele; poziția capului în gol (mai aproape de A sau de B)
+// nu se citește. Strat: 4.
 #include <algorithm>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 
 #include "brain.hpp"
 
@@ -166,7 +174,7 @@ void buildMeasures(const In& in, Out& o) {
 	std::map<int, std::vector<int>> varsOfStem;
 	for (const auto& st : varStems) {
 		Var v;
-		v.id = (int)o.vars.size(); v.kind = "grindă-ambiguă"; v.stems = st;
+		v.id = (int)o.vars.size(); v.kind = "grindă-ambiguă"; v.stems = st; v.labels = {"fără grindă", "grindă pe linie"};
 		for (int sid : st) varsOfStem[sid].push_back(v.id);
 		o.vars.push_back(std::move(v));
 	}
@@ -208,7 +216,11 @@ void buildMeasures(const In& in, Out& o) {
 		o.events.push_back(std::move(e));
 	}
 
-	// 2. măsurile fiecărui portativ: intervalele dintre barele incidente, în ordinea lui u
+	// 2. măsurile fiecărui portativ: intervalele dintre barele incidente, în ordinea lui u. (M3) Între barele aceleiași
+	//    granițe compuse nu e nicio măsură: contractul spune că între ele nu stă cerneală; dacă totuși un eveniment cade
+	//    acolo, contractul se contrazice — intervalul rămâne măsură și contradicția se expune (conținut-în-graniță-compusă)
+	std::map<int, int> unitOf; // bară → indicele graniței compuse (în in.compound)
+	for (size_t c = 0; c < in.compound.size(); c++) for (int b : in.compound[c].bars) unitOf[b] = (int)c;
 	std::vector<int> staves = in.staves;
 	std::sort(staves.begin(), staves.end());
 	for (int s : staves) {
@@ -243,10 +255,26 @@ void buildMeasures(const In& in, Out& o) {
 			if (onBar) { addWhy(e, "eveniment-pe-bară"); e.readable = false; }
 			inSlot[k].push_back(id);
 		}
+		// (M3) barele unei granițe compuse trebuie să fie consecutive pe portativ (contractul Stratului 3 le leagă tocmai prin
+		// vecinătate pe fiecare portativ al lor); intervalul k e „în graniță” dacă barele lui sunt ale aceleiași unități
+		std::map<int, std::vector<int>> posOfUnit;
+		for (int k = 0; k < n; k++) { auto u = unitOf.find(bars[k].second); if (u != unitOf.end()) posOfUnit[u->second].push_back(k); }
+		for (const auto& pu : posOfUnit) {
+			const IGroup& c = in.compound[(size_t)pu.first];
+			if (pu.second.size() != c.bars.size() || pu.second.back() - pu.second.front() + 1 != (int)pu.second.size())
+				throw std::runtime_error("G (contractul nucleului): compound[" + std::to_string(c.id) + "]: barele nu sunt consecutive pe portativul " + std::to_string(s));
+		}
+		const auto inner = [&](int k) {
+			if (k <= 0 || k >= n) return -1;
+			auto a = unitOf.find(bars[k - 1].second), b = unitOf.find(bars[k].second);
+			return a != unitOf.end() && b != unitOf.end() && a->second == b->second ? a->second : -1;
+		};
 		int index = 0;
 		for (int k = 0; k <= n; k++) {
 			const bool closed = k > 0 && k < n;
 			if (inSlot[k].empty() && !closed) continue; // (marginea portativului fără nimic: nu e măsură)
+			const int unit = inner(k);
+			if (unit >= 0 && inSlot[k].empty()) continue; // (între barele aceleiași granițe compuse: nicio măsură)
 			Measure m;
 			m.id = (int)o.measures.size(); m.staff = s; m.index = index++;
 			m.barL = k > 0 ? bars[k - 1].second : -1;
@@ -256,12 +284,79 @@ void buildMeasures(const In& in, Out& o) {
 			for (size_t i = 1; i < m.events.size(); i++)
 				if (o.events[m.events[i - 1]].u == o.events[m.events[i]].u)
 					m.signals.push_back(jobj({{"kind", jstr("ordine-egală")}, {"events", jints({m.events[i - 1], m.events[i]})}, {"note", jstr("aceeași poziție de-a lungul portativului: ordinea lor nu e dată de cerneală")}}));
+			if (unit >= 0)
+				m.signals.push_back(jobj({{"kind", jstr("conținut-în-graniță-compusă")}, {"compound", jnum(in.compound[(size_t)unit].id)}, {"bars", jints({m.barL, m.barR})}, {"events", jints(m.events)},
+					{"note", jstr("contractul Stratului 3 spune că între barele acestei granițe compuse nu e cerneală, dar evenimentele stau între ele: intervalul rămâne măsură (nu se mută nimic)")}}));
 			for (int id : m.events) o.events[id].measure = m.id;
 			o.measures.push_back(std::move(m));
 		}
 	}
 
-	// 3. grupele de grinzi: într-o singură măsură și consecutive (monofonic, v1) — altfel se semnalează (nu se mută nimic).
+	// 2b. (M3) coloanele contractului: măsura fiecărui portativ, prin id-urile barelor (aceeași pereche — ultima bară a
+	//     unității din stânga, prima a celei din dreapta); nicio geometrie. Perechea e neordonată: sensul lui u e o convenție
+	//     (măsura citită invers e aceeași măsură). O măsură e în cel mult o coloană.
+	{
+		const auto keyOf = [](int staff, int a, int b) { return std::make_tuple(staff, std::min(a, b), std::max(a, b)); };
+		std::map<std::tuple<int, int, int>, int> measureAt;
+		for (const auto& m : o.measures) if (m.barL >= 0 && m.barR >= 0) measureAt[keyOf(m.staff, m.barL, m.barR)] = m.id;
+		for (const auto& c : in.columns) {
+			Column col;
+			col.id = c.id; col.system = c.system; col.index = c.index; col.ink = c.ink; col.proofL = c.proofL; col.proofR = c.proofR;
+			col.betweenL = c.betweenL; col.betweenR = c.betweenR;
+			for (const auto& cm : c.measures) {
+				col.staves.push_back(cm.staff);
+				col.bars.emplace_back(cm.barL, cm.barR);
+				auto it = measureAt.find(keyOf(cm.staff, cm.barL, cm.barR));
+				const int mid = it == measureAt.end() ? -1 : it->second;
+				if (mid >= 0) {
+					if (o.measures[mid].column >= 0) throw std::runtime_error("G (contractul nucleului): măsura portativului " + std::to_string(cm.staff) + " dintre barele " + std::to_string(cm.barL) + " și " + std::to_string(cm.barR) + " e în două coloane (" + std::to_string(o.columns[(size_t)o.measures[mid].column].id) + ", " + std::to_string(c.id) + ")");
+					o.measures[mid].column = (int)o.columns.size();
+				}
+				col.measures.push_back(mid);
+			}
+			o.columns.push_back(std::move(col));
+		}
+	}
+	// 2c. (M3) portativ-ambiguu → o variabilă de APARTENENȚĂ: evenimentul (tija) cu TOATE capetele în golul dintre portative
+	//     numără în măsura lui A (valoarea 0, citirea dată) sau în măsura portativului B din aceeași coloană (valoarea 1, ca
+	//     „oaspete”). Doar pentru evenimente citibile, cu măsură: altfel măsura e deja necitită, iar semnalul rămâne urmărit.
+	//     Un cap din gol pe o tijă care are și alte capete nu schimbă ritmul (acordul e al tijei): doar înălțimea e ambiguă.
+	for (size_t si = 0; si < in.signals.size(); si++) {
+		const ISignal& sg = in.signals[si];
+		if (sg.kind != "portativ-ambiguu") continue;
+		const std::set<int> H(sg.heads.begin(), sg.heads.end());
+		std::vector<int> evs, sts;
+		for (int sid : sg.stems) {
+			auto it = eventOfStem.find(sid);
+			if (it == eventOfStem.end()) continue;
+			const Event& e = o.events[it->second];
+			bool all = !e.heads.empty() && e.staff == sg.staves[0];
+			for (int h : e.heads) all = all && H.count(h);
+			if (!all || !e.readable || e.measure < 0 || e.member >= 0) continue;
+			evs.push_back(e.id); sts.push_back(sid);
+		}
+		if (evs.empty()) continue;
+		std::sort(evs.begin(), evs.end()); evs.erase(std::unique(evs.begin(), evs.end()), evs.end());
+		std::sort(sts.begin(), sts.end()); sts.erase(std::unique(sts.begin(), sts.end()), sts.end());
+		Var v;
+		v.id = (int)o.vars.size(); v.kind = "portativ-ambiguu"; v.stems = sts; v.events = evs; v.staves = sg.staves; v.signal = (int)si;
+		v.labels = {"portativul " + std::to_string(sg.staves[0]), "portativul " + std::to_string(sg.staves[1])};
+		std::set<int> ms;
+		for (int id : evs) {
+			Event& e = o.events[id];
+			e.member = v.id;
+			ms.insert(e.measure);
+			const int c = o.measures[e.measure].column;
+			if (c >= 0) {
+				const Column& col = o.columns[(size_t)c];
+				for (size_t k = 0; k < col.staves.size(); k++) if (col.staves[k] == sg.staves[1]) e.away = col.measures[k];
+			}
+			if (e.away >= 0) { o.measures[e.away].guests.push_back(id); ms.insert(e.away); }
+		}
+		v.measures.assign(ms.begin(), ms.end());
+		for (int m : v.measures) o.measures[m].vars.push_back(v.id);
+		o.vars.push_back(std::move(v));
+	}
 	//    O grupă ÎNTREAGĂ (o măsură, contiguă, evenimente citibile, fără tuplet explicit, fără suprapunere cu alta) e
 	//    candidată la tupletul implicit (L4-4, D-L3 a)
 	std::vector<std::pair<std::vector<int>, Span>> whole;
@@ -302,8 +397,10 @@ void buildMeasures(const In& in, Out& o) {
 
 	// 5. variabilele comune: evenimentele și măsurile lor; măsurile își știu variabilele
 	for (auto& v : o.vars) {
+		if (v.kind != "grindă-ambiguă") continue; // (apartenența: legată la 2c)
 		std::set<int> ms;
-		for (int sid : v.stems) { const int e = eventOfStem.at(sid); v.events.push_back(e); if (o.events[e].measure >= 0) ms.insert(o.events[e].measure); }
+		// (M3) și măsura lui B în care evenimentul poate număra ca oaspete (apartenență ambiguă): variabila îi aparține și ei
+		for (int sid : v.stems) { const int e = eventOfStem.at(sid); v.events.push_back(e); if (o.events[e].measure >= 0) ms.insert(o.events[e].measure); if (o.events[e].away >= 0) ms.insert(o.events[e].away); }
 		v.measures.assign(ms.begin(), ms.end());
 		for (int m : v.measures) o.measures[m].vars.push_back(v.id);
 	}
@@ -314,6 +411,8 @@ void buildMeasures(const In& in, Out& o) {
 		std::set<int> ms;
 		for (int sid : sg.stems) { auto it = eventOfStem.find(sid); if (it != eventOfStem.end()) ms.insert(o.events[it->second].measure); }
 		for (int hid : sg.heads) { auto it = eventOfHead.find(hid); if (it != eventOfHead.end()) ms.insert(o.events[it->second].measure); }
+		// (M3) portativ-ambiguu: și măsura portativului B în care evenimentul ar număra (citirea cealaltă)
+		if (sg.kind == "portativ-ambiguu") for (int sid : sg.stems) { auto it = eventOfStem.find(sid); if (it != eventOfStem.end()) ms.insert(o.events[it->second].away); }
 		for (int m : ms) if (m >= 0) o.measures[m].signals.push_back(s3Signal(sg));
 	}
 }

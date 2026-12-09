@@ -11,11 +11,15 @@
         capete, tije, grinzi, bare, semnalele Stratului 3, metrul, evenimentele, verdictele și detaliul lor;
      5. un chunk necunoscut injectat (la mijloc și la sfârșit, cu lungimea și CRC-ul refăcute, ca de un scriitor viitor)
         e sărit curat de ambele decodere: același conținut, iar re-codarea dă fișierul original;
+   (M3) pe toate cele 13 scene P10 (multi-portativ): aceleași verificări 1–3, fidelitatea SYST (grupele, granițele compuse,
+   coloanele cu proveniența alinierii și verificarea Stratului 4, apartenențele ambigue) bit cu bit la re-codare, cheile
+   per portativ „provizorie” și sincronizarea PERF pe coloane;
    apoi teste negative (aceleași coduri și deplasamente de eroare în C++ și JS): fișier gol / trunchiat în antet / în
    chunk / fără ultimul octet, octeți în plus, magic greșit, versiune majoră necunoscută, CRC greșit, tag ne-ASCII, chunk
    dublu / lipsă / prea lung, enumerare necunoscută, fracție necanonică, listă imposibil de lungă, octeți în plus într-un
    chunk, antet invalid, flag-uri necunoscute sau nepotrivite, UTF-8 invalid; și compatibilitatea înainte (o versiune
-   minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut). */
+   minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut); SYST: enumerări necunoscute, proveniență
+   re-etichetată, referințe inexistente, chunk lipsă / în afara ordinii; PERF: statutul cheii necunoscut. */
 'use strict';
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -75,6 +79,44 @@ function chunkTable(buf) {
 const chunkBytes = (tag, payload) => { const h = Buffer.alloc(8); h.write(tag, 0, 'latin1'); h.writeUInt32LE(payload.length, 4); return Buffer.concat([h, payload]); };
 const strip = (d) => { const o = Object.assign({}, d); delete o.chunks; delete o.file; return o; };
 
+// (M3) SYST și PERF față de ieșirea motorului: contractul Stratului 3 copiat neschimbat (proveniența alinierii inclusă),
+// verificarea coloanelor a Stratului 4, apartenențele ambigue, cheile provizorii, sincronizarea pe coloane
+function systFidelity(tag, d, G, B) {
+	const y = d.syst;
+	check(cj(y.groups) === cj(G.groups) && cj(y.compound) === cj(G.compound), `${tag}: SYST.groups / compound = G.groups / G.compound`);
+	check(y.columns.length === G.columns.length && y.columns.every((c, i) => { const g = G.columns[i]; return c.id === g.id && c.system === g.system && c.index === g.index && c.alignment === g.alignment && cj(c.proof) === cj(g.proof) && cj(c.between) === cj(g.between) && cj(c.measures.map((m) => [m.staff, m.bars])) === cj(g.measures.map((m) => [m.staff, m.bars])); }), `${tag}: SYST.columns = G.columns (proveniența alinierii neschimbată)`);
+	check(B.columns.length === y.columns.length && y.columns.every((c, i) => { const b = B.columns[i]; return c.check === b.check && cj(c.common) === cj(b.common) && c.measures.every((m, k) => m.measure === b.measures[k] && cj(m.totals) === cj(b.totals[k] || []) && m.excluded === (b.excluded[k] || '')); }), `${tag}: SYST.columns = brain.columns (măsurile Stratului 4, verificarea totalurilor)`);
+	const amb = G.signals.map((x, i) => [x, i]).filter(([x]) => x.kind === 'portativ-ambiguu');
+	check(y.staffAmbiguous.length === amb.length && y.staffAmbiguous.every((a, k) => { const [x, i] = amb[k], v = B.variables.find((w) => w.kind === 'portativ-ambiguu' && w.signal === i); return a.signal === i && cj(a.staves) === cj(x.staves) && cj(a.heads) === cj(x.heads) && cj(a.stems) === cj(x.stems) && a.var === (v ? v.id : null) && cj(a.events.map((e) => [e.event, e.measures])) === cj(v ? v.events.map((e) => [e, B.events[e].membership.measures]) : []); }), `${tag}: SYST.staffAmbiguous = semnalele portativ-ambiguu + variabilele Stratului 4`);
+	const bp = G.signals.map((x, i) => [x, i]).filter(([x]) => x.kind === 'bară-sau-paranteză');
+	check(y.barOrBracket.length === bp.length && y.barOrBracket.every((b, k) => { const [x, i] = bp[k], c = G.compound.find((w) => cj(w.bars) === cj(x.compound)); return b.signal === i && b.system === x.system && b.bar === x.barlines[0] && !!c && b.compound === c.id && b.edge === x.edge && cj(b.staves) === cj(x.staves); }), `${tag}: SYST.barOrBracket = semnalele bară-sau-paranteză`);
+	check(d.perf.clefs.length === d.head.staves.length && d.perf.clefs.every((c, k) => c.staff === d.head.staves[k].id && c.clef === 'sol-implicită' && c.status === 'provizorie'), `${tag}: PERF.clefs: o cheie pe portativ, „sol-implicită”, marcată „provizorie”`);
+	const startOf = new Map(d.perf.spans.map((x) => [x.measure, x.start]));
+	check(y.columns.every((c) => new Set(c.measures.filter((m) => m.measure !== null && startOf.has(m.measure)).map((m) => startOf.get(m.measure))).size <= 1), `${tag}: PERF sincronizat pe coloane: măsurile unei coloane pornesc la același moment`);
+}
+// (M3) deplasamentele câmpurilor din SYST (docs/idsr-format-v1.md §SYST), parcurse octet cu octet; `end` trebuie să fie
+// exact sfârșitul chunk-ului
+function systLayout(buf) {
+	const t = Object.fromEntries(chunkTable(buf).map((c) => [c.tag, c]));
+	let q = t.SYST.at + 8;
+	const u32 = () => { const v = buf.readUInt32LE(q); q += 4; return v; };
+	const skip = (size) => { const n = u32(); q += size * n; }; // (n citit înainte: u32 avansează q)
+	const i32s = () => skip(4), rats = () => skip(16), str = () => skip(1);
+	const groups = () => { for (let n = u32(); n--;) { q += 8; i32s(); i32s(); } };
+	groups(); groups();
+	const L = { columns: [], staffAmbiguous: [], barOrBracket: [] };
+	for (let n = u32(); n--;) {
+		const c = { alignment: q + 12, proofL: q + 13, proofR: q + 14, check: q + 23, measures: [] };
+		q += 24; rats();
+		for (let m = u32(); m--;) { c.measures.push({ staff: q, barL: q + 4, barR: q + 8, measure: q + 12 }); q += 16; rats(); str(); }
+		L.columns.push(c);
+	}
+	for (let n = u32(); n--;) { L.staffAmbiguous.push({ signal: q, staffA: q + 8, staffB: q + 12, var: q + 16 }); q += 20; i32s(); i32s(); skip(12); }
+	for (let n = u32(); n--;) { L.barOrBracket.push({ signal: q, bar: q + 8, compound: q + 12, edge: q + 16 }); q += 17; i32s(); }
+	L.end = q; L.chunkEnd = t.SYST.at + 8 + t.SYST.len;
+	return L;
+}
+
 // ------------------------------------------------------------------ 0. motorul e la zi
 let version;
 try { version = EC.checkFresh(BIN); } catch (e) { console.error(String(e.message)); process.exit(2); }
@@ -122,6 +164,7 @@ for (const s of scenes) {
 			check(d.perf.notes.every((n) => played.has(n.measure)) && d.perf.notes.every((n, i) => i === 0 || IDSR.ratValue(d.perf.notes[i - 1].onset) <= IDSR.ratValue(n.onset)), `${tag}: PERF.notes doar din măsurile redate, cronologic`);
 			check(d.perf.spans.filter((x) => !x.played).every((x) => x.reason !== ''), `${tag}: PERF: fiecare măsură neredată își spune motivul`);
 			check(d.perf.notes.every((n) => { const nt = d.musc.notes.find((q) => q.head === n.head); const D = 34 + nt.step, o = Math.floor(D / 7); return n.midi === 12 * (o + 1) + [0, 2, 4, 5, 7, 9, 11][D - 7 * o]; }), `${tag}: PERF.midi = pasul diatonic în cheia Sol implicită`);
+			systFidelity(tag, d, G, B);
 			if (s.id === 'P1#1') sample = { a, d };
 		}
 		// 5. chunk necunoscut, injectat la mijloc (după GEOM) și la sfârșit
@@ -135,6 +178,35 @@ for (const s of scenes) {
 		}
 	}
 }
+
+// ------------------------------------------------------------------ 5b. (M3) scenele P10 multi-portativ
+const p10 = SCN.p10().map((it) => it.make());
+const batch10 = EC.runBatch(p10.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: s.truth.meter })));
+const p10bufs = {};
+let nSyst = { columns: 0, ordered: 0, staffAmbiguous: 0, barOrBracket: 0, compound: 0 };
+for (const s of p10) {
+	const tag = `${s.id} (P10, metru ${s.truth.meter})`;
+	const a = encode(s, s.truth.meter), b = encode(s, s.truth.meter);
+	check(Buffer.compare(a, b) === 0, `${tag}: codarea e deterministă`);
+	const re = cppRecode(a);
+	check(re && Buffer.compare(re, a) === 0, `${tag}: dus-întors C++ encode → decode → encode identic octet cu octet`);
+	const sa = chunkTable(a).find((c) => c.tag === 'SYST'), sr = re && chunkTable(re).find((c) => c.tag === 'SYST');
+	check(sa && sr && Buffer.compare(a.subarray(sa.at, sa.at + 8 + sa.len), re.subarray(sr.at, sr.at + 8 + sr.len)) === 0, `${tag}: SYST re-codat bit cu bit`);
+	const C = cppDecode(a), J = jsDecode(a);
+	check(C.ok === true && J.ok === true, `${tag}: ambele decodere acceptă fișierul (${C.error || ''}${J.error || ''})`);
+	check(cj(C) === cj(J), `${tag}: paritate decoder C++ ↔ decoder web (JSON canonic)`);
+	const L = systLayout(a);
+	check(L.end === L.chunkEnd, `${tag}: SYST parcurs după specificație până la sfârșitul exact al chunk-ului (${L.end} / ${L.chunkEnd})`);
+	const r = batch10.get(s.id);
+	check(cj(J.ambg.layer3Signals) === cj(r.relations.signals) && J.musc.measures.length === r.brain.measures.length, `${tag}: AMBG / MUSC = ieșirea motorului`);
+	systFidelity(tag, J, r.relations, r.brain);
+	check(J.perf.notes.every((n) => { const nt = J.musc.notes.find((q) => q.head === n.head); if (nt.staff !== n.staff) return true; const D = 34 + nt.step, o = Math.floor(D / 7); return n.midi === 12 * (o + 1) + [0, 2, 4, 5, 7, 9, 11][D - 7 * o]; }), `${tag}: PERF.midi = pasul diatonic în cheia Sol implicită (portativul capului)`);
+	nSyst.columns += J.syst.columns.length; nSyst.ordered += J.syst.columns.filter((c) => c.alignment === 'aliniere-prin-ordine').length;
+	nSyst.staffAmbiguous += J.syst.staffAmbiguous.length; nSyst.barOrBracket += J.syst.barOrBracket.length; nSyst.compound += J.syst.compound.length;
+	p10bufs[s.id] = a;
+}
+check(nSyst.ordered > 0 && nSyst.staffAmbiguous > 0 && nSyst.barOrBracket > 0 && nSyst.compound > 0, `P10 acoperă toate structurile SYST: ${JSON.stringify(nSyst)}`);
+console.log(`P10: ${p10.length} scene multi-portativ · SYST: ${nSyst.columns} coloane (${nSyst.ordered} prin ordine), ${nSyst.compound} granițe compuse, ${nSyst.staffAmbiguous} portativ-ambiguu, ${nSyst.barOrBracket} bară-sau-paranteză`);
 
 // ------------------------------------------------------------------ 6. scara fizică (calibrated_paper)
 {
@@ -164,8 +236,11 @@ const strEnd = (b, at) => at + 4 + b.readUInt32LE(at);
 let q = headPayload; for (let k = 0; k < 4; k++) q = strEnd(base, q);
 const hasFrameAt = q + 8, stavesCountAt = hasFrameAt + 1 + 56 + 1;
 const sourceNameAt = strEnd(base, strEnd(base, headPayload)); // al treilea șir
-const perfPayload = T.PERF.at + 8;
-const tempoAt = strEnd(base, strEnd(base, perfPayload)) + 4; // după clef, basis și numărul de tempo-uri
+// PERF: cheile (număr, apoi staff i32 + clef șir + status u8 fiecare), basis, numărul de tempo-uri, tempo-urile
+let perfQ = T.PERF.at + 8 + 4;
+const clefStatusAt = strEnd(base, perfQ + 4); // statutul primei chei
+for (let k = base.readUInt32LE(T.PERF.at + 8); k--;) perfQ = strEnd(base, perfQ + 4) + 1;
+const tempoAt = strEnd(base, perfQ) + 4; // după chei, basis și numărul de tempo-uri
 
 negative('fișier gol', Buffer.alloc(0), 'trunchiat');
 negative('3 octeți', base.subarray(0, 3), 'trunchiat');
@@ -181,6 +256,9 @@ negative('tag de chunk ne-ASCII', refit(Buffer.concat([base, chunkBytes('\u0001a
 negative('HEAD dublu', refit(Buffer.concat([base.subarray(0, T.GEOM.at), base.subarray(T.HEAD.at, T.GEOM.at), base.subarray(T.GEOM.at)])), 'chunk');
 negative('lipsește AMBG', refit(base.subarray(0, T.AMBG.at)), 'chunk');
 negative('lipsește MUSC', refit(Buffer.concat([base.subarray(0, T.MUSC.at), base.subarray(T.PERF.at)])), 'chunk');
+negative('lipsește SYST', refit(Buffer.concat([base.subarray(0, T.SYST.at), base.subarray(T.PERF.at)])), 'chunk');
+negative('SYST după PERF', refit(Buffer.concat([base.subarray(0, T.SYST.at), base.subarray(T.PERF.at, T.AMBG.at), base.subarray(T.SYST.at, T.PERF.at), base.subarray(T.AMBG.at)])), 'chunk');
+negative('PERF.clef.status = 1 (o cheie „citită”, inexistentă în v1.0)', refit(set(base, (b) => { b[clefStatusAt] = 1; })), 'enum');
 negative('chunk mai lung decât fișierul', refit(set(base, (b) => b.writeUInt32LE(0x7FFFFFFF, T.GEOM.at + 4))), 'chunk');
 negative('HEAD.hasFrame = 2', refit(set(base, (b) => { b[hasFrameAt] = 2; })), 'enum');
 negative('PERF.tempo cu numitorul 0', refit(set(base, (b) => b.writeBigInt64LE(0n, tempoAt + 8))), 'rat');
@@ -225,6 +303,30 @@ negative('surogat UTF-8 (ED A0 80) în numele sursei', refit(set(base, (b) => { 
 	}
 }
 
+// (M3) SYST: enumerări, proveniență, referințe — pe P10e#1 (coloane prin cerneală, portativ-ambiguu), P10b#2 (coloane prin
+// ordine) și P10d#4 (bară-sau-paranteză)
+{
+	const e1 = p10bufs['P10e#1'], b2 = p10bufs['P10b#2'], d4 = p10bufs['P10d#4'];
+	const Le = systLayout(e1), Lb = systLayout(b2), Ld = systLayout(d4);
+	check(Le.columns.length >= 2 && Le.staffAmbiguous.length === 1 && Lb.columns.length >= 1 && Ld.barOrBracket.length === 1, `scenele negativelor SYST au structurile cerute (P10e#1 ${Le.columns.length} coloane, ${Le.staffAmbiguous.length} portativ-ambiguu; P10d#4 ${Ld.barOrBracket.length} bară-sau-paranteză)`);
+	const c0 = Le.columns[0], a0 = Le.staffAmbiguous[0], o0 = Lb.columns[0], p0 = Ld.barOrBracket[0];
+	negative('SYST.column.alignment = 2', refit(set(e1, (b) => { b[c0.alignment] = 2; })), 'enum');
+	negative('SYST.column.check = 5', refit(set(e1, (b) => { b[c0.check] = 5; })), 'enum');
+	negative('SYST.column.proof = 3', refit(set(e1, (b) => { b[c0.proofR] = 3; })), 'enum');
+	negative('SYST: coloană prin cerneală re-etichetată „aliniere-prin-ordine”', refit(set(e1, (b) => { b[c0.alignment] = 1; })), 'valoare');
+	negative('SYST: coloană prin ORDINE re-etichetată „cerneală” (proveniența ascunsă)', refit(set(b2, (b) => { b[o0.alignment] = 0; })), 'valoare');
+	negative('SYST: măsură de coloană inexistentă', refit(set(e1, (b) => b.writeInt32LE(9999, c0.measures[0].measure))), 'referință');
+	negative('SYST: măsura de coloană a altui portativ', refit(set(e1, (b) => b.writeInt32LE(b.readInt32LE(c0.measures[1].measure), c0.measures[0].measure))), 'referință');
+	negative('SYST: bară de coloană inexistentă', refit(set(e1, (b) => b.writeInt32LE(9999, c0.measures[0].barR))), 'referință');
+	negative('SYST: portativ de coloană inexistent', refit(set(e1, (b) => b.writeInt32LE(9999, c0.measures[0].staff))), 'referință');
+	negative('SYST.staffAmbiguous: variabilă inexistentă', refit(set(e1, (b) => b.writeInt32LE(9999, a0.var))), 'referință');
+	negative('SYST.staffAmbiguous: semnal în afara semnalelor Stratului 3', refit(set(e1, (b) => b.writeInt32LE(9999, a0.signal))), 'referință');
+	negative('SYST.staffAmbiguous: B = A', refit(set(e1, (b) => b.writeInt32LE(b.readInt32LE(a0.staffA), a0.staffB))), 'valoare');
+	negative('SYST.barOrBracket.edge = 2', refit(set(d4, (b) => { b[p0.edge] = 2; })), 'enum');
+	negative('SYST.barOrBracket: graniță compusă inexistentă', refit(set(d4, (b) => b.writeInt32LE(9999, p0.compound))), 'referință');
+	negative('SYST.barOrBracket: bară inexistentă', refit(set(d4, (b) => b.writeInt32LE(9999, p0.bar))), 'referință');
+}
+
 // ------------------------------------------------------------------ 8. dimensiuni
 sizes.sort((x, y) => x.total - y.total);
 const tot = sizes.map((x) => x.total), sum = tot.reduce((x, y) => x + y, 0);
@@ -232,7 +334,7 @@ check(sizes.every((x) => x.total === 56 + x.chunks.reduce((s, c) => s + 8 + c[1]
 check(sizes.every((x) => x.total < 64 * 1024), 'dimensiuni: fiecare scenă sub 64 KiB');
 console.log(`Dimensiuni .idsr (39 de scene, cu metru): min ${tot[0]} B (${sizes[0].id}), median ${tot[tot.length >> 1]} B, max ${tot[tot.length - 1]} B (${sizes[sizes.length - 1].id}), total ${sum} B`);
 const avg = (tag) => Math.round(sizes.reduce((s, x) => s + x.chunks.find((c) => c[0] === tag)[1], 0) / sizes.length);
-console.log(`  media pe chunk: HEAD ${avg('HEAD')} B · GEOM ${avg('GEOM')} B · MUSC ${avg('MUSC')} B · PERF ${avg('PERF')} B · AMBG ${avg('AMBG')} B`);
+console.log(`  media pe chunk: HEAD ${avg('HEAD')} B · GEOM ${avg('GEOM')} B · MUSC ${avg('MUSC')} B · SYST ${avg('SYST')} B · PERF ${avg('PERF')} B · AMBG ${avg('AMBG')} B`);
 if (SIZES) for (const x of sizes) console.log(`  ${x.id.padEnd(6)} ${String(x.total).padStart(6)} B  ${x.chunks.map((c) => c[0] + ' ' + c[1]).join(' · ')}`);
 
 console.log(`\n${fail ? '✗' : '✓'} test/idsr-format.js: ${pass} verificări trecute, ${fail} căzute · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
