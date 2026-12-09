@@ -389,4 +389,46 @@ InkModelP inkModel(const F32& gray, int w, int h, double noise, int pol, double 
 	return M;
 }
 
+// ------------------------------------------------------------------ 12b. axa trăsăturilor validate în mască (P9 · 2a)
+// Masca de mai sus (pragul: jumătatea drumului dintre hârtie și Q) pierde trăsăturile mai înguste decât un pixel: niciun
+// pixel al lor nu se întunecă până acolo, deși creasta lor e validată în gri (contrast față de zgomot). Invariantul: axa
+// unei primitive validate e o curbă CONTINUĂ de cerneală. Fiecare pixel prin care trece (fără golurile punte ale
+// primitivei) intră în mască dacă e cel mai întunecat de pe normala locală (±½ px: cuanta de eșantionare) și contrastul
+// lui față de hârtie atinge jumătate din contrastul PROPRIU al primitivei (același ½ ca în mască, dar al propriului profil,
+// nu al celei mai groase cerneli din placă) și podeaua de zgomot a detectorului. Fără lățime, fără px absoluți, fără
+// orientare (Single-Pen: linia subțire nu depinde de grosimea grinzii de lângă ea); doar primitivele de polaritatea
+// cernelii modelului. Întoarce câți pixeli s-au adăugat (distanța la hârtie se recalculează dacă e cazul).
+int inkAxes(InkModel& M, const std::vector<LineP>& lines, double noiseFloor) {
+	const int w = M.w, h = M.h, MW = M.W;
+	int added = 0;
+	for (const auto& Lp : lines) {
+		const Line& L = *Lp;
+		if ((L.polarity == "dark") != M.dark) continue;
+		const auto& p = L.points;
+		const double need = js::max2(noiseFloor, 0.5 * L.contrast);
+		for (size_t k = 1; k < p.size(); k++) {
+			if (gapAt(L, k)) continue;
+			const double ax = p[k - 1][0], ay = p[k - 1][1], len = js::hypot(p[k][0] - ax, p[k][1] - ay);
+			if (len < 1e-9) continue;
+			const double ux = (p[k][0] - ax) / len, uy = (p[k][1] - ay) / len, nx = -uy, ny = ux;
+			const int n = (int)js::ceil(len / 0.25);
+			for (int s = 0; s <= n; s++) {
+				const double t = js::min2(0.25 * s, len), x = ax + ux * t, y = ay + uy * t;
+				int bi = -1; double bc = -1;
+				for (int j = -2; j <= 2; j++) {
+					const int X = (int)js::round(x + 0.25 * j * nx), Y = (int)js::round(y + 0.25 * j * ny);
+					if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+					const double c = M.Pat(X, Y) - M.svi(Y * w + X);
+					if (c > bc) { bc = c; bi = Y * w + X; }
+				}
+				if (bi < 0 || !(bc >= need)) continue;
+				const size_t m = (size_t)(bi / w + 1) * MW + (bi % w) + 1;
+				if (!M.m[m]) { M.m[m] = 1; added++; }
+			}
+		}
+	}
+	if (added) { const auto& mm = M.m; chamferDT(M.W, M.H, [&](int i) { return mm[i] != 0; }, M.dt); }
+	return added;
+}
+
 } // namespace lines

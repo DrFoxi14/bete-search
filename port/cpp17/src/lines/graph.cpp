@@ -628,6 +628,38 @@ Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<Lin
 			v.insert(v.begin(), owner[k]);
 		}
 	}
+	// pintenul de la joncțiune (P9 · 2b). Invariantul: o trăsătură care TRECE printr-un nod îi folosește exact două muchii
+	// (una intră, una iese). Dacă o primitivă e prima revendicantă pe mai mult de două muchii ale aceluiași nod, cele în plus
+	// nu sunt trecerea ei: muchia ei care se oprește într-un colț (nodul de la celălalt capăt are exact două muchii) unde ea
+	// nu continuă, dar continuă acolo o altă revendicantă a muchiei, e a acelei revendicante — cerneala unei joncțiuni T
+	// deplasate cu un pixel (bara își păstrează trecerea, linia își recapătă bucata). Se aplică doar dacă după mutări
+	// primitivei îi rămân exact două muchii la nod. Numai incidență și revendicări (fără lungimi, unghiuri, grosimi), pe
+	// revendicările de după regula A3; aceeași noțiune de „deține” ca la perechile `through`.
+	{
+		auto ownsAt = [&](int l, int F, int n) { for (int f : inc[n]) if (f != F && edges[f].alive && !lid[f].empty() && lid[f][0] == l) return true; return false; };
+		std::vector<int> owner(edges.size(), -1);
+		for (size_t n = 0; n < inc.size(); n++) {
+			std::map<int, std::vector<int>> by; // prima revendicantă → muchiile ei (distincte) la nod
+			for (int f : inc[n]) if (edges[f].alive && edges[f].a != edges[f].b && !lid[f].empty()) { auto& v = by[lid[f][0]]; if (indexOf(v, f) < 0) v.push_back(f); }
+			for (const auto& kv : by) {
+				if (kv.second.size() <= 2) continue;
+				std::vector<std::pair<int, int>> moves;
+				for (int f : kv.second) {
+					const int far = edges[f].a == (int)n ? edges[f].b : edges[f].a;
+					if (inc[far].size() != 2 || ownsAt(kv.first, f, far)) continue;
+					int to = -1, cnt = 0;
+					for (size_t j = 1; j < lid[f].size(); j++) if (ownsAt(lid[f][j], f, far)) { to = lid[f][j]; cnt++; }
+					if (cnt == 1) moves.push_back({f, to});
+				}
+				if (kv.second.size() - moves.size() == 2) for (const auto& mv : moves) owner[mv.first] = mv.second;
+			}
+		}
+		for (size_t k = 0; k < edges.size(); k++) if (owner[k] >= 0) {
+			std::vector<int>& v = lid[k];
+			v.erase(v.begin() + indexOf(v, owner[k]));
+			v.insert(v.begin(), owner[k]);
+		}
+	}
 	std::unordered_map<int, std::vector<int>> elPix;
 	for (int i = 0; i < N; i++) if (rest(i)) { const int el = elAt[own[i]]; if (el) elPix[el].push_back(i); }
 	for (size_t mi = 0; mi < masses.size(); mi++) {

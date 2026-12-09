@@ -156,6 +156,8 @@ Result detect(const Image& image) {
 	if (model) model->grayKeep = grayP;
 	const std::vector<LineP> extra = peelPass(gray, w, h, lines, ol, det.noise, model.get());
 	lines.insert(lines.end(), extra.begin(), extra.end());
+	// (P9 · 2a) axa primitivelor validate intră în mască acolo unde pragul ei a pierdut trăsăturile sub-pixel
+	if (model) inkAxes(*model, lines, ol.noiseLow * det.noise);
 	const double p95 = widthP95(&det), skMaxWidth = p95 > 0 ? js::min2(ol.maxWidth, js::max2(3 * PX, 2 * p95)) : ol.maxWidth;
 	Opts os = ol; os.skMaxWidth = skMaxWidth;
 	SkRes sk = skeletonPass(gray, w, h, lines, os, det.noise, det.pol, model.get());

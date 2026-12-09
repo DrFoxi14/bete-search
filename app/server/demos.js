@@ -8,17 +8,9 @@
 const zlib = require('zlib');
 const SCN = require('../../test/pentest-scenes.js');
 
-const M = 15.5;
-const q = (n, u, pos, dir, x) => Object.assign({ n, u, pos, fill: 'plin', dir, dur: 1 }, x || {});
-const THREE = [
-	q('a1', 4.5, 0.5, 'sus'), { n: 'a2', u: 7.5, pos: -1, fill: 'gol', dir: 'jos', dur: 2 }, q('a3', 10, 1, 'sus', { dur: 0.5, beam: 'a' }), q('a4', 12.5, 0.5, 'sus', { dur: 0.5, beam: 'a' }),
-	q('b1', M + 3.5, 1.5, 'sus'), q('b2', M + 6.5, 1, 'sus'), q('b3', M + 9.5, 0.5, 'sus'), q('b4', M + 12.5, 0, 'jos'),
-	q('c1', 2 * M + 3.5, -0.5, 'jos', { dur: 0.5, beam: 'c' }), q('c2', 2 * M + 6, 0, 'jos', { dur: 0.5, beam: 'c' }), q('c3', 2 * M + 9, -1, 'jos'), { n: 'c4', u: 2 * M + 12, pos: 0.5, fill: 'gol', dir: 'sus', dur: 2 },
-];
-const SYNTH = {
-	'tipar-3m': { label: 'partitură tipografică sintetică, 3 măsuri', cfg: { style: 'tipar', notes: THREE, bars: [0, M, 2 * M, 3 * M], L: 3 * M, hollow: 'gravat' } },
-	'pix-3m': { label: 'partitură cu pixul sintetică, 3 măsuri', cfg: { style: 'pix', notes: THREE, bars: [0, M, 2 * M, 3 * M], L: 3 * M, hollow: 'inel' } },
-};
+// (configurațiile partiturilor de trei măsuri stau în test/pentest-scenes.js: seria Pen Test P9 o folosește pe cea
+// tipografică drept scenă de bază)
+const SYNTH = SCN.SYNTH;
 // scenele Pen Test expuse (reprezentative: martorul tipografic, pixul curat, grinda pe linie, portativul de mână,
 // acordul, buclele deschise, combinatul) + cele sintetice
 const PENTEST = ['C0#1', 'P1#1', 'P2b#1', 'P5#1', 'P8#4', 'C1#1', 'P8#2', 'P4c#2', 'P7#1'];

@@ -206,6 +206,7 @@ template <class Src> void chamferDT(int W, int H, Src src, F32& dst) {
 void convX3(const F32& src, int w, int h, const Kernels& K, float* dG, float* d1, float* d2);
 void convY5(const float* tG, const float* t1, const float* t2, int w, int h, const Kernels& K, float* rx, float* ry, float* rxx, float* rxy, float* ryy);
 InkModelP inkModel(const F32& gray, int w, int h, double noise, int pol, double tile, double frac);
+int inkAxes(InkModel& M, const std::vector<LineP>& lines, double noiseFloor);
 std::vector<uint8_t> coreOf(const InkModel& model, double mW, bool& any);
 // graful trăsăturilor (graph.cpp): pe coordonatele de lucru, înainte de mapBack/finalize
 Graph strokeGraph(const InkModel& model, const SkRaw& raw, const std::vector<LineP>& lines);
