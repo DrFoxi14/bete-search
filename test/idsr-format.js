@@ -1,0 +1,216 @@
+/* IDSR · testul formatului binar nativ `.idsr` v1 (docs/idsr-format-v1.md).
+     node test/idsr-format.js            → toate verificările (exit 1 la orice eșec)
+     node test/idsr-format.js --sizes    → în plus, tabelul dimensiunilor pe scene și chunk-uri
+
+   Pe TOATE cele 39 de scene Pen Test (test/pentest-scenes.js), cu metrul declarat al scenei și fără metru:
+     1. codarea C++ (`idsr --encode-idsr`) e deterministă (de două ori → aceiași octeți);
+     2. dus-întors C++: encode → decode → encode (`idsr --recode-idsr`) dă exact aceiași octeți;
+     3. paritate: JSON-ul de diagnostic al decoderului C++ (`idsr --decode-idsr`) = documentul decoderului web
+        (app/web/idsr-decoder.js), comparate canonic (chei ordonate);
+     4. fidelitate: documentul decodat copiază exact ieșirea motorului pentru aceeași imagine (`idsr --batch`):
+        capete, tije, grinzi, bare, semnalele Stratului 3, metrul, evenimentele, verdictele și detaliul lor;
+     5. un chunk necunoscut injectat (la mijloc și la sfârșit, cu lungimea și CRC-ul refăcute, ca de un scriitor viitor)
+        e sărit curat de ambele decodere: același conținut, iar re-codarea dă fișierul original;
+   apoi teste negative (aceleași coduri și deplasamente de eroare în C++ și JS): fișier gol / trunchiat în antet / în
+   chunk / fără ultimul octet, octeți în plus, magic greșit, versiune majoră necunoscută, CRC greșit, tag ne-ASCII, chunk
+   dublu / lipsă / prea lung, enumerare necunoscută, fracție necanonică, listă imposibil de lungă, octeți în plus într-un
+   chunk, antet invalid, flag-uri necunoscute sau nepotrivite, UTF-8 invalid; și compatibilitatea înainte (o versiune
+   minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut). */
+'use strict';
+const { spawnSync } = require('child_process');
+const path = require('path');
+const SCN = require('./pentest-scenes.js');
+const EC = require('./parity/engine-cpp.js');
+const IDSR = require('../app/web/idsr-decoder.js');
+
+const BIN = process.env.IDSR_BIN || path.join(__dirname, '..', 'port', 'cpp17', 'build', 'idsr');
+const SIZES = process.argv.includes('--sizes');
+let pass = 0, fail = 0;
+const failures = [];
+function check(cond, msg) { if (cond) pass++; else { fail++; failures.push(msg); console.log('  ✗ ' + msg); } }
+
+// JSON canonic: cheile obiectelor ordonate (un obiect JS reordonează cheile întregi; -0 → 0, ne-finit → null)
+function canon(v) {
+	if (Array.isArray(v)) return v.map(canon);
+	if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v).sort()) o[k] = canon(v[k]); return o; }
+	return v;
+}
+const cj = (v) => (v === undefined ? "undefined" : JSON.stringify(canon(JSON.parse(JSON.stringify(v)))));
+
+function encode(scene, meter, extra = {}) {
+	const g = scene.gray;
+	const hdr = Object.assign({ id: scene.id, width: scene.w, height: scene.h, format: 'gray-f32le' }, meter ? { meter } : {}, { source: { name: scene.id + '.png' } }, extra);
+	const p = spawnSync(BIN, ['--encode-idsr'], { input: Buffer.concat([Buffer.from(JSON.stringify(hdr) + '\n'), Buffer.from(g.buffer, g.byteOffset, g.byteLength)]), maxBuffer: 1 << 28 });
+	if (p.status !== 0) throw new Error(`--encode-idsr ${scene.id}: ${p.stderr.toString().trim()}`);
+	return p.stdout;
+}
+function cppDecode(buf) {
+	const p = spawnSync(BIN, ['--decode-idsr'], { input: buf, maxBuffer: 1 << 28 });
+	const out = JSON.parse(p.stdout.toString('utf8'));
+	if ((p.status === 0) !== (out.ok === true)) throw new Error('--decode-idsr: codul de ieșire nu corespunde câmpului ok');
+	return out;
+}
+function cppRecode(buf) {
+	const p = spawnSync(BIN, ['--recode-idsr'], { input: buf, maxBuffer: 1 << 28 });
+	return p.status === 0 ? p.stdout : null;
+}
+function jsDecode(buf) {
+	try { return IDSR.decode(new Uint8Array(buf)); }
+	catch (e) { if (e instanceof IDSR.IdsrError) return { ok: false, code: e.code, error: e.message, offset: e.offset }; throw e; }
+}
+// refă lungimea totală și CRC-ul (ca un scriitor care a produs, intenționat, conținutul dat)
+function refit(buf) {
+	const b = Buffer.from(buf);
+	b.writeBigUInt64LE(BigInt(b.length), 16);
+	b.writeUInt32LE(0, 24);
+	b.writeUInt32LE(IDSR.crc32(b), 24);
+	return b;
+}
+function chunkTable(buf) {
+	const out = [];
+	let at = buf.readUInt32LE(8);
+	while (at < buf.length) { const len = buf.readUInt32LE(at + 4); out.push({ tag: buf.toString('latin1', at, at + 4), at, len }); at += 8 + len; }
+	return out;
+}
+const chunkBytes = (tag, payload) => { const h = Buffer.alloc(8); h.write(tag, 0, 'latin1'); h.writeUInt32LE(payload.length, 4); return Buffer.concat([h, payload]); };
+const strip = (d) => { const o = Object.assign({}, d); delete o.chunks; delete o.file; return o; };
+
+// ------------------------------------------------------------------ 0. motorul e la zi
+let version;
+try { version = EC.checkFresh(BIN); } catch (e) { console.error(String(e.message)); process.exit(2); }
+console.log(`IDSR · formatul .idsr v${IDSR.MAJOR}.${IDSR.MINOR} · motor ${version.engine} (surse ${version.src}, inspect ${version.inspect})`);
+
+// ------------------------------------------------------------------ 1–5. pe toate scenele
+const scenes = SCN.list().map((s) => s.make());
+const t0 = Date.now();
+const batch = EC.runBatch(scenes.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: s.truth.meter })));
+const sizes = [];
+let sample = null;
+for (const s of scenes) {
+	for (const meter of [s.truth.meter, null]) {
+		const tag = `${s.id} (${meter ? 'metru ' + meter : 'fără metru'})`;
+		const a = encode(s, meter), b = encode(s, meter);
+		check(Buffer.compare(a, b) === 0, `${tag}: codarea e deterministă`);
+		const re = cppRecode(a);
+		check(re && Buffer.compare(re, a) === 0, `${tag}: dus-întors C++ encode → decode → encode identic octet cu octet`);
+		const C = cppDecode(a), J = jsDecode(a);
+		check(C.ok === true, `${tag}: decoderul C++ acceptă fișierul (${C.error || ''})`);
+		check(J.ok === true, `${tag}: decoderul JS acceptă fișierul (${J.error || ''})`);
+		check(cj(C) === cj(J), `${tag}: paritate decoder C++ ↔ decoder web (JSON canonic)`);
+		check(C.file && C.file.size === a.length, `${tag}: antetul declară lungimea fișierului`);
+		if (meter) {
+			sizes.push({ id: s.id, total: a.length, chunks: C.chunks.map((c) => [c.tag, c.length]) });
+			// 4. fidelitate față de ieșirea motorului (--batch, același metru)
+			const r = batch.get(s.id), G = r.relations, B = r.brain;
+			const d = J;
+			check(d.geom.heads.length === G.heads.length && d.geom.heads.every((h, i) => h.id === G.heads[i].id && h.x === G.heads[i].x && h.y === G.heads[i].y && h.staff === G.heads[i].staff && h.fill === (G.heads[i].hollow ? 'gol' : 'plin') && h.u === G.heads[i].u && h.v === G.heads[i].v), `${tag}: GEOM.heads = G.heads (centru, portativ, umplere, u, v)`);
+			check(d.geom.heads.every((h, i) => Math.abs(2 * h.rx / G.staves[h.staff].S - G.heads[i].size[0]) < 1e-12 && Math.abs(2 * h.ry / G.staves[h.staff].S - G.heads[i].size[1]) < 1e-12 && h.angle === G.heads[i].axis), `${tag}: GEOM.heads semiaxe = size·S/2, axa = G.heads.axis`);
+			check(d.geom.stems.length === G.stems.length && d.geom.stems.every((t, i) => t.id === G.stems[i].id && t.x1 === G.stems[i].x1 && t.y1 === G.stems[i].y1 && t.x2 === G.stems[i].x2 && t.y2 === G.stems[i].y2 && t.dir === G.stems[i].dir && (t.headEnd === null) === (G.stems[i].headPoint === null)), `${tag}: GEOM.stems = G.stems`);
+			check(d.geom.beams.length === G.beams.length && d.geom.beams.every((t, i) => t.id === G.beams[i].id && t.x1 === G.beams[i].x1 && t.y2 === G.beams[i].y2 && t.thickness === G.beams[i].thickness && JSON.stringify(t.stems) === JSON.stringify(G.beams[i].stems)), `${tag}: GEOM.beams = G.beams`);
+			check(d.geom.bars.length === G.barlines.length && d.geom.bars.every((t, i) => t.id === G.barlines[i].id && t.x1 === G.barlines[i].x1 && t.y2 === G.barlines[i].y2 && JSON.stringify(t.u) === JSON.stringify(Object.entries(G.barlines[i].u).map(([k, v]) => [Number(k), v]))), `${tag}: GEOM.bars = G.barlines`);
+			check(d.head.staves.length === G.staves.length && d.geom.staffLines.every((sl, k) => sl.rows.length === G.staves[k].rows.length && sl.rows.every((row, j) => row.a === G.staves[k].rows[j].a && JSON.stringify(row.pieces.map((p) => p.lineId)) === JSON.stringify(G.staves[k].rows[j].lineIds))), `${tag}: GEOM.staffLines = rândurile G.staves (a, b, primitivele)`);
+			check(cj(d.ambg.layer3Signals) === cj(G.signals) && cj(d.ambg.staffSignals) === cj(G.staffSignals), `${tag}: AMBG.layer3Signals / staffSignals = G.signals / G.staffSignals`);
+			check(d.head.meter.known === (B.meter.T !== null) && d.head.meter.source === B.meter.source && d.head.meter.T === B.meter.T, `${tag}: HEAD.meter = brain.meter`);
+			check(d.musc.events.length === B.events.length && d.musc.events.every((e, i) => e.id === B.events[i].id && e.duration === B.events[i].duration && e.value === B.events[i].value && e.measure === B.events[i].measure && JSON.stringify(e.heads) === JSON.stringify(B.events[i].heads) && JSON.stringify(e.readings.map((x) => x.duration)) === JSON.stringify((B.events[i].readings || []).map((x) => x.duration))), `${tag}: MUSC.events = brain.events (durate Rat, valori, citiri)`);
+			const KEYS = ['solution', 'eliminated', 'options', 'cuplaj'];
+			check(d.ambg.measures.length === B.measures.length && d.ambg.measures.every((m, i) => m.verdict === B.measures[i].verdict && KEYS.every((k) => cj(m.detail[k]) === cj(B.measures[i][k])) && cj(m.signals) === cj(B.measures[i].signals)), `${tag}: AMBG.measures = brain.measures (verdict, detaliu, semnale)`);
+			check(d.musc.measures.every((m, i) => JSON.stringify(m.bars) === JSON.stringify(B.measures[i].bars) && m.bounds === B.measures[i].bounds && JSON.stringify(m.events) === JSON.stringify(B.measures[i].events)), `${tag}: MUSC.measures = delimitările brain.measures`);
+			check(cj(d.ambg.uncovered) === cj(B.uncovered), `${tag}: AMBG.uncovered = brain.uncovered`);
+			// PERF: notele doar din măsurile redate, în ordine cronologică, cu înălțimea din cheia Sol implicită
+			const played = new Set(d.perf.spans.filter((x) => x.played).map((x) => x.measure));
+			check(d.perf.notes.every((n) => played.has(n.measure)) && d.perf.notes.every((n, i) => i === 0 || IDSR.ratValue(d.perf.notes[i - 1].onset) <= IDSR.ratValue(n.onset)), `${tag}: PERF.notes doar din măsurile redate, cronologic`);
+			check(d.perf.spans.filter((x) => !x.played).every((x) => x.reason !== ''), `${tag}: PERF: fiecare măsură neredată își spune motivul`);
+			check(d.perf.notes.every((n) => { const nt = d.musc.notes.find((q) => q.head === n.head); const D = 34 + nt.step, o = Math.floor(D / 7); return n.midi === 12 * (o + 1) + [0, 2, 4, 5, 7, 9, 11][D - 7 * o]; }), `${tag}: PERF.midi = pasul diatonic în cheia Sol implicită`);
+			if (s.id === 'P1#1') sample = { a, d };
+		}
+		// 5. chunk necunoscut, injectat la mijloc (după GEOM) și la sfârșit
+		const tab = chunkTable(a), geomEnd = tab[1].at + 8 + tab[1].len;
+		const xtra = chunkBytes('XTRA', Buffer.from('date dintr-o versiune viitoare \u0001\u0002ÿ', 'latin1'));
+		for (const [where, buf] of [['la mijloc', refit(Buffer.concat([a.subarray(0, geomEnd), xtra, a.subarray(geomEnd)]))], ['la sfârșit', refit(Buffer.concat([a, chunkBytes('zz9!', Buffer.alloc(3))]))]]) {
+			const Cx = cppDecode(buf), Jx = jsDecode(buf);
+			check(Cx.ok && Jx.ok && cj(strip(Cx)) === cj(strip(C)) && cj(Cx) === cj(Jx) && Cx.chunks.some((c) => !c.known), `${tag}: chunk necunoscut ${where}: sărit curat de ambele decodere, același conținut`);
+			const rx = cppRecode(buf);
+			check(rx && Buffer.compare(rx, a) === 0, `${tag}: chunk necunoscut ${where}: re-codarea dă fișierul original`);
+		}
+	}
+}
+
+// ------------------------------------------------------------------ 6. scara fizică (calibrated_paper)
+{
+	const s = scenes[0];
+	const a = encode(s, s.truth.meter, { scale: { precision: 'calibrated_paper', mmPerUnit: 25.4 / 300 } });
+	const C = cppDecode(a), J = jsDecode(a);
+	check(C.ok && J.ok && cj(C) === cj(J) && C.file.precision === 'calibrated_paper' && C.file.mmPerUnit === 25.4 / 300, `scara fizică calibrated_paper (300 dpi) scrisă și citită exact`);
+	const bad = spawnSync(BIN, ['--encode-idsr'], { input: Buffer.concat([Buffer.from(JSON.stringify({ width: s.w, height: s.h, format: 'gray-f32le', scale: { precision: 'calibrated_paper', mmPerUnit: -1 } }) + '\n'), Buffer.from(s.gray.buffer)]) });
+	check(bad.status === 1 && /mmPerUnit/.test(bad.stderr.toString()), 'codarea refuză explicit o scară fizică invalidă');
+}
+
+// ------------------------------------------------------------------ 7. teste negative (C++ și JS: același cod, același deplasament)
+const base = sample.a;
+const tab = chunkTable(base);
+const T = Object.fromEntries(tab.map((c) => [c.tag, c]));
+function negative(name, buf, code) {
+	const C = cppDecode(buf), J = jsDecode(buf);
+	check(C.ok === false && C.code === code, `${name}: decoderul C++ refuză cu „${code}” (are ${C.ok ? 'ok' : C.code + ': ' + C.error})`);
+	check(J.ok === false && J.code === code, `${name}: decoderul JS refuză cu „${code}” (are ${J.ok ? 'ok' : J.code + ': ' + J.error})`);
+	check(C.offset === J.offset, `${name}: același deplasament de eroare în C++ și JS (${C.offset} / ${J.offset})`);
+	check(cppRecode(buf) === null, `${name}: --recode-idsr refuză și el`);
+}
+const set = (buf, f) => { const b = Buffer.from(buf); f(b); return b; };
+const headPayload = T.HEAD.at + 8;
+// (deplasamentele câmpurilor de la începutul lui HEAD: 4 șiruri, apoi sourceWidth, sourceHeight, hasFrame, 7 f64, sign, staves)
+const strEnd = (b, at) => at + 4 + b.readUInt32LE(at);
+let q = headPayload; for (let k = 0; k < 4; k++) q = strEnd(base, q);
+const hasFrameAt = q + 8, stavesCountAt = hasFrameAt + 1 + 56 + 1;
+const sourceNameAt = strEnd(base, strEnd(base, headPayload)); // al treilea șir
+const perfPayload = T.PERF.at + 8;
+const tempoAt = strEnd(base, strEnd(base, perfPayload)) + 4; // după clef, basis și numărul de tempo-uri
+
+negative('fișier gol', Buffer.alloc(0), 'trunchiat');
+negative('3 octeți', base.subarray(0, 3), 'trunchiat');
+negative('trunchiat în antetul fix (40 de octeți)', base.subarray(0, 40), 'trunchiat');
+negative('trunchiat la jumătate', base.subarray(0, base.length >> 1), 'trunchiat');
+negative('fără ultimul octet', base.subarray(0, base.length - 1), 'trunchiat');
+negative('un octet în plus la sfârșit', Buffer.concat([base, Buffer.from([0])]), 'lungime');
+negative('magic greșit', set(base, (b) => b.write('IDSX', 0, 'latin1')), 'magic');
+negative('versiune majoră 2', set(base, (b) => b.writeUInt16LE(2, 4)), 'versiune');
+negative('un octet schimbat în GEOM (CRC)', set(base, (b) => { b[T.GEOM.at + 8 + 5] ^= 0x10; }), 'crc');
+negative('un octet schimbat în antet (CRC)', set(base, (b) => { b[33] ^= 0x01; }), 'crc');
+negative('tag de chunk ne-ASCII', refit(Buffer.concat([base, chunkBytes('\u0001abc', Buffer.alloc(0))])), 'chunk');
+negative('HEAD dublu', refit(Buffer.concat([base.subarray(0, T.GEOM.at), base.subarray(T.HEAD.at, T.GEOM.at), base.subarray(T.GEOM.at)])), 'chunk');
+negative('lipsește AMBG', refit(base.subarray(0, T.AMBG.at)), 'chunk');
+negative('lipsește MUSC', refit(Buffer.concat([base.subarray(0, T.MUSC.at), base.subarray(T.PERF.at)])), 'chunk');
+negative('chunk mai lung decât fișierul', refit(set(base, (b) => b.writeUInt32LE(0x7FFFFFFF, T.GEOM.at + 4))), 'chunk');
+negative('HEAD.hasFrame = 2', refit(set(base, (b) => { b[hasFrameAt] = 2; })), 'enum');
+negative('PERF.tempo cu numitorul 0', refit(set(base, (b) => b.writeBigInt64LE(0n, tempoAt + 8))), 'rat');
+negative('PERF.tempo 0/2 (necanonic)', refit(set(base, (b) => b.writeBigInt64LE(2n, tempoAt + 8))), 'rat');
+negative('HEAD: listă de portative imposibil de lungă', refit(set(base, (b) => b.writeUInt32LE(0xFFFFFFFF, stavesCountAt))), 'structură');
+negative('octet în plus la sfârșitul lui HEAD', refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => b.writeUInt32LE(T.HEAD.len + 1, T.HEAD.at + 4)), Buffer.from([0]), base.subarray(T.GEOM.at)])), 'structură');
+negative('dimensiunea antetului 40', refit(set(base, (b) => b.writeUInt32LE(40, 8))), 'antet');
+negative('precizia scării 7', refit(set(base, (b) => { b[28] = 7; })), 'antet');
+negative('relative_only cu mm_per_unit ≠ 0', refit(set(base, (b) => b.writeDoubleLE(0.1, 48))), 'antet');
+negative('flag necunoscut (bitul 3)', refit(set(base, (b) => b.writeUInt32LE(b.readUInt32LE(12) | 8, 12))), 'antet');
+negative('flag HAS_STAVES nepotrivit', refit(set(base, (b) => b.writeUInt32LE(b.readUInt32LE(12) & ~1, 12))), 'antet');
+negative('UTF-8 invalid în numele sursei', refit(set(base, (b) => { b[sourceNameAt + 4] = 0xFF; })), 'utf8');
+negative('surogat UTF-8 (ED A0 80) în numele sursei', refit(set(base, (b) => { b[sourceNameAt + 4] = 0xED; b[sourceNameAt + 5] = 0xA0; b[sourceNameAt + 6] = 0x80; })), 'utf8');
+
+// compatibilitatea înainte: o versiune minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut
+{
+	const fut = refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => { b.writeUInt16LE(1, 6); b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4); }), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)]));
+	const C = cppDecode(fut), J = jsDecode(fut);
+	check(C.ok && J.ok && cj(C) === cj(J) && C.file.minor === 1 && cj(strip(C)) === cj(strip(cppDecode(base))), 'v1.1 (viitoare): câmpurile noi de la sfârșitul lui HEAD sunt ignorate, conținutul v1.0 rămâne');
+	negative('aceiași octeți în plus într-un fișier v1.0', refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4)), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)])), 'structură');
+}
+
+// ------------------------------------------------------------------ 8. dimensiuni
+sizes.sort((x, y) => x.total - y.total);
+const tot = sizes.map((x) => x.total), sum = tot.reduce((x, y) => x + y, 0);
+check(sizes.every((x) => x.total === 56 + x.chunks.reduce((s, c) => s + 8 + c[1], 0)), 'dimensiuni: lungimea = antetul fix (56) + Σ (8 + payload) pe chunk-uri');
+check(sizes.every((x) => x.total < 64 * 1024), 'dimensiuni: fiecare scenă sub 64 KiB');
+console.log(`Dimensiuni .idsr (39 de scene, cu metru): min ${tot[0]} B (${sizes[0].id}), median ${tot[tot.length >> 1]} B, max ${tot[tot.length - 1]} B (${sizes[sizes.length - 1].id}), total ${sum} B`);
+const avg = (tag) => Math.round(sizes.reduce((s, x) => s + x.chunks.find((c) => c[0] === tag)[1], 0) / sizes.length);
+console.log(`  media pe chunk: HEAD ${avg('HEAD')} B · GEOM ${avg('GEOM')} B · MUSC ${avg('MUSC')} B · PERF ${avg('PERF')} B · AMBG ${avg('AMBG')} B`);
+if (SIZES) for (const x of sizes) console.log(`  ${x.id.padEnd(6)} ${String(x.total).padStart(6)} B  ${x.chunks.map((c) => c[0] + ' ' + c[1]).join(' · ')}`);
+
+console.log(`\n${fail ? '✗' : '✓'} test/idsr-format.js: ${pass} verificări trecute, ${fail} căzute · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+process.exitCode = fail ? 1 : 0;

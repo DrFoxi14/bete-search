@@ -19,6 +19,7 @@ De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`line
     ./build.sh            # verifică întâi std::to_chars(double), apoi → build/idsr (lines + relations + brain + src/inspect/)
                           #   și build/rat_check (verificarea aritmeticii Stratului 4, pentru test/brain-cpp.js)
     INSPECT=0 ./build.sh  # fără inspect (producție): detect + relations + brain; orice "want" nevid e refuzat explicit
+    OUT=build/idsr-app INSPECT=0 ./build.sh   # binarul de producție al aplicației (app/server îl construiește singur)
 
 `build.sh` calculează amprenta surselor (`src/**`, `tools/**`, `build.sh`) și o pune în binar: `build/idsr --version`
 → `{"engine":"idsr-cpp17","src":"…","inspect":true}`. `test/pentest.js` și `test/brain-cpp.js` refuză un binar construit
@@ -141,6 +142,22 @@ adevărate, cu exact notele lor), `m.durate` (durata reală a fiecărei note = a
 fără metru niciun verdict pe ecuație, o măsură rezolvată are exact adevărul, „ambiguu” păstrează adevărul, niciun tuplet
 inventat, P2b nu e „dovedit”). Metrul scenei e dat ca fapt extern (`truth.meter`, D-L6); rularea fără metru e
 obligatorie (`idsr --brain` pe același contract).
+
+## Formatul nativ `.idsr` v1 (`src/format/`)
+
+Serializarea binară a rezultatului (HEAD, GEOM, MUSC, PERF, AMBG — chunk-uri TLV, Rat exacte, CRC-32), specificată
+octet cu octet în `docs/idsr-format-v1.md`. Codul din `src/format/` doar COPIAZĂ ce produc straturile 1–4 (nicio
+regulă de detecție, relație sau rezolvare; PERF aplică doar regulile de redare provizorii documentate în §7).
+
+    build/idsr --encode-idsr   # o cerere ca la --batch (linie JSON + pixeli; opțional "meter", "source":{"name"},
+                               #   "scale":{"precision","mmPerUnit"}) → octeții .idsr pe stdout
+    build/idsr --decode-idsr   # .idsr pe stdin → JSON-ul de diagnostic (§10), sau {"ok":false,"code","error","offset"}
+    build/idsr --recode-idsr   # .idsr pe stdin → decodat și recodat (testul de identitate octet cu octet)
+
+Testul: `node test/idsr-format.js` (toate scenele Pen Test, cu și fără metru: determinism, recodare identică, paritatea
+decodorului C++ cu `app/web/idsr-decoder.js`, fidelitatea față de `--batch`, chunk-uri necunoscute sărite, scară
+calibrată, 27 de fișiere corupte refuzate cu același cod și offset în ambele decodoare, compatibilitatea v1.1;
+`--sizes` pentru tabelul mărimilor). Aplicația: `app/README.md`, testul ei `node test/app-e2e.js`.
 
 ## Paritate
 

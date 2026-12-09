@@ -1,0 +1,211 @@
+// IDSR · port C++17 · FORMATUL NATIV `.idsr` v1 — modelul documentului, codec-ul binar și scrierea JSON de diagnostic.
+//
+// Specificația exactă pe octeți: docs/idsr-format-v1.md (rădăcina depozitului). Pe scurt:
+//   • antet fix (56 de octeți în v1): magic "IDSR", versiunea major.minor, dimensiunea antetului, flag-uri, lungimea
+//     totală a fișierului, CRC-32 al întregului fișier (cu câmpul CRC citit ca zero), precizia scării, dimensiunile
+//     paginii și factorul fizic mm_per_unit;
+//   • apoi chunk-uri TLV: tag de 4 octeți ASCII + lungime uint32 little-endian + payload. Un cititor sare peste orice
+//     chunk necunoscut; cele cunoscute (HEAD, GEOM, MUSC, PERF, AMBG) apar exact o dată, în această ordine.
+//
+// Stratul formatului NU interpretează nimic: copiază fidel ieșirea Straturilor 1–4 (geometria 1:1 în unitățile paginii,
+// fracțiile exacte Rat, verdictele, variabilele și alternativele) și derivă determinist doar stratul de redare PERF
+// (provizoriu: cheia Sol implicită pe portativ, 120 BPM, fără nicio alegere între citiri). Nu modifică și nu re-rulează
+// logica din src/lines/, src/relations/ sau src/brain/: le citește doar ieșirea.
+#pragma once
+#pragma STDC FP_CONTRACT OFF
+
+#include <array>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../brain/brain.hpp"
+#include "../io/json.hpp"
+#include "../lines/lines.hpp"
+#include "../relations/relations.hpp"
+
+namespace format {
+
+constexpr uint16_t MAJOR = 1;
+constexpr uint16_t MINOR = 0;
+constexpr uint32_t HEADER_SIZE = 56;  // antetul fix scris de v1.0
+constexpr int VAL_MAX_DEPTH = 64;     // adâncimea maximă a unui arbore de valori (VAL)
+
+// eroare de decodare / codare: cod scurt (stabil, comparat de teste între C++ și JS), mesaj, deplasament în fișier
+struct Error : std::runtime_error {
+	std::string code;
+	long long offset;
+	Error(const std::string& c, const std::string& m, long long off) : std::runtime_error(m), code(c), offset(off) {}
+};
+
+// fracție exactă canonică (numitor ≥ 1, ireductibilă, numărător ≠ −2^63); 0 = 0/1
+struct Rat64 {
+	int64_t n = 0, d = 1;
+	std::string str() const { return std::to_string(n) + (d == 1 ? "" : "/" + std::to_string(d)); }
+	bool operator==(const Rat64& o) const { return n == o.n && d == o.d; }
+};
+
+using Val = io::JV; // arbore de valori (codarea VAL): null / bool / f64 / șir / tablou / obiect cu chei ordonate
+using I32s = std::vector<int32_t>;
+
+// ------------------------------------------------------------------ antetul fix
+struct FileHeader {
+	uint16_t major = MAJOR, minor = MINOR;
+	uint32_t headerSize = HEADER_SIZE;
+	uint32_t flags = 0;          // bit 0 HAS_STAVES · bit 1 L4_OK · bit 2 METER_KNOWN (restul: 0 în v1.0)
+	uint64_t fileSize = 0;
+	uint32_t crc = 0;
+	uint8_t precision = 0;       // 0 relative_only · 1 calibrated_paper · 2 exact_pdf
+	uint8_t unit = 0;            // 0 = pixelul imaginii sursă (singura unitate v1)
+	double width = 0, height = 0, mmPerUnit = 0;
+};
+constexpr uint32_t FLAG_HAS_STAVES = 1u, FLAG_L4_OK = 2u, FLAG_METER_KNOWN = 4u;
+
+// ------------------------------------------------------------------ HEAD
+struct Staff { int32_t id = 0, system = 0; double S = 0, thickness = 0, U0 = 0, U1 = 0, ox = 0, oy = 0; };
+struct System { int32_t id = 0; I32s staves; };
+struct MeterTotal { Rat64 total; I32s measures; };
+struct Meter {
+	uint8_t known = 0;
+	std::string source;          // "cerere" | "consistență" | "necunoscut"
+	int32_t num = 0, den = 0;    // cifrele cerute (0 dacă metrul e dedus sau necunoscut)
+	Rat64 T;                     // durata măsurii în pătrimi (0 dacă necunoscut)
+	std::string reason;          // (necunoscut) motivul
+	I32s witnesses;              // (consistență) măsurile care îl dau
+	std::vector<MeterTotal> totals;
+	std::vector<Rat64> candidates;
+};
+struct Head {
+	std::string engine, src, sourceName, requestedMeter;
+	uint32_t sourceWidth = 0, sourceHeight = 0;
+	uint8_t hasFrame = 0;
+	double theta = 0, thetaStaff = 0, d0x = 0, d0y = 0, n0x = 0, n0y = 0, S = 0;
+	int8_t sign = 1;
+	std::vector<Staff> staves;
+	std::vector<System> systems;
+	Meter meter;
+};
+
+// ------------------------------------------------------------------ GEOM
+struct Piece { int32_t lineId = -1; uint8_t kind = 0; double thickness = 0; std::vector<std::array<double, 2>> pts; }; // kind 0 straight · 1 curve
+struct Row { double a = 0, b = 0; std::vector<Piece> pieces; };
+struct StaffLines { int32_t staff = 0; std::vector<Row> rows; };
+struct Bar { int32_t id = 0, lineId = -1; double x1 = 0, y1 = 0, x2 = 0, y2 = 0, thickness = 0; I32s staves; std::vector<std::pair<int32_t, double>> u; };
+struct HeadG { int32_t id = 0, staff = 0; double x = 0, y = 0, rx = 0, ry = 0, angle = 0, u = 0, v = 0; uint8_t fill = 0, flags = 0; }; // fill 0 plin · 1 gol; flags bit 0 split · bit 1 umplere-ambiguă
+struct StemG { int32_t id = 0, staff = 0, lineId = -1; double x1 = 0, y1 = 0, x2 = 0, y2 = 0, thickness = 0, u = 0, vTop = 0, vBottom = 0; int8_t headEnd = -1; uint8_t dir = 0; };
+struct BeamG { int32_t id = 0, lineId = -1; double x1 = 0, y1 = 0, x2 = 0, y2 = 0, thickness = 0, angle = 0; I32s stems; };
+struct Geom {
+	std::vector<StaffLines> staffLines;
+	std::vector<Bar> bars;
+	std::vector<HeadG> heads;
+	std::vector<StemG> stems;
+	std::vector<BeamG> beams;
+};
+
+// ------------------------------------------------------------------ MUSC
+struct Note {
+	int32_t head = 0, staff = 0;
+	I32s events, stems;
+	double pos = 0;
+	int32_t step = 0; uint8_t stepValid = 0; // pasul diatonic față de linia din mijloc (= −2·pos, în sus), dacă pos e jumătate de întreg
+	Rat64 alter; uint8_t alterSource = 0;    // alterația, în semitonuri (fracție: microtonii); 0 = neobservată (nucleul nu dă alterații)
+	uint8_t fill = 0, flags = 0;
+};
+struct Reading { Rat64 dur; uint8_t ink = 0; std::vector<std::pair<int32_t, uint8_t>> when; };
+struct Event {
+	int32_t id = 0, stem = -1, staff = 0, measure = -1;
+	double u = 0;
+	uint8_t dir = 0, fill = 0, flags = 0;   // fill 0 plin · 1 gol · 2 mixt · 3 nedat; flags bit 0 readable · 1 hasDuration · 2 hasValue
+	int32_t beamCount = 0;
+	Rat64 duration, value, factor;
+	I32s heads, tuplets, vars;
+	std::vector<Rat64> options;
+	std::vector<Reading> readings;
+	std::vector<std::string> sources, why;
+};
+struct Measure { int32_t id = 0, staff = 0, index = 0, barL = -1, barR = -1; uint8_t bounds = 0; I32s events; }; // bounds 0 închisă · 1 deschisă-la-început · 2 deschisă-la-sfârșit · 3 deschisă
+struct HeadStem { int32_t stem = 0, head = 0; uint8_t side = 0, end = 0; }; // side 0 stânga · 1 dreapta; end 0 null · 1 sus · 2 jos
+struct BeamStem { int32_t beam = 0, stem = 0; };
+struct Tuplet { int32_t id = 0, measure = -1; uint8_t kind = 0; int64_t p = 0, q = 0; Rat64 nominal, actual; I32s stems, events; }; // kind 0 explicit · 1 implicit
+struct Musc {
+	std::vector<Note> notes;
+	std::vector<Event> events;
+	std::vector<Measure> measures;
+	std::vector<HeadStem> headStem;
+	std::vector<BeamStem> beamStem;
+	std::vector<I32s> beamGroups;
+	std::vector<Tuplet> tuplets;
+};
+
+// ------------------------------------------------------------------ PERF
+struct Tempo { Rat64 at; double bpm = 0; };
+struct Span { int32_t measure = 0, staff = 0; Rat64 start, length; uint8_t played = 0; std::string reason; };
+struct PNote { Rat64 onset, dur; double onsetSec = 0, durSec = 0; int32_t midi = 0; double cents = 0; uint8_t velocity = 0, channel = 0; int32_t staff = 0, event = 0, head = 0, measure = 0; };
+struct Perf {
+	std::string clef, basis;
+	std::vector<Tempo> tempos;
+	std::vector<Span> spans;
+	std::vector<PNote> notes;
+	Rat64 total; double totalSec = 0;
+};
+
+// ------------------------------------------------------------------ AMBG
+struct MVerdict {
+	int32_t measure = 0;
+	std::string verdict;
+	uint8_t flags = 0;                      // bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable
+	Rat64 total, gap, sumReadable;
+	std::vector<Rat64> totals;
+	std::string gapKind, readings, solutions, via, overflow, search;
+	I32s vars, unread;
+	Val detail;                             // soluția / citirile eliminate / opțiunile / cuplajul — obiect VAL
+	std::vector<Val> signals;
+};
+struct Var { int32_t id = 0, value = -1; std::string kind; I32s stems, events, measures, options; std::vector<std::string> readings; };
+struct Alt { int32_t signal = 0; std::string kind; I32s stems, heads; std::vector<std::string> readings; std::vector<double> altPos; };
+struct Ambg {
+	uint8_t ok = 0;
+	std::string error;
+	std::vector<MVerdict> measures;
+	std::vector<Var> vars;
+	std::vector<Val> layer3Signals;   // G.signals, neschimbate
+	std::vector<Alt> alternatives;    // indexul tipizat al alternativelor Stratului 3 (în layer3Signals)
+	std::vector<Val> staffSignals;    // G.staffSignals
+	std::vector<Val> scoreSignals;    // brain.signals (la nivel de partitură)
+	std::vector<std::string> uncovered;
+};
+
+// ------------------------------------------------------------------ documentul
+struct ChunkInfo { std::string tag; uint64_t offset = 0; uint32_t length = 0; bool known = false; };
+struct Doc {
+	FileHeader file;
+	Head head;
+	Geom geom;
+	Musc musc;
+	Perf perf;
+	Ambg ambg;
+	std::vector<ChunkInfo> chunks; // (doar la decodare) tabelul chunk-urilor citite, cunoscute și sărite
+};
+
+// cererea de codare: ce vine din afară (nu din motor)
+struct Meta {
+	std::string sourceName, requestedMeter;
+	uint8_t precision = 0;
+	double mmPerUnit = 0;
+};
+
+// ------------------------------------------------------------------ API
+// documentul din ieșirea motorului (doar citită). B = nullptr dacă Stratul 4 a eșuat (brainError = motivul)
+Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out* B, const std::string& brainError, const Meta& meta, const std::string& engine, const std::string& src);
+// octeții fișierului (antetul fix completat: lungimea, CRC-ul și flag-urile se calculează aici)
+std::string encode(const Doc& d);
+// citire STRICTĂ; orice abatere = Error cu cod, mesaj și deplasament
+Doc decode(const std::string& bytes);
+// JSON-ul de diagnostic (aceeași formă ca app/web/idsr-decoder.js → toDiagnostic)
+void writeJSON(io::JW& j, const Doc& d);
+// CRC-32 (IEEE 802.3, polinomul reflectat 0xEDB88320)
+uint32_t crc32(const uint8_t* p, size_t n, uint32_t crc = 0);
+
+} // namespace format

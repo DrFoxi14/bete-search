@@ -1,0 +1,216 @@
+# Formatul nativ `.idsr` — versiunea 1.0
+
+`.idsr` e formatul binar de salvare și schimb al IDSR: sursa de adevăr a unei reconstrucții. Nu e ZIP, nu e XML, nu are
+dependențe: un antet fix urmat de chunk-uri TLV. MusicXML / MIDI rămân, cel mult, exporturi secundare.
+
+Ce păstrează, fără pierderi și fără alegeri ascunse:
+
+- **geometria 1:1** a originalului, în unitățile paginii (pixelul imaginii sursă): dacă între două bare sunt 3 cm pe
+  hârtie, distanța lor în fișier e exact aceeași (nicio re-paginare);
+- **muzica exactă**: duratele și tupletele ca fracții `Rat` (int64/int64), fără `divisions` rotunjite; evenimentele nu
+  stau în „cutii de măsuri” (barele sunt obiecte independente, măsura e doar o delimitare care numește barele și
+  evenimentele); grinzile sunt obiecte libere care numesc direct tijele;
+- **onestitatea**: verdictele Stratului 4 pe măsuri, variabilele și alternativele Stratului 3, contradicțiile — nimic
+  colapsat într-o ghicire;
+- **redarea** (`PERF`): un strat MIDI+ cronologic, derivat determinist (provizoriu).
+
+Implementări de referință: `port/cpp17/src/format/` (C++17: cod, decodare, JSON de diagnostic) și
+`app/web/idsr-decoder.js` (decoderul web, același JSON). Testul: `node test/idsr-format.js`.
+
+## 1. Convenții
+
+| tip | octeți | codare |
+|---|---|---|
+| `u8` / `i8` | 1 | întreg fără / cu semn |
+| `u16` | 2 | little-endian |
+| `u32` / `i32` | 4 | little-endian (`i32`: complement față de 2) |
+| `u64` / `i64` | 8 | little-endian |
+| `f64` | 8 | IEEE-754 binary64, little-endian (biții exacți ai valorii motorului) |
+| `str` | 4 + L | `u32` L (lungimea în octeți), apoi L octeți UTF-8 **valid** (fără supra-lungi, fără surogate, ≤ U+10FFFF; un BOM e un caracter ca oricare altul) |
+| `rat` | 16 | `i64` numărător, `i64` numitor; **canonic**: numitor ≥ 1, cmmdc(\|n\|, d) = 1, n ≠ −2⁶³, iar 0 se scrie 0/1 |
+| `list<T>` | 4 + … | `u32` N, apoi N elemente T |
+| `ids` | 4 + 4N | `list<i32>` |
+| `val` | ≥ 1 | arbore de valori (§1.1) |
+
+Nicio aliniere, nicio umplutură. Un id „niciunul” se scrie `-1`. O fracție **nefolosită** (flag-ul ei e 0) se scrie
+obligatoriu `0/1` — astfel un document are o singură codare (dus-întorsul e identic octet cu octet).
+
+### 1.1 `val` — arbore de valori
+
+Pentru conținutul deschis (semnale, detaliul exact al unei măsuri), copiat neschimbat din ieșirea Straturilor 3–4:
+
+| octet de tip | conținut |
+|---|---|
+| `0` | null |
+| `1` / `2` | false / true |
+| `3` | `f64` |
+| `4` | `str` |
+| `5` | tablou: `u32` N, apoi N `val` |
+| `6` | obiect: `u32` N, apoi N perechi (`str` cheie, `val`); cheile sunt unice, ordinea lor se păstrează |
+
+Adâncimea maximă: 64. Orice alt octet de tip, o cheie dublă sau o adâncime mai mare = eroare `val`.
+
+## 2. Antetul fix (56 de octeți în v1.0)
+
+| deplasament | tip | câmp | regulă |
+|---|---|---|---|
+| 0 | 4 × u8 | magic | `49 44 53 52` = `"IDSR"` |
+| 4 | u16 | major | `1`; alt major = fișier necitibil (eroare `versiune`) |
+| 6 | u16 | minor | `0`; un minor mai mare e citit (vezi §9) |
+| 8 | u32 | headerSize | `56` în v1.0; ≥ 56; chunk-urile încep la `headerSize` |
+| 12 | u32 | flags | bit 0 `HAS_STAVES` (≥ 1 portativ în HEAD) · bit 1 `L4_OK` (Stratul 4 a rulat) · bit 2 `METER_KNOWN` (metrul e cunoscut); restul 0 în v1.0. Trebuie să corespundă conținutului |
+| 16 | u64 | fileSize | lungimea totală a fișierului, în octeți |
+| 24 | u32 | crc | CRC-32 IEEE (polinom reflectat `0xEDB88320`, valoare inițială și finală inversate — ca în PNG / zlib) al **întregului fișier**, calculat cu acești 4 octeți citiți ca zero |
+| 28 | u8 | precision | precizia scării: `0` relative_only · `1` calibrated_paper · `2` exact_pdf |
+| 29 | u8 | unit | `0` = pixelul imaginii sursă (singura unitate v1) |
+| 30 | u16 | rezervat | `0` |
+| 32 | f64 | pageWidth | lățimea paginii, în unități (finită, ≥ 0) |
+| 40 | f64 | pageHeight | înălțimea paginii, în unități (finită, ≥ 0) |
+| 48 | f64 | mm_per_unit | milimetri pe unitate: `0` dacă precision = relative_only; altfel finit și > 0 |
+
+Toate coordonatele din fișier sunt în unități; distanța fizică = distanța × `mm_per_unit` (când precizia nu e
+`relative_only`).
+
+## 3. Chunk-urile
+
+De la `headerSize` până exact la `fileSize`, o succesiune de chunk-uri:
+
+| deplasament | tip | câmp |
+|---|---|---|
+| 0 | 4 × u8 | tag: 4 caractere ASCII tipăribile (0x20…0x7E) |
+| 4 | u32 | lungimea payload-ului (L) |
+| 8 | L octeți | payload |
+
+Chunk-urile cunoscute în v1: `HEAD`, `GEOM`, `MUSC`, `PERF`, `AMBG` — fiecare **exact o dată, în această ordine**. Orice
+alt tag e un chunk necunoscut: cititorul îl **sare** (lungimea îi spune cât) și îl raportează în tabelul de chunk-uri;
+chunk-urile necunoscute pot sta oriunde. Un payload cunoscut trebuie consumat exact (§9 pentru minorii viitori).
+
+## 4. `HEAD` — metadate, portative, sisteme, metru
+
+| câmp | tip | sens |
+|---|---|---|
+| engine | str | `"idsr-cpp17"` |
+| src | str | amprenta surselor motorului care a scris fișierul |
+| sourceName | str | numele fișierului sursă (metadată; poate fi gol) |
+| requestedMeter | str | metrul cerut (`"n/d"`), sau gol = „Auto” |
+| sourceWidth, sourceHeight | u32, u32 | dimensiunile imaginii sursă, în pixeli |
+| hasFrame | u8 | 0/1: există un sistem de coordonate al portativelor |
+| theta, thetaStaff | f64, f64 | unghiul portativului (grade) |
+| d0x, d0y, n0x, n0y | 4 × f64 | baza ortonormată a sistemului portativului: U = x·d0x + y·d0y, V = x·n0x + y·n0y |
+| S | f64 | pasul portativului (mediana) |
+| sign | i8 | ±1: sensul timpului de-a lungul lui d0 |
+| staves | list | fiecare: `i32 id`, `i32 system`, `f64 S` (S local), `f64 thickness`, `f64 U0`, `f64 U1` (extinderea în U), `f64 ox`, `f64 oy` (originea: începutul portativului în sensul timpului — U0 dacă sign > 0, altfel U1 — pe rândul din mijloc) |
+| systems | list | fiecare: `i32 id`, `ids staves` (de sus în jos) |
+| meter.known | u8 | 0/1 |
+| meter.source | str | `"cerere"` · `"consistență"` · `"necunoscut"` |
+| meter.num, meter.den | i32, i32 | cifrele cerute (0 dacă metrul e dedus sau necunoscut) |
+| meter.T | rat | durata măsurii în pătrimi (nefolosită = 0/1 dacă necunoscut) |
+| meter.reason | str | (necunoscut) de ce |
+| meter.witnesses | ids | (consistență) măsurile închise care îl dau |
+| meter.totals | list | fiecare: `rat total`, `ids measures` — totalurile posibile (metru necunoscut / inconsistent) |
+| meter.candidates | list<rat> | (metru-ambiguu) totalurile comune |
+
+## 5. `GEOM` — geometria exactă 1:1
+
+Toate coordonatele sunt în unitățile paginii (`f64`, biții exacți ai motorului). Nimic nu e re-așezat.
+
+| listă | element |
+|---|---|
+| staffLines | `i32 staff`, apoi `list rows`; un rând: `f64 a`, `f64 b` (dreapta potrivită V = a + b·U în sistemul portativului), `list pieces`; o bucată = o primitivă a rândului: `i32 lineId`, `u8 kind` (0 dreaptă: 2 puncte = segmentul ei · 1 curbă: toate punctele), `f64 thickness`, `list<(f64 x, f64 y)> points` |
+| bars | `i32 id`, `i32 lineId`, `f64 x1, y1, x2, y2` (capetele), `f64 thickness`, `ids staves` (portativele incidente), `list<(i32 staff, f64 u)>` (poziția pe fiecare portativ, în S de la origine) |
+| heads | `i32 id`, `i32 staff`, `f64 x, y` (centrul), `f64 rx, ry` (semiaxele), `f64 angle` (axa mare, radiani, 0…π, în sistemul imaginii cu y în jos), `f64 u, v` (poziția în sistemul portativului, în S), `u8 fill` (0 plin · 1 gol), `u8 flags` (bit 0 split = parte a unei mase despicate prin incidență · bit 1 umplere-ambiguă) |
+| stems | `i32 id`, `i32 staff`, `i32 lineId`, `f64 x1, y1, x2, y2` (AMBELE capete), `f64 thickness` (a primitivei), `f64 u, vTop, vBottom`, `i8 headEnd` (−1 fără cap · 0 capătul 1 · 1 capătul 2), `u8 dir` (0 nedecis · 1 sus · 2 jos) |
+| beams | `i32 id`, `i32 lineId`, `f64 x1, y1, x2, y2` (capetele), `f64 thickness`, `f64 angle` (față de portativ, grade), `ids stems` (tijele legate DIRECT, prin id) |
+
+## 6. `MUSC` — structura muzicală exactă
+
+| listă | element |
+|---|---|
+| notes | o notă = un cap: `i32 head`, `i32 staff`, `ids events` (evenimentele care îl conțin), `ids stems`, `f64 pos` (poziția pe portativ: 0 = linia din mijloc, ±2 = liniile de margine, pozitiv în jos; întreg = pe linie, jumătate = în spațiu), `i32 step` + `u8 stepValid` (pasul diatonic față de linia din mijloc, în sus = −2·pos, dacă pos e un multiplu exact de ½; altfel step = 0, stepValid = 0), `rat alter` (alterația în semitonuri, fracție — pregătită pentru microtonii), `u8 alterSource` (0 neobservată: nucleul nu dă încă alterații · 1 observată), `u8 fill` (0 plin · 1 gol), `u8 flags` (bit 0 split · bit 1 umplere-ambiguă) |
+| events | `i32 id`, `i32 stem` (−1 = cap fără tijă), `i32 staff`, `i32 measure` (−1 = nedelimitat), `f64 u`, `u8 dir`, `u8 fill` (0 plin · 1 gol · 2 mixt · 3 nedat), `u8 flags` (bit 0 readable · bit 1 hasDuration · bit 2 hasValue), `i32 beamCount`, `rat duration` (nominală, dacă e una singură), `rat value` (durata REALĂ din soluțiile Stratului 4, dacă e aceeași în toate), `rat factor` (produsul tupletelor explicite), `ids heads` (acordul), `ids tuplets`, `ids vars`, `list<rat> options` (duratele rămase în soluții, la evenimentele cu mai multe citiri), `list readings` (fiecare: `rat duration`, `u8 ink` = contradicție-în-cerneală, `list<(i32 var, u8 value)> when`), `list<str> sources`, `list<str> why` |
+| measures | delimitarea, nu o cutie: `i32 id`, `i32 staff`, `i32 index`, `i32 barL`, `i32 barR` (−1 = marginea portativului), `u8 bounds` (0 închisă · 1 deschisă-la-început · 2 deschisă-la-sfârșit · 3 deschisă), `ids events` (în ordinea u) |
+| headStem | `i32 stem`, `i32 head`, `u8 side` (0 stânga · 1 dreapta), `u8 end` (0 nedecis · 1 sus · 2 jos) |
+| beamStem | `i32 beam`, `i32 stem` |
+| beamGroups | `ids` (tijele legate prin grinzi) |
+| tuplets | `i32 id`, `i32 measure`, `u8 kind` (0 explicit · 1 implicit — din soluția unică a Stratului 4), `i64 p`, `i64 q` („p în timpul lui q”, ≥ 1, nereduse), `rat nominal`, `rat actual`, `ids stems`, `ids events` |
+
+Unitatea tuturor duratelor: **pătrimea**.
+
+## 7. `PERF` — stratul de redare MIDI+ (derivat, provizoriu)
+
+| câmp | tip | sens |
+|---|---|---|
+| clef | str | `"sol-implicită"` |
+| basis | str | regulile exacte cu care s-a derivat stratul (text) |
+| tempos | list | `rat at` (pătrimi), `f64 bpm` (pătrimi pe minut, finit > 0); v1: un singur tempo, 0 → 120 |
+| spans | list | pe măsură: `i32 measure`, `i32 staff`, `rat start`, `rat length`, `u8 played`, `str reason` (de ce nu se redă) |
+| notes | list, cronologic | `rat onset`, `rat duration` (pătrimi, exacte), `f64 onsetSec`, `f64 durationSec` (la tabelul de tempo), `i32 midi` (0…127), `f64 cents` (micro-detune), `u8 velocity` (≤ 127), `u8 channel` (≤ 15), `i32 staff`, `i32 event`, `i32 head`, `i32 measure` |
+| total | rat | lungimea totală, în pătrimi |
+| totalSec | f64 | aceeași, în secunde |
+
+Regula v1 (fără nicio alegere între citiri):
+
+1. sistemele se redau unul după altul; portativele unui sistem pornesc împreună; un sistem durează cât cel mai lung
+   portativ al lui;
+2. pe un portativ, măsurile în ordinea `index`; evenimentele unei măsuri în ordinea `u`, unul după altul (monofonic);
+   un acord = toate capetele evenimentului, la același onset;
+3. durata unui eveniment = `value` (durata reală unică din soluții) sau, fără ea, `duration` × `factor` (citirea
+   nominală unică); o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `căutare-incompletă` sau
+   `depășire-aritmetică`, dacă nu are evenimente sau dacă vreun eveniment nu are o durată unică (ex. `ambiguu`) ori
+   vreun cap nu are o înălțime redabilă; ea durează atunci T (metrul cunoscut) sau 0 și își notează motivul;
+4. înălțimea: cheia Sol implicită pe fiecare portativ (linia din mijloc = Si4 = MIDI 71), pasul diatonic → do major
+   (fără armură / alterații: nucleul nu le dă încă); `cents` = 0; velocity 80; canalul = portativ mod 16;
+5. ordinea notelor: onset, portativ, midi, cap, eveniment.
+
+## 8. `AMBG` — onestitatea: verdicte, variabile, alternative
+
+| câmp | tip | sens |
+|---|---|---|
+| ok | u8 | 0/1: Stratul 4 a rulat |
+| error | str | eroarea Stratului 4 (dacă ok = 0) |
+| measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals` |
+| variables | list | `i32 id`, `str kind` (`grindă-ambiguă`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (0 „fără grindă” · 1 „grindă pe linie”), `ids options`, `i32 value` (−1 = nehotărât) |
+| layer3Signals | list<val> | semnalele Stratului 3 (G.signals), neschimbate |
+| alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”) |
+| staffSignals | list<val> | semnalele portativelor (G.staffSignals, ex. `niciun-portativ`) |
+| scoreSignals | list<val> | semnalele Stratului 4 la nivel de partitură (ex. `cap-fără-tijă`) |
+| uncovered | list<str> | clasele de simboluri pe care nucleul nu le dă încă: verdictele sunt relative la faptele observate |
+
+## 9. Citirea (strictă) și compatibilitatea
+
+Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de eroare stabil, mesaj, deplasament):
+
+1. < 4 octeți → `trunchiat`; magic greșit → `magic`; < 8 octeți → `trunchiat`; major ≠ 1 → `versiune`;
+   < 56 octeți → `trunchiat`;
+2. headerSize < 56 → `antet`; fileSize > lungime → `trunchiat`; fileSize < lungime → `lungime`;
+   headerSize > lungime → `trunchiat`; CRC → `crc`;
+3. precision > 2, unit ≠ 0, rezervat ≠ 0, regula mm_per_unit, dimensiuni ne-finite sau negative, flag-uri
+   necunoscute → `antet`;
+4. chunk-urile: antet de chunk trunchiat, tag ne-ASCII, lungime peste sfârșit, chunk cunoscut dublu / lipsă / în afara
+   ordinii → `chunk`;
+5. în payload: câmp după sfârșitul chunk-ului, listă care nu încape, octeți în plus → `structură`; enumerare →
+   `enum`; fracție necanonică sau nefolosită ≠ 0/1 → `rat`; UTF-8 → `utf8`; `val` → `val`; bpm ≤ 0, midi în afara
+   0…127, p/q < 1 → `valoare`;
+6. flag-urile antetului ≠ conținut → `antet`; un id necunoscut sau dublu între chunk-uri → `referință`.
+
+**Compatibilitate.** Un major nou = schimbare incompatibilă (refuz `versiune`). Un minor nou = doar adăugiri: chunk-uri
+noi (sărite de cititorii vechi) și câmpuri noi la **sfârșitul** payload-ului unui chunk cunoscut sau al antetului
+(`headerSize` crește). Un cititor v1.0 care citește un fișier v1.x (x > 0) ignoră octeții de după câmpurile cunoscute
+ale unui chunk, câmpul rezervat și flag-urile necunoscute; pe un fișier v1.0 ele sunt erori.
+
+**Dus-întors.** Decodare → codare dă exact aceiași octeți (fracțiile nefolosite sunt 0/1, listele în ordinea dată,
+chunk-urile cunoscute în ordinea fixă); chunk-urile necunoscute nu se re-scriu.
+
+## 10. JSON-ul de diagnostic
+
+`idsr --decode-idsr` (C++) și `IDSR.decode()` (web) dau aceeași formă: `{ ok, file, chunks, head, geom, musc, perf,
+ambg }`. Convenții: `rat` → șir `"n"` sau `"n/d"`; `i64` → șir zecimal; id-ul −1 → `null`; codurile mici → cuvintele lor
+(`"plin"`, `"sus"`, `"închisă"`, `"curve"` …); `f64` ne-finit → `null`; o fracție nefolosită → `null`. O eroare:
+`{ ok: false, code, error, offset }` (C++, codul de ieșire 1) / `IdsrError { code, message, offset }` (web).
+
+## 11. Producerea
+
+`idsr --encode-idsr` primește o cerere ca `--batch` (antet JSON pe o linie + octeții imaginii, `gray-f32le` sau `rgba8`),
+cu câmpurile opționale `meter` (`"n/d"`), `source.name` și `scale` (`{ "precision": "calibrated_paper", "mmPerUnit": x }`),
+rulează Straturile 1–4 (`INSPECT=0` e suficient) și scrie octeții `.idsr` pe stdout. Codarea e deterministă: aceeași
+imagine și aceeași cerere → aceiași octeți (fără timpi, fără dată).

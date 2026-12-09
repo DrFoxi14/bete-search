@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>IDSR · reconstrucție 1:1</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header id="top">
+		<div class="brand"><b>IDSR</b><span>reconstrucție identică · .idsr v1</span></div>
+		<div class="group">
+			<label class="field">Demo
+				<select id="demoSel"><option value="">— alege —</option></select>
+			</label>
+			<button id="btnImage" class="btn" title="Deschide o imagine (PNG / JPG / WebP) și reconstruiește-o">Imagine…</button>
+			<button id="btnOpen" class="btn" title="Deschide un fișier .idsr salvat (local, fără server)">Open .idsr</button>
+			<button id="btnDownload" class="btn" disabled title="Descarcă fișierul .idsr curent">Download .idsr</button>
+			<button id="btnSvg" class="btn" disabled title="Exportă stratul digital ca SVG 1:1 (în mm când scara e calibrată)">Export SVG 1:1</button>
+			<button id="btnOverlayImg" class="btn ghost" disabled title="Atașează imaginea sursă unui .idsr deschis local (doar pentru suprapunere, fără reconstrucție)">Imagine pentru suprapunere…</button>
+		</div>
+		<div class="group">
+			<label class="field">Metru
+				<select id="meterSel">
+					<option value="auto">Auto</option>
+					<option value="4/4">4/4</option>
+					<option value="3/4">3/4</option>
+					<option value="2/4">2/4</option>
+					<option value="6/8">6/8</option>
+				</select>
+			</label>
+			<label class="field" title="Scara fizică a imaginii (opțională): rezoluția scanării. Goală = doar relativă">Scară
+				<input id="dpiIn" type="number" min="1" max="10000" step="1" placeholder="dpi">
+			</label>
+			<button id="btnRerun" class="btn" disabled title="Reconstruiește imaginea curentă cu metrul / scara alese">Reconstruiește</button>
+		</div>
+		<input id="fileImage" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+		<input id="fileIdsr" type="file" accept=".idsr,application/octet-stream" hidden>
+		<input id="fileOverlay" type="file" accept="image/*" hidden>
+	</header>
+
+	<main>
+		<section id="stage" tabindex="0">
+			<canvas id="base"></canvas>
+			<svg id="score" xmlns="http://www.w3.org/2000/svg">
+				<defs>
+					<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+						<line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2"></line>
+					</pattern>
+				</defs>
+				<g id="world">
+					<g id="layerBands"></g>
+					<g id="layerDigital"></g>
+					<g id="layerAlt"></g>
+					<g id="layerLabels"></g>
+					<g id="layerS1">
+						<g id="s1Masses"></g>
+						<g id="s1Lines"></g>
+						<g id="s1Edges"></g>
+						<g id="s1Nodes"></g>
+					</g>
+					<g id="layerCursor"></g>
+				</g>
+			</svg>
+			<div id="empty" class="empty">
+				<h1>Trage aici o imagine de partitură</h1>
+				<p>sau alege un <b>Demo</b> din bara de sus, ori deschide un fișier <b>.idsr</b>.</p>
+				<p class="muted">Motorul C++17 reconstruiește local; geometria se afișează 1:1, fără re-paginare.</p>
+			</div>
+			<div id="busy" class="busy" hidden><div class="spinner"></div><span id="busyText">reconstruiesc…</span></div>
+			<div id="dropHint" class="drop" hidden>Eliberează: imagine → reconstrucție · .idsr → deschidere</div>
+		</section>
+
+		<aside id="side">
+			<nav class="tabs">
+				<button class="tab on" data-tab="insp">Inspector</button>
+				<button class="tab" data-tab="meas">Măsuri</button>
+				<button class="tab" data-tab="chunks">Fișier .idsr</button>
+			</nav>
+			<div class="pane on" id="pane-insp"><p class="muted">Clic pe o măsură, o notă, o tijă, o grindă sau o bară.</p></div>
+			<div class="pane" id="pane-meas"></div>
+			<div class="pane" id="pane-chunks"></div>
+		</aside>
+	</main>
+
+	<footer id="bottom">
+		<div class="group">
+			<div class="seg" id="viewSeg">
+				<button data-view="orig" title="Doar originalul (tasta 1)">Original</button>
+				<button data-view="over" class="on" title="Digital suprapus peste original (tasta 2)">Suprapus</button>
+				<button data-view="digi" title="Doar reconstrucția digitală (tasta 3)">Digital</button>
+			</div>
+			<label class="field slider">Overlay <input id="opacity" type="range" min="0" max="100" value="70"><span id="opacityVal">70%</span></label>
+			<button id="btnReset" class="btn" title="Încadrează pagina (tasta 0)">Reset View</button>
+			<label class="check"><input id="chkBands" type="checkbox" checked> benzi</label>
+			<label class="check"><input id="chkLabels" type="checkbox"> durate</label>
+		</div>
+		<div class="group" title="Stratul 1 brut, direct din motor (POST /api/debug-s1): independent de GEOM, nu intră în .idsr">
+			<label class="check s1chk"><input id="chkS1Lines" type="checkbox"> S1 · Linii brute</label>
+			<label class="check s1chk"><input id="chkS1Graph" type="checkbox"> S1 · Graf</label>
+			<label class="check" title="Grila pixelilor (la zoom ≥ 800%), pe marginile pixelilor: x ± 0.5, y ± 0.5"><input id="chkGrid" type="checkbox" checked> grilă px</label>
+			<span id="zoomVal" class="mono" title="Microscop: rotița (cu centrul pe cursor) până la 50 000% · + / − · 0 = Reset View">zoom –</span>
+		</div>
+		<div class="group">
+			<button id="btnPlay" class="btn icon" disabled title="Play / Pause (Space)">▶</button>
+			<button id="btnStop" class="btn icon" disabled title="Stop">■</button>
+			<label class="field slider">BPM <input id="bpm" type="range" min="30" max="240" value="120"><span id="bpmVal">120</span></label>
+			<span id="clock" class="mono">0.00 s</span>
+		</div>
+		<div id="pixel" class="pixel mono" title="Pixelul de sub cursor, din imaginea sursă: RGB(A) exact și griul motorului (0.299·R + 0.587·G + 0.114·B, compus pe alb, float32)">–</div>
+		<div id="status" class="status mono">gata</div>
+	</footer>
+
+	<script src="idsr-decoder.js"></script>
+	<script src="player.js"></script>
+	<script src="app.js"></script>
+</body>
+</html>

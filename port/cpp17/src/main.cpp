@@ -27,6 +27,18 @@
 //   idsr --version
 //     {"engine":"idsr-cpp17","src":"<amprenta surselor src/** + tools/** + build.sh, calculată de build.sh>","inspect":true|false}
 //
+//   idsr --encode-idsr
+//     O SINGURĂ cerere, ca în --batch (antet JSON pe o linie + octeții imaginii; fără "want"), cu două câmpuri opționale
+//     în plus: "source":{"name":"…"} (numele fișierului sursă, doar metadată) și "scale":{"precision":"relative_only" |
+//     "calibrated_paper" | "exact_pdf","mmPerUnit":x} (scara fizică a pixelului sursă; implicit relative_only, 0).
+//     stdout: octeții fișierului .idsr v1 (src/format/, docs/idsr-format-v1.md); o eroare → mesaj pe stderr, codul 1.
+//   idsr --decode-idsr
+//     stdin: un fișier .idsr; stdout: JSON-ul de diagnostic pe o linie ({"ok":true,"file":…,"chunks":…,"head":…,…}) sau
+//     {"ok":false,"code":"…","error":"…","offset":N} cu codul 1 (citire strictă: nimic reparat în tăcere).
+//   idsr --recode-idsr
+//     stdin: un fișier .idsr; stdout: decodat și codat din nou (testul de dus-întors: octet cu octet identic; chunk-urile
+//     necunoscute sunt sărite la citire, deci nu se mai scriu).
+//
 // D-C3: doar calea DEFAULTS. Orice cheie în "opts" e refuzată explicit (nu se ignoră în tăcere).
 // "want": întrebările pentru inspect.js (src/inspect/, decuplat de motor; vezi inspect.hpp). Fără "want" (sau gol),
 // inspecția nu rulează deloc; răspunsurile vin în "inspect", în ordinea întrebărilor. Un executabil construit cu
@@ -34,12 +46,14 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include <string>
 
 #include "brain/brain.hpp"
+#include "format/idsr.hpp"
 #include "io/json.hpp"
 #include "lines/lines.hpp"
 #include "relations/relations.hpp"
@@ -283,17 +297,122 @@ int brainOnly() {
 	return 0;
 }
 
+// stdin întreg, binar
+std::string readAll() {
+	std::string s;
+	char buf[1 << 16];
+	size_t k;
+	while ((k = std::fread(buf, 1, sizeof buf, stdin)) > 0) s.append(buf, k);
+	return s;
+}
+
+// --encode-idsr: o cerere ca în --batch → octeții .idsr pe stdout
+int encodeIdsr() {
+	try {
+		std::string hdr;
+		if (!readHeader(hdr) || hdr.empty()) throw std::runtime_error("cererea: lipsește antetul JSON");
+		const io::JV h = io::JR(hdr).parse();
+		if (h.kind != io::JV::Obj) throw std::runtime_error("cererea: antetul trebuie să fie un obiect JSON");
+		const int w = need(h, "width"), hh = need(h, "height");
+		if ((long long)w * hh > INT_MAX) throw std::runtime_error("cererea: width·height = " + std::to_string((long long)w * hh) + " pixeli depășește 2^31 − 1 (indicii de pixel ai motorului sunt int32): refuzat explicit");
+		const io::JV* fmt = h.get("format");
+		if (!fmt || fmt->kind != io::JV::Str || (fmt->s != "gray-f32le" && fmt->s != "rgba8")) throw std::runtime_error("cererea: \"format\" trebuie să fie \"gray-f32le\" sau \"rgba8\"");
+		if (const io::JV* o = h.get("opts")) {
+			if (o->kind != io::JV::Obj) throw std::runtime_error("cererea: \"opts\" trebuie să fie un obiect");
+			if (!o->o.empty()) throw std::runtime_error("neportat: opțiunea \"" + o->o[0].first + "\" (D-C3: doar calea DEFAULTS)");
+		}
+		if (const io::JV* wnt = h.get("want")) if (wnt->kind != io::JV::Arr || !wnt->a.empty()) throw std::runtime_error("cererea: \"want\" (inspect.js) nu are sens în --encode-idsr");
+		const brain::Meter meter = brain::parseMeter(h.get("meter"));
+		format::Meta meta;
+		if (const io::JV* m = h.get("meter")) if (m->kind == io::JV::Str) meta.requestedMeter = m->s;
+		if (const io::JV* src = h.get("source")) {
+			if (src->kind != io::JV::Obj) throw std::runtime_error("cererea: \"source\" trebuie să fie un obiect");
+			if (const io::JV* nm = src->get("name")) { if (nm->kind != io::JV::Str) throw std::runtime_error("cererea: \"source.name\" trebuie să fie un șir"); meta.sourceName = nm->s; }
+		}
+		if (const io::JV* sc = h.get("scale")) {
+			if (sc->kind != io::JV::Obj) throw std::runtime_error("cererea: \"scale\" trebuie să fie un obiect");
+			const io::JV* pr = sc->get("precision");
+			const io::JV* mm = sc->get("mmPerUnit");
+			if (!pr || pr->kind != io::JV::Str) throw std::runtime_error("cererea: \"scale.precision\" lipsește");
+			if (pr->s == "relative_only") meta.precision = 0;
+			else if (pr->s == "calibrated_paper") meta.precision = 1;
+			else if (pr->s == "exact_pdf") meta.precision = 2;
+			else throw std::runtime_error("cererea: \"scale.precision\" necunoscută: " + pr->s);
+			if (meta.precision) {
+				if (!mm || mm->kind != io::JV::Num || !(std::isfinite(mm->n) && mm->n > 0)) throw std::runtime_error("cererea: \"scale.mmPerUnit\" trebuie să fie un număr finit > 0");
+				meta.mmPerUnit = mm->n;
+			} else if (mm && !(mm->kind == io::JV::Num && mm->n == 0)) throw std::runtime_error("cererea: relative_only cere \"scale.mmPerUnit\" absent sau 0");
+		}
+		const size_t nb = (size_t)w * hh * 4;
+		std::vector<uint8_t> buf(nb);
+		if (std::fread(buf.data(), 1, nb, stdin) != nb) throw std::runtime_error("cererea: imaginea e mai scurtă decât width·height·4 octeți");
+		lines::Image img; img.width = w; img.height = hh;
+		if (fmt->s == "gray-f32le") {
+			img.hasGray = true; img.gray = js::F32((size_t)w * hh);
+			for (size_t i = 0; i < (size_t)w * hh; i++) {
+				const uint32_t u = (uint32_t)buf[4 * i] | ((uint32_t)buf[4 * i + 1] << 8) | ((uint32_t)buf[4 * i + 2] << 16) | ((uint32_t)buf[4 * i + 3] << 24);
+				float f; std::memcpy(&f, &u, 4); img.gray.v[i] = f;
+			}
+		} else img.rgba = std::move(buf);
+		// același lanț ca în --batch: Straturile 1–3, apoi Stratul 4 DOAR din JSON-ul "relations"
+		const lines::Result R = lines::detect(img);
+		const relations::Out G = relations::build(R);
+		io::JW jr; relations::write(jr, G);
+		brain::Out B;
+		std::string brainError;
+		bool brainOk = false;
+		try { B = brain::run(brain::fromJSON(io::JR(jr.out).parse()), meter); brainOk = true; }
+		catch (const std::exception& e) { brainError = std::string("Stratul 4: ") + e.what(); }
+		const format::Doc d = format::fromEngine(R, G, brainOk ? &B : nullptr, brainError, meta, "idsr-cpp17", IDSR_SRC_FP);
+		const std::string bytes = format::encode(d);
+		std::fwrite(bytes.data(), 1, bytes.size(), stdout);
+		std::fflush(stdout);
+		return 0;
+	} catch (const format::Error& e) {
+		std::fprintf(stderr, "idsr --encode-idsr: [%s] %s (octetul %lld)\n", e.code.c_str(), e.what(), e.offset);
+		return 1;
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "idsr --encode-idsr: %s\n", e.what());
+		return 1;
+	}
+}
+
+// --decode-idsr (JSON de diagnostic) · --recode-idsr (decodat și codat din nou)
+int decodeIdsr(bool recode) {
+	const std::string bytes = readAll();
+	try {
+		const format::Doc d = format::decode(bytes);
+		if (recode) {
+			const std::string out = format::encode(d);
+			std::fwrite(out.data(), 1, out.size(), stdout);
+		} else {
+			io::JW j; format::writeJSON(j, d);
+			std::fwrite(j.out.data(), 1, j.out.size(), stdout); std::fputc('\n', stdout);
+		}
+		std::fflush(stdout);
+		return 0;
+	} catch (const format::Error& e) {
+		io::JW k; k.beginObj(); k.kb("ok", false); k.ks("code", e.code); k.ks("error", e.what()); k.ki("offset", e.offset); k.endObj();
+		if (recode) std::fprintf(stderr, "%s\n", k.out.c_str()); else { std::fputs((k.out + "\n").c_str(), stdout); }
+		return 1;
+	}
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-	int mode = 0; // 1 = --batch, 2 = --brain, 3 = --version
+	int mode = 0; // 1 = --batch, 2 = --brain, 3 = --version, 4 = --encode-idsr, 5 = --decode-idsr, 6 = --recode-idsr
 	for (int i = 1; i < argc; i++) {
-		const int m = !std::strcmp(argv[i], "--batch") ? 1 : !std::strcmp(argv[i], "--brain") ? 2 : !std::strcmp(argv[i], "--version") ? 3 : 0;
+		const int m = !std::strcmp(argv[i], "--batch") ? 1 : !std::strcmp(argv[i], "--brain") ? 2 : !std::strcmp(argv[i], "--version") ? 3
+			: !std::strcmp(argv[i], "--encode-idsr") ? 4 : !std::strcmp(argv[i], "--decode-idsr") ? 5 : !std::strcmp(argv[i], "--recode-idsr") ? 6 : 0;
 		if (!m || (mode && mode != m)) { std::fprintf(stderr, "idsr: argument necunoscut sau în plus: %s\n", argv[i]); return 2; }
 		mode = m;
 	}
 	if (mode == 1) return batch();
 	if (mode == 2) return brainOnly();
+	if (mode == 4) return encodeIdsr();
+	if (mode == 5) return decodeIdsr(false);
+	if (mode == 6) return decodeIdsr(true);
 	if (mode == 3) {
 #ifdef IDSR_NO_INSPECT
 		const char* insp = "false";
@@ -303,6 +422,6 @@ int main(int argc, char** argv) {
 		std::printf("{\"engine\":\"idsr-cpp17\",\"src\":\"%s\",\"inspect\":%s}\n", IDSR_SRC_FP, insp);
 		return 0;
 	}
-	std::fprintf(stderr, "folosire: idsr --batch | --brain | --version  (vezi antetul din src/main.cpp)\n");
+	std::fprintf(stderr, "folosire: idsr --batch | --brain | --version | --encode-idsr | --decode-idsr | --recode-idsr  (vezi antetul din src/main.cpp)\n");
 	return 2;
 }
