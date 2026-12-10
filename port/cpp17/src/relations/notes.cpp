@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <map>
+#include <stdexcept>
+#include <string>
 
 #include "relations.hpp"
 
@@ -166,16 +168,28 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 
 	// 3. ordinea pe trăsătură: drumul parcurs până la fiecare nod (doar pentru a compara, pe aceeași trăsătură)
+	// (contractul Stratului 2: o muchie care nu atinge nodul curent vine după saltul peste o masă în s.nodes[k + 1], iar după
+	//  un salt muchia următoare nu atinge nodul de dinaintea saltului — strokeIndex refuză întoarcerea prin masă —, deci
+	//  pozițiile sunt exact câte noduri. O abatere e o încălcare a contractului: eroare explicită, fără citire în afara lui)
 	auto posOf = [&](const Stroke& s) {
+		auto broken = [&](const std::string& why) {
+			return std::runtime_error("noteCore: trăsătura " + std::to_string(s.id) + " (" + std::to_string(s.nodes.size()) + " noduri, " +
+				std::to_string(s.edges.size()) + " muchii): " + why + " — ordinea pe trăsătură nu e definită");
+		};
 		std::vector<double> pos{0};
 		size_t k = 0;
 		double t = 0;
 		for (int e : s.edges) {
+			if (k + 1 >= s.nodes.size()) throw broken("mai multe muchii decât nodurile lor");
 			const auto& E = edges[e];
 			const int cur = s.nodes[k];
-			if (E.a != cur && E.b != cur) { const int nx = s.nodes[k + 1]; t += js::hypot(nodes[nx].x - nodes[cur].x, nodes[nx].y - nodes[cur].y); k++; pos.push_back(t); }
+			if (E.a != cur && E.b != cur) {
+				if (k + 2 >= s.nodes.size()) throw broken("un salt fără nodul de după el");
+				const int nx = s.nodes[k + 1]; t += js::hypot(nodes[nx].x - nodes[cur].x, nodes[nx].y - nodes[cur].y); k++; pos.push_back(t);
+			}
 			t += js::orv(E.length, 0); k++; pos.push_back(t);
 		}
+		if (pos.size() != s.nodes.size()) throw broken("poziții " + std::to_string(pos.size()) + " ≠ noduri");
 		return pos;
 	};
 	// atingerile unei trăsături cu regiunile: { region, i } (i = indicele nodului în s.nodes)

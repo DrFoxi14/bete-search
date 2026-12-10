@@ -2,7 +2,8 @@
 // nicio muzică. Trăsătura = drumul maxim de muchii care trece printr-un nod doar pe o pereche `through`, pe a doua trecere
 // a unei încrucișări X, peste o masă pe o pereche a ei, sau printr-un nod de grad 2 care nu e colț. Perechea unei mase e O
 // SINGURĂ trecere a primitivei: nu se ia de două ori în aceeași trăsătură, nici când k și f se unesc deja într-un nod al masei,
-// iar o muchie-partener cu ambele capete pe masă iese prin capătul unde primitiva continuă prin incidență de nod.
+// nici când saltul ei ar retrasa k sau f (întoarcerea prin masă în nodul din care a venit), iar o muchie-partener cu ambele
+// capete pe masă iese prin capătul unde primitiva continuă prin incidență de nod.
 #pragma STDC FP_CONTRACT OFF
 
 #include <algorithm>
@@ -109,6 +110,12 @@ void strokeIndex(const lines::Graph& g, Topo& T) {
 				const bool la = nodeStep(f, fe.a) >= 0, lb = nodeStep(f, fe.b) >= 0;
 				if (la != lb) from = la ? fe.b : fe.a;
 			}
+			// (perechea masei e o SINGURĂ trecere — și în nodul n) trecerea sare din n (capătul lui k) în from (capătul lui f);
+			// dacă una dintre muchiile perechii unește deja exact n și from — f (ar ieși prin from și ar reveni pe f chiar în n)
+			// sau k (k a venit chiar din from: aceeași configurație citită dinspre f) —, pasul retrasează o muchie a trăsăturii:
+			// o întoarcere prin masă într-un nod pe care trăsătura îl ține deja, nu o trecere. Nu se ia (trăsătura nu depinde de
+			// muchia de la care pornește drumul); după un salt, muchia următoare nu mai poate atinge nodul de dinaintea saltului
+			if (from != n && (other(f, from) == n || other(k, n) == from)) continue;
 			s = Step{f, from, mi};
 			return true;
 		}
