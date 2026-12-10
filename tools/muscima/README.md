@@ -42,6 +42,13 @@ aplică motorului.
   ca cap / tijă / grindă / bară, lăsate curat în neexplicat, absorbite sau pierdute.
 
 Ce raportează:
+- portativele, cu rigla strictă: fiecare bucată de rând e votată pe eticheta MuNG pe care cade. Un portativ e:
+  - **amestecat** (FALS: nu se numără găsit sau parțial) dacă rândurile lui nu cad pe 5 linii distincte ale
+    portativului, în ordine, dacă un rând stă mai mult pe alte linii decât pe a lui, sau dacă S IDSR / S MuNG iese
+    din [0.8, 1.25];
+  - **contaminat** dacă structura e corectă, dar un rând are și bucăți străine;
+  - **curat** altfel.
+- o eroare de contract a Stratului 4 se numără `EROARE-L4` (pagina fără L4); evaluarea L1–L3 continuă;
 - capetele, cu confuzia plin ↔ gol;
 - tijele, grinzile, barele, liniile suplimentare;
 - ipotezele de steag și de punct;
@@ -49,7 +56,7 @@ Ce raportează:
   comun);
 - numărul de grinzi pe tijă;
 - verdictele L4;
-- un tabel condiționat, doar pe portativele găsite corect.
+- un tabel condiționat, doar pe portativele găsite corect (≥ 90% lățime și neamestecate).
 
 Unelte de diagnostic (`diag/`). Toate primesc `[val] [--out=etichetă]` și citesc evaluarea făcută de `evaluate.js`:
 

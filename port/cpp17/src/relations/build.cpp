@@ -1034,6 +1034,11 @@ Out build(const lines::Result& R) {
 	for (const JV* sg : all) {
 		std::vector<int> ids;
 		if (const JV* st = sg->get("stems")) for (int id : jintsOf(*st)) if (stemById.count(id)) ids.push_back(id);
+		// grindă-ambiguă e o variabilă a Stratului 4 peste tijele ei; dacă NICIUNA nu e în graful de ieșire (toate erau brațe
+		// ale unei linii suplimentare prin cap, `ledgerArm`), variabila nu numește niciun obiect și nu se emite (ca în JS:
+		// semnalul fără tijă rămasă nu are măsură). Cerneala brațelor rămâne în G.unexplained (sau linie-suplimentară).
+		// Invariant: apartenența la mulțimea tijelor de ieșire; nicio metrică. Strat 3 (contractul L3 → L4, neschimbat).
+		if (ids.empty() && sg->get("kind")->s == "grindă-ambiguă") continue;
 		JV out = *sg;
 		jset(out, "stems", jints(ids));
 		if (const JV* rs = sg->get("regions")) {

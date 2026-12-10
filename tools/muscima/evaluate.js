@@ -23,6 +23,7 @@ const R_HIT = 2;          // px: un eșantion pe axa unui obiect IDSR „loveșt
 const HEAD_TOL_S = 0.1;   // centrul capului IDSR în cutia capului MuNG lărgită cu 0.1·S
 const TP_FRAC = 0.5;      // un obiect IDSR e TP dacă ≥ 50% din eșantioane lovesc noduri din clasa așteptată
 const GT_COVER = 0.3;     // un nod MuNG alungit e „găsit” dacă obiectele IDSR potrivite îi acoperă ≥ 30% din lungime
+const S_TOL = 0.2;        // (rigla strictă) S IDSR / S MuNG în afara [0.8, 1.25] = portativ „S deviat” (toleranță a evaluatorului, nu a motorului)
 
 const CONTAINERS = new Set(['staff', 'staffSpace', 'staffGrouping', 'measureSeparator', 'keySignature', 'timeSignature', 'dynamicsText', 'otherText', 'tempoText', 'tuple', 'repeat', 'ornamentTrill', 'volta', 'otherNumericSign', 'instrumentSpecific']);
 const NH_MAIN = new Set(['noteheadFull', 'noteheadHalf', 'noteheadWhole']);
@@ -205,6 +206,58 @@ function evalPage(page, outDir) {
 			idsrStaffToGt.set(st.id, g.id);
 		}
 	}
+	// (rigla strictă) fiecare bucată a fiecărui rând → eticheta MuNG cu cele mai multe eșantioane (fără staffSpace): o linie a
+	// portativului potrivit, linia ALTUI portativ sau alt simbol. Linia principală a rândului = linia portativului cu cele mai
+	// multe eșantioane în rând. Verdict (majoritate, fără prag nou):
+	//   amestecat  — liniile principale nu sunt 5 linii distincte în ordinea normalei (un rând cu bucăți dar fără nicio linie a
+	//                portativului contează ca rând fals), sau un rând are mai multe eșantioane pe ALTE linii decât pe linia lui,
+	//                sau S IDSR / S MuNG iese din toleranța S_TOL. Un portativ amestecat e FALS: nu se numără găsit sau parțial;
+	//   contaminat — structura e corectă, dar un rând conține și bucăți de pe alte linii sau din alte simboluri;
+	//   curat      — fiecare bucată stă pe linia rândului ei. (Un rând fără nicio primitivă e neverificabil, nu e o greșeală.)
+	const purity = new Map(); // portativ IDSR → { verdict, why, rows, sRatio, gt }
+	for (const st of G.staves) {
+		const gid = idsrStaffToGt.get(st.id);
+		if (gid === undefined) continue;
+		const g = gt.byId.get(gid);
+		const lines = g.out.map((o) => gt.byId.get(o)).filter((t) => t && t.cls === 'staffLine').sort((a, b) => (a.top + a.h / 2) - (b.top + b.h / 2));
+		const why = [], rows = [];
+		for (const row of st.rows) {
+			const onLine = new Map(); // indexul liniei portativului → eșantioane
+			let otherLine = 0, otherSym = 0, nPieces = 0;
+			for (const id of row.lineIds || []) {
+				const L = lineOf(id);
+				if (!L) continue;
+				nPieces++;
+				const votes = new Map(), smp = polySamples(L.points);
+				for (const [x, y] of smp) for (const n of hitsAt(x, y)) if (n.cls !== 'staffSpace') votes.set(n, (votes.get(n) || 0) + 1);
+				let best = null, bk = 0;
+				for (const [n, k] of votes) if (k > bk || (k === bk && best && n.id < best.id)) { best = n; bk = k; }
+				const li = best ? lines.indexOf(best) : -1;
+				if (li >= 0) onLine.set(li, (onLine.get(li) || 0) + smp.length);
+				else if (best && best.cls === 'staffLine') otherLine += smp.length;
+				else otherSym += smp.length;
+			}
+			let main = -1, mk = 0, rest = 0;
+			for (const [li, k] of onLine) if (k > mk) { main = li; mk = k; }
+			for (const [li, k] of onLine) if (li !== main) rest += k;
+			rows.push({ main, mainLen: mk, otherLine: rest + otherLine, otherSym, pieces: nPieces });
+			if (nPieces && main < 0) why.push('rând fără linia portativului');
+			if (main >= 0 && rest + otherLine > mk) why.push('rând majoritar pe alte linii');
+		}
+		const known = rows.filter((r) => r.main >= 0).map((r) => r.main);
+		if (new Set(known).size !== known.length) why.push('două rânduri pe aceeași linie');
+		else {
+			let up = true, down = true;
+			for (let i = 1; i < known.length; i++) { if (known[i] < known[i - 1]) up = false; if (known[i] > known[i - 1]) down = false; }
+			if (!up && !down) why.push('rânduri în altă ordine');
+		}
+		const gS = (() => { const ys = lines.map((t) => t.top + t.h / 2); const d = []; for (let i = 1; i < ys.length; i++) d.push(ys[i] - ys[i - 1]); d.sort((a, b) => a - b); return d.length ? d[d.length >> 1] : null; })();
+		const sRatio = gS ? st.S / gS : null;
+		if (sRatio !== null && (sRatio < 1 - S_TOL || sRatio > 1 / (1 - S_TOL))) why.push('S deviat');
+		const dirty = rows.some((r) => r.otherLine > 0 || r.otherSym > 0);
+		purity.set(st.id, { verdict: why.length ? 'amestecat' : dirty ? 'contaminat' : 'curat', why: [...new Set(why)], rows, sRatio: sRatio === null ? null : +sRatio.toFixed(3), gt: gid });
+	}
+	const verdictOf = (m) => (purity.get(m.idsr) || {}).verdict;
 	const staffLines = gt.nodes.filter((n) => n.cls === 'staffLine');
 	const slOwn = staffLines.map((n) => ownership(n).row || 0);
 	const staves = {
@@ -215,6 +268,11 @@ function evalPage(page, outDir) {
 		fp: G.staves.filter((s) => !idsrStaffToGt.has(s.id)).map((s) => s.id),
 		staffLineInkCovered: slOwn.length ? slOwn.reduce((a, b) => a + b, 0) / slOwn.length : 0,
 		signals: G.staffSignals.map((s) => s.kind),
+		// (rigla strictă, pe portativele MuNG: potrivirea cea mai bună a fiecăruia) găsite / parțiale × curat / contaminat / amestecat
+		strict: (() => { const o = {}; for (const m of staffMatch.values()) { const k = (m.cover >= 0.9 ? 'găsit-' : 'parțial-') + (verdictOf(m) || '?'); o[k] = (o[k] || 0) + 1; } return o; })(),
+		// toate portativele IDSR suprapuse peste un portativ MuNG, dar amestecate (și cele care nu sunt potrivirea cea mai bună)
+		mixed: [...purity.entries()].filter(([, p]) => p.verdict === 'amestecat').map(([id, p]) => ({ id, gt: p.gt, why: p.why, sRatio: p.sRatio, rows: p.rows })),
+		purity: [...purity.entries()].map(([id, p]) => ({ id, gt: p.gt, verdict: p.verdict, sRatio: p.sRatio })),
 	};
 	const staffCovers = (gStaffId, x) => { const m = staffMatch.get(gStaffId); return m && x >= m.x0 - S && x <= m.x1 + S; };
 	const gtStaffOf = (n) => n.out.map((o) => gt.byId.get(o)).find((t) => t && t.cls === 'staff');
@@ -440,9 +498,11 @@ function evalPage(page, outDir) {
 	}
 	const fpList = (j, kind) => j.filter((x) => !x.tp).map((x) => ({ kind, id: x.o.id, src: x.src, gt: x.srcNode ? x.srcNode.id : null, parent: x.srcNode ? parentOf.get(x.srcNode.id) || null : null, seg: [x.o.x1, x.o.y1, x.o.x2, x.o.y2].map((v) => +(+v).toFixed(0)), frac: +x.frac.toFixed(2) }));
 
-	// ── vederea condiționată: doar portativele găsite corect (MuNG acoperit ≥ 90% de un singur portativ IDSR) ──
-	const okGt = new Set([...staffMatch].filter(([g, m]) => m.cover >= 0.9).map(([g]) => g));
-	const okIdsr = new Set([...staffMatch].filter(([g, m]) => m.cover >= 0.9).map(([g, m]) => m.idsr));
+	// ── vederea condiționată: doar portativele găsite corect (MuNG acoperit ≥ 90% de un singur portativ IDSR, iar acel
+	//    portativ nu e amestecat după rigla strictă: un portativ fals nu intră în vederea „corectă”) ──
+	const okMatch = (m) => m.cover >= 0.9 && verdictOf(m) !== 'amestecat';
+	const okGt = new Set([...staffMatch].filter(([g, m]) => okMatch(m)).map(([g]) => g));
+	const okIdsr = new Set([...staffMatch].filter(([g, m]) => okMatch(m)).map(([g, m]) => m.idsr));
 	const staffOfNode = (n) => { // portativul MuNG al unui nod: direct, prin capete (tijă/grindă/linie supl./steag) sau prin bara de măsură
 		const d = gtStaffOf(n); if (d) return d.id;
 		for (const h of gt.nodes) if (NH_ALL.has(h.cls) && h.out.includes(n.id)) { const s2 = gtStaffOf(h); if (s2) return s2.id; }
@@ -471,7 +531,9 @@ function evalPage(page, outDir) {
 
 	// ── Stratul 4 (context) ──
 	const verdicts = {};
-	for (const m of B.measures) verdicts[m.verdict] = (verdicts[m.verdict] || 0) + 1;
+	// o eroare de contract în Stratul 4 se numără explicit (EROARE-L4), nu oprește evaluarea L1–L3
+	if (B && B.error) verdicts['EROARE-L4'] = 1;
+	for (const m of (B && B.measures) || []) verdicts[m.verdict] = (verdicts[m.verdict] || 0) + 1;
 	const gtMeasures = gt.nodes.filter((n) => n.cls === 'measureSeparator').length;
 
 	return {
@@ -488,7 +550,7 @@ function evalPage(page, outDir) {
 		dots: { gt: gtDots.length, hyp: dotSig.length, tp: dotTP, fp: dotFP, found: dotHit.size, fpSrc: dotFPsrc },
 		cannib,
 		coreFP: [...fpList(stemJ, 'stem'), ...fpList(beamJ, 'beam'), ...fpList(barJ, 'bar')],
-		L4: { measures: B.measures.length, verdicts, gtMeasureSeparators: gtMeasures },
+		L4: { measures: ((B && B.measures) || []).length, error: (B && B.error) || null, verdicts, gtMeasureSeparators: gtMeasures },
 		cond,
 	};
 }
@@ -516,9 +578,9 @@ function main() {
 	L.push(`# MUSCIMA++ · ${wave} · ${pages.length} pagini · motor ${engine.engine} src ${engine.src}`);
 	L.push('');
 	L.push('## Pagini');
-	L.push('| pagina | W×H | scală | S px | ms | portative GT/IDSR/găsite | capete TP/GT | tije TP/GT | măsuri L4 (verdicte) |');
+	L.push('| pagina | W×H | scală | S px | ms | portative GT/IDSR/găsite+parțiale (rigla strictă) | capete TP/GT | tije TP/GT | măsuri L4 (verdicte) |');
 	L.push('|---|---|---|---|---|---|---|---|---|');
-	for (const r of all) L.push(`| ${r.page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')} | ${r.meta.W}×${r.meta.H} | ${r.meta.scale} | ${r.meta.S === null ? '— (' + r.meta.gtS + ')' : r.meta.S} | ${r.meta.ms} | ${r.staves.gt}/${r.staves.idsr}/${r.staves.found}+${r.staves.partial}p | ${r.heads.tpMain}/${r.heads.gtMain} | ${r.stems.tp}/${r.stems.gt} | ${r.L4.measures} ${JSON.stringify(r.L4.verdicts)} |`);
+	for (const r of all) L.push(`| ${r.page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')} | ${r.meta.W}×${r.meta.H} | ${r.meta.scale} | ${r.meta.S === null ? '— (' + r.meta.gtS + ')' : r.meta.S} | ${r.meta.ms} | ${r.staves.gt}/${r.staves.idsr}/${(r.staves.strict['găsit-curat'] || 0) + (r.staves.strict['găsit-contaminat'] || 0)}+${(r.staves.strict['parțial-curat'] || 0) + (r.staves.strict['parțial-contaminat'] || 0)}p${r.staves.mixed.length ? ' · AMESTECATE ' + r.staves.mixed.length : ''} | ${r.heads.tpMain}/${r.heads.gtMain} | ${r.stems.tp}/${r.stems.gt} | ${r.L4.measures} ${JSON.stringify(r.L4.verdicts)} |`);
 	const ms = all.map((r) => r.meta.ms);
 	L.push(`\ntimp/pagină: medie ${(ms.reduce((a, b) => a + b, 0) / ms.length / 1000).toFixed(1)} s (min ${(Math.min(...ms) / 1000).toFixed(1)}, max ${(Math.max(...ms) / 1000).toFixed(1)}); S mediu (motor) ${(sum((r) => r.meta.S) / all.filter((r) => r.meta.S).length).toFixed(1)} px (min ${Math.min(...all.filter((r) => r.meta.S).map((r) => r.meta.S)).toFixed(1)}, max ${Math.max(...all.filter((r) => r.meta.S).map((r) => r.meta.S)).toFixed(1)}; pagini fără S: ${all.filter((r) => !r.meta.S).length}); S MuNG mediu ${(sum((r) => r.meta.gtS) / all.length).toFixed(1)} px`);
 	L.push('');
@@ -526,7 +588,9 @@ function main() {
 	L.push('| strat | GT | IDSR | TP (IDSR) | Recall (GT găsite) | Precizie | FP |');
 	L.push('|---|---|---|---|---|---|---|');
 	const row = (name, gtN, idsrN, tp, found, fp) => L.push(`| ${name} | ${gtN} | ${idsrN} | ${tp} | ${found} (${pct(found, gtN)}) | ${pct(tp, idsrN)} | ${fp} |`);
-	row('portative (≥90% lățime)', sum((r) => r.staves.gt), sum((r) => r.staves.idsr), sum((r) => r.staves.idsr - r.staves.fp.length), sum((r) => r.staves.found), sum((r) => r.staves.fp.length));
+	row('portative (≥90% lățime, fără puritate)', sum((r) => r.staves.gt), sum((r) => r.staves.idsr), sum((r) => r.staves.idsr - r.staves.fp.length), sum((r) => r.staves.found), sum((r) => r.staves.fp.length));
+	const stK = (k) => sum((r) => r.staves.strict[k]);
+	row('portative, rigla strictă (amestecat = fals)', sum((r) => r.staves.gt), sum((r) => r.staves.idsr), sum((r) => r.staves.idsr - r.staves.fp.length - r.staves.mixed.length), stK('găsit-curat') + stK('găsit-contaminat'), sum((r) => r.staves.fp.length + r.staves.mixed.length));
 	row('capete (plin/doime/întreagă)', sum((r) => r.heads.gtMain), sum((r) => r.heads.idsr), sum((r) => r.heads.tpMain + r.heads.tpSmall), sum((r) => r.heads.tpMain), sum((r) => r.heads.fp.length));
 	row('tije', sum((r) => r.stems.gt), sum((r) => r.stems.idsr), sum((r) => r.stems.tp), sum((r) => r.stems.found), sum((r) => r.stems.idsr - r.stems.tp));
 	row('grinzi', sum((r) => r.beams.gt), sum((r) => r.beams.idsr), sum((r) => r.beams.tp), sum((r) => r.beams.found), sum((r) => r.beams.idsr - r.beams.tp));
@@ -536,6 +600,16 @@ function main() {
 	row('puncte (ipoteze)', sum((r) => r.dots.gt), sum((r) => r.dots.hyp), sum((r) => r.dots.tp), sum((r) => r.dots.found), sum((r) => r.dots.fp));
 	L.push(`\nacoperirea cernelii liniilor de portativ de rândurile IDSR: ${pct(sum((r) => r.staves.staffLineInkCovered), all.length)} (medie pe pagini); semnale de portativ: ${JSON.stringify(all.flatMap((r) => r.staves.signals).reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {}))}`);
 	L.push(`tije duplicate (≥2 tije IDSR pe aceeași tijă MuNG): ${sum((r) => r.stems.dup)}; capete grace potrivite (noteheadFullSmall): ${sum((r) => r.heads.tpSmall)}/${sum((r) => r.heads.gtSmall)}`);
+	L.push('');
+	L.push('### Portative — rigla strictă (puritatea rândurilor)');
+	L.push('Fiecare portativ MuNG după potrivirea lui cea mai bună. Un portativ AMESTECAT (rânduri pe alte linii, două rânduri pe aceeași linie, ordine greșită sau S deviat) e FALS: nu se numără găsit sau parțial.');
+	L.push('| portative MuNG | curat | contaminat | AMESTECAT (fals) |');
+	L.push('|---|---|---|---|');
+	for (const k of ['găsit', 'parțial']) L.push(`| ${k === 'găsit' ? 'găsite (≥ 90% lățime)' : 'parțiale'} | ${stK(k + '-curat')} | ${stK(k + '-contaminat')} | ${stK(k + '-amestecat')} |`);
+	L.push(`\nportative IDSR amestecate (toate, și cele care nu sunt potrivirea cea mai bună): ${sum((r) => r.staves.mixed.length)}; portative IDSR fără niciun portativ MuNG: ${sum((r) => r.staves.fp.length)}`);
+	for (const r of all) for (const m of r.staves.mixed) L.push(`- ${r.page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')} st${m.id} (MuNG ${m.gt}): ${m.why.join(' + ')} · S IDSR / S MuNG ${m.sRatio}`);
+	const l4err = all.filter((r) => r.L4.error);
+	L.push(`\nerori de contract în Stratul 4 (pagina fără L4, numărată EROARE-L4): ${l4err.length ? l4err.map((r) => `${r.page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')}: ${r.L4.error}`).join(' · ') : 'niciuna'}`);
 	L.push('');
 	L.push('### Umplere: MuNG × IDSR (capete potrivite)');
 	const fc = {};
@@ -591,9 +665,9 @@ function main() {
 	L.push('|---|---|---|---|---|');
 	for (const [f, e] of Object.entries(famT).sort((a, b) => b[1].obj - a[1].obj)) L.push(`| ${f} | ${e.N} | ${e.eaten} (${pct(e.eaten, e.N)}) | ${e.obj} | ${e.clean} (${pct(e.clean, e.N)}) |`);
 	L.push('');
-	L.push('## Condiționat: doar pe portativele găsite corect (≥ 90% lățime)');
+	L.push('## Condiționat: doar pe portativele găsite corect (≥ 90% lățime, fără cele amestecate)');
 	const C = (f) => sum((r) => f(r.cond));
-	L.push(`portative MuNG găsite: ${C((c) => c.gtStaves)} din ${sum((r) => r.staves.gt)}`);
+	L.push(`portative MuNG găsite corect: ${C((c) => c.gtStaves)} din ${sum((r) => r.staves.gt)} (excluse ca amestecate: ${stK('găsit-amestecat')})`);
 	L.push('| strat | GT pe portative OK | găsite (recall) | IDSR pe portative OK | TP | precizie |');
 	L.push('|---|---|---|---|---|---|');
 	L.push(`| capete | ${C((c) => c.heads.gt)} | ${C((c) => c.heads.tp)} (${pct(C((c) => c.heads.tp), C((c) => c.heads.gt))}) | ${C((c) => c.heads.idsr)} | ${C((c) => c.heads.idsr - c.heads.fp.length)} | ${pct(C((c) => c.heads.idsr - c.heads.fp.length), C((c) => c.heads.idsr))} |`);
@@ -610,7 +684,7 @@ function main() {
 	for (const r of all) for (const [f, e] of Object.entries(r.cond.cannib)) { cf[f] = cf[f] || { N: 0, eaten: 0, clean: 0 }; cf[f].N += e.N; cf[f].eaten += e.eaten; cf[f].clean += e.clean; }
 	L.push(`- canibalizare pe portative OK (mâncate/N, curate): ${Object.entries(cf).sort((a, b) => b[1].eaten - a[1].eaten).map(([f, e]) => `${f} ${e.eaten}/${e.N} (curat ${e.clean})`).join(' · ')}`);
 	L.push('');
-	L.push(`Toleranțe evaluator: R_HIT=${R_HIT}px, cap în cutie ±${HEAD_TOL_S}·S, TP ≥ ${TP_FRAC * 100}% eșantioane pe clasa așteptată, nod MuNG găsit dacă ≥ ${GT_COVER * 100}% din lungime e acoperit; tijă↔grindă GT derivat (MuNG leagă grinda de cap, nu de tijă).`);
+	L.push(`Toleranțe evaluator: R_HIT=${R_HIT}px, cap în cutie ±${HEAD_TOL_S}·S, TP ≥ ${TP_FRAC * 100}% eșantioane pe clasa așteptată, nod MuNG găsit dacă ≥ ${GT_COVER * 100}% din lungime e acoperit; rigla strictă: S IDSR / S MuNG în [${1 - S_TOL}, ${+(1 / (1 - S_TOL)).toFixed(2)}]; tijă↔grindă GT derivat (MuNG leagă grinda de cap, nu de tijă).`);
 	const rep = (args.find((a) => a.startsWith('--report=')) || '').slice(9) || path.join(evDir, 'report.md');
 	fs.writeFileSync(rep, L.join('\n') + '\n');
 	console.log(L.join('\n'));
