@@ -1,6 +1,7 @@
 // IDSR · port C++17 · relations.js noteCore (Pașii 2.1–2.3): capete, tije, bare, grinzi, umplerea — DOAR din incidențele
 // grafului de trăsături. Coordonatele servesc ieșirii și ORDINII de-a lungul unei trăsături; nicio lungime, grosime,
-// unghi, raport sau prag nu decide identitatea unui obiect.
+// raport sau prag în pixeli nu decide identitatea unui obiect. Singura excepție, explicită în CLAUDE.md §3 (P-SF1,
+// stem-first): candidatul de tijă e TRANSVERSAL în cadrul θ al portativului (T) și își schimbă TREAPTA (P, ≥ ½ S).
 #pragma STDC FP_CONTRACT OFF
 
 #include <algorithm>
@@ -12,7 +13,7 @@
 
 namespace relations {
 
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke) {
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG) {
 	const auto& nodes = T.g->nodes;
 	const auto& edges = T.g->edges;
 	const auto& masses = T.g->masses;
@@ -194,11 +195,13 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	};
 	// atingerile unei trăsături cu regiunile: { region, i } (i = indicele nodului în s.nodes)
 	struct Contact { int region, i; };
+	std::vector<char> cornerReg(regions.size(), 0);             // (C4) regiunile-colț grindă–tijă: nu sunt capete
+	std::unordered_map<int, std::vector<Contact>> stubContacts; // (H1-ciot′) candidat → capul atins prin ciot
 	auto contactsOf = [&](const Stroke& s) {
 		std::vector<Contact> out;
 		for (size_t i = 0; i < s.nodes.size(); i++) {
 			const int n = s.nodes[i];
-			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); out.push_back(Contact{it == regOfMass.end() ? -1 : it->second, (int)i}); }
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); const int r = it == regOfMass.end() ? -1 : it->second; if (r >= 0 && cornerReg[r]) continue; out.push_back(Contact{r, (int)i}); }
 			auto ra = ringAt.find(n);
 			if (ra != ringAt.end()) for (int r : ra->second) {
 				if (regions[r].frame) continue;
@@ -207,10 +210,146 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				if (outside) out.push_back(Contact{r, (int)i});
 			}
 		}
+		auto sc = stubContacts.find(s.id);
+		if (sc != stubContacts.end()) for (const auto& c : sc->second) out.push_back(c);
 		return out;
 	};
-	std::vector<signed char> hasContacts(strokes.size(), -1); // (contactsOf(s).length, ținut minte: funcție pură)
+	std::vector<signed char> hasContacts(strokes.size(), -1); // (contactsOf(s).length, ținut minte; golit când C4 / H1-ciot′ îl schimbă)
 	auto touchesRegion = [&](int z) { if (hasContacts[z] < 0) hasContacts[z] = contactsOf(strokes[z]).empty() ? 0 : 1; return hasContacts[z] == 1; };
+	auto resetContacts = [&]() { std::fill(hasContacts.begin(), hasContacts.end(), (signed char)-1); };
+
+	// 3′. (P-SF1, stem-first) candidații de tijă, în cadrul θ al portativelor (staffGeometry). Excepția explicită §3:
+	//   (T) coarda capăt→capăt a trăsăturii e mai aproape de normala portativului decât de direcția lui: |Δ·n0| > |Δ·d0|
+	//       (≤ 45° față de normală; nicio verticală presupusă: cadrul e al portativului, oricât de rotit);
+	//   (P) capetele trăsăturii stau în trepte diferite ale portativului ei: |Δpoz| ≥ ½ (poz în S, 1 = un spațiu = două
+	//       trepte, deci ½ = O treaptă) — adimensional, fără pixeli; DISTINCT de cele două trepte (|Δpoz| < 1) ale brațului
+	//       de linie suplimentară din build();
+	//   (ne-bară) nu trece monoton, fără regiune, prin toate cele 5 rânduri ale aceluiași portativ.
+	// Fără portative (fără cadru), niciun candidat: tijele rămân cele de dinainte (orice trăsătură deschisă cu regiune).
+	std::vector<char> cand(strokes.size(), 0), isTr(strokes.size(), 0), isStep(strokes.size(), 0);
+	const bool haveFrame = SG && !SG->staves.empty();
+	auto provK = [&](double x, double y) { // portativul cel mai apropiat al unui punct (ca provAt din build)
+		const double U = x * SG->d0[0] + y * SG->d0[1], V = x * SG->n0[0] + y * SG->n0[1];
+		int bk = -1; double bs = 0;
+		for (size_t k = 0; k < SG->staves.size(); k++) {
+			const GStaff& St = SG->staves[k];
+			const double pv = staffPosProv(St, U, V), out = js::max({0, St.U0 - 2 * St.S - U, U - St.U1 - 2 * St.S}) / St.S, score = js::abs(pv) + 4 * out;
+			if (bk < 0 || score < bs) { bk = (int)k; bs = score; }
+		}
+		return bk;
+	};
+	auto barShape = [&](const Stroke& s) {
+		if (isStaff(s.id) || s.closed || touchesRegion(s.id)) return false;
+		js::OMap<int, std::vector<int>> seq;
+		for (int n : s.nodes) for (int z : strokesAt[n]) {
+			const RowRef R = rowOfStroke[z];
+			if (R.staff < 0) continue;
+			auto& q = seq.at(R.staff);
+			if (q.empty() || q.back() != R.row) q.push_back(R.row);
+		}
+		for (const auto& kv : seq.items) {
+			const auto& q = kv.second;
+			std::vector<int> u = q;
+			std::sort(u.begin(), u.end());
+			u.erase(std::unique(u.begin(), u.end()), u.end());
+			if (u.size() < 5) continue;
+			bool up = true, down = true;
+			for (size_t i = 1; i < q.size(); i++) { if (q[i] < q[i - 1]) up = false; if (q[i] > q[i - 1]) down = false; }
+			if (up || down) return true;
+		}
+		return false;
+	};
+	if (haveFrame) {
+		const auto d0 = SG->d0, n0 = SG->n0;
+		for (const auto& s : strokes) {
+			if (isStaff(s.id) || s.closed || s.ends.size() != 2) continue;
+			const auto &a = nodes[s.ends[0]], &b = nodes[s.ends[1]];
+			const double dx = b.x - a.x, dy = b.y - a.y, du = dx * d0[0] + dy * d0[1], dv = dx * n0[0] + dy * n0[1];
+			isTr[s.id] = js::abs(dv) > js::abs(du) ? 1 : 0;                                    // (T)
+			const int k = provK((a.x + b.x) / 2, (a.y + b.y) / 2);
+			if (k < 0) continue;
+			const GStaff& St = SG->staves[k];
+			const double pa = staffPosProv(St, a.x * d0[0] + a.y * d0[1], a.x * n0[0] + a.y * n0[1]), pb = staffPosProv(St, b.x * d0[0] + b.y * d0[1], b.x * n0[0] + b.y * n0[1]);
+			isStep[s.id] = js::abs(pa - pb) >= 0.5 ? 1 : 0;                                    // (P)
+			if (isTr[s.id] && isStep[s.id] && !barShape(s)) cand[s.id] = 1;                    // (ne-bară)
+		}
+	}
+	// regiunile atinse DIRECT de un candidat (contactele brute, înainte de C4 / H1-ciot′)
+	std::vector<char> directByCand(regions.size(), 0);
+	for (const auto& s : strokes) if (cand[s.id]) for (const auto& c : contactsOf(s)) if (c.region >= 0) directByCand[c.region] = 1;
+
+	// (C4) colțul grindă–tijă: candidat cu regiuni la AMBELE extreme; o extremă e colț dacă din regiunea ei (masă), prin
+	// trăsături care nu sunt nici rând, nici candidat (și prin masele lor), se ajunge la un nod al ALTUI candidat — iar din
+	// cealaltă nu. Masa-colț nu e cap: e cerneala comună a grinzii cu tija (partea liberă a tijei trece prin ea).
+	if (haveFrame) {
+		auto reachesOther = [&](int rid, int self) {
+			const Region& R = regions[rid];
+			if (R.ring || R.mass < 0) return false;
+			std::vector<int> q; std::unordered_set<int> seenN, seenZ, seenM{R.mass};
+			for (int n : masses[R.mass].nodes) if (seenN.insert(n).second) q.push_back(n);
+			for (size_t h = 0; h < q.size(); h++) {
+				const int n = q[h];
+				for (int z : strokesAt[n]) {
+					if (z == self || isStaff(z)) continue;
+					if (cand[z]) return true;
+					if (!seenZ.insert(z).second) continue;
+					for (int m : strokes[z].nodes) {
+						if (seenN.insert(m).second) q.push_back(m);
+						for (int mm : nodes[m].masses) if (seenM.insert(mm).second) for (int m2 : masses[mm].nodes) if (seenN.insert(m2).second) q.push_back(m2);
+					}
+				}
+			}
+			return false;
+		};
+		std::vector<int> mark;
+		for (const auto& s : strokes) {
+			if (!cand[s.id]) continue;
+			const auto cs = contactsOf(s);
+			if (cs.empty()) continue;
+			const auto pos = posOf(s);
+			const double L = pos.back();
+			int iLo = cs[0].i, iHi = cs[0].i;
+			for (const auto& c : cs) { iLo = std::min(iLo, c.i); iHi = std::max(iHi, c.i); }
+			if ((pos[iLo] > 0) || (L - pos[iHi] > 0)) continue; // doar regiuni la ambele extreme
+			std::vector<int> side[2];
+			for (const auto& c : cs) { if (c.region < 0) continue; if (c.i == iLo && !contains(side[0], c.region)) side[0].push_back(c.region); if (c.i == iHi && !contains(side[1], c.region)) side[1].push_back(c.region); }
+			bool reach[2] = {false, false};
+			for (int k = 0; k < 2; k++) for (int r : side[k]) if (reachesOther(r, s.id)) { reach[k] = true; break; }
+			if (reach[0] == reach[1]) continue;
+			const int k = reach[0] ? 0 : 1;
+			bool shared = false; for (int r : side[k]) if (contains(side[1 - k], r)) shared = true;
+			if (shared) continue;
+			for (int r : side[k]) if (!regions[r].ring) mark.push_back(r);
+		}
+		for (int r : mark) cornerReg[r] = 1;
+		resetContacts();
+	}
+
+	// (H1-ciot′) tija ruptă la o joncțiune (linia portativului, un colț): candidat fără regiune; din nodul unui CAPĂT al lui
+	// pleacă un ciot — trăsătură deschisă, nici rând, nici candidat, transversală (T) și în aceeași treaptă (non-P) — care
+	// atinge exact o regiune G, neatinsă direct de alt candidat; condiția ține la un singur capăt. Ciotul e aceeași trăsătură
+	// de pix, ruptă de schelet la joncțiune (cauza de fond: încrucișarea X din strokeIndex cere aceeași primitivă — backlog L2).
+	if (haveFrame) {
+		std::unordered_map<int, std::vector<Contact>> add;
+		for (const auto& s : strokes) {
+			if (!cand[s.id] || !contactsOf(s).empty() || s.ends.size() != 2) continue;
+			int got[2] = {-1, -1};
+			for (int k = 0; k < 2; k++) {
+				std::vector<int> G;
+				for (int q : strokesAt[s.ends[k]]) {
+					if (q == s.id || isStaff(q) || cand[q] || strokes[q].closed) continue;
+					if (!(isTr[q] && !isStep[q])) continue;
+					for (const auto& c : contactsOf(strokes[q])) if (c.region >= 0 && !contains(G, c.region)) G.push_back(c.region);
+				}
+				if (G.size() == 1 && !directByCand[G[0]]) got[k] = G[0];
+			}
+			if ((got[0] >= 0) == (got[1] >= 0)) continue;
+			const int k = got[0] >= 0 ? 0 : 1;
+			add[s.id].push_back(Contact{got[k], k == 0 ? 0 : (int)s.nodes.size() - 1});
+		}
+		for (auto& kv : add) for (auto& c : kv.second) stubContacts[kv.first].push_back(c);
+		resetContacts();
+	}
 
 	// 4. tijele
 	auto& stems = C.stems;
@@ -218,6 +357,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	std::unordered_map<int, int> stemOf;
 	for (const auto& s : strokes) {
 		if (isStaff(s.id) || s.closed) continue;
+		if (haveFrame && !cand[s.id]) continue; // (S0) doar candidații de tijă
 		const auto cs = contactsOf(s);
 		if (cs.empty()) continue;
 		const auto pos = posOf(s);
@@ -261,6 +401,28 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		if (st.free < 0) continue;
 		const auto& n = strokes[st.stroke].nodes;
 		for (int i = 0; i < (int)n.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) { auto& l = freeAt.at(n[i]); if (!contains(l, st.id)) l.push_back(st.id); }
+		// (lanț) partea liberă continuă peste linia portativului: în nodul liber se întâlnește exact un alt candidat, fără
+		// regiune și care nu e tijă, iar în nod nu mai e nimic decât rânduri; iterativ, fără întoarcere
+		if (haveFrame && strokes[st.stroke].ends.size() == 2) {
+			int cur = st.stroke, fn = strokes[st.stroke].ends[st.free == 1 ? 1 : 0];
+			std::unordered_set<int> seenZ{cur};
+			for (;;) {
+				int q = -1, nq = 0; bool other = false;
+				for (int z : strokesAt[fn]) {
+					if (z == cur || isStaff(z)) continue;
+					const Stroke& Q = strokes[z];
+					if (cand[z] && !stemOf.count(z) && !Q.closed && Q.ends.size() == 2 && (Q.ends[0] == fn || Q.ends[1] == fn) && !touchesRegion(z) && !seenZ.count(z)) { q = z; nq++; }
+					else other = true;
+				}
+				if (nq != 1 || other) break;
+				for (int m : strokes[q].nodes) { auto& l = freeAt.at(m); if (!contains(l, st.id)) l.push_back(st.id); }
+				seenZ.insert(q);
+				fn = strokes[q].ends[0] == fn ? strokes[q].ends[1] : strokes[q].ends[0];
+				cur = q;
+			}
+		}
+		// (C4) masa-colț de pe partea liberă e a grinzii: nodurile ei sunt pe partea liberă a tijei
+		for (int i = 0; i < (int)n.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) for (int mm : nodes[n[i]].masses) { auto it = regOfMass.find(mm); if (it == regOfMass.end() || !cornerReg[it->second]) continue; for (int m2 : masses[mm].nodes) { auto& l = freeAt.at(m2); if (!contains(l, st.id)) l.push_back(st.id); } }
 	}
 	// (bucățile: trăsături fără regiuni, nu de portativ, nu tije; o muchie de portativ CONȚINUTĂ și în banda primitivei
 	//  care deține bucata e cerneala comună a grinzii cu linia: capetele muchiei sunt ale grinzii)
@@ -268,6 +430,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	std::vector<Piece> allPieces;
 	for (const auto& b : strokes) {
 		if (isStaff(b.id) || stemOf.count(b.id) || touchesRegion(b.id)) continue;
+		if (cand[b.id]) continue; // (S2) un candidat de tijă nu e bucată de grindă
 		ISet ids;
 		for (int e : b.edges) if (!edges[e].lineIds.empty()) { const int id = edges[e].lineIds[0]; if (!rowOf.has(id)) ids.add(id); }
 		ISet ns, ext;

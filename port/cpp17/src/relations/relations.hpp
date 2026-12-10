@@ -100,6 +100,16 @@ struct StaffGeom {
 	std::vector<RowRef> rowOfStroke; // trăsătură → rând (staff −1 = nu e rând)
 };
 StaffGeom staffGeometry(const Topo& T, const StaffCore& SC, const std::vector<lines::LineP>& lines);
+// Coordonatele de portativ ale unui punct (sistemul provizoriu, cadrul θ): 0 = linia din mijloc, ±2 = liniile de margine,
+// în S (1 = un spațiu = două trepte); folosite de build() (poziția capului) și de noteCore (condiția P a tijelor)
+inline double staffPosProv(const GStaff& St, double U, double V) {
+	double r[5];
+	for (int k = 0; k < 5; k++) r[k] = St.rows[k].a + St.rows[k].b * U;
+	if (V <= r[0]) return -2 - (r[0] - V) / js::max2(1e-9, r[1] - r[0]);
+	if (V >= r[4]) return 2 + (V - r[4]) / js::max2(1e-9, r[4] - r[3]);
+	for (int k = 0; k < 4; k++) if (V <= r[k + 1]) return k - 2 + (V - r[k]) / js::max2(1e-9, r[k + 1] - r[k]);
+	return 2;
+}
 
 // ------------------------------------------------------------------ 4. nucleul notelor (noteCore, Pașii 2.1–2.3)
 struct Region {
@@ -130,7 +140,8 @@ struct CoreStem {
 struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
 struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; };
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke);
+// SG: cadrul θ și portativele (staffGeometry) pentru candidații de tijă (T, P); fără portative, nicio trăsătură nu e filtrată
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG);
 
 // ------------------------------------------------------------------ 5. ieșirea (contractul nucleului, CP3)
 struct OStaff { int id = 0; double S = 0, thickness = 0, U0 = 0, U1 = 0; std::vector<GRow> rows; int system = 0; };

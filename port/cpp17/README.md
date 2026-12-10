@@ -122,6 +122,34 @@ Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăp
 
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
 
+**Tijele — stem-first** (Stratul 3, `src/relations/notes.cpp` · `noteCore`; deciziile D-SF-1…6 din 2026-12-10, pilotul
+P-SF1). Capetele se ancorează numai pe tije, iar tijele vin numai din candidații de mai jos. Excepția explicită din
+CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portativelor (`staffGeometry`: `d0` = direcția,
+`n0` = normala) și pozițiile `staffPosProv` (în S: 1 = un spațiu = două trepte):
+- **(S0) candidatul de tijă**: o trăsătură deschisă cu două capete, nici rând de portativ, care e
+  - **T** (transversală): coarda capăt→capăt are |Δ·n0| > |Δ·d0| (≤ 45° față de normala portativului; nicio verticală
+    absolută — cadrul e al portativului, oricât de rotit);
+  - **P** (schimbă treapta): pozițiile capetelor, pe portativul cel mai apropiat de mijlocul coardei, diferă cu ≥ ½ (o
+    treaptă). Adimensional, fără pixeli: o tijă poate fi oricât de scurtă sau de lungă dacă trece de o treaptă. Treapta
+    lui P e distinctă de cele două trepte (|Δpoz| < 1) ale brațului de linie suplimentară;
+  - **ne-bară**: nu trece monoton, fără regiune, prin toate cele 5 rânduri ale aceluiași portativ.
+  O trăsătură cu regiune care nu e candidat nu mai e tijă (fragmentele de linie de portativ, de linie suplimentară, de
+  grindă și bucățile de alterații dispar din tije). Fără portative (fără cadru), regula de dinainte rămâne: orice
+  trăsătură deschisă cu regiune.
+- **(S2)** Un candidat de tijă nu e bucată de grindă (grinda rămâne lanțul de incidență între părțile libere a ≥ 2 tije,
+  cu Menger).
+- **(C4) colțul grindă–tijă**: un candidat cu regiuni la ambele extreme, dintre care exact o extremă e masă din care se
+  ajunge — prin trăsături care nu sunt nici rând, nici candidat, și prin masele lor — la ALT candidat: acea masă e
+  cerneala comună a grinzii cu tija, nu un cap; nodurile ei trec pe partea liberă a tijei.
+- **(H1-ciot′) tija ruptă la o joncțiune**: un candidat fără regiune, din nodul unui capăt al căruia pleacă un ciot —
+  trăsătură deschisă, nici rând, nici candidat, T și fără schimbare de treaptă — care atinge exact o regiune, neatinsă
+  direct de alt candidat; condiția ține la un singur capăt. Capul e atins prin ciot.
+- **(lanț)** Partea liberă a unei tije continuă peste linia portativului: în nodul liber se întâlnește exact un alt
+  candidat, fără regiune și care nu e tijă, iar în nod nu mai e nimic altceva decât rânduri; iterativ.
+Cauza de fond a tijei rupte la linie e în Stratul 2: încrucișarea X din `strokeIndex` (`topo.cpp`) continuă trăsătura
+peste rând doar dacă ambele bucăți au aceeași primitivă L1 (backlog L2). Notele întregi (cap fără tijă) nu sunt citite
+de nucleu.
+
 `brain` = Stratul 4 nativ (vezi „Stratul 4” mai jos), calculat DOAR din JSON-ul `relations` (motorul îl scrie, apoi îl
 citește înapoi: Stratul 4 nu vede structurile interne, pixelii sau `res.lines`).
 

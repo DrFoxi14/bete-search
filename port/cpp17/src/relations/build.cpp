@@ -21,15 +21,7 @@ constexpr double DEG = js::PI / 180;
 // unghiul dintre două direcții axiale (0…π)
 inline double angDiff(double a, double b) { const double d = js::mod(js::abs(a - b), js::PI); return d > js::PI / 2 ? js::PI - d : d; }
 
-// Coordonatele de portativ ale unui punct (sistemul provizoriu): 0 = linia din mijloc, ±2 = liniile de margine, în S
-double staffPosProv(const GStaff& St, double U, double V) {
-	double r[5];
-	for (int k = 0; k < 5; k++) r[k] = St.rows[k].a + St.rows[k].b * U;
-	if (V <= r[0]) return -2 - (r[0] - V) / js::max2(1e-9, r[1] - r[0]);
-	if (V >= r[4]) return 2 + (V - r[4]) / js::max2(1e-9, r[4] - r[3]);
-	for (int k = 0; k < 4; k++) if (V <= r[k + 1]) return k - 2 + (V - r[k]) / js::max2(1e-9, r[k + 1] - r[k]);
-	return 2;
-}
+// (staffPosProv: relations.hpp, comună cu noteCore)
 // pătratul în JS: x ** 2 = x · x
 inline double sq(double x) { return x * x; }
 } // namespace
@@ -171,7 +163,7 @@ Out build(const lines::Result& R) {
 	const double S0 = median(Ss);
 
 	// --- NUCLEUL (Pașii 2.1–2.3): capete, tije, bare de măsură, grinzi — numai din graful trăsăturilor (noteCore) ---
-	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke);
+	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG);
 	const auto& rowOf = SG.rowOf;
 	const auto& gN = T.g->nodes;
 	const auto& gE = T.g->edges;
