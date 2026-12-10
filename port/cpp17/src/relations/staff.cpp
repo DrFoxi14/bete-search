@@ -13,6 +13,10 @@
 // pe panglica comună cu rangurile nealiniate (> ½ S), cu infirmarea rândului sărit; (2) unirea rang cu rang (≤ ½ S) a
 // fragmentelor aceluiași portativ; (3) bara de sistem — o transversală prin ≥ 2 portative compatibile, întregi și în
 // ordine — e martor pentru fiecare.
+// Pilotul P4 (2026-12-10): (2g) coerența rândului la creștere — o bucată intră într-un rang doar dacă, unde se suprapune
+// de-a lungul cu o bucată a lui, coincide cu ea pe transversală la ≤ ½ S; (fereastra decalată) cerneala paralelă străină
+// de pe locul unui al 6-lea rând care acoperă rândul extrem opus face din candidat o fereastră dintr-o stivă de 6 —
+// incompatibil (expus: portative-incompatibile, `decalat`).
 #pragma STDC FP_CONTRACT OFF
 
 #include <cmath>
@@ -145,7 +149,7 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		}
 		return js::atan2(y, x) / 2;
 	};
-	struct Geo { bool ok = false, ordered = false; double th = 0, par = 0, cons = 0, E = js::INF, H = 0; };
+	struct Geo { bool ok = false, ordered = false; double th = 0, par = 0, cons = 0, E = js::INF, H = 0; int shift = -1, shiftBy = -1; };
 	struct UV { std::vector<double> u, v; double lo = js::INF, hi = -js::INF; };
 	auto uvOf = [&](const ISet& r, double th) {
 		UV o;
@@ -189,6 +193,37 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		g.ordered = pos || neg;
 		g.E = g.ordered && mn > 0 ? mx / mn : js::INF;
 		g.ok = g.ordered && g.E <= E_MAX && g.par <= PAR_MAX && g.cons <= CONS_MAX;
+		// (fereastra decalată, P4) un portativ are 5 linii. Pe poziția unui al 6-lea rând — un interval adiacent dincolo de
+		// rândul extrem e, la ≤ ½ S —, cerneala deschisă, străină candidatului (nici rând, nici martor) și paralelă cu θ
+		// (≤ 8°) care, pe porțiunea unde se suprapune cu rândul extrem OPUS o, ajunge la ambele lui capete de-a lungul, face
+		// din cele 5 rânduri o fereastră dintr-o stivă de 6: candidatul nu e compatibil (expus: decalat = e, by = o trăsătură
+		// a celui de-al 6-lea rând). Doar ordinea proiecțiilor, un interval al candidatului însuși, ½ S și 8° (aprobate);
+		// fără px, fără grosime, fără orizontală, fără „e grindă”.
+		if (g.ok) {
+			std::array<double, 5> vm{}, lo{}, hi{};
+			for (int k = 0; k < 5; k++) { const UV r = uvOf(G.rows[k], g.th); vm[k] = medianOf(r.v); lo[k] = r.lo; hi[k] = r.hi; }
+			const double tol = RANK_TOL * g.H / 4;
+			for (int e : {0, 4}) {
+				const int o = 4 - e, inn = e == 0 ? 1 : 3;
+				const double target = vm[e] + (vm[e] - vm[inn]);
+				double yLo = js::INF, yHi = -js::INF;
+				int by = -1;
+				for (int z = 0; z < N; z++) {
+					if (strokes[z].closed || spts[z].size() < 2 || acute(sdir[z], g.th) > PAR_MAX || G.witnesses.has(z)) continue;
+					bool mine = false;
+					for (const auto& r : G.rows) if (r.has(z)) { mine = true; break; }
+					if (mine) continue;
+					ISet one;
+					one.add(z);
+					const UV Z = uvOf(one, g.th);
+					if (Z.hi < lo[o] || Z.lo > hi[o]) continue;
+					if (js::abs(medianOf(Z.v) - target) > tol) continue;
+					yLo = js::min2(yLo, Z.lo); yHi = js::max2(yHi, Z.hi);
+					if (by < 0) by = z;
+				}
+				if (yLo <= lo[o] && yHi >= hi[o]) { g.ok = false; g.shift = e; g.shiftBy = by; break; }
+			}
+		}
 		return g;
 	};
 	// alinierea a doi candidați în cadrul lor comun: mediana fiecărui rang pe TOT rândul (pe o fereastră comună, câteva bucăți
@@ -221,6 +256,27 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		}
 		return a;
 	};
+	// (2g, P4) coerența unui rând la creștere: o bucată z intră în rangul k doar dacă, oriunde se suprapune DE-A LUNGUL cu
+	// o bucată a rangului k, cele două coincid pe transversală la ≤ ½ S (cadrul și S ale candidatului); fără suprapunere —
+	// continuare peste un gol — regula nu spune nimic
+	auto rowFits = [&](const Group& G, int k, int z) {
+		if (G.rows[k].has(z)) return true;
+		const Geo g = geoOf(G, 0);
+		if (!(g.H > 0)) return true;
+		const double tol = RANK_TOL * g.H / 4;
+		ISet one;
+		one.add(z);
+		const UV Z = uvOf(one, g.th);
+		for (int y : G.rows[k].v) {
+			ISet oy;
+			oy.add(y);
+			const UV Y = uvOf(oy, g.th);
+			const double lo = js::max2(Z.lo, Y.lo), hi = js::min2(Z.hi, Y.hi);
+			if (!(lo <= hi)) continue;
+			if (js::abs(medIn(Z, lo, hi) - medIn(Y, lo, hi)) > tol) return false;
+		}
+		return true;
+	};
 	auto joined = [&](const Group& G, const Prop& P, Rows& out) -> bool {
 		const std::vector<int> rev(P.m.rbegin(), P.m.rend());
 		for (const std::vector<int>* mp : {&P.m, &rev}) {
@@ -246,6 +302,9 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 				}
 				if (!all) continue;
 			}
+			bool fits = true;
+			for (int k = 0; k < 5 && fits; k++) if (!rowFits(G, k, m[k])) fits = false;
+			if (!fits) continue;
 			Rows rows;
 			for (int k = 0; k < 5; k++) { rows[k] = G.rows[k]; rows[k].add(m[k]); }
 			bool bad = false;
@@ -428,6 +487,9 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 						bool up = true, down = true;
 						for (size_t i2 = 1; i2 < rr.size(); i2++) { if (!(rr[i2] > rr[i2 - 1])) up = false; if (!(rr[i2] < rr[i2 - 1])) down = false; }
 						if (!up && !down) continue;
+						bool fits = true;
+						for (int k = 0; k < 5 && fits; k++) if (!G.rows[k].has(m[k]) && !endOnly(m[k]) && !rowFits(G, k, m[k])) fits = false;
+						if (!fits) continue;
 						for (int k = 0; k < 5; k++) { const int z = m[k]; if (!G.rows[k].has(z) && !endOnly(z)) { G.rows[k].add(z); role[z] = 1; changed = true; } }
 					}
 				}
@@ -464,7 +526,7 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 					for (int b : bs) {
 						std::vector<int> ys;
 						for (int y : endsAt(b)) if (!G.rows[k].has(y)) ys.push_back(y);
-						if (ys.size() == 1 && !role[ys[0]] && !f[ys[0]]) { G.rows[k].add(ys[0]); role[ys[0]] = 1; changed = true; }
+						if (ys.size() == 1 && !role[ys[0]] && !f[ys[0]] && rowFits(G, k, ys[0])) { G.rows[k].add(ys[0]); role[ys[0]] = 1; changed = true; }
 					}
 				}
 			}
@@ -483,7 +545,11 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 			for (size_t i = 1; i < r.size(); i++) {
 				std::vector<int> p;
 				const int target = r[i];
-				if (path(r[0], [&](int y) { return y == target; }, f, strict, p)) for (int z : p) if (G.rows[k].add(z)) again = true;
+				if (path(r[0], [&](int y) { return y == target; }, f, strict, p)) {
+					bool fits = true;
+					for (int z : p) if (!rowFits(G, k, z)) fits = false;
+					if (fits) for (int z : p) if (G.rows[k].add(z)) again = true;
+				}
 			}
 		}
 	}
@@ -518,7 +584,11 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		if (std::isfinite(g.E)) kv.push_back({"E", jnum(g.E)});
 		kv.push_back({"parDeg", jnum(g.par / DEGR)});
 		kv.push_back({"consDeg", jnum(g.cons / DEGR)});
-		kv.push_back({"note", jstr("candidat valid incompatibil geometric (§3, Stratul 2): rânduri neordonate sau intervale inegale (E > 3), rânduri neparalele (> 8°) sau direcție străină paginii (> 6°)")});
+		if (g.shift >= 0) {
+			kv.push_back({"decalat", jnum(g.shift)});
+			kv.push_back({"by", jnum(g.shiftBy)});
+			kv.push_back({"note", jstr("candidat valid incompatibil (§3, Stratul 2): fereastră decalată — cerneala paralelă de pe locul unui al 6-lea rând, dincolo de rândul extrem `decalat` (0 sau 4), acoperă rândul extrem opus: cele 5 rânduri sunt o fereastră dintr-o stivă de 6")});
+		} else kv.push_back({"note", jstr("candidat valid incompatibil geometric (§3, Stratul 2): rânduri neordonate sau intervale inegale (E > 3), rânduri neparalele (> 8°) sau direcție străină paginii (> 6°)")});
 		out.signals.push_back(jobj(kv));
 	}
 	struct Refute { int by = -1; const char* rule = ""; };

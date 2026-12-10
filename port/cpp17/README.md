@@ -99,8 +99,13 @@ LUI, fără px, fără grosime și fără orizontală presupusă:
   vreunui candidat, fiecare o dată.
 Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăpată ≤ 6°), cu margine. Pe această geometrie:
 - **(1a)** Un candidat valid incompatibil nu intră în conflicte, nu se extinde și nu blochează extinderea altora. E expus
-  în `staffSignals`, cu valorile măsurate: `portative-incompatibile` `{rows, witnesses, ordered, E?, parDeg, consDeg}`.
-  `E` lipsește când rândurile nu sunt ordonate.
+  în `staffSignals`, cu valorile măsurate: `portative-incompatibile` `{rows, witnesses, ordered, E?, parDeg, consDeg,
+  decalat?, by?}`. `E` lipsește când rândurile nu sunt ordonate; `decalat` și `by` apar doar la fereastra decalată.
+- **(fereastra decalată, pilotul P4)** Un portativ are 5 linii. Pe locul unui al 6-lea rând — un interval adiacent dincolo
+  de rândul extrem e (0 sau 4), la ≤ ½ S — se adună cerneala deschisă, străină candidatului (nici rând, nici martor) și
+  paralelă cu el (≤ 8°). Dacă ea, pe porțiunea unde se suprapune cu rândul extrem opus, ajunge la ambele lui capete, cele
+  5 rânduri sunt o fereastră dintr-o stivă de 6 (falsul „4 linii + grindă”): candidatul e incompatibil ca la (1a), cu
+  `decalat` = e și `by` = o trăsătură a celui de-al 6-lea rând. Fără grosime și fără „e grindă”.
 - **(1b)** Doi candidați compatibili pe aceeași panglică (suprapuși de-a lungul ȘI pe transversală), cu rangurile
   nealiniate (> ½ S), sunt în conflict și fără trăsătură comună. Un rând al unuia strict între două rânduri consecutive
   ale celuilalt înseamnă că acela sare o linie: e infirmat, cu regula `rând-sărit` în `portative-infirmate`.
@@ -110,6 +115,10 @@ Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăp
 - **(3)** Bara de sistem: o transversală cu ≥ 2 blocuri consecutive disjuncte, fiecare exact cele 5 ranguri ale unui
   candidat compatibil, în ordine și fără altă atingere înăuntru, e martor pentru fiecare. Cerneala dintre portative și de
   la capete nu contează; ≥ 2 portative întregi exclud tijele.
+- **(2g, pilotul P4)** Coerența rândului la creștere (unirea propunerilor, ferestrele, linia întreruptă, drumurile
+  capăt–capăt): o bucată intră în rangul k doar dacă, oriunde se suprapune de-a lungul cu o bucată a rangului, coincide cu
+  ea pe transversală la ≤ ½ S (cadrul și S ale candidatului). Fără suprapunere — continuare peste un gol — regula nu spune
+  nimic. Ține bara de început / sfârșit de sistem și grinzile departe de rânduri; e condiția ferestrei decalate.
 
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
 
