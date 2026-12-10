@@ -20,7 +20,8 @@ De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`line
                           #   și build/rat_check (verificarea aritmeticii Stratului 4, pentru test/brain-cpp.js),
                           #   build/loop_check (test/relations-cpp.js), build/idsr_inject (UNEALTĂ DE TEST, compilată în
                           #   paralel cu motorul: semnale injectate în contractul Stratului 3 înainte de Stratul 4, pentru
-                          #   citire-concurentă în test/idsr-format.js; antetul HEAD poartă motorul „idsr-inject (test)”)
+                          #   citire-concurentă și, cu „flagAlt”, steag-ambiguu / punct-ambiguu în test/idsr-format.js;
+                          #   antetul HEAD poartă motorul „idsr-inject (test)”)
     INSPECT=0 ./build.sh  # fără inspect (producție): detect + relations + brain; orice "want" nevid e refuzat explicit
     OUT=build/idsr-app INSPECT=0 ./build.sh   # binarul de producție al aplicației (app/server îl construiește singur)
 
@@ -190,6 +191,22 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   (null la notă). Refuzuri stricte în `input.cpp` (tije inexistente / numite de două semnale, capete diferite de ale
   tijelor, clasă / formă / hooks invalide). Stratul 3 nu emite încă semnalul: e exersat de `test/brain-cpp.js` (cazuri
   izolate + mutațiile contractului real) și de `build/idsr_inject` în `test/idsr-format.js`.
+- **Steaguri și puncte de augmentare (Valul 1, contractul Stratului 3 → Stratul 4)**: Stratul 3 nu le afirmă niciodată
+  (orice prag relativ la spațiul de portativ e doar o poartă de propunere, §3). `steag-ambiguu` `{stems: [s], heads,
+  flags: k, source: "separat" | "cârlig-în-tijă" | "cârlig-în-tijă+separat", items, readings, evidence}` + citirea tijei
+  `alternatives[]: {beamCount: beamCount + k, source: "steag"}` — incidența: cerneala (`items`, trăsături din
+  `G.unexplained`) atinge doar partea liberă a unei tije fără grinzi / grindă expusă, fără cap / bară / altă tijă;
+  cârligul: drumul tijei se întoarce după vârful ei (ordinea pe drum). `punct-ambiguu` `{stems: [s], heads, dots: d,
+  items, readings}` — cerneală izolată (nu atinge nimic) strict la dreapta capului în ordinea `u`, strict între două
+  linii consecutive ale portativului (un spațiu) al cărui mijloc e la cel mult ½ de poziția capului, fără alt cap /
+  tijă / bară între (staccato-ul, deasupra / dedesubt, nu e
+  propus). Stratul 4: câte o variabilă binară pe tijă (0 = fără ipoteză; 1 = nivelul + k ca o grindă, respectiv
+  durata × (2 − 2^−d)); garda ipotezelor: se evaluează doar într-o măsură închisă fără altă cerneală necitită (punct
+  fix), altfel semnalul de măsură `ipoteză-neevaluată` (`măsură-deschisă` · `cerneală-neexplicată` · `fără-măsură`) și
+  cerneala cu rolul fără ipoteză; o măsură cu ipoteze evaluate nu e martor al metrului și se rezolvă singură; cerneala
+  ipotezei e `scutit` cât variabila e nehotărâtă, `explicat` când ecuația o alege, rolul fără ipoteză când o respinge
+  (și, cu toate respinse, verdictul revine la cel fără ipoteze); într-o măsură `incomplet` variabila rămâne nehotărâtă.
+  H6 interzice tupletul implicit peste ele. `events[].flags` / `dots` = k / d ale ipotezei; `unexplained[].var`.
 - **Semnalele măsurii**: `posibil-polifonie` (doar pe exces cu tije în ambele sensuri: un deficit nu se explică prin
   voci), `portative-nealiniate` (aceleași bare de sistem, totaluri diferite), `grupă-necontiguă`, `grupă-peste-măsuri`,
   `grupă-suprapusă`, `tuplet-peste-măsuri`, `tuplet-necontiguu`, `contradicție-prin-cuplaj`, `ordine-egală`, plus

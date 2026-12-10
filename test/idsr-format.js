@@ -323,13 +323,14 @@ function injectEncode(scene, meter, inject) {
 	if (p.status !== 0) throw new Error(`idsr_inject ${scene.id}: ${p.stderr.toString().trim()}`);
 	return p.stdout;
 }
-// evenimentul în MUSC, după octeții lui (id, stem, staff, measure, u): kind la +27, symbol la +28
+// evenimentul în MUSC, după octeții lui (id, stem, staff, measure, u): kind la +27, symbol la +28, (Valul 1) hypFlags la
+// +36, hypDots la +37
 function eventAt(buf, e) {
 	const mt = chunkTable(buf).find((c) => c.tag === 'MUSC'), pat = Buffer.alloc(24);
 	pat.writeInt32LE(e.id, 0); pat.writeInt32LE(e.stem === null ? -1 : e.stem, 4); pat.writeInt32LE(e.staff, 8); pat.writeInt32LE(e.measure === null ? -1 : e.measure, 12); pat.writeDoubleLE(e.u, 16);
 	const mu = buf.subarray(mt.at + 8, mt.at + 8 + mt.len), k = mu.indexOf(pat);
 	if (k < 0 || mu.indexOf(pat, k + 1) >= 0) throw new Error(`evenimentul ${e.id}: nu e găsit o singură dată în MUSC`);
-	return { kind: mt.at + 8 + k + 27, symbol: mt.at + 8 + k + 28 };
+	return { kind: mt.at + 8 + k + 27, symbol: mt.at + 8 + k + 28, hypFlags: mt.at + 8 + k + 36, hypDots: mt.at + 8 + k + 37 };
 }
 {
 	const v0 = spawnSync(INJ, ['--version']);
@@ -402,6 +403,87 @@ function eventAt(buf, e) {
 		check(pz.toString('utf8', m0 + 8, m0 + 8 + vLen) === PJ.ambg.measures[0].verdict, `AMBG: prima măsură găsită la ${m0} (${PJ.ambg.measures[0].verdict})`);
 		negative('AMBG: tupletul interzis cu ambele motive (biții 3 și 4)', refit(set(pz, (b) => { b[fAt] |= 24; })), 'valoare');
 		negative('AMBG: flag de măsură necunoscut (bitul 5)', refit(set(pz, (b) => { b[fAt] |= 32; })), 'enum');
+	}
+}
+
+// (Valul 1) steag-ambiguu / punct-ambiguu: Stratul 3 le emite pe cerneala reală (F2 / F3 din corpus), dar scenele Pen
+// Test-ului n-au steaguri și puncte — build/idsr_inject adaugă ipoteza (semnalul, alternativa „steag” a tijei, cerneala ei
+// în G.unexplained) pe P1#1 (m.0 = pătrime · doime · 2 optimi legate, 4/4). Drumul verificat: MUSC.event flags / dots și
+// valoarea, variabila AMBG, alternativa, elementul neexplicat cu var și rolul lui, PERF; paritatea C++ ↔ JS și re-codarea
+// bit cu bit; apoi negativele: hypFlags în afara domeniului, nepereche cu variabila, var al unui element necunoscut.
+{
+	const sc = scenes.find((x) => x.id === 'P1#1'), r = batch.get(sc.id), B = r.brain, G = r.relations;
+	const m = B.measures[0], ev = m.events.map((id) => B.events[id]);
+	const q = ev.find((e) => e.duration === '1'), h = ev.find((e) => e.duration === '2'), e8 = ev.filter((e) => e.duration === '1/2');
+	const ok0 = m.verdict === 'dovedit' && q && h && e8.length === 2 && G.unexplained.length === 0 && G.signals.length === 0 && G.stems[q.stem].beams.length === 0;
+	check(ok0, `Valul 1 · ${sc.id}: m.0 dovedit cu o pătrime fără grindă, o doime și două optimi; fără cerneală neexplicată / semnale (${m.verdict})`);
+	const sig = G.signals.length, staff = q.staff, bars = m.bars.slice();
+	const item = (id, kind, contacts, stems) => ({ id, kind, lineIds: [], edges: [], box: [0, 0, 0, 0], stemContacts: contacts.map((s) => ({ stem: s, at: 'liber' })), staves: [staff], measures: [{ staff, bars, crosses: [] }], touches: { heads: [], stems, beams: [], barlines: [], rows: [], strokes: [], masses: [] } });
+	const flag = (e, id) => ({ signal: { kind: 'steag-ambiguu', stems: [e.stem], heads: e.heads.slice(), flags: 1, source: 'separat', items: [{ kind: 'trăsătură', id }], readings: ['fără steag', '1 steag'] }, item: item(id, 'trăsătură', [e.stem], [e.stem]), flagAlt: [e.stem, 1] });
+	const dot = (e, id) => ({ signal: { kind: 'punct-ambiguu', stems: [e.stem], heads: e.heads.slice(), dots: 1, items: [{ kind: 'masă', id }], readings: ['fără punct', '1 punct'] }, item: item(id, 'masă', [], []) });
+	const inject = (hs) => ({ signals: hs.map((x) => x.signal), unexplained: hs.map((x) => x.item), flagAlt: hs.filter((x) => x.flagAlt).map((x) => x.flagAlt) });
+	// value: valoarea reală a evenimentului ipotezei (null = niciuna); role: rolul cerneala ipotezei în m.0; shift: unde începe
+	// evenimentul următor față de cel al ipotezei, în pătrimi (PERF)
+	const CASES = [
+		{ name: 'steag pe pătrime, 7/8 → steagul (ecuația îl cere)', meter: '7/8', hs: [flag(q, 4242)], verdict: 'rezolvat-prin-ecuație', rule: '', ev: q, flags: 1, dots: 0, value: '1/2', varValue: 1, role: 'explicat', played: true, shift: 0.5 },
+		{ name: 'steag pe pătrime, 4/4 → fără steag Σ = 4, dar cerneala lui pe capătul liber blochează (a2): măsura incomplet nu hotărăște variabila', meter: '4/4', hs: [flag(q, 4242)], verdict: 'incomplet', rule: 'a2', ev: q, flags: 1, dots: 0, value: null, varValue: null, role: 'blochează', played: false },
+		{ name: 'punct pe pătrime, 9/8 → punctul (ecuația îl cere)', meter: '9/8', hs: [dot(q, 0)], verdict: 'rezolvat-prin-ecuație', rule: '', ev: q, flags: 0, dots: 1, value: '3/2', varValue: 1, role: 'explicat', played: true, shift: 1.5 },
+		{ name: 'punct pe pătrime, 4/4 → respins: măsura revine la dovedit, cerneala izolată rămâne neexplicată', meter: '4/4', hs: [dot(q, 0)], verdict: 'dovedit', rule: '', ev: q, flags: 0, dots: 1, value: '1', varValue: 0, role: 'neexplicat', played: true, shift: 1 },
+		{ name: 'câte un punct pe fiecare optime, 17/16 → ambiguu (exact unul din ele)', meter: '17/16', hs: [dot(e8[0], 0), dot(e8[1], 1)], verdict: 'ambiguu', rule: '', ev: e8[0], flags: 0, dots: 1, value: null, varValue: null, role: 'scutit', played: false },
+	];
+	const bufs = {};
+	for (const c of (ok0 ? CASES : [])) {
+		const tag = `Valul 1 · ${sc.id} ${c.name}`;
+		const a = injectEncode(sc, c.meter, inject(c.hs)), b = injectEncode(sc, c.meter, inject(c.hs));
+		bufs[c.name] = a;
+		check(Buffer.compare(a, b) === 0, `${tag}: codarea e deterministă`);
+		const re = cppRecode(a);
+		check(re && Buffer.compare(re, a) === 0, `${tag}: dus-întors C++ identic octet cu octet`);
+		const C = cppDecode(a), J = jsDecode(a);
+		check(C.ok && J.ok && cj(C) === cj(J), `${tag}: ambele decodere acceptă, paritate C++ ↔ JS (${C.error || ''}${J.error || ''})`);
+		if (!J.ok) continue;
+		const M = J.ambg.measures.find((x) => x.measure === m.id), e = J.musc.events[c.ev.id];
+		check(M.verdict === c.verdict && M.rule === c.rule, `${tag}: verdictul ${M.verdict}${M.rule ? '/' + M.rule : ''} (aștept ${c.verdict}${c.rule ? '/' + c.rule : ''})`);
+		check(e.flags === c.flags && e.dots === c.dots && e.value === c.value && e.kind === 'notă', `${tag}: MUSC.event ${e.id}: steaguri ${e.flags}, puncte ${e.dots}, valoarea ${e.value}`);
+		const hypEv = new Set(c.hs.map((x) => x.signal.stems[0]));
+		check(J.musc.events.every((x) => hypEv.has(x.stem) || (x.flags === 0 && x.dots === 0)), `${tag}: celelalte evenimente n-au ipoteze`);
+		const kind = c.flags ? 'steag-ambiguu' : 'punct-ambiguu', vs = J.ambg.variables.filter((x) => x.kind === kind);
+		const v = vs.find((x) => x.stems[0] === c.ev.stem);
+		check(vs.length === c.hs.length && v && cj(v.events) === cj([c.ev.id]) && v.value === c.varValue && cj(v.readings) === cj(c.hs[0].signal.readings) && e.vars.includes(v.id), `${tag}: AMBG.vars: ${kind} pe tija ${c.ev.stem}, valoarea ${v && v.value} (${v && v.readings.join(' | ')})`);
+		const al = J.ambg.alternatives.filter((x) => x.kind === kind);
+		check(al.length === c.hs.length && al.every((x, i) => x.signal === sig + i && cj(x.readings) === cj(c.hs[i].signal.readings) && cj(x.stems) === cj(c.hs[i].signal.stems)), `${tag}: AMBG.alternatives: ${al.map((x) => x.kind + ' ' + x.readings.join(' | ')).join(' · ')}`);
+		const us = M.unexplained;
+		check(us.length === c.hs.length && us.every((u) => u.role === c.role && J.ambg.variables.some((x) => x.id === u.var && x.kind === kind)), `${tag}: AMBG.unexplained: ${us.map((u) => u.source + ' ' + u.id + ' ' + u.role + ' var ' + u.var).join(' · ')}`);
+		const sp = J.perf.spans.find((x) => x.measure === m.id);
+		check(sp && sp.played === c.played, `${tag}: PERF: măsura ${sp && sp.played ? 'redată' : 'neredată — ' + (sp && sp.reason)}`);
+		if (c.played) {
+			const t0 = IDSR.ratValue(sp.start), on = (id) => J.perf.notes.filter((n) => n.event === id).map((n) => IDSR.ratValue(n.onset));
+			const next = J.musc.events.filter((x) => x.measure === m.id && x.u > e.u).sort((x, y) => x.u - y.u)[0];
+			check(next && on(next.id).length && on(e.id).length && Math.min(...on(next.id)) - Math.min(...on(e.id)) === c.shift && IDSR.ratValue(sp.length) === { '4/4': 4, '7/8': 3.5, '9/8': 4.5 }[c.meter] && t0 === Math.min(...on(J.musc.events.filter((x) => x.measure === m.id).sort((x, y) => x.u - y.u)[0].id)), `${tag}: PERF: evenimentul următor la +${c.shift} pătrimi, măsura de ${sp && sp.length}`);
+		}
+	}
+	// negativele, pe fișierul cu steagul hotărât (7/8)
+	const fz = bufs[CASES[0].name];
+	if (fz) {
+		const FJ = jsDecode(fz), qA = eventAt(fz, FJ.musc.events[q.id]), hA = eventAt(fz, FJ.musc.events[h.id]);
+		negative('Valul 1 · MUSC.event.hypFlags = 63', refit(set(fz, (b) => { b[qA.hypFlags] = 63; })), 'enum');
+		negative('Valul 1 · MUSC.event.hypDots = 200', refit(set(fz, (b) => { b[qA.hypDots] = 200; })), 'enum');
+		negative('Valul 1 · evenimentul cu variabila steag-ambiguu fără steaguri (hypFlags = 0)', refit(set(fz, (b) => { b[qA.hypFlags] = 0; })), 'referință');
+		negative('Valul 1 · steaguri pe un eveniment fără variabila steag-ambiguu', refit(set(fz, (b) => { b[hA.hypFlags] = 1; })), 'referință');
+		negative('Valul 1 · puncte pe un eveniment fără variabila punct-ambiguu', refit(set(fz, (b) => { b[qA.hypDots] = 1; })), 'referință');
+		// elementul (trăsătura 4242, rol explicat, un contact liber pe tija pătrimii) → var după listele exempt / heads / stems / beams
+		const sb = (x) => { const t = Buffer.from(x, 'utf8'), n = Buffer.alloc(4); n.writeUInt32LE(t.length); return Buffer.concat([n, t]); };
+		const i32 = (v) => { const n = Buffer.alloc(4); n.writeInt32LE(v); return n; };
+		const pat = Buffer.concat([Buffer.from([0]), i32(4242), sb(''), sb(''), Buffer.from([0]), i32(1), i32(q.stem), Buffer.from([0])]);
+		const at0 = chunkTable(fz).find((c) => c.tag === 'AMBG').at, amb = fz.subarray(at0, at0 + 8 + chunkTable(fz).find((c) => c.tag === 'AMBG').len), k = amb.indexOf(pat);
+		check(k >= 0 && amb.indexOf(pat, k + 1) < 0, `Valul 1 · elementul steagului găsit o singură dată în AMBG (${k})`);
+		if (k >= 0 && amb.indexOf(pat, k + 1) < 0) {
+			let p = at0 + k + pat.length;
+			for (let L = 0; L < 4; L++) p += 4 + 4 * fz.readUInt32LE(p);
+			check(fz.readInt32LE(p) === FJ.ambg.variables.find((x) => x.kind === 'steag-ambiguu').id, `Valul 1 · AMBG.unexplained.var la ${p} = variabila steag-ambiguu`);
+			negative('Valul 1 · AMBG.unexplained.var inexistentă', refit(set(fz, (b) => b.writeInt32LE(9999, p))), 'referință');
+			negative('Valul 1 · AMBG.unexplained.var = −2', refit(set(fz, (b) => b.writeInt32LE(-2, p))), 'referință');
+		}
 	}
 }
 

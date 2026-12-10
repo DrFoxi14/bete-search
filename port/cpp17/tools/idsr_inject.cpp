@@ -4,7 +4,8 @@
 // Stratul 4 → MUSC (kind / symbol) → AMBG (variabila, alternativele) → PERF (pauza = liniște, nimic = sărit,
 // nedecis = măsura neredată), în C++ și în decodorul JS.
 //   idsr_inject           stdin: antetul JSON pe o linie (ca la idsr --encode-idsr, doar "gray-f32le"; "meter" opțional) cu
-//                         "inject":{"signals":[…],"unexplained":[…]} + octeții imaginii; stdout: octeții .idsr
+//                         "inject":{"signals":[…],"unexplained":[…],"flagAlt":[[tijă, k]…]} + octeții imaginii; stdout: octeții .idsr
+//                         (Valul 1: flagAlt dă tijei alternativa de nivel „steag” beamCount + k, pereche cu un semnal steag-ambiguu)
 //   idsr_inject --version → amprenta surselor (aceeași ca la idsr)
 // Antetul HEAD poartă motorul „idsr-inject (test)”: un astfel de fișier nu se confundă cu ieșirea motorului.
 #pragma STDC FP_CONTRACT OFF
@@ -72,6 +73,15 @@ int main(int argc, char** argv) {
 		relations::Out G = relations::build(R);
 		// injecția: semnalele / elementele adăugate la sfârșitul listelor (indicii existenți nu se schimbă)
 		if (const io::JV* s = inj->get("signals")) { if (s->kind != io::JV::Arr) throw std::runtime_error("inject.signals trebuie să fie o listă"); for (const auto& x : s->a) G.signals.push_back(x); }
+		if (const io::JV* f = inj->get("flagAlt")) {
+			if (f->kind != io::JV::Arr) throw std::runtime_error("inject.flagAlt trebuie să fie o listă de perechi [tijă, k]");
+			for (const auto& x : f->a) {
+				if (x.kind != io::JV::Arr || x.a.size() != 2) throw std::runtime_error("inject.flagAlt: o pereche [tijă, k]");
+				bool found = false;
+				for (auto& s : G.stems) if (s.id == (int)x.a[0].n) { s.flagAlt = (int)x.a[1].n; found = true; }
+				if (!found) throw std::runtime_error("inject.flagAlt: tijă inexistentă");
+			}
+		}
 		if (const io::JV* u = inj->get("unexplained")) { if (u->kind != io::JV::Arr) throw std::runtime_error("inject.unexplained trebuie să fie o listă"); for (const auto& x : u->a) G.unexplained.push_back(x); }
 		io::JW jr; relations::write(jr, G);
 		brain::Out B;

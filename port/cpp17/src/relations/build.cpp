@@ -623,6 +623,14 @@ Out build(const lines::Result& R) {
 	std::unordered_map<int, std::vector<int>> headMap;
 	// (M2 · D-M7) citirea cealaltă a capului din gol: poziția față de portativul B (aceeași regulă posOf, alt portativ)
 	std::unordered_map<int, double> gapAltPos; // cap de ieșire → poziția lui față de B
+	// întinderea în ordinea u a cernelii fiecărui cap de ieșire, pe portativul lui (punctul de augmentare stă STRICT la
+	// dreapta ei — ordinea, nu o distanță)
+	std::unordered_map<int, std::pair<double, double>> headUx;
+	auto uExtent = [&](const std::vector<Pair>& pts, int staffId) {
+		std::pair<double, double> r{js::INF, -js::INF};
+		for (const auto& p : pts) { const double u = project(p[0], p[1], staffId).u; r.first = js::min2(r.first, u); r.second = js::max2(r.second, u); }
+		return r;
+	};
 	auto altPosOf = [&](const IHead& Hh, double x, double y, const std::vector<Pair>* pts) {
 		IHead Hb = Hh;
 		Hb.staff = gapOf.at(Hh.id) + 1;
@@ -641,6 +649,7 @@ Out build(const lines::Result& R) {
 			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Hh.x, Hh.y, nullptr);
 			h.area = js::orv(Hh.area, 0) / (S * S); h.size0 = 2 * Hh.a / S; h.size1 = 2 * Hh.b / S; h.axis = Hh.axis; h.split = false;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
+			headUx[h.id] = uExtent(g.ring ? g.points : runPts(g.runs), Hh.staff);
 			headMap[Hh.id].push_back(h.id);
 			G.heads.push_back(std::move(h));
 			continue;
@@ -655,6 +664,7 @@ Out build(const lines::Result& R) {
 			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Pp.x, Pp.y, &Pp.pts);
 			h.area = Pp.area / (S * S); h.size0 = 2 * Pp.a / S; h.size1 = 2 * Pp.b / S; h.axis = Pp.axis; h.split = true;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
+			headUx[h.id] = uExtent(Pp.pts, Hh.staff);
 			headMap[Hh.id].push_back(h.id);
 			G.heads.push_back(std::move(h));
 		}
@@ -1320,7 +1330,9 @@ Out build(const lines::Result& R) {
 				jset(uz[i].o, "ledgerHeads", jints(sortedInts(served[i])));
 			}
 		}
-		for (auto& u : uz) G.unexplained.push_back(std::move(u.o));
+		// masele neclasificate (aceleași câmpuri ca mai sus); împinse în G.unexplained după trăsături
+		struct UM { int m; JV o; };
+		std::vector<UM> um;
 		for (size_t m = 0; m < T.g->masses.size(); m++) {
 			if (headOfM.count((int)m)) continue;
 			const auto& M = T.g->masses[m];
@@ -1332,8 +1344,299 @@ Out build(const lines::Result& R) {
 			where2f(bx, tc, o);
 			jset(o, "touches", tc);
 			jset(o, "stemContacts", jarr(contacts(M.nodes)));
-			G.unexplained.push_back(o);
+			um.push_back(UM{(int)m, std::move(o)});
 		}
+		// (Valul 1 de simboluri ritmice · steaguri + puncte de prelungire; decizia §3 din 2026-12-10) IPOTEZE de ritm din
+		// cerneala neexplicată. Niciuna nu e sigură: o bavură de schelet e topologic identică cu un steag, iar o pată cu un
+		// punct — ce le deosebește e o mărime (relativă la S). De aceea Stratul 3 nu clasifică: propune, ca SEMNAL, o variabilă
+		// binară a Stratului 4 (steag-ambiguu: 0 vs. k steaguri; punct-ambiguu: ×1 vs. ×(2 − 2^−d)), pe care o decide ecuația
+		// măsurii; cerneala numită rămâne în G.unexplained (Stratul 4 îi dă rolul după valoarea variabilei).
+		//   Elementele: trăsăturile (fără liniile suplimentare etichetate) și masele neclasificate, grupate prin nodurile comune
+		//   (incidență) în clustere.
+		//   STEAGUL SEPARAT — invariantul: incidența. Clusterul atinge O SINGURĂ tijă, numai pe partea ei LIBERĂ (după ultimul
+		//   cap, în ordinea nodurilor pe trăsătura tijei: capătul liber sau un nod de corp dincolo de capete), și nimic altceva
+		//   din nucleu (niciun cap, nicio grindă, nicio bară; rândurile de portativ sunt îngăduite); tija are capete, sensul
+		//   hotărât, nicio grindă și nicio grindă expusă (grindă-ambiguă: nu i se adaugă încă un nivel). Evidența (fereastră în
+		//   S, doar pentru PROPUNERE): cerneala se depărtează de tijă cel puțin 0.5 S ȘI (are un vârf liber, ori o a doua
+		//   prindere pe tijă, ori se depărtează cel puțin 1 S) — o bavură scurtă, închisă pe tijă, nu se propune.
+		//   STEAGUL ÎN TRĂSĂTURA TIJEI (cârlig) — invariantul: ordinea pe drum. Pe partea liberă a unei tije eligibile, drumul
+		//   trăsăturii se depărtează de ultimul cap până la un extrem, apoi SE ÎNTOARCE (ordinea v a portativului se inversează).
+		//   Evidența: întoarcerea ≥ 0.5 S și coada după extrem ≥ 0.7 S. Un cluster prins NUMAI de vârful cârligului e restul
+		//   aceluiași steag (nu un steag nou).
+		//   k = cârligul (1) + prinderile distincte pe tijă ale clusterelor separate. O tijă primește cel mult un semnal.
+		//   PUNCTUL DE PRELUNGIRE — invariantul: ordinea față de rânduri și față de cap (orientarea portativului, §3). Clusterul
+		//   nu atinge nimic (niciun rând, cap, tijă, grindă, bară); toată cerneala lui e într-un singur spațiu al portativului
+		//   (strict între pozițiile întregi m și m + 1 — un punct într-un spațiu nu atinge rândurile), spațiul e al capului sau
+		//   vecin cu el (|m + ½ − poz| ≤ ½), clusterul e STRICT la dreapta cernelii capului în ordinea u și între ele nu stă
+		//   niciun alt cap, nicio altă tijă și nicio bară. Staccato-ul (deasupra / dedesubtul capului) se suprapune în u cu
+		//   capul: nu e la dreapta lui. Evidența: întinderea u ≤ 1 S și golul de la cap (ori de la punctul precedent, pentru
+		//   punctul dublu) ≤ 1.5 S. d = lungimea lanțului din spațiu; pe un acord, toate spațiile cu lanț trebuie să dea
+		//   același d (altfel nimic). Un cluster propus pentru tijele a două note nu se propune deloc.
+		// Pen Test: un steag tras în grabă rămâne lipit de capătul liber al tijei lui, oricât de strâmb, gros sau scurt; un punct
+		// pus în grabă rămâne la dreapta capului, în spațiul lui — iar mărimile, care nu trec Pen Test-ul, doar propun.
+		// Strat 3: nicio durată, niciun verdict (Stratul 4 decide, prin ecuație).
+		{
+			std::unordered_map<int, OStem*> stemW;
+			for (auto& s : G.stems) stemW[s.id] = &s;
+			struct It { int kind; size_t idx; int id; const std::vector<int>* nodes; const std::vector<int>* edges; int mass; const JV* o; };
+			std::vector<It> items;
+			static const std::vector<int> none;
+			for (size_t i = 0; i < uz.size(); i++) if (!uz[i].o.get("class")) items.push_back(It{0, i, uz[i].z, &T.strokes[uz[i].z].nodes, &T.strokes[uz[i].z].edges, -1, &uz[i].o});
+			for (size_t i = 0; i < um.size(); i++) items.push_back(It{1, i, um[i].m, &T.g->masses[um[i].m].nodes, &none, um[i].m, &um[i].o});
+			const int N = (int)items.size();
+			std::vector<int> par(N);
+			for (int i = 0; i < N; i++) par[i] = i;
+			std::function<int(int)> fr = [&](int i) { while (par[i] != i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+			std::unordered_map<int, int> firstAt;
+			for (int i = 0; i < N; i++) for (int n : *items[i].nodes) { auto f = firstAt.find(n); if (f == firstAt.end()) firstAt[n] = i; else par[fr(i)] = fr(f->second); }
+			struct SC { int stem; std::string at; int node; bool freePart; };
+			struct Cl { std::vector<int> its; std::vector<int> heads, stems, beams, bars, nodes, edges, masses; bool rows = false; std::vector<SC> sc; };
+			std::map<int, std::vector<int>> grp;
+			for (int i = 0; i < N; i++) grp[fr(i)].push_back(i);
+			std::vector<Cl> cls;
+			for (const auto& kv : grp) {
+				Cl c;
+				c.its = kv.second;
+				for (int i : c.its) {
+					const JV& tc = *items[i].o->get("touches");
+					for (int h : jintsOf(*tc.get("heads"))) addU(c.heads, h);
+					for (int s : jintsOf(*tc.get("stems"))) addU(c.stems, s);
+					for (int b : jintsOf(*tc.get("beams"))) addU(c.beams, b);
+					for (int b : jintsOf(*tc.get("barlines"))) addU(c.bars, b);
+					if (!tc.get("rows")->a.empty()) c.rows = true;
+					for (int n : *items[i].nodes) addU(c.nodes, n);
+					for (int e : *items[i].edges) c.edges.push_back(e);
+					if (items[i].mass >= 0) c.masses.push_back(items[i].mass);
+				}
+				// contactele cu tijele finale: (tija, locul, nodul, pe partea liberă)
+				for (const auto& st : finalStems) {
+					const auto it = coreOfZ.find(st.stroke);
+					if (it == coreOfZ.end()) continue;
+					const CoreStem& cs = *it->second;
+					const Stroke& se = T.strokes[st.stroke];
+					for (int i = 0; i < (int)se.nodes.size(); i++) {
+						const int n = se.nodes[i];
+						if (!contains(c.nodes, n)) continue;
+						const bool end = se.ends.size() == 2 && (n == se.ends[0] || n == se.ends[1]);
+						const std::string at = !end ? "corp" : cs.free < 0 ? "nedecis" : n == se.ends[cs.free] ? "liber" : "cap";
+						const bool fp = cs.free >= 0 && (at == "liber" || (at == "corp" && (cs.free == 1 ? i > cs.iHi : i < cs.iLo)));
+						c.sc.push_back(SC{st.id, at, n, fp});
+						addU(c.stems, st.id);
+					}
+				}
+				cls.push_back(std::move(c));
+			}
+			// cerneala unui cluster în coordonatele unui portativ (u, v în S)
+			auto inkOf = [&](const Cl& c, int k) {
+				std::vector<Proj> P;
+				for (int e : c.edges) for (const auto& q : gE[e].points) P.push_back(project(q[0], q[1], k));
+				for (int m : c.masses) for (const auto& q : runPts(T.g->masses[m].runs)) P.push_back(project(q[0], q[1], k));
+				return P;
+			};
+			auto itemsJV = [&](const std::vector<int>& cl) {
+				std::vector<std::pair<int, int>> ks; // (fel, id): trăsăturile, apoi masele
+				for (int ci : cl) for (int i : cls[ci].its) ks.push_back({items[i].kind, items[i].id});
+				std::sort(ks.begin(), ks.end());
+				std::vector<JV> a;
+				for (const auto& k : ks) a.push_back(jobj({{"kind", jstr(k.first ? "masă" : "trăsătură")}, {"id", jnum(k.second)}}));
+				return jarr(a);
+			};
+			const auto r2 = [](double x) { return js::round(x * 100) / 100; };
+			auto eligible = [&](const IStem& st) {
+				const auto it = coreOfZ.find(st.stroke);
+				if (it == coreOfZ.end() || it->second->free < 0) return false;
+				const OStem& o = *stemW.at(st.id);
+				return !o.heads.empty() && o.beams.empty() && o.beamCount == 0 && o.altBeamCounts.empty();
+			};
+			// (A) cârligul în trăsătura tijei
+			struct Hook { double rev, tail; int tip; };
+			std::map<int, Hook> hookOf;
+			for (const auto& st : finalStems) {
+				if (!eligible(st)) continue;
+				const CoreStem& cs = *coreOfZ.at(st.stroke);
+				const Stroke& z = T.strokes[st.stroke];
+				if (z.nodes.size() != z.edges.size() + 1 || z.ends.size() != 2) continue;
+				std::vector<Proj> P;
+				std::vector<int> at;
+				int cur = z.nodes[0];
+				bool okp = true;
+				at.push_back(0);
+				P.push_back(project(T.g->nodes[cur].x, T.g->nodes[cur].y, st.staff));
+				for (size_t k = 0; k < z.edges.size() && okp; k++) {
+					const auto& E = gE[z.edges[k]];
+					if (E.a != cur && E.b != cur) { okp = false; break; }
+					const bool fwd = E.a == cur;
+					const int nP = (int)E.points.size();
+					for (int q = 1; q < nP; q++) { const auto& pt = E.points[fwd ? q : nP - 1 - q]; P.push_back(project(pt[0], pt[1], st.staff)); }
+					cur = fwd ? E.b : E.a;
+					if (cur != z.nodes[k + 1]) okp = false;
+					at.push_back((int)P.size() - 1);
+				}
+				if (!okp) continue;
+				std::vector<Proj> Q;
+				if (cs.free == 1) for (int q = at[cs.iHi]; q < (int)P.size(); q++) Q.push_back(P[q]);
+				else for (int q = at[cs.iLo]; q >= 0; q--) Q.push_back(P[q]);
+				if (Q.size() < 3) continue;
+				int kx = 0;
+				double best = 0;
+				for (int q = 1; q < (int)Q.size(); q++) if (js::abs(Q[q].v - Q[0].v) > best) { best = js::abs(Q[q].v - Q[0].v); kx = q; }
+				const double sg = Q[kx].v >= Q[0].v ? 1 : -1;
+				const double rev = sg * (Q[kx].v - Q.back().v);
+				double tail = 0;
+				for (int q = kx + 1; q < (int)Q.size(); q++) tail += js::sqrt(sq(Q[q].u - Q[q - 1].u) + sq(Q[q].v - Q[q - 1].v));
+				if (rev >= 0.5 && tail >= 0.7) hookOf[st.id] = Hook{rev, tail, z.ends[cs.free]};
+			}
+			// (B) steagurile separate
+			struct Flag { int k = 0; std::vector<int> cl; std::vector<double> reach; };
+			std::map<int, Flag> flagOf;
+			std::unordered_map<int, const IStem*> istem;
+			for (const auto& st : finalStems) istem[st.id] = &st;
+			for (size_t ci = 0; ci < cls.size(); ci++) {
+				const Cl& c = cls[ci];
+				if (c.sc.empty() || !c.heads.empty() || !c.beams.empty() || !c.bars.empty() || c.stems.size() != 1) continue;
+				const int sid = c.stems[0];
+				const auto fs = istem.find(sid);
+				if (fs == istem.end() || !eligible(*fs->second)) continue;
+				bool fp = true;
+				std::vector<int> cn;
+				for (const auto& x : c.sc) { fp = fp && x.freePart; addU(cn, x.node); }
+				if (!fp) continue;
+				// (vârful cârligului nu e un steag nou: clusterul prins NUMAI acolo e restul aceluiași steag; prinderile lui de
+				//  dincolo de vârf trec prin aceeași evidență și se numără)
+				const auto hk = hookOf.find(sid);
+				if (hk != hookOf.end()) {
+					std::vector<int> other;
+					for (int n : cn) if (n != hk->second.tip) other.push_back(n);
+					if (other.empty()) { flagOf[sid].cl.push_back((int)ci); continue; }
+					cn = other;
+				}
+				// evidența: cât se depărtează cerneala de prinderile ei pe tijă; vârful liber
+				const int k = fs->second->staff;
+				std::vector<Proj> at;
+				for (int n : cn) at.push_back(project(T.g->nodes[n].x, T.g->nodes[n].y, k));
+				double reach = 0;
+				for (const auto& p : inkOf(c, k)) {
+					double d = js::INF;
+					for (const auto& a : at) d = js::min2(d, js::sqrt(sq(p.u - a.u) + sq(p.v - a.v)));
+					reach = js::max2(reach, d);
+				}
+				std::unordered_map<int, int> deg;
+				for (int e : c.edges) { deg[gE[e].a]++; deg[gE[e].b]++; }
+				bool tip = false;
+				for (const auto& kv : deg) {
+					if (kv.second != 1 || contains(cn, kv.first) || !T.g->nodes[kv.first].masses.empty()) continue;
+					bool own = true;
+					for (int z : T.strokesAt[kv.first]) {
+						bool in = false;
+						for (int i : c.its) if (items[i].kind == 0 && items[i].id == z) in = true;
+						own = own && in;
+					}
+					if (own) { tip = true; break; }
+				}
+				if (!(reach >= 0.5 && (tip || cn.size() >= 2 || reach >= 1))) continue;
+				Flag& f = flagOf[sid];
+				f.cl.push_back((int)ci);
+				f.k += (int)cn.size();
+				f.reach.push_back(r2(reach));
+			}
+			for (const auto& kv : hookOf) flagOf[kv.first].k += 1;
+			for (const auto& kv : flagOf) {
+				if (kv.second.k <= 0) continue;
+				OStem& o = *stemW.at(kv.first);
+				const auto hk = hookOf.find(kv.first);
+				const bool sep = !kv.second.reach.empty();
+				const std::string src = hk != hookOf.end() ? (sep ? "cârlig-în-tijă+separat" : "cârlig-în-tijă") : "separat";
+				o.flagAlt = kv.second.k;
+				JV nul;
+				JV ev = jobj({{"hook", hk == hookOf.end() ? nul : jobj({{"rev", jnum(r2(hk->second.rev))}, {"tail", jnum(r2(hk->second.tail))}})}, {"reach", jarr([&] { std::vector<JV> a; for (double r : kv.second.reach) a.push_back(jnum(r)); return a; }())}});
+				const int k = kv.second.k;
+				G.signals.push_back(jobj({{"kind", jstr("steag-ambiguu")}, {"stems", jints({kv.first})}, {"heads", jints(o.heads)}, {"flags", jnum(k)}, {"source", jstr(src)},
+					{"items", itemsJV(kv.second.cl)}, {"readings", jarr({jstr("fără steag"), jstr(k == 1 ? std::string("1 steag") : std::to_string(k) + " steaguri")})}, {"evidence", ev},
+					{"note", jstr("cerneală incidentă doar părții libere a tijei (ori întoarcerea drumului tijei): steag SAU bavură — mărimea doar propune; ecuația decide")}}));
+			}
+			// (C) punctele de prelungire
+			struct Cand { int cl; int stem; int m; double u0, u1; };
+			std::vector<Cand> cand;
+			for (size_t ci = 0; ci < cls.size(); ci++) {
+				const Cl& c = cls[ci];
+				if (!c.sc.empty() || !c.heads.empty() || !c.stems.empty() || !c.beams.empty() || !c.bars.empty() || c.rows) continue;
+				std::vector<int> stv; // portativele clusterului din contextul 2f (prin incluziune); gol = în afara portativelor
+				for (int i : c.its) for (int k : jintsOf(*items[i].o->get("staves"))) addU(stv, k);
+				std::map<int, std::vector<Proj>> inkAt;
+				for (const auto& H : G.heads) {
+					if (H.stems.size() != 1 || !headUx.count(H.id)) continue;
+					if (!stv.empty() && !contains(stv, H.staff)) continue;
+					const auto fs = stemW.find(H.stems[0]);
+					if (fs == stemW.end()) continue;
+					if (!inkAt.count(H.staff)) inkAt[H.staff] = inkOf(c, H.staff);
+					const auto& P = inkAt[H.staff];
+					if (P.empty()) continue;
+					double u0 = js::INF, u1 = -js::INF, v0 = js::INF, v1 = -js::INF;
+					for (const auto& p : P) { u0 = js::min2(u0, p.u); u1 = js::max2(u1, p.u); v0 = js::min2(v0, p.v); v1 = js::max2(v1, p.v); }
+					const double m = std::floor(v0);
+					if (!(v0 > m && v1 < m + 1)) continue;                       // un singur spațiu, strict
+					if (js::abs(m + 0.5 - H.pos) > 0.5) continue;                   // spațiul capului sau vecin
+					const double hx = headUx.at(H.id).second;
+					if (!(u0 > hx)) continue;                                        // strict la dreapta cernelii capului
+					if (u1 - u0 > 1) continue;                                       // (evidența; golul se verifică pe lanț)
+					const OStem& S0 = *fs->second;
+					bool between = false;                                            // nimic între cap și punct
+					for (const auto& H2 : G.heads) if (H2.staff == H.staff && !contains(S0.heads, H2.id) && H2.u > hx && H2.u < u0) between = true;
+					for (const auto& s2 : G.stems) if (s2.staff == H.staff && s2.id != S0.id && s2.u > hx && s2.u < u0) between = true;
+					for (const auto& b : G.barlines) for (const auto& ku : b.u) if (ku.first == H.staff && ku.second > hx && ku.second < u0) between = true;
+					if (between) continue;
+					cand.push_back(Cand{(int)ci, S0.id, (int)m, u0, u1});
+				}
+			}
+			// un cluster propus pentru tijele a două note nu se propune deloc
+			std::map<int, std::set<int>> stemsOfCl;
+			for (const auto& x : cand) stemsOfCl[x.cl].insert(x.stem);
+			std::map<std::pair<int, int>, std::vector<Cand>> bySlot; // (tijă, spațiu) → candidații
+			for (const auto& x : cand) {
+				if (stemsOfCl[x.cl].size() != 1) continue;
+				auto& L = bySlot[{x.stem, x.m}];
+				bool dup = false;
+				for (const auto& y : L) dup = dup || y.cl == x.cl;
+				if (!dup) L.push_back(x);
+			}
+			struct Dot { std::vector<int> cl, heads; std::set<int> d; };
+			std::map<int, Dot> dotOf;
+			for (auto& kv : bySlot) {
+				const int sid = kv.first.first, m = kv.first.second;
+				const OStem& S0 = *stemW.at(sid);
+				double start = -js::INF;
+				std::vector<int> hs;
+				for (int h : S0.heads) {
+					if (!headUx.count(h) || js::abs(m + 0.5 - G.heads[h].pos) > 0.5) continue;
+					start = js::max2(start, headUx.at(h).second);
+					hs.push_back(h);
+				}
+				auto& L = kv.second;
+				std::sort(L.begin(), L.end(), [](const Cand& a, const Cand& b) { return a.u0 < b.u0 || (a.u0 == b.u0 && a.cl < b.cl); });
+				std::vector<int> chain;
+				double prev = start;
+				for (const auto& x : L) {
+					if (!(x.u0 > start)) continue;
+					if (x.u0 - prev > 1.5) break;
+					chain.push_back(x.cl);
+					prev = js::max2(prev, x.u1);
+				}
+				if (chain.empty()) continue;
+				Dot& D = dotOf[sid];
+				for (int c : chain) addU(D.cl, c);
+				for (int h : hs) addU(D.heads, h);
+				D.d.insert((int)chain.size());
+			}
+			for (const auto& kv : dotOf) {
+				if (kv.second.d.size() != 1) continue; // (spațiile acordului nu dau același număr de puncte: nimic)
+				const int d = *kv.second.d.begin();
+				G.signals.push_back(jobj({{"kind", jstr("punct-ambiguu")}, {"stems", jints({kv.first})}, {"heads", jints(sortedInts(kv.second.heads))}, {"dots", jnum(d)},
+					{"items", itemsJV(kv.second.cl)}, {"readings", jarr({jstr("fără punct"), jstr(d == 1 ? std::string("1 punct") : std::to_string(d) + " puncte")})},
+					{"note", jstr("cerneală izolată într-un spațiu, strict la dreapta capului, fără nimic între ele: punct de prelungire SAU pată — mărimea doar propune; ecuația decide")}}));
+			}
+		}
+		for (auto& u : uz) G.unexplained.push_back(std::move(u.o));
+		for (auto& m : um) G.unexplained.push_back(std::move(m.o));
 	}
 	G.inspected = (int)keep.size();
 	G.strokes = (int)T.strokes.size();
@@ -1412,6 +1715,7 @@ void write(io::JW& j, const Out& G) {
 		j.key("heads"); ints(j, s.heads); j.key("beams"); ints(j, s.beams); j.ki("beamCount", s.beamCount);
 		j.key("alternatives"); j.beginArr();
 		for (int bc : s.altBeamCounts) { j.beginObj(); j.kn("p", 0.5); j.ki("beamCount", bc); j.ks("source", "grindă pe linie"); j.endObj(); }
+		if (s.flagAlt > 0) { j.beginObj(); j.kn("p", 0.5); j.ki("beamCount", s.beamCount + s.flagAlt); j.ks("source", "steag"); j.endObj(); }
 		j.endArr();
 		j.endObj();
 	}

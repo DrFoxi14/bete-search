@@ -79,13 +79,17 @@ struct IStem {
 	int id = 0, staff = 0; double u = 0;
 	int dir = 0;                      // 0 = nedecis (null), 1 = sus, 2 = jos
 	std::vector<int> heads, beams; int beamCount = 0;
-	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat)
+	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat), afară de cele cu source "steag"
+	int flagAlt = -1;                 // (Valul 1) alternatives[] cu source "steag": beamCount-ul citirii cu steaguri (−1 = niciuna)
 };
 struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; };
 // (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și
 // faptele lui de formă (NICIO durată: duratele le dă Stratul 4, în measures.cpp)
 struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză | alterație | cheie; shape (pauză): bloc-așezat | zigzag | cârlig (hooks ≥ 1)
-struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; };
+// (Valul 1) steag-ambiguu / punct-ambiguu: ipotezele de ritm ale Stratului 3 — k steaguri (flags) / d puncte (dots) pe o
+// tijă, cu cerneala care le-ar fi (items: indici în In::unexplained)
+// inactive: ipoteza nu se evaluează (solve.cpp: măsura evenimentului lipsește, e deschisă sau are altă cerneală neexplicată)
+struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; int flags = 0, dots = 0; std::vector<int> items; bool inactive = false; };
 // (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
 //   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
 //   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
@@ -159,7 +163,7 @@ struct Reading { Rat dur; bool flag = false; };
 // simbolul alternativ al semnalului (1): o pauză (durata ei) ori o alterație / o cheie (niciun eveniment: durata 0)
 struct Var {
 	int id = 0;
-	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu" | "citire-concurentă"
+	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu" | "citire-concurentă" | "steag-ambiguu" | "punct-ambiguu"
 	std::vector<std::string> labels;       // citirea valorii 0 și a valorii 1
 	std::vector<int> staves;               // (portativ-ambiguu) [A, B]
 	int signal = -1;                       // (portativ-ambiguu, citire-concurentă) indicele semnalului în G.signals
@@ -196,12 +200,17 @@ struct Event {
 	int concurrent = -1;
 	std::string kind = "notă";
 	int symbol = -1;
+	// (Valul 1) ipotezele de ritm ale tijei: k steaguri (nivel +k când variabila e 1) și d puncte (×(2 − 2^−d) când variabila
+	// e 1); 0 = nicio ipoteză. Valoarea variabilei (Out::vars) spune dacă ipoteza e citirea soluțiilor.
+	int flags = 0, dots = 0;
 };
 // (2f) un element neexplicat, cum îl vede o măsură (sau partitura) — rolul lui în verdict:
-//   0 explicat   clasificat prin incidență (contur-masă, contur-conex): listat, nu contează;
+//   0 explicat   clasificat prin incidență (contur-masă, contur-conex): listat, nu contează; (Valul 1) cerneala unei
+//                ipoteze steag-ambiguu / punct-ambiguu pe care soluțiile măsurii o citesc TOATE drept steag / punct;
 //   1 neexplicat contează doar cu o lipsă / un exces / o anacruză (regula b);
 //   2 blochează  atinge un obiect purtător de ritm AL ACESTEI măsuri (regula a2);
-//   3 scutit     singurele lui contacte de blocare sunt capete libere de tije numite de grindă-ambiguă
+//   3 scutit     singurele lui contacte de blocare sunt capete libere de tije numite de grindă-ambiguă; (Valul 1) ori e
+//                cerneala unei ipoteze de ritm a cărei variabilă (var) e încă deschisă în măsură — modelată ca variabilă
 enum { R_EXPLAINED = 0, R_UNEXPLAINED = 1, R_BLOCKS = 2, R_EXEMPT = 3 };
 struct UItem {
 	int source = 0, id = 0, role = R_UNEXPLAINED;
@@ -209,6 +218,10 @@ struct UItem {
 	std::vector<std::pair<int, int>> contacts;   // (tijă, loc)
 	std::vector<int> exempt;                     // tijele pe care contactul liber e scutit
 	std::vector<int> heads, stems, beams;        // obiectele purtătoare de ritm atinse
+	// (Valul 1) variabila ipotezei de ritm care numește elementul (−1 = niciuna) și rolul lui FĂRĂ ipoteză (cel pe care îl
+	// ia când ecuația respinge ipoteza sau nu o poate decide): neexplicat / blochează (a2 · a3)
+	int var = -1, baseRole = R_UNEXPLAINED;
+	bool baseA2 = false, baseA3 = false;
 };
 struct Measure {
 	int id = 0, staff = 0, index = 0, barL = -1, barR = -1; // bară −1 = marginea portativului (interval deschis)

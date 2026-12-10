@@ -102,10 +102,14 @@
 		if (a.kind === 'umplere-ambiguă') { const h = S.idx.head.get(a.heads[0]); const k = h ? a.readings.indexOf(h.fill) : -1; return k >= 0 ? k : 0; }
 		if (a.kind === 'cap-sau-acord') { const k = a.readings.indexOf('acord'); return k >= 0 ? k : 0; }
 		if (a.kind === 'citire-concurentă') { const v = varOfAlt(a); return v && v.value === 1 ? 1 : 0; }
+		// (Valul 1) ipoteza de steag / punct: citirea aleasă de ecuație; nehotărâtă → fără steag / fără punct (citirea fără ipoteză)
+		if (a.kind === 'steag-ambiguu' || a.kind === 'punct-ambiguu') { const v = varOfAlt(a); return v && v.value === 1 ? 1 : 0; }
 		return 0;
 	}
-	// variabila Stratului 4 a unei alternative care definește una (grindă-ambiguă, citire-concurentă): aceeași mulțime de tije
-	const varOfAlt = (a) => (a.kind === 'grindă-ambiguă' || a.kind === 'citire-concurentă' ? S.idx.varOfStems.get(a.kind + ':' + [...a.stems].sort((x, y) => x - y).join(',')) || null : null);
+	// variabila Stratului 4 a unei alternative care definește una (grindă-ambiguă, citire-concurentă, steag-ambiguu,
+	// punct-ambiguu): aceeași mulțime de tije
+	const VAR_ALTS = new Set(['grindă-ambiguă', 'citire-concurentă', 'steag-ambiguu', 'punct-ambiguu']);
+	const varOfAlt = (a) => (VAR_ALTS.has(a.kind) ? S.idx.varOfStems.get(a.kind + ':' + [...a.stems].sort((x, y) => x - y).join(',')) || null : null);
 	// (2f′ H5) felul evenimentului: notă · pauză · nimic (simbolul alternativ nu e eveniment) · nedecis
 	const EVENT_MARK = { 'notă': '', 'pauză': 'pauză ', 'nimic': '∅', 'nedecis': '? ' };
 	const altReading = (i) => { const a = S.doc.ambg.alternatives[i]; const k = S.altSel[i] !== undefined ? S.altSel[i] : defaultAlt(i); return a.readings[k]; };
@@ -465,9 +469,9 @@
 	const jsonBlock = (o) => `<pre class="json">${esc(JSON.stringify(o, null, 1))}</pre>`;
 	// (2f) elementele neexplicate ale straturilor de dedesubt: sursa și id-ul, rolul în verdict, contactele cu tijele și
 	// obiectele de ritm atinse (cu legături în inspector)
-	const ROLE_NOTE = { 'blochează': 'atinge un obiect de ritm al măsurii (regula a2)', 'neexplicat': 'contează doar cu lipsă / exces (regula b)', 'scutit': 'doar pe capătul liber al unei tije cu grindă-ambiguă', 'explicat': 'clasificat prin incidență' };
+	const ROLE_NOTE = { 'blochează': 'atinge un obiect de ritm al măsurii (regula a2)', 'neexplicat': 'contează doar cu lipsă / exces (regula b)', 'scutit': 'pe capătul liber al unei tije cu grindă-ambiguă, sau cerneala unei ipoteze steag / punct încă nehotărâte', 'explicat': 'clasificat prin incidență, sau ipoteza lui steag / punct aleasă de ecuație' };
 	const uTable = (L) => '<table class="t"><tr><th>element</th><th>rol</th><th>contacte pe tije</th><th>atinge</th></tr>' + L.map((u) => {
-		const what = `${esc(u.source)} ${u.id}${u.kind ? ' · ' + esc(u.kind) : ''}${u.class ? ' · <span class="muted">' + esc(u.class) + '</span>' : ''}`;
+		const what = `${esc(u.source)} ${u.id}${u.kind ? ' · ' + esc(u.kind) : ''}${u.class ? ' · <span class="muted">' + esc(u.class) + '</span>' : ''}${u.var !== null && u.var !== undefined ? ' · <span class="muted">ipoteza var ' + u.var + '</span>' : ''}`;
 		const cs = u.contacts.map((c) => `${link('stem', c.stem, 'tija ' + c.stem)} @${esc(c.at)}${u.exempt.includes(c.stem) && c.at === 'liber' ? ' <span class="muted">(scutit)</span>' : ''}`).join(', ');
 		const tc = [].concat(u.heads.map((h) => link('head', h, 'cap ' + h)), u.stems.map((t) => link('stem', t, 'tija ' + t)), u.beams.map((b) => link('beam', b, 'grinda ' + b))).join(', ');
 		return `<tr><td>${what}</td><td><span class="pill r-${esc(u.role)}" title="${esc(ROLE_NOTE[u.role] || '')}">${esc(u.role)}</span></td><td>${cs || '<span class="muted">–</span>'}</td><td>${tc || '<span class="muted">–</span>'}</td></tr>`;
@@ -525,8 +529,16 @@
 			e.sources.length && ['surse', esc(e.sources.join(', '))],
 			e.why.length && ['necitit pentru că', esc(e.why.join(', '))],
 			['grinzi', String(e.beamCount)],
+			e.flags > 0 && ['steaguri (ipoteză)', hypTxt(e, 'steag-ambiguu', e.flags === 1 ? '1 steag' : e.flags + ' steaguri')],
+			e.dots > 0 && ['puncte (ipoteză)', hypTxt(e, 'punct-ambiguu', e.dots === 1 ? '1 punct' : e.dots + ' puncte')],
 			['măsura', e.measure === null ? 'nedelimitat' : link('measure', e.measure, measureName(e.measure))],
 		];
+	}
+	// (Valul 1) o ipoteză de ritm a evenimentului și decizia variabilei ei (Stratul 4)
+	function hypTxt(e, kind, what) {
+		const v = e.vars.map((id) => S.doc.ambg.variables.find((w) => w.id === id)).find((w) => w && w.kind === kind);
+		const dec = !v ? '' : v.value !== null ? `ecuația alege „${esc(v.readings[v.value])}”` : `nehotărât (opțiuni ${esc(v.options.join(', '))})`;
+		return `${esc(what)} <span class="muted">${esc(kind)}${v ? ' · var ' + v.id + ' · ' + dec : ''}</span>`;
 	}
 	function altBlock(i) {
 		const a = S.doc.ambg.alternatives[i], cur = altReading(i);

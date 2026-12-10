@@ -124,6 +124,9 @@ struct Event {
 	uint8_t kind = 0;
 	int32_t symbol = -1;
 	int32_t beamCount = 0;
+	// (Valul 1) ipotezele de ritm ale Stratului 3 pe tija evenimentului: k steaguri (steag-ambiguu) / d puncte de augmentare
+	// (punct-ambiguu), 0 = nicio ipoteză; le decide variabila Stratului 4 de același fel din vars (citirile poartă bitul ei)
+	uint8_t hypFlags = 0, hypDots = 0;
 	Rat64 duration, value, factor;
 	I32s heads, tuplets, vars;
 	std::vector<Rat64> options;
@@ -196,7 +199,8 @@ struct Perf {
 // 2 blochează · 3 scutit), contactele cu tijele (loc: 0 liber · 1 corp · 2 cap · 3 nedecis), tijele scutite, obiectele
 // purtătoare de ritm atinse
 struct UContact { int32_t stem = 0; uint8_t at = 0; };
-struct UElem { uint8_t source = 0, role = 0; int32_t id = 0; std::string kind, cls; std::vector<UContact> contacts; I32s exempt, heads, stems, beams; };
+// var: (Valul 1) variabila steag-ambiguu / punct-ambiguu a cărei ipoteză cuprinde cerneala; −1 = niciuna
+struct UElem { uint8_t source = 0, role = 0; int32_t id = 0, var = -1; std::string kind, cls; std::vector<UContact> contacts; I32s exempt, heads, stems, beams; };
 struct MVerdict {
 	int32_t measure = 0;
 	std::string verdict;

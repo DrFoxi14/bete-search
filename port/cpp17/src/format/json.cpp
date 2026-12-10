@@ -149,7 +149,7 @@ void writeJSON(io::JW& j, const Doc& d) {
 	for (const auto& e : m.events) {
 		j.beginObj(); j.ki("id", e.id); kid(j, "stem", e.stem); j.ki("staff", e.staff); kid(j, "measure", e.measure); kn(j, "u", e.u);
 		kdir(j, "dir", e.dir); j.ks("fill", FILL[e.fill]); j.kb("readable", e.flags & 1);
-		j.ks("kind", EVENT_KINDS[e.kind]); kid(j, "symbol", e.symbol); j.ki("beamCount", e.beamCount);
+		j.ks("kind", EVENT_KINDS[e.kind]); kid(j, "symbol", e.symbol); j.ki("beamCount", e.beamCount); j.ki("flags", e.hypFlags); j.ki("dots", e.hypDots);
 		kratOr(j, "duration", e.flags & 2, e.duration); kratOr(j, "value", e.flags & 4, e.value); krat(j, "factor", e.factor);
 		kints(j, "heads", e.heads); kints(j, "tuplets", e.tuplets); kints(j, "vars", e.vars); krats(j, "options", e.options);
 		j.key("readings"); j.beginArr();
@@ -268,7 +268,7 @@ void writeJSON(io::JW& j, const Doc& d) {
 		for (const auto& u : L) {
 			j.beginObj(); j.ks("source", SOURCES[u.source]); j.ki("id", u.id); j.ks("kind", u.kind); j.ks("class", u.cls); j.ks("role", ROLES[u.role]);
 			j.key("contacts"); j.beginArr(); for (const auto& c : u.contacts) { j.beginObj(); j.ki("stem", c.stem); j.ks("at", PLACES[c.at]); j.endObj(); } j.endArr();
-			kints(j, "exempt", u.exempt); kints(j, "heads", u.heads); kints(j, "stems", u.stems); kints(j, "beams", u.beams);
+			kints(j, "exempt", u.exempt); kints(j, "heads", u.heads); kints(j, "stems", u.stems); kints(j, "beams", u.beams); kid(j, "var", u.var);
 			j.endObj();
 		}
 		j.endArr();

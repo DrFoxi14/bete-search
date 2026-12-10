@@ -203,6 +203,7 @@
 			const f = r.e8(7, 'MUSC.event.flags');
 			e.readable = !!(f & 1);
 			e.kind = EVENT_KINDS[r.e8(3, 'MUSC.event.kind')]; e.symbol = r.id(); e.beamCount = r.i32();
+			e.flags = r.e8(62, 'MUSC.event.hypFlags'); e.dots = r.e8(62, 'MUSC.event.hypDots'); // (Valul 1) ipotezele steag-ambiguu / punct-ambiguu, 0 = niciuna
 			e.duration = r.ratOr(f & 2); e.value = r.ratOr(f & 4); e.factor = r.rat();
 			e.heads = r.i32s(); e.tuplets = r.i32s(); e.vars = r.i32s(); e.options = r.rats();
 			e.readings = [];
@@ -290,6 +291,7 @@
 		u.role = U_ROLES[r.e8(3, 'AMBG.unexplained.role')];
 		for (let c = r.count(5); c--;) { const x = { stem: r.i32(), at: null }; x.at = U_PLACES[r.e8(3, 'AMBG.unexplained.contact.at')]; u.contacts.push(x); }
 		u.exempt = r.i32s(); u.heads = r.i32s(); u.stems = r.i32s(); u.beams = r.i32s();
+		u.var = r.id(); // (Valul 1) variabila steag-ambiguu / punct-ambiguu a ipotezei care cuprinde cerneala
 		return u;
 	}
 
@@ -345,11 +347,17 @@
 		for (const b of d.geom.beams) all(stems, b.stems, 'GEOM.beam.stems');
 		const notes = ids(d.musc.notes, (n) => n.head, 'MUSC.notes'), events = ids(d.musc.events, (e) => e.id, 'MUSC.events');
 		const measures = ids(d.musc.measures, (m) => m.id, 'MUSC.measures'), vars = ids(d.ambg.variables, (v) => v.id, 'AMBG.variables');
+		const varKind = new Map(d.ambg.variables.map((v) => [v.id, v.kind]));
 		for (const n of d.musc.notes) { inn(heads, n.head, 'MUSC.note.head'); inn(staves, n.staff, 'MUSC.note.staff'); all(events, n.events, 'MUSC.note.events'); all(stems, n.stems, 'MUSC.note.stems'); }
 		for (const e of d.musc.events) {
 			inn(stems, e.stem, 'MUSC.event.stem', true); inn(staves, e.staff, 'MUSC.event.staff'); inn(measures, e.measure, 'MUSC.event.measure', true);
 			all(notes, e.heads, 'MUSC.event.heads'); all(vars, e.vars, 'MUSC.event.vars');
 			for (const x of e.readings) for (const kv of x.when) inn(vars, kv[0], 'MUSC.reading.when');
+			// (Valul 1) k steaguri / d puncte ⇔ exact o variabilă steag-ambiguu / punct-ambiguu în vars (ea decide ipoteza)
+			for (const [what, kind, k] of [['MUSC.event.hypFlags', 'steag-ambiguu', e.flags], ['MUSC.event.hypDots', 'punct-ambiguu', e.dots]]) {
+				const n = e.vars.filter((v) => varKind.get(v) === kind).length;
+				if ((k > 0) !== (n === 1) || n > 1) fail(`${what}: evenimentul ${e.id} are ${k} în ipoteză și ${n} variabile ${kind}`);
+			}
 			// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3
 			if (e.kind === 'notă') { if (e.symbol !== null) throw new IdsrError('valoare', `MUSC.event.symbol: evenimentul ${e.id} e o notă, dar numește simbolul ${e.symbol}`, at); }
 			else {
@@ -410,7 +418,10 @@
 		for (const s of d.perf.spans) { inn(measures, s.measure, 'PERF.span.measure'); inn(staves, s.staff, 'PERF.span.staff'); }
 		for (const n of d.perf.notes) { inn(staves, n.staff, 'PERF.note.staff'); inn(events, n.event, 'PERF.note.event'); inn(notes, n.head, 'PERF.note.head'); inn(measures, n.measure, 'PERF.note.measure'); }
 		for (const m of d.ambg.measures) { inn(measures, m.measure, 'AMBG.measure'); all(vars, m.vars, 'AMBG.measure.vars'); all(events, m.unread, 'AMBG.measure.unread'); }
-		const uRefs = (u) => { for (const c of u.contacts) inn(stems, c.stem, 'AMBG.unexplained.contact.stem'); all(stems, u.exempt, 'AMBG.unexplained.exempt'); all(heads, u.heads, 'AMBG.unexplained.heads'); all(stems, u.stems, 'AMBG.unexplained.stems'); all(beams, u.beams, 'AMBG.unexplained.beams'); };
+		const uRefs = (u) => { for (const c of u.contacts) inn(stems, c.stem, 'AMBG.unexplained.contact.stem'); all(stems, u.exempt, 'AMBG.unexplained.exempt'); all(heads, u.heads, 'AMBG.unexplained.heads'); all(stems, u.stems, 'AMBG.unexplained.stems'); all(beams, u.beams, 'AMBG.unexplained.beams');
+			inn(vars, u.var, 'AMBG.unexplained.var', true);
+			if (u.var !== null && varKind.get(u.var) !== 'steag-ambiguu' && varKind.get(u.var) !== 'punct-ambiguu') fail(`AMBG.unexplained.var: variabila ${u.var} nu e o ipoteză steag-ambiguu / punct-ambiguu`);
+		};
 		for (const m of d.ambg.measures) m.unexplained.forEach(uRefs);
 		d.ambg.unexplained.forEach(uRefs);
 		for (const v of d.ambg.variables) { all(stems, v.stems, 'AMBG.variable.stems'); all(events, v.events, 'AMBG.variable.events'); all(measures, v.measures, 'AMBG.variable.measures'); }

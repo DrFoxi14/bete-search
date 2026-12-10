@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstring>
 #include <set>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "idsr.hpp"
@@ -159,7 +160,7 @@ void musc(W& w, const Musc& m) {
 	w.count(m.events.size());
 	for (const auto& e : m.events) {
 		w.i32(e.id); w.i32(e.stem); w.i32(e.staff); w.i32(e.measure); w.f64(e.u);
-		w.u8(e.dir); w.u8(e.fill); w.u8(e.flags); w.u8(e.kind); w.i32(e.symbol); w.i32(e.beamCount);
+		w.u8(e.dir); w.u8(e.fill); w.u8(e.flags); w.u8(e.kind); w.i32(e.symbol); w.i32(e.beamCount); w.u8(e.hypFlags); w.u8(e.hypDots);
 		w.rat(e.flags & 2 ? e.duration : unused()); w.rat(e.flags & 4 ? e.value : unused()); w.rat(e.factor);
 		w.i32s(e.heads); w.i32s(e.tuplets); w.i32s(e.vars); w.rats(e.options);
 		w.count(e.readings.size());
@@ -219,7 +220,7 @@ void perf(W& w, const Perf& p) {
 void uelem(W& w, const UElem& u) {
 	w.u8(u.source); w.i32(u.id); w.str(u.kind); w.str(u.cls); w.u8(u.role);
 	w.count(u.contacts.size()); for (const auto& c : u.contacts) { w.i32(c.stem); w.u8(c.at); }
-	w.i32s(u.exempt); w.i32s(u.heads); w.i32s(u.stems); w.i32s(u.beams);
+	w.i32s(u.exempt); w.i32s(u.heads); w.i32s(u.stems); w.i32s(u.beams); w.i32(u.var);
 }
 
 void ambg(W& w, const Ambg& a) {
@@ -383,6 +384,7 @@ void musc(Rd& r, Musc& m) {
 		e.id = r.i32(); e.stem = r.i32(); e.staff = r.i32(); e.measure = r.i32(); e.u = r.f64();
 		e.dir = r.e8(2, "MUSC.event.dir"); e.fill = r.e8(3, "MUSC.event.fill"); e.flags = r.e8(7, "MUSC.event.flags");
 		e.kind = r.e8(3, "MUSC.event.kind"); e.symbol = r.i32(); e.beamCount = r.i32();
+		e.hypFlags = r.e8(62, "MUSC.event.hypFlags"); e.hypDots = r.e8(62, "MUSC.event.hypDots");
 		e.duration = r.unusedRat(e.flags & 2); e.value = r.unusedRat(e.flags & 4); e.factor = r.rat();
 		e.heads = r.i32s(); e.tuplets = r.i32s(); e.vars = r.i32s(); e.options = r.rats();
 		e.readings.resize(r.count(21));
@@ -465,7 +467,7 @@ void uelem(Rd& r, UElem& u) {
 	u.source = r.e8(3, "AMBG.unexplained.source"); u.id = r.i32(); u.kind = r.str(); u.cls = r.str(); u.role = r.e8(3, "AMBG.unexplained.role");
 	u.contacts.resize(r.count(5));
 	for (auto& c : u.contacts) { c.stem = r.i32(); c.at = r.e8(3, "AMBG.unexplained.contact.at"); }
-	u.exempt = r.i32s(); u.heads = r.i32s(); u.stems = r.i32s(); u.beams = r.i32s();
+	u.exempt = r.i32s(); u.heads = r.i32s(); u.stems = r.i32s(); u.beams = r.i32s(); u.var = r.i32();
 }
 
 void ambg(Rd& r, Ambg& a) {
@@ -534,11 +536,21 @@ void checkRefs(const Doc& d, uint64_t at) {
 	const auto events = R.ids(d.musc.events, [](const Event& e) { return e.id; }, "MUSC.events");
 	const auto measures = R.ids(d.musc.measures, [](const Measure& m) { return m.id; }, "MUSC.measures");
 	const auto vars = R.ids(d.ambg.vars, [](const Var& v) { return v.id; }, "AMBG.variables");
+	std::unordered_map<int32_t, std::string> varKind;
+	for (const auto& v : d.ambg.vars) varKind[v.id] = v.kind;
 	for (const auto& n : d.musc.notes) { R.in(heads, n.head, "MUSC.note.head"); R.in(staves, n.staff, "MUSC.note.staff"); R.all(events, n.events, "MUSC.note.events"); R.all(stems, n.stems, "MUSC.note.stems"); }
 	for (const auto& e : d.musc.events) {
 		R.in(stems, e.stem, "MUSC.event.stem", true); R.in(staves, e.staff, "MUSC.event.staff"); R.in(measures, e.measure, "MUSC.event.measure", true);
 		R.all(notes, e.heads, "MUSC.event.heads"); R.all(vars, e.vars, "MUSC.event.vars");
 		for (const auto& x : e.readings) for (const auto& kv : x.when) R.in(vars, kv.first, "MUSC.reading.when");
+		// (Valul 1) k steaguri / d puncte ⇔ exact o variabilă steag-ambiguu / punct-ambiguu în vars (ea decide ipoteza)
+		for (int f = 0; f < 2; f++) {
+			const char* kind = f == 0 ? "steag-ambiguu" : "punct-ambiguu";
+			int n = 0;
+			for (int32_t v : e.vars) { auto it = varKind.find(v); if (it != varKind.end() && it->second == kind) n++; }
+			const int k = f == 0 ? e.hypFlags : e.hypDots;
+			if ((k > 0) != (n == 1) || n > 1) R.fail(std::string(f == 0 ? "MUSC.event.hypFlags" : "MUSC.event.hypDots") + ": evenimentul " + std::to_string(e.id) + " are " + std::to_string(k) + " în ipoteză și " + std::to_string(n) + " variabile " + kind);
+		}
 		// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3
 		if (e.kind == 0) { if (e.symbol != -1) throw Error("valoare", "MUSC.event.symbol: evenimentul " + std::to_string(e.id) + " e o notă, dar numește simbolul " + std::to_string(e.symbol), (long long)at); }
 		else {
@@ -604,6 +616,9 @@ void checkRefs(const Doc& d, uint64_t at) {
 		for (const auto& c : u.contacts) R.in(stems, c.stem, "AMBG.unexplained.contact.stem");
 		R.all(stems, u.exempt, "AMBG.unexplained.exempt"); R.all(heads, u.heads, "AMBG.unexplained.heads");
 		R.all(stems, u.stems, "AMBG.unexplained.stems"); R.all(beams, u.beams, "AMBG.unexplained.beams");
+		// (Valul 1) variabila ipotezei care cuprinde cerneala: −1 sau o variabilă steag-ambiguu / punct-ambiguu
+		R.in(vars, u.var, "AMBG.unexplained.var", true);
+		if (u.var != -1 && varKind[u.var] != "steag-ambiguu" && varKind[u.var] != "punct-ambiguu") R.fail("AMBG.unexplained.var: variabila " + std::to_string(u.var) + " nu e o ipoteză steag-ambiguu / punct-ambiguu");
 	};
 	for (const auto& m : d.ambg.measures) for (const auto& u : m.unexplained) uRefs(u);
 	for (const auto& u : d.ambg.unexplained) uRefs(u);

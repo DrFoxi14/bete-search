@@ -17,6 +17,12 @@
 // numește linie-suplimentară — cerneală ne-ritmică, prin poziție și incidență), neexplicat, blochează, scutit
 // (singurele contacte de blocare sunt capete libere ale unor tije numite de grindă-ambiguă — scutirea e pe TIJĂ, fiindcă
 // semnalul numește trăsătura de portativ, nu trăsătura neclasificată).
+// §5 · (Valul 1) cerneala unei IPOTEZE de ritm (steag-ambiguu / punct-ambiguu: semnalul o numește, element cu element) e
+// modelată ca variabilă în măsura evenimentului ei: rolul „scutit”, cu variabila (var) și rolul ei FĂRĂ ipoteză
+// (baseRole — exact cel de mai sus). După ecuație (solve.cpp, 5a) rolul se hotărăște din valoarea variabilei în soluțiile
+// măsurii: toate o citesc → explicat; niciuna → rolul fără ipoteză; ambele → rămâne scutit; nicio soluție → rolul fără
+// ipoteză. În celelalte măsuri pe care le acoperă, elementul are rolul fără ipoteză. Invariantul: incidența semnalului
+// cu elementul și cu tija (nicio mărime). Strat: 4.
 #include <algorithm>
 #include <map>
 #include <set>
@@ -44,8 +50,12 @@ void attachUnexplained(const In& in, Out& o) {
 	for (const auto& e : o.events) { if (e.stem >= 0) eventOfStem[e.stem] = e.id; for (int h : e.heads) eventOfHead[h] = e.id; }
 	// măsurile fiecărui portativ, cu barele lor (−1 / −2: marginea de început / de sfârșit)
 	constexpr int START = -1, END = -2;
+	// (Valul 1) elementul → variabila ipotezei care îl numește
+	std::map<size_t, int> hypVar;
+	for (const auto& v : o.vars) if (v.kind == "steag-ambiguu" || v.kind == "punct-ambiguu") for (int i : in.signals[(size_t)v.signal].items) hypVar[(size_t)i] = v.id;
 
-	for (const auto& u : in.unexplained) {
+	for (size_t ui = 0; ui < in.unexplained.size(); ui++) {
+		const IUnexplained& u = in.unexplained[ui];
 		UItem it;
 		it.source = u.source; it.id = u.id; it.kind = u.kind; it.cls = u.cls; it.contacts = u.contacts;
 		it.heads = u.heads; it.stems = u.stems; it.beams = u.beams;
@@ -91,12 +101,23 @@ void attachUnexplained(const In& in, Out& o) {
 		std::set<int> all = cover;
 		all.insert(blocks.begin(), blocks.end());
 		all.insert(bridge.begin(), bridge.end());
-		if (all.empty()) { it.role = base; o.unexplained.push_back(it); continue; }
+		// (Valul 1) măsurile variabilei ipotezei (măsura evenimentului ei): acolo elementul e modelat ca variabilă
+		std::set<int> hyp;
+		if (const auto hv = hypVar.find(ui); hv != hypVar.end()) {
+			it.var = hv->second;
+			for (int m : o.vars[(size_t)hv->second].measures) hyp.insert(m);
+			all.insert(hyp.begin(), hyp.end());
+		}
+		if (all.empty()) { it.role = base; it.baseRole = base; o.unexplained.push_back(it); continue; }
 		for (int m : all) {
 			UItem x = it;
-			x.role = blocks.count(m) || bridge.count(m) ? R_BLOCKS : base;
-			if (blocks.count(m)) o.measures[m].blockA2 = true;
-			else if (bridge.count(m)) o.measures[m].blockA3 = true;
+			x.baseRole = blocks.count(m) || bridge.count(m) ? R_BLOCKS : base;
+			x.baseA2 = blocks.count(m) > 0;
+			x.baseA3 = !x.baseA2 && bridge.count(m) > 0;
+			if (hyp.count(m)) { x.role = R_EXEMPT; o.measures[m].unexplained.push_back(std::move(x)); continue; }
+			x.role = x.baseRole;
+			if (x.baseA2) o.measures[m].blockA2 = true;
+			else if (x.baseA3) o.measures[m].blockA3 = true;
 			o.measures[m].unexplained.push_back(std::move(x));
 		}
 	}

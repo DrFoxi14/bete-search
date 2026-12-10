@@ -143,6 +143,7 @@ struct OStem {
 	int dir = 0; // 0 = null, 1 = 'sus', 2 = 'jos'
 	std::vector<int> heads, beams; int beamCount = 0;
 	std::vector<int> altBeamCounts;
+	int flagAlt = 0; // (steag-ambiguu) k > 0: citirea cealaltă are beamCount + k (alternatives: [{ beamCount, source: 'steag' }])
 };
 struct OHead {
 	int id = 0; double x = 0, y = 0; int staff = 0; double u = 0, v = 0, pos = 0; bool hollow = false;

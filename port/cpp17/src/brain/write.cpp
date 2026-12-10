@@ -24,14 +24,15 @@ void idOrNull(io::JW& j, const char* k, int id) { j.key(k); if (id < 0) j.null()
 
 // clasele de simboluri care schimbă ecuația unei măsuri, dar pe care nucleul Stratului 3 nu le dă încă: verdictele sunt
 // relative la faptele observate, iar o lipsă sau un exces se dă exact, fără să fie „explicat” de un simbol neobservat
-const char* const UNCOVERED[] = {"pauze", "puncte de augmentare", "steaguri", "note întregi", "cifre și paranteze de tuplet (G.tuplets e citit, dar nucleul nu-l dă încă)", "tuplete implicite față de un timp compus 3·2^k (ex. 5:6 în 6/8)", "note ornamentale", "cifra de metru"};
+const char* const UNCOVERED[] = {"pauze", "steaguri și puncte de augmentare sigure (Stratul 3 le dă doar ca ipoteze — steag-ambiguu, punct-ambiguu — decise de ecuație)", "note întregi", "cifre și paranteze de tuplet (G.tuplets e citit, dar nucleul nu-l dă încă)", "tuplete implicite față de un timp compus 3·2^k (ex. 5:6 în 6/8)", "note ornamentale", "cifra de metru"};
 const char* const VERDICTS[] = {"dovedit", "consistent", "rezolvat-prin-ecuație", "rezolvat-prin-tuplet-implicit", "ambiguu", "parțială", "contradicție", "incomplet", "nedeterminat", "necitit", "gol", "căutare-incompletă", "depășire-aritmetică"};
 const char* const SOURCES[] = {"trăsătură", "masă", "residual", "disagree"};
 const char* const ROLES[] = {"explicat", "neexplicat", "blochează", "scutit"};
 const char* const PLACES[] = {"liber", "corp", "cap", "nedecis"};
 
 // (2f) un element neexplicat: sursa, id-ul în lista ei, felul (disagree; altfel "") / clasa (residual, disagree; altfel ""),
-// rolul, contactele cu tijele (trăsătură / masă), tijele scutite, obiectele de ritm atinse — toate cheile, mereu
+// rolul, contactele cu tijele (trăsătură / masă), tijele scutite, obiectele de ritm atinse, (Valul 1) variabila ipotezei
+// de ritm care îl numește (null = niciuna) — toate cheile, mereu
 void item(io::JW& j, const UItem& u) {
 	j.beginObj();
 	j.ks("source", SOURCES[u.source]); j.ki("id", u.id); j.ks("kind", u.kind); j.ks("class", u.cls); j.ks("role", ROLES[u.role]);
@@ -40,6 +41,7 @@ void item(io::JW& j, const UItem& u) {
 	j.endArr();
 	j.key("exempt"); ints(j, u.exempt);
 	j.key("heads"); ints(j, u.heads); j.key("stems"); ints(j, u.stems); j.key("beams"); ints(j, u.beams);
+	j.key("var"); if (u.var < 0) j.null(); else j.integer(u.var);
 	j.endObj();
 }
 
@@ -110,6 +112,9 @@ void write(io::JW& j, const Out& o) {
 		j.ki("staff", e.staff); idOrNull(j, "measure", e.measure);
 		j.key("dir"); if (e.dir == 0) j.null(); else j.str(e.dir == 1 ? "sus" : "jos");
 		j.ks("fill", e.fill); j.ki("beamCount", e.beamCount);
+		// (Valul 1) ipotezele de ritm ale tijei: k steaguri / d puncte (variabila lor spune dacă soluțiile le citesc)
+		if (e.flags > 0) j.ki("flags", e.flags);
+		if (e.dots > 0) j.ki("dots", e.dots);
 		// durata nominală, dacă e una singură; altfel citirile (pentru fiecare atribuire a variabilelor comune ale tijei)
 		j.key("duration"); if (e.readable && e.single) j.str(e.dur.str()); else j.null();
 		if (e.readable) {

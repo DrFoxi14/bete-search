@@ -51,6 +51,9 @@ constexpr size_t VARS_LIMIT = 16; // 2^16 atribuiri = SEARCH_LIMIT
 struct Incomplete { std::string what; };
 
 bool closedM(const Measure& m) { return m.barL >= 0 && m.barR >= 0; }
+// (Valul 1) variabilele-ipoteză ale Stratului 3 (steag-ambiguu, punct-ambiguu) și măsurile care le poartă
+bool hypVar(const Var& v) { return v.kind == "steag-ambiguu" || v.kind == "punct-ambiguu"; }
+bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.vars[(size_t)v])) return true; return false; }
 bool hasWhy(const Event& e, const char* w) { return std::find(e.why.begin(), e.why.end(), w) != e.why.end(); }
 
 struct Cnt { BigNat all, clean; }; // citiri; citiri fără contradicție-în-cerneală
@@ -252,7 +255,7 @@ Meter inferMeter(const Out& o, std::vector<ME>& me) {
 	Meter M;
 	M.source = "necunoscut";
 	std::vector<int> closed;
-	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable && !m.anyUnexplained()) closed.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu e martor)
+	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable && !m.anyUnexplained() && !hypM(o, m)) closed.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu e martor; Valul 1: nici una cu o ipoteză de ritm)
 	std::vector<std::pair<Rat, std::vector<int>>> totals;
 	for (int id : closed) for (const Rat& t : o.measures[id].totals) {
 		auto it = std::find_if(totals.begin(), totals.end(), [&](const std::pair<Rat, std::vector<int>>& x) { return x.first == t; });
@@ -418,10 +421,51 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<i
 
 } // namespace
 
-Out run(const In& in, const Meter& meter) {
+Out run(const In& in0, const Meter& meter) {
 	Out o;
-	detail::buildMeasures(in, o);
-	detail::attachUnexplained(in, o);
+	detail::buildMeasures(in0, o);
+	detail::attachUnexplained(in0, o);
+	// 0. (Valul 1 · garda 2f′ a ipotezelor de ritm) o ipoteză steag-ambiguu / punct-ambiguu se modelează ca variabilă DOAR
+	//    într-o măsură pe care ecuația o poate valida: evenimentul ei are o măsură, măsura e închisă (Σ = T, nu inegalitatea
+	//    unei anacruze) și în ea nu stă altă cerneală necitită (niciun element neexplicat / care blochează — cerneala unei
+	//    note pierdute ar face ca opțiunile să nu mai conțină adevărul). Altfel ipoteza e NEEVALUATĂ: Stratul 4 o ignoră
+	//    explicit (semnalul ipoteză-neevaluată), iar cerneala ei are rolul fără ipoteză — măsura e exact ca fără semnal.
+	//    Punct fix: o ipoteză scoasă îi lasă cerneala necitită în măsurile ei, ceea ce poate scoate o alta.
+	In inA;
+	std::map<size_t, std::string> off; // semnal → motivul
+	for (;;) {
+		bool more = false;
+		for (const auto& v : o.vars) {
+			if (!hypVar(v) || off.count((size_t)v.signal)) continue;
+			std::string why;
+			if (v.measures.empty()) why = "fără-măsură";
+			for (int m : v.measures) {
+				const Measure& M = o.measures[(size_t)m];
+				if (!closedM(M)) { why = "măsură-deschisă"; break; }
+				for (const auto& u : M.unexplained) if (u.role == R_UNEXPLAINED || u.role == R_BLOCKS) why = "cerneală-neexplicată";
+				if (!why.empty()) break;
+			}
+			if (why.empty()) continue;
+			off[(size_t)v.signal] = why;
+			more = true;
+		}
+		if (!more) break;
+		inA = in0;
+		for (const auto& kv : off) inA.signals[kv.first].inactive = true;
+		o = Out();
+		detail::buildMeasures(inA, o);
+		detail::attachUnexplained(inA, o);
+	}
+	for (const auto& kv : off) {
+		const ISignal& sg = in0.signals[kv.first];
+		JV x = jobj({{"kind", jstr("ipoteză-neevaluată")}, {"signal", jnum((double)kv.first)}, {"hypothesis", jstr(sg.kind)}, {"stems", jints(sg.stems)}, {"reason", jstr(kv.second)},
+			{"note", jstr(kv.second == "măsură-deschisă" ? "măsura evenimentului e deschisă: ecuația e o inegalitate (anacruza) care nu validează ipoteza — cerneala ei rămâne neexplicată"
+				: kv.second == "cerneală-neexplicată" ? "în măsura evenimentului stă altă cerneală necitită: ipoteza nu se validează peste ea — cerneala ei rămâne neexplicată"
+				: "evenimentul tijei nu e în nicio măsură: nimic nu validează ipoteza")}});
+		bool placed = false;
+		for (const auto& e : o.events) if (e.stem == sg.stems[0] && e.measure >= 0) { o.measures[(size_t)e.measure].signals.push_back(x); placed = true; }
+		if (!placed) o.signals.push_back(x);
+	}
 	std::vector<ME> me(o.measures.size());
 
 	// 1. fiecare măsură: citirile complete și distribuția totalurilor nominale (sau de ce nu există)
@@ -518,7 +562,7 @@ Out run(const In& in, const Meter& meter) {
 					}
 				}
 			}
-			if (!x.own.all.isZero() && !m.anyUnexplained()) constraining.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu constrânge variabilele)
+			if (!x.own.all.isZero() && !m.anyUnexplained() && !hypM(o, m)) constraining.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu constrânge variabilele; Valul 1: nici una cu o ipoteză de ritm — ipoteza o decide ecuația ei)
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
@@ -526,7 +570,9 @@ Out run(const In& in, const Meter& meter) {
 	if (M.known) J = joint(o, me, constraining);
 	// (2f, 2f′) o măsură cu cerneală neexplicată: soluțiile ei luate singură (verdictul ei, ori cel pe care elementele
 	// neexplicate îl împiedică) — ea nu fixează variabilele altor măsuri, iar ele nu o „rezolvă” pe ea
-	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && m.anyUnexplained() && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
+	// (Valul 1) la fel o măsură cu o ipoteză de ritm (steag-ambiguu, punct-ambiguu): ipoteza e locală evenimentului ei, iar
+	// dacă ecuația o respinge, cerneala ei redevine neexplicată — măsura nu trebuie să fi fixat variabilele altor măsuri
+	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && (m.anyUnexplained() || hypM(o, m)) && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
 	// (M3) variabilele de apartenență pe care soluțiile comune le pun DOAR pe portativul B: durata reală a evenimentului o
 	// scrie atunci măsura lui B (unde e oaspete), nu cea a lui A
 	std::set<int> away;
@@ -581,6 +627,47 @@ Out run(const In& in, const Meter& meter) {
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); m.detail.clear(); }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; m.detail.clear(); }
 	}
+	// 5a. (Valul 1) cerneala ipotezelor de ritm: rolul ei din valoarea variabilei în soluțiile măsurii (betaSet): toate o
+	//     citesc (1) → explicat; niciuna (0) → rolul fără ipoteză (neexplicat / blochează: regulile de mai jos se aplică
+	//     exact ca fără ipoteză); ambele → scutit (modelat ca variabilă: măsura nu afirmă o citire unică); nicio soluție
+	//     (contradicție, ori fără metru / necitit / căutare incompletă) → rolul fără ipoteză — o contradicție nu se
+	//     afirmă peste o cerneală pe care nicio citire propusă nu o explică. Validează DOAR o măsură închisă (Σ = T): într-una
+	//     deschisă ecuația e o inegalitate (Σ ≤ T, anacruza) care admite și citiri greșite — acolo ipoteza nu se decide, iar
+	//     cerneala ei are rolul fără ipoteză (regulile a2 / b3 se aplică exact ca fără ea). O ipoteză respinsă lasă măsura EXACT ca fără ea:
+	//     dacă toate variabilele măsurii sunt ipoteze respinse, citirea de bază e unică și curată, verdictul e cel al citirii
+	//     unice (dovedit / consistent), nu „rezolvat-prin-ecuație” — ecuația n-a ales nimic din cerneala citită.
+	std::map<int, std::set<int>> hypVals; // variabila-ipoteză → valorile ei în soluțiile măsurii ei
+	for (auto& m : o.measures) {
+		if (!hypM(o, m)) continue;
+		const ME& x = me[m.id];
+		const std::string& v = m.verdict;
+		const bool solved = M.known && closedM(m) && x.countable && m.hasSolutions && x.coupled != 1 && x.coupled != 2 && !x.own.all.isZero()
+			&& (v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit" || v == "ambiguu");
+		std::map<int, std::set<int>> vals;
+		for (size_t k = 0; k < m.vars.size(); k++) {
+			const int var = m.vars[k];
+			if (!hypVar(o.vars[(size_t)var])) continue;
+			std::set<int>& S = vals[var];
+			if (solved) for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) S.insert((int)((b >> k) & 1u));
+			for (int val : S) hypVals[var].insert(val);
+		}
+		for (auto& u : m.unexplained) {
+			if (u.var < 0 || u.role != R_EXEMPT || !vals.count(u.var)) continue;
+			const std::set<int>& S = vals[u.var];
+			if (S == std::set<int>{1}) u.role = R_EXPLAINED;
+			else if (S.size() == 2) continue;
+			else {
+				u.role = u.baseRole;
+				if (u.role == R_BLOCKS) { if (u.baseA2) m.blockA2 = true; else if (u.baseA3) m.blockA3 = true; }
+			}
+		}
+		// (citirea de bază: fiecare variabilă a măsurii e o ipoteză respinsă, iar fără ele fiecare eveniment are o singură citire)
+		if (v != "rezolvat-prin-ecuație" || m.inkContradiction || x.tuplet) continue;
+		bool base = true;
+		for (int var : m.vars) base = base && hypVar(o.vars[(size_t)var]) && vals[var] == std::set<int>{0};
+		for (size_t i = 0; i < x.P.ev.size() && base; i++) base = x.P.present(i, 0) && x.P.readings(i, 0).size() == 1;
+		if (base) m.verdict = M.source == "cerere" ? "dovedit" : "consistent";
+	}
 	// 5b. (2f) cerneala neexplicată: (a2) un element pe un obiect de ritm al măsurii — (a3, 2f′) ori o punte între două
 	//     evenimente — oprește orice afirmație și orice contradicție; (b) o lipsă / un exces (contradicție pe ecuație, nu
 	//     prin cuplaj) sau o anacruză (parțială), cu orice element neexplicat în măsură; (2f′) cu un element NEEXPLICAT
@@ -606,6 +693,20 @@ Out run(const In& in, const Meter& meter) {
 	for (auto& v : o.vars) {
 		auto it = J.varOptions.find(v.id);
 		if (it == J.varOptions.end()) continue;
+		v.options.assign(it->second.begin(), it->second.end());
+		if (v.options.size() == 1) v.value = v.options[0];
+	}
+	// (Valul 1) variabilele-ipoteză: opțiunile din soluțiile măsurii lor, doar dacă măsura afirmă ceva după 5b (o măsură
+	// „incomplet” nu decide nimic: cerneala ipotezei rămâne cu rolul ei, variabila nehotărâtă)
+	for (auto& v : o.vars) {
+		if (!hypVar(v)) continue;
+		bool asserted = !v.measures.empty();
+		for (int m : v.measures) asserted = asserted && o.measures[(size_t)m].verdict != "incomplet";
+		const auto it = hypVals.find(v.id);
+		if (!asserted || it == hypVals.end() || it->second.empty()) {
+			for (int m : v.measures) for (auto& u : o.measures[(size_t)m].unexplained) if (u.var == v.id && u.role == R_EXPLAINED) u.role = R_EXEMPT;
+			continue;
+		}
 		v.options.assign(it->second.begin(), it->second.end());
 		if (v.options.size() == 1) v.value = v.options[0];
 	}

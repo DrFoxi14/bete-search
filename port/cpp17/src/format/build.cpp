@@ -80,6 +80,7 @@ UElem uelem(const brain::UItem& u) {
 	e.source = (uint8_t)u.source; e.role = (uint8_t)u.role; e.id = u.id; e.kind = u.kind; e.cls = u.cls;
 	for (const auto& c : u.contacts) e.contacts.push_back(UContact{c.first, (uint8_t)c.second});
 	e.exempt = i32s(u.exempt); e.heads = i32s(u.heads); e.stems = i32s(u.stems); e.beams = i32s(u.beams);
+	e.var = u.var;
 	return e;
 }
 
@@ -314,7 +315,7 @@ void altsOf(Ambg& a) {
 		const Val& s = a.layer3Signals[i];
 		const Val* k = s.get("kind");
 		if (!k || k->kind != Val::Str) continue;
-		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere" && k->s != "portativ-ambiguu" && k->s != "citire-concurentă") continue;
+		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere" && k->s != "portativ-ambiguu" && k->s != "citire-concurentă" && k->s != "steag-ambiguu" && k->s != "punct-ambiguu") continue;
 		Alt x;
 		x.signal = (int32_t)i; x.kind = k->s;
 		if (const Val* v = s.get("stems")) for (const auto& e : v->a) x.stems.push_back((int32_t)e.n);
@@ -451,6 +452,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 			o.kind = (uint8_t)(e.kind == "pauză" ? 1 : e.kind == "nimic" ? 2 : e.kind == "nedecis" ? 3 : 0);
 			o.symbol = e.symbol;
 			o.beamCount = e.beamCount;
+			o.hypFlags = (uint8_t)e.flags; o.hypDots = (uint8_t)e.dots;
 			if (hasDur) o.duration = r64(e.dur);
 			if (e.hasValue) o.value = r64(e.value);
 			o.factor = r64(e.factor);

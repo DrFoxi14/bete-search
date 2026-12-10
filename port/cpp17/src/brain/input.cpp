@@ -110,6 +110,14 @@ In fromJSON(const JV& G) {
 			if (!bc) continue;
 			const int c = toInt(*bc, w + ".alternatives[" + std::to_string(k) + "].beamCount");
 			if (c < 0) bad(w + ".alternatives: beamCount negativ");
+			// (Valul 1) citirea cu steaguri a ipotezei steag-ambiguu: nu e o alegere locală — o leagă variabila semnalului
+			const JV* src = al.a[k].get("source");
+			if (src && src->kind == JV::Str && src->s == "steag") {
+				if (o.flagAlt >= 0) bad(w + ".alternatives: două citiri cu source \"steag\"");
+				if (c <= o.beamCount) bad(w + ".alternatives: citirea \"steag\" trebuie să adauge cel puțin un nivel (beamCount > " + std::to_string(o.beamCount) + ")");
+				o.flagAlt = c;
+				continue;
+			}
 			if (c != o.beamCount && std::find(o.altBeamCounts.begin(), o.altBeamCounts.end(), c) == o.altBeamCounts.end()) o.altBeamCounts.push_back(c);
 		}
 		stemAt[o.id] = in.stems.size();
@@ -164,6 +172,8 @@ In fromJSON(const JV& G) {
 	}
 	const JV& sg = arrOf(G, "signals", "G");
 	std::set<int> concurrentStems; // (H5) o tijă e numită de cel mult un semnal citire-concurentă
+	std::set<int> p2bStems, flagStems, dotStems; // (Valul 1) o tijă: cel mult un steag-ambiguu și un punct-ambiguu; steagul nu stă pe o tijă cu grindă-ambiguă
+	std::vector<std::pair<size_t, std::vector<std::pair<int, int>>>> hypItems; // (semnal, [(sursă, id)]) — verificate după G.unexplained
 	for (size_t i = 0; i < sg.a.size(); i++) {
 		const JV& s = sg.a[i];
 		const std::string w = at("signals", i);
@@ -197,8 +207,54 @@ In fromJSON(const JV& G) {
 				auto it = stemAt.find(sid);
 				if (it == stemAt.end()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu există");
 				if (in.stems[it->second].altBeamCounts.empty()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu are alternatives[].beamCount");
+				p2bStems.insert(sid);
 			}
 		}
+		// (Valul 1) steag-ambiguu / punct-ambiguu DEFINESC o variabilă binară a Stratului 4 pe O tijă: k steaguri (nivelul
+		// tijei + k) sau d puncte (×(2 − 2^−d)), ori nimic. Contractul dă numărul și cerneala care le-ar fi (items: elemente
+		// din G.unexplained), NICIO durată. Steagul: tija își declară citirea cu steaguri (alternatives[] cu source "steag",
+		// beamCount + k), nu are grinzi și nu e numită de grindă-ambiguă (o grindă expusă nu primește încă un nivel).
+		if (o.kind == "steag-ambiguu" || o.kind == "punct-ambiguu") {
+			const bool flag = o.kind == "steag-ambiguu";
+			if (!s.get("stems")) bad("lipsește " + w + ".stems");
+			if (!s.get("heads")) bad("lipsește " + w + ".heads");
+			if (o.stems.size() != 1) bad(w + ": " + o.kind + " numește exact o tijă");
+			const auto it = stemAt.find(o.stems[0]);
+			if (it == stemAt.end()) bad(w + ": " + o.kind + " numește tija " + std::to_string(o.stems[0]) + ", care nu există");
+			const IStem& S0 = in.stems[it->second];
+			if (S0.heads.empty()) bad(w + ": " + o.kind + " pe o tijă fără capete");
+			std::set<int> hs;
+			for (int hid : o.heads) {
+				if (!headAt.count(hid)) bad(w + ": " + o.kind + " numește capul " + std::to_string(hid) + ", care nu există");
+				if (!hs.insert(hid).second) bad(w + ": capul " + std::to_string(hid) + " numit de două ori");
+				if (std::find(S0.heads.begin(), S0.heads.end(), hid) == S0.heads.end()) bad(w + ": capul " + std::to_string(hid) + " nu e al tijei " + std::to_string(S0.id));
+			}
+			if (o.heads.empty()) bad(w + ": " + o.kind + " fără capete");
+			if (flag) {
+				if (hs != std::set<int>(S0.heads.begin(), S0.heads.end())) bad(w + ": steag-ambiguu trebuie să numească exact capetele tijei lui");
+				o.flags = intOf(s, "flags", w);
+				if (o.flags < 1 || o.flags > 62) bad(w + ".flags trebuie să fie între 1 și 62");
+				if (!flagStems.insert(S0.id).second) bad(w + ": tija " + std::to_string(S0.id) + " e numită de două ori de steag-ambiguu");
+				if (!S0.beams.empty() || !S0.altBeamCounts.empty()) bad(w + ": steag-ambiguu pe tija " + std::to_string(S0.id) + ", care are grinzi sau o grindă expusă");
+				if (S0.flagAlt != S0.beamCount + o.flags) bad(w + ": tija " + std::to_string(S0.id) + " trebuie să declare citirea cu steaguri (alternatives[]: beamCount " + std::to_string(S0.beamCount + o.flags) + ", source \"steag\")");
+				if (s.get("dots")) bad(w + ".dots are sens doar la punct-ambiguu");
+			} else {
+				o.dots = intOf(s, "dots", w);
+				if (o.dots < 1 || o.dots > 62) bad(w + ".dots trebuie să fie între 1 și 62");
+				if (!dotStems.insert(S0.id).second) bad(w + ": tija " + std::to_string(S0.id) + " e numită de două ori de punct-ambiguu");
+				if (s.get("flags")) bad(w + ".flags are sens doar la steag-ambiguu");
+			}
+			const JV& its = arrOf(s, "items", w);
+			std::vector<std::pair<int, int>> L;
+			for (size_t k = 0; k < its.a.size(); k++) {
+				const std::string wi = w + ".items[" + std::to_string(k) + "]";
+				const JV& kk = need(its.a[k], "kind", wi);
+				if (kk.kind != JV::Str || (kk.s != "trăsătură" && kk.s != "masă")) bad(wi + ".kind trebuie să fie \"trăsătură\" sau \"masă\"");
+				L.emplace_back(kk.s == "trăsătură" ? U_STROKE : U_MASS, intOf(its.a[k], "id", wi));
+			}
+			if (!flag && L.empty()) bad(w + ": punct-ambiguu fără cerneală (items)");
+			hypItems.emplace_back(in.signals.size(), std::move(L));
+		} else if (s.get("flags") || s.get("dots")) bad(w + ": flags / dots au sens doar la steag-ambiguu / punct-ambiguu");
 		// (2f′ H5) citire-concurentă DEFINEȘTE o variabilă a Stratului 4: obiectele cap + tijă numite (tijele, cu EXACT
 		// capetele lor) sunt note sau, toate împreună, simbolul alternativ. Contractul dă clasa simbolului și faptele lui de
 		// formă, NICIO durată (duratele sunt ale Stratului 4). Pauza de măsură întreagă (bloc agățat de rând) nu intră încă:
@@ -339,6 +395,43 @@ In fromJSON(const JV& G) {
 			common(dg.a[i], w, u);
 			in.unexplained.push_back(std::move(u));
 		}
+	}
+	// (Valul 1) cerneala ipotezelor: fiecare element există în G.unexplained, o singură dată, și e numit de cel mult o
+	// ipoteză; incidența lui e cea a ipotezei (steagul: doar tija lui, pe capătul liber sau pe corp, și rânduri; punctul:
+	// nimic). O tijă cu citirea "steag" declarată fără semnal e un contract care se contrazice.
+	{
+		std::map<std::pair<int, int>, size_t> idx;
+		for (size_t i = 0; i < in.unexplained.size(); i++) {
+			const IUnexplained& u = in.unexplained[i];
+			if (u.source != U_STROKE && u.source != U_MASS) continue;
+			if (!idx.emplace(std::make_pair(u.source, u.id), i).second) bad(std::string("G.unexplained: ") + (u.source == U_STROKE ? "trăsătura " : "masa ") + std::to_string(u.id) + " apare de două ori");
+		}
+		std::set<size_t> claimed;
+		for (const auto& h : hypItems) {
+			ISignal& sgl = in.signals[h.first];
+			const std::string w = at("signals", h.first);
+			const bool flag = sgl.kind == "steag-ambiguu";
+			const int sid = sgl.stems[0];
+			for (const auto& it : h.second) {
+				const std::string what = std::string(it.first == U_STROKE ? "trăsătura " : "masa ") + std::to_string(it.second);
+				const auto f = idx.find(it);
+				if (f == idx.end()) bad(w + ": " + what + " nu e în G.unexplained");
+				if (!claimed.insert(f->second).second) bad(w + ": " + what + " e numită de două ipoteze (o cerneală, o singură citire propusă)");
+				const IUnexplained& u = in.unexplained[f->second];
+				if (!u.cls.empty()) bad(w + ": " + what + " e deja clasificată (" + u.cls + ")");
+				if (!u.heads.empty() || !u.beams.empty() || !u.barlines.empty()) bad(w + ": " + what + " atinge un cap, o grindă sau o bară");
+				if (flag) {
+					for (int t : u.stems) if (t != sid) bad(w + ": " + what + " atinge tija " + std::to_string(t) + ", nu doar tija steagului");
+					for (const auto& c : u.contacts) if (c.first != sid || (c.second != AT_FREE && c.second != AT_BODY)) bad(w + ": " + what + " are un contact care nu e pe partea liberă a tijei " + std::to_string(sid));
+				} else if (!u.stems.empty() || !u.contacts.empty() || u.rows) bad(w + ": " + what + " atinge ceva (un punct de prelungire nu atinge nimic)");
+				sgl.items.push_back((int)f->second);
+			}
+			std::sort(sgl.items.begin(), sgl.items.end());
+		}
+		std::set<int> flagged;
+		for (const auto& sg2 : in.signals) if (sg2.kind == "steag-ambiguu") flagged.insert(sg2.stems[0]);
+		for (const auto& st2 : in.stems) if (st2.flagAlt >= 0 && !flagged.count(st2.id)) bad("tija " + std::to_string(st2.id) + " declară citirea \"steag\" fără semnalul steag-ambiguu");
+		(void)p2bStems;
 	}
 	// (M3) structura sistemelor — cheile OBLIGATORII G.groups, G.compound, G.columns (Stratul 3, M2): o cheie lipsă nu
 	// înseamnă „nicio graniță compusă” / „nicio coloană”, ci un contract incomplet. Fiecare referință trebuie să existe, iar

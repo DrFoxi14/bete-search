@@ -164,6 +164,22 @@ class GB {
 	}
 	// (2f′ H5) citire-concurentă: tijele numite (cu exact capetele lor) sunt note sau, împreună, simbolul alternativ (clasă + formă)
 	conc(stems, alternative, heads) { this.G.signals.push({ kind: 'citire-concurentă', stems, heads: heads || stems.flatMap((s) => this.G.stems[s].heads), alternative }); return this.G.signals.length - 1; }
+	// (Valul 1) ipotezele de ritm ale Stratului 3 — steag-ambiguu: tija își declară citirea „steag” (beamCount + k), cerneala
+	// steagului e o trăsătură pe partea liberă a tijei (ink: false = cârligul desenat în tijă, fără cerneală separată);
+	// punct-ambiguu: cerneala e o masă izolată (nu atinge nimic). Întorc indicele semnalului.
+	flag(stem, k = 1, o = {}) {
+		const st = this.G.stems[stem];
+		st.alternatives.push({ p: 0.5, beamCount: st.beamCount + k, source: 'steag' });
+		const items = o.ink === false ? [] : [{ kind: 'trăsătură', id: this.ux({ staff: st.staff, bars: o.bars, contacts: [[stem, o.at || 'liber']], touches: { stems: [stem] } }) }];
+		this.G.signals.push({ kind: 'steag-ambiguu', stems: [stem], heads: st.heads.slice(), flags: k, source: o.ink === false ? 'cârlig-în-tijă' : 'separat', items, readings: ['fără steag', k === 1 ? '1 steag' : k + ' steaguri'] });
+		return this.G.signals.length - 1;
+	}
+	dot(stem, d = 1, o = {}) {
+		const st = this.G.stems[stem];
+		const id = this.ux({ kind: 'masă', staff: st.staff, bars: o.bars });
+		this.G.signals.push({ kind: 'punct-ambiguu', stems: [stem], heads: st.heads.slice(), dots: d, items: [{ kind: 'masă', id }], readings: ['fără punct', d === 1 ? '1 punct' : d + ' puncte'] });
+		return this.G.signals.length - 1;
+	}
 	amb(stem, staves = [0, 1]) { const heads = this.G.stems[stem].heads.slice(); this.G.signals.push({ kind: 'portativ-ambiguu', heads, stems: [stem], staves, readings: [`portativul ${staves[0]}`, `portativul ${staves[1]}`], alternatives: [], given: staves[0], incidence: 'gol-între-portative' }); return this; }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
@@ -199,6 +215,10 @@ const families = (top, bottom) => {
 	return g;
 };
 const nealiniate = (m) => (m.signals || []).filter((s) => s.kind === 'portative-nealiniate');
+// (Valul 1) variabila ipotezei de pe o tijă; semnalele ipoteză-neevaluată ale unei măsuri; var-ul elementelor neexplicate
+const hv = (B, kind, stem) => B.variables.find((v) => v.kind === kind && v.stems[0] === stem) || null;
+const neeval = (B, i = 0) => (M(B, i).signals || []).filter((s) => s.kind === 'ipoteză-neevaluată');
+const uvars = (B, i = 0) => M(B, i).unexplained.map((u) => u.var);
 
 const CASES = [
 	{ name: 'închisă, Σ = T, metrul din cerere → dovedit', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.e(6), b = g.e(8); g.group([a, b]); return g; },
@@ -428,6 +448,37 @@ const CASES = [
 		check: (B) => { const v = B.variables.find((x) => x.kind === 'portativ-ambiguu'), e = v && B.events[v.events[0]]; return [[!!v && v.measures.join() === '0' && e.membership.measures[1] === null, JSON.stringify(e && e.membership)], [M(B, 0).verdict === 'rezolvat-prin-ecuație' && e.value === '1', `${M(B, 0).verdict}, valoare ${e && e.value}`]]; } },
 	{ name: 'bară fără poziție pe portativ → portativ-nedelimitat (nu se ghicește unde e)', meter: '4/4', make: () => { const g = base(); g.G.barlines[1].u['0'] = null; g.q(2); return g; },
 		check: (B) => [[B.measures.length === 0 && B.signals.some((s) => s.kind === 'portativ-nedelimitat'), `${B.measures.length} măsuri, ${B.signals.map((s) => s.kind)}`], [B.events[0].measure === null, 'evenimentul fără măsură']] },
+	// ---- (Valul 1) steag-ambiguu / punct-ambiguu: ipoteze ale Stratului 3, decise de ecuație — niciodată „dovedit” tăcut
+	{ name: 'V1 · steag cerut de ecuație (7/8): pătrimea devine optime → rezolvat-prin-ecuație, cerneala steagului explicat', meter: '7/8', make: () => { const g = full44(); g.flag(0); return g; },
+		check: (B) => { const v = hv(B, 'steag-ambiguu', 0); return [[M(B).verdict === 'rezolvat-prin-ecuație', `verdict ${M(B).verdict}`], [B.events[0].value === '1/2' && B.events[0].flags === 1 && B.events[0].vars.join() === String(v && v.id), `valoarea ${B.events[0].value}, steaguri ${B.events[0].flags}, vars ${B.events[0].vars}`],
+			[!!v && v.value === 1 && v.readings.join() === 'fără steag,1 steag' && v.measures.join() === '0', JSON.stringify(B.variables)], [roles(B) === 'trăsătură:explicat' && uvars(B).join() === String(v && v.id), `${roles(B)} · var ${uvars(B)}`], [!neeval(B).length, 'ipoteza evaluată']]; } },
+	{ name: 'V1 · steag respins (4/4): Σ fără steag = T, dar cerneala lui pe capătul liber rămâne necitită → incomplet (a2), variabila nehotărâtă', meter: '4/4', make: () => { const g = full44(); g.flag(0); return g; },
+		check: (B) => { const v = hv(B, 'steag-ambiguu', 0); return [...incomplete(B, 0, 'dovedit', 'a2'), [!!v && v.value === null, JSON.stringify(B.variables)], [roles(B) === 'trăsătură:blochează' && uvars(B).join() === String(v && v.id), `${roles(B)} · var ${uvars(B)}`]]; } },
+	{ name: 'V1 · steag cu 2 niveluri (13/16) → șaisprezecime', meter: '13/16', make: () => { const g = full44(); g.flag(0, 2); return g; },
+		check: (B) => { const v = hv(B, 'steag-ambiguu', 0); return [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[0].value === '1/4' && B.events[0].flags === 2, `${M(B).verdict}, valoarea ${B.events[0].value}`], [!!v && v.value === 1 && v.readings[1] === '2 steaguri', JSON.stringify(v)]]; } },
+	{ name: 'V1 · steag desenat în tijă (cârlig, fără cerneală separată), 7/8 → optime, nimic de explicat', meter: '7/8', make: () => { const g = full44(); g.flag(0, 1, { ink: false }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[0].value === '1/2' && M(B).unexplained.length === 0, `${M(B).verdict}, valoarea ${B.events[0].value}, ${M(B).unexplained.length} elemente`]] },
+	{ name: 'V1 · punct cerut de ecuație (9/8): pătrimea cu punct = 3/2 → rezolvat-prin-ecuație, masa explicat', meter: '9/8', make: () => { const g = full44(); g.dot(0); return g; },
+		check: (B) => { const v = hv(B, 'punct-ambiguu', 0); return [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[0].value === '3/2' && B.events[0].dots === 1 && !B.events[0].flags, `${M(B).verdict}, valoarea ${B.events[0].value}, puncte ${B.events[0].dots}`], [!!v && v.value === 1 && v.readings.join() === 'fără punct,1 punct', JSON.stringify(v)], [roles(B) === 'masă:explicat' && uvars(B).join() === String(v && v.id), `${roles(B)} · var ${uvars(B)}`]]; } },
+	{ name: 'V1 · punct respins (4/4): măsura revine la verdictul fără ipoteză (dovedit), masa izolată rămâne neexplicat', meter: '4/4', make: () => { const g = full44(); g.dot(0); return g; },
+		check: (B) => { const v = hv(B, 'punct-ambiguu', 0); return [[M(B).verdict === 'dovedit' && B.events[0].value === '1', `${M(B).verdict}, valoarea ${B.events[0].value}`], [!!v && v.value === 0, JSON.stringify(v)], [roles(B) === 'masă:neexplicat', roles(B)]]; } },
+	{ name: 'V1 · dublu punct pe doime (11/8) → 7/2', meter: '11/8', make: () => { const g = full44(); g.dot(1, 2); return g; },
+		check: (B) => { const v = hv(B, 'punct-ambiguu', 1); return [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[1].value === '7/2' && B.events[1].dots === 2, `${M(B).verdict}, valoarea ${B.events[1].value}`], [!!v && v.value === 1 && v.readings[1] === '2 puncte', JSON.stringify(v)]]; } },
+	{ name: 'V1 · câte un punct pe fiecare optime legată (17/16) → ambiguu: exact unul, nehotărât; cerneala scutit', meter: '17/16', make: () => { const g = full44(); g.dot(2); g.dot(3); return g; },
+		check: (B) => { const a = hv(B, 'punct-ambiguu', 2), b = hv(B, 'punct-ambiguu', 3); return [[M(B).verdict === 'ambiguu' && !M(B).tupletForbidden, `${M(B).verdict}`], [!!a && !!b && a.value === null && b.value === null, JSON.stringify(B.variables)], [roles(B) === 'masă:scutit,masă:scutit', roles(B)], [B.events[2].options.join() === '1/2,3/4' && B.events[2].value === null, `opțiuni ${B.events[2].options}`]]; } },
+	{ name: 'V1 · un steag și un punct care se compensează (4/4) → ambiguu, ambele nehotărâte', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); g.q(7); g.flag(0); g.dot(2); return g; },
+		check: (B) => { const f = hv(B, 'steag-ambiguu', 0), d = hv(B, 'punct-ambiguu', 2); return [[M(B).verdict === 'ambiguu', `${M(B).verdict}`], [!!f && !!d && f.value === null && d.value === null, JSON.stringify(B.variables)], [roles(B) === 'trăsătură:scutit,masă:scutit', roles(B)]]; } },
+	{ name: 'V1 · (H6) un punct ipotetic într-o grupă cu exces: tupletul implicit nu se combină cu ipoteza (citiri-multiple)', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); g.dot(c); return g; },
+		check: (B) => { const v = hv(B, 'punct-ambiguu', 3); return [[M(B).verdict !== 'rezolvat-prin-tuplet-implicit' && M(B).tupletForbidden === true, `${M(B).verdict}${M(B).rule ? '/' + M(B).rule : ''}, interzis ${M(B).tupletForbidden} (${M(B).tupletForbiddenWhy})`], [!!v && v.value === null, JSON.stringify(v)], [B.events.every((e) => e.value === null), 'nicio durată reală']]; } },
+	{ name: 'V1 · (H2) altă cerneală necitită în măsură → ipoteza neevaluată (ipoteză-neevaluată), măsura exact ca fără semnal: excesul + steagul liber → incomplet (a2)', meter: '7/8', make: () => { const g = full44(); g.flag(0); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => [[B.variables.length === 0 && neeval(B).length === 1 && neeval(B)[0].reason === 'cerneală-neexplicată' && neeval(B)[0].hypothesis === 'steag-ambiguu' && neeval(B)[0].stems.join() === '0', JSON.stringify(neeval(B))], ...incomplete(B, 0, 'contradicție', 'a2'),
+			[roles(B) === 'trăsătură:blochează,masă:neexplicat' && uvars(B).every((x) => x === null), `${roles(B)} · var ${uvars(B)}`], [!B.events[0].flags && !(B.events[0].vars || []).length, 'evenimentul fără ipoteză']] },
+	{ name: 'V1 · (H2) punct cerut + altă cerneală necitită → neevaluat; lipsa expusă → incomplet (b)', meter: '9/8', make: () => { const g = full44(); g.dot(0); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => [[B.variables.length === 0 && neeval(B).length === 1 && neeval(B)[0].reason === 'cerneală-neexplicată', JSON.stringify(neeval(B))], ...incomplete(B, 0, 'contradicție', 'b'), [roles(B) === 'masă:neexplicat,masă:neexplicat', roles(B)]] },
+	{ name: 'V1 · măsura deschisă (anacruza): ipoteza neevaluată (măsură-deschisă), cerneala steagului blochează (a2)', meter: '4/4', make: () => { const g = new GB().staff(0); g.bar([0], 10); g.bar([0], 20); g.q(4); g.q(6); g.flag(1, 1, { bars: [null, 0] }); g.q(12); g.h(14); g.q(17); return g; },
+		check: (B) => [[B.variables.length === 0 && neeval(B, 0).length === 1 && neeval(B, 0)[0].reason === 'măsură-deschisă', JSON.stringify(neeval(B, 0))], ...incomplete(B, 0, 'parțială', 'a2'), [M(B, 1).verdict === 'dovedit', `m.1 ${M(B, 1).verdict}`]] },
+	{ name: 'V1 · fără metru: măsura cu ipoteză nu e martor al metrului din consistență; ecuația ei decide punctul', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.q(2); g.h(4); g.q(7); g.q(12); g.q(14); g.h(17); const d = g.h(22); g.q(27); g.dot(d, 1, { bars: [2, 3] }); return g; },
+		check: (B) => { const v = hv(B, 'punct-ambiguu', 6); return [[B.meter.source === 'consistență' && B.meter.T === '4' && JSON.stringify(B.meter.measures) === '[0,1]', JSON.stringify(B.meter)], [verdicts(B) === 'consistent,consistent,rezolvat-prin-ecuație', `verdicte ${verdicts(B)}`], [!!v && v.value === 1 && B.events[6].value === '3', JSON.stringify(v)]]; } },
 ];
 // cererile greșite: refuz explicit, nimic completat
 const BAD = [
@@ -481,6 +532,35 @@ const BAD = [
 	{ name: 'M3 · aceeași bară în două granițe compuse', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); g.cmp([0], [1, 2]).cmp([0], [0, 1]); return g; }, want: /e în două granițe compuse/ },
 	{ name: 'M3 · portativ-ambiguu cu un cap care nu e pe portativul A', meter: '4/4', make: () => { const { g, sb } = piano(['h', 'h'], ['h', 'h']); g.amb(sb[0]); return g; }, want: /nu e pe portativul A/ },
 	{ name: 'M3 · portativ-ambiguu cu un singur portativ', meter: '4/4', make: () => { const { g, sa } = piano(['h', 'h'], ['h', 'h']); g.amb(sa[0], [0, 0]); return g; }, want: /două portative distincte/ },
+	// ---- (Valul 1) ipotezele de ritm: contractul strict (o tijă, capetele ei, cerneala numită o dată, pe locul ei)
+	{ name: 'V1 · steag-ambiguu fără citirea „steag” a tijei', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.stems[0].alternatives = []; return g; }, want: /trebuie să declare citirea cu steaguri/ },
+	{ name: 'V1 · citirea „steag” fără semnalul steag-ambiguu', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.stems[0].alternatives.push({ p: 0.5, beamCount: 1, source: 'steag' }); return g; }, want: /declară citirea "steag" fără semnalul steag-ambiguu/ },
+	{ name: 'V1 · citirea „steag” care nu adaugă un nivel', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.stems[0].alternatives.push({ p: 0.5, beamCount: 0, source: 'steag' }); return g; }, want: /trebuie să adauge cel puțin un nivel/ },
+	{ name: 'V1 · două citiri „steag” pe o tijă', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.stems[0].alternatives.push({ p: 0.5, beamCount: 2, source: 'steag' }); return g; }, want: /două citiri cu source "steag"/ },
+	{ name: 'V1 · steag-ambiguu pe o tijă cu grindă expusă (grindă-ambiguă)', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }); g.p2b([a]); g.flag(a); return g; }, want: /care are grinzi sau o grindă expusă/ },
+	{ name: 'V1 · steag-ambiguu pe o tijă cu grindă', meter: '4/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(6); g.G.stems[a].beams = [0]; g.G.stems[b].beams = [0]; g.G.beams.push({ id: 0, stems: [a, b] }); g.group([a, b]); g.flag(a); return g; }, want: /care are grinzi sau o grindă expusă/ },
+	{ name: 'V1 · steag-ambiguu cu flags 0', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.signals[0].flags = 0; return g; }, want: /\.flags trebuie să fie între 1 și 62/ },
+	{ name: 'V1 · punct-ambiguu cu dots 63', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].dots = 63; return g; }, want: /\.dots trebuie să fie între 1 și 62/ },
+	{ name: 'V1 · steag-ambiguu cu dots', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.signals[0].dots = 1; return g; }, want: /\.dots are sens doar la punct-ambiguu/ },
+	{ name: 'V1 · punct-ambiguu cu flags', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].flags = 1; return g; }, want: /\.flags are sens doar la steag-ambiguu/ },
+	{ name: 'V1 · flags pe un semnal grindă-ambiguă', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }); g.p2b([a]); g.G.signals[0].flags = 1; return g; }, want: /flags \/ dots au sens doar la steag-ambiguu \/ punct-ambiguu/ },
+	{ name: 'V1 · steag-ambiguu pe două tije', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.flag(0); g.G.signals[0].stems = [0, 1]; return g; }, want: /numește exact o tijă/ },
+	{ name: 'V1 · steag-ambiguu pe o tijă inexistentă', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.signals[0].stems = [9]; return g; }, want: /numește tija 9, care nu există/ },
+	{ name: 'V1 · steag-ambiguu fără toate capetele tijei (acord)', meter: '4/4', make: () => { const g = base(); g.note({ u: 3, heads: [{}, { du: 0.3 }] }); g.flag(0); g.G.signals[0].heads = [0]; return g; }, want: /exact capetele tijei lui/ },
+	{ name: 'V1 · punct-ambiguu pe capul altei tije', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.dot(0); g.G.signals[0].heads = [1]; return g; }, want: /capul 1 nu e al tijei 0/ },
+	{ name: 'V1 · punct-ambiguu fără capete', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].heads = []; return g; }, want: /fără capete/ },
+	{ name: 'V1 · aceeași tijă în două semnale steag-ambiguu', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0, 1, { ink: false }); g.G.signals.push(Object.assign({}, g.G.signals[0])); return g; }, want: /numită de două ori de steag-ambiguu/ },
+	{ name: 'V1 · aceeași tijă în două semnale punct-ambiguu', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.dot(0); return g; }, want: /numită de două ori de punct-ambiguu/ },
+	{ name: 'V1 · punct-ambiguu fără cerneală (items gol)', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].items = []; return g; }, want: /punct-ambiguu fără cerneală/ },
+	{ name: 'V1 · items de alt fel decât trăsătură / masă', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].items = [{ kind: 'residual', id: 0 }]; return g; }, want: /trebuie să fie "trăsătură" sau "masă"/ },
+	{ name: 'V1 · cerneala ipotezei lipsește din G.unexplained', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].items = [{ kind: 'masă', id: 99 }]; return g; }, want: /masa 99 nu e în G\.unexplained/ },
+	{ name: 'V1 · aceeași cerneală în două ipoteze', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.dot(0); g.dot(1); g.G.signals[1].items = g.G.signals[0].items.slice(); return g; }, want: /e numită de două ipoteze/ },
+	{ name: 'V1 · cerneala ipotezei deja clasificată (linie-suplimentară)', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.unexplained[0].class = 'linie-suplimentară'; g.G.unexplained[0].ledgerHeads = [0]; return g; }, want: /e deja clasificată/ },
+	{ name: 'V1 · cerneala steagului atinge un cap', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0); g.G.unexplained[0].touches.heads = [0]; return g; }, want: /atinge un cap, o grindă sau o bară/ },
+	{ name: 'V1 · cerneala steagului atinge altă tijă', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.flag(0); g.G.unexplained[0].touches.stems = [0, 1]; return g; }, want: /atinge tija 1, nu doar tija steagului/ },
+	{ name: 'V1 · cerneala steagului pe capătul de cap al tijei', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0, 1, { at: 'cap' }); return g; }, want: /nu e pe partea liberă a tijei 0/ },
+	{ name: 'V1 · cerneala punctului atinge o tijă', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.unexplained[0].touches.stems = [0]; return g; }, want: /un punct de prelungire nu atinge nimic/ },
+	{ name: 'V1 · cerneala punctului e pe un rând al portativului', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.unexplained[0].touches.rows = [[0, 2]]; return g; }, want: /un punct de prelungire nu atinge nimic/ },
 ];
 section('2. Stratul 4 izolat (idsr --brain), verdictele fixate înainte de rulare');
 const reqs = CASES.map((c, i) => ({ id: 'c' + i, meter: c.meter, relations: c.make().json() })).concat(BAD.map((c, i) => ({ id: 'b' + i, meter: c.meter, relations: c.make().json() })));
