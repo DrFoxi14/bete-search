@@ -7,7 +7,8 @@
 // durată: rolul unui element nu depinde de cât de mare e. Pen Test: o grindă desenată strâmb, scurtă sau groasă e tot o
 // trăsătură pe partea liberă a tijei. Strat: 4 (citește doar contractul serializat).
 //
-// Rolurile (brain.hpp): explicat (clasificat prin incidență: contur-masă, contur-conex), neexplicat, blochează, scutit
+// Rolurile (brain.hpp): explicat (clasificat prin incidență: contur-masă, contur-conex; trăsătura pe care Stratul 3 o
+// numește linie-suplimentară — cerneală ne-ritmică, prin poziție și incidență), neexplicat, blochează, scutit
 // (singurele contacte de blocare sunt capete libere ale unor tije numite de grindă-ambiguă — scutirea e pe TIJĂ, fiindcă
 // semnalul numește trăsătura de portativ, nu trăsătura neclasificată).
 #include <algorithm>
@@ -39,7 +40,8 @@ void attachUnexplained(const In& in, Out& o) {
 		UItem it;
 		it.source = u.source; it.id = u.id; it.kind = u.kind; it.cls = u.cls; it.contacts = u.contacts;
 		it.heads = u.heads; it.stems = u.stems; it.beams = u.beams;
-		const bool explained = (u.source == U_RESIDUAL && u.cls == "contur-masă") || (u.source == U_DISAGREE && u.cls == "contur-conex");
+		const bool explained = (u.source == U_RESIDUAL && u.cls == "contur-masă") || (u.source == U_DISAGREE && u.cls == "contur-conex")
+			|| (u.source == U_STROKE && u.cls == "linie-suplimentară");
 		std::set<int> blocks;
 		bool exempt = false;
 		const auto byStem = [&](int s) { auto f = measureOfStem.find(s); if (f != measureOfStem.end()) blocks.insert(f->second); };

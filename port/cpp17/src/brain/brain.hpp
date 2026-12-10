@@ -97,7 +97,7 @@ enum { U_STROKE = 0, U_MASS = 1, U_RESIDUAL = 2, U_DISAGREE = 3 };         // su
 enum { AT_FREE = 0, AT_BODY = 1, AT_HEAD = 2, AT_UNDECIDED = 3 };           // locul contactului pe tijă
 struct IUnexplained {
 	int source = 0, id = 0;
-	std::string kind, cls;                       // disagree: felul; residual / disagree: clasa dată prin incidență
+	std::string kind, cls;                       // disagree: felul; residual / disagree: clasa dată prin incidență; trăsătură: "linie-suplimentară" (Stratul 3) sau ""
 	std::vector<int> staves, heads, stems, beams, barlines;
 	bool rows = false;                           // atinge rânduri de portativ
 	std::vector<IUMeasure> measures;

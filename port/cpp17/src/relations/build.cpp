@@ -1160,8 +1160,9 @@ Out build(const lines::Result& R) {
 		for (const auto& cs : core.stems) coreOfZ[cs.stroke] = &cs;
 		std::unordered_set<int> ringE;
 		for (const auto& kv : headOfE) ringE.insert(kv.first);
-		auto contacts = [&](const std::vector<int>& nodes) {
-			std::vector<JV> out;
+		using Contact = std::pair<int, const char*>; // (tija, locul)
+		auto rawContacts = [&](const std::vector<int>& nodes) {
+			std::vector<Contact> out;
 			for (const auto& st : finalStems) {
 				const auto it = coreOfZ.find(st.stroke);
 				if (it == coreOfZ.end()) continue;
@@ -1170,12 +1171,19 @@ Out build(const lines::Result& R) {
 				for (int n : se.nodes) {
 					if (!contains(nodes, n)) continue;
 					const bool end = se.ends.size() == 2 && (n == se.ends[0] || n == se.ends[1]);
-					const char* at = !end ? "corp" : cs.free < 0 ? "nedecis" : n == se.ends[cs.free] ? "liber" : "cap";
-					out.push_back(jobj({{"stem", jnum(st.id)}, {"at", jstr(at)}}));
+					out.push_back({st.id, !end ? "corp" : cs.free < 0 ? "nedecis" : n == se.ends[cs.free] ? "liber" : "cap"});
 				}
 			}
 			return out;
 		};
+		auto contactsJV = [](const std::vector<Contact>& cs) {
+			std::vector<JV> out;
+			for (const auto& c : cs) out.push_back(jobj({{"stem", jnum(c.first)}, {"at", jstr(c.second)}}));
+			return out;
+		};
+		auto contacts = [&](const std::vector<int>& nodes) { return contactsJV(rawContacts(nodes)); };
+		struct UZ { int z; JV o; std::vector<Contact> sc; std::vector<int> heads; };
+		std::vector<UZ> uz;
 		for (size_t z = 0; z < T.strokes.size(); z++) {
 			const int zi = (int)z;
 			if (rowOfZ.count(zi) || stemOfZ.count(zi) || beamOfZ.count(zi) || barOfZ.count(zi)) continue;
@@ -1194,9 +1202,125 @@ Out build(const lines::Result& R) {
 				{"box", jarr({jnum(bx[0]), jnum(bx[1]), jnum(bx[2]), jnum(bx[3])})}});
 			where2f(bx, tc, o);
 			jset(o, "touches", tc);
-			jset(o, "stemContacts", jarr(contacts(T.strokes[z].nodes)));
-			G.unexplained.push_back(o);
+			std::vector<Contact> sc = rawContacts(T.strokes[z].nodes);
+			jset(o, "stemContacts", jarr(contactsJV(sc)));
+			uz.push_back(UZ{zi, std::move(o), std::move(sc), jintsOf(*tc.get("heads"))});
 		}
+		// (linia suplimentară, Strat 3) O trăsătură neclasificată e LINIE SUPLIMENTARĂ a unui cap H dacă:
+		//   (0) e un arc deschis (două capete; nu închisă) și nu atinge nicio tijă la capătul LIBER ori la unul NEDECIS
+		//       (acolo stau grinzile și steagurile, nu liniile suplimentare);
+		//   (a) toată cerneala ei e dincolo de rândul de margine, de partea lui H (|poz| ≥ 2.5, ca la Pasul 1);
+		//   (b) rămâne pe o singură poziție: max − min al pozițiilor < 1 (nu ajunge la poziția liniei vecine, ca la Pasul 1);
+		//   (c) stă între portativ și H, sau trece prin H — prin legătura care o leagă de H, fiecare cu ordinea ei:
+		//       · PRIN CAP: atinge H și u-ul lui H e între capetele ei în ordinea u (incidența o pune pe poziția lui H);
+		//       · PERECHEA: două bucăți care ating H, una la stânga și una la dreapta lui în u, pe aceeași poziție și între
+		//         ele (perechea de la Pasul 1);
+		//       · TIJA LA CAP: atinge tija lui H la capătul dinspre cap ȘI atinge H (rădăcina capului: aceeași poziție);
+		//       · TIJA: tija lui H o atinge (la `corp` sau la `cap`), iar H e dincolo de TOATĂ linia (|v_H| > orice |poz| al
+		//         ei) — tija pleacă din H, trece prin linie și merge spre portativ; nu se citește din sensul dat tijei (un
+		//         sens greșit al nucleului nu poate face dintr-un arc al unui cap pierdut o linie suplimentară);
+		//       · ÎN DREPT: nu atinge H, u-ul lui H e între capetele ei, iar H e dincolo de TOATĂ linia.
+		//       Fără atingere, „dincolo” e o ordine sigură: între cap și linie e hârtie. Și ORICE tijă pe care o atinge
+		//       trebuie să fie o legătură ca mai sus; altfel nu se etichetează deloc.
+		//   Un ciot singur, de o singură parte a capului, nu se etichetează: topologic e identic cu un punct de augmentare
+		//   lipit de cap (nu se ghicește).
+		// Invariant: poziția discretă față de rânduri și ordinea u (orientarea portativului, §3 aprobat 2026-12-10) plus
+		// incidența cu capul / tija; nicio lungime, grosime, fereastră în S sau unghi și nicio egalitate continuă între
+		// centrul capului și linia care trece prin el. Pen Test: o linie suplimentară trasă în grabă, strâmbă sau scurtă,
+		// rămâne un arc deschis între portativ și capul ei (ori prin el), pe poziția ei, traversat de tija capului. Strat 3:
+		// eticheta `class` = "linie-suplimentară" și capetele servite (`ledgerHeads`) — nicio durată; Stratul 4 o citește ca
+		// cerneală explicată (ne-ritmică).
+		{
+			std::unordered_map<int, const OStem*> stemOut;
+			for (const auto& s : G.stems) stemOut[s.id] = &s;
+			struct Geo { bool ok = false; double pMin = js::INF, pMax = -js::INF, uMin = js::INF, uMax = -js::INF; };
+			std::vector<std::vector<Geo>> geo(uz.size(), std::vector<Geo>(staves.size()));
+			for (size_t i = 0; i < uz.size(); i++) for (size_t k = 0; k < staves.size(); k++) {
+				Geo& g = geo[i][k];
+				for (int e : T.strokes[uz[i].z].edges) for (const auto& q : gE[e].points) {
+					const Proj p = project(q[0], q[1], (int)k);
+					g.ok = true;
+					g.pMin = js::min2(g.pMin, p.v); g.pMax = js::max2(g.pMax, p.v); g.uMin = js::min2(g.uMin, p.u); g.uMax = js::max2(g.uMax, p.u);
+				}
+			}
+			// (a) + (b) față de capul h, în cadrul portativului lui
+			auto fits = [&](size_t i, const OHead& h) {
+				const Geo& g = geo[i][h.staff];
+				if (!g.ok || !(g.pMax - g.pMin < 1)) return false;
+				if (h.v < 0) return g.pMax <= -2.5;
+				if (h.v > 0) return g.pMin >= 2.5;
+				return false;
+			};
+			// capul h e dincolo de toată linia (de partea lui, mai departe de portativ decât orice punct al ei)
+			auto beyond = [&](size_t i, const OHead& h) { const Geo& g = geo[i][h.staff]; return h.v < 0 ? h.v < g.pMin : h.v > g.pMax; };
+			// (0) arc deschis: o trăsătură deschisă, ori una „închisă” DOAR prin trecerea prin masa unui cap clasificat — muchiile
+			//     ei, singure, nu formează niciun ciclu și fiecare masă atinsă e un cap (linia care intră în cap și iese din el:
+			//     drumul prin masă revine pe ea, dar cerneala din afara capului e un arc). Un inel de muchii nu trece.
+			auto openArc = [&](const Stroke& s) {
+				if (!s.closed) return s.ends.size() == 2;
+				std::unordered_map<int, int> par;
+				std::function<int(int)> root = [&](int x) { auto it = par.find(x); if (it == par.end()) { par[x] = x; return x; } return it->second == x ? x : (it->second = root(it->second)); };
+				for (int e : s.edges) {
+					const int a = root(gE[e].a), b = root(gE[e].b);
+					if (a == b) return false;
+					par[a] = b;
+				}
+				for (int n : s.nodes) for (int m : T.g->nodes[n].masses) if (!headOfM.count(m)) return false;
+				return true;
+			};
+			std::vector<char> pool(uz.size(), 0);           // (0) trecut: arc deschis, fără contact liber / nedecis
+			std::vector<std::vector<int>> served(uz.size()); // capetele servite
+			for (size_t i = 0; i < uz.size(); i++) {
+				const Stroke& s = T.strokes[uz[i].z];
+				if (!openArc(s)) continue;
+				bool ok = true;
+				for (const auto& c : uz[i].sc) if (std::string(c.second) != "corp" && std::string(c.second) != "cap") ok = false;
+				if (!ok) continue;
+				// (tija la cap / la corp) fiecare tijă atinsă trebuie să lege linia de un cap al ei
+				std::vector<int> hs;
+				for (const auto& c : uz[i].sc) {
+					bool any = false;
+					const auto f = stemOut.find(c.first);
+					if (f != stemOut.end()) for (int h : f->second->heads) {
+						const OHead& H = G.heads[h];
+						if (!fits(i, H)) continue;
+						const bool atRoot = std::string(c.second) == "cap" && contains(uz[i].heads, h);
+						if (!atRoot && !beyond(i, H)) continue;
+						any = true; addU(hs, h);
+					}
+					if (!any) { ok = false; break; }
+				}
+				if (!ok) continue;
+				pool[i] = 1;
+				served[i] = hs;
+				// (prin cap / în drept) u-ul capului între capetele liniei; fără atingere, capul e dincolo de toată linia
+				for (const auto& h : G.heads) {
+					const Geo& g = geo[i][h.staff];
+					if (!fits(i, h) || !(g.uMin <= h.u && h.u <= g.uMax)) continue;
+					if (contains(uz[i].heads, h.id) || beyond(i, h)) addU(served[i], h.id);
+				}
+			}
+			// (perechea) două bucăți care ating capul, de o parte și de alta în u, pe aceeași poziție și între ele
+			for (const auto& h : G.heads) {
+				std::vector<size_t> L, R;
+				for (size_t i = 0; i < uz.size(); i++) {
+					if (!pool[i] || !contains(uz[i].heads, h.id) || !fits(i, h)) continue;
+					const Geo& g = geo[i][h.staff];
+					if (g.uMax < h.u) L.push_back(i);
+					else if (g.uMin > h.u) R.push_back(i);
+				}
+				for (size_t a : L) for (size_t b : R) {
+					const Geo &ga = geo[a][h.staff], &gb = geo[b][h.staff];
+					if (js::max2(ga.pMax, gb.pMax) - js::min2(ga.pMin, gb.pMin) < 1) { addU(served[a], h.id); addU(served[b], h.id); }
+				}
+			}
+			for (size_t i = 0; i < uz.size(); i++) {
+				if (!pool[i] || served[i].empty()) continue;
+				jset(uz[i].o, "class", jstr("linie-suplimentară"));
+				jset(uz[i].o, "ledgerHeads", jints(sortedInts(served[i])));
+			}
+		}
+		for (auto& u : uz) G.unexplained.push_back(std::move(u.o));
 		for (size_t m = 0; m < T.g->masses.size(); m++) {
 			if (headOfM.count((int)m)) continue;
 			const auto& M = T.g->masses[m];

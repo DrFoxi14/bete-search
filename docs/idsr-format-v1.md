@@ -210,7 +210,7 @@ Regula v1 (fără nicio alegere între citiri):
 (0 `trăsătură` · 1 `masă` — neclasificate de Stratul 3, `G.unexplained`; 2 `residual` · 3 `disagree` — Stratul 1, cu
 contextul Stratului 2), `i32 id` (în lista sursei; nu e un id al fișierului), `str kind` (disagree: `gaură-deschisă`,
 `ciclu-fără-gaură` …; altfel `""`), `str class` (residual: `contur-masă` / `neexplicat`; disagree: `contur-conex` /
-`contur-rupt`; altfel `""`), `u8 role` (0 `explicat` — clasificat prin incidență, doar listat · 1 `neexplicat` — contează
+`contur-rupt`; trăsătură: `linie-suplimentară` — Stratul 3, cerneală ne-ritmică, rol `explicat`; altfel `""`), `u8 role` (0 `explicat` — clasificat prin incidență, doar listat · 1 `neexplicat` — contează
 doar cu o lipsă / un exces / o anacruză · 2 `blochează` — atinge un obiect purtător de ritm al măsurii · 3 `scutit` —
 singurele contacte de blocare sunt capete libere de tije numite de `grindă-ambiguă`), `list contacts` (`i32 stem`,
 `u8 at`: 0 `liber` · 1 `corp` · 2 `cap` · 3 `nedecis`), `ids exempt` (tijele cu contactul liber scutit), `ids heads`,

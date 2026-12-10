@@ -256,6 +256,15 @@ In fromJSON(const JV& G) {
 			if (k.kind != JV::Str || (k.s != "trăsătură" && k.s != "masă")) bad(w + ".kind trebuie să fie \"trăsătură\" sau \"masă\"");
 			u.source = k.s == "trăsătură" ? U_STROKE : U_MASS;
 			common(ux.a[i], w, u);
+			// (linia suplimentară, Stratul 3) clasa dată prin poziție și incidență: doar pe o trăsătură, cu capetele servite
+			if (const JV* c = ux.a[i].get("class")) {
+				if (c->kind != JV::Str || c->s != "linie-suplimentară") bad(w + ".class trebuie să fie \"linie-suplimentară\"");
+				if (u.source != U_STROKE) bad(w + ": doar o trăsătură poate fi linie suplimentară");
+				u.cls = c->s;
+				const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);
+				if (lh.empty()) bad(w + ".ledgerHeads: o linie suplimentară servește cel puțin un cap");
+				for (int h : lh) known(headAt, h, "capul", w + ".ledgerHeads");
+			} else if (ux.a[i].get("ledgerHeads")) bad(w + ".ledgerHeads fără class \"linie-suplimentară\"");
 			const JV& sc = arrOf(ux.a[i], "stemContacts", w);
 			for (size_t c = 0; c < sc.a.size(); c++) {
 				const std::string wc = w + ".stemContacts[" + std::to_string(c) + "]";

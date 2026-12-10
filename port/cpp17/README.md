@@ -54,7 +54,8 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
-suplimentare și legăturile lor.
+suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
+jos).
 
 **2f (cerneala neexplicată, fără geamăn JS).** `res.residual[]` (Stratul 1): componentele 8-conexe de cerneală pe care
 nu le revendică nicio muchie, masă sau primitivă — `{id, class, area, box, contrast, runs, owners, touches{edges, nodes,
@@ -75,6 +76,13 @@ portativ, tijă, grindă, bară, nici inelul unui cap) — `{id (trăsătura), k
 masele care nu sunt capete — `{id (masa), kind "masă", area, box}` —, fiecare cu `staves`, `measures`, `touches` (ca mai
 sus) și `stemContacts [{stem, at}]`: nodul comun cu trăsătura unei tije finale e capătul ei `liber`, capătul dinspre
 `cap`, un nod interior (`corp`) sau, la o tijă fără sens hotărât, un capăt `nedecis`. Numai incidență; nicio durată.
+**Linia suplimentară** (Stratul 3): o trăsătură primește `class: "linie-suplimentară"` și `ledgerHeads` (capetele
+servite) dacă e un arc deschis (ori „închis” doar prin masa unui cap clasificat), fără contact `liber` / `nedecis`, cu
+toată cerneala dincolo de rândul de margine (|poz| ≥ 2.5) și pe o singură poziție (Δpoz < 1), legată de un cap H prin:
+H atins și în dreptul ei (prin cap) · perechea stânga / dreapta care atinge H · tija lui H la capătul dinspre cap, cu H
+atins · tija lui H, cu H dincolo de toată linia · H dincolo de toată linia, în dreptul ei, fără atingere; orice tijă
+atinsă trebuie să fie o astfel de legătură. Un ciot de o singură parte a capului rămâne neetichetat (identic topologic
+cu un punct lipit de cap). Numai poziție, ordine u și incidență; nicio lungime, grosime sau fereastră în S.
 Stratul 4 le citește pe toate trei (cheile sunt obligatorii în contractul lui).
 
 `brain` = Stratul 4 nativ (vezi „Stratul 4” mai jos), calculat DOAR din JSON-ul `relations` (motorul îl scrie, apoi îl
@@ -146,7 +154,7 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   e niciodată `dovedit` / `consistent`.
 - **Cerneala neexplicată (2f, `unexplained.cpp`)**: fiecare element din `G.unexplained` / `G.residual` / `G.disagree` stă
   în măsurile pe care Stratul 2 i le dă (barele lui) și în măsura evenimentului pe care îl atinge, cu un rol: `explicat`
-  (residual `contur-masă`, disagree `contur-conex`: listat, fără efect) · `blochează` (a2: trăsătură / masă pe capătul
+  (residual `contur-masă`, disagree `contur-conex`, trăsătura `linie-suplimentară` a Stratului 3: listat, fără efect) · `blochează` (a2: trăsătură / masă pe capătul
   `liber`, pe `corp` sau pe un capăt `nedecis` al unei tije a măsurii; residual / disagree neclasificat pe un cap, o tijă
   sau o grindă a ei) · `scutit` (singurele contacte de blocare sunt capete libere ale unor tije numite de `grindă-ambiguă`
   — semnalul numește trăsătura de PORTATIV, nu trăsătura neclasificată, deci scutirea e pe TIJĂ) · `neexplicat` (restul).
