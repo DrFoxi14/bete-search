@@ -3,6 +3,9 @@
 // unghi, raport sau prag nu decide identitatea unui obiect.
 #pragma STDC FP_CONTRACT OFF
 
+#include <algorithm>
+#include <map>
+
 #include "relations.hpp"
 
 namespace relations {
@@ -320,7 +323,62 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		for (int k : B.stems) stems[k].beams.push_back(B.id);
 		beams.push_back(std::move(B));
 	}
-	for (auto& st : stems) st.beamCount = (int)st.beams.size();
+	// (D-S1-2 · regula a) NUMĂRUL grinzilor dintre două tije = numărul maxim de drumuri de cerneală de grindă DISJUNCTE în
+	// noduri interioare între nodurile de prindere de pe partea liberă a celor două tije (Menger: flux maxim cu nodurile
+	// despicate, capacitate 1). Două grinzi topite pe o porțiune rămân două drumuri cât timp se despart; o gaură albă în
+	// mijlocul unei grinzi nu se numără (drumurile ei se întâlnesc în noduri interioare). Invariant: doar drumurile grafului
+	// — grosimea, distanța, paralelismul nu contează (Pen Test, Single-Pen). Strat 3 (miezul topologic).
+	// Tija primește, pentru fiecare grindă, maximul peste vecinii ei; fără drum (0) rămâne 1 (prinderea însăși).
+	std::map<std::pair<int, int>, int> levelOf; // (grindă, tijă) → niveluri
+	for (const auto& B : beams) {
+		ISet bn, be;
+		for (int z : B.strokes) { for (int n : strokes[z].nodes) bn.add(n); for (int e : strokes[z].edges) be.add(e); }
+		// (muchiile de rând cu ambele capete în grindă: cerneala comună a grinzii cu linia)
+		for (int n : bn.v) for (int z : strokesAt[n]) if (isStaff(z)) for (int e : strokes[z].edges) if (bn.has(edges[e].a) && bn.has(edges[e].b)) be.add(e);
+		std::map<int, ISet> attach; // tijă → nodurile ei de prindere pe grindă
+		for (int n : bn.v) if (freeAt.has(n)) for (int k : *freeAt.get(n)) if (contains(B.stems, k)) attach[k].add(n);
+		std::map<int, int> idx;
+		for (size_t i = 0; i < bn.v.size(); i++) idx[bn.v[i]] = (int)i;
+		const int V = (int)bn.v.size();
+		const int INF = 2 * (int)be.v.size() + 1; // (mai mult decât orice flux posibil: nu limitează nimic)
+		auto flow = [&](const ISet& A, const ISet& Bs) {
+			// rețea: nodul i → (intrare 2i, ieșire 2i+1), capacitate 1 (∞ pe nodurile de prindere); muchia: ieșire → intrare, 1
+			const int SRC = 2 * V, SNK = 2 * V + 1, NN = 2 * V + 2;
+			std::vector<std::map<int, int>> cap(NN);
+			for (int i = 0; i < V; i++) cap[2 * i][2 * i + 1] += (A.has(bn.v[i]) || Bs.has(bn.v[i])) ? INF : 1;
+			for (int e : be.v) {
+				const auto ia = idx.find(edges[e].a), ib = idx.find(edges[e].b);
+				if (ia == idx.end() || ib == idx.end() || ia->second == ib->second) continue;
+				cap[2 * ia->second + 1][2 * ib->second] += 1; cap[2 * ib->second + 1][2 * ia->second] += 1;
+			}
+			for (int n : A.v) cap[SRC][2 * idx[n]] = INF;
+			for (int n : Bs.v) cap[2 * idx[n] + 1][SNK] = INF;
+			int f = 0;
+			for (;;) {
+				std::vector<int> prev(NN, -1);
+				prev[SRC] = SRC;
+				std::vector<int> q{SRC};
+				for (size_t h = 0; h < q.size() && prev[SNK] < 0; h++) for (const auto& kv : cap[q[h]]) if (kv.second > 0 && prev[kv.first] < 0) { prev[kv.first] = q[h]; q.push_back(kv.first); }
+				if (prev[SNK] < 0) break;
+				for (int x = SNK; x != SRC; x = prev[x]) { cap[prev[x]][x] -= 1; cap[x][prev[x]] += 1; }
+				f++;
+			}
+			return f;
+		};
+		for (const auto& a : attach) for (const auto& b : attach) {
+			if (a.first >= b.first) continue;
+			bool shared = false;
+			for (int n : a.second.v) if (b.second.has(n)) shared = true;
+			if (shared) continue; // (aceeași prindere: nu sunt două capete de drum distincte)
+			const int f = flow(a.second, b.second);
+			for (int k : {a.first, b.first}) { auto& L = levelOf[{B.id, k}]; L = std::max(L, f); }
+		}
+	}
+	for (auto& st : stems) {
+		int c = 0;
+		for (int b : st.beams) { const auto f = levelOf.find({b, st.id}); c += (f == levelOf.end() || f->second < 1) ? 1 : f->second; }
+		st.beamCount = c;
+	}
 
 	// 6. P2b: capetele libere a două tije pe aceeași trăsătură de portativ, care trece de amândouă
 	js::OMap<int, std::vector<int>> onRow; // trăsătura de portativ → tijele cu capătul liber pe ea

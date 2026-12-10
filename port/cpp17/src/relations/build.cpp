@@ -238,7 +238,50 @@ Out build(const lines::Result& R) {
 	};
 	struct IStem { int id, lineId; std::vector<int> lineIds; int staff; double x1, y1, x2, y2; int headEnd; std::vector<int> heads, beams; int beamCount; double U, S, len; int stroke; std::vector<int> altBeamCounts; };
 	std::vector<IStem> keep;
+	// (linia suplimentară prin cap) „Tijele” unei regiuni ale căror capete libere rămân pe POZIȚIA capului (|Δpoz| < 1: nu
+	// ajung la poziția vecină) în afara portativului (|poz| ≥ 2.5) nu sunt tije, ci o linie care trece prin cap — o linie
+	// suplimentară — dacă ies de o parte și de alta a capului în ordinea u și rămân pe aceeași poziție și între ele (o
+	// singură linie, nu un ciot de tijă rupt plus un pinten opus), sau dacă regiunea are și o tijă reală (care părăsește
+	// poziția capului). Un braț singur, fără tijă reală alături, rămâne tijă (nu se ghicește).
+	// Invariant: poziția discretă pe portativ și ordinea u (orientarea față de portativ), nu unghiuri, lungimi sau grosimi.
+	// Strat 3 (relațiile, cadrul portativului); nicio citire ritmică.
+	std::unordered_set<int> ledgerArm;
+	{
+		struct Arm { int stem; double du, p; };
+		std::map<int, std::vector<Arm>> armsOf; // regiune → (tijă, u-ul capătului față de cap, poziția capătului)
+		for (const auto& cs : core.stems) {
+			if (cs.free < 0 || cs.regions.size() != 1) continue;
+			const Stroke& s = T.strokes[cs.stroke];
+			if (s.ends.size() != 2) continue;
+			const auto& F = gN[s.ends[cs.free]];
+			const Region& g = core.regions[cs.regions[0]];
+			const Prov pr = provAt(g.x, g.y);
+			const double pF = staffPosProv(*pr.St, Ucoord(F.x, F.y), F.x * n0[0] + F.y * n0[1]), pR = staffPosProv(*pr.St, Ucoord(g.x, g.y), g.x * n0[0] + g.y * n0[1]);
+			if (js::abs(pR) < 2.5 || js::abs(pF - pR) >= 1) continue;
+			armsOf[cs.regions[0]].push_back({cs.id, Ucoord(F.x, F.y) - Ucoord(g.x, g.y), pF});
+			// (o singură trăsătură prin cap, liberă la ambele capete: celălalt capăt e brațul pereche)
+			if (cs.iLo > 0 && cs.iHi < (int)s.nodes.size() - 1) {
+				const auto& F2 = gN[s.ends[1 - cs.free]];
+				const double p2 = staffPosProv(*pr.St, Ucoord(F2.x, F2.y), F2.x * n0[0] + F2.y * n0[1]);
+				if (js::abs(p2 - pR) < 1) armsOf[cs.regions[0]].push_back({cs.id, Ucoord(F2.x, F2.y) - Ucoord(g.x, g.y), p2});
+			}
+		}
+		std::map<int, int> realStems; // regiune → tijele care NU sunt brațe pe poziția capului
+		for (const auto& cs : core.stems) for (int rid : cs.regions) {
+			bool arm = false;
+			const auto f = armsOf.find(rid);
+			if (f != armsOf.end()) for (const auto& a : f->second) if (a.stem == cs.id) arm = true;
+			if (!arm) realStems[rid]++;
+		}
+		for (const auto& kv : armsOf) {
+			// (o linie prin cap: un braț la stânga și unul la dreapta, și pe aceeași poziție ÎNTRE ELE — același invariant)
+			bool line = false;
+			for (const auto& a : kv.second) for (const auto& b : kv.second) if (a.du < 0 && b.du > 0 && js::abs(a.p - b.p) < 1) line = true;
+			if (line || realStems[kv.first] > 0) for (const auto& a : kv.second) ledgerArm.insert(a.stem);
+		}
+	}
 	for (const auto& cs : core.stems) {
+		if (ledgerArm.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];
 		const auto &a = gN[s.ends[0]], &b = gN[s.ends[1]];
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -492,7 +535,7 @@ Out build(const lines::Result& R) {
 		bool all = !st.heads.empty();
 		for (int hid : st.heads) { auto it = gapOf.find(hid); if (it == gapOf.end() || (a >= 0 && it->second != a)) { all = false; break; } a = it->second; }
 		if (!all) continue;
-		st.staff = a; st.S = staves[a].S; st.len = core.stems[i].pos.back() / st.S;
+		st.staff = a; st.S = staves[a].S; st.len = core.stems[st.id].pos.back() / st.S; // (după id: `keep` sare brațele liniilor suplimentare)
 	}
 	// --- 5. SENSUL PORTATIVULUI: votul vine din carantină (alterații, bemoli); fără ea e 0 ⇒ regula implicită (D-C1) ---
 	const int vote = 0;
