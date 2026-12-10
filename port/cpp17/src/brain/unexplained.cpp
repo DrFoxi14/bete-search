@@ -6,6 +6,12 @@
 // nodurilor pe trăsătura tijei), ori capul, tija sau grinda (prin tijele ei) pe care le atinge. Nicio mărime, nicio
 // durată: rolul unui element nu depinde de cât de mare e. Pen Test: o grindă desenată strâmb, scurtă sau groasă e tot o
 // trăsătură pe partea liberă a tijei. Strat: 4 (citește doar contractul serializat).
+// §5 · (2f′, a3) PUNTEA: o trăsătură / masă neexplicată incidentă obiectelor de ritm (capete; tije, afară de cele pe care
+// contactul ei e scutit) a CEL PUȚIN DOUĂ evenimente distincte blochează măsurile acelor evenimente. Invariantul:
+// incidența și numărul de evenimente atinse (identitatea evenimentului = tija lui, ori capul fără tijă) — nicio mărime,
+// nicio poziție. Pen Test: o linie trasă în grabă care leagă două note rămâne incidentă amândurora, oricât de strâmbă,
+// scurtă sau groasă ar fi; un element care atinge un singur eveniment (punct, ciot de linie suplimentară, alterație lipită)
+// nu e punte. Strat: 4.
 //
 // Rolurile (brain.hpp): explicat (clasificat prin incidență: contur-masă, contur-conex; trăsătura pe care Stratul 3 o
 // numește linie-suplimentară — cerneală ne-ritmică, prin poziție și incidență), neexplicat, blochează, scutit
@@ -33,6 +39,9 @@ void attachUnexplained(const In& in, Out& o) {
 	for (const auto& s : in.stems) for (int b : s.beams) stemsOfBeam[b].push_back(s.id);
 	std::set<int> p2b;
 	for (const auto& sg : in.signals) if (sg.kind == "grindă-ambiguă") p2b.insert(sg.stems.begin(), sg.stems.end());
+	// (a3) evenimentul fiecărei tije / fiecărui cap
+	std::map<int, int> eventOfStem, eventOfHead;
+	for (const auto& e : o.events) { if (e.stem >= 0) eventOfStem[e.stem] = e.id; for (int h : e.heads) eventOfHead[h] = e.id; }
 	// măsurile fiecărui portativ, cu barele lor (−1 / −2: marginea de început / de sfârșit)
 	constexpr int START = -1, END = -2;
 
@@ -42,7 +51,7 @@ void attachUnexplained(const In& in, Out& o) {
 		it.heads = u.heads; it.stems = u.stems; it.beams = u.beams;
 		const bool explained = (u.source == U_RESIDUAL && u.cls == "contur-masă") || (u.source == U_DISAGREE && u.cls == "contur-conex")
 			|| (u.source == U_STROKE && u.cls == "linie-suplimentară");
-		std::set<int> blocks;
+		std::set<int> blocks, bridge;
 		bool exempt = false;
 		const auto byStem = [&](int s) { auto f = measureOfStem.find(s); if (f != measureOfStem.end()) blocks.insert(f->second); };
 		if (!explained) {
@@ -52,6 +61,14 @@ void attachUnexplained(const In& in, Out& o) {
 					if (c.second == AT_FREE && p2b.count(c.first)) { exempt = true; if (std::find(it.exempt.begin(), it.exempt.end(), c.first) == it.exempt.end()) it.exempt.push_back(c.first); continue; }
 					byStem(c.first);
 				}
+				// (a3) puntea: evenimentele distincte atinse (capetele; tijele, afară de cele cu contactul scutit)
+				std::set<int> evs;
+				for (int h : u.heads) { auto f = eventOfHead.find(h); if (f != eventOfHead.end()) evs.insert(f->second); }
+				for (int t : u.stems) {
+					if (std::find(it.exempt.begin(), it.exempt.end(), t) != it.exempt.end()) continue;
+					auto f = eventOfStem.find(t); if (f != eventOfStem.end()) evs.insert(f->second);
+				}
+				if (evs.size() >= 2) for (int e : evs) if (o.events[e].measure >= 0) bridge.insert(o.events[e].measure);
 			} else {
 				for (int h : u.heads) { auto f = measureOfHead.find(h); if (f != measureOfHead.end()) blocks.insert(f->second); }
 				for (int s : u.stems) byStem(s);
@@ -70,13 +87,16 @@ void attachUnexplained(const In& in, Out& o) {
 				if (S.count(m.barL < 0 ? START : m.barL) && S.count(m.barR < 0 ? END : m.barR)) cover.insert(m.id);
 			}
 		}
-		const int base = explained ? R_EXPLAINED : (exempt && blocks.empty()) ? R_EXEMPT : R_UNEXPLAINED;
+		const int base = explained ? R_EXPLAINED : (exempt && blocks.empty() && bridge.empty()) ? R_EXEMPT : R_UNEXPLAINED;
 		std::set<int> all = cover;
 		all.insert(blocks.begin(), blocks.end());
+		all.insert(bridge.begin(), bridge.end());
 		if (all.empty()) { it.role = base; o.unexplained.push_back(it); continue; }
 		for (int m : all) {
 			UItem x = it;
-			x.role = blocks.count(m) ? R_BLOCKS : base;
+			x.role = blocks.count(m) || bridge.count(m) ? R_BLOCKS : base;
+			if (blocks.count(m)) o.measures[m].blockA2 = true;
+			else if (bridge.count(m)) o.measures[m].blockA3 = true;
 			o.measures[m].unexplained.push_back(std::move(x));
 		}
 	}

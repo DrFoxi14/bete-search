@@ -24,8 +24,10 @@
 //                                 raportat drept contradicție (defectul lui brain.js `truncated` nu se repetă);
 //   depășire-aritmetică           o valoare exactă nu încape în 64 de biți: explicit, nicio aproximare;
 //   incomplet                     (2f) cerneala neexplicată a straturilor de dedesubt împiedică un verdict sigur: un element
-//                                 pe un obiect purtător de ritm al măsurii (regula a2), ori o lipsă / un exces / o anacruză
-//                                 cu orice element neexplicat în măsură (regula b; tupletul implicit e atunci interzis).
+//                                 pe un obiect purtător de ritm al măsurii (regula a2), o punte între evenimente (a3, 2f′),
+//                                 ori o lipsă / un exces / o anacruză cu orice element neexplicat în măsură (regula b;
+//                                 tupletul implicit e atunci interzis); (2f′) o soluție aleasă de ecuație (b2) sau o măsură
+//                                 deschisă care afirmă (b3), cu un element neexplicat în măsură.
 //                                 Se dau verdictul împiedicat („blocked”), totalurile și lipsa / excesul citite, elementele;
 //                                 nicio durată reală (values) și nicio soluție nu se afirmă.
 // Marcajul „contradicție-în-cerneală”: o soluție admisă citește un cap gol pe o tijă cu grinzi (D-L4 a); o asemenea
@@ -69,6 +71,11 @@ struct MP {
 	std::vector<std::vector<int>> bits;   // per eveniment: pentru fiecare variabilă a lui, bitul ei în Measure::vars
 	std::vector<int> presBit, presWhen;   // (M3) per eveniment: bitul variabilei de apartenență (−1) și valoarea la care e AICI
 	std::vector<int> groupAt, groupEnd;   // per poziție: grupa (index în Measure::groups) / grupa care se încheie aici; −1
+	// (2f′ H6) grupa poate fi tuplet implicit doar dacă fiecare eveniment al ei are EXACT o citire (nicio variabilă, nicio
+	// apartenență ambiguă): tupletul nu se combină cu o alegere între citiri. h6 = false doar în sonda care întreabă dacă
+	// un tuplet ar fi explicat măsura fără restricție (pentru a expune interdicția)
+	std::vector<char> groupOk;
+	bool h6 = true;
 	bool present(size_t i, uint32_t beta) const { return presBit[i] < 0 || (int)((beta >> presBit[i]) & 1u) == presWhen[i]; }
 	const std::vector<Reading>& readings(size_t i, uint32_t beta) const {
 		if (!present(i, beta)) return absentReading();
@@ -92,8 +99,13 @@ MP prepare(const Out& o, const Measure& m) {
 	for (int id : m.events) add(id, 0);
 	for (int id : m.guests) add(id, 1);
 	P.groupAt.assign(P.ev.size(), -1); P.groupEnd.assign(P.ev.size(), -1);
+	P.groupOk.assign(m.groups.size(), 1);
 	for (size_t g = 0; g < m.groups.size(); g++) {
-		for (int i = m.groups[g].first; i <= m.groups[g].second; i++) P.groupAt[i] = (int)g;
+		for (int i = m.groups[g].first; i <= m.groups[g].second; i++) {
+			P.groupAt[i] = (int)g;
+			const Event& e = *P.ev[i];
+			if (!(e.vars.empty() && e.member < 0 && e.byBeta.size() == 1 && e.byBeta[0].size() == 1)) P.groupOk[g] = 0;
+		}
 		P.groupEnd[m.groups[g].second] = (int)g;
 	}
 	return P;
@@ -159,7 +171,7 @@ Dist dpTup(const MP& P, uint32_t beta, const Fix& fx) {
 			const Rat gv = k.g.value();
 			if (fx.group != g || fx.state == 0) { TKey a = k; a.s.add(gv); a.g = RatSum(); put(a, kv.second, r.flag); }
 			Rat act; int64_t p = 0, q = 0;
-			if ((fx.group != g || fx.state == 1) && detail::implicitTuplet(gv, act, p, q)) { TKey b = k; b.s.add(act); b.g = RatSum(); b.used = true; put(b, kv.second, r.flag); }
+			if ((fx.group != g || fx.state == 1) && (!P.h6 || P.groupOk[g]) && detail::implicitTuplet(gv, act, p, q)) { TKey b = k; b.s.add(act); b.g = RatSum(); b.used = true; put(b, kv.second, r.flag); }
 		}
 		guard(nxt.size(), "sumele parțiale ale măsurii (cu tuplete)");
 		cur.swap(nxt);
@@ -240,7 +252,7 @@ Meter inferMeter(const Out& o, std::vector<ME>& me) {
 	Meter M;
 	M.source = "necunoscut";
 	std::vector<int> closed;
-	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable && !m.blocking()) closed.push_back(m.id); // (2f: o măsură blocată nu e martor)
+	for (const auto& m : o.measures) if (closedM(m) && me[m.id].countable && !m.anyUnexplained()) closed.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu e martor)
 	std::vector<std::pair<Rat, std::vector<int>>> totals;
 	for (int id : closed) for (const Rat& t : o.measures[id].totals) {
 		auto it = std::find_if(totals.begin(), totals.end(), [&](const std::pair<Rat, std::vector<int>>& x) { return x.first == t; });
@@ -473,21 +485,48 @@ Out run(const In& in, const Meter& meter) {
 			x.sol.clear(); x.own = Cnt();
 			for (const Dist& d : x.dist) { x.sol.push_back(admissible(d, M.T, closedM(m))); addCnt(x.own, x.sol.back()); }
 			if (x.own.all.isZero() && !m.groups.empty()) {
-				std::vector<Cnt> ts;
-				Cnt own;
-				for (uint32_t b = 0; b < (1u << m.vars.size()); b++) { ts.push_back(admissible(dpTup(x.P, b, Fix()), M.T, closedM(m))); addCnt(own, ts.back()); }
+				const auto tupletSols = [&](std::vector<Cnt>& ts, Cnt& own) {
+					for (uint32_t b = 0; b < (1u << m.vars.size()); b++) { ts.push_back(admissible(dpTup(x.P, b, Fix()), M.T, closedM(m))); addCnt(own, ts.back()); }
+				};
+				std::vector<Cnt> ts, tsAll;
+				Cnt own, ownAll;
+				tupletSols(ts, own);
+				bool h6 = false; // (H6) doar grupele cu citiri multiple ar fi explicat măsura
+				if (own.all.isZero() && std::find(x.P.groupOk.begin(), x.P.groupOk.end(), 0) != x.P.groupOk.end()) {
+					x.P.h6 = false; tupletSols(tsAll, ownAll); x.P.h6 = true;
+					h6 = !ownAll.all.isZero();
+				}
 				// (2f, regula b) cu cerneală neexplicată în măsură, tupletul implicit NU explică lipsa / excesul: se notează doar
-				// că ar fi „explicat-o”
-				if (!own.all.isZero()) { if (m.anyUnexplained()) m.tupletForbidden = true; else { x.tuplet = true; x.sol = ts; x.own = own; } }
+				// că ar fi „explicat-o”; (2f′ H6) la fel când doar o grupă cu citiri multiple l-ar fi dat — lipsa / excesul se
+				// expune ca atare (contradicție), cu evenimentele care au mai multe citiri
+				if (!own.all.isZero() || h6) {
+					if (m.anyUnexplained()) m.tupletForbidden = "cerneală-neexplicată";
+					else if (!own.all.isZero()) { x.tuplet = true; x.sol = ts; x.own = own; }
+					else {
+						m.tupletForbidden = "citiri-multiple";
+						std::vector<int> gst, evs;
+						for (size_t g = 0; g < m.groups.size(); g++) {
+							if (x.P.groupOk[g]) continue;
+							gst.insert(gst.end(), m.groupStems[g].begin(), m.groupStems[g].end());
+							for (int i = m.groups[g].first; i <= m.groups[g].second; i++) {
+								const Event& e = *x.P.ev[(size_t)i];
+								if (!(e.vars.empty() && e.member < 0 && e.byBeta.size() == 1 && e.byBeta[0].size() == 1)) evs.push_back(x.P.ids[(size_t)i]);
+							}
+						}
+						m.signals.push_back(jobj({{"kind", jstr("tuplet-implicit-interzis")}, {"reason", jstr("citiri-multiple")}, {"stems", jints(gst)}, {"events", jints(evs)},
+							{"note", jstr("doar un tuplet implicit pe o grupă cu evenimente care au mai multe citiri ar fi explicat măsura: tupletul nu se combină cu o alegere între citiri — lipsa / excesul rămâne expus")}}));
+					}
+				}
 			}
-			if (!x.own.all.isZero() && !m.blocking()) constraining.push_back(m.id); // (2f: o măsură blocată nu constrânge variabilele)
+			if (!x.own.all.isZero() && !m.anyUnexplained()) constraining.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu constrânge variabilele)
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
 	JointOut J;
 	if (M.known) J = joint(o, me, constraining);
-	// (2f) o măsură blocată: soluțiile ei luate singură (verdictul pe care elementele neexplicate îl împiedică)
-	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && m.blocking() && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
+	// (2f, 2f′) o măsură cu cerneală neexplicată: soluțiile ei luate singură (verdictul ei, ori cel pe care elementele
+	// neexplicate îl împiedică) — ea nu fixează variabilele altor măsuri, iar ele nu o „rezolvă” pe ea
+	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && m.anyUnexplained() && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
 	// (M3) variabilele de apartenență pe care soluțiile comune le pun DOAR pe portativul B: durata reală a evenimentului o
 	// scrie atunci măsura lui B (unde e oaspete), nu cea a lui A
 	std::set<int> away;
@@ -542,17 +581,22 @@ Out run(const In& in, const Meter& meter) {
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); m.detail.clear(); }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; m.detail.clear(); }
 	}
-	// 5b. (2f) cerneala neexplicată: (a2) un element pe un obiect de ritm al măsurii oprește orice afirmație și orice
-	//     contradicție; (b) o lipsă / un exces (contradicție pe ecuație, nu prin cuplaj) sau o anacruză (parțială), cu orice
-	//     element neexplicat în măsură. Verdictul împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
+	// 5b. (2f) cerneala neexplicată: (a2) un element pe un obiect de ritm al măsurii — (a3, 2f′) ori o punte între două
+	//     evenimente — oprește orice afirmație și orice contradicție; (b) o lipsă / un exces (contradicție pe ecuație, nu
+	//     prin cuplaj) sau o anacruză (parțială), cu orice element neexplicat în măsură; (2f′) cu un element NEEXPLICAT
+	//     (rolul 1; cel scutit e modelat ca variabilă): (b3) o măsură deschisă care afirmă un verdict — bara ei poate fi
+	//     chiar cerneala necitită; (b2) o soluție aleasă de ecuație (ori de tupletul implicit) — ecuația nu umple golul unei
+	//     cerneli pe care nu o citim. Verdictul împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
 	for (auto& m : o.measures) {
 		const std::string& v = m.verdict;
 		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit" || v == "ambiguu" || v == "parțială";
 		const bool gap = (v == "contradicție" && me[m.id].coupled != 1) || v == "parțială";
-		char rule = 0;
-		if (m.blocking() && (claims || v == "contradicție")) rule = 'a';
-		else if (m.anyUnexplained() && gap) rule = 'b';
-		if (!rule) continue;
+		std::string rule;
+		if (m.blocking() && (claims || v == "contradicție")) rule = m.blockA2 ? "a2" : "a3";
+		else if (m.anyUnexplained() && gap) rule = "b";
+		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
+		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit")) rule = "b2";
+		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }
 		for (int id : m.guests) { Event& e = o.events[id]; if (owns(e, true, away)) { e.hasValue = false; e.options.clear(); } }
@@ -564,6 +608,14 @@ Out run(const In& in, const Meter& meter) {
 		if (it == J.varOptions.end()) continue;
 		v.options.assign(it->second.begin(), it->second.end());
 		if (v.options.size() == 1) v.value = v.options[0];
+	}
+	// (2f′ H5) felul evenimentelor cu citire concurentă, din valoarea variabilei: 0 → notă; 1 → simbolul alternativ (pauză
+	// / nimic); nehotărâtă → nedecis (nicio citire nu se afirmă)
+	for (auto& e : o.events) {
+		if (e.concurrent < 0) continue;
+		const Var& v = o.vars[(size_t)e.concurrent];
+		if (v.value == 0) { e.kind = "notă"; e.symbol = -1; }
+		else { e.kind = v.value == 1 ? v.alt : "nedecis"; e.symbol = v.signal; }
 	}
 
 	// 6. (M3) coloanele: măsurile aceluiași interval de timp pe portativele unui sistem au totaluri REALE egale. Coloanele

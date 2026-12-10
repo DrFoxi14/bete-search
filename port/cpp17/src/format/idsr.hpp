@@ -119,6 +119,10 @@ struct Event {
 	int32_t id = 0, stem = -1, staff = 0, measure = -1;
 	double u = 0;
 	uint8_t dir = 0, fill = 0, flags = 0;   // fill 0 plin · 1 gol · 2 mixt · 3 nedat; flags bit 0 readable · 1 hasDuration · 2 hasValue
+	// (2f′ H5) felul: 0 notă · 1 pauză · 2 nimic (simbolul alternativ nu e un eveniment) · 3 nedecis (citire-concurentă
+	// nehotărâtă); symbol = semnalul Stratului 3 care descrie simbolul (indice în AMBG.layer3Signals; −1 la o notă)
+	uint8_t kind = 0;
+	int32_t symbol = -1;
 	int32_t beamCount = 0;
 	Rat64 duration, value, factor;
 	I32s heads, tuplets, vars;
@@ -196,14 +200,14 @@ struct UElem { uint8_t source = 0, role = 0; int32_t id = 0; std::string kind, c
 struct MVerdict {
 	int32_t measure = 0;
 	std::string verdict;
-	uint8_t flags = 0;                      // bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis (2f)
+	uint8_t flags = 0;                      // bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis (2f: cerneală neexplicată) · bit 4 tuplet-implicit-interzis (2f′ H6: citiri multiple)
 	Rat64 total, gap, sumReadable;
 	std::vector<Rat64> totals;
 	std::string gapKind, readings, solutions, via, overflow, search;
 	I32s vars, unread;
 	Val detail;                             // soluția / citirile eliminate / opțiunile / cuplajul — obiect VAL
 	std::vector<Val> signals;
-	std::string blocked, rule;              // (2f) incomplet: verdictul împiedicat și regula (a2 · b); altfel ""
+	std::string blocked, rule;              // (2f) incomplet: verdictul împiedicat și regula (a2 · a3 · b · b2 · b3); altfel ""
 	std::vector<UElem> unexplained;         // (2f) elementele neexplicate ale măsurii, cu rolul lor
 };
 struct Var { int32_t id = 0, value = -1; std::string kind; I32s stems, events, measures, options; std::vector<std::string> readings; };

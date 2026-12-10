@@ -19,7 +19,10 @@
    dublu / lipsă / prea lung, enumerare necunoscută, fracție necanonică, listă imposibil de lungă, octeți în plus într-un
    chunk, antet invalid, flag-uri necunoscute sau nepotrivite, UTF-8 invalid; și compatibilitatea înainte (o versiune
    minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut); SYST: enumerări necunoscute, proveniență
-   re-etichetată, referințe inexistente, chunk lipsă / în afara ordinii; PERF: statutul cheii necunoscut. */
+   re-etichetată, referințe inexistente, chunk lipsă / în afara ordinii; PERF: statutul cheii necunoscut.
+   (2f′) regulile incomplet (a2 / a3 / b / b2 / b3) și motivul tupletului interzis, bit cu bit față de motor; (H5) un semnal
+   citire-concurentă injectat de build/idsr_inject pe o scenă reală: MUSC.event.kind / symbol, variabila și alternativa
+   AMBG, PERF (pauza = liniște, nimic = sărit, nedecis = neredat), plus negativele lor (felul, simbolul, flag-urile AMBG). */
 'use strict';
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -127,6 +130,7 @@ const scenes = SCN.list().map((s) => s.make());
 const t0 = Date.now();
 const batch = EC.runBatch(scenes.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: s.truth.meter })));
 const sizes = [];
+const ruleSeen = {};
 let sample = null;
 for (const s of scenes) {
 	for (const meter of [s.truth.meter, null]) {
@@ -153,12 +157,13 @@ for (const s of scenes) {
 			check(d.head.staves.length === G.staves.length && d.geom.staffLines.every((sl, k) => sl.rows.length === G.staves[k].rows.length && sl.rows.every((row, j) => row.a === G.staves[k].rows[j].a && JSON.stringify(row.pieces.map((p) => p.lineId)) === JSON.stringify(G.staves[k].rows[j].lineIds))), `${tag}: GEOM.staffLines = rândurile G.staves (a, b, primitivele)`);
 			check(cj(d.ambg.layer3Signals) === cj(G.signals) && cj(d.ambg.staffSignals) === cj(G.staffSignals), `${tag}: AMBG.layer3Signals / staffSignals = G.signals / G.staffSignals`);
 			check(d.head.meter.known === (B.meter.T !== null) && d.head.meter.source === B.meter.source && d.head.meter.T === B.meter.T, `${tag}: HEAD.meter = brain.meter`);
-			check(d.musc.events.length === B.events.length && d.musc.events.every((e, i) => e.id === B.events[i].id && e.duration === B.events[i].duration && e.value === B.events[i].value && e.measure === B.events[i].measure && JSON.stringify(e.heads) === JSON.stringify(B.events[i].heads) && JSON.stringify(e.readings.map((x) => x.duration)) === JSON.stringify((B.events[i].readings || []).map((x) => x.duration))), `${tag}: MUSC.events = brain.events (durate Rat, valori, citiri)`);
+			check(d.musc.events.length === B.events.length && d.musc.events.every((e, i) => e.id === B.events[i].id && e.duration === B.events[i].duration && e.value === B.events[i].value && e.measure === B.events[i].measure && JSON.stringify(e.heads) === JSON.stringify(B.events[i].heads) && JSON.stringify(e.readings.map((x) => x.duration)) === JSON.stringify((B.events[i].readings || []).map((x) => x.duration)) && e.kind === B.events[i].kind && e.symbol === B.events[i].symbol), `${tag}: MUSC.events = brain.events (durate Rat, valori, citiri, felul și simbolul)`);
 			const KEYS = ['solution', 'eliminated', 'options', 'cuplaj'];
 			check(d.ambg.measures.length === B.measures.length && d.ambg.measures.every((m, i) => m.verdict === B.measures[i].verdict && KEYS.every((k) => cj(m.detail[k]) === cj(B.measures[i][k])) && cj(m.signals) === cj(B.measures[i].signals)), `${tag}: AMBG.measures = brain.measures (verdict, detaliu, semnale)`);
 			check(d.musc.measures.every((m, i) => JSON.stringify(m.bars) === JSON.stringify(B.measures[i].bars) && m.bounds === B.measures[i].bounds && JSON.stringify(m.events) === JSON.stringify(B.measures[i].events)), `${tag}: MUSC.measures = delimitările brain.measures`);
 			check(cj(d.ambg.uncovered) === cj(B.uncovered), `${tag}: AMBG.uncovered = brain.uncovered`);
-			check(d.ambg.measures.every((m, i) => m.blocked === (B.measures[i].blocked || '') && m.rule === (B.measures[i].rule || '') && m.tupletForbidden === !!B.measures[i].tupletForbidden && cj(m.unexplained) === cj(B.measures[i].unexplained)) && cj(d.ambg.unexplained) === cj(B.unexplained), `${tag}: AMBG (2f) = brain (incomplet: verdictul împiedicat, regula, tupletul interzis; elementele neexplicate, cu rolul lor)`);
+			check(d.ambg.measures.every((m, i) => m.blocked === (B.measures[i].blocked || '') && m.rule === (B.measures[i].rule || '') && m.tupletForbidden === !!B.measures[i].tupletForbidden && m.tupletForbiddenWhy === (B.measures[i].tupletForbiddenWhy || '') && cj(m.unexplained) === cj(B.measures[i].unexplained)) && cj(d.ambg.unexplained) === cj(B.unexplained), `${tag}: AMBG (2f, 2f′) = brain (incomplet: verdictul împiedicat, regula a2/a3/b/b2/b3, tupletul interzis și motivul; elementele neexplicate, cu rolul lor)`);
+			for (const m of d.ambg.measures) if (m.rule) ruleSeen[m.rule] = (ruleSeen[m.rule] || 0) + 1;
 			// PERF: notele doar din măsurile redate, în ordine cronologică, cu înălțimea din cheia Sol implicită
 			const played = new Set(d.perf.spans.filter((x) => x.played).map((x) => x.measure));
 			check(d.perf.notes.every((n) => played.has(n.measure)) && d.perf.notes.every((n, i) => i === 0 || IDSR.ratValue(d.perf.notes[i - 1].onset) <= IDSR.ratValue(n.onset)), `${tag}: PERF.notes doar din măsurile redate, cronologic`);
@@ -206,6 +211,8 @@ for (const s of p10) {
 	p10bufs[s.id] = a;
 }
 check(nSyst.ordered > 0 && nSyst.staffAmbiguous > 0 && nSyst.barOrBracket > 0 && nSyst.compound > 0, `P10 acoperă toate structurile SYST: ${JSON.stringify(nSyst)}`);
+check(ruleSeen.a2 > 0 && ruleSeen.b2 > 0, `(2f′) regulile incomplet scrise în AMBG pe scenele Pen Test: ${JSON.stringify(ruleSeen)} (a2 și b2 trebuie să apară)`);
+console.log(`(2f′) regulile incomplet pe cele 39 de scene (metrul declarat): ${Object.entries(ruleSeen).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 console.log(`P10: ${p10.length} scene multi-portativ · SYST: ${nSyst.columns} coloane (${nSyst.ordered} prin ordine), ${nSyst.compound} granițe compuse, ${nSyst.staffAmbiguous} portativ-ambiguu, ${nSyst.barOrBracket} bară-sau-paranteză`);
 
 // ------------------------------------------------------------------ 6. scara fizică (calibrated_paper)
@@ -300,6 +307,101 @@ negative('surogat UTF-8 (ED A0 80) în numele sursei', refit(set(base, (b) => { 
 			negative('contact pe tijă cu locul 7', refit(set(cb, (b) => { b[stemAt + 4] = 7; })), 'enum');
 			negative('contact pe o tijă inexistentă', refit(set(cb, (b) => b.writeInt32LE(9999, stemAt))), 'referință');
 		}
+	}
+}
+
+// (2f′ H5) citire-concurentă: Stratul 3 nu o emite încă — build/idsr_inject (unealtă de test) o adaugă în contractul
+// Stratului 3 al unei scene reale, pe tija unei pătrimi, înainte de Stratul 4. Drumul verificat: MUSC.event.kind / symbol,
+// variabila AMBG, alternativa, PERF (pauza = liniște, nimic = sărit, nedecis = măsura neredată); paritatea C++ ↔ JS și
+// re-codarea bit cu bit; apoi negativele: felul 4, notă cu simbol, simbol inexistent / al unui semnal de alt fel, AMBG
+// cu ambii biți ai tupletului interzis.
+const INJ = path.join(path.dirname(BIN), 'idsr_inject');
+function injectEncode(scene, meter, inject) {
+	const g = scene.gray;
+	const hdr = Object.assign({ width: scene.w, height: scene.h, format: 'gray-f32le' }, meter ? { meter } : {}, { inject });
+	const p = spawnSync(INJ, [], { input: Buffer.concat([Buffer.from(JSON.stringify(hdr) + '\n'), Buffer.from(g.buffer, g.byteOffset, g.byteLength)]), maxBuffer: 1 << 28 });
+	if (p.status !== 0) throw new Error(`idsr_inject ${scene.id}: ${p.stderr.toString().trim()}`);
+	return p.stdout;
+}
+// evenimentul în MUSC, după octeții lui (id, stem, staff, measure, u): kind la +27, symbol la +28
+function eventAt(buf, e) {
+	const mt = chunkTable(buf).find((c) => c.tag === 'MUSC'), pat = Buffer.alloc(24);
+	pat.writeInt32LE(e.id, 0); pat.writeInt32LE(e.stem === null ? -1 : e.stem, 4); pat.writeInt32LE(e.staff, 8); pat.writeInt32LE(e.measure === null ? -1 : e.measure, 12); pat.writeDoubleLE(e.u, 16);
+	const mu = buf.subarray(mt.at + 8, mt.at + 8 + mt.len), k = mu.indexOf(pat);
+	if (k < 0 || mu.indexOf(pat, k + 1) >= 0) throw new Error(`evenimentul ${e.id}: nu e găsit o singură dată în MUSC`);
+	return { kind: mt.at + 8 + k + 27, symbol: mt.at + 8 + k + 28 };
+}
+{
+	const v0 = spawnSync(INJ, ['--version']);
+	const iv = v0.status === 0 ? JSON.parse(v0.stdout.toString()) : null;
+	check(iv && iv.src === version.src && iv.engine === 'idsr-inject (test)', `idsr_inject e la zi cu sursele (${iv ? iv.src : 'lipsă'} / ${version.src})`);
+	const sc = scenes.find((x) => x.id === 'P1#1'), r = batch.get(sc.id), B = r.brain, G = r.relations;
+	const m = B.measures.find((x) => x.verdict === 'dovedit'), q = B.events[m.events.find((id) => B.events[id].duration === '1' && B.events[id].stem !== null)];
+	const sig = G.signals.length; // indicele semnalului injectat
+	const conc = (alternative) => ({ signals: [{ kind: 'citire-concurentă', stems: [q.stem], heads: q.heads.slice(), alternative }] });
+	// 0. fără nimic injectat: același document ca --encode-idsr (în afară de motorul din HEAD)
+	{
+		const a = injectEncode(sc, sc.truth.meter, {}), J = jsDecode(a), E = jsDecode(encode(sc, sc.truth.meter));
+		const noEng = (d) => { const o = strip(d); o.head = Object.assign({}, o.head, { engine: '', sourceName: '' }); return o; };
+		check(J.ok && J.head.engine === 'idsr-inject (test)' && cj(noEng(J)) === cj(noEng(E)), `idsr_inject fără injecție = --encode-idsr (motorul din HEAD marcat „idsr-inject (test)”)`);
+	}
+	const CASES = [
+		{ name: 'pauză bloc-așezat, 4/4 → nota rămâne', meter: '4/4', alt: { class: 'pauză', shape: 'bloc-așezat' }, verdict: 'rezolvat-prin-ecuație', kind: 'notă', value: '1', varValue: 0, played: true },
+		{ name: 'pauză zigzag (aceeași durată), 4/4 → nehotărât (durata 1 e aceeași în ambele citiri)', meter: '4/4', alt: { class: 'pauză', shape: 'zigzag' }, verdict: 'ambiguu', kind: 'nedecis', value: '1', varValue: null, played: false },
+		{ name: 'pauză bloc-așezat, 5/4 → pauza (ecuația o cere)', meter: '5/4', alt: { class: 'pauză', shape: 'bloc-așezat' }, verdict: 'rezolvat-prin-ecuație', kind: 'pauză', value: '2', varValue: 1, played: true },
+		{ name: 'alterație, 3/4 → nimic (ecuația o cere)', meter: '3/4', alt: { class: 'alterație' }, verdict: 'rezolvat-prin-ecuație', kind: 'nimic', value: '0', varValue: 1, played: true },
+	];
+	const bufs = {};
+	for (const c of CASES) {
+		const tag = `H5 · ${sc.id} ${c.name}`;
+		const a = injectEncode(sc, c.meter, conc(c.alt)), b = injectEncode(sc, c.meter, conc(c.alt));
+		bufs[c.name] = a;
+		check(Buffer.compare(a, b) === 0, `${tag}: codarea e deterministă`);
+		const re = cppRecode(a);
+		check(re && Buffer.compare(re, a) === 0, `${tag}: dus-întors C++ identic octet cu octet`);
+		const C = cppDecode(a), J = jsDecode(a);
+		check(C.ok && J.ok && cj(C) === cj(J), `${tag}: ambele decodere acceptă, paritate C++ ↔ JS (${C.error || ''}${J.error || ''})`);
+		if (!J.ok) continue;
+		const M = J.ambg.measures.find((x) => x.measure === m.id), e = J.musc.events[q.id];
+		check(M.verdict === c.verdict, `${tag}: verdictul ${M.verdict} (aștept ${c.verdict})`);
+		check(e.kind === c.kind && e.symbol === (c.kind === 'notă' ? null : sig) && e.value === c.value, `${tag}: MUSC.event ${q.id}: felul ${e.kind}, simbolul ${e.symbol}, valoarea ${e.value}`);
+		check(J.musc.events.every((x) => x.id === q.id || (x.kind === 'notă' && x.symbol === null)), `${tag}: celelalte evenimente rămân note fără simbol`);
+		const v = J.ambg.variables.find((x) => x.kind === 'citire-concurentă');
+		check(v && JSON.stringify(v.stems) === JSON.stringify([q.stem]) && JSON.stringify(v.events) === JSON.stringify([q.id]) && v.value === c.varValue && v.readings.length === 2, `${tag}: AMBG.vars: citire-concurentă pe tija ${q.stem}, valoarea ${v && v.value} (${v && v.readings.join(' | ')})`);
+		const al = J.ambg.alternatives.find((x) => x.kind === 'citire-concurentă');
+		check(al && al.signal === sig && al.readings[0] === 'notă (cap + tijă)' && al.readings[1] === [c.alt.class, c.alt.shape].filter(Boolean).join(' '), `${tag}: AMBG.alternatives: ${al && al.readings.join(' | ')}`);
+		check(cj(J.ambg.layer3Signals[sig]) === cj(conc(c.alt).signals[0]), `${tag}: semnalul injectat copiat întocmai în AMBG.layer3Signals[${sig}]`);
+		const sp = J.perf.spans.find((x) => x.measure === m.id), mine = J.perf.notes.filter((n) => n.event === q.id);
+		check(sp && sp.played === c.played && (c.played || sp.reason === `citirea evenimentului ${q.id} e nehotărâtă (citire-concurentă)`), `${tag}: PERF: măsura ${sp && sp.played ? 'redată' : 'neredată — ' + (sp && sp.reason)}`);
+		if (c.played) {
+			const others = J.perf.notes.filter((n) => n.measure === m.id && n.event !== q.id), t0 = IDSR.ratValue(sp.start);
+			const qOn = (c.kind === 'notă' ? mine.length > 0 : mine.length === 0);
+			// evenimentele după pătrime încep după durata ei citită (1 notă · 2 pauză · 0 nimic); pătrimea e primul eveniment
+			const after = others.filter((n) => J.musc.events[n.event].u > e.u), shift = { notă: 1, pauză: 2, nimic: 0 }[c.kind];
+			check(qOn && after.length > 0 && Math.min(...after.map((n) => IDSR.ratValue(n.onset))) - t0 === shift && IDSR.ratValue(sp.length) === { '4/4': 4, '5/4': 5, '3/4': 3 }[c.meter], `${tag}: PERF: ${c.kind === 'notă' ? 'nota sună' : c.kind === 'pauză' ? 'pauza e liniște (2 pătrimi)' : 'evenimentul e sărit (0)'}; următorul eveniment la +${shift}`);
+		}
+	}
+	// negativele, pe fișierul cu pauza hotărâtă (5/4) și pe P8#7 (un semnal cap-sau-acord la indicele 0)
+	const pz = bufs['pauză bloc-așezat, 5/4 → pauza (ecuația o cere)'], PJ = jsDecode(pz);
+	const qA = eventAt(pz, PJ.musc.events[q.id]), other = PJ.musc.events.find((x) => x.id !== q.id), oA = eventAt(pz, other);
+	negative('H5 · MUSC.event.kind = 4', refit(set(pz, (b) => { b[qA.kind] = 4; })), 'enum');
+	negative('H5 · pauză cu simbolul 9999 (inexistent)', refit(set(pz, (b) => b.writeInt32LE(9999, qA.symbol))), 'referință');
+	negative('H5 · pauză fără simbol (−1)', refit(set(pz, (b) => b.writeInt32LE(-1, qA.symbol))), 'referință');
+	negative('H5 · o notă care numește un simbol', refit(set(pz, (b) => b.writeInt32LE(sig, oA.symbol))), 'valoare');
+	negative('H5 · o notă re-etichetată „pauză” fără simbol', refit(set(pz, (b) => { b[oA.kind] = 1; })), 'referință');
+	{
+		const s7 = scenes.find((x) => x.id === 'P8#7'), r7 = batch.get(s7.id), B7 = r7.brain;
+		const m7 = B7.measures.find((x) => x.events.some((id) => B7.events[id].duration === '1' && B7.events[id].stem !== null)), q7 = B7.events[m7.events.find((id) => B7.events[id].duration === '1' && B7.events[id].stem !== null)];
+		const a7 = injectEncode(s7, s7.truth.meter, { signals: [{ kind: 'citire-concurentă', stems: [q7.stem], heads: q7.heads.slice(), alternative: { class: 'cheie' } }] }), J7 = jsDecode(a7);
+		check(J7.ok && J7.ambg.layer3Signals[0].kind !== 'citire-concurentă' && J7.musc.events[q7.id].kind !== 'notă', `H5 · P8#7: semnalul 0 e ${J7.ok && J7.ambg.layer3Signals[0].kind}, evenimentul ${q7.id} e ${J7.ok && J7.musc.events[q7.id].kind} (măsura ${J7.ok && J7.ambg.measures[m7.id].verdict} ${J7.ok && J7.ambg.measures[m7.id].rule})`);
+		negative('H5 · simbolul numește un semnal care nu e citire-concurentă', refit(set(a7, (b) => b.writeInt32LE(0, eventAt(a7, J7.musc.events[q7.id]).symbol))), 'valoare');
+	}
+	// AMBG: ambii biți ai tupletului interzis (3 = cerneală-neexplicată, 4 = citiri-multiple) pe prima măsură
+	{
+		const at = chunkTable(pz).find((c) => c.tag === 'AMBG').at + 8, errLen = pz.readUInt32LE(at + 1), m0 = at + 1 + 4 + errLen + 4, vLen = pz.readUInt32LE(m0 + 4), fAt = m0 + 8 + vLen;
+		check(pz.toString('utf8', m0 + 8, m0 + 8 + vLen) === PJ.ambg.measures[0].verdict, `AMBG: prima măsură găsită la ${m0} (${PJ.ambg.measures[0].verdict})`);
+		negative('AMBG: tupletul interzis cu ambele motive (biții 3 și 4)', refit(set(pz, (b) => { b[fAt] |= 24; })), 'valoare');
+		negative('AMBG: flag de măsură necunoscut (bitul 5)', refit(set(pz, (b) => { b[fAt] |= 32; })), 'enum');
 	}
 }
 

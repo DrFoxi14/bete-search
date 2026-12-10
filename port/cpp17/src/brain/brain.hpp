@@ -35,8 +35,20 @@
 //       (b)  o lipsă / un exces (sau o anacruză) cu ORICE element neexplicat în măsură → „incomplet”, iar tupletul
 //            implicit e interzis (nu „explică” o măsură în care lipsește cerneală);
 //       (c)  elementele care ating doar rânduri de portativ, ori nimic, fără lipsă / exces: listate, fără efect; la fel cele
-//            clasificate prin incidență (contur-masă, contur-conex).
-//     O măsură blocată nu e martor al metrului dedus și nu constrânge variabilele comune ale altor măsuri.
+//            clasificate prin incidență (contur-masă, contur-conex, linie-suplimentară).
+//     (2f′) onestitatea măsurii când lipsește cerneală (aceleași invariante: incidență, ordine, aritmetica exactă):
+//       (a3) o trăsătură / masă neexplicată incidentă obiectelor de ritm (capete, tije) a CEL PUȚIN DOUĂ evenimente
+//            blochează măsurile lor ca la a2: o punte între evenimente poate fi un obiect pierdut (P7#2);
+//       (b2) „rezolvat-prin-ecuație” / „rezolvat-prin-tuplet-implicit” cu un element neexplicat în măsură → „incomplet”:
+//            ecuația nu umple golul unei cerneli pe care nu o citim (S6φ0, F3, F7);
+//       (b3) o măsură deschisă (fără bara ei) care afirmă un verdict, cu un element neexplicat → „incomplet”: bara pierdută
+//            poate fi chiar acel element (S5φ0);
+//       (H6) tupletul implicit doar pe o grupă ale cărei evenimente au FIECARE o singură citire (nicio variabilă): altfel
+//            ar combina o alegere între citiri cu o explicație de ultimă instanță (F1); se expune lipsa / excesul;
+//       (H5) citire-concurentă — o variabilă comună obiectelor cap + tijă numite de semnal: note (citirea dată) sau
+//            simbolul alternativ (pauză: durata ei; alterație / cheie: niciun eveniment). Niciodată „dovedit” (F5).
+//     O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge variabilele comune
+//     ale altor măsuri: verdictul ei se calculează singur.
 //   • (M3) sistemele cu mai multe portative, din cheile OBLIGATORII G.groups / G.compound / G.columns:
 //       granița compusă — între barele aceleiași granițe compuse nu se face nicio măsură (bara dublă, bara finală,
 //                         paranteza lipită de bara inițială); măsura merge de la ULTIMA bară a unității din stânga la PRIMA
@@ -70,7 +82,10 @@ struct IStem {
 	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat)
 };
 struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; };
-struct ISignal { std::string kind; std::vector<int> stems, heads, staves; };
+// (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și
+// faptele lui de formă (NICIO durată: duratele le dă Stratul 4, în measures.cpp)
+struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză | alterație | cheie; shape (pauză): bloc-așezat | zigzag | cârlig (hooks ≥ 1)
+struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; };
 // (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
 //   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
 //   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
@@ -139,13 +154,16 @@ struct Reading { Rat dur; bool flag = false; };
 
 // variabilă comună: (P2b, „grindă-ambiguă”) aceeași trăsătură de portativ e grindă (1) sau nu (0) pentru TOATE tijele ei;
 // (M3, „portativ-ambiguu”) capul din golul dintre două portative ale aceluiași sistem e al portativului A (0, citirea dată de
-// Stratul 3) sau al lui B (1): evenimentul lui numără în măsura lui A sau în măsura lui B din ACEEAȘI coloană
+// Stratul 3) sau al lui B (1): evenimentul lui numără în măsura lui A sau în măsura lui B din ACEEAȘI coloană;
+// (2f′ H5, „citire-concurentă”) obiectele cap + tijă numite de semnal sunt note (0, citirea dată) sau, TOATE împreună,
+// simbolul alternativ al semnalului (1): o pauză (durata ei) ori o alterație / o cheie (niciun eveniment: durata 0)
 struct Var {
 	int id = 0;
-	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu"
+	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu" | "citire-concurentă"
 	std::vector<std::string> labels;       // citirea valorii 0 și a valorii 1
 	std::vector<int> staves;               // (portativ-ambiguu) [A, B]
-	int signal = -1;                       // (portativ-ambiguu) indicele semnalului în G.signals
+	int signal = -1;                       // (portativ-ambiguu, citire-concurentă) indicele semnalului în G.signals
+	std::string alt;                       // (citire-concurentă) felul evenimentelor la valoarea 1: "pauză" | "nimic"
 	std::vector<int> stems, events, measures;
 	std::vector<int> options;              // valorile care apar în soluții (după ecuație); gol = neevaluat
 	int value = -1;                        // valoarea unică din soluții, −1 = nehotărât
@@ -172,6 +190,12 @@ struct Event {
 	// măsura din aceeași coloană a portativului B (−1 dacă nicio coloană nu le leagă); evenimentul numără în măsura lui A
 	// când variabila e 0 și în cea a lui B când e 1
 	int member = -1, away = -1;
+	// (2f′ H5) variabila citire-concurentă a tijei (−1 = niciuna) și felul evenimentului după soluții: "notă" (fără
+	// variabilă, ori cu valoarea 0), "pauză" / "nimic" (valoarea 1), "nedecis" (variabila nehotărâtă); symbol = semnalul
+	// Stratului 3 care descrie simbolul (indice în G.signals) pentru pauză / nimic / nedecis, −1 pentru notă
+	int concurrent = -1;
+	std::string kind = "notă";
+	int symbol = -1;
 };
 // (2f) un element neexplicat, cum îl vede o măsură (sau partitura) — rolul lui în verdict:
 //   0 explicat   clasificat prin incidență (contur-masă, contur-conex): listat, nu contează;
@@ -206,13 +230,17 @@ struct Measure {
 	std::vector<JV> signals;
 	std::vector<UItem> unexplained;                         // (2f) elementele neexplicate ale măsurii, cu rolul lor
 	std::string blocked;                                    // (incomplet) verdictul pe care elementele îl împiedică
-	char rule = 0;                                          // (incomplet) 'a' (regula a2) sau 'b' (lipsă / exces + neexplicat)
-	bool tupletForbidden = false;                           // (regula b) un tuplet implicit ar fi „explicat” măsura: interzis
+	std::string rule;                                       // (incomplet) a2 · a3 · b · b2 · b3 (solve.cpp, pasul 5b)
+	bool blockA2 = false, blockA3 = false;                  // (2f′) de ce blochează elementele: contact / incidență (a2), punte între evenimente (a3)
+	// un tuplet implicit ar fi „explicat” măsura, dar e interzis: "cerneală-neexplicată" (regula b) sau "citiri-multiple"
+	// (2f′ H6: un eveniment al grupei are mai multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
+	std::string tupletForbidden;
 	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
 	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
 	bool hasReal = false; Rat real;                         // totalul REAL al soluției unice (cu tupletele implicite), dacă există
 	bool blocking() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS) return true; return false; }
 	bool anyUnexplained() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS || u.role == R_UNEXPLAINED) return true; return false; }
+	bool anyNeexplicat() const { for (const auto& u : unexplained) if (u.role == R_UNEXPLAINED) return true; return false; }
 };
 // (M3) o coloană a contractului, cum o vede Stratul 4: măsurile ei (−1 = portativul n-are măsura cu acele bare, ex.
 // portativ-nedelimitat) și verificarea egalității totalurilor reale — „egale” (un singur total comun, toate măsurile

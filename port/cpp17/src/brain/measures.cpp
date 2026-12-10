@@ -77,11 +77,17 @@ DurMap chordReadings(const IStem& s, int k, const std::map<int, const IHead*>& h
 // RESURSE, nu un criteriu muzical — dincolo de ea, „căutare-incompletă”, niciodată o citire aleasă
 constexpr size_t STEM_VARS_LIMIT = 16;
 
-// evenimentul unei tije: capetele ei și citirile ei pentru fiecare atribuire a variabilelor comune care o numesc
-Event stemEvent(const IStem& s, const std::vector<int>& vars, const Rat& factor, const std::map<int, const IHead*>& headById) {
+// evenimentul unei tije: capetele ei și citirile ei pentru fiecare atribuire a variabilelor comune care o numesc.
+// (2f′ H5) alt[k] ≥ 0: vars[k] e variabila citire-concurentă a tijei, iar altDur durata simbolului alternativ (0 = niciun
+// eveniment); când ea e 1, citirea evenimentului e EXACT acea durată (× factorul tupletelor explicite), oricare ar fi
+// celelalte variabile; când e 0, citirile de notă, ca fără ea
+Event stemEvent(const IStem& s, const std::vector<int>& vars, int altBit, const Rat& altDur, const Rat& factor, const std::map<int, const IHead*>& headById) {
 	Event e;
 	e.stem = s.id; e.heads = s.heads; e.staff = s.staff; e.u = s.u; e.dir = s.dir; e.beamCount = s.beamCount;
 	e.vars = vars; e.factor = factor;
+	if (altBit >= 0) e.concurrent = vars[(size_t)altBit];
+	unsigned long long grindMask = 0;
+	for (size_t k = 0; k < vars.size(); k++) if ((int)k != altBit) grindMask |= 1ull << k;
 	if (s.heads.empty()) addWhy(e, "tijă-fără-cap");
 	int nHollow = 0;
 	bool altFill = false;
@@ -93,9 +99,10 @@ Event stemEvent(const IStem& s, const std::vector<int>& vars, const Rat& factor,
 		altFill = altFill || h.altFill;
 	}
 	e.fill = s.heads.empty() ? "" : nHollow == (int)s.heads.size() ? "gol" : nHollow == 0 ? "plin" : "mixt";
-	if (!vars.empty()) addSrc(e, "grindă-ambiguă");
+	if (grindMask) addSrc(e, "grindă-ambiguă");
 	else if (!s.altBeamCounts.empty()) addSrc(e, "grindă-alternativă"); // (alternativă fără semnal de legare: alegere locală)
 	if (altFill) addSrc(e, "umplere-ambiguă");
+	if (altBit >= 0) addSrc(e, "citire-concurentă");
 	if (!e.why.empty()) return e;
 	if (vars.size() > STEM_VARS_LIMIT) { addWhy(e, "căutare-incompletă"); return e; }
 	std::set<int> allowed = {s.beamCount};
@@ -104,18 +111,22 @@ Event stemEvent(const IStem& s, const std::vector<int>& vars, const Rat& factor,
 		std::set<std::pair<int64_t, int64_t>> distinct;
 		bool any = false, flagged = false;
 		for (size_t beta = 0; beta < ((size_t)1 << vars.size()); beta++) {
-			// grinzile tijei: citirea de bază + câte o grindă pentru fiecare variabilă activă; atribuirea e consistentă doar
-			// dacă numărul rezultat e unul declarat de contract (altfel: nicio citire pentru ea)
-			std::vector<int> ks;
-			if (!vars.empty()) { const int k = s.beamCount + __builtin_popcountll((unsigned long long)beta); if (allowed.count(k)) ks.push_back(k); }
-			else ks.assign(allowed.begin(), allowed.end());
-			DurMap acc;
-			for (int k : ks) for (const auto& kv : chordReadings(s, k, headById)) put(acc, kv.second.dur, kv.second.flag);
 			std::vector<Reading> rs;
-			for (const auto& kv : acc) rs.push_back(Reading{kv.second.dur * factor, kv.second.flag});
-			std::sort(rs.begin(), rs.end(), [](const Reading& a, const Reading& b) { return a.dur < b.dur; });
+			if (altBit >= 0 && ((beta >> altBit) & 1u)) rs.push_back(Reading{altDur * factor, false}); // (H5) simbolul alternativ
+			else {
+				// grinzile tijei: citirea de bază + câte o grindă pentru fiecare variabilă grindă-ambiguă activă; atribuirea e
+				// consistentă doar dacă numărul rezultat e unul declarat de contract (altfel: nicio citire pentru ea)
+				std::vector<int> ks;
+				if (grindMask) { const int k = s.beamCount + __builtin_popcountll((unsigned long long)beta & grindMask); if (allowed.count(k)) ks.push_back(k); }
+				else ks.assign(allowed.begin(), allowed.end());
+				DurMap acc;
+				for (int k : ks) for (const auto& kv : chordReadings(s, k, headById)) put(acc, kv.second.dur, kv.second.flag);
+				for (const auto& kv : acc) rs.push_back(Reading{kv.second.dur * factor, kv.second.flag});
+				std::sort(rs.begin(), rs.end(), [](const Reading& a, const Reading& b) { return a.dur < b.dur; });
+				any = any || !rs.empty(); // (citirea de notă: dacă nu există în nicio atribuire, acordul se contrazice — și
+				                          // simbolul alternativ nu „repară” un eveniment necitit)
+			}
 			for (const auto& r : rs) { distinct.insert({r.dur.num(), r.dur.den()}); flagged = flagged || r.flag; }
-			any = any || !rs.empty();
 			e.byBeta.push_back(std::move(rs));
 		}
 		if (!any) { addWhy(e, "acord-contradictoriu"); e.byBeta.clear(); return e; }
@@ -178,6 +189,32 @@ void buildMeasures(const In& in, Out& o) {
 		for (int sid : st) varsOfStem[sid].push_back(v.id);
 		o.vars.push_back(std::move(v));
 	}
+	// 0b. (2f′ H5) citire-concurentă: o variabilă pe semnal (o tijă e numită de cel mult unul — input.cpp). Duratele
+	//     simbolului alternativ le dă Stratul 4, din clasa și forma lui: pauza „bloc-așezat” = 2 pătrimi, „zigzag” = 1,
+	//     „cârlig” ×k = 2^−k; alterația și cheia nu sunt evenimente (0). Ordinea: după mulțimea tijelor.
+	std::map<std::vector<int>, size_t> altSignal;
+	for (size_t si = 0; si < in.signals.size(); si++) {
+		if (in.signals[si].kind != "citire-concurentă") continue;
+		std::vector<int> st = in.signals[si].stems;
+		std::sort(st.begin(), st.end());
+		altSignal[st] = si;
+	}
+	std::map<int, std::pair<int, Rat>> altOfStem; // tijă → (variabila, durata alternativă)
+	for (const auto& kv : altSignal) {
+		const ISignal& sg = in.signals[kv.second];
+		Var v;
+		v.id = (int)o.vars.size(); v.kind = "citire-concurentă"; v.stems = kv.first; v.signal = (int)kv.second;
+		Rat d(0);
+		std::string lab;
+		if (sg.alt.cls == "pauză") {
+			d = sg.alt.shape == "bloc-așezat" ? Rat(2) : sg.alt.shape == "zigzag" ? Rat(1) : Rat::pow2neg(sg.alt.hooks);
+			v.alt = "pauză";
+			lab = "pauză " + sg.alt.shape + (sg.alt.shape == "cârlig" ? " ×" + std::to_string(sg.alt.hooks) : "") + ": " + d.str() + " pătrimi";
+		} else { v.alt = "nimic"; lab = sg.alt.cls + ": niciun eveniment"; }
+		v.labels = {"notă (cap + tijă: citirea dată)", lab};
+		for (int sid : v.stems) { varsOfStem[sid].push_back(v.id); altOfStem[sid] = {v.id, d}; }
+		o.vars.push_back(std::move(v));
+	}
 	// tupletele explicite: factorul exact q/p pe fiecare tijă numită (tuplete încuibate: produsul)
 	std::map<int, Rat> factorOf;
 	std::map<int, std::vector<int>> tupletsOf;
@@ -198,7 +235,10 @@ void buildMeasures(const In& in, Out& o) {
 	std::map<int, int> eventOfStem, eventOfHead;
 	for (const IStem* s : stems) {
 		auto vi = varsOfStem.find(s->id);
-		Event e = stemEvent(*s, vi == varsOfStem.end() ? std::vector<int>{} : vi->second, factorOf.count(s->id) ? factorOf[s->id] : Rat(1), headById);
+		const std::vector<int> sv = vi == varsOfStem.end() ? std::vector<int>{} : vi->second;
+		auto ai = altOfStem.find(s->id);
+		const int altBit = ai == altOfStem.end() ? -1 : (int)(std::find(sv.begin(), sv.end(), ai->second.first) - sv.begin());
+		Event e = stemEvent(*s, sv, altBit, ai == altOfStem.end() ? Rat(0) : ai->second.second, factorOf.count(s->id) ? factorOf[s->id] : Rat(1), headById);
 		if (tupletsOf.count(s->id)) e.tuplets = tupletsOf[s->id];
 		if (factorOverflow.count(s->id)) { addWhy(e, "depășire-aritmetică"); e.readable = false; e.byBeta.clear(); }
 		e.id = (int)o.events.size();
@@ -397,7 +437,7 @@ void buildMeasures(const In& in, Out& o) {
 
 	// 5. variabilele comune: evenimentele și măsurile lor; măsurile își știu variabilele
 	for (auto& v : o.vars) {
-		if (v.kind != "grindă-ambiguă") continue; // (apartenența: legată la 2c)
+		if (v.kind == "portativ-ambiguu") continue; // (apartenența: legată la 2c)
 		std::set<int> ms;
 		// (M3) și măsura lui B în care evenimentul poate număra ca oaspete (apartenență ambiguă): variabila îi aparține și ei
 		for (int sid : v.stems) { const int e = eventOfStem.at(sid); v.events.push_back(e); if (o.events[e].measure >= 0) ms.insert(o.events[e].measure); if (o.events[e].away >= 0) ms.insert(o.events[e].away); }

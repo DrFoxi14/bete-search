@@ -78,8 +78,8 @@ void write(io::JW& j, const Out& o) {
 		j.ks("bounds", bounds(m));
 		j.key("events"); ints(j, m.events);
 		j.ks("verdict", m.verdict);
-		if (m.verdict == "incomplet") { j.ks("blocked", m.blocked); j.ks("rule", m.rule == 'a' ? "a2" : "b"); }
-		if (m.tupletForbidden) j.kb("tupletForbidden", true);
+		if (m.verdict == "incomplet") { j.ks("blocked", m.blocked); j.ks("rule", m.rule); }
+		if (!m.tupletForbidden.empty()) { j.kb("tupletForbidden", true); j.ks("tupletForbiddenWhy", m.tupletForbidden); }
 		j.key("total"); if (m.hasTotal) j.str(m.total.str()); else j.null();
 		if (m.totals.size() > 1) { j.key("totals"); writeJV(j, jrats(m.totals)); }
 		if (!m.gapKind.empty()) j.ks(m.gapKind.c_str(), m.gap.str());
@@ -105,6 +105,8 @@ void write(io::JW& j, const Out& o) {
 	for (const auto& e : o.events) {
 		j.beginObj();
 		j.ki("id", e.id); idOrNull(j, "stem", e.stem); j.key("heads"); ints(j, e.heads);
+		// (2f′ H5) felul evenimentului (notă · pauză · nimic · nedecis) și semnalul Stratului 3 care descrie simbolul lui
+		j.ks("kind", e.kind); idOrNull(j, "symbol", e.symbol);
 		j.ki("staff", e.staff); idOrNull(j, "measure", e.measure);
 		j.key("dir"); if (e.dir == 0) j.null(); else j.str(e.dir == 1 ? "sus" : "jos");
 		j.ks("fill", e.fill); j.ki("beamCount", e.beamCount);

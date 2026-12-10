@@ -50,7 +50,7 @@
 		for (const s of d.perf.spans) I.span.set(s.measure, s);
 		for (const n of d.perf.notes) { if (!I.perfByHead.has(n.head)) I.perfByHead.set(n.head, []); I.perfByHead.get(n.head).push(n); }
 		for (const l of d.musc.beamStem) { if (!I.beamsOfStem.has(l.stem)) I.beamsOfStem.set(l.stem, []); I.beamsOfStem.get(l.stem).push(l.beam); }
-		for (const v of d.ambg.variables) I.varOfStems.set([...v.stems].sort((a, b) => a - b).join(','), v);
+		for (const v of d.ambg.variables) I.varOfStems.set(v.kind + ':' + [...v.stems].sort((a, b) => a - b).join(','), v);
 		// (SYST) coloana fiecărei măsuri; apartenențele ambigue, pe cap și pe măsurile lui A / B; cheia fiecărui portativ
 		for (const c of d.syst.columns) for (const m of c.measures) if (m.measure !== null) I.colOfMeasure.set(m.measure, c);
 		for (const a of d.syst.staffAmbiguous) {
@@ -94,15 +94,20 @@
 	function defaultAlt(i) {
 		const a = S.doc.ambg.alternatives[i];
 		if (a.kind === 'grindă-ambiguă') {
-			const v = S.idx.varOfStems.get([...a.stems].sort((x, y) => x - y).join(','));
+			const v = varOfAlt(a);
 			const want = v && v.value !== null ? v.readings[v.value] : 'fără grindă';
 			const k = a.readings.indexOf(want);
 			return k >= 0 ? k : 0;
 		}
 		if (a.kind === 'umplere-ambiguă') { const h = S.idx.head.get(a.heads[0]); const k = h ? a.readings.indexOf(h.fill) : -1; return k >= 0 ? k : 0; }
 		if (a.kind === 'cap-sau-acord') { const k = a.readings.indexOf('acord'); return k >= 0 ? k : 0; }
+		if (a.kind === 'citire-concurentă') { const v = varOfAlt(a); return v && v.value === 1 ? 1 : 0; }
 		return 0;
 	}
+	// variabila Stratului 4 a unei alternative care definește una (grindă-ambiguă, citire-concurentă): aceeași mulțime de tije
+	const varOfAlt = (a) => (a.kind === 'grindă-ambiguă' || a.kind === 'citire-concurentă' ? S.idx.varOfStems.get(a.kind + ':' + [...a.stems].sort((x, y) => x - y).join(',')) || null : null);
+	// (2f′ H5) felul evenimentului: notă · pauză · nimic (simbolul alternativ nu e eveniment) · nedecis
+	const EVENT_MARK = { 'notă': '', 'pauză': 'pauză ', 'nimic': '∅', 'nedecis': '? ' };
 	const altReading = (i) => { const a = S.doc.ambg.alternatives[i]; const k = S.altSel[i] !== undefined ? S.altSel[i] : defaultAlt(i); return a.readings[k]; };
 	function altsOf(kind, id) {
 		const out = [];
@@ -224,7 +229,7 @@
 			if (!st) continue;
 			const U = eventU(e), [, vb] = staffSpanV(e.staff, U, st.S * 1.9), [x, y] = P(U, vb);
 			const t = el('text', { x, y, class: 'durlabel', 'font-size': st.S * 0.75, 'text-anchor': 'middle' }, L.labels);
-			t.textContent = e.value || e.duration || (e.options.length ? e.options.join('|') : '?');
+			t.textContent = e.kind === 'nimic' ? EVENT_MARK.nimic : EVENT_MARK[e.kind] + (e.value || e.duration || (e.options.length ? e.options.join('|') : '?'));
 		}
 	}
 
@@ -510,6 +515,7 @@
 		const pitches = e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join(' + ');
 		return [
 			['eveniment', `${e.id}${e.stem !== null ? ' · ' + link('stem', e.stem, 'tija ' + e.stem) : ' · fără tijă'}`],
+			e.kind !== 'notă' && ['fel', `<span class="pill v-${e.kind === 'nedecis' ? 'ambiguu' : 'rezolvat-prin-ecuație'}">${esc(e.kind)}</span> <span class="muted">citire-concurentă · semnalul ${e.symbol}</span>`],
 			['capete', e.heads.map((h) => link('head', h, 'cap ' + h)).join(', ') + ` <span class="muted">${esc(pitches)}</span>`],
 			['durată nominală', durTxt(e.duration)],
 			['valoare reală', durTxt(e.value)],
@@ -524,7 +530,7 @@
 	}
 	function altBlock(i) {
 		const a = S.doc.ambg.alternatives[i], cur = altReading(i);
-		const v = a.kind === 'grindă-ambiguă' ? S.idx.varOfStems.get([...a.stems].sort((x, y) => x - y).join(',')) : null;
+		const v = varOfAlt(a);
 		const l4 = v ? (v.value !== null ? `Stratul 4: ecuația alege „${esc(v.readings[v.value])}”` : `Stratul 4: nehotărât (opțiuni ${esc(v.options.join(', '))})`) : '';
 		return `<div class="alt"><b>${esc(a.kind)}</b> <span class="muted">semnalul ${a.signal}${a.stems.length ? ' · tije ' + a.stems.join(', ') : ''}${a.heads.length ? ' · capete ' + a.heads.join(', ') : ''}</span>
 			${l4 ? `<div class="note">${l4}</div>` : ''}
@@ -628,7 +634,7 @@
 		if (kind === 'measure') {
 			const m = S.idx.measure.get(id), v = S.idx.verdict.get(id), sp = S.idx.span.get(id);
 			html += `<h2>Măsura ${m.index + 1} <span class="muted">· portativ ${m.staff} · id ${m.id}</span></h2>`;
-			if (v) html += `<p>${pill(v.verdict)}${v.inkContradiction ? ' <span class="pill v-contradicție">contradicție-în-cerneală</span>' : ''}${v.verdict === 'incomplet' ? ` <span class="muted">împiedică ${esc(v.blocked)} · regula ${esc(v.rule)}</span>` : ''}${v.tupletForbidden ? ' <span class="pill v-incomplet">tuplet-implicit-interzis</span>' : ''}</p>`;
+			if (v) html += `<p>${pill(v.verdict)}${v.inkContradiction ? ' <span class="pill v-contradicție">contradicție-în-cerneală</span>' : ''}${v.verdict === 'incomplet' ? ` <span class="muted">împiedică ${esc(v.blocked)} · regula ${esc(v.rule)}</span>` : ''}${v.tupletForbidden ? ` <span class="pill v-incomplet">tuplet-implicit-interzis</span> <span class="muted">${esc(v.tupletForbiddenWhy)}</span>` : ''}</p>`;
 			html += kv([
 				['bare', m.bars.map((b) => (b === null ? 'margine' : link('bar', b, 'bara ' + b))).join(' → ')],
 				['delimitare', esc(m.bounds)],
@@ -647,7 +653,7 @@
 			]);
 			html += '<h3>Evenimente (MUSC)</h3><table class="t"><tr><th>ev.</th><th>note</th><th>nominal</th><th>real</th><th>opțiuni</th></tr>' + m.events.map((eid) => {
 				const e = S.idx.event.get(eid);
-				const notes = e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join('+');
+				const notes = e.kind !== 'notă' ? e.kind : e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join('+');
 				return `<tr class="click" data-sel="${e.stem !== null ? 'stem:' + e.stem : 'head:' + e.heads[0]}"><td class="num">${e.id}</td><td>${esc(notes)}</td><td class="mono">${esc(e.duration || '–')}</td><td class="mono">${esc(e.value || '–')}</td><td class="mono">${esc(e.options.join(' · ') || (e.why.length ? e.why.join(', ') : ''))}</td></tr>`;
 			}).join('') + '</table>';
 			if (v && v.detail && Object.keys(v.detail).length) html += '<h3>Detaliul Stratului 4</h3>' + jsonBlock(v.detail);

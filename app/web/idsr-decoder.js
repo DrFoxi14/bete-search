@@ -19,6 +19,7 @@
 	const FLAG_HAS_STAVES = 1, FLAG_L4_OK = 2, FLAG_METER_KNOWN = 4;
 	const PRECISION = ['relative_only', 'calibrated_paper', 'exact_pdf'];
 	const FILL = ['plin', 'gol', 'mixt', ''];
+	const EVENT_KINDS = ['notă', 'pauză', 'nimic', 'nedecis']; // (2f′ H5) MUSC.event.kind
 	const BOUNDS = ['închisă', 'deschisă-la-început', 'deschisă-la-sfârșit', 'deschisă'];
 	const DIR = [null, 'sus', 'jos'];
 	const INT64_MIN = -(2n ** 63n);
@@ -196,11 +197,12 @@
 			n.split = !!(f & 1); n.fillAmbiguous = !!(f & 2);
 			m.notes.push(n);
 		}
-		for (let c = r.count(107); c--;) {
+		for (let c = r.count(112); c--;) {
 			const e = { id: r.i32(), stem: r.id(), staff: r.i32(), measure: r.id(), u: r.f64() };
 			e.dir = DIR[r.e8(2, 'MUSC.event.dir')]; e.fill = FILL[r.e8(3, 'MUSC.event.fill')];
 			const f = r.e8(7, 'MUSC.event.flags');
-			e.readable = !!(f & 1); e.beamCount = r.i32();
+			e.readable = !!(f & 1);
+			e.kind = EVENT_KINDS[r.e8(3, 'MUSC.event.kind')]; e.symbol = r.id(); e.beamCount = r.i32();
 			e.duration = r.ratOr(f & 2); e.value = r.ratOr(f & 4); e.factor = r.rat();
 			e.heads = r.i32s(); e.tuplets = r.i32s(); e.vars = r.i32s(); e.options = r.rats();
 			e.readings = [];
@@ -295,14 +297,15 @@
 		const a = { ok: !!r.e8(1, 'AMBG.ok'), error: r.str(), measures: [], variables: [] };
 		for (let c = r.count(110); c--;) {
 			const x = { measure: r.i32(), verdict: r.str() };
-			const f = r.e8(15, 'AMBG.measure.flags');
+			const fAt = r.i, f = r.e8(31, 'AMBG.measure.flags');
+			if ((f & 24) === 24) { r.i = fAt; r.fail('valoare', 'AMBG.measure.flags: tupletul implicit interzis din două motive (bitul 3 și bitul 4)'); }
 			x.total = r.ratOr(f & 1); x.totals = r.rats();
 			x.gapKind = r.str(); x.gap = r.ratOr(x.gapKind !== ''); x.inkContradiction = !!(f & 2);
 			x.readings = r.str(); x.solutions = r.str(); x.via = r.str();
 			x.vars = r.i32s(); x.unread = r.i32s(); x.sumReadable = r.ratOr(f & 4);
 			x.overflow = r.str(); x.search = r.str();
 			x.detail = r.val(); x.signals = r.vals();
-			x.blocked = r.str(); x.rule = r.str(); x.tupletForbidden = !!(f & 8); x.unexplained = [];
+			x.blocked = r.str(); x.rule = r.str(); x.tupletForbidden = !!(f & 24); x.tupletForbiddenWhy = f & 8 ? 'cerneală-neexplicată' : f & 16 ? 'citiri-multiple' : ''; x.unexplained = [];
 			for (let k = r.count(34); k--;) x.unexplained.push(uelem(r));
 			a.measures.push(x);
 		}
@@ -347,6 +350,13 @@
 			inn(stems, e.stem, 'MUSC.event.stem', true); inn(staves, e.staff, 'MUSC.event.staff'); inn(measures, e.measure, 'MUSC.event.measure', true);
 			all(notes, e.heads, 'MUSC.event.heads'); all(vars, e.vars, 'MUSC.event.vars');
 			for (const x of e.readings) for (const kv of x.when) inn(vars, kv[0], 'MUSC.reading.when');
+			// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3
+			if (e.kind === 'notă') { if (e.symbol !== null) throw new IdsrError('valoare', `MUSC.event.symbol: evenimentul ${e.id} e o notă, dar numește simbolul ${e.symbol}`, at); }
+			else {
+				if (e.symbol === null || e.symbol < 0 || e.symbol >= d.ambg.layer3Signals.length) fail(`MUSC.event.symbol: indice în afara semnalelor Stratului 3: ${e.symbol === null ? -1 : e.symbol}`);
+				const k = d.ambg.layer3Signals[e.symbol] && d.ambg.layer3Signals[e.symbol].kind;
+				if (k !== 'citire-concurentă') throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} (evenimentul ${e.id}) nu e o citire-concurentă`, at);
+			}
 		}
 		for (const m of d.musc.measures) { inn(staves, m.staff, 'MUSC.measure.staff'); inn(bars, m.bars[0], 'MUSC.measure.barL', true); inn(bars, m.bars[1], 'MUSC.measure.barR', true); all(events, m.events, 'MUSC.measure.events'); }
 		for (const l of d.musc.headStem) { inn(stems, l.stem, 'MUSC.headStem.stem'); inn(heads, l.head, 'MUSC.headStem.head'); }

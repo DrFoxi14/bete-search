@@ -130,7 +130,7 @@ Toate coordonatele sunt în unitățile paginii (`f64`, biții exacți ai motoru
 | listă | element |
 |---|---|
 | notes | o notă = un cap: `i32 head`, `i32 staff`, `ids events` (evenimentele care îl conțin), `ids stems`, `f64 pos` (poziția pe portativ: 0 = linia din mijloc, ±2 = liniile de margine, pozitiv în jos; întreg = pe linie, jumătate = în spațiu), `i32 step` + `u8 stepValid` (pasul diatonic față de linia din mijloc, în sus = −2·pos, dacă pos e un multiplu exact de ½; altfel step = 0, stepValid = 0), `rat alter` (alterația în semitonuri, fracție — pregătită pentru microtonii), `u8 alterSource` (0 neobservată: nucleul nu dă încă alterații · 1 observată), `u8 fill` (0 plin · 1 gol), `u8 flags` (bit 0 split · bit 1 umplere-ambiguă) |
-| events | `i32 id`, `i32 stem` (−1 = cap fără tijă), `i32 staff`, `i32 measure` (−1 = nedelimitat), `f64 u`, `u8 dir`, `u8 fill` (0 plin · 1 gol · 2 mixt · 3 nedat), `u8 flags` (bit 0 readable · bit 1 hasDuration · bit 2 hasValue), `i32 beamCount`, `rat duration` (nominală, dacă e una singură), `rat value` (durata REALĂ din soluțiile Stratului 4, dacă e aceeași în toate), `rat factor` (produsul tupletelor explicite), `ids heads` (acordul), `ids tuplets`, `ids vars`, `list<rat> options` (duratele rămase în soluții, la evenimentele cu mai multe citiri), `list readings` (fiecare: `rat duration`, `u8 ink` = contradicție-în-cerneală, `list<(i32 var, u8 value)> when`), `list<str> sources`, `list<str> why` |
+| events | `i32 id`, `i32 stem` (−1 = cap fără tijă), `i32 staff`, `i32 measure` (−1 = nedelimitat), `f64 u`, `u8 dir`, `u8 fill` (0 plin · 1 gol · 2 mixt · 3 nedat), `u8 flags` (bit 0 readable · bit 1 hasDuration · bit 2 hasValue), `u8 kind` (2f′ H5: 0 `notă` · 1 `pauză` · 2 `nimic` — simbolul alternativ nu e un eveniment, ex. alterație / cheie · 3 `nedecis` — citirea concurentă nehotărâtă), `i32 symbol` (semnalul `citire-concurentă` al Stratului 3 care descrie simbolul, indice în `AMBG.layer3Signals`; −1 la o notă — și numai la ea), `i32 beamCount`, `rat duration` (nominală, dacă e una singură), `rat value` (durata REALĂ din soluțiile Stratului 4, dacă e aceeași în toate), `rat factor` (produsul tupletelor explicite), `ids heads` (acordul), `ids tuplets`, `ids vars`, `list<rat> options` (duratele rămase în soluții, la evenimentele cu mai multe citiri), `list readings` (fiecare: `rat duration`, `u8 ink` = contradicție-în-cerneală, `list<(i32 var, u8 value)> when`), `list<str> sources`, `list<str> why` |
 | measures | delimitarea, nu o cutie: `i32 id`, `i32 staff`, `i32 index`, `i32 barL`, `i32 barR` (−1 = marginea portativului), `u8 bounds` (0 închisă · 1 deschisă-la-început · 2 deschisă-la-sfârșit · 3 deschisă), `ids events` (în ordinea u) |
 | headStem | `i32 stem`, `i32 head`, `u8 side` (0 stânga · 1 dreapta), `u8 end` (0 nedecis · 1 sus · 2 jos) |
 | beamStem | `i32 beam`, `i32 stem` |
@@ -183,7 +183,8 @@ Regula v1 (fără nicio alegere între citiri):
    valoarea 1: pe portativul B, în ordinea `u` printre evenimentele lui B, cu înălțimea citită față de B — poziția
    alternativă a semnalului); cu variabila nehotărâtă, nici măsura lui A, nici cea a lui B nu se redau;
 3. durata unui eveniment = `value` (durata reală unică din soluții) sau, fără ea, `duration` × `factor` (citirea
-   nominală unică); o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `incomplet`, `căutare-incompletă` sau
+   nominală unică); (2f′ H5) un eveniment `pauză` se redă ca liniște pe durata lui, unul `nimic` nu ocupă timp, iar
+   unul `nedecis` oprește redarea măsurii lui; o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `incomplet`, `căutare-incompletă` sau
    `depășire-aritmetică`, dacă nu are evenimente sau dacă vreun eveniment nu are o durată unică (ex. `ambiguu`) ori
    vreun cap nu are o înălțime redabilă; ea durează atunci T (metrul cunoscut) sau 0 și își notează motivul;
 4. înălțimea: cheia Sol implicită pe fiecare portativ, marcată `provizorie` în `clefs` (linia din mijloc = Si4 = MIDI
@@ -197,10 +198,10 @@ Regula v1 (fără nicio alegere între citiri):
 |---|---|---|
 | ok | u8 | 0/1: Stratul 4 a rulat |
 | error | str | eroarea Stratului 4 (dacă ok = 0) |
-| measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `incomplet`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis: un tuplet implicit ar fi „explicat” lipsa / excesul, dar în măsură e cerneală neexplicată), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals`, `str blocked` (verdictul pe care `incomplet` îl împiedică; `""` altfel), `str rule` (`"a2"` · `"b"` la `incomplet`; `""` altfel), `list<uelem> unexplained` (elementele neexplicate ale măsurii) |
-| variables | list | `i32 id`, `str kind` (`grindă-ambiguă` · `portativ-ambiguu`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (citirea valorii 0 și a valorii 1: „fără grindă” · „grindă pe linie”, respectiv „portativul A” · „portativul B”), `ids options`, `i32 value` (−1 = nehotărât) |
+| measures | list | pe măsură: `i32 measure`, `str verdict` (`dovedit`, `consistent`, `rezolvat-prin-ecuație`, `rezolvat-prin-tuplet-implicit`, `ambiguu`, `parțială`, `contradicție`, `incomplet`, `nedeterminat`, `necitit`, `gol`, `căutare-incompletă`, `depășire-aritmetică`), `u8 flags` (bit 0 hasTotal · bit 1 contradicție-în-cerneală · bit 2 hasSumReadable · bit 3 tuplet-implicit-interzis: un tuplet implicit ar fi „explicat” lipsa / excesul, dar în măsură e cerneală neexplicată · bit 4 tuplet-implicit-interzis (2f′ H6): doar o grupă cu evenimente cu mai multe citiri l-ar fi dat; biții 3 și 4 nu apar împreună), `rat total`, `list<rat> totals`, `str gapKind` (`""` / `lipsă` / `exces`), `rat gap` (nefolosit dacă gapKind e gol), `str readings`, `str solutions` (numărări exacte, zecimal: pot depăși 2⁶⁴), `str via`, `ids vars`, `ids unread`, `rat sumReadable`, `str overflow`, `str search`, `val detail` (obiect: `solution`, `eliminated`, `options`, `cuplaj` — exact cum le dă Stratul 4), `list<val> signals`, `str blocked` (verdictul pe care `incomplet` îl împiedică; `""` altfel), `str rule` (la `incomplet`: `"a2"` · `"a3"` · `"b"` · `"b2"` · `"b3"`; `""` altfel), `list<uelem> unexplained` (elementele neexplicate ale măsurii) |
+| variables | list | `i32 id`, `str kind` (`grindă-ambiguă` · `portativ-ambiguu` · `citire-concurentă`), `ids stems`, `ids events`, `ids measures`, `list<str> readings` (citirea valorii 0 și a valorii 1: „fără grindă” · „grindă pe linie”, respectiv „portativul A” · „portativul B”, respectiv „notă (cap + tijă: citirea dată)” · simbolul alternativ cu durata dată de Stratul 4 — ex. „pauză bloc-așezat: 2 pătrimi”, „alterație: niciun eveniment”), `ids options`, `i32 value` (−1 = nehotărât) |
 | layer3Signals | list<val> | semnalele Stratului 3 (G.signals), neschimbate |
-| alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală · `portativ-ambiguu`), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”; portativ-ambiguu: poziția fiecărui cap față de portativul B) |
+| alternatives | list | indexul tipizat al alternativelor Stratului 3: `i32 signal` (indice în layer3Signals), `str kind` (`grindă-ambiguă` · `umplere-ambiguă` · `cap-sau-acord` · `contradicție-umplere` — sursa marcajului contradicție-în-cerneală · `portativ-ambiguu` · `citire-concurentă` — 2f′ H5: citirile „notă (cap + tijă)” și clasa / forma simbolului alternativ, fără durată), `ids stems`, `ids heads`, `list<str> readings`, `list<f64> altPos` (cap-sau-acord: poziția citirii „un cap”; portativ-ambiguu: poziția fiecărui cap față de portativul B) |
 | staffSignals | list<val> | semnalele portativelor (G.staffSignals, ex. `niciun-portativ`) |
 | scoreSignals | list<val> | semnalele Stratului 4 la nivel de partitură (ex. `cap-fără-tijă`) |
 | uncovered | list<str> | clasele de simboluri pe care nucleul nu le dă încă: verdictele sunt relative la faptele observate |
@@ -219,10 +220,24 @@ blochează, cu rolul lui acolo.
 
 Verdictul `incomplet` (Stratul 4, 2f): (a2) un element pe capătul liber / corpul unei tije a măsurii, ori un residual /
 disagree neclasificat pe un cap, o tijă sau o grindă a ei, oprește orice verdict care afirmă (`dovedit` … `parțială`,
-`ambiguu`) și orice `contradicție`; (b) o lipsă / un exces (sau o anacruză `parțială`) cu orice element neexplicat în
-măsură → `incomplet`, iar tupletul implicit e interzis. O măsură `incomplet` nu dă durate reale (`value`), nici soluții,
-nu e martor al metrului dedus și nu constrânge variabilele comune ale altor măsuri; `solutions` / `readings` rămân cele
-ale verdictului împiedicat.
+`ambiguu`) și orice `contradicție`; (a3, 2f′) la fel o trăsătură / masă neexplicată incidentă obiectelor de ritm a cel
+puțin două evenimente (o punte: poate fi un obiect pierdut); (b) o lipsă / un exces (sau o anacruză `parțială`) cu orice
+element neexplicat în măsură → `incomplet`, iar tupletul implicit e interzis; (2f′) cu un element `neexplicat` (rolul 1)
+în măsură: (b3) o măsură deschisă care afirmă un verdict, (b2) un `rezolvat-prin-ecuație` / `rezolvat-prin-tuplet-implicit`
+→ `incomplet`. O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge
+variabilele comune ale altor măsuri (verdictul ei se calculează singur); o măsură `incomplet` nu dă durate reale
+(`value`), nici soluții; `solutions` / `readings` rămân cele ale verdictului împiedicat.
+
+(2f′ H6) Tupletul implicit se aplică doar unei grupe ale cărei evenimente au fiecare exact o citire (nicio variabilă):
+altfel lipsa / excesul se expune (`contradicție`), cu bitul 4 și semnalul de măsură `tuplet-implicit-interzis`
+(`reason` `citiri-multiple`, tijele grupei, evenimentele cu mai multe citiri).
+
+(2f′ H5) `citire-concurentă` — semnal al Stratului 3 (`stems`, `heads` = exact capetele tijelor, `alternative`: `class`
+`pauză` · `alterație` · `cheie`; la o pauză și `shape` `bloc-așezat` · `zigzag` · `cârlig` (+ `hooks` ≥ 1), o singură
+tijă; nicio durată). Stratul 4 îl face o variabilă comună obiectelor numite: 0 = note (citirea dată), 1 = simbolul
+alternativ, cu durata pe care o dă el (pauza: 2, 1, respectiv 2^−hooks pătrimi; alterația / cheia: niciun eveniment,
+durata 0). O măsură cu o asemenea variabilă nu e niciodată `dovedit`. Pauza de măsură întreagă (`bloc-agățat`, durata
+T) e refuzată până la Pasul 5.
 
 ## 9. Citirea (strictă) și compatibilitatea
 
@@ -243,7 +258,9 @@ Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de ero
    între chunk-uri, un portativ din `SYST` care nu e al sistemului numit, măsura unei coloane care nu e a portativului
    ei, un semnal `SYST` în afara `AMBG.layer3Signals`, o cheie `PERF` lipsă / dublă pe un portativ → `referință`;
    o coloană a cărei `alignment` nu se potrivește cu `proof` (proveniența re-etichetată) sau un `staffAmbiguous` cu
-   A = B → `valoare`.
+   A = B → `valoare`; (2f′) un eveniment `notă` cu `symbol` ≠ −1, ori unul `pauză` / `nimic` / `nedecis` al cărui
+   `symbol` nu e un semnal `citire-concurentă` → `valoare` (în afara `AMBG.layer3Signals` → `referință`); biții 3 și 4
+   ai flag-urilor unei măsuri `AMBG` împreună → `valoare` (la citire).
 
 **Compatibilitate.** Un major nou = schimbare incompatibilă (refuz `versiune`). Un minor nou = doar adăugiri: chunk-uri
 noi (sărite de cititorii vechi) și câmpuri noi la **sfârșitul** payload-ului unui chunk cunoscut sau al antetului
@@ -259,7 +276,8 @@ chunk-urile cunoscute în ordinea fixă); chunk-urile necunoscute nu se re-scriu
 perf, ambg }`. Convenții: `rat` → șir `"n"` sau `"n/d"`; `i64` → șir zecimal; id-ul −1 → `null`; codurile mici → cuvintele lor
 (`"plin"`, `"sus"`, `"închisă"`, `"curve"` …); `f64` ne-finit → `null`; o fracție nefolosită → `null`. O eroare:
 `{ ok: false, code, error, offset }` (C++, codul de ieșire 1) / `IdsrError { code, message, offset }` (web). În
-`ambg.measures`, bitul 3 al flag-urilor devine `tupletForbidden`; un `uelem` → `{ source, id, kind, class, role,
+`ambg.measures`, biții 3 / 4 ai flag-urilor devin `tupletForbidden` și `tupletForbiddenWhy` (`"cerneală-neexplicată"` ·
+`"citiri-multiple"` · `""`); un eveniment `musc.events` are `kind` (cuvântul) și `symbol` (−1 → `null`); un `uelem` → `{ source, id, kind, class, role,
 contacts: [{ stem, at }], exempt, heads, stems, beams }`, cu cuvintele enumerărilor. `syst` → `{ groups, compound,
 columns: [{ id, system, index, alignment, proof: [L, R], between: [L, R], check, common, measures: [{ staff, bars: [L, R],
 measure, totals, excluded }] }], staffAmbiguous: [{ signal, system, staves: [A, B], var, heads, stems, events: [{ event,

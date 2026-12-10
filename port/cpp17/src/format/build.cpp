@@ -145,10 +145,14 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 			try {
 				for (const auto& pe : evs) {
 					const brain::Event& e = *pe.first;
+					// (2f′ H5) citirea concurentă: nehotărâtă → măsura nu se redă; „nimic” (alterație / cheie) nu ocupă timp
+					if (e.kind == "nedecis") { reason = "citirea evenimentului " + std::to_string(e.id) + " e nehotărâtă (citire-concurentă)"; break; }
+					if (e.kind == "nimic") continue;
 					brain::Rat dur;
 					if (e.hasValue) dur = e.value;
 					else if (e.readable && e.single) dur = e.dur * e.factor;
 					else { reason = "eveniment " + std::to_string(e.id) + " fără durată unică (" + v + ")"; break; }
+					if (e.kind == "pauză") { tt = tt + dur; continue; } // (H5) pauza: liniște, durata ei
 					for (int h : e.heads) {
 						int32_t step = 0, midi = 0;
 						bool ok = false;
@@ -310,7 +314,7 @@ void altsOf(Ambg& a) {
 		const Val& s = a.layer3Signals[i];
 		const Val* k = s.get("kind");
 		if (!k || k->kind != Val::Str) continue;
-		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere" && k->s != "portativ-ambiguu") continue;
+		if (k->s != "grindă-ambiguă" && k->s != "umplere-ambiguă" && k->s != "cap-sau-acord" && k->s != "contradicție-umplere" && k->s != "portativ-ambiguu" && k->s != "citire-concurentă") continue;
 		Alt x;
 		x.signal = (int32_t)i; x.kind = k->s;
 		if (const Val* v = s.get("stems")) for (const auto& e : v->a) x.stems.push_back((int32_t)e.n);
@@ -321,6 +325,17 @@ void altsOf(Ambg& a) {
 			int bc = 0;
 			if (const Val* v = s.get("beamCount")) bc = (int)v->n;
 			x.readings = {"cap gol: 2 pătrimi (contradicție-în-cerneală)", std::to_string(bc) + " grinzi: " + brain::Rat::pow2neg(bc).str() + " pătrimi (contradicție-în-cerneală)"};
+		}
+		if (k->s == "citire-concurentă") {
+			// (2f′ H5) citirea dată și simbolul alternativ, cum îl descrie Stratul 3 (clasa, forma; nicio durată)
+			std::string alt = "?";
+			if (const Val* al = s.get("alternative")) {
+				const Val* c = al->get("class"); const Val* sh = al->get("shape"); const Val* hk = al->get("hooks");
+				if (c && c->kind == Val::Str) alt = c->s;
+				if (sh && sh->kind == Val::Str) alt += " " + sh->s;
+				if (hk && hk->kind == Val::Num) alt += " ×" + std::to_string((long long)hk->n);
+			}
+			x.readings = {"notă (cap + tijă)", alt};
 		}
 		if (const Val* v = s.get("alternatives")) for (const auto& alt : v->a) if (const Val* ps = alt.get("pos")) for (const auto& q : ps->a) x.altPos.push_back(q.n);
 		a.alternatives.push_back(std::move(x));
@@ -433,6 +448,8 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 			o.id = e.id; o.stem = e.stem; o.staff = e.staff; o.measure = e.measure; o.u = e.u; o.dir = (uint8_t)e.dir; o.fill = fillCode(e.fill);
 			const bool hasDur = e.readable && e.single;
 			o.flags = (uint8_t)((e.readable ? 1 : 0) | (hasDur ? 2 : 0) | (e.hasValue ? 4 : 0));
+			o.kind = (uint8_t)(e.kind == "pauză" ? 1 : e.kind == "nimic" ? 2 : e.kind == "nedecis" ? 3 : 0);
+			o.symbol = e.symbol;
 			o.beamCount = e.beamCount;
 			if (hasDur) o.duration = r64(e.dur);
 			if (e.hasValue) o.value = r64(e.value);
@@ -483,7 +500,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 		for (const auto& x : B->measures) {
 			MVerdict v;
 			v.measure = x.id; v.verdict = x.verdict;
-			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0) | (x.tupletForbidden ? 8 : 0));
+			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0) | (x.tupletForbidden == "cerneală-neexplicată" ? 8 : 0) | (x.tupletForbidden == "citiri-multiple" ? 16 : 0));
 			if (x.hasTotal) v.total = r64(x.total);
 			for (const auto& t : x.totals) v.totals.push_back(r64(t));
 			v.gapKind = x.gapKind; if (!x.gapKind.empty()) v.gap = r64(x.gap);
@@ -494,7 +511,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 			v.overflow = x.overflow; v.search = x.search;
 			v.detail = jobj(x.detail);
 			v.signals = x.signals;
-			if (x.verdict == "incomplet") { v.blocked = x.blocked; v.rule = x.rule == 'a' ? "a2" : "b"; }
+			if (x.verdict == "incomplet") { v.blocked = x.blocked; v.rule = x.rule; }
 			for (const auto& u : x.unexplained) v.unexplained.push_back(uelem(u));
 			a.measures.push_back(std::move(v));
 		}

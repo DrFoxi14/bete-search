@@ -17,7 +17,10 @@ De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`line
 ## Construcție
 
     ./build.sh            # verifică întâi std::to_chars(double), apoi → build/idsr (lines + relations + brain + src/inspect/)
-                          #   și build/rat_check (verificarea aritmeticii Stratului 4, pentru test/brain-cpp.js)
+                          #   și build/rat_check (verificarea aritmeticii Stratului 4, pentru test/brain-cpp.js),
+                          #   build/loop_check (test/relations-cpp.js), build/idsr_inject (UNEALTĂ DE TEST, compilată în
+                          #   paralel cu motorul: semnale injectate în contractul Stratului 3 înainte de Stratul 4, pentru
+                          #   citire-concurentă în test/idsr-format.js; antetul HEAD poartă motorul „idsr-inject (test)”)
     INSPECT=0 ./build.sh  # fără inspect (producție): detect + relations + brain; orice "want" nevid e refuzat explicit
     OUT=build/idsr-app INSPECT=0 ./build.sh   # binarul de producție al aplicației (app/server îl construiește singur)
 
@@ -164,6 +167,29 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
   nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
   `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
+- **Onestitatea când lipsește cerneală (2f′)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2:
+  (a3, H4′) o trăsătură / masă neexplicată care atinge capetele sau tijele a DOUĂ sau mai multe evenimente (tijele cu
+  contactul scutit nu se numără) e o PUNTE: `blochează` în măsurile acelor evenimente (nota pierdută sau legătura
+  necitită dintre ele) — se aplică ca a2; (b3, H3) măsură deschisă (o bară lipsă) care afirmă, cu orice element
+  `neexplicat` (bara pierdută poate fi chiar acea cerneală); (b2, H2) `rezolvat-prin-ecuație` /
+  `rezolvat-prin-tuplet-implicit` cu orice element `neexplicat`: ecuația a ales o citire în timp ce cerneala neexplicată
+  poate fi tocmai simbolul care ar fi schimbat suma (nota, punctul, grinda pierdută). Doar `neexplicat` declanșează
+  (`scutit` nu: verificat pe minciunile corpusului, nicio minciună nu depinde de el). `dovedit` cu cerneală doar listată
+  rămâne `dovedit` (Σ = T fără nicio alegere). Opțiunea B: o măsură cu orice element `neexplicat` / `blochează` nu
+  constrânge variabilele comune, nu e martor al metrului și se rezolvă singură.
+  (H6) tupletul implicit e admis doar pe grupe în care fiecare eveniment are exact o citire, fără variabile și fără
+  apartenență ambiguă; altfel `tupletForbidden` cu `tupletForbiddenWhy: "citiri-multiple"` și semnalul măsurii
+  `tuplet-implicit-interzis` (`reason`, `stems`, `events`): excesul rămâne expus (`contradicție`), nu absorbit de un 3:2.
+- **Citirea concurentă (2f′ H5, contractul Stratului 3 → Stratul 4)**: semnalul `{kind: "citire-concurentă", stems,
+  heads, alternative: {class, shape?, hooks?}}` spune că tijele numite (cu exact capetele lor) sunt fie note, fie,
+  împreună, simbolul alternativ. Stratul 3 numește doar obiectele și clasa / forma, fără nicio durată; Stratul 4 dă
+  durata: `pauză` (o singură tijă) `bloc-așezat` = 2 pătrimi, `zigzag` = 1, `cârlig` ×h = 2^−h (h 1..62; `bloc-agățat`
+  refuzat până la Pasul 5), `alterație` / `cheie` = niciun eveniment (durata 0). O variabilă binară comună, felul
+  `citire-concurentă` (0 = notele, 1 = simbolul); o măsură cu o astfel de variabilă nu e niciodată `dovedit`.
+  `events[].kind` = `notă` / `pauză` / `nimic` / `nedecis` (variabila nehotărâtă) și `symbol` = indicele semnalului
+  (null la notă). Refuzuri stricte în `input.cpp` (tije inexistente / numite de două semnale, capete diferite de ale
+  tijelor, clasă / formă / hooks invalide). Stratul 3 nu emite încă semnalul: e exersat de `test/brain-cpp.js` (cazuri
+  izolate + mutațiile contractului real) și de `build/idsr_inject` în `test/idsr-format.js`.
 - **Semnalele măsurii**: `posibil-polifonie` (doar pe exces cu tije în ambele sensuri: un deficit nu se explică prin
   voci), `portative-nealiniate` (aceleași bare de sistem, totaluri diferite), `grupă-necontiguă`, `grupă-peste-măsuri`,
   `grupă-suprapusă`, `tuplet-peste-măsuri`, `tuplet-necontiguu`, `contradicție-prin-cuplaj`, `ordine-egală`, plus
@@ -178,7 +204,9 @@ bara „ratată” dedusă din distanțe, clasamentul k-best, regula 2^m / 3·2^
 
 Testul: `node test/brain-cpp.js` (aritmetica față de BigInt; cazuri izolate prin `--brain`, cu verdictele fixate înainte
 de rulare; invarianțe la oglindirea, scalarea și permutarea lui `u` / a tablourilor; scenele Pen Test prin `--batch`,
-inclusiv rularea fără metru; limita `width · height`; mutația coloanelor Pen Test ale Stratului 4).
+inclusiv rularea fără metru; limita `width · height`; mutația coloanelor Pen Test ale Stratului 4; (2f′) mutațiile
+contractului real ale fiecărei scene Pen Test — P7#2, S6φ0, S5φ0, F5 —, fiecare cu un control fără gardă care arată
+că forma minciunii e reprodusă).
 
 Pen Test (`test/pentest.js`, judecătorul `test/pentest-l4.js`): coloanele STRATUL 4 — `m.masuri` (măsurile ↔ măsurile
 adevărate, cu exact notele lor), `m.durate` (durata reală a fiecărei note = adevărul), `m.onest` (nimic fals afirmat:

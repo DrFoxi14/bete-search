@@ -162,6 +162,8 @@ class GB {
 		this.G.columns.push({ id: this.G.columns.length, system: 0, index: this.G.columns.length, alignment, proof, between: between || [measures[0][1], measures[0][2]], measures: measures.map(([staff, l, r]) => ({ staff, bars: [l, r] })) });
 		return this;
 	}
+	// (2f′ H5) citire-concurentă: tijele numite (cu exact capetele lor) sunt note sau, împreună, simbolul alternativ (clasă + formă)
+	conc(stems, alternative, heads) { this.G.signals.push({ kind: 'citire-concurentă', stems, heads: heads || stems.flatMap((s) => this.G.stems[s].heads), alternative }); return this.G.signals.length - 1; }
 	amb(stem, staves = [0, 1]) { const heads = this.G.stems[stem].heads.slice(); this.G.signals.push({ kind: 'portativ-ambiguu', heads, stems: [stem], staves, readings: [`portativul ${staves[0]}`, `portativul ${staves[1]}`], alternatives: [], given: staves[0], incidence: 'gol-între-portative' }); return this; }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
@@ -339,6 +341,58 @@ const CASES = [
 		check: (B) => [[M(B).verdict === 'contradicție' && M(B)['lipsă'] === '1' && roles(B) === 'trăsătură:explicat', `${M(B).verdict}, lipsă ${M(B)['lipsă']}, ${roles(B)}`]] },
 	{ name: 'linie suplimentară · eticheta e doar a ei: o altă trăsătură pe corpul aceleiași tije, neetichetată → incomplet (a2)', meter: '4/4', make: () => { const g = full44(); const u = g.ux({ contacts: [[0, 'corp']], touches: { stems: [0] } }); Object.assign(g.G.unexplained[u], { class: 'linie-suplimentară', ledgerHeads: [0] }); g.ux({ contacts: [[0, 'corp']], touches: { stems: [0] } }); return g; },
 		check: (B) => incomplete(B, 0, 'dovedit', 'a2').concat([[roles(B) === 'trăsătură:explicat,trăsătură:blochează', roles(B)]]) },
+	// ---- 2f′ · onestitatea măsurii când lipsește cerneală (a3, b2, b3, H6) — formele minciunilor P7#2, S6φ0, S5φ0, F1, F3, F7
+	{ name: '2f′ · (a3) P7#2: o trăsătură neexplicată atinge capetele a DOUĂ evenimente, Σ = 4/4 exact → incomplet (a3), niciodată dovedit', meter: '4/4', make: () => { const g = full44(); g.ux({ touches: { heads: [0, 1] } }); return g; },
+		check: (B) => incomplete(B, 0, 'dovedit', 'a3').concat([[roles(B) === 'trăsătură:blochează', roles(B)]]) },
+	{ name: '2f′ · (a3) masă neexplicată pe un cap și pe tija altui eveniment → incomplet (a3)', meter: '4/4', make: () => { const g = full44(); g.ux({ kind: 'masă', touches: { heads: [0], stems: [1] } }); return g; },
+		check: (B) => incomplete(B, 0, 'dovedit', 'a3') },
+	{ name: '2f′ · (a3) nu e punte: element pe DOUĂ capete ale aceluiași acord (o tijă = un eveniment) → dovedit, listat', meter: '4/4', make: () => { const g = base(); g.note({ u: 2, heads: [{}, { du: 0.3 }] }); g.h(4); g.q(6); g.ux({ touches: { heads: [0, 1] } }); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && roles(B) === 'trăsătură:neexplicat', `${M(B).verdict} · ${roles(B)}`]] },
+	{ name: '2f′ · (a3) puntea peste o bară blochează AMBELE măsuri ale evenimentelor ei', meter: '4/4', make: () => { const g = full44(); g.bar([0], 20); g.q(12); g.h(14); g.q(16); g.ux({ bars: [0, 2], crosses: [1], touches: { heads: [3, 4] } }); return g; },
+		check: (B) => incomplete(B, 0, 'dovedit', 'a3').concat(incomplete(B, 1, 'dovedit', 'a3')) },
+	{ name: '2f′ · (a3) tijele cu contactul scutit (grindă-ambiguă) nu fac punte → scutit, rezolvat-prin-ecuație, variabila decisă', meter: '4/4', make: () => { const g = p2b44(); g.ux({ contacts: [[2, 'liber'], [3, 'liber']], touches: { stems: [2, 3] } }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && roles(B) === 'trăsătură:scutit', `${M(B).verdict} · ${roles(B)}`], [B.variables[0].value === 1, `variabila ${B.variables[0].value}`]] },
+	{ name: '2f′ · (b2) S6φ0: notă pierdută (masă neexplicată), P2b ar umple golul → incomplet (b2); variabila NU e decisă de măsura nesigură', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); g.p2b([a]); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => incomplete(B, 0, 'rezolvat-prin-ecuație', 'b2').concat([[B.variables[0].value === null && !B.variables[0].options.length, JSON.stringify(B.variables[0])]]) },
+	{ name: '2f′ · (b2) control S6φ0 fără cerneala pierdută → rezolvat-prin-ecuație', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); g.p2b([a]); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.variables[0].value === 0, `${M(B).verdict}, variabila ${B.variables[0].value}`]] },
+	{ name: '2f′ · (b2) F3: punct pierdut (masă neexplicată), umplere-ambiguă aleasă de ecuație → incomplet (b2)', meter: '4/4', make: () => { const g = base(); g.h(2); g.note({ u: 6, heads: [{ altFill: true }] }); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => incomplete(B, 0, 'rezolvat-prin-ecuație', 'b2') },
+	{ name: '2f′ · (b2) F7: alterația citită ca două evenimente false legate de grindă-ambiguă + trăsături neexplicate pe rânduri → incomplet (b2)', meter: '4/4', make: () => { const g = base(); g.q(2); const a = g.q(3, { altBeams: 1 }); g.q(4); const b = g.q(5, { altBeams: 1 }); g.q(6); g.p2b([a, b]); g.ux({ touches: { rows: [[0, 2]] } }); g.ux({ touches: { rows: [[0, 3]] } }); return g; },
+		check: (B) => incomplete(B, 0, 'rezolvat-prin-ecuație', 'b2') },
+	{ name: '2f′ · (b2) doar NEEXPLICAT declanșează: un element scutit lasă rezolvarea prin ecuație (și o constrângere comună)', meter: '4/4', make: () => { const g = p2b44(); g.ux({ contacts: [[2, 'liber']] }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && roles(B) === 'trăsătură:scutit' && B.variables[0].value === 1, `${M(B).verdict} · ${roles(B)} · var ${B.variables[0].value}`]] },
+	{ name: '2f′ · o măsură cu cerneală neexplicată nu decide variabila comună pentru alta: P2b peste o bară — singură ar fixa-o; cealaltă rămâne ambiguu', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); g.h(12); g.e(13); const b = g.q(15, { altBeams: 1 }); g.q(17, { altBeams: 1 }); g.p2b([a, b]); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => incomplete(B, 0, 'rezolvat-prin-ecuație', 'b2').concat([[M(B, 1).verdict === 'ambiguu' && B.variables[0].value === null && B.variables[0].options.join() === '0,1', `măsura 2: ${M(B, 1).verdict} · var ${JSON.stringify(B.variables[0])}`]]) },
+	{ name: '2f′ · control: aceeași pereche fără cerneala neexplicată → măsura 1 fixează variabila, măsura 2 e rezolvată prin cuplaj', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.q(2); g.h(4); const a = g.q(6, { altBeams: 1 }); g.h(12); g.e(13); const b = g.q(15, { altBeams: 1 }); g.q(17, { altBeams: 1 }); g.p2b([a, b]); return g; },
+		check: (B) => [[verdicts(B) === 'rezolvat-prin-ecuație,rezolvat-prin-ecuație' && B.variables[0].value === 0, `${verdicts(B)} · var ${B.variables[0].value}`]] },
+	{ name: '2f′ · (b3) S5φ0: bara finală pierdută (trăsătură neexplicată pe rânduri), măsura deschisă cu Σ = T → incomplet (b3)', meter: '4/4', make: () => { const g = full44(); g.q(12); g.h(14); g.q(16); g.ux({ bars: [1, null], touches: { rows: [[0, 0], [0, 1], [0, 3]] } }); return g; },
+		check: (B) => [[M(B, 0).verdict === 'dovedit', `măsura închisă: ${M(B, 0).verdict}`]].concat(incomplete(B, 1, 'dovedit', 'b3')) },
+	{ name: '2f′ · (b3) control S5φ0 fără cerneala barei → măsura deschisă rămâne dovedit', meter: '4/4', make: () => { const g = full44(); g.q(12); g.h(14); g.q(16); return g; },
+		check: (B) => [[verdicts(B) === 'dovedit,dovedit', verdicts(B)]] },
+	{ name: '2f′ · (H6) F1: grindă pierdută + umplere-ambiguă în grupă — tupletul implicit 3:2 interzis → contradicție, excesul expus, semnalul tuplet-implicit-interzis', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.note({ u: 6, beams: 1, heads: [{ altFill: true }] }); g.group([a, b, c]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).tupletForbidden === true && M(B).tupletForbiddenWhy === 'citiri-multiple', `${M(B).verdict}, interzis ${M(B).tupletForbidden} (${M(B).tupletForbiddenWhy})`],
+			[M(B).signals.some((x) => x.kind === 'tuplet-implicit-interzis' && x.reason === 'citiri-multiple' && x.events.join() === '3' && x.stems.join() === '1,2,3'), JSON.stringify(M(B).signals)], [M(B).solution === undefined && B.events.every((e) => e.value === null), 'nicio durată reală']] },
+	{ name: '2f′ · (H6) control: aceeași grupă, fiecare eveniment cu o singură citire → rezolvat-prin-tuplet-implicit', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-tuplet-implicit' && !M(B).tupletForbidden, `${M(B).verdict}`]] },
+	{ name: '2f′ · (H6) grupă cu o tijă numită de grindă-ambiguă → tupletul nu se combină cu variabila: interzis (citiri-multiple)', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6, { altBeams: 2 }); g.group([a, b, c]); g.p2b([c]); return g; },
+		check: (B) => [[M(B).verdict !== 'rezolvat-prin-tuplet-implicit' && (M(B).verdict !== 'contradicție' || M(B).tupletForbiddenWhy === 'citiri-multiple'), `${M(B).verdict} (${M(B).tupletForbiddenWhy})`]] },
+	// ---- 2f′ · H5 citire-concurentă (Stratul 3 → Stratul 4): variabilă comună, niciodată dovedit
+	{ name: 'H5 · F5: pauză de doime citită ca cap + tijă (bloc-așezat) + o pătrime cu umplere-ambiguă → două soluții → ambiguu, felul „nedecis”', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.note({ u: 5, heads: [{ altFill: true }] }); g.q(7); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); return g; },
+		check: (B) => { const v = B.variables.find((x) => x.kind === 'citire-concurentă'); return [[M(B).verdict === 'ambiguu' && M(B).solutions === '2', `${M(B).verdict}, soluții ${M(B).solutions}`], [!!v && v.value === null && v.options.join() === '0,1' && v.readings.join('|') === 'notă (cap + tijă: citirea dată)|pauză bloc-așezat: 2 pătrimi' && v.signal === 0, JSON.stringify(v)],
+			[B.events[0].kind === 'nedecis' && B.events[0].symbol === 0 && B.events[0].options.join() === '1,2' && B.events[0].sources.includes('citire-concurentă'), JSON.stringify(B.events[0])], [B.events[1].kind === 'notă' && B.events[1].symbol === null, 'celelalte evenimente: note']]; } },
+	{ name: 'H5 · pauza concurentă aleasă de ecuație → rezolvat-prin-ecuație (niciodată dovedit), evenimentul e „pauză”, valoarea 2', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.q(5); g.q(7); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).readings === '2', `${M(B).verdict}, citiri ${M(B).readings}`], [B.events[0].kind === 'pauză' && B.events[0].symbol === 0 && B.events[0].value === '2' && B.variables[0].value === 1, JSON.stringify(B.events[0])], [JSON.stringify(M(B).eliminated) === '[{"event":0,"durations":["1"]},{"var":0,"values":[0]}]', JSON.stringify(M(B).eliminated)]] },
+	{ name: 'H5 · citirea dată aleasă de ecuație (pauză cârlig ×1 = 1/2 respinsă) → notă, symbol null, rezolvat-prin-ecuație', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.h(4); g.q(8); g.conc([s], { class: 'pauză', shape: 'cârlig', hooks: 1 }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.variables[0].value === 0, `${M(B).verdict}, var ${B.variables[0].value}`], [B.events[0].kind === 'notă' && B.events[0].symbol === null && B.events[0].value === '1', JSON.stringify(B.events[0])], [B.variables[0].readings[1] === 'pauză cârlig ×1: 1/2 pătrimi', B.variables[0].readings[1]]] },
+	{ name: 'H5 · pauză concurentă de ACEEAȘI durată (zigzag ↔ pătrime) → ambiguu: nota și pauza nu se deosebesc prin ecuație', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.h(4); g.q(8); g.conc([s], { class: 'pauză', shape: 'zigzag' }); return g; },
+		check: (B) => [[M(B).verdict === 'ambiguu' && B.events[0].kind === 'nedecis', `${M(B).verdict}, ${B.events[0].kind}`]] },
+	{ name: 'H5 · F7: alterația citită ca DOUĂ evenimente → o singură variabilă „alterație” pe ambele tije; valoarea 1 = niciun eveniment (durata 0)', meter: '4/4', make: () => { const g = base(); const a = g.q(1), b = g.q(1.5); g.q(2); g.q(4); g.q(6); g.q(8); g.conc([a, b], { class: 'alterație' }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.variables.length === 1 && B.variables[0].value === 1 && B.variables[0].stems.join() === '0,1', `${M(B).verdict} · ${JSON.stringify(B.variables)}`], [B.events[0].kind === 'nimic' && B.events[1].kind === 'nimic' && B.events[0].value === '0' && B.events[1].value === '0' && B.events[0].symbol === 0, JSON.stringify(B.events.slice(0, 2).map((e) => [e.kind, e.value, e.symbol]))]] },
+	{ name: 'H5 · cu cerneală neexplicată în măsură → incomplet (b2), felul „nedecis” (variabila nu e decisă de o măsură nesigură)', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.q(5); g.q(7); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => incomplete(B, 0, 'rezolvat-prin-ecuație', 'b2').concat([[B.events[0].kind === 'nedecis' && B.variables[0].value === null, `${B.events[0].kind}, var ${B.variables[0].value}`]]) },
+	{ name: 'H5 · acord contradictoriu NU e „reparat” de pauza concurentă → necitit', meter: '4/4', make: () => { const g = base(); const s = g.note({ u: 3, heads: [{ hollow: true }, {}] }); g.h(6); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); return g; },
+		check: (B) => [[M(B).verdict === 'necitit' && B.events[0].why.includes('acord-contradictoriu'), `${M(B).verdict}, ${B.events[0].why}`]] },
 	// ---- (M3) granițele compuse, coloanele, portativ-ambiguu
 	{ name: 'M3 · control: fără granița compusă, intervalul dintre barele unei bare finale duble e o măsură goală', meter: '4/4', make: () => { const g = full44(); g.bar([0], 10.5); return g; },
 		check: (B) => [[verdicts(B) === 'dovedit,gol', `verdicte ${verdicts(B)}`]] },
@@ -399,6 +453,20 @@ const BAD = [
 	{ name: 'linie suplimentară · capetele servite goale', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { class: 'linie-suplimentară', ledgerHeads: [] }); return g; }, want: /servește cel puțin un cap/ },
 	{ name: 'linie suplimentară · un cap servit inexistent', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { class: 'linie-suplimentară', ledgerHeads: [9] }); return g; }, want: /capul 9 nu există/ },
 	{ name: 'linie suplimentară · ledgerHeads fără clasă', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { ledgerHeads: [0] }); return g; }, want: /ledgerHeads fără class/ },
+	{ name: 'H5 · citire-concurentă fără alternative', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.signals.push({ kind: 'citire-concurentă', stems: [0], heads: [0] }); return g; }, want: /lipsește signals\[0\]\.alternative/ },
+	{ name: 'H5 · clasă necunoscută', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'punct' }); return g; }, want: /class trebuie să fie "pauză", "alterație" sau "cheie"/ },
+	{ name: 'H5 · o pauză pe două tije (un simbol = un eveniment)', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.conc([0, 1], { class: 'pauză', shape: 'zigzag' }); return g; }, want: /exact o tijă/ },
+	{ name: 'H5 · pauză fără formă', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză' }); return g; }, want: /lipsește signals\[0\]\.alternative\.shape/ },
+	{ name: 'H5 · pauza de măsură întreagă (bloc-agățat) refuzată până la Pasul 5', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză', shape: 'bloc-agățat' }); return g; }, want: /bloc-agățat.*Pasul 5/ },
+	{ name: 'H5 · formă necunoscută', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză', shape: 'virgulă' }); return g; }, want: /shape trebuie să fie/ },
+	{ name: 'H5 · cârlig fără hooks', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză', shape: 'cârlig' }); return g; }, want: /lipsește signals\[0\]\.alternative\.hooks/ },
+	{ name: 'H5 · cârlig cu hooks 0', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză', shape: 'cârlig', hooks: 0 }); return g; }, want: /hooks trebuie să fie între 1 și 62/ },
+	{ name: 'H5 · hooks pe o pauză zigzag', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'pauză', shape: 'zigzag', hooks: 1 }); return g; }, want: /hooks are sens doar la "cârlig"/ },
+	{ name: 'H5 · formă pe o alterație', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'alterație', shape: 'zigzag' }); return g; }, want: /au sens doar la o pauză/ },
+	{ name: 'H5 · capetele nu sunt exact ale tijelor', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.conc([0], { class: 'alterație' }, [0, 1]); return g; }, want: /exact capetele tijelor ei/ },
+	{ name: 'H5 · aceeași tijă în două semnale citire-concurentă', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'alterație' }); g.conc([0], { class: 'cheie' }); return g; }, want: /numită de două ori de citire-concurentă/ },
+	{ name: 'H5 · tijă inexistentă', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.signals.push({ kind: 'citire-concurentă', stems: [9], heads: [], alternative: { class: 'cheie' } }); return g; }, want: /tija 9, care nu există/ },
+	{ name: 'H5 · fără tije', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.signals.push({ kind: 'citire-concurentă', stems: [], heads: [], alternative: { class: 'cheie' } }); return g; }, want: /fără tije/ },
 	{ name: 'M3 · cheia G.groups lipsă', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.groups; return g; }, want: /lipsește G\.groups/ },
 	{ name: 'M3 · cheia G.compound lipsă (nu înseamnă „nicio graniță compusă”)', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.compound; return g; }, want: /lipsește G\.compound/ },
 	{ name: 'M3 · cheia G.columns lipsă (nu înseamnă „nicio coloană”)', meter: '4/4', make: () => { const g = base(); g.q(2); delete g.G.columns; return g; }, want: /lipsește G\.columns/ },
@@ -444,7 +512,11 @@ CASES.forEach((c, i) => {
 	const G = c.make().json();
 	inv.push({ id: `s${i}`, meter: c.meter, relations: mapU(c.make().json(), (u) => 1000 * u + 7) });
 	inv.push({ id: `p${i}`, meter: c.meter, relations: permute(c.make().json()) });
-	inv.push({ id: `m${i}`, meter: c.meter, relations: mapU(G, (u) => -u) });
+	// (oglindirea inversează și contextul ordonat al elementelor neexplicate: bara din stânga ↔ cea din dreapta, marginea de
+	// început ↔ cea de sfârșit)
+	const Gm = mapU(G, (u) => -u);
+	for (const L of [Gm.unexplained, Gm.residual, Gm.disagree]) for (const x of L) for (const mm of x.measures) mm.bars = mm.bars.slice().reverse();
+	inv.push({ id: `m${i}`, meter: c.meter, relations: Gm });
 });
 const RI = EC.runBrain(inv);
 let nS = 0, nP = 0, nM = 0;
@@ -545,6 +617,81 @@ const MUT = [
 		console.log(`   ${good ? '✓' : '✗'} ${mu.name} → ${mu.targets.join(' + ')}: prinsă în ${caught}/${appl} scene aplicabile${missed.length ? ' — scăpată în ' + missed.join(', ') : ''}`);
 		ok(good, `mutația „${mu.name}”: prinsă în ${caught}/${appl}${missed.length ? '; scăpată în ' + missed.join(', ') : ''}`);
 	}
+}
+
+// ------------------------------------------------------------------ 7. (2f′) mutațiile contractului real: formele minciunilor
+// Contractul Stratului 3 al fiecărei scene Pen Test (lotul cu 4/4), stricat ca de o cerneală pierdută sau citită greșit;
+// Stratul 4 nu are voie să afirme. Fiecare mutație are un CONTROL (aceeași scenă fără cerneala neexplicată) care arată
+// că forma minciunii e reprodusă: fără gardă, Stratul 4 ar fi afirmat.
+section('7. (2f′) mutațiile contractului real (Stratul 3 → Stratul 4): P7#2, S6φ0, S5φ0, F5');
+{
+	const CLAIM = ['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'ambiguu'];
+	const uxIn = (G, staff, bars, o = {}) => { const id = G.unexplained.length; G.unexplained.push({ id, kind: o.kind || 'trăsătură', lineIds: [], edges: [], box: [0, 0, 0, 0], stemContacts: [], staves: [staff], measures: [{ staff, bars, crosses: [] }], touches: Object.assign({ heads: [], stems: [], beams: [], barlines: [], rows: [], strokes: [], masses: [] }, o.touches || {}) }); };
+	const withHeads = (B, m) => m.events.map((id) => B.events[id]).filter((e) => e.heads.length);
+	// măsura aleasă e CURATĂ (nicio cerneală neexplicată / blocantă deja): altfel garda s-ar aplica și fără mutație
+	const clean = (m) => m.unexplained.every((u) => u.role === 'explicat' || u.role === 'scutit');
+	// bara pierdută (S5φ0): bara din dreapta a ULTIMEI măsuri a unui portativ, incidentă doar lui, fără nimic după ea —
+	// scoasă din contract cu toate referințele ei (grupele o pierd; granițele compuse, coloanele și semnalele care o numesc cad)
+	const dropBar = (G, bar) => {
+		G.barlines = G.barlines.filter((b) => b.id !== bar);
+		for (const L of [G.unexplained, G.residual, G.disagree]) for (const u of L) for (const mm of u.measures) { mm.bars = mm.bars.map((x) => (x === bar ? null : x)); mm.crosses = mm.crosses.filter((x) => x !== bar); u.touches.barlines = u.touches.barlines.filter((x) => x !== bar); }
+		G.groups = G.groups.map((g) => Object.assign({}, g, { bars: g.bars.filter((x) => x !== bar) })).filter((g) => g.bars.length);
+		G.compound = G.compound.filter((c) => !c.bars.includes(bar));
+		G.columns = G.columns.filter((c) => !(c.between || []).includes(bar) && !c.measures.some((m) => m.bars.includes(bar)));
+		G.signals = G.signals.filter((x) => !(x.barlines || []).includes(bar) && !(x.compound || []).includes(bar));
+	};
+	const MUTS = [
+		{ name: 'P7#2 · o trăsătură neexplicată leagă capetele a două evenimente ale unei măsuri care afirmă', want: 'incomplet (a3)',
+			pick: (B) => B.measures.find((m) => clean(m) && CLAIM.includes(m.verdict) && withHeads(B, m).length >= 2),
+			mutate: (G, B, m, guarded) => { if (guarded) { const [e1, e2] = withHeads(B, m); uxIn(G, m.staff, m.bars, { touches: { heads: [e1.heads[0], e2.heads[0]] } }); } },
+			ok: (M2) => M2.verdict === 'incomplet' && M2.rule === 'a3', ctl: (M2) => CLAIM.includes(M2.verdict) },
+		{ name: 'S6φ0 · o notă pierdută (masă neexplicată, fără contacte) într-o măsură rezolvată prin ecuație', want: 'incomplet (b2)',
+			pick: (B) => B.measures.find((m) => clean(m) && m.verdict === 'rezolvat-prin-ecuație'),
+			mutate: (G, B, m, guarded) => { if (guarded) uxIn(G, m.staff, m.bars, { kind: 'masă' }); },
+			ok: (M2) => M2.verdict === 'incomplet' && M2.rule === 'b2', ctl: (M2) => M2.verdict === 'rezolvat-prin-ecuație' },
+		{ name: 'S5φ0 · bara finală pierdută (trăsătura ei neexplicată, pe rânduri): măsura rămâne deschisă cu Σ = T', want: 'incomplet (b3)',
+			pick: (B, G) => B.measures.find((m) => clean(m) && ['dovedit', 'rezolvat-prin-ecuație'].includes(m.verdict) && m.bars[0] !== null && m.bars[1] !== null && !B.measures.some((x) => x.staff === m.staff && x.index > m.index) && (G.barlines.find((b) => b.id === m.bars[1]) || { staves: [] }).staves.length === 1),
+			mutate: (G, B, m, guarded) => { dropBar(G, m.bars[1]); if (guarded) uxIn(G, m.staff, [m.bars[0], null], { touches: { rows: [[m.staff, 0], [m.staff, 4]] } }); },
+			ok: (M2) => M2.verdict === 'incomplet' && M2.rule === 'b3' && M2.bounds === 'deschisă-la-sfârșit', ctl: (M2) => CLAIM.includes(M2.verdict) && M2.bounds === 'deschisă-la-sfârșit' },
+		{ name: 'F5 · o pătrime are o citire concurentă de pauză de doime (bloc-așezat): ecuația păstrează nota', want: 'rezolvat-prin-ecuație, notă, niciodată dovedit',
+			pick: (B) => B.measures.find((m) => clean(m) && m.verdict === 'dovedit' && m.events.some((id) => B.events[id].duration === '1' && B.events[id].stem !== null)),
+			mutate: (G, B, m, guarded) => { if (guarded) { const e = B.events[m.events.find((id) => B.events[id].duration === '1' && B.events[id].stem !== null)]; G.signals.push({ kind: 'citire-concurentă', stems: [e.stem], heads: e.heads.slice(), alternative: { class: 'pauză', shape: 'bloc-așezat' } }); } },
+			ok: (M2, B2) => { const v = B2.variables.find((x) => x.kind === 'citire-concurentă'); return M2.verdict === 'rezolvat-prin-ecuație' && !!v && v.value === 0 && B2.events[v.events[0]].kind === 'notă'; }, ctl: (M2) => M2.verdict === 'dovedit' },
+		{ name: 'F5 · o pătrime are o citire concurentă de pauză de aceeași durată (zigzag): nota și pauza nu se deosebesc', want: 'ambiguu, nedecis',
+			pick: (B) => B.measures.find((m) => clean(m) && m.verdict === 'dovedit' && m.events.some((id) => B.events[id].duration === '1' && B.events[id].stem !== null)),
+			mutate: (G, B, m, guarded) => { if (guarded) { const e = B.events[m.events.find((id) => B.events[id].duration === '1' && B.events[id].stem !== null)]; G.signals.push({ kind: 'citire-concurentă', stems: [e.stem], heads: e.heads.slice(), alternative: { class: 'pauză', shape: 'zigzag' } }); } },
+			ok: (M2, B2) => { const v = B2.variables.find((x) => x.kind === 'citire-concurentă'); return M2.verdict === 'ambiguu' && !!v && v.value === null && B2.events[v.events[0]].kind === 'nedecis'; }, ctl: (M2) => M2.verdict === 'dovedit' },
+	];
+	const reqs7 = [], plan = [];
+	for (const it of items) {
+		const B = EC.brainOf(B44, it.id), G0 = EC.relationsOf(B44, it.id);
+		MUTS.forEach((mu, k) => {
+			const m = mu.pick(B, G0);
+			if (!m) return;
+			for (const guarded of [true, false]) {
+				const G = clone(G0);
+				mu.mutate(G, B, m, guarded);
+				reqs7.push({ id: `${k}:${guarded ? 'g' : 'c'}:${it.id}`, meter: '4/4', relations: G });
+			}
+			plan.push({ k, scene: it.id, staff: m.staff, index: m.index });
+		});
+	}
+	const R7 = EC.runBrain(reqs7);
+	MUTS.forEach((mu, k) => {
+		let appl = 0, caught = 0, shaped = 0;
+		const missed = [];
+		for (const p of plan.filter((x) => x.k === k)) {
+			appl++;
+			const g = R7.get(`${k}:g:${p.scene}`), c = R7.get(`${k}:c:${p.scene}`);
+			const at = (r) => r && r.ok && r.brain.measures.find((x) => x.staff === p.staff && x.index === p.index);
+			const Mg = at(g), Mc = at(c);
+			if (Mc && mu.ctl(Mc)) shaped++;
+			if (Mg && mu.ok(Mg, g.brain)) caught++; else missed.push(`${p.scene} (${g && g.ok ? (Mg ? Mg.verdict + (Mg.rule ? ' ' + Mg.rule : '') : 'fără măsură') : g ? g.error : 'niciun răspuns'})`);
+		}
+		const good = appl > 0 && caught === appl && shaped === appl;
+		console.log(`   ${good ? '✓' : '✗'} ${mu.name} → ${mu.want}: ${caught}/${appl} scene (controlul fără gardă afirmă în ${shaped}/${appl})${missed.length ? ' — scăpată în ' + missed.join(', ') : ''}`);
+		ok(good, `mutația 2f′ „${mu.name}”: ${caught}/${appl}, control ${shaped}/${appl}${missed.length ? '; scăpată în ' + missed.join(', ') : ''}`);
+	});
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test/brain-cpp.js: ${pass} verificări trecute, ${fail} căzute`);

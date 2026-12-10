@@ -1,6 +1,7 @@
 #!/bin/sh
 # IDSR · port C++17 · construcția: doar STL, clang++ -std=c++17 -O3, fără contracții FMA (paritate cu V8).
-#   ./build.sh            → build/idsr (motorul + src/inspect/, rulat doar la cererile cu "want") + build/rat_check
+#   ./build.sh            → build/idsr (motorul + src/inspect/, rulat doar la cererile cu "want") + build/rat_check,
+#                           build/loop_check, build/idsr_inject (unelte de test)
 #   INSPECT=0 ./build.sh  → build/idsr fără inspect (producție: "want" e refuzat explicit)
 #   CXX=g++ ./build.sh    → alt compilator C++17
 #   OUT=build/idsr-app INSPECT=0 ./build.sh → executabilul de producție al aplicației (app/server), lângă build/idsr
@@ -39,13 +40,18 @@ if command -v sha256sum > /dev/null 2>&1; then SHA="sha256sum"; else SHA="shasum
 SRC_FP=$(for f in $(find src tools -type f | LC_ALL=C sort) build.sh; do printf '%s\000' "$f"; cat "$f"; printf '\000'; done | $SHA | cut -c1-16)
 
 # 3. motorul: lines.js + nucleul relations.js + Stratul 4 nativ (src/brain/) + formatul .idsr (src/format/); inspect.js e un modul separat: motorul nu
-#    depinde de el
+#    depinde de el. În paralel: build/idsr_inject (UNEALTĂ DE TEST, tools/idsr_inject.cpp: semnale injectate în contractul
+#    Stratului 3 înainte de Stratul 4; folosită de test/idsr-format.js pentru citire-concurentă, pe care Stratul 3 nu o emite încă)
+$CXX $FLAGS -DIDSR_SRC_FP="\"$SRC_FP\"" tools/idsr_inject.cpp src/lines/*.cpp src/relations/*.cpp src/brain/*.cpp src/format/*.cpp -o build/idsr_inject &
+INJ=$!
 if [ "${INSPECT:-1}" = "0" ]; then
 	$CXX $FLAGS -DIDSR_NO_INSPECT -DIDSR_SRC_FP="\"$SRC_FP\"" src/main.cpp src/lines/*.cpp src/relations/*.cpp src/brain/*.cpp src/format/*.cpp -o "$OUT"
 else
 	$CXX $FLAGS -DIDSR_SRC_FP="\"$SRC_FP\"" src/main.cpp src/lines/*.cpp src/relations/*.cpp src/brain/*.cpp src/format/*.cpp src/inspect/*.cpp -o "$OUT"
 fi
 echo "$OUT (surse $SRC_FP)"
+wait $INJ
+echo "build/idsr_inject"
 
 # 4. verificarea aritmeticii exacte a Stratului 4 (src/brain/rat.hpp), folosită de test/brain-cpp.js
 $CXX $FLAGS -DIDSR_SRC_FP="\"$SRC_FP\"" tools/rat_check.cpp -o build/rat_check

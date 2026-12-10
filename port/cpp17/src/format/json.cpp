@@ -36,6 +36,7 @@ void pt(io::JW& j, double x, double y) { j.beginArr(); num(j, x); num(j, y); j.e
 
 const char* PRECISION[3] = {"relative_only", "calibrated_paper", "exact_pdf"};
 const char* FILL[4] = {"plin", "gol", "mixt", ""};
+const char* EVENT_KINDS[4] = {"notă", "pauză", "nimic", "nedecis"};
 const char* BOUNDS[4] = {"închisă", "deschisă-la-început", "deschisă-la-sfârșit", "deschisă"};
 void kdir(io::JW& j, const char* k, uint8_t d) { j.key(k); if (d == 0) j.null(); else j.str(d == 1 ? "sus" : "jos"); }
 
@@ -147,7 +148,8 @@ void writeJSON(io::JW& j, const Doc& d) {
 	j.key("events"); j.beginArr();
 	for (const auto& e : m.events) {
 		j.beginObj(); j.ki("id", e.id); kid(j, "stem", e.stem); j.ki("staff", e.staff); kid(j, "measure", e.measure); kn(j, "u", e.u);
-		kdir(j, "dir", e.dir); j.ks("fill", FILL[e.fill]); j.kb("readable", e.flags & 1); j.ki("beamCount", e.beamCount);
+		kdir(j, "dir", e.dir); j.ks("fill", FILL[e.fill]); j.kb("readable", e.flags & 1);
+		j.ks("kind", EVENT_KINDS[e.kind]); kid(j, "symbol", e.symbol); j.ki("beamCount", e.beamCount);
 		kratOr(j, "duration", e.flags & 2, e.duration); kratOr(j, "value", e.flags & 4, e.value); krat(j, "factor", e.factor);
 		kints(j, "heads", e.heads); kints(j, "tuplets", e.tuplets); kints(j, "vars", e.vars); krats(j, "options", e.options);
 		j.key("readings"); j.beginArr();
@@ -283,7 +285,8 @@ void writeJSON(io::JW& j, const Doc& d) {
 		j.ks("overflow", x.overflow); j.ks("search", x.search);
 		j.key("detail"); val(j, x.detail);
 		kvals(j, "signals", x.signals);
-		j.ks("blocked", x.blocked); j.ks("rule", x.rule); j.kb("tupletForbidden", x.flags & 8);
+		j.ks("blocked", x.blocked); j.ks("rule", x.rule); j.kb("tupletForbidden", x.flags & 24);
+		j.ks("tupletForbiddenWhy", x.flags & 8 ? "cerneală-neexplicată" : x.flags & 16 ? "citiri-multiple" : "");
 		uelems("unexplained", x.unexplained);
 		j.endObj();
 	}

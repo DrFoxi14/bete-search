@@ -163,6 +163,7 @@ In fromJSON(const JV& G) {
 		in.beamGroups.push_back(std::move(g));
 	}
 	const JV& sg = arrOf(G, "signals", "G");
+	std::set<int> concurrentStems; // (H5) o tijă e numită de cel mult un semnal citire-concurentă
 	for (size_t i = 0; i < sg.a.size(); i++) {
 		const JV& s = sg.a[i];
 		const std::string w = at("signals", i);
@@ -197,6 +198,41 @@ In fromJSON(const JV& G) {
 				if (it == stemAt.end()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu există");
 				if (in.stems[it->second].altBeamCounts.empty()) bad(w + ": grindă-ambiguă numește tija " + std::to_string(sid) + ", care nu are alternatives[].beamCount");
 			}
+		}
+		// (2f′ H5) citire-concurentă DEFINEȘTE o variabilă a Stratului 4: obiectele cap + tijă numite (tijele, cu EXACT
+		// capetele lor) sunt note sau, toate împreună, simbolul alternativ. Contractul dă clasa simbolului și faptele lui de
+		// formă, NICIO durată (duratele sunt ale Stratului 4). Pauza de măsură întreagă (bloc agățat de rând) nu intră încă:
+		// durata ei e T, a măsurii — Pasul 5.
+		if (o.kind == "citire-concurentă") {
+			if (!s.get("stems")) bad("lipsește " + w + ".stems");
+			if (!s.get("heads")) bad("lipsește " + w + ".heads");
+			if (o.stems.empty()) bad(w + ": citire-concurentă fără tije");
+			std::set<int> hs, want;
+			for (int sid : o.stems) {
+				auto it = stemAt.find(sid);
+				if (it == stemAt.end()) bad(w + ": citire-concurentă numește tija " + std::to_string(sid) + ", care nu există");
+				if (!concurrentStems.insert(sid).second) bad(w + ": tija " + std::to_string(sid) + " e numită de două ori de citire-concurentă (o tijă are cel mult o citire concurentă)");
+				for (int h : in.stems[it->second].heads) want.insert(h);
+			}
+			for (int hid : o.heads) { if (!headAt.count(hid)) bad(w + ": citire-concurentă numește capul " + std::to_string(hid) + ", care nu există"); if (!hs.insert(hid).second) bad(w + ": capul " + std::to_string(hid) + " numit de două ori"); }
+			if (hs != want) bad(w + ": citire-concurentă trebuie să numească exact capetele tijelor ei");
+			const JV& al = need(s, "alternative", w);
+			const std::string wa = w + ".alternative";
+			const JV& c = need(al, "class", wa);
+			if (c.kind != JV::Str || (c.s != "pauză" && c.s != "alterație" && c.s != "cheie")) bad(wa + ".class trebuie să fie \"pauză\", \"alterație\" sau \"cheie\"");
+			o.alt.cls = c.s;
+			if (c.s == "pauză") {
+				if (o.stems.size() != 1) bad(w + ": o pauză concurentă numește exact o tijă (un simbol = un eveniment)");
+				const JV& sh = need(al, "shape", wa);
+				if (sh.kind != JV::Str) bad(wa + ".shape trebuie să fie un șir");
+				if (sh.s == "bloc-agățat") bad(wa + ".shape \"bloc-agățat\" (pauza de măsură întreagă): durata ei e T, a măsurii — neacceptată până la Pasul 5");
+				if (sh.s != "bloc-așezat" && sh.s != "zigzag" && sh.s != "cârlig") bad(wa + ".shape trebuie să fie \"bloc-așezat\", \"zigzag\" sau \"cârlig\"");
+				o.alt.shape = sh.s;
+				if (sh.s == "cârlig") {
+					o.alt.hooks = intOf(al, "hooks", wa);
+					if (o.alt.hooks < 1 || o.alt.hooks > 62) bad(wa + ".hooks trebuie să fie între 1 și 62 (2^−hooks pătrimi, exact pe 64 de biți)");
+				} else if (al.get("hooks")) bad(wa + ".hooks are sens doar la \"cârlig\"");
+			} else if (al.get("shape") || al.get("hooks")) bad(wa + ": shape / hooks au sens doar la o pauză");
 		}
 		in.signals.push_back(std::move(o));
 	}
