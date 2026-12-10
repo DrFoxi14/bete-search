@@ -1,8 +1,12 @@
 // IDSR · port C++17 · relations.js strokeIndex (Pasul 2.0): res.graph citit ca trăsături și atingeri — nicio măsură,
 // nicio muzică. Trăsătura = drumul maxim de muchii care trece printr-un nod doar pe o pereche `through`, pe a doua trecere
-// a unei încrucișări X, peste o masă pe o pereche a ei, sau printr-un nod de grad 2 care nu e colț.
+// a unei încrucișări X, peste o masă pe o pereche a ei, sau printr-un nod de grad 2 care nu e colț. Perechea unei mase e O
+// SINGURĂ trecere a primitivei: nu se ia de două ori în aceeași trăsătură, nici când k și f se unesc deja într-un nod al masei,
+// iar o muchie-partener cu ambele capete pe masă iese prin capătul unde primitiva continuă prin incidență de nod.
 #pragma STDC FP_CONTRACT OFF
 
+#include <algorithm>
+#include <array>
 #include <deque>
 
 #include "relations.hpp"
@@ -67,6 +71,17 @@ void strokeIndex(const lines::Graph& g, Topo& T) {
 	// pasul următor din nodul n, venind pe muchia k: { e, from, mass } sau nimic
 	struct Step { int e = -1, from = -1, mass = -1; };
 	const std::vector<lines::IPair> noPairs;
+	// muchia în care trece primitiva venită pe k prin INCIDENȚĂ DE NOD în q (perechea `through` a nodului, a doua trecere a
+	// unei încrucișări X, sau un nod de grad 2 care nu e colț — pașii lui next() fără cel peste masă); −1 = niciuna
+	auto nodeStep = [&](int k, int q) {
+		const auto& v = nodes[q];
+		const int p = partnerAt(v.through, k);
+		if (p >= 0) return p;
+		const int c = partnerAt(cross[q], k);
+		if (c >= 0) return c;
+		if (v.kind != "corner" && v.degree == 2) for (int e : T.inc[q]) if (e != k) return e;
+		return -1;
+	};
 	auto next = [&](int k, int n, Step& s) -> bool {
 		const auto& v = nodes[n];
 		if (edges[k].a == edges[k].b) return false;
@@ -80,7 +95,20 @@ void strokeIndex(const lines::Graph& g, Topo& T) {
 			const int f = partnerAt(thr, k);
 			if (f < 0) continue;
 			const auto& fe = edges[f];
-			const int from = contains(nodes[fe.a].masses, mi) ? fe.a : fe.b;
+			// (perechea masei e o SINGURĂ trecere a primitivei) dacă k și f se unesc deja prin incidență de nod într-un capăt comun
+			// q ≠ n aflat pe aceeași masă, trecerea prin masă ESTE nodul q: a lua perechea din nou, de la celălalt capăt al lui k,
+			// ar fi a doua trecere a aceleiași primitive — o întoarcere, nu un ciclu de cerneală
+			bool passed = false;
+			for (int q : {edges[k].a, edges[k].b})
+				if (q != n && (q == fe.a || q == fe.b) && contains(nodes[q].masses, mi) && nodeStep(k, q) == f) passed = true;
+			if (passed) continue;
+			int from = contains(nodes[fe.a].masses, mi) ? fe.a : fe.b;
+			// muchia-partener cu AMBELE capete pe masă: trecerea iese prin capătul unde primitiva continuă prin incidență de nod
+			// (deci intră prin celălalt); când niciun capăt sau amândouă continuă astfel, rămâne alegerea de mai sus
+			if (fe.a != fe.b && contains(nodes[fe.a].masses, mi) && contains(nodes[fe.b].masses, mi)) {
+				const bool la = nodeStep(f, fe.a) >= 0, lb = nodeStep(f, fe.b) >= 0;
+				if (la != lb) from = la ? fe.b : fe.a;
+			}
 			s = Step{f, from, mi};
 			return true;
 		}
@@ -97,12 +125,19 @@ void strokeIndex(const lines::Graph& g, Topo& T) {
 		std::deque<Sq> seq{Sq{e0.id, e0.a, e0.b, -1}};
 		T.strokeOf[e0.id] = id;
 		bool closed = false;
+		// perechea unei mase e o singură trecere: trăsătura o folosește cel mult o dată (a doua oară se oprește, nu se închide)
+		std::vector<std::array<int, 3>> crossed;
 		// spre capătul b (pașii se pun la sfârșit), apoi spre capătul a (pașii se pun în față, întorși)
 		for (int dir : {1, -1}) {
 			int k = e0.id, n = dir > 0 ? e0.b : e0.a;
 			for (;;) {
 				Step s;
 				if (!next(k, n, s)) break;
+				if (s.mass >= 0) {
+					const std::array<int, 3> key{{s.mass, std::min(k, s.e), std::max(k, s.e)}};
+					if (std::find(crossed.begin(), crossed.end(), key) != crossed.end()) break;
+					crossed.push_back(key);
+				}
 				// (închisă doar când drumul revine pe muchia de pornire)
 				if (T.strokeOf[s.e] == id) { if (s.e == e0.id && dir > 0) closed = true; break; }
 				if (T.strokeOf[s.e] >= 0) break;

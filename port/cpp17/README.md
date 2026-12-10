@@ -89,6 +89,30 @@ atinsă trebuie să fie o astfel de legătură. Un ciot de o singură parte a ca
 cu un punct lipit de cap). Numai poziție, ordine u și incidență; nicio lungime, grosime sau fereastră în S.
 Stratul 4 le citește pe toate trei (cheile sunt obligatorii în contractul lui).
 
+**Portativul — geometria adimensională a candidaților** (Stratul 2, `src/relations/staff.cpp`; decizia §3 din
+2026-12-10, pilotul P3). Candidații vin, ca până acum, numai din incidențe (D7, D12). Fiecare e măsurat apoi în cadrul
+LUI, fără px, fără grosime și fără orizontală presupusă:
+- ordinea și echidistanța relativă a celor 4 intervale (mediane transversale pe porțiunea comună a rândurilor vecine,
+  E = max / min ≤ 3);
+- paralelismul rândurilor (≤ 8° față de direcția candidatului);
+- orientarea față de consensul paginii (≤ 6°). Consensul e direcția cernelii tuturor trăsăturilor care sunt rând al
+  vreunui candidat, fiecare o dată.
+Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăpată ≤ 6°), cu margine. Pe această geometrie:
+- **(1a)** Un candidat valid incompatibil nu intră în conflicte, nu se extinde și nu blochează extinderea altora. E expus
+  în `staffSignals`, cu valorile măsurate: `portative-incompatibile` `{rows, witnesses, ordered, E?, parDeg, consDeg}`.
+  `E` lipsește când rândurile nu sunt ordonate.
+- **(1b)** Doi candidați compatibili pe aceeași panglică (suprapuși de-a lungul ȘI pe transversală), cu rangurile
+  nealiniate (> ½ S), sunt în conflict și fără trăsătură comună. Un rând al unuia strict între două rânduri consecutive
+  ale celuilalt înseamnă că acela sare o linie: e infirmat, cu regula `rând-sărit` în `portative-infirmate`.
+- **(2)** Doi candidați compatibili (valizi sau cu un singur martor) cu toate cele 5 ranguri aliniate la ≤ ½ S (mediana pe
+  tot rândul, S al perechii) devin unul: fragmentele aceluiași portativ. Condiții: nicio trăsătură pe două ranguri, nicio
+  atingere între ranguri, rezultatul rămâne compatibil.
+- **(3)** Bara de sistem: o transversală cu ≥ 2 blocuri consecutive disjuncte, fiecare exact cele 5 ranguri ale unui
+  candidat compatibil, în ordine și fără altă atingere înăuntru, e martor pentru fiecare. Cerneala dintre portative și de
+  la capete nu contează; ≥ 2 portative întregi exclud tijele.
+
+Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
+
 `brain` = Stratul 4 nativ (vezi „Stratul 4” mai jos), calculat DOAR din JSON-ul `relations` (motorul îl scrie, apoi îl
 citește înapoi: Stratul 4 nu vede structurile interne, pixelii sau `res.lines`).
 

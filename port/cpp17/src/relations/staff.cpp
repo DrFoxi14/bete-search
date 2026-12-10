@@ -6,8 +6,16 @@
 // a k portative — un LANȚ de 5k atingeri — nu e explicată de Etapa A, și o împarte în k propuneri, blocurile ei consecutive
 // de câte 5. La conflict, un candidat infirmat de cerneală (separarea rândurilor, continuarea rândului prin cap) cade
 // singur; candidații infirmați ai unei componente de conflicte se expun într-un singur semnal agregat.
+// Geometria adimensională a candidaților (§3 pentru Stratul 2, aprobat 2026-12-10; pilotul P3): fiecare candidat măsurat
+// în cadrul LUI — ordinea și echidistanța relativă a celor 4 intervale (E = max/min ≤ 3), paralelismul rândurilor (≤ 8°),
+// orientarea față de consensul paginii (≤ 6°) —, fără px, fără grosime, fără orizontală presupusă. Pe ea: (1a) un candidat
+// valid incompatibil nu intră în conflicte și nu blochează pe nimeni (expus: portative-incompatibile); (1b) conflictul și
+// pe panglica comună cu rangurile nealiniate (> ½ S), cu infirmarea rândului sărit; (2) unirea rang cu rang (≤ ½ S) a
+// fragmentelor aceluiași portativ; (3) bara de sistem — o transversală prin ≥ 2 portative compatibile, întregi și în
+// ordine — e martor pentru fiecare.
 #pragma STDC FP_CONTRACT OFF
 
+#include <cmath>
 #include <functional>
 #include <map>
 #include <set>
@@ -102,6 +110,117 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 	// 3. propunerile care sunt același portativ
 	struct Group { Rows rows; ISet wit; std::vector<int> props; ISet witnesses; };
 	std::vector<Group> groups;
+	// Geometria adimensională a candidaților (§3, Stratul 2). Fiecare candidat în cadrul LUI: direcția θ (media pe unghi dublu
+	// a direcțiilor rândurilor, ponderată cu cerneala), paralelismul (unghiul maxim rând ↔ θ), intervalele (diferențe de
+	// MEDIANE transversale pe porțiunea comună a rândurilor vecine; ordinea = semn constant), E = max|d| / min|d|, consensul
+	// paginii (direcția cernelii tuturor trăsăturilor care sunt rând al vreunui candidat, fiecare O DATĂ — necircular).
+	// Numai rapoarte și unghiuri relative: nicio lungime în px, nicio grosime, nicio orizontală presupusă.
+	const auto& edges = T.g->edges;
+	const double DEGR = js::PI / 180;
+	// (pragurile aprobate 2026-12-10, adimensionale: modelul de mână al Pen Test-ului — pași ±35 %, E ≤ 2.08, linie scăpată
+	//  ≤ 6° — cu margine; ½ S = granița dintre „aceeași linie” și „linia vecină”)
+	const double E_MAX = 3.0, PAR_MAX = 8 * DEGR, CONS_MAX = 6 * DEGR, RANK_TOL = 0.5;
+	std::vector<std::vector<Pair>> spts(N);
+	for (const auto& s : strokes) for (int e : s.edges) for (const auto& q : edges[e].points) spts[s.id].push_back(q);
+	auto dirOf = [](const std::vector<Pair>& P) {
+		double mx = 0, my = 0;
+		for (const auto& q : P) { mx += q[0]; my += q[1]; }
+		mx /= (double)P.size(); my /= (double)P.size();
+		double xx = 0, yy = 0, xy = 0;
+		for (const auto& q : P) { const double dx = q[0] - mx, dy = q[1] - my; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+		return js::atan2(2 * xy, xx - yy) / 2;
+	};
+	auto acute = [](double a, double b) { double d = std::fmod(js::abs(a - b), js::PI); if (d > js::PI / 2) d = js::PI - d; return d; };
+	auto medianOf = [](std::vector<double> a) { if (a.empty()) return std::nan(""); std::sort(a.begin(), a.end()); return a[a.size() >> 1]; };
+	std::vector<double> sdir(N, 0);
+	for (int z = 0; z < N; z++) if (spts[z].size() >= 2) sdir[z] = dirOf(spts[z]);
+	auto consensus = [&]() {
+		std::vector<char> seen(N, 0);
+		double x = 0, y = 0;
+		for (const auto& G : groups) for (const auto& r : G.rows) for (int z : r.v) {
+			if (seen[z] || spts[z].size() < 2) continue;
+			seen[z] = 1;
+			const double w = (double)spts[z].size();
+			x += w * js::cos(2 * sdir[z]); y += w * js::sin(2 * sdir[z]);
+		}
+		return js::atan2(y, x) / 2;
+	};
+	struct Geo { bool ok = false, ordered = false; double th = 0, par = 0, cons = 0, E = js::INF, H = 0; };
+	struct UV { std::vector<double> u, v; double lo = js::INF, hi = -js::INF; };
+	auto uvOf = [&](const ISet& r, double th) {
+		UV o;
+		const double dx = js::cos(th), dy = js::sin(th);
+		for (int z : r.v) for (const auto& q : spts[z]) { const double u = q[0] * dx + q[1] * dy, v = -q[0] * dy + q[1] * dx; o.u.push_back(u); o.v.push_back(v); o.lo = js::min2(o.lo, u); o.hi = js::max2(o.hi, u); }
+		return o;
+	};
+	auto medIn = [&](const UV& a, double lo, double hi) {
+		std::vector<double> v;
+		if (lo <= hi) for (size_t i = 0; i < a.u.size(); i++) if (a.u[i] >= lo && a.u[i] <= hi) v.push_back(a.v[i]);
+		if (v.empty()) v = a.v;
+		return medianOf(v);
+	};
+	auto geoOf = [&](const Group& G, double thP) {
+		Geo g;
+		double sx = 0, sy = 0;
+		std::array<double, 5> th{};
+		for (int k = 0; k < 5; k++) {
+			std::vector<Pair> P;
+			for (int z : G.rows[k].v) for (const auto& q : spts[z]) P.push_back(q);
+			if (P.size() < 2) return g;
+			th[k] = dirOf(P);
+			sx += (double)P.size() * js::cos(2 * th[k]); sy += (double)P.size() * js::sin(2 * th[k]);
+		}
+		g.th = js::atan2(sy, sx) / 2;
+		for (int k = 0; k < 5; k++) g.par = js::max2(g.par, acute(th[k], g.th));
+		g.cons = acute(g.th, thP);
+		std::array<UV, 5> R;
+		for (int k = 0; k < 5; k++) R[k] = uvOf(G.rows[k], g.th);
+		std::array<double, 4> d{};
+		bool pos = true, neg = true;
+		double mx = 0, mn = js::INF;
+		for (int k = 0; k < 4; k++) {
+			const double lo = js::max2(R[k].lo, R[k + 1].lo), hi = js::min2(R[k].hi, R[k + 1].hi);
+			d[k] = medIn(R[k + 1], lo, hi) - medIn(R[k], lo, hi);
+			if (!(d[k] > 0)) pos = false;
+			if (!(d[k] < 0)) neg = false;
+			mx = js::max2(mx, js::abs(d[k])); mn = js::min2(mn, js::abs(d[k]));
+			g.H += js::abs(d[k]);
+		}
+		g.ordered = pos || neg;
+		g.E = g.ordered && mn > 0 ? mx / mn : js::INF;
+		g.ok = g.ordered && g.E <= E_MAX && g.par <= PAR_MAX && g.cons <= CONS_MAX;
+		return g;
+	};
+	// alinierea a doi candidați în cadrul lor comun: mediana fiecărui rang pe TOT rândul (pe o fereastră comună, câteva bucăți
+	// de grindă / tijă ar domina mediana); suprapunerea panglicilor (de-a lungul ȘI pe transversală); rangurile aliniate =
+	// fiecare rang la ≤ ½ S (S al perechii); rândul sărit = un rând al celuilalt strict între două rânduri consecutive (la
+	// > ½ S de amândouă)
+	struct Align { bool overlap = false, aligned = false, flip = false; int skipA = -1, skipB = -1; };
+	auto alignOf = [&](const Group& A, const Geo& ga, const Group& B, const Geo& gb) {
+		Align a;
+		const double th = js::atan2(js::sin(2 * ga.th) + js::sin(2 * gb.th), js::cos(2 * ga.th) + js::cos(2 * gb.th)) / 2;
+		std::array<UV, 5> RA, RB;
+		double aLo = js::INF, aHi = -js::INF, bLo = js::INF, bHi = -js::INF;
+		for (int k = 0; k < 5; k++) {
+			RA[k] = uvOf(A.rows[k], th); RB[k] = uvOf(B.rows[k], th);
+			aLo = js::min2(aLo, RA[k].lo); aHi = js::max2(aHi, RA[k].hi); bLo = js::min2(bLo, RB[k].lo); bHi = js::max2(bHi, RB[k].hi);
+		}
+		const double lo = js::max2(aLo, bLo), hi = js::min2(aHi, bHi);
+		std::array<double, 5> va{}, vb{};
+		for (int k = 0; k < 5; k++) { va[k] = medianOf(RA[k].v); vb[k] = medianOf(RB[k].v); }
+		const double S = (ga.H + gb.H) / 8, tol = RANK_TOL * S;
+		const double vaLo = js::min2(va[0], va[4]), vaHi = js::max2(va[0], va[4]), vbLo = js::min2(vb[0], vb[4]), vbHi = js::max2(vb[0], vb[4]);
+		a.overlap = lo <= hi && js::max2(vaLo, vbLo) < js::min2(vaHi, vbHi);
+		a.flip = (va[4] > va[0]) != (vb[4] > vb[0]);
+		double off = 0;
+		for (int k = 0; k < 5; k++) off = js::max2(off, js::abs(va[k] - vb[a.flip ? 4 - k : k]));
+		a.aligned = off <= tol;
+		for (int k = 0; k < 4; k++) for (int j = 0; j < 5; j++) {
+			if (vb[j] > js::min2(va[k], va[k + 1]) + tol && vb[j] < js::max2(va[k], va[k + 1]) - tol) a.skipA = j;
+			if (va[j] > js::min2(vb[k], vb[k + 1]) + tol && va[j] < js::max2(vb[k], vb[k + 1]) - tol) a.skipB = j;
+		}
+		return a;
+	};
 	auto joined = [&](const Group& G, const Prop& P, Rows& out) -> bool {
 		const std::vector<int> rev(P.m.rbegin(), P.m.rend());
 		for (const std::vector<int>* mp : {&P.m, &rev}) {
@@ -175,14 +294,103 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 				if (u.size() == 5 && (up || down)) G.witnesses.add(s.id);
 			}
 		}
+		// (3) bara de sistem: o transversală cu ≥ 2 blocuri consecutive disjuncte, fiecare exact cele 5 ranguri ale unui
+		// candidat COMPATIBIL, în ordine monotonă și fără altă atingere înăuntru, e martor pentru fiecare; cerneala dintre
+		// blocuri și de la capete nu contează
+		const double thP = consensus();
+		std::vector<int> compat;
+		for (size_t i = 0; i < groups.size(); i++) if (geoOf(groups[i], thP).ok) compat.push_back((int)i);
+		if (compat.size() < 2) return;
+		std::vector<std::vector<std::pair<int, int>>> rowsOf(N); // trăsătură → (candidat compatibil, rang)
+		for (int gi : compat) for (int k = 0; k < 5; k++) for (int z : groups[gi].rows[k].v) rowsOf[z].push_back({gi, k});
+		for (const auto& s : strokes) {
+			if (s.closed || !rowsOf[s.id].empty()) continue;
+			const auto& q = seqs[s.id];
+			if (q.size() < 10) continue;
+			struct Block { int g, a, b; };
+			std::vector<Block> blocks;
+			for (int gi : compat) {
+				int a = -1, b = -1;
+				for (int i = 0; i < (int)q.size(); i++) for (const auto& o : rowsOf[q[i]]) if (o.first == gi) { if (a < 0) a = i; b = i; }
+				if (a < 0) continue;
+				std::vector<int> rr;
+				bool pure = true;
+				for (int i = a; i <= b && pure; i++) {
+					int r = -1;
+					for (const auto& o : rowsOf[q[i]]) if (o.first == gi) r = o.second;
+					if (r < 0) { pure = false; break; }
+					if (rr.empty() || rr.back() != r) rr.push_back(r);
+				}
+				if (!pure || rr.size() != 5) continue;
+				bool up = true, down = true;
+				for (size_t i = 1; i < rr.size(); i++) { if (!(rr[i] > rr[i - 1])) up = false; if (!(rr[i] < rr[i - 1])) down = false; }
+				if (up || down) blocks.push_back(Block{gi, a, b});
+			}
+			if (blocks.size() < 2) continue;
+			bool disjoint = true;
+			for (size_t i = 0; i < blocks.size(); i++) for (size_t j = i + 1; j < blocks.size(); j++) if (!(blocks[i].b < blocks[j].a || blocks[j].b < blocks[i].a)) disjoint = false;
+			if (!disjoint) continue;
+			for (const auto& B : blocks) groups[B.g].witnesses.add(s.id);
+		}
 	};
 	witnessesOf();
 	auto valid = [](const Group& G) { return G.witnesses.size() >= 2; };
+	// (2) unirea rang cu rang: doi candidați compatibili (valizi sau cu un martor) cu toate rangurile aliniate la ≤ ½ S devin
+	// unul — rândurile reunite, propunătorii adunați —, dacă nicio trăsătură nu ajunge pe două ranguri, rândurile de ranguri
+	// diferite nu se ating și unirea rămâne compatibilă
+	auto mergeAligned = [&]() {
+		const double thP = consensus();
+		std::vector<Geo> gg(groups.size());
+		for (size_t i = 0; i < groups.size(); i++) gg[i] = geoOf(groups[i], thP);
+		std::vector<char> dead(groups.size(), 0);
+		bool any = false;
+		for (size_t i = 0; i < groups.size(); i++) {
+			if (dead[i] || !gg[i].ok) continue;
+			for (size_t j = i + 1; j < groups.size(); j++) {
+				if (dead[j] || !gg[j].ok) continue;
+				const Align a = alignOf(groups[i], gg[i], groups[j], gg[j]);
+				if (!a.aligned) continue;
+				Rows rows = groups[i].rows;
+				bool bad = false;
+				for (int k = 0; k < 5 && !bad; k++) for (int z : groups[j].rows[a.flip ? 4 - k : k].v) {
+					for (int o = 0; o < 5; o++) if (o != k && rows[o].has(z)) bad = true;
+					rows[k].add(z);
+				}
+				for (int i2 = 0; i2 < 5 && !bad; i2++) for (int j2 = i2 + 1; j2 < 5 && !bad; j2++) for (int x : rows[i2].v) {
+					for (int y : rows[j2].v) if (touch(x, y)) { bad = true; break; }
+					if (bad) break;
+				}
+				if (bad) continue;
+				Group M = groups[i];
+				M.rows = rows;
+				for (int z : groups[j].wit.v) M.wit.add(z);
+				for (int p : groups[j].props) M.props.push_back(p);
+				const Geo gm = geoOf(M, thP);
+				if (!gm.ok) continue;
+				groups[i] = std::move(M); gg[i] = gm; dead[j] = 1; any = true;
+			}
+		}
+		if (!any) return;
+		std::vector<Group> keep;
+		for (size_t i = 0; i < groups.size(); i++) if (!dead[i]) keep.push_back(std::move(groups[i]));
+		groups = std::move(keep);
+		witnessesOf();
+	};
+	// (1a) compatibilitatea: un candidat valid INCOMPATIBIL nu blochează extinderea altora (nu intră în `role`), nu se extinde
+	// și nu intră în conflicte; e expus (portative-incompatibile)
+	std::vector<char> geoOk(groups.size(), 1);
+	auto refreshGeo = [&]() {
+		geoOk.assign(groups.size(), 1);
+		const double thP = consensus();
+		for (size_t i = 0; i < groups.size(); i++) geoOk[i] = geoOf(groups[i], thP).ok ? 1 : 0;
+	};
+	mergeAligned();
 	// 5. extinderea portativelor valide prin ferestrele altor trăsături
 	for (bool changed = true; changed;) {
 		changed = false;
+		refreshGeo();
 		std::vector<char> role(N, 0);
-		for (const auto& G : groups) if (valid(G)) { for (const auto& r : G.rows) for (int z : r.v) role[z] = 1; for (int z : G.witnesses.v) role[z] = 1; }
+		for (size_t gi = 0; gi < groups.size(); gi++) { const auto& G = groups[gi]; if (valid(G) && geoOk[gi]) { for (const auto& r : G.rows) for (int z : r.v) role[z] = 1; for (int z : G.witnesses.v) role[z] = 1; } }
 		for (const auto& W : strokes) {
 			const auto& q = seqs[W.id];
 			if (W.closed || q.size() < 5) continue;
@@ -193,8 +401,9 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 				for (int n : at[z]) if (!contains(W.ends, n) || !contains(strokes[z].ends, n)) return false;
 				return true;
 			};
-			for (auto& G : groups) {
-				if (!valid(G)) continue;
+			for (size_t gi = 0; gi < groups.size(); gi++) {
+				auto& G = groups[gi];
+				if (!valid(G) || !geoOk[gi]) continue;
 				bool inRow = false;
 				for (const auto& r : G.rows) if (r.has(W.id)) inRow = true;
 				if (inRow) continue;
@@ -227,8 +436,9 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		// (linia întreruptă de o trăsătură Z: o bucată a rândului k se termină pe Z în nodul a, iar Y se termină pe Z în
 		//  același nod — dacă Z e martor — sau în nodul vecin al lui a pe Z; Y continuă rândul dacă e singura acolo și nu
 		//  atinge alt rang)
-		for (auto& G : groups) {
-			if (!valid(G)) continue;
+		for (size_t gi = 0; gi < groups.size(); gi++) {
+			auto& G = groups[gi];
+			if (!valid(G) || !geoOk[gi]) continue;
 			for (const auto& Z : strokes) {
 				bool inRow = false;
 				for (const auto& r : G.rows) if (r.has(Z.id)) inRow = true;
@@ -262,8 +472,10 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		if (changed) witnessesOf();
 	}
 	// 6. bucățile dintre două bucăți ale aceluiași rând, legate capăt–capăt
-	for (auto& G : groups) {
-		if (!valid(G)) continue;
+	refreshGeo();
+	for (size_t gi = 0; gi < groups.size(); gi++) {
+		auto& G = groups[gi];
+		if (!valid(G) || !geoOk[gi]) continue;
 		for (int k = 0; k < 5; k++) for (bool again = true; again;) {
 			again = false;
 			const std::vector<int> r = G.rows[k].v;
@@ -276,20 +488,39 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		}
 	}
 	witnessesOf();
+	mergeAligned();
+	refreshGeo();
 	// 7. validarea și conflictele (D12 iii). La conflict — și numai acolo (D-M2: infirmarea nu e un criteriu de identitate) —
 	//    un candidat infirmat de cerneală cade singur:
 	//    (separarea)   rândurile unui portativ sunt ordonate: rangul k separă rangurile k − 1 și k + 1, deci o trăsătură care,
 	//                  în ordinea atingerilor ei, trece de la rangul r la rangul r ± 2 fără rangul dintre ele îl infirmă;
 	//    (continuarea) un rând trece printr-un cap: dacă o bucată a rangului k se termină pe o masă, altă bucată a aceluiași
 	//                  rang se termină tot pe ea (o tijă se termină în cap și nu continuă) — altfel candidatul e infirmat.
+	//    (rândul sărit, 1b) doi candidați compatibili pe aceeași panglică — suprapuși de-a lungul ȘI pe transversală — cu
+	//                  rangurile nealiniate (> ½ S) sunt în conflict și fără trăsătură comună; dacă un rând al unuia stă strict
+	//                  între două rânduri consecutive ale celuilalt (la > ½ S de amândouă), acela sare o linie: e infirmat.
 	//    Doi candidați neinfirmați în conflict se exclud amândoi și se expun (portative-în-conflict), ca până acum; un candidat
 	//    infirmat cade (și când celălalt e infirmat și el). Starea fiecăruia se calculează o dată, înaintea perechilor:
-	//    rezultatul nu depinde de ordinea lor.
+	//    rezultatul nu depinde de ordinea lor. Numai candidații valizi ȘI compatibili (1a) intră aici.
 	StaffCore out;
 	std::vector<int> ok;
-	for (size_t i = 0; i < groups.size(); i++) if (valid(groups[i])) ok.push_back((int)i);
+	for (size_t i = 0; i < groups.size(); i++) if (valid(groups[i]) && geoOk[i]) ok.push_back((int)i);
 	std::vector<char> bad(groups.size(), 0);
 	auto rowsJV = [&](const Group& G) { std::vector<JV> a; for (const auto& r : G.rows) a.push_back(jints(sortedInts(r.v))); return jarr(a); };
+	// (1a) candidații valizi incompatibili: expuși cu mărimile măsurate (nu intră în conflicte, nu blochează pe nimeni)
+	const double thPage = consensus();
+	std::vector<Geo> geo(groups.size());
+	for (size_t i = 0; i < groups.size(); i++) geo[i] = geoOf(groups[i], thPage);
+	for (size_t i = 0; i < groups.size(); i++) {
+		if (!valid(groups[i]) || geoOk[i]) continue;
+		const Geo& g = geo[i];
+		std::vector<std::pair<std::string, JV>> kv{{"kind", jstr("portative-incompatibile")}, {"rows", rowsJV(groups[i])}, {"witnesses", jints(sortedInts(groups[i].witnesses.v))}, {"ordered", jnum(g.ordered ? 1 : 0)}};
+		if (std::isfinite(g.E)) kv.push_back({"E", jnum(g.E)});
+		kv.push_back({"parDeg", jnum(g.par / DEGR)});
+		kv.push_back({"consDeg", jnum(g.cons / DEGR)});
+		kv.push_back({"note", jstr("candidat valid incompatibil geometric (§3, Stratul 2): rânduri neordonate sau intervale inegale (E > 3), rânduri neparalele (> 8°) sau direcție străină paginii (> 6°)")});
+		out.signals.push_back(jobj(kv));
+	}
 	struct Refute { int by = -1; const char* rule = ""; };
 	auto refuted = [&](const Group& G) -> Refute {
 		std::vector<int> rk(N, -1);
@@ -313,6 +544,7 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 	};
 	struct Clash { int a, b; std::vector<int> shared; };
 	std::vector<Clash> clashes;
+	std::vector<int> skipBy(groups.size(), -1); // (1b) candidat → o trăsătură a rândului celuilalt dintre două rânduri ale lui
 	for (size_t i = 0; i < ok.size(); i++) for (size_t j = i + 1; j < ok.size(); j++) {
 		const Group &A = groups[ok[i]], &B = groups[ok[j]];
 		ISet rowsA, rowsB;
@@ -321,12 +553,24 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		std::vector<int> shared;
 		for (int z : rowsA.v) if (rowsB.has(z) || B.witnesses.has(z)) shared.push_back(z);
 		for (int z : rowsB.v) if (A.witnesses.has(z)) shared.push_back(z);
-		if (!shared.empty()) clashes.push_back(Clash{ok[i], ok[j], shared});
+		// (1b) aceeași panglică (suprapuse de-a lungul ȘI pe transversală) cu rangurile nealiniate = conflict, și fără trăsătură
+		// comună; un rând al unuia strict între două rânduri consecutive ale celuilalt = acela sare o linie (infirmat)
+		bool ribbon = false;
+		const Align al = alignOf(A, geo[ok[i]], B, geo[ok[j]]);
+		if (al.overlap && !al.aligned) {
+			ribbon = true;
+			if (al.skipA >= 0 && skipBy[ok[i]] < 0) skipBy[ok[i]] = B.rows[al.skipA].v[0];
+			if (al.skipB >= 0 && skipBy[ok[j]] < 0) skipBy[ok[j]] = A.rows[al.skipB].v[0];
+		}
+		if (!shared.empty() || ribbon) clashes.push_back(Clash{ok[i], ok[j], shared});
 	}
 	std::vector<Refute> ref(groups.size());
 	std::vector<char> clashed(groups.size(), 0);
 	for (const auto& C : clashes) clashed[C.a] = clashed[C.b] = 1;
-	for (size_t gi = 0; gi < groups.size(); gi++) if (clashed[gi]) ref[gi] = refuted(groups[gi]);
+	for (size_t gi = 0; gi < groups.size(); gi++) if (clashed[gi]) {
+		ref[gi] = refuted(groups[gi]);
+		if (ref[gi].by < 0 && skipBy[gi] >= 0) ref[gi] = Refute{skipBy[gi], "rând-sărit"};
+	}
 	// (componentele de conflicte: barele comune leagă candidații portativelor unui sistem — un singur semnal agregat pe
 	//  componentă, nu câte unul pe candidat infirmat)
 	std::vector<int> cpar(groups.size());
@@ -353,7 +597,7 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		std::vector<JV> cands;
 		for (int gi : kv.second) cands.push_back(jobj({{"rows", rowsJV(groups[gi])}, {"witnesses", jints(sortedInts(groups[gi].witnesses.v))}, {"by", jnum(ref[gi].by)}, {"rule", jstr(ref[gi].rule)}}));
 		out.signals.push_back(jobj({{"kind", jstr("portative-infirmate")}, {"count", jnum((int)kv.second.size())}, {"candidates", jarr(cands)}, {"strokes", jints(sortedInts(refutedStrokes[kv.first].v))},
-			{"note", jstr("candidați în conflict infirmați de cerneală: o trăsătură sare peste un rând (separare) sau un rând se oprește într-un cap fără să continue (continuare)")}}));
+			{"note", jstr("candidați în conflict infirmați de cerneală: o trăsătură sare peste un rând (separare), un rând se oprește într-un cap fără să continue (continuare) sau un rând al celuilalt candidat stă între două rânduri consecutive ale lui (rând-sărit)")}}));
 	}
 	std::vector<char> roleOk(N, 0);
 	for (int gi : ok) { for (const auto& r : groups[gi].rows) for (int z : r.v) roleOk[z] = 1; for (int z : groups[gi].witnesses.v) roleOk[z] = 1; }
