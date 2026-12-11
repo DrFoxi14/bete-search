@@ -408,6 +408,12 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	const bad = [];
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-curată-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+	// SENS-mărime: o tijă cu regiuni la ambele capete, dintre care exact unul are mărimea unui cap, își decide sensul. Pe
+	// scenele sintetice nu apare (dovada pozitivă e V1: +17 capete); negativ: partitura și cele 39 de scene PT, 0 semnale.
+	const sz = (G) => (G.signals || []).filter((x) => x.kind === 'sens-din-mărime').length;
+	let nz = 0;
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) nz += sz(q.relations); }
+	check(!nz && (!G0 || !sz(G0)) && (!G19 || !sz(G19)), `partitura 0° / 19° și cele ${ptl.length} de scene PT: 0 semnale sens-din-mărime (${nz})`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

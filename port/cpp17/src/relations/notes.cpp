@@ -478,6 +478,30 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			bool same = false;
 			for (const auto& c0 : cs) if (!(pos[c0.i] > 0)) for (const auto& c1 : cs) if (!(L - pos[c1.i] > 0) && c1.region == c0.region) same = true;
 			if (same) continue;
+			if (haveFrame) {
+				// (SENS-mărime · sprint MUSCIMA) capul = capătul cu o regiune de mărimea unui cap — inel, ori masă cu raza
+				// discului înscris ≥ 0,2 S (S al portativului, calibrat pe pagină; un cap umple o treaptă): când EXACT un capăt
+				// are una, sensul e decis (celălalt capăt — joncțiunea steagului, colțul grinzii — devine partea liberă)
+				const int kk = provK((nodes[s.ends[0]].x + nodes[s.ends[1]].x) / 2, (nodes[s.ends[0]].y + nodes[s.ends[1]].y) / 2);
+				if (kk >= 0) {
+					const double S = SG->staves[kk].S;
+					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return true; if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
+					bool hl[2] = {false, false};
+					for (const auto& c : cs) { if (!(pos[c.i] > 0) && headLike(c.region)) hl[0] = true; if (!(L - pos[c.i] > 0) && headLike(c.region)) hl[1] = true; }
+					if (hl[0] != hl[1]) {
+						const int he = hl[0] ? 0 : 1;
+						CoreStem st;
+						st.id = (int)stems.size(); st.stroke = s.id; st.pos = pos; st.free = 1 - he;
+						int lo = -1, hi = -1;
+						for (const auto& c : cs) { const bool atHead = he == 0 ? !(pos[c.i] > 0) : !(L - pos[c.i] > 0); if (!atHead || !headLike(c.region)) continue; if (!contains(st.regions, c.region)) st.regions.push_back(c.region); if (lo < 0 || c.i < lo) lo = c.i; if (hi < 0 || c.i > hi) hi = c.i; }
+						st.iLo = lo; st.iHi = hi;
+						signals.push_back(jobj({{"kind", jstr("sens-din-mărime")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"note", jstr("regiuni la ambele capete; doar capătul capului are o regiune de mărimea unui cap (inel ori raza înscrisă ≥ 0,2 S)")}}));
+						stemOf[s.id] = st.id;
+						stems.push_back(std::move(st));
+						continue;
+					}
+				}
+			}
 			CoreStem st;
 			st.id = (int)stems.size(); st.stroke = s.id; st.pos = pos; st.free = -1; st.iLo = iLo; st.iHi = iHi;
 			std::vector<int> rs;
@@ -593,8 +617,9 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 
 	// (tija curată cu cap prin gol · sprint MUSCIMA, Blocul 3) Un candidat de tijă fără regiune A e tijă dacă:
-	//   (i)   e curat: în nodurile lui interioare nu-l atinge decât cerneala rândurilor (nicio bară de diez / becar, nicio
-	//         joncțiune de cheie, literă ori pauză);
+	//   (i)   e curat: în nodurile lui interioare nu-l atinge nicio trăsătură transversală, niciun alt candidat și nicio
+	//         trăsătură cu regiune — doar rânduri ori trăsături de-a lungul portativului fără regiune (o linie suplimentară,
+	//         o grindă care o traversează);
 	//   (ii)  la exact UN capăt stă o masă la ≤ ½ S (S al portativului, calibrat pe pagină — mandatul §7): golul de hârtie
 	//         dintre tija scrisă în grabă și capul ei — capătul acela e un vârf liber (în afara rândurilor nu-l atinge nimic:
 	//         arcul unui contur de cap continuă în celălalt arc); dacă ambele capete au o asemenea masă, sensul nu se decide
@@ -609,7 +634,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		for (const auto& s : strokes) {
 			if (!cand[s.id] || ladder[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty()) continue;
 			bool clean = true;
-			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z)) { clean = false; break; }
+			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
 			if (!clean) continue;
 			int got[2] = {-1, -1};
 			double gd[2] = {1e300, 1e300};

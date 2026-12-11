@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -176,7 +176,10 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   în semnalul `sens-tijă-nedecis` (în ieșire: `stems` și `heads` = capetele de ieșire de pe acele regiuni, adesea niciunul);
   Stratul 4 vede o tijă fără cap, deci nicio afirmație. Condiția (SENSD):
   regiunile de la cele două capete sunt disjuncte — aceeași regiune la ambele capete înseamnă că trăsătura e o bucată din
-  conturul ei (o buclă), nu o tijă, și se lasă ca înainte (pe V1, 13 asemenea bucle: 0 tije reale).
+  conturul ei (o buclă), nu o tijă, și se lasă ca înainte (pe V1, 13 asemenea bucle: 0 tije reale). **(SENS-mărime,
+  sprint MUSCIMA)** Când exact un capăt are o regiune de mărimea unui cap — inel, ori masă cu raza discului înscris
+  ≥ 0,2 S (S al portativului, calibrat pe pagină) —, acela e capul, iar celălalt capăt (joncțiunea steagului, colțul
+  grinzii) devine partea liberă; semnalul `sens-din-mărime` {stems, heads, note}. Pe V1: +17 capete (FP +3).
 - **(S2)** Un candidat de tijă nu e bucată de grindă (grinda rămâne lanțul de incidență între părțile libere a ≥ 2 tije,
   cu Menger).
 - **(C4) colțul grindă–tijă**: un candidat cu regiuni la ambele extreme, dintre care exact o extremă e masă din care se
@@ -198,8 +201,8 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   fără cap ar bloca măsura: experimentul fără (iv) dădea +230 de tije pe V1, dar corpusul pierdea 25 de afirmații).
   Semnalul `tijă-din-grindă` {stems, heads, note}. Pe V1: tije 1362 → 1415 (FP +3), capete 1298 → 1349, grinzi 226 → 241.
 - **(tija curată cu cap prin gol, sprint MUSCIMA, Blocul 3)** Un candidat fără regiune A devine tijă dacă: (i) e curat — în
-  nodurile lui interioare nu-l atinge decât cerneala rândurilor (nicio bară de diez / becar, nicio joncțiune de cheie,
-  literă ori pauză); (ii) la exact un capăt — un vârf liber: în afara rândurilor nu-l atinge nimic — stă o masă la ≤ ½ S
+  nodurile lui interioare nu-l atinge nicio trăsătură transversală, niciun alt candidat și nicio trăsătură cu regiune
+  (doar rânduri ori trăsături de-a lungul portativului fără regiune: o linie suplimentară, o grindă care o traversează); (ii) la exact un capăt — un vârf liber: în afara rândurilor nu-l atinge nimic — stă o masă la ≤ ½ S
   (golul de hârtie); cu masă la ambele capete sensul nu se decide și A rămâne în afară; (iii) masa are mărimea unui cap:
   raza discului înscris ≥ 0,2 S (un cap umple o treaptă; pe V1 capetele găsite au p10 = 0,23 S) și nu e colț, vârf comun,
   atinsă direct de un candidat ori capul altei tije. Semnalul `tijă-curată-gol` {stems, heads, note}. Pe V1: tije

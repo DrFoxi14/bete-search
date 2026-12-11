@@ -272,7 +272,8 @@ decide): `stems` = [tija], `heads` = capetele de ieșire de pe acele regiuni (ad
 capete de tije de aceeași parte, devine tijă cu capul dat de masa de la ≤ ½ S de celălalt capăt (golul de hârtie):
 `stems` = [tija], `heads` = [capul], `note`. `tijă-curată-gol` — un candidat curat (doar rândurile îl ating în interior), cu
 o masă de mărimea unui cap (raza discului înscris ≥ 0,2 S) la ≤ ½ S de exact un capăt (vârf liber), devine tijă cu acel cap:
-aceleași câmpuri. Formatul binar nu se schimbă.
+aceleași câmpuri. `sens-din-mărime` — o tijă cu regiuni la ambele capete, dintre care exact unul are o regiune de mărimea
+unui cap (inel ori raza înscrisă ≥ 0,2 S): sensul e decis, capul e acolo; aceleași câmpuri. Formatul binar nu se schimbă.
 
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
