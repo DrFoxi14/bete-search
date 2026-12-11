@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -197,6 +197,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   ei. Masa nu e colț, vârf comun, atinsă direct de un candidat ori capul altei tije. Fără masă A nu devine tijă (o tijă
   fără cap ar bloca măsura: experimentul fără (iv) dădea +230 de tije pe V1, dar corpusul pierdea 25 de afirmații).
   Semnalul `tijă-din-grindă` {stems, heads, note}. Pe V1: tije 1362 → 1415 (FP +3), capete 1298 → 1349, grinzi 226 → 241.
+- **(tija curată cu cap prin gol, sprint MUSCIMA, Blocul 3)** Un candidat fără regiune A devine tijă dacă: (i) e curat — în
+  nodurile lui interioare nu-l atinge decât cerneala rândurilor (nicio bară de diez / becar, nicio joncțiune de cheie,
+  literă ori pauză); (ii) la exact un capăt — un vârf liber: în afara rândurilor nu-l atinge nimic — stă o masă la ≤ ½ S
+  (golul de hârtie); cu masă la ambele capete sensul nu se decide și A rămâne în afară; (iii) masa are mărimea unui cap:
+  raza discului înscris ≥ 0,2 S (un cap umple o treaptă; pe V1 capetele găsite au p10 = 0,23 S) și nu e colț, vârf comun,
+  atinsă direct de un candidat ori capul altei tije. Semnalul `tijă-curată-gol` {stems, heads, note}. Pe V1: tije
+  1415 → 1513 (FP +7; precizie 70,6 → 71,7 %), capete 1349 → 1450. Limita cunoscută: în corpus (F3 tipar), punctul de
+  staccato lângă arcul deschis al unui cap gol (măsura rămâne neafirmată).
 - **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
   regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
   (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o

@@ -7,6 +7,7 @@
      [3] inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d: pozitiv pe corpus, negativ pe note și acorduri
      [4] portativele din imagine (sprint MUSCIMA): pozitiv P10d#5, negativ pagina de stres 26 × 1 și partitura de la [1]
      [5] tija din grindă (sprint MUSCIMA): pozitiv F1.mână-rapid.2, negativ partitura de la [1] și cele 39 de scene PT
+     [6] tija curată cu cap prin gol (sprint MUSCIMA): pozitiv F10.tipar-greu.2 + F7.mână-rapid.1, negativ ca la [5]
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -360,6 +361,53 @@ console.log('\n[5] Stratul 3 · tija din grindă (gol de hârtie tijă–cap)');
 	const bad = [];
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-din-grindă (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [6] Stratul 3 · tija curată cu cap prin gol (sprint MUSCIMA)
+// Un candidat de tijă fără regiune, curat (în interior îl ating doar rândurile), cu o masă de mărimea unui cap (raza
+// discului înscris ≥ 0,2 S) la ≤ ½ S de exact un capăt, care e vârf liber: tijă cu acel cap; semnalul `tijă-curată-gol`.
+//   POZITIV — F10.tipar-greu.2 (măsura 0 devine `dovedit`) și F7.mână-rapid.1: un semnal, tija = cerneala unei tije
+//   adevărate (T…), capul = cerneala unui cap adevărat (C…). NEGATIV — partitura de la [1] și cele 39 de scene PT: 0.
+//   (Limita cunoscută, doar raportată: F3 tipar — punctul de staccato lângă arcul deschis al unui cap gol.)
+console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const POS = ['F10.tipar-greu.2', 'F7.mână-rapid.1'];
+	const sc = GEN.list().filter((s) => POS.includes(s.id) || s.id.startsWith('F3.tipar')).map((s) => s.make());
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const sig = (G) => (G.signals || []).filter((s) => s.kind === 'tijă-curată-gol');
+	const vote = (scn, pts, ok) => {
+		const cnt = new Map();
+		for (const [x, y] of pts) for (const s of scn.truth.symbols) if (ok(s.tag) && scn.cv.has(s.tag, x, y)) cnt.set(s.tag, (cnt.get(s.tag) || 0) + 1);
+		let t = null, n = 0;
+		for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
+		return t;
+	};
+	let f3 = 0;
+	for (const scn of sc) {
+		const r = out.get(scn.id);
+		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const G = r.relations, k = sig(G);
+		if (!POS.includes(scn.id)) { f3 += k.length; continue; }
+		check(k.length === 1 && k[0].stems.length === 1 && k[0].heads.length === 1, `${scn.id}: un semnal tijă-curată-gol cu o tijă și un cap (${JSON.stringify(k.map((x) => [x.stems, x.heads]))})`);
+		if (!k.length) continue;
+		const t = G.stems.find((q) => q.id === k[0].stems[0]), h = G.heads.find((q) => q.id === k[0].heads[0]);
+		const seg = []; for (let i = 0; i <= 20; i++) seg.push([t.x1 + (t.x2 - t.x1) * i / 20, t.y1 + (t.y2 - t.y1) * i / 20]);
+		const vt = vote(scn, seg, (g) => !g.startsWith('L')), vh = vote(scn, [[h.x, h.y]], (g) => !g.startsWith('L'));
+		check(vt && /^T/.test(vt) && vh && /^C/.test(vh), `${scn.id}: tija #${t.id} e o tijă adevărată (${vt}), capul #${h.id} un cap adevărat (${vh})`);
+		if (scn.id === 'F10.tipar-greu.2') { const M = (r.brain.measures || [])[0]; check(M && M.verdict === 'dovedit', `${scn.id}: măsura 0 dovedit (${M ? M.verdict : 'lipsă'})`); }
+	}
+	console.log(`    (limita cunoscută) F3 tipar: ${f3} semnale tijă-curată-gol (punctul de staccato lângă arcul deschis al unui cap gol; măsurile rămân neafirmate)`);
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!sig(G).length, `${deg}°: niciun semnal tijă-curată-gol (${sig(G).length})`);
+	let n = 0;
+	const bad = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-curată-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

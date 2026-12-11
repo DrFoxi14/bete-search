@@ -592,6 +592,59 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 	}
 
+	// (tija curată cu cap prin gol · sprint MUSCIMA, Blocul 3) Un candidat de tijă fără regiune A e tijă dacă:
+	//   (i)   e curat: în nodurile lui interioare nu-l atinge decât cerneala rândurilor (nicio bară de diez / becar, nicio
+	//         joncțiune de cheie, literă ori pauză);
+	//   (ii)  la exact UN capăt stă o masă la ≤ ½ S (S al portativului, calibrat pe pagină — mandatul §7): golul de hârtie
+	//         dintre tija scrisă în grabă și capul ei — capătul acela e un vârf liber (în afara rândurilor nu-l atinge nimic:
+	//         arcul unui contur de cap continuă în celălalt arc); dacă ambele capete au o asemenea masă, sensul nu se decide
+	//         și A rămâne în afară;
+	//   (iii) masa are mărimea unui cap: raza discului înscris ≥ 0,2 S (un cap umple o treaptă; punctele, petele și capetele
+	//         de pauză sunt mai mici — pe V1 capetele găsite au p10 = 0,23 S); nu e colț, vârf comun, atinsă direct de un
+	//         candidat ori capul altei tije.
+	// Semnalul `tijă-curată-gol` {stems, heads, note}.
+	if (haveFrame) {
+		std::vector<char> usedReg(regions.size(), 0);
+		for (const auto& st : stems) for (int r : st.regions) usedReg[r] = 1;
+		for (const auto& s : strokes) {
+			if (!cand[s.id] || ladder[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty()) continue;
+			bool clean = true;
+			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z)) { clean = false; break; }
+			if (!clean) continue;
+			int got[2] = {-1, -1};
+			double gd[2] = {1e300, 1e300};
+			for (int k = 0; k < 2; k++) {
+				const int h = s.ends[k];
+				bool tip = true;
+				for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) { tip = false; break; }
+				if (!tip) continue;
+				const int kk = provK(nodes[h].x, nodes[h].y);
+				if (kk < 0) continue;
+				const double S = SG->staves[kk].S, x = nodes[h].x, y = nodes[h].y;
+				for (const auto& R : regions) {
+					if (R.ring || R.frame || cornerReg[R.id] || cuspReg[R.id] || directByCand[R.id] || usedReg[R.id]) continue;
+					if (js::abs(R.x - x) > 3 * S || js::abs(R.y - y) > 3 * S) continue;
+					double rm = 0;
+					for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r);
+					if (rm < 0.2 * S) continue;
+					double d = 1e300;
+					for (const auto& q : R.runs) { const double dx = x < q[1] ? q[1] - x : x > q[2] ? x - q[2] : 0; d = std::min(d, std::hypot(dx, q[0] - y)); }
+					if (d <= S / 2 && d < gd[k]) { gd[k] = d; got[k] = R.id; }
+				}
+			}
+			if ((got[0] >= 0) == (got[1] >= 0)) continue;
+			const int k = got[0] >= 0 ? 0 : 1, best = got[k];
+			usedReg[best] = 1;
+			CoreStem st;
+			st.id = (int)stems.size(); st.stroke = s.id; st.pos = posOf(s); st.free = 1 - k;
+			st.iLo = st.iHi = k == 0 ? 0 : (int)st.pos.size() - 1;
+			st.regions.push_back(best);
+			signals.push_back(jobj({{"kind", jstr("tijă-curată-gol")}, {"stems", jints({st.id})}, {"regions", jints({best})}, {"note", jstr("candidat curat fără regiune; capul: masa de mărimea unui cap de la ≤ ½ S de un singur capăt (gol de hârtie)")}}));
+			stemOf[s.id] = st.id;
+			stems.push_back(std::move(st));
+		}
+	}
+
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
 	for (auto& g : regions) {
 		if (g.ring || g.holes > 0) { g.hollow = true; g.hasFillAlt = false; continue; }

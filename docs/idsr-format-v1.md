@@ -270,7 +270,9 @@ decide): `stems` = [tija], `heads` = capetele de ieșire de pe acele regiuni (ad
 
 (sprint MUSCIMA, Blocul 3) `tijă-din-grindă` — un candidat de tijă fără regiune, prins la un capăt de o grindă care leagă
 capete de tije de aceeași parte, devine tijă cu capul dat de masa de la ≤ ½ S de celălalt capăt (golul de hârtie):
-`stems` = [tija], `heads` = [capul], `note`. Formatul binar nu se schimbă.
+`stems` = [tija], `heads` = [capul], `note`. `tijă-curată-gol` — un candidat curat (doar rândurile îl ating în interior), cu
+o masă de mărimea unui cap (raza discului înscris ≥ 0,2 S) la ≤ ½ S de exact un capăt (vârf liber), devine tijă cu acel cap:
+aceleași câmpuri. Formatul binar nu se schimbă.
 
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
