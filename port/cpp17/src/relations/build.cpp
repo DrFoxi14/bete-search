@@ -1010,6 +1010,22 @@ Out build(const lines::Result& R) {
 		}
 	}
 
+	// (RBAR, runda F8d, aprobat 2026-12-11) inelul-cap închis de cerneala unei bare: un inel folosit drept cap, a cărui latură
+	// împarte muchii cu o trăsătură pe care pasul 7 o citește ca bară de măsură — aceeași cerneală e perete de cap și bară
+	// (incidență, fără metrică). Semnalul `inel-cu-bară` numește capul și tijele lui; Stratul 4 nu dă citire de durată
+	// evenimentului (contradicția e expusă, nu rezolvată).
+	{
+		std::unordered_set<int> barStroke;
+		for (const auto& b : core.bars) barStroke.insert(b.stroke);
+		if (!barStroke.empty()) for (const auto& Hh : heads) {
+			if (!usedHead.count(Hh.id)) continue;
+			const Region& g = core.regions[Hh.region];
+			if (!g.ring) continue;
+			bool hit = false;
+			for (int e : g.edges.v) if (e < (int)T.strokeOf.size() && barStroke.count(T.strokeOf[e])) { hit = true; break; }
+			if (hit) posSignals.push_back(jobj({{"kind", jstr("inel-cu-bară")}, {"regions", jints({Hh.region})}, {"note", jstr("latura inelului-cap împarte cerneala cu o bară de măsură: aceeași cerneală e perete de cap și bară")}}));
+		}
+	}
 	// --- semnalele nucleului — ambiguitățile expuse — și contradicțiile de umplere și de poziție, cu id-urile de ieșire
 	// (în JS stau pe măsura primei tije numite; măsurile sunt ale carantinei, deci aici stau într-o listă) ---
 	std::unordered_map<int, std::vector<int>> headOfRegionOut;

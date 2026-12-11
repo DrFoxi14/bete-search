@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -121,6 +121,16 @@ Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăp
   capăt–capăt): o bucată intră în rangul k doar dacă, oriunde se suprapune de-a lungul cu o bucată a rangului, coincide cu
   ea pe transversală la ≤ ½ S (cadrul și S ale candidatului). Fără suprapunere — continuare peste un gol — regula nu spune
   nimic. Ține bara de început / sfârșit de sistem și grinzile departe de rânduri; e condiția ferestrei decalate.
+- **(W3, pilotul P5-STEMS, aprobat 2026-12-11) martorii conduși de bandă.** Pe candidații compatibili NEVALIZI (un singur
+  martor), înaintea extinderii (pașii 5–6): o transversală t — deschisă, nu rând — a cărei secvență de atingeri trece
+  monoton prin cele 5 ranguri ale unui candidat (regula 4) sau, ca bară de sistem, prin ≥ 2 blocuri disjuncte de câte 5
+  ranguri ale unor candidați compatibili (regula 3), când fiecare trăsătură atinsă e un rând al candidatului sau o
+  **bucată din bandă**: deschisă, nici rând nici martor al vreunui candidat compatibil, cu toată cerneala la ≤ ½ S de
+  exact un rang al exact unui candidat compatibil nevalid (rangul = dreapta de direcție θ a candidatului la mediana
+  transversală a rangului, modelul de la (2)). Bucățile din bandă intră în rânduri (garda 2g), deci t devine martor;
+  validarea rămâne D7 / D12 ii (≥ 2 martori), neschimbată. Doar candidații compatibili ocupă trăsături. Bucățile de linie
+  care lipsesc se termină în joncțiuni cu simboluri, nu în vârfuri de peniță: continuitatea locală coliniară e murdară
+  (pilotul P5), banda unui rang nu. Pe V1: portative OK 34 → 40, 0 amestecate.
 
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
 
@@ -138,6 +148,12 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   O trăsătură cu regiune care nu e candidat nu mai e tijă (fragmentele de linie de portativ, de linie suplimentară, de
   grindă și bucățile de alterații dispar din tije). Fără portative (fără cadru), regula de dinainte rămâne: orice
   trăsătură deschisă cu regiune.
+- **(SENS, pilotul P5-STEMS + SENSD, runda F8d; aprobate 2026-12-11)** Un candidat cu regiuni la AMBELE extreme rămâne
+  tijă (cerneală de tijă, fără capăt liber și fără cap atașat): care capăt e capul nu se decide, regiunile sunt numite doar
+  în semnalul `sens-tijă-nedecis` (în ieșire: `stems` și `heads` = capetele de ieșire de pe acele regiuni, adesea niciunul);
+  Stratul 4 vede o tijă fără cap, deci nicio afirmație. Condiția (SENSD):
+  regiunile de la cele două capete sunt disjuncte — aceeași regiune la ambele capete înseamnă că trăsătura e o bucată din
+  conturul ei (o buclă), nu o tijă, și se lasă ca înainte (pe V1, 13 asemenea bucle: 0 tije reale).
 - **(S2)** Un candidat de tijă nu e bucată de grindă (grinda rămâne lanțul de incidență între părțile libere a ≥ 2 tije,
   cu Menger).
 - **(C4) colțul grindă–tijă**: un candidat cu regiuni la ambele extreme, dintre care exact o extremă e masă din care se
@@ -171,6 +187,15 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   0 capete reale printre cele 55 de pete, tije FP 261 → 204 (precizie 65.2% → 70.1%), capete FP 285 → 253. Testul:
   `test/relations-cpp.js` [2] (pozitiv pe martori ai corpusului de simboluri — steaguri, chei —, negativ pe note și
   acorduri).
+- **(inelul cu bară, RBAR, runda F8d, aprobat 2026-12-11)** Un inel folosit drept cap, a cărui latură împarte muchii cu o
+  trăsătură pe care pasul 7 o citește ca bară de măsură: aceeași cerneală e perete de cap și bară — o contradicție de
+  incidență, expusă, nu rezolvată. Semnalul `inel-cu-bară` {heads, stems, note} (cu id-urile de ieșire, ca
+  `poziție-contradictorie`); Stratul 4 nu dă citire de durată evenimentului tijei acelui cap (`why` `inel-cu-bară`).
+  Cazul: hârtia dintre bara de început și coloana unei chei do, închisă de bucăți de rând care ies din banda primitivei
+  la joncțiuni (corpusul F8d) — fără semnal, Stratul 4 afirma `parțială` pe o măsură inexistentă. Reparația la sursă (orice
+  muchie a unei trăsături-rând e muchie de portativ pentru inele) e respinsă: rupe doimea de peniță pe linie din P8#4, al
+  cărei inel e închis tocmai de coarda liniei; forma curată e etapa D11 nr. 2 (grupurile de găuri proprii). Pe V1: 0 inele
+  marcate. Testul: `test/relations-cpp.js` [3].
 Cauza de fond a tijei rupte la linie e în Stratul 2: încrucișarea X din `strokeIndex` (`topo.cpp`) continuă trăsătura
 peste rând doar dacă ambele bucăți au aceeași primitivă L1 (backlog L2). Notele întregi (cap fără tijă) nu sunt citite
 de nucleu.
@@ -381,7 +406,8 @@ celulă cu celulă:
     node test/idsr-format.js          # formatul .idsr: paritatea C++ / JS, recodarea identică, fișierele corupte
     node test/app-e2e.js              # aplicația (server, API, browser headless dacă există)
     node test/relations-cpp.js        # 0° / 19°: 4 eșecuri cunoscute (D-S1-2, grinzile multiple); [2] vârful comun:
-                                      #   pozitiv (corpusul de simboluri) și negativ (note, acorduri) — toate trec
+                                      #   pozitiv (corpusul de simboluri) și negativ (note, acorduri) — toate trec;
+                                      #   [3] inelul cu bară și SENSD — toate trec
 
 plus, în afara suitei: paginile de stres (`stress()` din `test/pentest-scenes.js`: 1×26, 13×2, 26×1 — ieșirea completă,
 fără timpi, identică cu referința dinaintea etapei; `.idsr` cu paritate C++ / JS) și V1 MUSCIMA++ cu metrul dat (D-L6):

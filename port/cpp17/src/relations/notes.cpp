@@ -470,7 +470,23 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		int iLo = cs[0].i, iHi = cs[0].i;
 		for (const auto& c : cs) { iLo = std::min(iLo, c.i); iHi = std::max(iHi, c.i); }
 		const double arm[2] = {pos[iLo], L - pos[iHi]};
-		if (!(arm[0] > 0) && !(arm[1] > 0)) continue; // regiuni la ambele capete: o legătură între capete, nu o tijă
+		if (!(arm[0] > 0) && !(arm[1] > 0)) {
+			// (SENS, pilotul P5-STEMS, aprobat 2026-12-11) regiuni la ambele capete: tija rămâne cerneală de tijă, fără capăt
+			// liber și FĂRĂ cap atașat; care capăt e capul nu se decide — regiunile sunt numite doar în semnal (Stratul 4 vede
+			// o tijă fără cap: nicio afirmație). (SENSD, runda F8d) Dacă ACEEAȘI regiune stă la ambele capete, trăsătura e o
+			// bucată din conturul ei (o buclă), nu o tijă, și se lasă ca înainte. Numai incidență.
+			bool same = false;
+			for (const auto& c0 : cs) if (!(pos[c0.i] > 0)) for (const auto& c1 : cs) if (!(L - pos[c1.i] > 0) && c1.region == c0.region) same = true;
+			if (same) continue;
+			CoreStem st;
+			st.id = (int)stems.size(); st.stroke = s.id; st.pos = pos; st.free = -1; st.iLo = iLo; st.iHi = iHi;
+			std::vector<int> rs;
+			for (const auto& c : cs) if (!contains(rs, c.region)) rs.push_back(c.region);
+			signals.push_back(jobj({{"kind", jstr("sens-tijă-nedecis")}, {"stems", jints({st.id})}, {"regions", jints(rs)}, {"note", jstr("regiuni distincte la ambele capete: tija e cerneală, capul ei nu se decide")}}));
+			stemOf[s.id] = st.id;
+			stems.push_back(std::move(st));
+			continue;
+		}
 		// (capătul care poartă o altă trăsătură — nu de portativ și fără regiuni: o grindă, un steag)
 		bool carries[2] = {false, false};
 		for (int e = 0; e < 2; e++) for (int z : strokesAt[s.ends[e]]) if (z != s.id && !isStaff(z) && !touchesRegion(z)) { carries[e] = true; break; }

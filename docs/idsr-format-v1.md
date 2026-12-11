@@ -261,6 +261,13 @@ ieșire de pe pată — niciunul), `stems` = []. Ca `scară-alterație`: Stratul
 eveniment; cerneala rămâne în `G.unexplained`, cu rolul ei (2f / 2f′). Formatul binar nu se schimbă; paritatea C++ / JS
 și recodarea identică sunt verificate pe pagini V1 care îl poartă.
 
+(runda F8d) `inel-cu-bară` — semnal-contradicție al Stratului 3: un inel folosit drept cap a cărui latură împarte
+cerneala cu o trăsătură citită ca bară de măsură (aceeași cerneală e perete de cap și bară). `heads` (capul de ieșire al
+inelului), `stems` (tijele lui), `note`. Stratul 4 nu face din el o variabilă: evenimentul tijei capului
+numit rămâne fără citire (`flags` fără readable, `why` conține `inel-cu-bară`), deci măsura lui nu afirmă. (SENS)
+`sens-tijă-nedecis` numește acum și tije cu regiuni distincte la ambele capete, fără cap atașat (care capăt e capul nu se
+decide): `stems` = [tija], `heads` = capetele de ieșire de pe acele regiuni (adesea niciunul). Formatul binar nu se schimbă (`layer3Signals` = `list<val>`, `why` = `list<str>`).
+
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
 nu le afirmă niciodată (pragurile relative la spațiul de portativ sunt doar porți de propunere): Stratul 4 le face câte o

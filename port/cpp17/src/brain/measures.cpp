@@ -270,6 +270,10 @@ void buildMeasures(const In& in, Out& o) {
 	// 1. evenimentele: o tijă cu capetele ei; un cap fără tijă e un eveniment fără citire (ex. notă întreagă — clasă pe
 	//    care nucleul nu o dă încă; nu i se ghicește durata)
 	std::map<int, int> eventOfStem, eventOfHead;
+	// (RBAR, runda F8d) un cap al cărui inel e închis de cerneala unei bare (semnalul inel-cu-bară al Stratului 3) nu dă un
+	// fapt de durată: evenimentul tijei lui rămâne fără citire
+	std::set<int> barHeads;
+	for (const auto& sg : in.signals) if (!sg.inactive && sg.kind == "inel-cu-bară") for (int h : sg.heads) barHeads.insert(h);
 	for (const IStem* s : stems) {
 		auto vi = varsOfStem.find(s->id);
 		const std::vector<int> sv = vi == varsOfStem.end() ? std::vector<int>{} : vi->second;
@@ -284,6 +288,7 @@ void buildMeasures(const In& in, Out& o) {
 		Event e = stemEvent(*s, sv, altBit, ai == altOfStem.end() ? Rat(0) : ai->second.second, factorOf.count(s->id) ? factorOf[s->id] : Rat(1), headById, hb);
 		if (tupletsOf.count(s->id)) e.tuplets = tupletsOf[s->id];
 		if (factorOverflow.count(s->id)) { addWhy(e, "depășire-aritmetică"); e.readable = false; e.byBeta.clear(); }
+		for (int h : s->heads) if (barHeads.count(h)) { addWhy(e, "inel-cu-bară"); e.readable = false; e.byBeta.clear(); break; }
 		e.id = (int)o.events.size();
 		eventOfStem[s->id] = e.id;
 		for (int h : s->heads) if (!eventOfHead.count(h)) eventOfHead[h] = e.id;

@@ -4,6 +4,7 @@
      [0] Stratul 1 · funcții pure: build/loop_check (colțul unei bucle închise de schelet, skeleton.cpp)
      [1] partitura la 0° și 19°: fără `rânduri-atinse`, fiecare grindă desenată pe toate tijele ei, niciun cap inventat
      [2] vârful comun (P-SYM1): pozitiv pe scene ale corpusului de simboluri (steaguri, chei), negativ pe note și acorduri
+     [3] inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d: pozitiv pe corpus, negativ pe note și acorduri
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -197,6 +198,84 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 		chordHeads += s.truth.heads.filter((h) => h.chord).length;
 	}
 	check(!bad.length && chordHeads > 0, `Pen Test, cele ${ptl.length} de scene de bază (${chordHeads} de capete în acorduri): 0 semnale vârf-comun (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+// ------------------------------------------------------------------ [3] Stratul 3 · inelul cu bară (RBAR) și SENSD
+// RBAR: un inel folosit drept cap, a cărui latură împarte muchii cu o trăsătură citită ca bară de măsură, poartă semnalul
+// `inel-cu-bară`, iar Stratul 4 nu dă citire evenimentului tijei lui. Judecata e adevărul scenei (votul cernelii).
+//   POZITIV — martorii corpusului de simboluri: hârtia dintre bara de început și coloana cheii (do: F8d; sol: F8s), închisă
+//   de bucăți de rând. (a) exact un semnal; (b) capul numit nu stă pe cerneala unui cap adevărat; (c) evenimentul tijei lui
+//   n-are durată și are `why` `inel-cu-bară`; (d) F8d.tipar-greu.0: măsura 0 nu afirmă (fără semnal: `parțială 2`, minciuna).
+//   NEGATIV — partitura de la [1] (0° / 19°) și cele 39 de scene de bază ale Pen Test-ului (P8#4: doimea de peniță pe linie,
+//   P8#5: acordul gol): niciun semnal `inel-cu-bară`.
+// SENSD: o tijă cu regiuni la ambele capete rămâne (`sens-tijă-nedecis`) numai dacă regiunile sunt distincte; aceeași regiune
+//   la ambele capete e o bucată din conturul ei. Martorul: F8f.tipar-greu.1 (conturul capului peste linie): nicio tijă
+//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit`. Ne-vacuitate: SENS rămâne pe F2.
+console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const RB_POS = ['F8s.tipar-curat.0', 'F8d.tipar-greu.0', 'F8d.tipar-greu.2', 'F8d.mână-îngrijit.0'];
+	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-curat.0';
+	const CLAIMS = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
+	const byId = new Map(GEN.list().map((s) => [s.id, s]));
+	const sc = [...RB_POS, SD, SENS_ON].map((id) => byId.get(id).make());
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const kindOf = (G, k) => (G.signals || []).filter((s) => s.kind === k);
+	const vote = (scn, pts, ok) => {
+		const cnt = new Map();
+		for (const [x, y] of pts) for (const s of scn.truth.symbols) if (ok(s.tag) && scn.cv.has(s.tag, x, y)) cnt.set(s.tag, (cnt.get(s.tag) || 0) + 1);
+		let t = null, n = 0;
+		for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
+		return t;
+	};
+	const disc = (x, y, R) => { const P = []; for (let a = -R; a <= R; a += 0.5) for (let b = -R; b <= R; b += 0.5) if (a * a + b * b <= R * R) P.push([x + a, y + b]); return P; };
+	const seg = (x1, y1, x2, y2, n = 20) => { const p = []; for (let k = 0; k <= n; k++) p.push([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n]); return p; };
+	const get = (id) => { const r = out.get(id); if (!r || !r.ok) { check(false, `${id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); return null; } return r; };
+	for (const scn of sc.slice(0, RB_POS.length)) {
+		const r = get(scn.id);
+		if (!r) continue;
+		const G = r.relations, B = r.brain, T = scn.truth;
+		const headTags = new Set(T.heads.map((h) => h.tag));
+		const sg = kindOf(G, 'inel-cu-bară');
+		check(sg.length === 1 && sg[0].heads.length === 1, `${scn.id}: un semnal inel-cu-bară cu un cap (${JSON.stringify(sg.map((s) => s.heads))})`);
+		for (const s of sg) for (const h of s.heads) {
+			const H = G.heads.find((x) => x.id === h);
+			const t = H ? vote(scn, disc(H.x, H.y, 0.5 * T.S), (k) => !k.startsWith('L')) : '?';
+			check(H && !headTags.has(t), `${scn.id}: capul #${h} al semnalului nu e cerneala unui cap adevărat (votul: ${t || 'hârtie'})`);
+			const ev = (B.events || []).filter((e) => (e.heads || []).includes(h));
+			check(ev.length > 0 && ev.every((e) => e.duration === null && (e.why || []).includes('inel-cu-bară')), `${scn.id}: evenimentul capului #${h} n-are citire (${JSON.stringify(ev.map((e) => [e.id, e.duration, e.why]))})`);
+			for (const e of ev) { const M = (B.measures || [])[e.measure]; if (M) check(!CLAIMS.has(M.verdict), `${scn.id}: măsura ${e.measure} a capului #${h} nu afirmă (${M.verdict})`); }
+		}
+	}
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!kindOf(G, 'inel-cu-bară').length, `partitura ${deg}° (note, acorduri, grinzi, alterații): 0 semnale inel-cu-bară`);
+	{
+		const bad = [];
+		let n = 0;
+		for (const s of ptl) {
+			const r = out.get('PT-' + s.truth.id);
+			if (!r || !r.ok) { bad.push(`${s.truth.id}: ${r ? r.error : 'fără răspuns'}`); continue; }
+			const k = kindOf(r.relations, 'inel-cu-bară').length;
+			n += k; if (k) bad.push(`${s.truth.id}: ${k}`);
+		}
+		check(!bad.length && ptl.some((s) => s.truth.id === 'P8#4') && ptl.some((s) => s.truth.id === 'P8#5'), `Pen Test, cele ${ptl.length} de scene de bază (P8#4, P8#5 incluse): 0 semnale inel-cu-bară (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+	}
+	{
+		const scn = sc[RB_POS.length], r = get(scn.id);
+		if (r) {
+			const G = r.relations, B = r.brain;
+			check(!kindOf(G, 'sens-tijă-nedecis').length, `${SD}: nicio tijă SENS (bucla conturului capului peste linie nu e tijă)`);
+			const notStem = G.stems.filter((t) => { const v = vote(scn, seg(t.x1, t.y1, t.x2, t.y2), (k) => !k.startsWith('L')); return !(v && v.startsWith('T')); });
+			check(!notStem.length, `${SD}: fiecare tijă detectată e cerneala unei tije adevărate (${G.stems.length} tije${notStem.length ? '; altfel: ' + notStem.map((t) => '#' + t.id).join(', ') : ''})`);
+			const M = (B.measures || [])[1];
+			check(M && M.verdict === 'dovedit', `${SD}: măsura 1 dovedit (${M ? M.verdict : 'lipsă'})`);
+		}
+		const r2 = get(SENS_ON);
+		if (r2) check(kindOf(r2.relations, 'sens-tijă-nedecis').length > 0, `${SENS_ON}: SENS rămâne activ (${kindOf(r2.relations, 'sens-tijă-nedecis').length} semnale sens-tijă-nedecis)`);
+	}
 }
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = fails ? 1 : 0;

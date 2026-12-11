@@ -23,6 +23,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <stdexcept>
 
 #include "relations.hpp"
 
@@ -444,6 +445,110 @@ static StaffCore staffCoreImpl(const Topo& T, const std::vector<char>* gate, std
 		for (size_t i = 0; i < groups.size(); i++) geoOk[i] = geoOf(groups[i], thP).ok ? 1 : 0;
 	};
 	mergeAligned();
+	// (W3, pilotul P5-STEMS, aprobat 2026-12-11) martorii conduși de bandă: pe candidații compatibili NEVALIZI, o transversală
+	// t (deschisă, nu rând) devine martor dacă secvența atingerilor ei trece monoton prin cele 5 ranguri ale unui candidat
+	// (regula 4) — sau, ca bară de sistem, prin ≥ 2 blocuri disjuncte de câte 5 ranguri ale unor candidați compatibili
+	// (regula 3) — când fiecare trăsătură atinsă e un rând al candidatului sau o BUCATĂ DIN BANDĂ: deschisă, nici rând nici
+	// martor al vreunui candidat compatibil, cu toată cerneala la ≤ ½ S de exact un rang al exact unui candidat compatibil
+	// nevalid (rangul = dreapta de direcție θ a candidatului la mediana transversală a rangului: modelul din alignOf).
+	// Doar candidații COMPATIBILI ocupă trăsături. Bucățile din bandă intră în rânduri (garda 2g, rowFits); validarea rămâne
+	// witnessesOf (≥ 2 martori), neschimbată. Incidență și ordine în cadrul θ, adimensional (decizia §3 pentru Stratul 2).
+	for (int round = 0;; round++) {
+		// (gardă: fiecare rundă care continuă adaugă ≥ 1 bucată unui rând; nu e un prag de identitate)
+		if (round > 4 * N + 4) throw std::runtime_error("staffCore W3: martorii conduși de bandă nu ajung la un punct fix");
+		refreshGeo();
+		const double thP = consensus();
+		std::vector<int> C; // candidații compatibili
+		for (size_t gi = 0; gi < groups.size(); gi++) if (geoOk[gi]) C.push_back((int)gi);
+		bool anyOpen = false;
+		for (int gi : C) if (!valid(groups[gi])) anyOpen = true;
+		if (!anyOpen) break;
+		std::vector<char> rowAny(N, 0), owned(N, 0);
+		for (int gi : C) {
+			const auto& G = groups[gi];
+			for (const auto& r : G.rows) for (int z : r.v) { rowAny[z] = 1; owned[z] = 1; }
+			for (int z : G.witnesses.v) owned[z] = 1;
+		}
+		struct RG { double th = 0, S = 0; std::array<double, 5> vm{}; bool open = false; };
+		std::vector<RG> rg(C.size());
+		for (size_t c = 0; c < C.size(); c++) {
+			const Geo g = geoOf(groups[C[c]], thP);
+			rg[c].th = g.th; rg[c].S = g.H / 4; rg[c].open = !valid(groups[C[c]]);
+			for (int k = 0; k < 5; k++) rg[c].vm[k] = medianOf(uvOf(groups[C[c]].rows[k], g.th).v);
+		}
+		std::vector<std::pair<int, int>> own(N, {-1, -1}); // trăsătura → (candidat din C, rang)
+		std::vector<char> isBand(N, 0);
+		for (const auto& s : strokes) {
+			if (owned[s.id] || s.closed || s.ends.size() != 2 || spts[s.id].empty()) continue;
+			int hc = -1, hk = -1, hits = 0;
+			for (size_t c = 0; c < C.size() && hits < 2; c++) {
+				if (!rg[c].open || !(rg[c].S > 0)) continue;
+				const double dx = js::cos(rg[c].th), dy = js::sin(rg[c].th), tol = RANK_TOL * rg[c].S;
+				for (int k = 0; k < 5; k++) {
+					bool in = true;
+					for (const auto& q : spts[s.id]) { const double v = -q[0] * dy + q[1] * dx; if (!(js::abs(v - rg[c].vm[k]) <= tol)) { in = false; break; } }
+					if (in) { hits++; hc = (int)c; hk = k; }
+				}
+			}
+			if (hits == 1) { own[s.id] = {hc, hk}; isBand[s.id] = 1; }
+		}
+		for (size_t c = 0; c < C.size(); c++) for (int k = 0; k < 5; k++) for (int z : groups[C[c]].rows[k].v) own[z] = {(int)c, k};
+		auto mono5 = [](const std::vector<int>& rq) {
+			if (rq.size() != 5) return false;
+			bool up = true, dn = true;
+			for (size_t i = 1; i < rq.size(); i++) { if (!(rq[i] > rq[i - 1])) up = false; if (!(rq[i] < rq[i - 1])) dn = false; }
+			return up || dn;
+		};
+		std::vector<std::vector<std::pair<int, int>>> add(C.size());
+		for (const auto& t : strokes) {
+			if (t.closed || rowAny[t.id] || isBand[t.id]) continue;
+			const auto& q = seqs[t.id];
+			if (q.empty()) continue;
+			// regula 4
+			{
+				bool all = true;
+				for (int z : q) if (own[z].first < 0 || own[z].first != own[q[0]].first) { all = false; break; }
+				const int c = all ? own[q[0]].first : -1;
+				if (c >= 0 && rg[c].open && !groups[C[c]].witnesses.has(t.id)) {
+					std::vector<int> rq;
+					for (int z : q) if (rq.empty() || rq.back() != own[z].second) rq.push_back(own[z].second);
+					if (mono5(rq)) for (int z : q) if (isBand[z]) add[c].push_back({z, own[z].second});
+				}
+			}
+			// regula 3 (bara de sistem)
+			if (q.size() < 10) continue;
+			struct Block { int c, a, b; };
+			std::vector<Block> blocks;
+			for (size_t c = 0; c < C.size(); c++) {
+				int a = -1, b = -1;
+				for (int i = 0; i < (int)q.size(); i++) if (own[q[i]].first == (int)c) { if (a < 0) a = i; b = i; }
+				if (a < 0) continue;
+				bool pure = true;
+				std::vector<int> rq;
+				for (int i = a; i <= b; i++) {
+					if (own[q[i]].first != (int)c) { pure = false; break; }
+					if (rq.empty() || rq.back() != own[q[i]].second) rq.push_back(own[q[i]].second);
+				}
+				if (pure && mono5(rq)) blocks.push_back(Block{(int)c, a, b});
+			}
+			if (blocks.size() < 2) continue;
+			for (const auto& B : blocks) if (rg[B.c].open) for (int i = B.a; i <= B.b; i++) if (isBand[q[i]]) add[B.c].push_back({q[i], own[q[i]].second});
+		}
+		bool grewW = false;
+		for (size_t c = 0; c < C.size(); c++) {
+			auto& G = groups[C[c]];
+			for (const auto& zk : add[c]) {
+				bool elsewhere = false;
+				for (int k = 0; k < 5; k++) if (k != zk.second && G.rows[k].has(zk.first)) elsewhere = true;
+				if (elsewhere || G.rows[zk.second].has(zk.first) || !rowFits(G, zk.second, zk.first)) continue;
+				G.rows[zk.second].add(zk.first);
+				grewW = true;
+			}
+		}
+		if (!grewW) break;
+		witnessesOf();
+		mergeAligned();
+	}
 	// 5. extinderea portativelor valide prin ferestrele altor trăsături
 	for (bool changed = true; changed;) {
 		changed = false;
