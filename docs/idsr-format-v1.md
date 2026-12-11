@@ -241,6 +241,13 @@ alternativ, cu durata pe care o dă el (pauza: 2, 1, respectiv 2^−hooks pătri
 durata 0). O măsură cu o asemenea variabilă nu e niciodată `dovedit`. Pauza de măsură întreagă (`bloc-agățat`, durata
 T) e refuzată până la Pasul 5.
 
+(P-ACC1) `scară-alterație` — semnal-dovadă al Stratului 3, fără citiri: doi candidați de tijă pe exact aceleași regiuni,
+legați încă o dată între ei (diez / becar), care NU sunt tije. `strokes` = [A, B] (id-urile trăsăturilor, aceleași ca
+`G.unexplained[].id` de fel `trăsătură`), `rung` (trăsătura-treaptă, `null` când treapta e o a doua regiune comună),
+`heads` (capetele de ieșire de pe regiunile comune — de regulă niciunul), `stems` = []. Stratul 4 nu face din el nicio
+variabilă și niciun eveniment (nu e în `alternatives`); îl poartă doar ca urmă pe măsurile capetelor numite. Cerneala
+rămâne în `G.unexplained`, cu rolul ei (2f / 2f′). Formatul binar nu se schimbă (`layer3Signals` = `list<val>`).
+
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
 nu le afirmă niciodată (pragurile relative la spațiul de portativ sunt doar porți de propunere): Stratul 4 le face câte o

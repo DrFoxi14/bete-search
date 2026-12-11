@@ -55,7 +55,8 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `thick`), `stems` (fără `accidentals`, steaguri, `measure`, `confidence`), `heads` (fără `massId`, `dots`, `measure`,
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
-`poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY), `staffSignals`, `residual`,
+`poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
+mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -146,6 +147,15 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   direct de alt candidat; condiția ține la un singur capăt. Capul e atins prin ciot.
 - **(lanț)** Partea liberă a unei tije continuă peste linia portativului: în nodul liber se întâlnește exact un alt
   candidat, fără regiune și care nu e tijă, iar în nod nu mai e nimic altceva decât rânduri; iterativ.
+- **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
+  regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
+  (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o
+  trăsătură — nici rând, nici candidat — care îi atinge pe amândoi și pe niciun alt candidat. Diezul și becarul: două
+  transversale legate de două bare. Numai incidență, nicio mărime. Cerneala lor rămâne în `unexplained` (rolul din
+  Stratul 4 nu se schimbă); semnalul `scară-alterație` o numește, ca dovadă: `strokes` = [A, B] (id-uri de trăsătură,
+  aceleași ca `unexplained[].id` de fel `trăsătură`), `rung` (trăsătura-treaptă; `null` când |R| ≥ 2), `heads` (capetele
+  de ieșire de pe R — de regulă niciunul: R nu mai are tije), `stems` = []. Bemolul e topologic o notă (tijă + cap; P6c
+  interzice partea capului): nu are regulă aici.
 Cauza de fond a tijei rupte la linie e în Stratul 2: încrucișarea X din `strokeIndex` (`topo.cpp`) continuă trăsătura
 peste rând doar dacă ambele bucăți au aceeași primitivă L1 (backlog L2). Notele întregi (cap fără tijă) nu sunt citite
 de nucleu.

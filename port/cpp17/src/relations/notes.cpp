@@ -351,6 +351,60 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		resetContacts();
 	}
 
+	// (scara alterației · P-ACC1, aprobat 2026-12-11) Doi candidați de tijă A, B NU sunt tije dacă:
+	//   (i)   ating ACELEAȘI regiuni, R(A) = R(B) ≠ ∅, și fiecare regiune din R e atinsă de exact acești doi candidați;
+	//   (ii)  n-au niciun capăt comun (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije);
+	//   (iii) au o a doua treaptă: |R| ≥ 2, ori o trăsătură — nici rând, nici candidat — care îi atinge pe amândoi și pe
+	//         niciun alt candidat.
+	// Diezul și becarul: două transversale legate de două bare; o notă nu are două tije pe exact aceleași capete, legate
+	// încă o dată între ele. Invariantul: incidența (aceleași regiuni, exclusive, și a doua legătură); nicio lungime,
+	// grosime, unghi sau pixel. Cerneala rămâne în G.unexplained (rolul ei în Stratul 4 nu se schimbă); semnalul
+	// `scară-alterație` numește trăsăturile, regiunile (→ capetele de ieșire, dacă sunt) și treapta, ca dovadă.
+	std::vector<char> ladder(strokes.size(), 0);
+	std::vector<JV> ladderSignals;
+	if (haveFrame) {
+		std::map<int, std::vector<int>> candsOn; // regiune → candidații care o ating (ordine deterministă)
+		std::map<int, std::vector<int>> regsOf;  // candidat → regiunile lui, sortate
+		for (const auto& s : strokes) {
+			if (!cand[s.id]) continue;
+			std::vector<int> rs;
+			for (const auto& c : contactsOf(s)) if (c.region >= 0 && !contains(rs, c.region)) rs.push_back(c.region);
+			if (rs.empty()) continue;
+			std::sort(rs.begin(), rs.end());
+			regsOf[s.id] = rs;
+			for (int r : rs) candsOn[r].push_back(s.id);
+		}
+		for (const auto& kv : candsOn) {
+			if (kv.second.size() != 2) continue;
+			const int A = kv.second[0], B = kv.second[1];
+			const auto& R = regsOf[A];
+			if (regsOf[B] != R || kv.first != R.front()) continue; // (i); perechea, o singură dată (la prima ei regiune)
+			bool shareEnd = false;
+			for (int a : strokes[A].ends) for (int b : strokes[B].ends) if (a == b) shareEnd = true;
+			if (shareEnd) continue; // (ii)
+			bool excl = true;
+			for (int r : R) if (candsOn[r].size() != 2) excl = false;
+			if (!excl) continue;
+			int rungZ = -1; // (iii) treapta-trăsătură, când |R| = 1
+			if (R.size() < 2) {
+				std::unordered_set<int> nB(strokes[B].nodes.begin(), strokes[B].nodes.end());
+				for (int n : strokes[A].nodes) for (int q : strokesAt[n]) {
+					if (rungZ >= 0 || q == A || q == B || isStaff(q) || cand[q]) continue;
+					bool touchB = false;
+					for (int m : strokes[q].nodes) if (nB.count(m)) touchB = true;
+					if (!touchB) continue;
+					bool other = false;
+					for (int m : strokes[q].nodes) for (int w : strokesAt[m]) if (w != A && w != B && cand[w]) other = true;
+					if (!other) rungZ = q;
+				}
+				if (rungZ < 0) continue;
+			}
+			ladder[A] = 1; ladder[B] = 1;
+			ladderSignals.push_back(jobj({{"kind", jstr("scară-alterație")}, {"strokes", jints({A, B})}, {"regions", jints(R)}, {"rung", rungZ >= 0 ? jnum(rungZ) : JV()},
+				{"note", jstr("două transversale pe exact aceleași regiuni, legate încă o dată între ele (diez / becar): nu sunt tije; cerneala rămâne neexplicată")}}));
+		}
+	}
+
 	// 4. tijele
 	auto& stems = C.stems;
 	auto& signals = C.signals;
@@ -358,6 +412,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	for (const auto& s : strokes) {
 		if (isStaff(s.id) || s.closed) continue;
 		if (haveFrame && !cand[s.id]) continue; // (S0) doar candidații de tijă
+		if (ladder[s.id]) continue;              // scara alterației nu e tijă
 		const auto cs = contactsOf(s);
 		if (cs.empty()) continue;
 		const auto pos = posOf(s);
@@ -655,6 +710,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 		if (!staves.empty()) C.bars.push_back(CoreBar{(int)C.bars.size(), s.id, staves});
 	}
+	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
 	return C;
 }
 
