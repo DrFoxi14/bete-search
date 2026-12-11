@@ -273,7 +273,12 @@ capete de tije de aceeași parte, devine tijă cu capul dat de masa de la ≤ ½
 `stems` = [tija], `heads` = [capul], `note`. `tijă-curată-gol` — un candidat curat (doar rândurile îl ating în interior), cu
 o masă de mărimea unui cap (raza discului înscris ≥ 0,2 S) la ≤ ½ S de exact un capăt (vârf liber), devine tijă cu acel cap:
 aceleași câmpuri. `sens-din-mărime` — o tijă cu regiuni la ambele capete, dintre care exact unul are o regiune de mărimea
-unui cap (inel ori raza înscrisă ≥ 0,2 S): sensul e decis, capul e acolo; aceleași câmpuri. Formatul binar nu se schimbă.
+unui cap (inel ori raza înscrisă ≥ 0,2 S): sensul e decis, capul e acolo; aceleași câmpuri. `cap-fără-talie` — o masă cu
+lobi în fante diferite (tăietura ar fi fost `cap-sau-acord`) fără talie între grupurile de lobi (nicio felie a profilului
+lățimii nu e mai îngustă decât capătul mai îngust cu mai mult de o grosime de rând): un singur cap în fanta dintre ele;
+`heads` = [capul], `stems`, `readings` = ["un cap", "acord"], `alternatives` = [{reading "acord", pos: pozițiile grupurilor
+cu o singură fantă}], `note`. Nu intră în indexul `alternatives` al fișierului (doar în layer3Signals). Formatul binar nu se
+schimbă.
 
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3

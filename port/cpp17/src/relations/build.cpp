@@ -212,7 +212,7 @@ Out build(const lines::Result& R) {
 	};
 	// (D11, S1-B: o masă despicată prin incidență are părți — fiecare un cap al ieșirii; amb: [i, fanta] = tăietura dintre
 	//  părțile i și i+1 e ambiguă, cu citirea „un cap” în fanta dată)
-	struct HPart { std::vector<int> lobes, slots; std::vector<Pair> pts; double x = 0, y = 0, a = 0, b = 0, axis = 0, area = 0; };
+	struct HPart { std::vector<int> lobes, slots; std::vector<Pair> pts; double x = 0, y = 0, a = 0, b = 0, axis = 0, area = 0; int posSlot = -1; std::vector<std::vector<int>> chordAlt; };
 	struct IHead { int id; double x, y, a, b, axis, area; bool hollow; int region; std::vector<int> stems; int staff = -1; std::vector<HPart> parts; std::vector<std::array<int, 2>> amb; };
 	std::vector<IHead> heads;
 	std::unordered_map<int, int> headOfRegion;
@@ -502,10 +502,74 @@ Out build(const lines::Result& R) {
 			i = j;
 		}
 		if (parts.size() < 2) continue;
+		const std::vector<Pair> pts = runPts(g.runs);
+		// (talia · sprint MUSCIMA) o tăietură ambiguă se hotărăște din cerneală când masa NU are talie între cele două grupuri de
+		//  lobi: două capete lipite se îngustează acolo unde se ating contururile lor (talia), un singur cap — o pată umplută dintr-o
+		//  mișcare — nu. Profilul lățimii masei, de-a lungul segmentului dintre centrele celor două grupuri de lobi (un pixel pe
+		//  felie, lățimea pe normala segmentului): talie = o felie din interior mai îngustă decât capătul mai îngust cu mai mult de
+		//  o grosime de rând (calibrată pe portativ; conturul unei pete trase cu pana nu tremură mai mult de o urmă a penei). Fără
+		//  talie: un cap, în fanta dintre grupuri (citirea „un cap” a ambiguității); acordul rămâne alternativa expusă (cap-fără-talie).
+		std::vector<char> mergeNext(parts.size(), 0);
+		std::vector<int> waistSlot(parts.size(), -1);
+		std::vector<std::array<int, 2>> keepAmb;
+		{
+			auto centre = [&](size_t p, double& cx, double& cy) {
+				cx = 0; cy = 0; int n = 0;
+				for (size_t l = 0; l < ls.size(); l++) if (contains(parts[p], ls[l])) { cx += M.lobes[l].x; cy += M.lobes[l].y; n++; }
+				if (n) { cx /= n; cy /= n; }
+				return n > 0;
+			};
+			const double tol = staves[Hh.staff].thickness;
+			for (const auto& a : amb) {
+				double ax, ay, bx, by;
+				bool waist = true;
+				if (centre((size_t)a[0], ax, ay) && centre((size_t)a[0] + 1, bx, by)) {
+					const double L = js::hypot(bx - ax, by - ay);
+					const int NB = std::max(2, (int)std::lround(L));
+					if (L > 0) {
+						const double ux = (bx - ax) / L, uy = (by - ay) / L;
+						std::vector<double> lo(NB + 1, js::INF), hi(NB + 1, -js::INF);
+						for (const auto& q : pts) {
+							const double t = ((q[0] - ax) * ux + (q[1] - ay) * uy) / L, sN = -(q[0] - ax) * uy + (q[1] - ay) * ux;
+							const long k = std::lround(t * NB);
+							if (k < 0 || k > NB) continue;
+							lo[k] = js::min2(lo[k], sN); hi[k] = js::max2(hi[k], sN);
+						}
+						auto wid = [&](int k) { return hi[k] >= lo[k] ? hi[k] - lo[k] + 1 : 0.0; };
+						if (wid(0) > 0 && wid(NB) > 0) {
+							double mn = js::INF;
+							for (int k = 1; k < NB; k++) mn = js::min2(mn, wid(k));
+							waist = js::min2(wid(0), wid(NB)) - mn > tol;
+						}
+					}
+				}
+				if (waist) keepAmb.push_back(a);
+				else { mergeNext[a[0]] = 1; waistSlot[a[0]] = a[1]; }
+			}
+		}
+		// (părțile contopite; indicii ambiguităților rămase, renumerotați)
+		std::vector<std::vector<int>> nparts;
+		std::vector<int> newIdx(parts.size(), -1), nPosSlot;
+		std::vector<std::vector<std::vector<int>>> nAlt;
+		for (size_t p = 0; p < parts.size(); p++) {
+			if (p > 0 && mergeNext[p - 1]) {
+				for (int v : parts[p]) nparts.back().push_back(v);
+				nPosSlot.back() = nAlt.back().empty() ? waistSlot[p - 1] : -1;
+				if (nAlt.back().empty()) nAlt.back() = {parts[p - 1], parts[p]};
+				else nAlt.back().push_back(parts[p]);
+			} else { nparts.push_back(parts[p]); nPosSlot.push_back(-1); nAlt.push_back({}); }
+			newIdx[p] = (int)nparts.size() - 1;
+		}
+		std::vector<std::array<int, 2>> amb2;
+		for (const auto& a : keepAmb) amb2.push_back({{newIdx[a[0]], a[1]}});
+		parts = std::move(nparts);
+		amb = std::move(amb2);
 		// (pixelii masei, la lobul cel mai apropiat al unei părți — DOAR pentru ieșire: centrul și mărimea fiecărui cap)
 		std::vector<HPart> P(parts.size());
-		for (size_t p = 0; p < parts.size(); p++) { P[p].slots = parts[p]; for (size_t l = 0; l < ls.size(); l++) if (contains(parts[p], ls[l])) P[p].lobes.push_back((int)l); }
-		const std::vector<Pair> pts = runPts(g.runs);
+		for (size_t p = 0; p < parts.size(); p++) {
+			P[p].slots = parts[p]; P[p].posSlot = nPosSlot[p]; P[p].chordAlt = nAlt[p];
+			for (size_t l = 0; l < ls.size(); l++) if (contains(parts[p], ls[l])) P[p].lobes.push_back((int)l);
+		}
 		for (const auto& q : pts) {
 			int bp = -1;
 			double bd = js::INF;
@@ -653,10 +717,11 @@ Out build(const lines::Result& R) {
 			double pv = 0;
 			OHead h;
 			h.id = (int)G.heads.size(); h.x = Pp.x; h.y = Pp.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.hollow = Hh.hollow;
-			// (poziția părții: fanta lobilor ei; o parte cu mai multe fante sau în afara portativului — din cerneala ei)
-			h.pos = Pp.slots.size() == 1 && slotPv(Pp.slots[0], pv) ? sign * pv : posOfPts(Hh, q, Pp.pts);
+			// (poziția părții: fanta lobilor ei; o parte cu mai multe fante sau în afara portativului — din cerneala ei; partea
+			//  contopită fără talie — fanta dintre grupurile ei)
+			h.pos = Pp.posSlot >= 0 && slotPv(Pp.posSlot, pv) ? sign * pv : Pp.slots.size() == 1 && slotPv(Pp.slots[0], pv) ? sign * pv : posOfPts(Hh, q, Pp.pts);
 			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Pp.x, Pp.y, &Pp.pts);
-			h.area = Pp.area / (S * S); h.size0 = 2 * Pp.a / S; h.size1 = 2 * Pp.b / S; h.axis = Pp.axis; h.split = true;
+			h.area = Pp.area / (S * S); h.size0 = 2 * Pp.a / S; h.size1 = 2 * Pp.b / S; h.axis = Pp.axis; h.split = Hh.parts.size() > 1;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
 			headUx[h.id] = uExtent(Pp.pts, Hh.staff);
 			headMap[Hh.id].push_back(h.id);
@@ -1075,6 +1140,22 @@ Out build(const lines::Result& R) {
 		auto hm = headMap.find(Hh.id);
 		if (hm == headMap.end()) continue;
 		for (const auto& a : Hh.amb) ambSignal({hm->second[a[0]], hm->second[a[0] + 1]}, a[1]);
+	}
+	// (talia) capul fără talie: citirea dată „un cap”, alternativa „acord” cu pozițiile grupurilor de lobi (fanta unui grup cu
+	//  o singură fantă; altfel fără poziție)
+	for (const auto& Hh : heads) {
+		auto hm = headMap.find(Hh.id);
+		if (hm == headMap.end() || hm->second.size() != Hh.parts.size()) continue;
+		for (size_t p = 0; p < Hh.parts.size(); p++) {
+			const auto& Pp = Hh.parts[p];
+			if (Pp.chordAlt.empty()) continue;
+			const int hid = hm->second[p];
+			std::vector<JV> ps;
+			for (const auto& grp : Pp.chordAlt) { double pv = 0; if (grp.size() == 1 && slotPv(grp[0], pv)) ps.push_back(jnum(sign * pv)); }
+			G.signals.push_back(jobj({{"kind", jstr("cap-fără-talie")}, {"heads", jints({hid})}, {"stems", jints(G.heads[hid].stems)}, {"readings", jstrs({"un cap", "acord"})},
+				{"alternatives", jarr({jobj({{"reading", jstr("acord")}, {"pos", jarr(ps)}})})},
+				{"note", jstr("masa cu lobi în fante diferite nu are talie între ei (nicio felie nu e mai îngustă decât capătul mai îngust cu mai mult de o grosime de rând): un singur cap; acordul cu capete lipite rămâne alternativa")}}));
+		}
 	}
 	for (const auto& c : contactAmb) {
 		auto ha = headMap.find(c.ha), hb = headMap.find(c.hb);

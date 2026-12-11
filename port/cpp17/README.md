@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -180,6 +180,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   sprint MUSCIMA)** Când exact un capăt are o regiune de mărimea unui cap — inel, ori masă cu raza discului înscris
   ≥ 0,2 S (S al portativului, calibrat pe pagină) —, acela e capul, iar celălalt capăt (joncțiunea steagului, colțul
   grinzii) devine partea liberă; semnalul `sens-din-mărime` {stems, heads, note}. Pe V1: +17 capete (FP +3).
+- **(talia, sprint MUSCIMA; `build.cpp`)** Despicarea unei mase cu lobi în fante diferite lasă o tăietură ambiguă
+  (`cap-sau-acord`: talia rând-între-spații ori două spații cu rândul dintre ele). Cerneala o hotărăște când masa NU are
+  talie: profilul lățimii ei de-a lungul segmentului dintre centrele celor două grupuri de lobi (o felie pe pixel, lățimea
+  pe normala segmentului) nu are nicio felie interioară mai îngustă decât capătul mai îngust cu mai mult de o grosime de
+  rând (calibrată pe portativ). Două capete lipite se îngustează unde se ating contururile lor; o pată umplută dintr-o
+  mișcare, nu. Fără talie: un singur cap, în fanta dintre grupuri; acordul rămâne alternativa expusă (`cap-fără-talie`
+  {heads, stems, readings ["un cap", "acord"], alternatives [{reading "acord", pos}], note}). Pe V1: talia acordurilor
+  reale 11–18 px, a capetelor alungite despicate ≤ 1,4 px (cu 6 excepții); capete FP 700 → 615, recall −3, 87 semnale.
 - **(S2)** Un candidat de tijă nu e bucată de grindă (grinda rămâne lanțul de incidență între părțile libere a ≥ 2 tije,
   cu Menger).
 - **(C4) colțul grindă–tijă**: un candidat cu regiuni la ambele extreme, dintre care exact o extremă e masă din care se

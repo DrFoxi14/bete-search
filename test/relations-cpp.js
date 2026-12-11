@@ -414,6 +414,13 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	let nz = 0;
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) nz += sz(q.relations); }
 	check(!nz && (!G0 || !sz(G0)) && (!G19 || !sz(G19)), `partitura 0° / 19° și cele ${ptl.length} de scene PT: 0 semnale sens-din-mărime (${nz})`);
+	// talia: capul despicat ambiguu fără talie devine un cap (cap-fără-talie, alternativa „acord”); capetele lipite
+	// desenate ale scenelor PT au talie — rămân cap-sau-acord (Pen Test identic), 0 semnale cap-fără-talie
+	const ft = (G) => (G.signals || []).filter((x) => x.kind === 'cap-fără-talie');
+	let nt = 0, bad2 = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) { const k = ft(q.relations); nt += k.length; if (k.length) bad2.push(s.truth.id); } }
+	check(!nt && (!G0 || !ft(G0).length) && (!G19 || !ft(G19).length), `partitura 0° / 19° și cele ${ptl.length} de scene PT: 0 semnale cap-fără-talie (${nt})${bad2.length ? ' — ' + bad2.join(', ') : ''}`);
+	for (const G of [G0, G19]) if (G) for (const x of ft(G)) check(x.heads.length === 1 && x.readings[0] === 'un cap' && x.alternatives[0].reading === 'acord', 'cap-fără-talie: un cap, alternativa acord');
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
