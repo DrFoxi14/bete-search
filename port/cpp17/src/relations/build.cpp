@@ -40,6 +40,8 @@ Out build(const lines::Result& R) {
 	// portativul din graf (Pasul 2.4); geometria doar pentru ieșire
 	StaffCore SC;
 	if (topo) SC = staffCore(T);
+	// (sprint MUSCIMA, Blocul 1) portativele din imagine: unesc / completează / înlocuiesc candidații din graf
+	if (topo && R.model) SC = fuseImageStaves(T, SC, staffImage(*R.model, R.fx, R.fy));
 	StaffGeom SG;
 	const bool hasSG = !SC.staves.empty();
 	if (hasSG) SG = staffGeometry(T, SC, lines);

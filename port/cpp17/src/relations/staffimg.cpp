@@ -1,0 +1,436 @@
+// IDSR · port C++17 · Stratul 2 · portativele din imagine (sprint MUSCIMA, Blocul 1; mandatul CLAUDE.md §7).
+// Identitatea portativului: 5 linii paralele, echidistante, mai lungi decât înălțimea lor. Totul în cadrul θ al paginii,
+// θ căutat pe toate direcțiile (nicio orizontală presupusă); mărimile sunt calibrate pe pagină: t = moda grosimii rulărilor
+// de cerneală pe normală, D = moda distanței dintre rulările subțiri (≤ 2t) consecutive. Fără px absoluți.
+//   1. θ = argmax Σ h² · L / n² (h = histograma proiecției cernelii pe normală, n = cerneala, L = întinderea proiecției:
+//      concentrarea adimensională), grosier pe 180°, apoi fin în jurul maximului.
+//   2. Masca rotită în cadrul (u, v) (cel mai apropiat vecin).
+//   3. Pe fiecare coloană u: pieptenele = 5 rulări subțiri cu pasul D ± max(t, D/5) (lanțul lacom de jos în sus pe v).
+//   4. Pistele: un pieptene continuă pista (gol ≤ 6 D) cu linia de sus la ≤ max(t, D/5); pistele aceleiași poziții se unesc
+//      peste goluri;
+//      două piste care se suprapun și pe u și pe v (piepteni care împart linii: fereastra decalată) nu pot fi amândouă
+//      portative — rămâne cea cu mai multe coloane; un portativ e mai lung decât înalt (întinderea ≥ 4 D).
+//   5. Liniile: mediana pe coșuri de lățime D; întinderea se prelungește cât timp majoritatea liniilor (≥ 3 din 5) are
+//      cerneală la poziția lor (golurile ≤ D).
+// Fuziunea cu candidații din graf (staffCore), doar dacă direcția rândurilor lor e la ≤ 6° de θ: rândurile primesc
+// trăsăturile deschise ale Stratului 1 care stau la ≤ 1.5 t de o linie (cel mult t puncte în afară) și sunt alungite de-a
+// lungul ei, fără vârf liber în interiorul portativului și, la un candidat existent, doar dincolo de întinderea rândului
+// lui; un candidat aliniat (rang k ↔ linia k, în ordine sau inversă) se unește, unul contrazis (rangurile pe alte linii:
+// fereastra decalată) cade, iar un portativ din imagine fără candidat devine portativ nou dacă fiecare linie are cel
+// puțin o trăsătură.
+#pragma STDC FP_CONTRACT OFF
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+#include "relations.hpp"
+
+namespace relations {
+
+double ImgStaff::vAt(int k, double u) const {
+	const auto& U = us;
+	const auto& Vk = vs[k];
+	if (U.empty()) return 0;
+	if (u <= U.front()) return Vk.front();
+	if (u >= U.back()) return Vk.back();
+	size_t i = std::upper_bound(U.begin(), U.end(), u) - U.begin();
+	const double a = (u - U[i - 1]) / (U[i] - U[i - 1]);
+	return Vk[i - 1] * (1 - a) + Vk[i] * a;
+}
+
+namespace {
+double medianD(std::vector<double> a) {
+	if (a.empty()) return 0;
+	std::sort(a.begin(), a.end());
+	return a[a.size() >> 1];
+}
+int modeOf(const std::map<int, long long>& h) {
+	int k = 0;
+	long long b = -1;
+	for (const auto& kv : h) if (kv.second > b) { b = kv.second; k = kv.first; } // (egalitate: valoarea mai mică)
+	return k;
+}
+} // namespace
+
+ImgStaves staffImage(const lines::InkModel& M, double fx, double fy) {
+	ImgStaves out;
+	out.fx = fx; out.fy = fy;
+	const int W = M.W, H = M.H, w = W - 2, h = H - 2;
+	if (w <= 0 || h <= 0 || M.m.size() != (size_t)W * H) return out;
+	auto ink = [&](long x, long y) { return x >= 0 && y >= 0 && x < w && y < h && M.m[(size_t)(y + 1) * W + x + 1]; };
+	std::vector<int> px;
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (ink(x, y)) { px.push_back(x); px.push_back(y); }
+	const size_t np = px.size() / 2;
+	if (np < 16) return out;
+	// 1. θ
+	const long off = (long)w + h + 2;
+	std::vector<double> hist((size_t)(2 * off + 2), 0.0);
+	auto energy = [&](double th, size_t step) {
+		std::fill(hist.begin(), hist.end(), 0.0);
+		const double c = js::cos(th), s = js::sin(th);
+		for (size_t i = 0; i < np; i += step) {
+			const long b = std::lround(-px[2 * i] * s + px[2 * i + 1] * c) + off;
+			if (b >= 0 && b < (long)hist.size()) hist[(size_t)b] += 1;
+		}
+		// (concentrarea adimensională: Σ h² raportat la cerneala răspândită uniform pe întinderea L a proiecției, n² / L —
+		//  altfel direcția cu mai puține coșuri, latura scurtă a paginii, ar câștiga singură)
+		double e = 0, n = 0;
+		long lo = -1, hi = -1;
+		for (size_t b = 0; b < hist.size(); b++) if (hist[b] > 0) { e += hist[b] * hist[b]; n += hist[b]; if (lo < 0) lo = (long)b; hi = (long)b; }
+		return n > 0 ? e * (double)(hi - lo + 1) / (n * n) : 0.0;
+	};
+	const double DEG = js::PI / 180;
+	double bestA = 0, bestE = -1;
+	for (int i = 0; i < 360; i++) { const double a = -90 + 0.5 * i, e = energy(a * DEG, 2); if (e > bestE) { bestE = e; bestA = a; } }
+	{
+		const double a0 = bestA;
+		bestE = -1;
+		for (int i = 0; i <= 50; i++) { const double a = a0 - 0.5 + 0.02 * i, e = energy(a * DEG, 1); if (e > bestE) { bestE = e; bestA = a; } }
+	}
+	const double th = bestA * DEG, c = js::cos(th), s = js::sin(th);
+	out.th = th;
+	// 2. masca rotită
+	double umin = 1e300, umax = -1e300, vmin = 1e300, vmax = -1e300;
+	for (const auto& q : std::vector<std::array<double, 2>>{{0, 0}, {(double)w, 0}, {0, (double)h}, {(double)w, (double)h}}) {
+		const double u = q[0] * c + q[1] * s, v = -q[0] * s + q[1] * c;
+		umin = std::min(umin, u); umax = std::max(umax, u); vmin = std::min(vmin, v); vmax = std::max(vmax, v);
+	}
+	const long u0 = (long)std::floor(umin), v0 = (long)std::floor(vmin);
+	const long RW = (long)std::ceil(umax) - u0 + 1, RH = (long)std::ceil(vmax) - v0 + 1;
+	std::vector<uint8_t> R((size_t)RW * RH, 0);
+	for (long v = 0; v < RH; v++) for (long u = 0; u < RW; u++) {
+		const double U = (double)(u + u0), V = (double)(v + v0);
+		if (ink(std::lround(U * c - V * s), std::lround(U * s + V * c))) R[(size_t)v * RW + u] = 1;
+	}
+	auto at = [&](long u, long v) { return u >= 0 && v >= 0 && u < RW && v < RH && R[(size_t)v * RW + u]; };
+	// rulările unei coloane: [început, lungime]
+	std::vector<std::array<long, 2>> runs;
+	auto colRuns = [&](long u) {
+		runs.clear();
+		long v = 0;
+		while (v < RH) {
+			if (!R[(size_t)v * RW + u]) { v++; continue; }
+			const long a = v;
+			while (v < RH && R[(size_t)v * RW + u]) v++;
+			runs.push_back({a, v - a});
+		}
+	};
+	std::map<int, long long> hb;
+	for (long u = 0; u < RW; u++) { colRuns(u); for (const auto& r : runs) hb[(int)r[1]]++; }
+	const int t = modeOf(hb);
+	if (t < 1) return out;
+	std::map<int, long long> hd;
+	std::vector<double> cs;
+	for (long u = 0; u < RW; u++) {
+		colRuns(u);
+		cs.clear();
+		for (const auto& r : runs) if (r[1] <= 2 * t) cs.push_back((double)r[0] + (double)(r[1] - 1) / 2);
+		for (size_t i = 1; i < cs.size(); i++) hd[(int)std::lround(cs[i] - cs[i - 1])]++;
+	}
+	const int D = modeOf(hd);
+	if (D <= 2 * t) return out;
+	const double eps = std::max((double)t, (double)D / 5);
+	out.t = t; out.D = D;
+	// 3. pieptenii
+	struct Hit { long u; std::array<double, 5> c; };
+	std::vector<Hit> hits;
+	for (long u = 0; u < RW; u++) {
+		colRuns(u);
+		cs.clear();
+		for (const auto& r : runs) if (r[1] <= 2 * t) cs.push_back((double)r[0] + (double)(r[1] - 1) / 2);
+		for (size_t i = 0; i < cs.size(); i++) {
+			std::array<double, 5> cc{};
+			cc[0] = cs[i];
+			int n = 1;
+			size_t j = i;
+			while (n < 5) {
+				size_t nx = cs.size();
+				for (size_t k = j + 1; k < cs.size(); k++) {
+					const double d = cs[k] - cc[n - 1];
+					if (d > D + eps) break;
+					if (std::fabs(d - D) <= eps) { nx = k; break; }
+				}
+				if (nx == cs.size()) break;
+				cc[n++] = cs[nx];
+				j = nx;
+			}
+			if (n == 5) hits.push_back(Hit{u, cc});
+		}
+	}
+	// 4. pistele
+	struct Track { std::vector<int> hs; long uF = 0, uL = 0; double c0L = 0, cm = 0; };
+	std::vector<Track> tracks;
+	for (int i = 0; i < (int)hits.size(); i++) {
+		const Hit& Hh = hits[i];
+		int tb = -1;
+		double bd = 1e300;
+		for (int k = 0; k < (int)tracks.size(); k++) {
+			const Track& T = tracks[k];
+			if ((double)(Hh.u - T.uL) > 6.0 * D) continue;
+			const double d = std::fabs(T.c0L - Hh.c[0]);
+			if (d <= eps && d < bd) { bd = d; tb = k; }
+		}
+		if (tb < 0) { tracks.push_back(Track{}); tb = (int)tracks.size() - 1; tracks[tb].uF = Hh.u; }
+		tracks[tb].hs.push_back(i);
+		tracks[tb].uL = Hh.u;
+		tracks[tb].c0L = Hh.c[0];
+	}
+	// (capătul pistei: mediana pieptenilor din ultimul / primul pas D al ei)
+	auto endC = [&](const Track& T, bool last) {
+		std::vector<double> a;
+		for (int i : T.hs) if (last ? (double)(T.uL - hits[i].u) <= D : (double)(hits[i].u - T.uF) <= D) a.push_back(hits[i].c[0]);
+		return medianD(a);
+	};
+	auto medC = [&](const Track& T) { std::vector<double> a; for (int i : T.hs) a.push_back(hits[i].c[0]); return medianD(a); };
+	for (bool merged = true; merged;) {
+		merged = false;
+		std::stable_sort(tracks.begin(), tracks.end(), [](const Track& a, const Track& b) { return a.uF < b.uF; });
+		for (size_t i = 0; i < tracks.size() && !merged; i++) for (size_t j = 0; j < tracks.size() && !merged; j++) {
+			if (i == j) continue;
+			Track& A = tracks[i];
+			const Track& B = tracks[j];
+			if (B.uF <= A.uL) continue;
+			const double ca = endC(A, true);
+			if (std::fabs(ca - endC(B, false)) > eps) continue;
+			bool between = false;
+			for (size_t k = 0; k < tracks.size(); k++) if (k != i && k != j && tracks[k].uF > A.uL && tracks[k].uL < B.uF && std::fabs(medC(tracks[k]) - ca) <= eps) between = true;
+			if (between) continue;
+			A.hs.insert(A.hs.end(), B.hs.begin(), B.hs.end());
+			A.uL = B.uL; A.c0L = B.c0L;
+			tracks.erase(tracks.begin() + (long)j);
+			merged = true;
+		}
+	}
+	for (auto& T : tracks) T.cm = medC(T);
+	std::stable_sort(tracks.begin(), tracks.end(), [](const Track& a, const Track& b) { return a.hs.size() != b.hs.size() ? a.hs.size() > b.hs.size() : a.uF < b.uF; });
+	std::vector<const Track*> keep;
+	for (const auto& T : tracks) {
+		if ((double)(T.uL - T.uF) < 4.0 * D) continue;
+		bool bad = false;
+		for (const Track* K : keep) if (std::fabs(T.cm - K->cm) <= 4.0 * D + eps && T.uF <= K->uL && T.uL >= K->uF) bad = true;
+		if (!bad) keep.push_back(&T);
+	}
+	std::stable_sort(keep.begin(), keep.end(), [](const Track* a, const Track* b) { return a->cm < b->cm; });
+	// 5. liniile și întinderea
+	for (const Track* T : keep) {
+		ImgStaff S;
+		std::map<long, std::array<std::vector<double>, 6>> bins; // coș → u, linia 0..4
+		for (int i : T->hs) {
+			auto& b = bins[(hits[i].u - T->uF) / D];
+			b[5].push_back((double)hits[i].u);
+			for (int k = 0; k < 5; k++) b[k].push_back(hits[i].c[k]);
+		}
+		for (auto& kv : bins) {
+			S.us.push_back(medianD(kv.second[5]) + (double)u0);
+			for (int k = 0; k < 5; k++) S.vs[k].push_back(medianD(kv.second[k]) + (double)v0);
+		}
+		// (coșuri cu aceeași mediană u: păstrează ordinea strict crescătoare)
+		for (size_t i = 1; i < S.us.size(); i++) if (!(S.us[i] > S.us[i - 1])) S.us[i] = S.us[i - 1] + 0.5;
+		auto inkCount = [&](long u) {
+			int n = 0;
+			for (int k = 0; k < 5; k++) {
+				const double vv = S.vAt(k, (double)(u + u0)) - (double)v0;
+				bool any = false;
+				for (long dv = -t; dv <= t && !any; dv++) if (at(u, std::lround(vv) + dv)) any = true;
+				if (any) n++;
+			}
+			return n;
+		};
+		long lo = T->uF, hi = T->uL;
+		for (long u = T->uF - 1, miss = 0; u >= 0 && miss <= D; u--) { if (inkCount(u) >= 3) { lo = u; miss = 0; } else miss++; }
+		for (long u = T->uL + 1, miss = 0; u < RW && miss <= D; u++) { if (inkCount(u) >= 3) { hi = u; miss = 0; } else miss++; }
+		S.u0 = (double)(lo + u0); S.u1 = (double)(hi + u0);
+		S.cols = (int)T->hs.size();
+		out.staves.push_back(std::move(S));
+	}
+	out.ok = true;
+	return out;
+}
+
+StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS) {
+	if (!IS.ok || IS.staves.empty()) return SC;
+	const auto& strokes = T.strokes;
+	const auto& edges = T.g->edges;
+	const int N = (int)strokes.size();
+	// (siguranța: dacă graful are deja portative, direcția lor — media pe unghi dublu a rândurilor, ponderată cu cerneala —
+	//  trebuie să fie cea din imagine, la ≤ 6°: pragul de consens aprobat pentru Stratul 2; altfel imaginea nu se folosește)
+	{
+		double sx = 0, sy = 0;
+		for (const auto& St : SC.staves) for (const auto& r : St.rows) {
+			std::vector<Pair> p;
+			for (int z : r) for (int e : strokes[z].edges) for (const auto& q : edges[e].points) p.push_back(q);
+			if (p.size() < 2) continue;
+			double mx = 0, my = 0;
+			for (const auto& q : p) { mx += q[0]; my += q[1]; }
+			mx /= (double)p.size(); my /= (double)p.size();
+			double xx = 0, yy = 0, xy = 0;
+			for (const auto& q : p) { const double dx = q[0] - mx, dy = q[1] - my; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+			const double a2 = js::atan2(2 * xy, xx - yy);
+			sx += (double)p.size() * js::cos(a2); sy += (double)p.size() * js::sin(a2);
+		}
+		if (sx != 0 || sy != 0) {
+			const double thG = js::atan2(sy, sx) / 2, thI = js::atan2(js::sin(IS.th) * IS.fy, js::cos(IS.th) * IS.fx);
+			double d = std::fmod(std::fabs(thG - thI), js::PI);
+			if (d > js::PI / 2) d = js::PI - d;
+			if (d > 6 * js::PI / 180) return SC;
+		}
+	}
+	const double c = js::cos(IS.th), s = js::sin(IS.th), tol = 1.5 * IS.t, D = IS.D;
+	// trăsăturile deschise în cadrul (u, v) de lucru
+	struct UV { std::vector<std::array<double, 2>> p; double ua = 1e300, ub = -1e300, va = 1e300, vb = -1e300; };
+	std::vector<UV> uv(N);
+	for (const auto& z : strokes) {
+		if (z.closed || z.ends.size() != 2) continue;
+		UV& o = uv[z.id];
+		for (int e : z.edges) for (const auto& q : edges[e].points) {
+			const double xw = (q[0] + 0.5) / IS.fx - 0.5, yw = (q[1] + 0.5) / IS.fy - 0.5;
+			const double u = xw * c + yw * s, v = -xw * s + yw * c;
+			o.p.push_back({u, v});
+			o.ua = std::min(o.ua, u); o.ub = std::max(o.ub, u); o.va = std::min(o.va, v); o.vb = std::max(o.vb, v);
+		}
+	}
+	// banda fiecărei linii: trăsăturile întregi la ≤ tol de linie, alungite de-a lungul ei
+	const int NS = (int)IS.staves.size();
+	std::vector<std::array<std::vector<int>, 5>> band(NS);
+	for (int z = 0; z < N; z++) {
+		const UV& o = uv[z];
+		if (o.p.empty() || o.ub - o.ua < o.vb - o.va) continue;
+		for (int si = 0; si < NS; si++) {
+			const ImgStaff& S = IS.staves[si];
+			if (o.ua < S.u0 - D || o.ub > S.u1 + D) continue;
+			for (int k = 0; k < 5; k++) {
+				// (abaterile scheletului la joncțiunile cu simboluri groase: cel mult t puncte în afara benzii — zgomotul de
+				//  lungimea grosimii liniei)
+				int outN = 0;
+				for (const auto& q : o.p) if (!(std::fabs(q[1] - S.vAt(k, q[0])) <= tol) && ++outN > IS.t) break;
+				if (outN <= IS.t) { band[si][k].push_back(z); break; }
+			}
+		}
+	}
+	// rangul fiecărei trăsături în candidații din graf
+	struct RK { int st = -1, r = -1; };
+	std::vector<RK> rankOf(N);
+	for (int j = 0; j < (int)SC.staves.size(); j++) for (int r = 0; r < 5; r++) for (int z : SC.staves[j].rows[r]) rankOf[z] = RK{j, r};
+	std::vector<char> consumed(SC.staves.size(), 0), taken(N, 0);
+	StaffCore out;
+	out.signals = SC.signals;
+	std::vector<CoreStaff> made;
+	int nChanged = 0;
+	for (int si = 0; si < NS; si++) {
+		// candidații de pe acest portativ: pe fiecare rang, linia cu cele mai multe puncte
+		std::map<int, std::array<std::array<double, 5>, 5>> on;
+		for (int k = 0; k < 5; k++) for (int z : band[si][k]) {
+			const RK& q = rankOf[z];
+			if (q.st < 0 || consumed[q.st]) continue;
+			auto it = on.find(q.st);
+			if (it == on.end()) { std::array<std::array<double, 5>, 5> zero{}; it = on.emplace(q.st, zero).first; }
+			it->second[q.r][k] += (double)uv[z].p.size();
+		}
+		std::vector<std::pair<int, int>> aligned; // (candidat, sens: +1 rang k ↔ linia k, −1 rang k ↔ linia 4 − k)
+		std::vector<int> contra;
+		for (const auto& kv : on) {
+			bool up = true, dn = true;
+			int def = 0;
+			for (int r = 0; r < 5; r++) {
+				int bk = -1;
+				double bn = 0;
+				for (int k = 0; k < 5; k++) if (kv.second[r][k] > bn) { bn = kv.second[r][k]; bk = k; }
+				if (bk < 0) continue;
+				def++;
+				if (bk != r) up = false;
+				if (bk != 4 - r) dn = false;
+			}
+			if (def && (up || dn)) aligned.push_back({kv.first, up ? 1 : -1});
+			else contra.push_back(kv.first);
+		}
+		CoreStaff St;
+		for (const auto& a : aligned) {
+			const CoreStaff& C = SC.staves[a.first];
+			for (int r = 0; r < 5; r++) {
+				const int k = a.second > 0 ? r : 4 - r;
+				for (int z : C.rows[r]) if (!taken[z]) { St.rows[k].push_back(z); taken[z] = 1; }
+			}
+			for (int z : C.witnesses) St.witnesses.push_back(z);
+			for (int z : C.proposers) St.proposers.push_back(z);
+			consumed[a.first] = 1;
+		}
+		for (int j : contra) consumed[j] = 1;
+		// eliberează trăsăturile candidaților contraziși (nu sunt rânduri ale altui portativ)
+		// continuitatea liniei: o trăsătură din bandă intră în rând doar dacă la FIECARE capăt linia continuă — o altă trăsătură
+		// a aceluiași rând sau din banda aceleiași linii pleacă din nodul capătului — ori capătul e la marginea portativului
+		// (≤ D de capetele lui). Tăierea e punctul fix cel mai mare: lanțurile atârnate (un steag, un fragment izolat, o grindă
+		// care pleacă din linie spre vârful unei tije) cad cu totul.
+		int added = 0;
+		const ImgStaff& IMS = IS.staves[si];
+		auto nodeU = [&](int n) { const auto& Nd = T.g->nodes[n]; const double xw = (Nd.x + 0.5) / IS.fx - 0.5, yw = (Nd.y + 0.5) / IS.fy - 0.5; return xw * c + yw * s; };
+		for (int k = 0; k < 5; k++) {
+			std::vector<char> inRow(N, 0), elig(N, 0);
+			// (un candidat din graf aliniat își păstrează interiorul: rândul lui crește doar dincolo de capetele întinderii lui —
+			//  în interior, cerneala din bandă poate fi peretele comun al unui cap cu linia, ambiguu sub Single-Pen)
+			double ra = 1e300, rb = -1e300;
+			for (int z : St.rows[k]) { inRow[z] = 1; if (!uv[z].p.empty()) { ra = std::min(ra, uv[z].ua); rb = std::max(rb, uv[z].ub); } }
+			std::vector<int> cand;
+			for (int z : band[si][k]) if (!taken[z] && (rankOf[z].st < 0 || consumed[rankOf[z].st])) {
+				if (!aligned.empty() && ra <= rb && !(uv[z].ub <= ra || uv[z].ua >= rb)) continue;
+				cand.push_back(z); elig[z] = 1;
+			}
+			// (vârful liber: un capăt din interiorul portativului fără nicio altă trăsătură și fără masă — un fragment de steag,
+			//  o liniuță, un punct; o linie de portativ nu se termină în mijlocul portativului)
+			std::vector<char> keepZ(N, 0);
+			for (int z : cand) {
+				bool ok = true;
+				for (int n : strokes[z].ends) {
+					const double un = nodeU(n);
+					if (un <= IMS.u0 + D || un >= IMS.u1 - D) continue;
+					if (!T.g->nodes[n].masses.empty()) continue;
+					bool other = false;
+					for (int y : T.strokesAt[n]) if (y != z) { other = true; break; }
+					if (!other) { ok = false; break; }
+				}
+				keepZ[z] = ok ? 1 : 0;
+			}
+			for (int z : cand) elig[z] = keepZ[z];
+			for (int z : cand) if (elig[z]) { St.rows[k].push_back(z); taken[z] = 1; added++; }
+		}
+		bool full = true;
+		for (int k = 0; k < 5; k++) if (St.rows[k].empty()) full = false;
+		const char* action = aligned.empty() ? "nou" : aligned.size() > 1 ? "unit" : "completat";
+		if (!full) {
+			for (int k = 0; k < 5; k++) for (int z : St.rows[k]) taken[z] = 0;
+			for (const auto& a : aligned) consumed[a.first] = 0;
+			for (int j : contra) consumed[j] = 0;
+			nChanged++;
+			out.signals.push_back(jobj({{"kind", jstr("portativ-din-imagine")}, {"action", jstr("fără-rânduri")}, {"cols", jnum(IS.staves[si].cols)}, {"note", jstr("pieptenele de 5 linii nu are trăsături ale Stratului 1 pe fiecare linie")}}));
+			continue;
+		}
+		for (int k = 0; k < 5; k++) St.rows[k] = sortedInts(St.rows[k]);
+		// martorii unui portativ nou: trăsăturile care ating toate cele 5 rânduri
+		if (St.witnesses.empty()) {
+			std::vector<int> rk(N, -1);
+			for (int k = 0; k < 5; k++) for (int z : St.rows[k]) rk[z] = k;
+			for (const auto& z : strokes) {
+				if (rk[z.id] >= 0 || z.closed) continue;
+				int mask = 0;
+				for (int n : z.nodes) for (int y : T.strokesAt[n]) if (y != z.id && rk[y] >= 0) mask |= 1 << rk[y];
+				if (mask == 31) St.witnesses.push_back(z.id);
+			}
+		}
+		St.witnesses = sortedInts(St.witnesses);
+		St.proposers = sortedInts(St.proposers);
+		std::vector<int> dropped(contra.begin(), contra.end());
+		const bool changed = aligned.size() != 1 || added > 0 || !dropped.empty();
+		if (changed) { nChanged++; out.signals.push_back(jobj({{"kind", jstr("portativ-din-imagine")}, {"action", jstr(action)}, {"cols", jnum(IS.staves[si].cols)}, {"added", jnum(added)}, {"dropped", jnum((double)dropped.size())}, {"note", jstr("5 linii echidistante în imagine (θ, t, D calibrate pe pagină); rândurile = trăsăturile din banda liniilor")}})); }
+		made.push_back(std::move(St));
+	}
+	for (auto& St : made) out.staves.push_back(std::move(St));
+	for (size_t j = 0; j < SC.staves.size(); j++) if (!consumed[j]) {
+		bool clash = false;
+		for (const auto& r : SC.staves[j].rows) for (int z : r) if (taken[z]) clash = true;
+		if (!clash) out.staves.push_back(SC.staves[j]);
+	}
+	if (nChanged) out.signals.push_back(jobj({{"kind", jstr("portative-imagine")}, {"thetaDeg", jnum(IS.th * 180 / js::PI)}, {"t", jnum(IS.t)}, {"D", jnum(IS.D)}, {"staves", jnum((double)NS)}}));
+	return out;
+}
+
+} // namespace relations

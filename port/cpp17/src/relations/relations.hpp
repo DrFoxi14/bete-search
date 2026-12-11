@@ -87,6 +87,15 @@ void strokeIndex(const lines::Graph& g, Topo& T);
 struct CoreStaff { std::array<std::vector<int>, 5> rows; std::vector<int> witnesses, proposers; };
 struct StaffCore { std::vector<CoreStaff> staves; std::vector<JV> signals; };
 StaffCore staffCore(const Topo& T);
+// (sprint MUSCIMA, Blocul 1) portativele din imagine: θ din energia proiecției cernelii (toate direcțiile), t și D din
+// rulările pe normală (calibrate pe pagină), pieptenele de 5 rulări subțiri echidistante pe coloanele cadrului θ, urmărit
+// pe direcția liniilor; liniile = mediane pe coșuri de lățime D (cadrul de lucru al măștii, u = x cos θ + y sin θ)
+struct ImgStaff { double u0 = 0, u1 = 0; int cols = 0; std::vector<double> us; std::array<std::vector<double>, 5> vs; double vAt(int k, double u) const; };
+struct ImgStaves { bool ok = false; double th = 0, t = 0, D = 0, fx = 1, fy = 1; std::vector<ImgStaff> staves; };
+ImgStaves staffImage(const lines::InkModel& M, double fx, double fy);
+// fuziunea: candidații Stratului 2 aliniați cu un portativ din imagine se unesc și primesc trăsăturile din banda liniilor;
+// cei contrazis de imagine (ferestre decalate) cad; un portativ din imagine fără candidat devine portativ nou
+StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS);
 
 // ------------------------------------------------------------------ 3. geometria portativelor (doar ieșire și ordine)
 struct RowRef { int staff = -1, row = -1; };

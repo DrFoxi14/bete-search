@@ -38,3 +38,11 @@ Before writing or editing ANY detection, relation, or classification logic, you 
 ## 6. Code Conventions
 - Use **tab indentation** in all source files.
 - Keep logic deterministic, minimal, and transparent.
+
+## 7. Sprint mandate (branch `idsr/muscima-sprint` only, user decision 2026-12-11)
+On this branch the user unbound the architecture for MUSCIMA++. This section overrides §3 and §4 where they conflict, and only here.
+- **Still forbidden:** fixed absolute pixel / centimetre thresholds; rigid stem length or height windows (a stem can be drawn as short or as long as the writer likes); any assumption of page horizontal / vertical (everything relative to the frame θ, S of the page / staff, rotation invariant); neural networks / ML black boxes (100% deterministic, inspectable C++17, tab indentation); Layer 4 lies (`test/corpus-l4.js --mutate` and V1 with the D-L6 meter stay at 0 lies; `test/pentest.js` keeps `m.onest` 86/86).
+- **Allowed:** the real image (ink pixels, contours, connected components) in Layers 1–3, not only the 1-px skeleton; quantities auto-calibrated per page / per staff (median pen and staff-line thickness of the current page, local ink density, curvature, component aspect ratio, projections on θ and on the normal θ + 90°, ink profiles along lines and at stem ends); dedicated modules for staves and symbols (clefs, key signatures, accidentals, rests, time-signature digits, text / dynamics) that combine relative geometry, topology and position / order context on the staff.
+- **Rebaselines:** `corpus-l4` and `pentest` may be rebaselined on this branch only when a block brings real gains with no lie and no honesty regression; every difference is documented.
+- **Data:** only V1 MUSCIMA++ (15 pages), `corpus-l4`, `pentest`, `brain-cpp`, `idsr-format`, `app-e2e`, `relations-cpp` and the stress pages. V2 and Holdout are never read, run or inspected.
+- The §5 pre-code statement stays mandatory; it now names the auto-calibrated quantity used, if any.

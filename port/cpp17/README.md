@@ -132,6 +132,29 @@ Pragurile acoperă modelul de mână al Pen Test-ului (pași ±35 %, linie scăp
   care lipsesc se termină în joncțiuni cu simboluri, nu în vârfuri de peniță: continuitatea locală coliniară e murdară
   (pilotul P5), banda unui rang nu. Pe V1: portative OK 34 → 40, 0 amestecate.
 
+**Portativele din imagine** (sprint MUSCIMA, Blocul 1; CLAUDE.md §7, doar pe ramura `idsr/muscima-sprint`;
+`src/relations/staffimg.cpp`). Stratul 2 citește și masca de cerneală a Stratului 1 (`InkModel`, cadrul de lucru), cu
+mărimi calibrate pe pagină, fără prag în px și fără orizontală presupusă:
+- **θ**: direcția cu cea mai mare concentrare a proiecției cernelii, Σ h² · L / n² (h = histograma pe normală, n =
+  cerneala, L = întinderea proiecției; adimensională, deci latura scurtă a paginii nu câștigă), căutată pe toate cele
+  180° (grosier la 0,5°, apoi fin la 0,02°);
+- **t** = moda lungimilor rulărilor de cerneală pe normala lui θ (grosimea liniei), **D** = moda distanțelor dintre
+  centrele rulărilor subțiri (≤ 2t) consecutive (pasul liniilor); toleranța transversală eps = max(t, D/5);
+- **pieptenii**: pe fiecare coloană a cadrului θ, 5 rulări subțiri consecutive echidistante la eps; urmărirea lor de-a
+  lungul liniilor (gol ≤ 6D, deplasare ≤ eps), unirea pistelor coliniare, dominanța (pista mai mică suprapusă la ≤ 4D +
+  eps cade), întinderea ≥ 4D; liniile = mediane pe coșuri de lățimea D, extinse cât timp ≥ 3 din 5 linii au cerneală.
+**Fuziunea** (`fuseImageStaves`, după `staffCore`): imaginea se folosește doar dacă direcția rândurilor candidaților din
+graf (media pe unghi dublu, ponderată cu cerneala) e la ≤ 6° de θ (pragul de consens aprobat). Trăsăturile din banda
+liniei k: deschise, alungite de-a lungul liniei, cu cel mult t puncte la > 1,5 t de linie (abaterile scheletului la
+joncțiuni). Un candidat din graf cu rangurile pe liniile unui portativ din imagine (în orice sens) e păstrat și
+completat; candidații contrazis de imagine cad; un portativ din imagine fără candidat devine portativ nou, dacă toate
+cele 5 rânduri au cerneală. Banda intră în rânduri doar dincolo de întinderea rândului existent (în interior, cerneala
+din bandă poate fi peretele comun al unui cap cu linia) și doar fără **vârf liber**: un capăt din interiorul portativului
+(la > D de capetele lui) fără altă trăsătură și fără masă — o linie de portativ nu se termină în mijlocul portativului
+(steagul izolat, liniuța, punctul rămân simboluri). Semnalele (doar când fuziunea schimbă ceva): `portativ-din-imagine`
+`{action: nou | completat | unit | fără-rânduri, cols, added, dropped, note}` și, pe pagină, `portative-imagine`
+`{thetaDeg, t, D, staves}`. Pe V1: portative OK 40 → 91 / 94, 0 amestecate; grinzi găsite 148 → 226.
+
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
 
 **Tijele — stem-first** (Stratul 3, `src/relations/notes.cpp` · `noteCore`; deciziile D-SF-1…6 din 2026-12-10, pilotul

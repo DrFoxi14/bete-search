@@ -5,6 +5,7 @@
      [1] partitura la 0° și 19°: fără `rânduri-atinse`, fiecare grindă desenată pe toate tijele ei, niciun cap inventat
      [2] vârful comun (P-SYM1): pozitiv pe scene ale corpusului de simboluri (steaguri, chei), negativ pe note și acorduri
      [3] inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d: pozitiv pe corpus, negativ pe note și acorduri
+     [4] portativele din imagine (sprint MUSCIMA): pozitiv P10d#5, negativ pagina de stres 26 × 1 și partitura de la [1]
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -277,5 +278,42 @@ console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENS
 		if (r2) check(kindOf(r2.relations, 'sens-tijă-nedecis').length > 0, `${SENS_ON}: SENS rămâne activ (${kindOf(r2.relations, 'sens-tijă-nedecis').length} semnale sens-tijă-nedecis)`);
 	}
 }
+// ------------------------------------------------------------------ [4] Stratul 2 · portativele din imagine (sprint MUSCIMA)
+// staffImage + fuseImageStaves: θ din energia adimensională a proiecției cernelii, 5 linii echidistante în rulările pe
+// normală (t, D calibrate pe pagină), fuziunea cu candidații grafului (direcția lor la ≤ 6° de cea a imaginii; altfel
+// imaginea nu se folosește), absorbția trăsăturilor din bandă fără vârf liber în interiorul portativului.
+//   POZITIV — P10d#5 (două portative, Mensurstrich: graful nu le găsea): portativele adevărate, cu semnalul
+//   `portativ-din-imagine`. NEGATIV — pagina de stres 26 × 1 (latura scurtă a paginii nu câștigă θ: energia e raportată la
+//   întinderea proiecției): 26 de portative, niciun semnal `portativ-din-imagine`; partitura de la [1] (0° / 19°): 2
+//   portative, niciun portativ `nou` din imagine.
+console.log('\n[4] Stratul 2 · portativele din imagine (staffImage + fuseImageStaves)');
+{
+	const PS = require('./pentest-scenes.js');
+	const pos = PS.p10().find((s) => s.id === 'P10d#5').make();
+	const neg = PS.stress().find((s) => s.id === 'P10s#26x1').make();
+	const out = EC.runBatch([
+		{ id: 'pos', image: { gray: pos.gray, width: pos.w, height: pos.h } },
+		{ id: 'neg', image: { gray: neg.gray, width: neg.w, height: neg.h } },
+	]);
+	const img = (G) => (G.staffSignals || []).filter((s) => s.kind === 'portativ-din-imagine');
+	const rp = out.get('pos'), rn = out.get('neg');
+	if (!rp || !rp.ok) check(false, `P10d#5: motorul C++ a dat eroare: ${rp ? rp.error : 'fără răspuns'}`);
+	else {
+		const G = rp.relations;
+		check(G.staves.length === pos.truth.staves.length, `P10d#5: ${pos.truth.staves.length} portative (${G.staves.length})`);
+		check(img(G).length > 0, `P10d#5: semnalul portativ-din-imagine (${img(G).map((s) => s.action).join(', ') || '–'})`);
+	}
+	if (!rn || !rn.ok) check(false, `P10s#26x1: motorul C++ a dat eroare: ${rn ? rn.error : 'fără răspuns'}`);
+	else {
+		const G = rn.relations;
+		check(G.staves.length === 26, `P10s#26x1: 26 de portative (${G.staves.length})`);
+		check(!img(G).length, `P10s#26x1: niciun semnal portativ-din-imagine (${img(G).length})`);
+	}
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) {
+		const nou = img(G).filter((s) => s.action === 'nou');
+		check(G.staves.length === 2 && !nou.length, `${deg}°: 2 portative, niciun portativ nou din imagine (${G.staves.length}, nou ${nou.length})`);
+	}
+}
+
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = fails ? 1 : 0;
