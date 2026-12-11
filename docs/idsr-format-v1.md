@@ -268,6 +268,10 @@ numit rămâne fără citire (`flags` fără readable, `why` conține `inel-cu-b
 `sens-tijă-nedecis` numește acum și tije cu regiuni distincte la ambele capete, fără cap atașat (care capăt e capul nu se
 decide): `stems` = [tija], `heads` = capetele de ieșire de pe acele regiuni (adesea niciunul). Formatul binar nu se schimbă (`layer3Signals` = `list<val>`, `why` = `list<str>`).
 
+(sprint MUSCIMA, Blocul 3) `tijă-din-grindă` — un candidat de tijă fără regiune, prins la un capăt de o grindă care leagă
+capete de tije de aceeași parte, devine tijă cu capul dat de masa de la ≤ ½ S de celălalt capăt (golul de hârtie):
+`stems` = [tija], `heads` = [capul], `note`. Formatul binar nu se schimbă.
+
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
 nu le afirmă niciodată (pragurile relative la spațiul de portativ sunt doar porți de propunere): Stratul 4 le face câte o

@@ -6,6 +6,7 @@
      [2] vârful comun (P-SYM1): pozitiv pe scene ale corpusului de simboluri (steaguri, chei), negativ pe note și acorduri
      [3] inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d: pozitiv pe corpus, negativ pe note și acorduri
      [4] portativele din imagine (sprint MUSCIMA): pozitiv P10d#5, negativ pagina de stres 26 × 1 și partitura de la [1]
+     [5] tija din grindă (sprint MUSCIMA): pozitiv F1.mână-rapid.2, negativ partitura de la [1] și cele 39 de scene PT
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -313,6 +314,52 @@ console.log('\n[4] Stratul 2 · portativele din imagine (staffImage + fuseImageS
 		const nou = img(G).filter((s) => s.action === 'nou');
 		check(G.staves.length === 2 && !nou.length, `${deg}°: 2 portative, niciun portativ nou din imagine (${G.staves.length}, nou ${nou.length})`);
 	}
+}
+
+// ------------------------------------------------------------------ [5] Stratul 3 · tija din grindă (sprint MUSCIMA, Blocul 3)
+// Un candidat de tijă fără regiune, prins la UN capăt de o grindă care leagă capete de tije de aceeași parte, cu o masă la
+// ≤ ½ S de celălalt capăt (golul de hârtie tijă–cap), e tijă cu acel cap; semnalul `tijă-din-grindă` {stems, heads}.
+//   POZITIV — F1.mână-rapid.2 (grupul de șaisprezecimi de mână, tija ruptă de cap): un semnal; tija lui e cerneala unei
+//   tije adevărate (T…), capul lui e cerneala unui cap adevărat (C…), tija poartă grinzi. Judecata: votul cernelii.
+//   NEGATIV — partitura de la [1] (0° / 19°: grinzi, alterații, acorduri) și cele 39 de scene de bază ale Pen Test-ului:
+//   niciun semnal (acolo tijele își ating capetele).
+console.log('\n[5] Stratul 3 · tija din grindă (gol de hârtie tijă–cap)');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const scn = GEN.list().find((s) => s.id === 'F1.mână-rapid.2').make();
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		{ id: scn.id, image: { gray: scn.gray, width: scn.w, height: scn.h }, meter: '4/4' },
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const sig = (G) => (G.signals || []).filter((s) => s.kind === 'tijă-din-grindă');
+	const vote = (pts, ok) => {
+		const cnt = new Map();
+		for (const [x, y] of pts) for (const s of scn.truth.symbols) if (ok(s.tag) && scn.cv.has(s.tag, x, y)) cnt.set(s.tag, (cnt.get(s.tag) || 0) + 1);
+		let t = null, n = 0;
+		for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
+		return t;
+	};
+	const r = out.get(scn.id);
+	if (!r || !r.ok) check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`);
+	else {
+		const G = r.relations, k = sig(G);
+		check(k.length === 1 && k[0].stems.length === 1 && k[0].heads.length === 1, `${scn.id}: un semnal tijă-din-grindă cu o tijă și un cap (${JSON.stringify(k.map((x) => [x.stems, x.heads]))})`);
+		if (k.length) {
+			const t = G.stems.find((q) => q.id === k[0].stems[0]), h = G.heads.find((q) => q.id === k[0].heads[0]);
+			const seg = []; for (let i = 0; i <= 20; i++) seg.push([t.x1 + (t.x2 - t.x1) * i / 20, t.y1 + (t.y2 - t.y1) * i / 20]);
+			const vt = vote(seg, (g) => !g.startsWith('L')), vh = vote([[h.x, h.y]], (g) => !g.startsWith('L'));
+			check(vt && /^T/.test(vt), `${scn.id}: tija #${t.id} e cerneala unei tije adevărate (votul: ${vt})`);
+			check(vh && /^C/.test(vh), `${scn.id}: capul #${h.id} e cerneala unui cap adevărat (votul: ${vh})`);
+			check(t.beamCount > 0 && t.heads.includes(h.id), `${scn.id}: tija #${t.id} poartă grinzi (${t.beamCount}) și capul #${h.id}`);
+		}
+	}
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!sig(G).length, `${deg}°: niciun semnal tijă-din-grindă (${sig(G).length})`);
+	let n = 0;
+	const bad = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-din-grindă (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

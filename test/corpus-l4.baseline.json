@@ -1,5 +1,5 @@
 {
-	"fingerprint": "a9eb29173390b931",
+	"fingerprint": "2aa03f9242a96c7d",
 	"claims": 92,
 	"correct": 92,
 	"lies": 0,
@@ -27,7 +27,7 @@
 		"F1.mână-rapid.1 p0 m0 contradicție - - - - - - - - - -",
 		"F1.mână-rapid.1 p0 m1 dovedit 1/8 1/8 1/8 1/8 1/4 1/4 1/2 1/4 1/4 2",
 		"F1.mână-rapid.2 p0 m0 incomplet/a2 - - - - - - - - - -",
-		"F1.mână-rapid.2 p0 m1 incomplet/b - - - - - - - -",
+		"F1.mână-rapid.2 p0 m1 incomplet/b - - - - - - - - -",
 		"F2.tipar-curat.0 p0 m0 necitit - - - - - - - - - -",
 		"F2.tipar-curat.0 p0 m1 necitit - - - - - - - - -",
 		"F2.tipar-curat.1 p0 m0 necitit - - - - - - - -",

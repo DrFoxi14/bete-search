@@ -503,6 +503,95 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		stems.push_back(std::move(st));
 	}
 
+	// (tija din grindă · sprint MUSCIMA, Blocul 3) Grinda e definită de legătura ei topologică între capetele tijelor
+	// (CLAUDE.md §3). Un candidat de tijă fără regiune A e tijă dacă:
+	//   (i)   un capăt al lui e atins de un lanț de bucăți de grindă (trăsături nici rând, nici tijă, nici candidat, fără
+	//         regiune, legate prin noduri comune) care mai atinge partea liberă a unei tije ori capătul altui candidat fără
+	//         regiune — toate prinderile lanțului de ACEEAȘI parte după normala portativului (capătul de sus ori de jos);
+	//   (ii)  A se termină în nodul prinderii: acolo nu continuă nicio altă trăsătură transversală ori candidat (diezul:
+	//         verticala trece prin încrucișare);
+	//   (iii) doar UN capăt al lui A e prins (arcele unui inel deschis sunt prinse la ambele capete);
+	//   (iv)  la celălalt capăt (capul), o masă la ≤ ½ S (S al portativului, calibrat pe pagină — mandatul §7): golul de hârtie
+	//         dintre tija scrisă în grabă și capul ei; masa nu e colț, vârf comun, atinsă direct de un candidat ori deja capul
+	//         altei tije. Fără masă, A nu devine tijă (o tijă fără cap ar bloca măsura).
+	// Semnalul `tijă-din-grindă` {stems, regions} numește tija și capul legat prin gol.
+	if (haveFrame) {
+		const auto n0 = SG->n0;
+		auto Vn = [&](int n) { return nodes[n].x * n0[0] + nodes[n].y * n0[1]; };
+		std::vector<int> naked;
+		for (const auto& s : strokes) if (cand[s.id] && !ladder[s.id] && !stemOf.count(s.id) && !s.closed && s.ends.size() == 2 && contactsOf(s).empty()) naked.push_back(s.id);
+		// bucățile: nu rând, nu tijă, nu candidat, fără regiune
+		std::vector<int> par(strokes.size());
+		for (size_t i = 0; i < par.size(); i++) par[i] = (int)i;
+		auto fr = [&](int i) { while (par[i] != i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+		std::vector<char> isPiece(strokes.size(), 0);
+		for (const auto& b : strokes) if (!isStaff(b.id) && !stemOf.count(b.id) && !cand[b.id] && !touchesRegion(b.id)) isPiece[b.id] = 1;
+		std::unordered_map<int, int> pAt;
+		for (const auto& b : strokes) if (isPiece[b.id]) for (int n : b.nodes) { auto it = pAt.find(n); if (it != pAt.end()) par[fr(b.id)] = fr(it->second); else pAt[n] = b.id; }
+		// nodul n → lanțul (rădăcina) care îl atinge
+		auto chainAt = [&](int n) { auto it = pAt.find(n); return it == pAt.end() ? -1 : fr(it->second); };
+		struct Att { int naked = -1, stem = -1, end = -1; int side = 0; };
+		std::unordered_map<int, std::vector<Att>> att;
+		for (int a : naked) for (int k = 0; k < 2; k++) {
+			const int e = strokes[a].ends[k], o = strokes[a].ends[1 - k];
+			bool cont = false;
+			for (int z : strokesAt[e]) if (z != a && !isStaff(z) && (cand[z] || isTr[z])) { cont = true; break; }
+			if (cont) continue;
+			const int ch = chainAt(e);
+			if (ch < 0) continue;
+			att[ch].push_back(Att{a, -1, k, Vn(e) < Vn(o) ? -1 : 1});
+		}
+		for (const auto& st : stems) {
+			if (st.free < 0) continue;
+			const auto& z = strokes[st.stroke];
+			if (z.ends.size() != 2) continue;
+			const int fe = z.ends[st.free == 1 ? 1 : 0], he = z.ends[st.free == 1 ? 0 : 1];
+			const auto& ns = z.nodes;
+			std::unordered_set<int> seenCh;
+			for (int i = 0; i < (int)ns.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) { const int ch = chainAt(ns[i]); if (ch >= 0 && seenCh.insert(ch).second) att[ch].push_back(Att{-1, st.id, -1, Vn(fe) < Vn(he) ? -1 : 1}); }
+		}
+		std::unordered_map<int, int> accept; // naked → capătul liber
+		std::unordered_map<int, int> nEndsAtt; // naked → câte capete prinse (de lanțuri cu ≥ 2 prinderi)
+		for (auto& kv : att) if (kv.second.size() >= 2) for (const auto& x : kv.second) if (x.naked >= 0) nEndsAtt[x.naked]++;
+		for (auto& kv : att) {
+			const auto& A = kv.second;
+			if (A.size() < 2) continue;
+			bool same = true;
+			for (const auto& x : A) if (x.side != A[0].side) same = false;
+			if (!same) continue;
+			for (const auto& x : A) if (x.naked >= 0 && !accept.count(x.naked) && nEndsAtt[x.naked] == 1) accept[x.naked] = x.end;
+		}
+		std::vector<int> acc;
+		for (auto& kv : accept) acc.push_back(kv.first);
+		std::sort(acc.begin(), acc.end());
+		std::vector<char> usedReg(regions.size(), 0);
+		for (const auto& st : stems) for (int r : st.regions) usedReg[r] = 1;
+		for (int a : acc) {
+			const int fe = accept[a], h = strokes[a].ends[1 - fe];
+			const int k = provK(nodes[h].x, nodes[h].y);
+			if (k < 0) continue;
+			const double S = SG->staves[k].S, x = nodes[h].x, y = nodes[h].y;
+			int rBest = -1;
+			double dBest = 1e300;
+			for (const auto& R : regions) {
+				if (R.ring || R.frame || cornerReg[R.id] || cuspReg[R.id] || directByCand[R.id] || usedReg[R.id]) continue;
+				if (js::abs(R.x - x) > 3 * S || js::abs(R.y - y) > 3 * S) continue;
+				double d = 1e300;
+				for (const auto& q : R.runs) { const double dx = x < q[1] ? q[1] - x : x > q[2] ? x - q[2] : 0; d = std::min(d, std::hypot(dx, q[0] - y)); }
+				if (d <= S / 2 && d < dBest) { dBest = d; rBest = R.id; }
+			}
+			if (rBest < 0) continue;
+			usedReg[rBest] = 1;
+			CoreStem st;
+			st.id = (int)stems.size(); st.stroke = a; st.pos = posOf(strokes[a]); st.free = fe;
+			st.iLo = st.iHi = st.free == 1 ? 0 : (int)st.pos.size() - 1;
+			st.regions.push_back(rBest);
+			signals.push_back(jobj({{"kind", jstr("tijă-din-grindă")}, {"stems", jints({st.id})}, {"regions", jints({rBest})}, {"note", jstr("candidat fără regiune prins de grindă la un capăt; capul: masa de la ≤ ½ S de celălalt capăt (gol de hârtie)")}}));
+			stemOf[a] = st.id;
+			stems.push_back(std::move(st));
+		}
+	}
+
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
 	for (auto& g : regions) {
 		if (g.ring || g.holes > 0) { g.hollow = true; g.hasFillAlt = false; continue; }

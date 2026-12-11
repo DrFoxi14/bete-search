@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -187,6 +187,16 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   direct de alt candidat; condiția ține la un singur capăt. Capul e atins prin ciot.
 - **(lanț)** Partea liberă a unei tije continuă peste linia portativului: în nodul liber se întâlnește exact un alt
   candidat, fără regiune și care nu e tijă, iar în nod nu mai e nimic altceva decât rânduri; iterativ.
+- **(tija din grindă, sprint MUSCIMA, Blocul 3; CLAUDE.md §7)** Grinda e definită de legătura ei topologică între capetele
+  tijelor. Un candidat fără regiune A devine tijă dacă: (i) un capăt al lui e atins de un lanț de bucăți de grindă
+  (trăsături nici rând, nici tijă, nici candidat, fără regiune, legate prin noduri comune) care mai atinge partea liberă a
+  unei tije ori capătul altui candidat fără regiune, toate prinderile de aceeași parte după normala portativului; (ii) A se
+  termină acolo (nicio altă trăsătură transversală ori candidat nu continuă în nod: verticala diezului trece prin
+  încrucișare); (iii) doar un capăt al lui A e prins (arcele unui inel deschis sunt prinse la ambele); (iv) la celălalt
+  capăt stă o masă la ≤ ½ S (S al portativului, calibrat pe pagină): golul de hârtie dintre tija scrisă în grabă și capul
+  ei. Masa nu e colț, vârf comun, atinsă direct de un candidat ori capul altei tije. Fără masă A nu devine tijă (o tijă
+  fără cap ar bloca măsura: experimentul fără (iv) dădea +230 de tije pe V1, dar corpusul pierdea 25 de afirmații).
+  Semnalul `tijă-din-grindă` {stems, heads, note}. Pe V1: tije 1362 → 1415 (FP +3), capete 1298 → 1349, grinzi 226 → 241.
 - **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
   regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
   (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o
