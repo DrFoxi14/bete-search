@@ -502,7 +502,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 		for (const auto& x : B->measures) {
 			MVerdict v;
 			v.measure = x.id; v.verdict = x.verdict;
-			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0) | (x.tupletForbidden == "cerneală-neexplicată" ? 8 : 0) | (x.tupletForbidden == "citiri-multiple" ? 16 : 0));
+			v.flags = (uint8_t)((x.hasTotal ? 1 : 0) | (x.inkContradiction ? 2 : 0) | (x.hasSumReadable ? 4 : 0) | (x.tupletForbidden == "cerneală-neexplicată" ? 8 : 0) | (x.tupletForbidden == "citiri-multiple" ? 16 : 0) | (x.tupletForbidden == "fără-dovadă-vizuală" ? 32 : 0));
 			if (x.hasTotal) v.total = r64(x.total);
 			for (const auto& t : x.totals) v.totals.push_back(r64(t));
 			v.gapKind = x.gapKind; if (!x.gapKind.empty()) v.gap = r64(x.gap);

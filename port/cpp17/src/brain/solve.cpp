@@ -9,8 +9,11 @@
 //   dovedit                       metrul e dat în cerere, Σ = T, o singură citire, fără contradicție în cerneală;
 //   consistent                    la fel, dar T e dedus chiar din măsuri (D-L2 a): „dovedit” ar fi circular;
 //   rezolvat-prin-ecuație         mai multe citiri, EXACT una satisface ecuația: se dau soluția și citirile eliminate;
-//   rezolvat-prin-tuplet-implicit ecuația obișnuită n-are soluții; exact o explicație cu tuplete implicite (L4-4);
-//   ambiguu                       mai multe soluții (prin ecuație sau prin tuplete): se dau opțiunile, nu se alege;
+//   (rezolvat-prin-tuplet-implicit NU se mai emite — D-L3 a revizuită, 2026-12-11: fără un fapt de cerneală de tuplet
+//                                 (G.tuplets: cifră, paranteză) tupletul implicit nu e o afirmație; el ar explica doar
+//                                 lipsa / excesul, pe care o citire greșită a grinzilor îl dă la fel. Măsura rămâne
+//                                 contradicție, cu grupele care l-ar fi dat numite: tuplet-implicit-interzis)
+//   ambiguu                       mai multe soluții ale ecuației: se dau opțiunile, nu se alege;
 //   parțială                      interval deschis cu Σ < T (unica soluție): anacruză sau măsură continuată — nu e
 //                                 contradicție; se dă lipsa exactă;
 //   contradicție                  nicio citire (nicio explicație) nu satisface ecuația: lipsa / excesul exact (sau toate
@@ -26,8 +29,9 @@
 //   incomplet                     (2f) cerneala neexplicată a straturilor de dedesubt împiedică un verdict sigur: un element
 //                                 pe un obiect purtător de ritm al măsurii (regula a2), o punte între evenimente (a3, 2f′),
 //                                 ori o lipsă / un exces / o anacruză cu orice element neexplicat în măsură (regula b;
-//                                 tupletul implicit e atunci interzis); (2f′) o soluție aleasă de ecuație (b2) sau o măsură
-//                                 deschisă care afirmă (b3), cu un element neexplicat în măsură.
+//                                 tupletul implicit e atunci interzis); (2f′) o alegere a ecuației (b2: rezolvat-prin-ecuație
+//                                 sau ambiguu) ori o măsură deschisă care afirmă (b3), cu un element neexplicat în măsură;
+//                                 (b5) orice afirmație într-o măsură cu o ipoteză de ritm neevaluată (ipoteză-neevaluată).
 //                                 Se dau verdictul împiedicat („blocked”), totalurile și lipsa / excesul citite, elementele;
 //                                 nicio durată reală (values) și nicio soluție nu se afirmă.
 // Marcajul „contradicție-în-cerneală”: o soluție admisă citește un cap gol pe o tijă cu grinzi (D-L4 a); o asemenea
@@ -194,7 +198,6 @@ struct ME {
 	bool countable = false;          // are toate evenimentele citibile; distribuțiile calculate
 	MP P;
 	std::vector<Dist> dist;          // per beta: ecuația obișnuită (toate totalurile)
-	bool tuplet = false;             // soluțiile vin din tuplete implicite
 	std::vector<Cnt> sol;            // per beta: soluțiile admise
 	Cnt own;                         // Σ_beta sol (fără cuplaj)
 	std::set<uint32_t> betaSet;      // atribuirile locale compatibile cu soluțiile comune ale componentei
@@ -202,8 +205,6 @@ struct ME {
 	std::vector<int> partners;       // (cuplaj) măsurile componentei
 	std::vector<int> partnerVars;
 };
-
-Dist distOf(const ME& x, uint32_t beta, const Fix& fx) { return x.tuplet ? dpTup(x.P, beta, fx) : dpStd(x.P, beta, fx); }
 
 // componentele de măsuri legate de variabile comune; pentru fiecare, atribuirile variabilelor pentru care TOATE măsurile
 // ei au soluții (sol). Rezultat: betaSet pe măsură, opțiunile fiecărei variabile, componentele fără soluție comună
@@ -301,7 +302,7 @@ std::set<uint32_t> allBetas(const Measure& m) { std::set<uint32_t> s; for (uint3
 // soluțiile măsurii cu o restricție: Σ pe atribuirile compatibile
 Cnt countFix(const ME& x, const Measure& m, const Rat& T, const Fix& fx) {
 	Cnt c;
-	for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) addCnt(c, admissible(distOf(x, b, fx), T, closedM(m)));
+	for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) addCnt(c, admissible(dpStd(x.P, b, fx), T, closedM(m)));
 	return c;
 }
 
@@ -310,7 +311,7 @@ Cnt countFix(const ME& x, const Measure& m, const Rat& T, const Fix& fx) {
 bool owns(const Event& e, bool guest, const std::set<int>& away) { return e.member < 0 ? !guest : guest == (away.count(e.member) > 0); }
 JV varLabel(const Out& o, int var, int v) { return jstr(o.vars[(size_t)var].labels[(size_t)v]); }
 
-// soluția unică: atribuirea, durata fiecărui eveniment, starea fiecărei grupe; duratele reale și totalul
+// soluția unică: atribuirea, durata fiecărui eveniment; duratele reale și totalul
 void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, const std::set<int>& away) {
 	uint32_t beta = 0;
 	for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) beta = b;
@@ -321,27 +322,8 @@ void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, cons
 	for (size_t i = 0; i < n; i++) for (const Reading& r : x.P.readings(i, beta)) {
 		Fix fx; fx.pos = (int)i; fx.dur = r.dur;
 		Cnt c;
-		addCnt(c, admissible(distOf(x, beta, fx), T, closedM(m)));
+		addCnt(c, admissible(dpStd(x.P, beta, fx), T, closedM(m)));
 		if (!c.all.isZero()) { dur[i] = r.dur; flag[i] = r.flag; }
-	}
-	std::vector<int> state(m.groups.size(), 0);
-	if (x.tuplet) for (size_t g = 0; g < m.groups.size(); g++) {
-		Fix fx; fx.group = (int)g; fx.state = 1;
-		if (!admissible(distOf(x, beta, fx), T, closedM(m)).all.isZero()) state[g] = 1;
-	}
-	std::vector<Rat> value = dur;
-	std::vector<JV> tup;
-	for (size_t g = 0; g < m.groups.size(); g++) {
-		if (!state[g]) continue;
-		RatSum gs;
-		for (int i = m.groups[g].first; i <= m.groups[g].second; i++) gs.add(dur[i]);
-		const Rat nominal = gs.value();
-		Rat act; int64_t p = 0, q = 0;
-		detail::implicitTuplet(nominal, act, p, q);
-		const Rat f = act / nominal;
-		std::vector<int> evs;
-		for (int i = m.groups[g].first; i <= m.groups[g].second; i++) { value[i] = dur[i] * f; evs.push_back(m.events[i]); }
-		tup.push_back(jobj({{"stems", jints(m.groupStems[g])}, {"events", jints(evs)}, {"ratio", jstr(std::to_string(p) + ":" + std::to_string(q))}, {"nominal", jstr(nominal.str())}, {"actual", jstr(act.str())}}));
 	}
 	RatSum ts;
 	std::vector<JV> evj;
@@ -349,10 +331,9 @@ void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, cons
 		if (!x.P.present(i, beta)) continue; // (M3: soluția pune evenimentul în cealaltă măsură)
 		Event& e = o.events[x.P.ids[i]];
 		const bool guest = i >= m.events.size();
-		if (owns(e, guest, away)) { e.hasValue = true; e.value = value[i]; }
-		ts.add(value[i]);
-		std::vector<std::pair<std::string, JV>> kv = {{"event", jnum(e.id)}, {"duration", jstr(value[i].str())}};
-		if (value[i] != dur[i]) kv.push_back({"nominal", jstr(dur[i].str())});
+		if (owns(e, guest, away)) { e.hasValue = true; e.value = dur[i]; }
+		ts.add(dur[i]);
+		std::vector<std::pair<std::string, JV>> kv = {{"event", jnum(e.id)}, {"duration", jstr(dur[i].str())}};
 		if (flag[i]) kv.push_back({"contradicție-în-cerneală", jbool(true)});
 		if (guest) kv.push_back({"guest", jbool(true)});
 		evj.push_back(jobj(kv));
@@ -362,7 +343,6 @@ void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, cons
 	std::vector<JV> vj;
 	for (size_t k = 0; k < m.vars.size(); k++) { const int v = (int)((beta >> k) & 1u); vj.push_back(jobj({{"var", jnum(m.vars[k])}, {"value", jnum(v)}, {"reading", varLabel(o, m.vars[k], v)}})); }
 	std::vector<std::pair<std::string, JV>> sol = {{"total", jstr(total.str())}, {"events", jarr(evj)}, {"vars", jarr(vj)}};
-	if (x.tuplet) sol.push_back({"tuplets", jarr(tup)});
 	m.detail.push_back({"solution", jobj(sol)});
 	// citirile eliminate: ce mai declara Stratul 3 pentru fiecare eveniment / variabilă și nu e în soluție (un eveniment pe
 	// care soluția îl pune în cealaltă măsură: eliminată e citirea variabilei lui de apartenență, nu duratele lui)
@@ -378,14 +358,9 @@ void solveUnique(Out& o, const ME& x, Measure& m, const Rat& T, Rat& total, cons
 	if (!el.empty()) m.detail.push_back({"eliminated", jarr(el)});
 }
 
-// mai multe soluții: opțiunile fiecărui eveniment, ale fiecărei variabile și ale fiecărei grupe; nu se alege nimic
+// mai multe soluții: opțiunile fiecărui eveniment și ale fiecărei variabile; nu se alege nimic
 void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<int>& away) {
 	const size_t n = x.P.ev.size();
-	std::vector<std::vector<int>> gopt(m.groups.size());
-	if (x.tuplet) for (size_t g = 0; g < m.groups.size(); g++) for (int s = 0; s < 2; s++) {
-		Fix fx; fx.group = (int)g; fx.state = s;
-		if (!countFix(x, m, T, fx).all.isZero()) gopt[g].push_back(s);
-	}
 	// (opțiunile se dau doar evenimentelor cu mai multe citiri: unul cu o singură citire are valoarea ei, dacă e reală)
 	std::vector<JV> evj;
 	for (size_t i = 0; i < n; i++) {
@@ -398,10 +373,8 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<i
 			Fix fx; fx.pos = (int)i; fx.dur = d;
 			if (durs.size() == 1 || !countFix(x, m, T, fx).all.isZero()) opts.push_back(d);
 		}
-		const int g = x.P.groupAt[i];
-		const bool nominalIsReal = !x.tuplet || g < 0 || gopt[g] == std::vector<int>{0};
 		if (!owns(e, guest, away)) continue;
-		if (opts.size() == 1 && nominalIsReal) { e.hasValue = true; e.value = opts[0]; }
+		if (opts.size() == 1) { e.hasValue = true; e.value = opts[0]; }
 		if (durs.size() > 1) { e.options = opts; evj.push_back(jobj({{"event", jnum(e.id)}, {"durations", jrats(opts)}})); }
 	}
 	std::vector<JV> vj;
@@ -411,11 +384,6 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<i
 		vj.push_back(jobj({{"var", jnum(m.vars[k])}, {"values", jints(vals)}}));
 	}
 	std::vector<std::pair<std::string, JV>> op = {{"events", jarr(evj)}, {"vars", jarr(vj)}};
-	if (x.tuplet) {
-		std::vector<JV> tj;
-		for (size_t g = 0; g < m.groups.size(); g++) { std::vector<JV> st; for (int s : gopt[g]) st.push_back(jbool(s == 1)); tj.push_back(jobj({{"stems", jints(m.groupStems[g])}, {"tuplet", jarr(st)}})); }
-		op.push_back({"tuplets", jarr(tj)});
-	}
 	m.detail.push_back({"options", jobj(op)});
 }
 
@@ -456,6 +424,7 @@ Out run(const In& in0, const Meter& meter) {
 		detail::buildMeasures(inA, o);
 		detail::attachUnexplained(inA, o);
 	}
+	std::set<int> hypOff; // (b5) măsurile cu o ipoteză de ritm neevaluată
 	for (const auto& kv : off) {
 		const ISignal& sg = in0.signals[kv.first];
 		JV x = jobj({{"kind", jstr("ipoteză-neevaluată")}, {"signal", jnum((double)kv.first)}, {"hypothesis", jstr(sg.kind)}, {"stems", jints(sg.stems)}, {"reason", jstr(kv.second)},
@@ -463,7 +432,7 @@ Out run(const In& in0, const Meter& meter) {
 				: kv.second == "cerneală-neexplicată" ? "în măsura evenimentului stă altă cerneală necitită: ipoteza nu se validează peste ea — cerneala ei rămâne neexplicată"
 				: "evenimentul tijei nu e în nicio măsură: nimic nu validează ipoteza")}});
 		bool placed = false;
-		for (const auto& e : o.events) if (e.stem == sg.stems[0] && e.measure >= 0) { o.measures[(size_t)e.measure].signals.push_back(x); placed = true; }
+		for (const auto& e : o.events) if (e.stem == sg.stems[0] && e.measure >= 0) { o.measures[(size_t)e.measure].signals.push_back(x); placed = true; hypOff.insert(e.measure); }
 		if (!placed) o.signals.push_back(x);
 	}
 	std::vector<ME> me(o.measures.size());
@@ -520,7 +489,8 @@ Out run(const In& in0, const Meter& meter) {
 	// 3. fără metru: nicio ecuație — totalurile posibile, nimic ales (D-L6)
 	if (!M.known) for (auto& m : o.measures) if (me[m.id].countable) m.verdict = "nedeterminat";
 
-	// 4. cu metru: soluțiile fiecărei măsuri; tupletele implicite doar dacă ecuația obișnuită n-are niciuna (D-L3 a)
+	// 4. cu metru: soluțiile fiecărei măsuri. Tupletele implicite se încearcă doar dacă ecuația obișnuită n-are niciuna și
+	//    doar ca să fie NUMITE, niciodată afirmate (D-L3 a revizuită: fără cifră / paranteză în nucleu nu e o explicație)
 	std::vector<int> constraining;
 	if (M.known) for (auto& m : o.measures) {
 		ME& x = me[m.id];
@@ -540,12 +510,25 @@ Out run(const In& in0, const Meter& meter) {
 					x.P.h6 = false; tupletSols(tsAll, ownAll); x.P.h6 = true;
 					h6 = !ownAll.all.isZero();
 				}
-				// (2f, regula b) cu cerneală neexplicată în măsură, tupletul implicit NU explică lipsa / excesul: se notează doar
-				// că ar fi „explicat-o”; (2f′ H6) la fel când doar o grupă cu citiri multiple l-ar fi dat — lipsa / excesul se
-				// expune ca atare (contradicție), cu evenimentele care au mai multe citiri
+				// tupletul implicit NU explică lipsa / excesul; lipsa / excesul se expune ca atare (contradicție), cu motivul:
+				// (2f, regula b) cerneală neexplicată în măsură; (D-L3 a revizuită) nicio dovadă vizuală — un tuplet nescris
+				// (nicio cifră, nicio paranteză) dă același exces ca o citire greșită a grinzilor: se numesc grupele care l-ar
+				// fi dat; (2f′ H6) doar o grupă cu citiri multiple l-ar fi dat: se numesc evenimentele cu mai multe citiri
 				if (!own.all.isZero() || h6) {
 					if (m.anyUnexplained()) m.tupletForbidden = "cerneală-neexplicată";
-					else if (!own.all.isZero()) { x.tuplet = true; x.sol = ts; x.own = own; }
+					else if (!own.all.isZero()) {
+						m.tupletForbidden = "fără-dovadă-vizuală";
+						std::vector<int> gst, evs;
+						for (size_t g = 0; g < m.groups.size(); g++) {
+							bool any = false;
+							for (uint32_t b = 0; b < (1u << m.vars.size()) && !any; b++) { Fix fx; fx.group = (int)g; fx.state = 1; any = !admissible(dpTup(x.P, b, fx), M.T, closedM(m)).all.isZero(); }
+							if (!any) continue;
+							gst.insert(gst.end(), m.groupStems[g].begin(), m.groupStems[g].end());
+							for (int i = m.groups[g].first; i <= m.groups[g].second; i++) evs.push_back(x.P.ids[(size_t)i]);
+						}
+						m.signals.push_back(jobj({{"kind", jstr("tuplet-implicit-interzis")}, {"reason", jstr("fără-dovadă-vizuală")}, {"stems", jints(gst)}, {"events", jints(evs)},
+							{"note", jstr("doar un tuplet implicit (nescris: nicio cifră, nicio paranteză în cerneală) ar fi explicat măsura: o citire greșită a grinzilor dă același exces — lipsa / excesul rămâne expus")}}));
+					}
 					else {
 						m.tupletForbidden = "citiri-multiple";
 						std::vector<int> gst, evs;
@@ -599,7 +582,7 @@ Out run(const In& in0, const Meter& meter) {
 			if (excess && up && down) m.signals.push_back(jobj({{"kind", jstr("posibil-polifonie")}, {"note", jstr("exces cu tije în ambele sensuri: o scriere pe mai multe voci (în afara modelului monofonic v1) l-ar putea explica")}}));
 			continue;
 		}
-		m.via = x.tuplet ? "tuplet-implicit" : "ecuație";
+		m.via = "ecuație";
 		if (x.coupled == 1) { // are soluții, dar nu împreună cu măsurile legate de aceleași variabile
 			m.verdict = "contradicție"; m.solutions = BigNat(0);
 			m.detail.push_back({"cuplaj", jobj({{"vars", jints(x.partnerVars)}, {"measures", jints(x.partners)}, {"note", jstr("fiecare măsură are soluții, dar nicio atribuire a variabilelor comune nu le satisface pe toate")}})});
@@ -616,8 +599,7 @@ Out run(const In& in0, const Meter& meter) {
 				Rat total;
 				solveUnique(o, x, m, M.T, total, away);
 				const bool single = m.readings.isOne() && !m.inkContradiction;
-				if (x.tuplet) m.verdict = "rezolvat-prin-tuplet-implicit";
-				else if (!closedM(m) && total < M.T) { m.verdict = "parțială"; m.gapKind = "lipsă"; m.gap = M.T - total; }
+				if (!closedM(m) && total < M.T) { m.verdict = "parțială"; m.gapKind = "lipsă"; m.gap = M.T - total; }
 				else if (single) m.verdict = M.source == "cerere" ? "dovedit" : "consistent";
 				else m.verdict = "rezolvat-prin-ecuație";
 			} else {
@@ -642,7 +624,7 @@ Out run(const In& in0, const Meter& meter) {
 		const ME& x = me[m.id];
 		const std::string& v = m.verdict;
 		const bool solved = M.known && closedM(m) && x.countable && m.hasSolutions && x.coupled != 1 && x.coupled != 2 && !x.own.all.isZero()
-			&& (v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit" || v == "ambiguu");
+			&& (v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu");
 		std::map<int, std::set<int>> vals;
 		for (size_t k = 0; k < m.vars.size(); k++) {
 			const int var = m.vars[k];
@@ -662,7 +644,7 @@ Out run(const In& in0, const Meter& meter) {
 			}
 		}
 		// (citirea de bază: fiecare variabilă a măsurii e o ipoteză respinsă, iar fără ele fiecare eveniment are o singură citire)
-		if (v != "rezolvat-prin-ecuație" || m.inkContradiction || x.tuplet) continue;
+		if (v != "rezolvat-prin-ecuație" || m.inkContradiction) continue;
 		bool base = true;
 		for (int var : m.vars) base = base && hypVar(o.vars[(size_t)var]) && vals[var] == std::set<int>{0};
 		for (size_t i = 0; i < x.P.ev.size() && base; i++) base = x.P.present(i, 0) && x.P.readings(i, 0).size() == 1;
@@ -672,17 +654,21 @@ Out run(const In& in0, const Meter& meter) {
 	//     evenimente — oprește orice afirmație și orice contradicție; (b) o lipsă / un exces (contradicție pe ecuație, nu
 	//     prin cuplaj) sau o anacruză (parțială), cu orice element neexplicat în măsură; (2f′) cu un element NEEXPLICAT
 	//     (rolul 1; cel scutit e modelat ca variabilă): (b3) o măsură deschisă care afirmă un verdict — bara ei poate fi
-	//     chiar cerneala necitită; (b2) o soluție aleasă de ecuație (ori de tupletul implicit) — ecuația nu umple golul unei
-	//     cerneli pe care nu o citim. Verdictul împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
+	//     chiar cerneala necitită; (b2) o alegere a ecuației (rezolvat-prin-ecuație; ambiguu, L4-HONESTY) — ecuația nu umple
+	//     golul unei cerneli pe care nu o citim. (b5, L4-HONESTY) orice afirmație într-o măsură cu o ipoteză de ritm
+	//     neevaluată: Stratul 3 a propus o a doua citire a unui eveniment, garda ipotezelor n-a judecat-o — citirile măsurii
+	//     nu sunt complete (indicele b4 nu e folosit: regula respinsă în pilotul P-SYM1). Verdictul împiedicat rămâne
+	//     scris; duratele reale și soluția nu se afirmă.
 	for (auto& m : o.measures) {
 		const std::string& v = m.verdict;
-		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit" || v == "ambiguu" || v == "parțială";
+		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu" || v == "parțială";
 		const bool gap = (v == "contradicție" && me[m.id].coupled != 1) || v == "parțială";
 		std::string rule;
 		if (m.blocking() && (claims || v == "contradicție")) rule = m.blockA2 ? "a2" : "a3";
 		else if (m.anyUnexplained() && gap) rule = "b";
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
-		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "rezolvat-prin-tuplet-implicit")) rule = "b2";
+		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
+		else if (claims && hypOff.count(m.id)) rule = "b5";
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }

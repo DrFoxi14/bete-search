@@ -20,8 +20,10 @@
 //     acordul trebuie să fie consistent (toate capetele aceleiași tije, aceeași durată). Ecuația se rezolvă exact (căutare
 //     exhaustivă pe sumele parțiale, numărări BigNat), pe componente de măsuri legate de variabile comune;
 //   • (B, L4-4) tupletele: operator exact p/q pe un interval; EXPLICIT când faptul intră în nucleu (cheia opțională
-//     G.tuplets), IMPLICIT doar pe grupe întregi de grinzi și doar când ecuația obișnuită a măsurii are 0 soluții (D-L3 a);
-//     toate explicațiile se numără;
+//     G.tuplets), IMPLICIT doar pe grupe întregi de grinzi și doar când ecuația obișnuită a măsurii are 0 soluții — și
+//     doar NUMIT, niciodată afirmat (D-L3 a revizuită, 2026-12-11: fără cifră / paranteză în nucleu tupletul implicit nu
+//     e o explicație; o citire greșită a grinzilor dă același exces): măsura rămâne contradicție, cu semnalul
+//     tuplet-implicit-interzis (fără-dovadă-vizuală) care numește grupele;
 //   • ecuația Σ = T pe fiecare măsură, cu verdict explicit; metrul T vine din cerere sau, altfel, din consistența
 //     măsurilor închise (D-L2 a, pe MULȚIMI de totaluri posibile: intersecția lor, verificată pe soluțiile comune); fără
 //     vot majoritar, fără scoruri, fără priori.
@@ -39,12 +41,14 @@
 //     (2f′) onestitatea măsurii când lipsește cerneală (aceleași invariante: incidență, ordine, aritmetica exactă):
 //       (a3) o trăsătură / masă neexplicată incidentă obiectelor de ritm (capete, tije) a CEL PUȚIN DOUĂ evenimente
 //            blochează măsurile lor ca la a2: o punte între evenimente poate fi un obiect pierdut (P7#2);
-//       (b2) „rezolvat-prin-ecuație” / „rezolvat-prin-tuplet-implicit” cu un element neexplicat în măsură → „incomplet”:
-//            ecuația nu umple golul unei cerneli pe care nu o citim (S6φ0, F3, F7);
+//       (b2) o alegere a ecuației — „rezolvat-prin-ecuație” sau (L4-HONESTY) „ambiguu” — cu un element neexplicat în
+//            măsură → „incomplet”: ecuația nu umple golul unei cerneli pe care nu o citim (S6φ0, F3, F7, W-27 p1 m3);
 //       (b3) o măsură deschisă (fără bara ei) care afirmă un verdict, cu un element neexplicat → „incomplet”: bara pierdută
 //            poate fi chiar acel element (S5φ0);
-//       (H6) tupletul implicit doar pe o grupă ale cărei evenimente au FIECARE o singură citire (nicio variabilă): altfel
-//            ar combina o alegere între citiri cu o explicație de ultimă instanță (F1); se expune lipsa / excesul;
+//       (H6) tupletul implicit e numit „fără-dovadă-vizuală” doar pe o grupă ale cărei evenimente au FIECARE o singură
+//            citire (nicio variabilă); altfel motivul e „citiri-multiple” (F1); în ambele cazuri se expune lipsa / excesul;
+//       (b5, L4-HONESTY) orice afirmație într-o măsură cu semnalul ipoteză-neevaluată → „incomplet”: Stratul 3 a propus
+//            o a doua citire a unui eveniment al măsurii, iar garda ipotezelor n-a judecat-o (F3 corpus);
 //       (H5) citire-concurentă — o variabilă comună obiectelor cap + tijă numite de semnal: note (citirea dată) sau
 //            simbolul alternativ (pauză: durata ei; alterație / cheie: niciun eveniment). Niciodată „dovedit” (F5).
 //     O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge variabilele comune
@@ -243,10 +247,11 @@ struct Measure {
 	std::vector<JV> signals;
 	std::vector<UItem> unexplained;                         // (2f) elementele neexplicate ale măsurii, cu rolul lor
 	std::string blocked;                                    // (incomplet) verdictul pe care elementele îl împiedică
-	std::string rule;                                       // (incomplet) a2 · a3 · b · b2 · b3 (solve.cpp, pasul 5b)
+	std::string rule;                                       // (incomplet) a2 · a3 · b · b2 · b3 · b5 (solve.cpp, pasul 5b)
 	bool blockA2 = false, blockA3 = false;                  // (2f′) de ce blochează elementele: contact / incidență (a2), punte între evenimente (a3)
-	// un tuplet implicit ar fi „explicat” măsura, dar e interzis: "cerneală-neexplicată" (regula b) sau "citiri-multiple"
-	// (2f′ H6: un eveniment al grupei are mai multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
+	// un tuplet implicit ar fi „explicat” măsura, dar nu se afirmă: "cerneală-neexplicată" (regula b), "fără-dovadă-vizuală"
+	// (D-L3 a revizuită: nicio cifră / paranteză în nucleu) sau "citiri-multiple" (2f′ H6: un eveniment al grupei are mai
+	// multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
 	std::string tupletForbidden;
 	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
 	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
@@ -288,7 +293,8 @@ namespace detail {
 void buildMeasures(const In& in, Out& o);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
-// regula binară a tupletului implicit (D-L3 a): suma nominală redusă p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
+// regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă
+// p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
 // deja binară (p putere a lui 2) sau suma nu e diadică
 bool implicitTuplet(const Rat& sum, Rat& actual, int64_t& p, int64_t& inTimeOf);
 }

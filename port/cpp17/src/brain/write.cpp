@@ -25,6 +25,8 @@ void idOrNull(io::JW& j, const char* k, int id) { j.key(k); if (id < 0) j.null()
 // clasele de simboluri care schimbă ecuația unei măsuri, dar pe care nucleul Stratului 3 nu le dă încă: verdictele sunt
 // relative la faptele observate, iar o lipsă sau un exces se dă exact, fără să fie „explicat” de un simbol neobservat
 const char* const UNCOVERED[] = {"pauze", "steaguri și puncte de augmentare sigure (Stratul 3 le dă doar ca ipoteze — steag-ambiguu, punct-ambiguu — decise de ecuație)", "note întregi", "cifre și paranteze de tuplet (G.tuplets e citit, dar nucleul nu-l dă încă)", "tuplete implicite față de un timp compus 3·2^k (ex. 5:6 în 6/8)", "note ornamentale", "cifra de metru"};
+// („rezolvat-prin-tuplet-implicit” nu se mai emite de la D-L3 a revizuită, 2026-12-11: rămâne numărat — mereu 0 — ca
+// ieșirea și enumerarea formatului .idsr v1.0 să nu se schimbe)
 const char* const VERDICTS[] = {"dovedit", "consistent", "rezolvat-prin-ecuație", "rezolvat-prin-tuplet-implicit", "ambiguu", "parțială", "contradicție", "incomplet", "nedeterminat", "necitit", "gol", "căutare-incompletă", "depășire-aritmetică"};
 const char* const SOURCES[] = {"trăsătură", "masă", "residual", "disagree"};
 const char* const ROLES[] = {"explicat", "neexplicat", "blochează", "scutit"};

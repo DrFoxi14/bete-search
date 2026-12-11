@@ -285,8 +285,8 @@ void writeJSON(io::JW& j, const Doc& d) {
 		j.ks("overflow", x.overflow); j.ks("search", x.search);
 		j.key("detail"); val(j, x.detail);
 		kvals(j, "signals", x.signals);
-		j.ks("blocked", x.blocked); j.ks("rule", x.rule); j.kb("tupletForbidden", x.flags & 24);
-		j.ks("tupletForbiddenWhy", x.flags & 8 ? "cerneală-neexplicată" : x.flags & 16 ? "citiri-multiple" : "");
+		j.ks("blocked", x.blocked); j.ks("rule", x.rule); j.kb("tupletForbidden", x.flags & 56);
+		j.ks("tupletForbiddenWhy", x.flags & 8 ? "cerneală-neexplicată" : x.flags & 16 ? "citiri-multiple" : x.flags & 32 ? "fără-dovadă-vizuală" : "");
 		uelems("unexplained", x.unexplained);
 		j.endObj();
 	}

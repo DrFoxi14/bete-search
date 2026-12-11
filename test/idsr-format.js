@@ -397,12 +397,20 @@ function eventAt(buf, e) {
 		check(J7.ok && J7.ambg.layer3Signals[0].kind !== 'citire-concurentă' && J7.musc.events[q7.id].kind !== 'notă', `H5 · P8#7: semnalul 0 e ${J7.ok && J7.ambg.layer3Signals[0].kind}, evenimentul ${q7.id} e ${J7.ok && J7.musc.events[q7.id].kind} (măsura ${J7.ok && J7.ambg.measures[m7.id].verdict} ${J7.ok && J7.ambg.measures[m7.id].rule})`);
 		negative('H5 · simbolul numește un semnal care nu e citire-concurentă', refit(set(a7, (b) => b.writeInt32LE(0, eventAt(a7, J7.musc.events[q7.id]).symbol))), 'valoare');
 	}
-	// AMBG: ambii biți ai tupletului interzis (3 = cerneală-neexplicată, 4 = citiri-multiple) pe prima măsură
+	// AMBG: biții tupletului interzis (3 = cerneală-neexplicată, 4 = citiri-multiple, 5 = fără-dovadă-vizuală — D-L3 a
+	// revizuită) pe prima măsură: cel mult unul; bitul 6 e necunoscut
 	{
 		const at = chunkTable(pz).find((c) => c.tag === 'AMBG').at + 8, errLen = pz.readUInt32LE(at + 1), m0 = at + 1 + 4 + errLen + 4, vLen = pz.readUInt32LE(m0 + 4), fAt = m0 + 8 + vLen;
 		check(pz.toString('utf8', m0 + 8, m0 + 8 + vLen) === PJ.ambg.measures[0].verdict, `AMBG: prima măsură găsită la ${m0} (${PJ.ambg.measures[0].verdict})`);
 		negative('AMBG: tupletul interzis cu ambele motive (biții 3 și 4)', refit(set(pz, (b) => { b[fAt] |= 24; })), 'valoare');
-		negative('AMBG: flag de măsură necunoscut (bitul 5)', refit(set(pz, (b) => { b[fAt] |= 32; })), 'enum');
+		negative('AMBG: tupletul interzis din două motive (biții 4 și 5)', refit(set(pz, (b) => { b[fAt] |= 48; })), 'valoare');
+		negative('AMBG: tupletul interzis din două motive (biții 3 și 5)', refit(set(pz, (b) => { b[fAt] |= 40; })), 'valoare');
+		negative('AMBG: flag de măsură necunoscut (bitul 6)', refit(set(pz, (b) => { b[fAt] |= 64; })), 'enum');
+		const z5 = refit(set(pz, (b) => { b[fAt] = (b[fAt] & ~24) | 32; })), C5 = cppDecode(z5), J5 = jsDecode(z5);
+		check(C5.ok && J5.ok && C5.ambg.measures[0].tupletForbidden === true && C5.ambg.measures[0].tupletForbiddenWhy === 'fără-dovadă-vizuală' && cj(C5) === cj(J5),
+			`AMBG bitul 5: C++ ${C5.ok && C5.ambg.measures[0].tupletForbiddenWhy} / JS ${J5.ok && J5.ambg.measures[0].tupletForbiddenWhy}, paritate ${cj(C5) === cj(J5)}`);
+		const r5 = cppRecode(z5);
+		check(r5 !== null && Buffer.compare(r5, z5) === 0, 'AMBG bitul 5: --recode-idsr identic octet cu octet');
 	}
 }
 

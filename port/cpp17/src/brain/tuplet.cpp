@@ -3,8 +3,11 @@
 // §5 · invariantul: tupletul nu se citește din nicio mărime desenată; e un operator rațional exact (factor q/p) aplicat
 // duratelor nominale ale unui interval. EXPLICIT: când faptul (cifră, paranteză) intră în nucleu (cheia opțională
 // G.tuplets; Stratul 3 nu o dă încă) — atunci face parte din ecuația obișnuită. IMPLICIT: doar pe o grupă ÎNTREAGĂ de
-// grinzi (conectivitate: grinzile comune îi leagă tijele; D-L3 a) și doar când ecuația obișnuită a măsurii are 0 soluții;
-// toate explicațiile (atribuiri ale variabilelor × citiri × submulțimi nevide de grupe-tuplet) se numără, fără preferință.
+// grinzi (conectivitate: grinzile comune îi leagă tijele; D-L3 a) și doar când ecuația obișnuită a măsurii are 0 soluții.
+// D-L3 a REVIZUITĂ (2026-12-11, etapa L4-HONESTY): tupletul implicit nu mai e o afirmație — fără cifră / paranteză în
+// nucleu, același exces îl dă o citire greșită a grinzilor (corpus F1: grinda secundară absorbită de un rând). Regula
+// binară de mai jos servește doar ca să NUMEASCĂ grupele care l-ar fi dat (semnalul tuplet-implicit-interzis,
+// motivul fără-dovadă-vizuală); măsura rămâne contradicție.
 // Pen Test: o grupă trasă strâmb sau înghesuită are aceleași tije și aceleași grinzi; nimic nu depinde de spațiere.
 // Strat: 4.
 //

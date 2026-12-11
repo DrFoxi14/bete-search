@@ -299,15 +299,15 @@
 		const a = { ok: !!r.e8(1, 'AMBG.ok'), error: r.str(), measures: [], variables: [] };
 		for (let c = r.count(110); c--;) {
 			const x = { measure: r.i32(), verdict: r.str() };
-			const fAt = r.i, f = r.e8(31, 'AMBG.measure.flags');
-			if ((f & 24) === 24) { r.i = fAt; r.fail('valoare', 'AMBG.measure.flags: tupletul implicit interzis din două motive (bitul 3 și bitul 4)'); }
+			const fAt = r.i, f = r.e8(63, 'AMBG.measure.flags');
+			if (!!(f & 8) + !!(f & 16) + !!(f & 32) > 1) { r.i = fAt; r.fail('valoare', 'AMBG.measure.flags: tupletul implicit interzis din mai multe motive (cel mult unul dintre biții 3, 4, 5)'); }
 			x.total = r.ratOr(f & 1); x.totals = r.rats();
 			x.gapKind = r.str(); x.gap = r.ratOr(x.gapKind !== ''); x.inkContradiction = !!(f & 2);
 			x.readings = r.str(); x.solutions = r.str(); x.via = r.str();
 			x.vars = r.i32s(); x.unread = r.i32s(); x.sumReadable = r.ratOr(f & 4);
 			x.overflow = r.str(); x.search = r.str();
 			x.detail = r.val(); x.signals = r.vals();
-			x.blocked = r.str(); x.rule = r.str(); x.tupletForbidden = !!(f & 24); x.tupletForbiddenWhy = f & 8 ? 'cerneală-neexplicată' : f & 16 ? 'citiri-multiple' : ''; x.unexplained = [];
+			x.blocked = r.str(); x.rule = r.str(); x.tupletForbidden = !!(f & 56); x.tupletForbiddenWhy = f & 8 ? 'cerneală-neexplicată' : f & 16 ? 'citiri-multiple' : f & 32 ? 'fără-dovadă-vizuală' : ''; x.unexplained = [];
 			for (let k = r.count(34); k--;) x.unexplained.push(uelem(r));
 			a.measures.push(x);
 		}

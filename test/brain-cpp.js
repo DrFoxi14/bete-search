@@ -218,6 +218,8 @@ const nealiniate = (m) => (m.signals || []).filter((s) => s.kind === 'portative-
 // (Valul 1) variabila ipotezei de pe o tijă; semnalele ipoteză-neevaluată ale unei măsuri; var-ul elementelor neexplicate
 const hv = (B, kind, stem) => B.variables.find((v) => v.kind === kind && v.stems[0] === stem) || null;
 const neeval = (B, i = 0) => (M(B, i).signals || []).filter((s) => s.kind === 'ipoteză-neevaluată');
+// (L4-HONESTY, D-L3 a revizuită) semnalele tuplet-implicit-interzis ale unei măsuri
+const tupOff = (B, i = 0) => (M(B, i).signals || []).filter((x) => x.kind === 'tuplet-implicit-interzis');
 const uvars = (B, i = 0) => M(B, i).unexplained.map((u) => u.var);
 
 const CASES = [
@@ -288,12 +290,16 @@ const CASES = [
 		check: (B) => [[M(B).verdict === 'căutare-incompletă' && /atribuiri/.test(M(B).search) && M(B).solutions === undefined, `${M(B).verdict}: ${M(B).search}`]] },
 	{ name: 'L4-3 · 17 capete D5 cu durate distincte (sumele parțiale peste limita de RESURSE) → căutare-incompletă, niciodată contradicție', meter: '4/4', make: () => { const g = base(); for (let k = 0; k < 17; k++) g.note({ u: 0.5 + 0.5 * k, beams: k, heads: [{ altFill: true }] }); return g; },
 		check: (B) => [[M(B).verdict === 'căutare-incompletă' && /stări/.test(M(B).search), `${M(B).verdict}: ${M(B).search}`]] },
-	// ---- L4-4: tupletele (operator exact; explicit din nucleu; implicit doar pe grupe întregi, doar la 0 soluții)
-	{ name: 'L4-4 · trei optimi legate în 2/4: ecuația obișnuită n-are soluții → tuplet implicit 3:2 pe grupa întreagă', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
-		check: (B) => [[M(B).verdict === 'rezolvat-prin-tuplet-implicit' && M(B).via === 'tuplet-implicit' && M(B).solutions === '1', `${M(B).verdict}, ${M(B).via}, soluții ${M(B).solutions}`],
-			[JSON.stringify(M(B).solution.tuplets) === '[{"stems":[1,2,3],"events":[1,2,3],"ratio":"3:2","nominal":"3/2","actual":"1"}]', JSON.stringify(M(B).solution.tuplets)], [B.events.map((e) => e.value).join(' ') === '1 1/3 1/3 1/3', `valori ${B.events.map((e) => e.value).join(' ')}`]] },
-	{ name: 'L4-4 · două grupe de trei optimi, T = 7/2: oricare singură ar explica → ambiguu (toate explicațiile numărate, nimic ales)', meter: '7/8', make: () => { const g = base(); g.q(1); const a = g.e(2), b = g.e(3), c = g.e(4); g.group([a, b, c]); const d = g.e(6), e = g.e(7), f = g.e(8); g.group([d, e, f]); return g; },
-		check: (B) => [[M(B).verdict === 'ambiguu' && M(B).via === 'tuplet-implicit' && M(B).solutions === '2', `${M(B).verdict}, ${M(B).via}, soluții ${M(B).solutions}`], [JSON.stringify(M(B).options.tuplets.map((t) => t.tuplet)) === '[[false,true],[false,true]]', JSON.stringify(M(B).options.tuplets)], [B.events[0].value === '1' && B.events.slice(1).every((e) => e.value === null), `valori ${B.events.map((e) => e.value)}`]] },
+	// ---- L4-4: tupletele (operator exact; explicit din nucleu; implicit doar pe grupe întregi, doar la 0 soluții).
+	//      D-L3 a REVIZUITĂ (L4-HONESTY, 2026-12-11): tupletul implicit (fără cifră / paranteză în nucleu) nu se mai afirmă —
+	//      o citire greșită a grinzilor dă același exces; măsura rămâne contradicție, grupele care l-ar fi dat sunt numite
+	{ name: 'L4-4 · trei optimi legate în 2/4: doar un tuplet implicit 3:2 ar explica — fără cifră / paranteză nu se afirmă → contradicție, excesul expus, grupa numită (fără-dovadă-vizuală)', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1/2' && M(B).via === 'ecuație' && M(B).tupletForbidden === true && M(B).tupletForbiddenWhy === 'fără-dovadă-vizuală', `${M(B).verdict}, exces ${M(B).exces}, ${M(B).via}, interzis ${M(B).tupletForbidden} (${M(B).tupletForbiddenWhy})`],
+			[tupOff(B).length === 1 && tupOff(B)[0].reason === 'fără-dovadă-vizuală' && tupOff(B)[0].stems.join() === '1,2,3' && tupOff(B)[0].events.join() === '1,2,3', JSON.stringify(tupOff(B))],
+			[M(B).solution === undefined && B.events.every((e) => e.value === null), `nicio durată reală: ${B.events.map((e) => e.value)}`]] },
+	{ name: 'L4-4 · două grupe de trei optimi, T = 7/2: oricare singură ar fi explicat — nicio dovadă vizuală → contradicție, ambele grupe numite, nimic ales', meter: '7/8', make: () => { const g = base(); g.q(1); const a = g.e(2), b = g.e(3), c = g.e(4); g.group([a, b, c]); const d = g.e(6), e = g.e(7), f = g.e(8); g.group([d, e, f]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1/2' && M(B).tupletForbiddenWhy === 'fără-dovadă-vizuală', `${M(B).verdict}, exces ${M(B).exces} (${M(B).tupletForbiddenWhy})`],
+			[tupOff(B).length === 1 && tupOff(B)[0].stems.join() === '1,2,3,4,5,6' && tupOff(B)[0].events.join() === '1,2,3,4,5,6', JSON.stringify(tupOff(B))], [!M(B).options && B.events.every((e) => e.value === null), `valori ${B.events.map((e) => e.value)}`]] },
 	{ name: 'L4-4 · ecuația obișnuită are o soluție → tupletele nu se încearcă (deși un tuplet ar „explica” cealaltă citire)', meter: '2/4', make: () => { const g = base(); const a = g.e(2), b = g.e(3), c = g.e(4); g.group([a, b, c]); g.q(6, { altBeams: 1 }); return g; },
 		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).via === 'ecuație' && M(B).solutions === '1' && B.events[3].value === '1/2', `${M(B).verdict}, ${M(B).via}, ${B.events[3].value}`], [JSON.stringify(B.events[3].sources) === '["grindă-alternativă"]', JSON.stringify(B.events[3].sources)]] },
 	{ name: 'L4-4 · grupă deja binară (două optimi = 1) cu exces: niciun tuplet candidat → contradicție', meter: '2/4', make: () => { const g = base(); g.h(2); const a = g.e(4), b = g.e(5); g.group([a, b]); return g; },
@@ -393,8 +399,18 @@ const CASES = [
 	{ name: '2f′ · (H6) F1: grindă pierdută + umplere-ambiguă în grupă — tupletul implicit 3:2 interzis → contradicție, excesul expus, semnalul tuplet-implicit-interzis', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.note({ u: 6, beams: 1, heads: [{ altFill: true }] }); g.group([a, b, c]); return g; },
 		check: (B) => [[M(B).verdict === 'contradicție' && M(B).tupletForbidden === true && M(B).tupletForbiddenWhy === 'citiri-multiple', `${M(B).verdict}, interzis ${M(B).tupletForbidden} (${M(B).tupletForbiddenWhy})`],
 			[M(B).signals.some((x) => x.kind === 'tuplet-implicit-interzis' && x.reason === 'citiri-multiple' && x.events.join() === '3' && x.stems.join() === '1,2,3'), JSON.stringify(M(B).signals)], [M(B).solution === undefined && B.events.every((e) => e.value === null), 'nicio durată reală']] },
-	{ name: '2f′ · (H6) control: aceeași grupă, fiecare eveniment cu o singură citire → rezolvat-prin-tuplet-implicit', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
-		check: (B) => [[M(B).verdict === 'rezolvat-prin-tuplet-implicit' && !M(B).tupletForbidden, `${M(B).verdict}`]] },
+	{ name: '2f′ · (H6) control: aceeași grupă, fiecare eveniment cu o singură citire → motivul e fără-dovadă-vizuală (D-L3 a revizuită), nu citiri-multiple', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6); g.group([a, b, c]); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție' && M(B).tupletForbiddenWhy === 'fără-dovadă-vizuală' && tupOff(B).length === 1 && tupOff(B)[0].reason === 'fără-dovadă-vizuală', `${M(B).verdict} (${M(B).tupletForbiddenWhy}) ${JSON.stringify(tupOff(B))}`]] },
+	// ---- L4-HONESTY: b2 și pe „ambiguu” (B2AMB) · b5 (ipoteză neevaluată) — formele minciunilor W-27 p1 m3 (VC) și F3 (corpus)
+	{ name: 'L4-H · (b2) ambiguu cu un element neexplicat în măsură → incomplet (b2): opțiunile ecuației nu acoperă o cerneală necitită', meter: '5/4', make: () => { const g = base(); g.h(2); g.note({ u: 4, heads: [{ altFill: true }] }); g.note({ u: 6, heads: [{ altFill: true }] }); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => incomplete(B, 0, 'ambiguu', 'b2').concat([[roles(B) === 'masă:neexplicat', roles(B)]]) },
+	// (b2) control: „L4-3 · D5 pe două capete, două soluții → ambiguu” — același ambiguu fără cerneala necitită
+	{ name: 'L4-H · (b5) F3: ipoteza de punct neevaluată (altă cerneală necitită), măsura închisă cu Σ = T → incomplet (b5), nu dovedit', meter: '4/4', make: () => { const g = full44(); g.dot(0); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => [[neeval(B).length === 1 && neeval(B)[0].reason === 'cerneală-neexplicată' && B.variables.length === 0, JSON.stringify(neeval(B))], ...incomplete(B, 0, 'dovedit', 'b5'), [roles(B) === 'masă:neexplicat,masă:neexplicat', roles(B)]] },
+	{ name: 'L4-H · (b5) control: aceeași cerneală necitită fără ipoteză → dovedit (elementul doar listat, 2f-c)', meter: '4/4', make: () => { const g = full44(); g.ux({ kind: 'masă' }); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && !M(B).rule && neeval(B).length === 0, `${M(B).verdict}/${M(B).rule}`], [roles(B) === 'masă:neexplicat', roles(B)]] },
+	{ name: 'L4-H · (b5) control: ipoteza evaluată (nicio altă cerneală) și respinsă de ecuație → dovedit, fără semnal', meter: '4/4', make: () => { const g = full44(); g.dot(0); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit' && !M(B).rule && neeval(B).length === 0, `${M(B).verdict}/${M(B).rule} · ${JSON.stringify(neeval(B))}`]] },
 	{ name: '2f′ · (H6) grupă cu o tijă numită de grindă-ambiguă → tupletul nu se combină cu variabila: interzis (citiri-multiple)', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6, { altBeams: 2 }); g.group([a, b, c]); g.p2b([c]); return g; },
 		check: (B) => [[M(B).verdict !== 'rezolvat-prin-tuplet-implicit' && (M(B).verdict !== 'contradicție' || M(B).tupletForbiddenWhy === 'citiri-multiple'), `${M(B).verdict} (${M(B).tupletForbiddenWhy})`]] },
 	// ---- 2f′ · H5 citire-concurentă (Stratul 3 → Stratul 4): variabilă comună, niciodată dovedit

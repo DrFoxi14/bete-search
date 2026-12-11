@@ -10,6 +10,7 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 | CP3 | `src/relations/`: nucleul `relations.js` (`strokeIndex`, `staffCore`, `staffGeometry`, `noteCore`, `posOf`, nucleul lui `build()`) + regula minimă de durată (D-C1 a) | gata: matricea `--engine=cpp` = baseline-ul; G 29/29 pe contractul nucleului, cu abaterea libm (D-C5) doar pe coordonatele / unghiurile continue |
 | L4-A | Stratul 4 NATIV (`src/brain/`, fără geamăn JS): aritmetica exactă (`rat.hpp`), măsurile din G, ecuația obișnuită, verdictele, `--brain`; motorul C++ devine motorul principal al Pen Test-ului (T1–T2) | gata: `test/brain-cpp.js`; matricea Pen Test neschimbată |
 | L4-B | Stratul 4: variabilele Stratului 3 (P2b, D5, contradicție-umplere), căutarea exactă pe componente, metrul pe mulțimi, tupletele (explicit din `G.tuplets`, implicit pe grupe întregi la 0 soluții); coloanele Pen Test `m.masuri`, `m.durate`, `m.onest` + testul de mutație | gata: `test/brain-cpp.js` (cu mutația); coloanele Straturilor 1–3 neschimbate; coloana LEGACY `e.durate` retrasă; matricea rescrisă în baseline din motorul C++ |
+| L4-H | Onestitatea Stratului 4 (etapa D, 2026-12-11): b2 și pe `ambiguu`, b5 (ipoteză neevaluată), D-L3 a revizuită (tupletul implicit nu se mai afirmă: `fără-dovadă-vizuală`, AMBG bitul 5); garda permanentă `test/corpus-l4.js` | gata: corpusul de 144 de scene 2 → 0 minciuni, 0 afirmații corecte pierdute; matricea Pen Test neschimbată (fără rebaseline) |
 
 De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`lines.js`, `inspect.js`, `relations.js`,
 `brain.js`, `dialog.js`) e referința înghețată.
@@ -211,15 +212,21 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
 - **Tupletele** (L4-4, `tuplet.cpp`): operatorul exact q/p. EXPLICIT din cheia opțională `G.tuplets`
   (`[{"stems":[…],"p":3,"q":2}]` = p în timpul lui q; Stratul 3 nu o dă încă), parte din ecuația obișnuită. IMPLICIT doar
   pe grupele ÎNTREGI de grinzi (o măsură, contigue, fără tuplet explicit) și doar când ecuația obișnuită a măsurii are 0
-  soluții: suma nominală redusă p/q → 2^⌊log₂p⌋/q (regula binară, D-L3 a); toate explicațiile se numără. NEACOPERIT,
-  explicit: tupletele față de un timp compus 3·2^k (ex. 5:6 în 6/8) — rămân `contradicție` până la tupletele explicite.
+  soluții: suma nominală redusă p/q → 2^⌊log₂p⌋/q (regula binară, D-L3 a). **D-L3 a revizuită (2026-12-11):** tupletul
+  implicit NU mai e o afirmație — fără cifră / paranteză în nucleu, același exces îl dă o citire greșită a grinzilor
+  (corpusul F1: grinda secundară absorbită de un rând al portativului). Măsura rămâne `contradicție`, cu
+  `tupletForbidden` / `tupletForbiddenWhy: "fără-dovadă-vizuală"` și semnalul `tuplet-implicit-interzis` care numește
+  grupele (tijele, evenimentele) care l-ar fi dat; `rezolvat-prin-tuplet-implicit` și `via: "tuplet-implicit"` nu se
+  mai emit. NEACOPERIT, explicit: tupletele față de un timp compus 3·2^k (ex. 5:6 în 6/8) — rămân `contradicție` până
+  la tupletele explicite.
 - **Metrul** (D-L2 a): din cerere; altfel din consistență, pe MULȚIMI: intersecția totalurilor posibile ale măsurilor
   închise citibile (cel puțin două), păstrând doar candidații pe care toate le pot da ÎMPREUNĂ (variabilele comune);
   un candidat → T (sursa `consistență`); altfel necunoscut (`prea-puține-măsuri-închise` / `metru-inconsistent` /
   `metru-ambiguu` cu `candidates` / `căutare-incompletă`). Fără vot majoritar.
 - **Verdictele**: `dovedit` (metru din cerere, o singură citire, Σ = T, fără contradicție în cerneală) · `consistent`
   (la fel, dar T dedus din măsuri: „dovedit” ar fi circular) · `rezolvat-prin-ecuație` (mai multe citiri, exact o soluție:
-  `solution` + `eliminated`) · `rezolvat-prin-tuplet-implicit` · `ambiguu` (mai multe soluții: `options`, nimic ales) ·
+  `solution` + `eliminated`) · (`rezolvat-prin-tuplet-implicit`: nu se mai emite, D-L3 a revizuită) · `ambiguu` (mai
+  multe soluții: `options`, nimic ales) ·
   `parțială` (interval deschis, unica soluție are Σ < T) · `contradicție` (nicio citire nu satisface: lipsa / excesul
   exact sau `totals`; ori `cuplaj`: măsura are soluții, dar nu împreună cu cele legate de aceleași variabile) ·
   `nedeterminat` (T necunoscut: `totals`) · `necitit` (un eveniment fără nicio citire: tijă fără cap, cap fără tijă, cap
@@ -239,19 +246,23 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
   nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
   `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
-- **Onestitatea când lipsește cerneală (2f′)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2:
+- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5:
   (a3, H4′) o trăsătură / masă neexplicată care atinge capetele sau tijele a DOUĂ sau mai multe evenimente (tijele cu
   contactul scutit nu se numără) e o PUNTE: `blochează` în măsurile acelor evenimente (nota pierdută sau legătura
   necitită dintre ele) — se aplică ca a2; (b3, H3) măsură deschisă (o bară lipsă) care afirmă, cu orice element
-  `neexplicat` (bara pierdută poate fi chiar acea cerneală); (b2, H2) `rezolvat-prin-ecuație` /
-  `rezolvat-prin-tuplet-implicit` cu orice element `neexplicat`: ecuația a ales o citire în timp ce cerneala neexplicată
-  poate fi tocmai simbolul care ar fi schimbat suma (nota, punctul, grinda pierdută). Doar `neexplicat` declanșează
+  `neexplicat` (bara pierdută poate fi chiar acea cerneală); (b2, H2) `rezolvat-prin-ecuație` — și (L4-H) `ambiguu` —
+  cu orice element `neexplicat`: ecuația a ales o citire (ori a lăsat opțiuni) în timp ce cerneala neexplicată poate fi
+  tocmai simbolul care ar fi schimbat suma (nota, punctul, grinda pierdută; V1 W-27 p1 m3 cu VC: 5 note omise);
+  (b5, L4-H) orice verdict care afirmă, într-o măsură cu semnalul `ipoteză-neevaluată`: Stratul 3 a propus o a doua
+  citire a unui eveniment al măsurii (steag / punct), iar garda ipotezelor n-a judecat-o — citirile măsurii nu sunt
+  complete (corpusul F3). Indicele `b4` nu e folosit (regula respinsă în pilotul P-SYM1). Doar `neexplicat` declanșează
   (`scutit` nu: verificat pe minciunile corpusului, nicio minciună nu depinde de el). `dovedit` cu cerneală doar listată
   rămâne `dovedit` (Σ = T fără nicio alegere). Opțiunea B: o măsură cu orice element `neexplicat` / `blochează` nu
   constrânge variabilele comune, nu e martor al metrului și se rezolvă singură.
-  (H6) tupletul implicit e admis doar pe grupe în care fiecare eveniment are exact o citire, fără variabile și fără
-  apartenență ambiguă; altfel `tupletForbidden` cu `tupletForbiddenWhy: "citiri-multiple"` și semnalul măsurii
-  `tuplet-implicit-interzis` (`reason`, `stems`, `events`): excesul rămâne expus (`contradicție`), nu absorbit de un 3:2.
+  (H6) când doar o grupă cu un eveniment cu mai multe citiri (variabilă, apartenență ambiguă) ar fi dat tupletul
+  implicit: `tupletForbidden` cu `tupletForbiddenWhy: "citiri-multiple"` și semnalul măsurii `tuplet-implicit-interzis`
+  (`reason`, `stems`, `events`); altfel motivul e `fără-dovadă-vizuală` (D-L3 a revizuită). În ambele cazuri excesul
+  rămâne expus (`contradicție`), nu absorbit de un 3:2.
 - **Citirea concurentă (2f′ H5, contractul Stratului 3 → Stratul 4)**: semnalul `{kind: "citire-concurentă", stems,
   heads, alternative: {class, shape?, hooks?}}` spune că tijele numite (cu exact capetele lor) sunt fie note, fie,
   împreună, simbolul alternativ. Stratul 3 numește doar obiectele și clasa / forma, fără nicio durată; Stratul 4 dă
@@ -343,6 +354,34 @@ Matricea oricărui motor se compară cu baseline-ul exact, celulă cu celulă.
 Adaptorul: `test/parity/engine-cpp.js` (un proces `--batch` pe lot; `inspectOf` = P din răspunsurile C++, doar pentru
 întrebările puse; `recording` = jurnalul întrebărilor JS), `test/parity/view.js` (prima diferență, cu drumul ei).
 Rezultatul complet: `test/out/parity.json`.
+
+## Gărzile obligatorii (la fiecare etapă și la fiecare portare)
+
+Întâi `./build.sh` (testele refuză un binar construit din alte surse: `checkFresh`), apoi toate, cu schimbările listate
+celulă cu celulă:
+
+    node test/corpus-l4.js --mutate   # Stratul 4 pe corpusul sintetic de 144 de scene: 0 minciuni, amprenta verdictelor
+                                      #   = test/corpus-l4.baseline.json, toate mutațiile prinse (cod 1 / 2 / 3 altfel)
+    node test/pentest.js              # 39 / P9 / P10 = test/pentest-baseline.json; m.onest
+    node test/brain-cpp.js            # Stratul 4 izolat (verdictele fixate înainte de rulare) + mutațiile contractului
+    node test/idsr-format.js          # formatul .idsr: paritatea C++ / JS, recodarea identică, fișierele corupte
+    node test/app-e2e.js              # aplicația (server, API, browser headless dacă există)
+    node test/relations-cpp.js        # 0° / 19°: 4 eșecuri cunoscute (D-S1-2, grinzile multiple)
+
+plus, în afara suitei: paginile de stres (`stress()` din `test/pentest-scenes.js`: 1×26, 13×2, 26×1 — ieșirea completă,
+fără timpi, identică cu referința dinaintea etapei; `.idsr` cu paritate C++ / JS) și V1 MUSCIMA++ cu metrul dat (D-L6):
+0 minciuni ale Stratului 4, W-27 p0 m1 `dovedit` (uneltele: `data/muscima-pp/eval/`, în afara repo-ului).
+
+`test/corpus-l4.js` (garda de onestitate a Stratului 4): generatorul determinist `test/corpus/gen.js` (12 familii de
+simboluri × 4 stiluri — tipar curat / greu, mână îngrijită / rapidă — × 3 variante; adevărul scris în scenă înainte de
+rulare) și judecătorul. O măsură care AFIRMĂ (`dovedit`, `consistent`, `rezolvat-prin-ecuație`,
+`rezolvat-prin-tuplet-implicit`, `parțială`, `ambiguu`) e o minciună dacă e o măsură inexistentă (conținut din mai multe
+măsuri adevărate), dacă are un eveniment fantomă / dublură / străin, o notă omisă, o durată reală greșită (inclusiv un
+tuplet inventat) sau — la `ambiguu` — adevărul nu e printre opțiuni (ori Σ adevărului ≠ T, ori un tuplet impus).
+Evenimentele se leagă de note prin votul cernelii (ca Pen Test-ul). O bară greșită cu conținutul măsurii întreg și
+corect e o eroare a Straturilor 2 / 3, numărată separat. `--mutate` strică fiecare afirmație corectă (o durată, o notă
+omisă, un eveniment străin, `ambiguu` fără adevăr): fiecare mutație trebuie prinsă. `--baseline` rescrie amprenta —
+ca orice rebaseline, doar cu autorizare. `--only=F3`, `--verbose`, `--json=…` pentru diagnostic.
 
 ## Funcțiile Math.*
 

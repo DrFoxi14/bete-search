@@ -475,7 +475,7 @@ void ambg(Rd& r, Ambg& a) {
 	a.measures.resize(r.count(110));
 	for (auto& m : a.measures) {
 		m.measure = r.i32(); m.verdict = r.str();
-		{ const size_t at = r.i; m.flags = r.e8(31, "AMBG.measure.flags"); if ((m.flags & 24) == 24) { r.i = at; r.fail("valoare", "AMBG.measure.flags: tupletul implicit interzis din două motive (bitul 3 și bitul 4)"); } }
+		{ const size_t at = r.i; m.flags = r.e8(63, "AMBG.measure.flags"); if (((m.flags & 8) != 0) + ((m.flags & 16) != 0) + ((m.flags & 32) != 0) > 1) { r.i = at; r.fail("valoare", "AMBG.measure.flags: tupletul implicit interzis din mai multe motive (cel mult unul dintre biții 3, 4, 5)"); } }
 		m.total = r.unusedRat(m.flags & 1); m.totals = r.rats();
 		m.gapKind = r.str(); m.gap = r.unusedRat(!m.gapKind.empty());
 		m.readings = r.str(); m.solutions = r.str(); m.via = r.str();
