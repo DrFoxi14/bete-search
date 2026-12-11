@@ -3,6 +3,7 @@
    verificările privesc numai ce dă nucleul C++: portativele, capetele, tijele, grinzile și semnalele.
      [0] Stratul 1 · funcții pure: build/loop_check (colțul unei bucle închise de schelet, skeleton.cpp)
      [1] partitura la 0° și 19°: fără `rânduri-atinse`, fiecare grindă desenată pe toate tijele ei, niciun cap inventat
+     [2] vârful comun (P-SYM1): pozitiv pe scene ale corpusului de simboluri (steaguri, chei), negativ pe note și acorduri
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -102,7 +103,100 @@ function run(deg) {
 }
 
 console.log('\n[1] partitura tipografică prin motorul C++');
-run(0);
-run(19);
+const G0 = run(0), G19 = run(19);
+
+// ------------------------------------------------------------------ [2] Stratul 3 · vârful comun (P-SYM1)
+// Regula: o regiune pe care ≥ 2 candidați de tijă se TERMINĂ, plecând de aceeași parte după normala portativului, nu e cap
+// (un cap poartă cel mult o tijă pe o parte). Judecata e doar adevărul scenei (votul cernelii, ca în corpus-l4.js).
+//   POZITIV — martori din corpusul de simboluri (test/corpus/gen.js, adevărul scris înainte de rulare), fiecare cu petele
+//   lui declarate prin simbolurile adevărate care le fac (etichetele generatorului: T<n> tija notei n, F<n>.<k> steagurile
+//   ei, Q… cheia): joncțiunea tijă–steag (F2) ori capătul comun al trăsăturilor unei chei (F8f fa, F8d do de mână).
+//   (a) pe fiecare pată declarată e emis un semnal `vârf-comun` ale cărui trăsături sunt toate cerneala ei; (b) orice semnal
+//   `vârf-comun` numește doar cerneală care NU e a unui cap și nu numește capete sau tije; (c) niciun cap detectat nu stă pe
+//   cerneala unei pete declarate (fără regulă: capul fals al joncțiunii — verificarea nu depinde de semnal); (d) fiecare
+//   bară detectată e o bară adevărată (F8d: coloana cheii do, eliberată de pată, devenea bară fără păstrarea regiunii).
+//   NEGATIV — note reale și acorduri pe portativ: partitura de la [1] (0° și 19°: terța și secunda din acord, grinzile,
+//   alterațiile) și cele 39 de scene de bază ale Pen Test-ului (acordurile P8 / C1, capetele goale, grinzile — doar rulate
+//   aici; matricea și baseline-ul Pen Test-ului nu se ating): niciun semnal `vârf-comun`.
+console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de simboluri, negativ pe note reale și acorduri');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const VC_POS = [
+		{ id: 'F2.tipar-curat.1', at: [['Tm1n8.5', 'Fm1n8.5']] },
+		{ id: 'F2.tipar-curat.2', at: [['Fm0n15.5']] },
+		{ id: 'F2.tipar-greu.0', at: [['Tm1n8.5', 'Fm1n8.5'], ['Fm0n19']] },
+		{ id: 'F2.mână-rapid.2', at: [['Tm0n19', 'Fm0n19']] },
+		{ id: 'F8f.tipar-greu.0', at: [['Qm0c1.8']] },
+		{ id: 'F8d.mână-rapid.2', at: [['Qm0c2']] },
+	];
+	const inCusp = (tag, P) => P.some((p) => tag === p || tag.startsWith(p + '.'));
+	const cusps = (G) => (G.signals || []).filter((s) => s.kind === 'vârf-comun');
+	const byId = new Map(GEN.list().map((s) => [s.id, s]));
+	const pos = VC_POS.map((w) => Object.assign(byId.get(w.id).make(), { at: w.at }));
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		...pos.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const seg = (x1, y1, x2, y2, n = 20) => { const p = []; for (let k = 0; k <= n; k++) p.push([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n]); return p; };
+	for (const scn of pos) {
+		const r = out.get(scn.id);
+		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const G = r.relations, gr = r.res.graph, T = scn.truth;
+		const headTags = new Set(T.heads.map((h) => h.tag));
+		// votul cernelii: simbolul adevărat cu cele mai multe puncte (filtrat), și câte puncte are
+		const vote = (pts, ok) => {
+			const cnt = new Map();
+			for (const [x, y] of pts) for (const s of T.symbols) if (ok(s.tag) && scn.cv.has(s.tag, x, y)) cnt.set(s.tag, (cnt.get(s.tag) || 0) + 1);
+			let t = null, n = 0;
+			for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
+			return [t, n];
+		};
+		// fiecare semnal: trăsăturile lui → simbolul adevărat al cernelii fiecăreia (null: niciunul)
+		const sig = cusps(G).map((s) => ({ s, tags: s.strokes.map((z) => {
+			const u = (G.unexplained || []).find((x) => x.kind === 'trăsătură' && x.id === z);
+			if (!u) return null;
+			const pts = [];
+			for (const e of u.edges) pts.push(...gr.edges[e].points);
+			return vote(pts, (k) => !k.startsWith('L'))[0];
+		}) }));
+		// (a) pe fiecare pată declarată, un semnal ale cărui trăsături sunt toate cerneala ei
+		for (const P of scn.at) {
+			const hit = sig.filter((x) => x.tags.length >= 2 && x.tags.every((t) => t && inCusp(t, P)));
+			check(hit.length === 1, `${scn.id}: vârf-comun pe pata ${P.join(' + ')} (${hit.length ? hit.map((x) => `trăsăturile [${x.s.strokes.join(', ')}] → ${x.tags.join(', ')}`).join('; ') : 'niciun semnal'})`);
+		}
+		// (b) orice semnal: cerneala numită nu e a unui cap; nu numește capete sau tije
+		for (const { s, tags } of sig) {
+			const lbl = `${scn.id}: vârf-comun pe trăsăturile [${s.strokes.join(', ')}] (${tags.map((t) => t || '?').join(', ')})`;
+			check(tags.every((t) => t && !headTags.has(t)), `${lbl}: cerneala lor nu e a niciunui cap`);
+			check(!(s.heads || []).length && !(s.stems || []).length, `${lbl}: nu numește capete sau tije (heads ${JSON.stringify(s.heads)}, stems ${JSON.stringify(s.stems)})`);
+		}
+		// (c) niciun cap detectat pe cerneala unei pete declarate (discul de ½ S din jurul centrului, votul cernelii)
+		const onCusp = [];
+		for (const h of G.heads) {
+			const R = 0.5 * T.S, P = [];
+			for (let a = -R; a <= R; a += 0.5) for (let b = -R; b <= R; b += 0.5) if (a * a + b * b <= R * R) P.push([h.x + a, h.y + b]);
+			const [t] = vote(P, (k) => !k.startsWith('L'));
+			if (t && !headTags.has(t) && scn.at.some((A) => inCusp(t, A))) onCusp.push(`#${h.id} → ${t}`);
+		}
+		check(!onCusp.length, `${scn.id}: niciun cap fals pe petele declarate (${G.heads.length} capete detectate, ${T.heads.length} adevărate)${onCusp.length ? ' — ' + onCusp.join('; ') : ''}`);
+		// (d) fiecare bară detectată e o bară adevărată (≥ 30% din punctele coardei în cerneala ei)
+		const falseBars = [];
+		for (const b of G.barlines || []) { const P = seg(b.x1, b.y1, b.x2, b.y2), [t, n] = vote(P, (k) => k.startsWith('B')); if (!t || n < 0.3 * P.length) falseBars.push(`#${b.id}`); }
+		check(!falseBars.length, `${scn.id}: nicio bară falsă (${(G.barlines || []).length} detectate, ${T.bars.length} adevărate)${falseBars.length ? ' — ' + falseBars.join(', ') : ''}`);
+	}
+	// negativ: note reale și acorduri
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!cusps(G).length, `partitura ${deg}° (note, acorduri, grinzi, alterații): 0 semnale vârf-comun (${cusps(G).length})`);
+	let n = 0, chordHeads = 0, bad = [];
+	for (const s of ptl) {
+		const r = out.get('PT-' + s.truth.id);
+		if (!r || !r.ok) { bad.push(`${s.truth.id}: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const k = cusps(r.relations).length;
+		n += k; if (k) bad.push(`${s.truth.id}: ${k}`);
+		chordHeads += s.truth.heads.filter((h) => h.chord).length;
+	}
+	check(!bad.length && chordHeads > 0, `Pen Test, cele ${ptl.length} de scene de bază (${chordHeads} de capete în acorduri): 0 semnale vârf-comun (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = fails ? 1 : 0;

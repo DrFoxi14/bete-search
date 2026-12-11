@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-mai jos), `staffSignals`, `residual`,
+`vârf-comun`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -157,6 +157,20 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   aceleași ca `unexplained[].id` de fel `trăsătură`), `rung` (trăsătura-treaptă; `null` când |R| ≥ 2), `heads` (capetele
   de ieșire de pe R — de regulă niciunul: R nu mai are tije), `stems` = []. Bemolul e topologic o notă (tijă + cap; P6c
   interzice partea capului): nu are regulă aici.
+- **(vârful comun)** (pilotul P-SYM1, aprobat 2026-12-11) O regiune R pe care ≥ 2 candidați de tijă — ne-scară, cu un
+  braț liber — se TERMINĂ (R atinge doar un capăt al fiecăruia: nici interiorul, nici ambele capete) și ale căror capete
+  opuse stau de ACEEAȘI parte a lui R după normala portativului n0 nu e cap: un cap poartă cel mult o tijă pe o parte
+  (două voci pe un cap au tijele pe părți opuse). Joncțiunea tijă–steag, grila unei alterații, pata de capăt a unei
+  grinzi, trăsăturile unei chei / cifre / litere / acolade. Contactele cu R se scot ca la colțul C4 (aceleași locuri:
+  contactele, ciotul H1, partea liberă a tijei prin masă), dar R rămâne regiune pentru regula barei: o trăsătură care o
+  atinge nu e bară (coloana unei chei do, eliberată de pată, ar fi trecut prin cele 5 rânduri). Invariantul: incidența +
+  semnul orientării față de portativ (decizia §3 din 2026-12-10, relativ la cadrul θ); nicio mărime. Cerneala rămâne în
+  `unexplained` (rolul din Stratul 4 nu se schimbă); semnalul `vârf-comun` o numește, ca dovadă: `strokes` = candidații
+  care se termină pe R (id-uri de trăsătură, ca `unexplained[].id` de fel `trăsătură`), `side` (−1 / 0 / +1: partea
+  capetelor opuse după n0), `heads` (capetele de ieșire de pe R — niciunul), `stems` = []. Pe V1 (34 de portative OK):
+  0 capete reale printre cele 55 de pete, tije FP 261 → 204 (precizie 65.2% → 70.1%), capete FP 285 → 253. Testul:
+  `test/relations-cpp.js` [2] (pozitiv pe martori ai corpusului de simboluri — steaguri, chei —, negativ pe note și
+  acorduri).
 Cauza de fond a tijei rupte la linie e în Stratul 2: încrucișarea X din `strokeIndex` (`topo.cpp`) continuă trăsătura
 peste rând doar dacă ambele bucăți au aceeași primitivă L1 (backlog L2). Notele întregi (cap fără tijă) nu sunt citite
 de nucleu.
@@ -366,7 +380,8 @@ celulă cu celulă:
     node test/brain-cpp.js            # Stratul 4 izolat (verdictele fixate înainte de rulare) + mutațiile contractului
     node test/idsr-format.js          # formatul .idsr: paritatea C++ / JS, recodarea identică, fișierele corupte
     node test/app-e2e.js              # aplicația (server, API, browser headless dacă există)
-    node test/relations-cpp.js        # 0° / 19°: 4 eșecuri cunoscute (D-S1-2, grinzile multiple)
+    node test/relations-cpp.js        # 0° / 19°: 4 eșecuri cunoscute (D-S1-2, grinzile multiple); [2] vârful comun:
+                                      #   pozitiv (corpusul de simboluri) și negativ (note, acorduri) — toate trec
 
 plus, în afara suitei: paginile de stres (`stress()` din `test/pentest-scenes.js`: 1×26, 13×2, 26×1 — ieșirea completă,
 fără timpi, identică cu referința dinaintea etapei; `.idsr` cu paritate C++ / JS) și V1 MUSCIMA++ cu metrul dat (D-L6):

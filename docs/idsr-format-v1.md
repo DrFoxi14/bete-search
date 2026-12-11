@@ -253,6 +253,14 @@ legați încă o dată între ei (diez / becar), care NU sunt tije. `strokes` = 
 variabilă și niciun eveniment (nu e în `alternatives`); îl poartă doar ca urmă pe măsurile capetelor numite. Cerneala
 rămâne în `G.unexplained`, cu rolul ei (2f / 2f′). Formatul binar nu se schimbă (`layer3Signals` = `list<val>`).
 
+(P-SYM1) `vârf-comun` — semnal-dovadă al Stratului 3, fără citiri: o pată pe care ≥ 2 candidați de tijă se termină
+plecând de aceeași parte după normala portativului (joncțiunea tijă–steag, o alterație, capătul unei grinzi, o cheie, o
+cifră, o literă) NU e cap. `strokes` = candidații care se termină pe pată (id-urile trăsăturilor, aceleași ca
+`G.unexplained[].id` de fel `trăsătură`), `side` (−1 / 0 / +1, partea capetelor opuse după n0), `heads` (capetele de
+ieșire de pe pată — niciunul), `stems` = []. Ca `scară-alterație`: Stratul 4 nu face din el nicio variabilă și niciun
+eveniment; cerneala rămâne în `G.unexplained`, cu rolul ei (2f / 2f′). Formatul binar nu se schimbă; paritatea C++ / JS
+și recodarea identică sunt verificate pe pagini V1 care îl poartă.
+
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3
 nu le afirmă niciodată (pragurile relative la spațiul de portativ sunt doar porți de propunere): Stratul 4 le face câte o

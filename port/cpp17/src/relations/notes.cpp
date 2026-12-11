@@ -196,25 +196,26 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// atingerile unei trăsături cu regiunile: { region, i } (i = indicele nodului în s.nodes)
 	struct Contact { int region, i; };
 	std::vector<char> cornerReg(regions.size(), 0);             // (C4) regiunile-colț grindă–tijă: nu sunt capete
+	std::vector<char> cuspReg(regions.size(), 0);               // (vârful comun) nu sunt capete
 	std::unordered_map<int, std::vector<Contact>> stubContacts; // (H1-ciot′) candidat → capul atins prin ciot
 	auto contactsOf = [&](const Stroke& s) {
 		std::vector<Contact> out;
 		for (size_t i = 0; i < s.nodes.size(); i++) {
 			const int n = s.nodes[i];
-			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); const int r = it == regOfMass.end() ? -1 : it->second; if (r >= 0 && cornerReg[r]) continue; out.push_back(Contact{r, (int)i}); }
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); const int r = it == regOfMass.end() ? -1 : it->second; if (r >= 0 && (cornerReg[r] || cuspReg[r])) continue; out.push_back(Contact{r, (int)i}); }
 			auto ra = ringAt.find(n);
 			if (ra != ringAt.end()) for (int r : ra->second) {
-				if (regions[r].frame) continue;
+				if (regions[r].frame || cuspReg[r]) continue;
 				bool outside = false;
 				for (int e : s.edges) if (!regions[r].edges.has(e)) { outside = true; break; }
 				if (outside) out.push_back(Contact{r, (int)i});
 			}
 		}
 		auto sc = stubContacts.find(s.id);
-		if (sc != stubContacts.end()) for (const auto& c : sc->second) out.push_back(c);
+		if (sc != stubContacts.end()) for (const auto& c : sc->second) if (c.region < 0 || !cuspReg[c.region]) out.push_back(c);
 		return out;
 	};
-	std::vector<signed char> hasContacts(strokes.size(), -1); // (contactsOf(s).length, ținut minte; golit când C4 / H1-ciot′ îl schimbă)
+	std::vector<signed char> hasContacts(strokes.size(), -1); // (contactsOf(s).length, ținut minte; golit când C4 / H1-ciot′ / vârful comun îl schimbă)
 	auto touchesRegion = [&](int z) { if (hasContacts[z] < 0) hasContacts[z] = contactsOf(strokes[z]).empty() ? 0 : 1; return hasContacts[z] == 1; };
 	auto resetContacts = [&]() { std::fill(hasContacts.begin(), hasContacts.end(), (signed char)-1); };
 
@@ -405,6 +406,55 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 	}
 
+	// (vârful comun · P-SYM1, aprobat 2026-12-11) O regiune R pe care ≥ 2 candidați de tijă — ne-scară, cu un braț liber
+	// (ar deveni tije) — se TERMINĂ (R atinge doar un capăt al fiecăruia, nu interiorul și nu ambele capete) și ale căror
+	// capete opuse stau de ACEEAȘI parte a lui R după normala portativului n0 nu e cap: un cap poartă cel mult o tijă pe o
+	// parte (două voci pe un cap: părți opuse). Joncțiunea tijă–steag, grila unei alterații, pata de capăt a unei grinzi,
+	// trăsăturile unei chei / cifre / litere / acolade. Contactele cu R se scot (ca la colțul C4: aceleași locuri — contactsOf,
+	// ciotul H1, partea liberă a tijei prin masă); R rămâne însă regiune pentru regula barei de mai jos (coloana unei chei do,
+	// eliberată de pată, nu devine bară). Cerneala rămâne în G.unexplained; semnalul `vârf-comun` numește trăsăturile,
+	// regiunea (→ capetele de ieșire: niciunul) și partea. Invariantul: incidența + semnul orientării față de portativ
+	// (decizia §3 din 2026-12-10, relativ la cadrul θ); nicio lungime, grosime, unghi sau pixel.
+	std::vector<JV> cuspSignals;
+	if (haveFrame) {
+		std::map<int, std::vector<std::pair<int, int>>> endsOn; // regiune → (candidat, partea capătului opus: −1 / 0 / +1)
+		for (const auto& s : strokes) {
+			if (!cand[s.id] || ladder[s.id] || s.closed || s.ends.size() != 2) continue;
+			const auto cs = contactsOf(s);
+			if (cs.empty()) continue;
+			const auto pos = posOf(s);
+			const double L = pos.back();
+			int iLo = cs[0].i, iHi = cs[0].i;
+			for (const auto& c : cs) { iLo = std::min(iLo, c.i); iHi = std::max(iHi, c.i); }
+			if (!(pos[iLo] > 0) && !(L - pos[iHi] > 0)) continue; // regiuni la ambele extreme: nu devine tijă
+			const int last = (int)s.nodes.size() - 1;
+			std::map<int, std::vector<int>> at;
+			for (const auto& c : cs) if (c.region >= 0) at[c.region].push_back(c.i);
+			for (const auto& kv : at) {
+				bool e0 = false, e1 = false, inner = false;
+				for (int i : kv.second) { if (i == 0) e0 = true; else if (i == last) e1 = true; else inner = true; }
+				if (inner || e0 == e1) continue; // traversează R, ori R e la ambele capete: nu e un capăt simplu
+				const Region& R = regions[kv.first];
+				const auto& o = nodes[s.ends[e0 ? 1 : 0]];
+				const double d = (o.x - R.x) * SG->n0[0] + (o.y - R.y) * SG->n0[1];
+				endsOn[kv.first].push_back({s.id, d > 0 ? 1 : d < 0 ? -1 : 0});
+			}
+		}
+		for (const auto& kv : endsOn) {
+			std::map<int, int> per;
+			for (const auto& x : kv.second) per[x.second]++;
+			int side = 2;
+			for (const auto& p : per) if (p.second >= 2) { side = p.first; break; }
+			if (side == 2) continue;
+			cuspReg[kv.first] = 1;
+			std::vector<int> zs;
+			for (const auto& x : kv.second) zs.push_back(x.first);
+			cuspSignals.push_back(jobj({{"kind", jstr("vârf-comun")}, {"strokes", jints(zs)}, {"regions", jints({kv.first})}, {"side", jnum(side)},
+				{"note", jstr("două sau mai multe trăsături transversale se termină pe aceeași pată și pleacă de aceeași parte (după normala portativului): un cap poartă cel mult o tijă pe o parte — joncțiune tijă–steag, alterație, capăt de grindă, cheie, cifră sau literă; cerneala rămâne neexplicată")}}));
+		}
+		if (!cuspSignals.empty()) resetContacts();
+	}
+
 	// 4. tijele
 	auto& stems = C.stems;
 	auto& signals = C.signals;
@@ -477,7 +527,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			}
 		}
 		// (C4) masa-colț de pe partea liberă e a grinzii: nodurile ei sunt pe partea liberă a tijei
-		for (int i = 0; i < (int)n.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) for (int mm : nodes[n[i]].masses) { auto it = regOfMass.find(mm); if (it == regOfMass.end() || !cornerReg[it->second]) continue; for (int m2 : masses[mm].nodes) { auto& l = freeAt.at(m2); if (!contains(l, st.id)) l.push_back(st.id); } }
+		for (int i = 0; i < (int)n.size(); i++) if (st.free == 1 ? i > st.iHi : i < st.iLo) for (int mm : nodes[n[i]].masses) { auto it = regOfMass.find(mm); if (it == regOfMass.end() || !(cornerReg[it->second] || cuspReg[it->second])) continue; for (int m2 : masses[mm].nodes) { auto& l = freeAt.at(m2); if (!contains(l, st.id)) l.push_back(st.id); } }
 	}
 	// (bucățile: trăsături fără regiuni, nu de portativ, nu tije; o muchie de portativ CONȚINUTĂ și în banda primitivei
 	//  care deține bucata e cerneala comună a grinzii cu linia: capetele muchiei sunt ale grinzii)
@@ -686,10 +736,19 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 
 	// 7. barele de măsură: fără regiuni, nu tijă sau grindă, atinge în ordine toate cele 5 rânduri ale unui portativ
+	// (pata unui vârf comun nu e cap, dar rămâne regiune aici: o trăsătură care o atinge — masă sau inel din afară — nu e bară)
 	std::unordered_set<int> beamStroke;
 	for (const auto& B : beams) for (int z : B.strokes) beamStroke.insert(z);
+	auto touchesCusp = [&](const Stroke& s) {
+		for (int n : s.nodes) {
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); if (it != regOfMass.end() && cuspReg[it->second]) return true; }
+			auto ra = ringAt.find(n);
+			if (ra != ringAt.end()) for (int r : ra->second) if (cuspReg[r]) for (int e : s.edges) if (!regions[r].edges.has(e)) return true;
+		}
+		return false;
+	};
 	for (const auto& s : strokes) {
-		if (isStaff(s.id) || stemOf.count(s.id) || beamStroke.count(s.id) || s.closed || touchesRegion(s.id)) continue;
+		if (isStaff(s.id) || stemOf.count(s.id) || beamStroke.count(s.id) || s.closed || touchesRegion(s.id) || touchesCusp(s)) continue;
 		js::OMap<int, std::vector<int>> seq; // portativ → rândurile atinse, în ordinea de pe trăsătură
 		for (int n : s.nodes) for (int z : strokesAt[n]) {
 			const RowRef R = rowOfStroke[z];
@@ -711,6 +770,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		if (!staves.empty()) C.bars.push_back(CoreBar{(int)C.bars.size(), s.id, staves});
 	}
 	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
+	for (auto& sg : cuspSignals) C.signals.push_back(std::move(sg));   // (vârful comun) după scară
 	return C;
 }
 
