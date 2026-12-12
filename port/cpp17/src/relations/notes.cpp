@@ -1067,10 +1067,41 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
+	// (fața închisă de cap · sprint MUSCIMA) O față de hârtie mărginită de O SINGURĂ masă și, în rest, doar de rânduri și de
+	//  cerneala legată de masă (muchiile ne-rând ale feței, cu nodurile masei contopite, formează o singură bucată), pe care
+	//  cerneala o atinge în cel puțin DOUĂ noduri ale masei aflate în afara benzii oricărui rând, e interiorul unui cap gol
+	//  al cărui inel trece prin masă: cerneala pleacă din masă și se întoarce în ea, iar linia portativului care taie capul
+	//  nu închide nimic singură (doimea pe linie cu joncțiunea tijă–inel îngroșată: W-07 p1). Masa primește fața ca buzunar
+	//  → umplere-ambiguă (ambele citiri, Stratul 4 decide); nu se hotărăște nimic. Felia de lângă linie (capătul liniei intră
+	//  în masă) și celula unui spațiu închisă de linii cotite spre verticale nu contează: nodurile lor de pe masă stau în
+	//  banda rândului. Invariantul: incidența (masă–față–muchii) + ordinea față de rânduri; nicio mărime.
+	std::unordered_map<int, std::vector<int>> closedBy; // masă → fețele închise de ea
+	for (const auto& F : faces) {
+		if (F.masses.size() != 1) continue;
+		const int m = F.masses[0];
+		std::unordered_set<int> mn(masses[m].nodes.begin(), masses[m].nodes.end()), at;
+		std::vector<int> es;
+		for (int e : F.edges) if (!staffEdge(e)) es.push_back(e);
+		if (es.empty()) continue;
+		auto offBand = [&](int n) {
+			for (const auto& kv : rowLines) for (const auto* L : kv.second) if (lineBand(*L, nodes[n].x, nodes[n].y)) return false;
+			return true;
+		};
+		for (int e : es) for (int n : {edges[e].a, edges[e].b}) if (mn.count(n) && offBand(n)) at.insert(n);
+		if (at.size() < 2) continue;
+		std::unordered_map<int, int> par;
+		std::function<int(int)> fr = [&](int x) { auto it = par.find(x); if (it == par.end()) { par[x] = x; return x; } if (it->second == x) return x; const int r = fr(it->second); par[x] = r; return r; };
+		auto rp = [&](int n) { return mn.count(n) ? -1 : n; };
+		for (int e : es) { const int a = fr(rp(edges[e].a)), b = fr(rp(edges[e].b)); if (a != b) par[a] = b; }
+		std::unordered_set<int> roots;
+		for (int e : es) roots.insert(fr(rp(edges[e].a)));
+		if (roots.size() == 1) closedBy[m].push_back(F.id);
+	}
 	for (auto& g : regions) {
 		if (g.dash) { g.hollow = false; g.hasFillAlt = false; continue; }
 		if (g.ring || g.holes > 0) { g.hollow = true; g.hasFillAlt = false; continue; }
 		g.hollow = false;
+		if (g.mass >= 0) { auto it = closedBy.find(g.mass); if (it != closedBy.end()) for (int f : it->second) if (!contains(g.pockets, f)) g.pockets.push_back(f); }
 		g.hasFillAlt = !g.pockets.empty();
 	}
 	for (const auto& g : regions) {

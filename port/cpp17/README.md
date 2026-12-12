@@ -409,7 +409,9 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
     câte o grindă pentru fiecare variabilă activă, iar atribuirea e admisă doar dacă numărul rezultat e declarat în
     `stems[].alternatives`; semnalele cu aceeași mulțime de tije = aceeași variabilă; o tijă cu alternative, dar fără
     semnal de legare = alegere locală (`grindă-alternativă`);
-  - `umplere-ambiguă` (D5) = alegerea capului (plin / gol), locală;
+  - `umplere-ambiguă` (D5) = alegerea capului (plin / gol), locală; buzunarele masei sunt fețele ei proprii (D5) și,
+    din sprintul MUSCIMA, fețele de hârtie închise de masă și de cerneala legată de ea, pe care această cerneală o atinge
+    în ≥ 2 noduri ale masei aflate în afara benzii rândurilor (doimea pe linie cu joncțiunea tijă–inel îngroșată);
   - cap gol pe o tijă cu grinzi (D-L4 a, `contradicție-umplere`) = 2 SAU 2^−k, ambele cu `contradicție-în-cerneală`;
   - acordul: duratele comune tuturor capetelor (o durată e „curată” dacă un drum curat duce la ea; cere contradicție dacă
     vreun cap o cere); niciuna comună → `acord-contradictoriu`.
