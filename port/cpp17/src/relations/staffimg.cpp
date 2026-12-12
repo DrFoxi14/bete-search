@@ -308,6 +308,10 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 	//  o bucată de linie, nu un fragment de cap ori de grindă lipit de ea) și nicio altă trăsătură din banda aceleiași
 	//  linii nu i se suprapune pe u: o grindă culcată pe linie, cu capetele cotite în tije, stă peste bucata liniei de
 	//  dedesubt; bucățile liniei, rupte la joncțiuni, sunt disjuncte. Invariantul: incidența la capete + ordinea pe linie.
+	// (deriva · sprint MUSCIMA) Tot ca „cot” (deci cu aceeași gardă de suprapunere pe u) intră și bucata cu trup pe linie
+	//  care nu-și părăsește poziția: TOATE punctele ei stau la < ¼ D de linia k (mai aproape de linie decât de jumătatea
+	//  pasului spre spațiul vecin), oricâte depășesc banda — linia trasă ori scanată derivă lent cu 1–2 grosimi față de
+	//  pieptene (V1: ~120 de bucăți lungi respinse de 3–47 puncte la 3,1–5,5 px, ~65 rămâneau fără rând).
 	const int NS = (int)IS.staves.size();
 	std::vector<std::array<std::vector<int>, 5>> band(NS), elbow(NS);
 	const double hD = 0.5 * D;
@@ -322,15 +326,17 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 			bool placed = false;
 			for (int k = 0; k < 5 && !placed; k++) {
 				int outN = 0, outF = 0;
-				double bLo = 1e300, bHi = -1e300;
+				double bLo = 1e300, bHi = -1e300, dmx = 0;
 				for (const auto& q : o.p) {
-					const bool in = std::fabs(q[1] - S.vAt(k, q[0])) <= tol, ne = nearEnd(q);
+					const double dq = std::fabs(q[1] - S.vAt(k, q[0]));
+					dmx = std::max(dmx, dq);
+					const bool in = dq <= tol, ne = nearEnd(q);
 					if (in && !ne) { bLo = std::min(bLo, q[0]); bHi = std::max(bHi, q[0]); }
 					if (!in) { outN++; if (!ne) outF++; }
 				}
 				const bool body = bHi - bLo >= D;
 				if (outN <= IS.t && outN < (int)o.p.size()) { band[si][k].push_back(z); placed = true; }
-				else if (kE < 0 && body && outF <= IS.t) kE = k;
+				else if (kE < 0 && body && (outF <= IS.t || dmx < 0.25 * D)) kE = k;
 			}
 			if (!placed && kE >= 0) elbow[si][kE].push_back(z);
 		}
