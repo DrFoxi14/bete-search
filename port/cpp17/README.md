@@ -222,6 +222,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   mișcare, nu. Fără talie: un singur cap, în fanta dintre grupuri; acordul rămâne alternativa expusă (`cap-fără-talie`
   {heads, stems, readings ["un cap", "acord"], alternatives [{reading "acord", pos}], note}). Pe V1: talia acordurilor
   reale 11–18 px, a capetelor alungite despicate ≤ 1,4 px (cu 6 excepții); capete FP 700 → 615, recall −3, 87 semnale.
+- **(contactul prin nod comun, sprint MUSCIMA; `build.cpp`, D11)** Regula de acord a contactului (o masă fără tijă care
+  atinge o masă cu tijă intră în acordul ei doar dacă un rând le desparte fantele) primește și atingerea printr-un NOD AL
+  AMBELOR MASE, nu doar printr-o muchie fără primitivă: două capete de acord lipite pe tijă, iar scheletul a pus atingerea
+  într-un nod comun — același fapt de incidență, alt accident al scheletului. Fanta unei mase e a CORPULUI ei (lobul cu
+  discul înscris cel mai mare, primul la egalitate), nu a tuturor lobilor: gâturile mici de la locul atingerii stau, prin
+  chiar atingerea lor, peste rând. Pe V1: capete +19 TP (1693 → 1712, 67,3 %), FP +2 (precizie 75,5 %); L4 0 minciuni;
+  corpus, Pen Test, P9, P10 și paginile de stres identice. Respinse: punțile prin trăsături scurte între două mase (+0 TP,
+  +2 FP) și prin trăsăturile tijelor (+6 TP, +35 FP).
 - **(inelul traversat, sprint MUSCIMA; `notes.cpp`, după vârful comun)** Un INEL din care cerneala a cel puțin doi
   candidați de tijă distincți pleacă de AMBELE părți după normala portativului (brațele = părțile candidaților dinaintea
   primului și de după ultimul contact cu inelul) nu e cap gol: celula unui diez / becar, hârtia dintre coloanele unei chei

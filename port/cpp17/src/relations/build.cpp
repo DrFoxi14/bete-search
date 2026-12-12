@@ -365,26 +365,32 @@ Out build(const lines::Result& R) {
 		return false;
 	};
 	auto lobeSlots = [&](int k, const lines::GMass& M) { std::vector<int> r; for (const auto& L : M.lobes) r.push_back(slotAt(k, L.x, L.y)); return r; };
-	auto oneSlot = [](const std::vector<int>& r, int& out) { if (r.empty()) return false; for (int v : r) if (v != r[0]) return false; out = r[0]; return true; };
+	// (fanta corpului unei mase: a discului înscris cel mai mare — lobul cu raza cea mai mare, primul la egalitate; gâturile
+	//  mici dintre două capete lipite — lobii mici de la locul atingerii — stau, prin chiar atingerea lor, peste rând)
+	auto bodySlot = [&](int k, const lines::GMass& M, int& out) { const lines::GLobe* L0 = nullptr; for (const auto& L : M.lobes) if (!L0 || L.r > L0->r) L0 = &L; if (!L0) return false; out = slotAt(k, L0->x, L0->y); return true; };
 	std::unordered_map<int, size_t> keepAt;
 	for (size_t i = 0; i < keep.size(); i++) keepAt[keep[i].id] = i;
-	// (contactul: o muchie fără primitivă între nodurile a două mase — Stratul 1, B1 — e cerneala lor continuă. O masă fără
-	//  tijă care atinge o masă cu tijă e în acordul ei DOAR dacă un rând le desparte fantele (rânduri diferite sau un rând
-	//  între ele); aceeași fantă sau fante vecine — rămâne cum era. Două spații cu rândul dintre ele: și citirea „un cap”.)
+	// (contactul: o muchie fără primitivă între nodurile a două mase — Stratul 1, B1 — ori un nod al ambelor mase — sprint
+	//  MUSCIMA: două capete de acord lipite pe tijă, schelet care pune atingerea într-un nod comun în loc de o muchie; același
+	//  fapt de incidență, alt accident al scheletului — e cerneala lor continuă. O masă fără tijă care atinge o masă cu tijă e
+	//  în acordul ei DOAR dacă un rând le desparte fantele corpurilor (rânduri diferite sau un rând între ele); aceeași fantă
+	//  sau fante vecine — rămâne cum era. Două spații cu rândul dintre ele: și citirea „un cap”.)
 	struct CAmb { int ha, hb, slot; };
 	std::vector<CAmb> contactAmb;
 	if (!staves.empty()) {
 		std::unordered_map<int, int> regOfMassB;
 		for (const auto& g : core.regions) if (!g.ring) regOfMassB[g.mass] = g.id;
 		std::vector<std::array<int, 2>> contacts;
+		auto addContact = [&](int ma, int mb) {
+			if (ma == mb) return;
+			auto ia = regOfMassB.find(ma), ib = regOfMassB.find(mb);
+			if (ia != regOfMassB.end() && ib != regOfMassB.end()) contacts.push_back({{ia->second, ib->second}});
+		};
 		for (const auto& E : gE) {
 			if (!E.lineIds.empty()) continue;
-			for (int ma : gN[E.a].masses) for (int mb : gN[E.b].masses) {
-				if (ma == mb) continue;
-				auto ia = regOfMassB.find(ma), ib = regOfMassB.find(mb);
-				if (ia != regOfMassB.end() && ib != regOfMassB.end()) contacts.push_back({{ia->second, ib->second}});
-			}
+			for (int ma : gN[E.a].masses) for (int mb : gN[E.b].masses) addContact(ma, mb);
 		}
+		for (const auto& N : gN) for (size_t i = 0; i < N.masses.size(); i++) for (size_t j = i + 1; j < N.masses.size(); j++) addContact(N.masses[i], N.masses[j]);
 		bool grew = true;
 		while (grew) {
 			grew = false;
@@ -399,7 +405,7 @@ Out build(const lines::Result& R) {
 				const int k = provAt(gs.x, gs.y).k;
 				if (k < 0 || provAt(gq.x, gq.y).k != k) continue;
 				int a = 0, b = 0;
-				if (!oneSlot(lobeSlots(k, T.g->masses[gs.mass]), a) || !oneSlot(lobeSlots(k, T.g->masses[gq.mass]), b)) continue;
+				if (!bodySlot(k, T.g->masses[gs.mass], a) || !bodySlot(k, T.g->masses[gq.mass], b)) continue;
 				const int lo = std::min(a, b), hi = std::max(a, b);
 				if (hi - lo < 2) continue;
 				const int hsId = hs->second;
