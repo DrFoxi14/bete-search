@@ -95,6 +95,7 @@ function run(deg) {
 		check(!ph.length, `${deg}°: niciun cap între grinzile grupului ${Gr.name}${ph.length ? ' — ' + ph.map((q) => q.tag).join('; ') : ''}`);
 	}
 	const missing = HEADS.filter((H) => !matched.has(hk(H)));
+	Object.defineProperty(G, 'drawnFound', { value: matched, enumerable: false }); // (la [9]: capetele goale desenate rămân găsite)
 	const m1 = missing.filter((H) => !D11.has(hk(H))), m2 = missing.filter((H) => D11.has(hk(H)));
 	console.log(`    (în afara S1-A) capete pe alterații: ${onAcc.join('; ') || '–'} · alte capete inventate: ${invented.filter((q) => !GROUPS.some((Gr) => q.x >= Gr.stems[0] && q.x <= Gr.stems[Gr.stems.length - 1] && (Gr.dir > 0 ? q.y > Gr.from && q.y <= Gr.to : q.y < Gr.from && q.y >= Gr.to))).map((q) => q.tag).join('; ') || '–'}`);
 	console.log(`    (în afara S1-A) capete desenate negăsite: ${m1.map((H) => `(${H.x}, poz ${H.pos}, portativul ${H.st + 1})`).join('; ') || '–'}`);
@@ -213,12 +214,12 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 // SENSD: o tijă cu regiuni la ambele capete rămâne (`sens-tijă-nedecis`) numai dacă regiunile sunt distincte; aceeași regiune
 //   la ambele capete e o bucată din conturul ei. Martorul: F8f.tipar-greu.1 (conturul capului peste linie): nicio tijă
 //   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit`. Ne-vacuitate: SENS rămâne pe F2
-//   (F2.tipar-greu.0; pe F2.tipar-curat.0 sensul îl decide acum mărimea — martorul pozitiv al SENS-mărime, la [6]).
+//   (F2.tipar-greu.0; pe F2.tipar-curat.0 bucla steag–tijă e acum inel-traversat, la [9]).
 console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const RB_POS = ['F8s.tipar-curat.0', 'F8d.tipar-greu.0', 'F8d.tipar-greu.2', 'F8d.mână-îngrijit.0'];
+	const RB_POS = ['F8s.tipar-curat.0', 'F8d.tipar-greu.0']; // (F8d.tipar-greu.2 / F8d.mână-îngrijit.0: hârtia cheii do e acum inel-traversat, la [9])
 	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-greu.0';
 	const CLAIMS = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
 	const byId = new Map(GEN.list().map((s) => [s.id, s]));
@@ -374,7 +375,7 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const POS = ['F10.tipar-greu.2', 'F7.mână-rapid.1'], SZ = 'F2.tipar-curat.0';
+	const POS = ['F10.tipar-greu.2', 'F7.mână-rapid.1'], SZ = 'F1.tipar-greu.0';
 	const sc = GEN.list().filter((s) => POS.includes(s.id) || s.id === SZ || s.id.startsWith('F3.tipar')).map((s) => s.make());
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
@@ -418,7 +419,7 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-curată-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 	// SENS-mărime: o tijă cu regiuni la ambele capete, dintre care exact unul are mărimea unui cap (inel propriu ori masă cu
-	// raza înscrisă ≥ 0,2 S), își decide sensul. Pozitiv: F2.tipar-curat.0 (mai sus); negativ: partitura și cele 39 de PT.
+	// raza înscrisă ≥ 0,2 S), își decide sensul. Pozitiv: F1.tipar-greu.0 (mai sus); negativ: partitura și cele 39 de PT.
 	const sz = (G) => (G.signals || []).filter((x) => x.kind === 'sens-din-mărime').length;
 	let nz = 0;
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) nz += sz(q.relations); }
@@ -435,13 +436,13 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 // ------------------------------------------------------------------ [7] Stratul 3 · o tijă pe o parte (sprint MUSCIMA)
 // Un cap poartă cel mult o tijă pe o parte (după normala portativului): o regiune la care ≥ 2 tije își au capătul liber de
 // aceeași parte nu e cap; tijele nu se păstrează (semnalul `tije-pe-aceeași-parte`).
-//   POZITIV — F8d.tipar-greu.2: bucla cheii sol (un inel) cu două trăsături care pleacă în jos: un semnal; „măsura”
-//   dinaintea primei bare, făcută doar din cheie, dispare. NEGATIV — partitura de la [1] și cele 39 de scene PT: 0 semnale.
+//   POZITIV — F8s.tipar-curat.2: bucla cheii sol (un inel) cu două trăsături care pleacă de aceeași parte: un semnal;
+//   „măsura” dinaintea primei bare, făcută doar din cheie, dispare. NEGATIV — partitura de la [1] și cele 39 de scene PT: 0 semnale.
 console.log('\n[7] Stratul 3 · o tijă pe o parte');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const scn = GEN.list().find((s) => s.id === 'F8d.tipar-greu.2').make();
+	const scn = GEN.list().find((s) => s.id === 'F8s.tipar-curat.2').make();
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
 		{ id: scn.id, image: { gray: scn.gray, width: scn.w, height: scn.h }, meter: '4/4' },
@@ -523,6 +524,60 @@ console.log('\n[8] Stratul 3 · bara prin geometrie + candidat-tijă');
 		if (((q.brain && q.brain.measures) || []).some((m) => m.rule === 'b6')) bad.push(s.truth.id);
 	}
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: nicio măsură b6 (${nc} elemente candidat-tijă)${bad.length ? ' — ' + bad.join(', ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [9] Stratul 3 · inelul traversat (sprint MUSCIMA)
+// Un inel din care cerneala a ≥ 2 candidați de tijă distincți pleacă de ambele părți (după normala portativului) nu e cap
+// gol (semnalul `inel-traversat`, fără capete). POZITIV — corpusul de simboluri: bemolul (F7.tipar-greu.0), becarul
+// (F7.tipar-greu.1), hârtia cheii do (F8d.tipar-greu.2, F8d.mână-îngrijit.0), buclele steag–tijă (F2.tipar-curat.0):
+// fiecare semnal fără capete, iar cerneala trăsăturilor lui nu e a unui cap. NEGATIV — partitura de la [1] (0° / 19°):
+// toate capetele goale desenate rămân găsite (la 19° semnalul scoate un cap inventat); cele 39 de scene PT (P6b: tija care
+// depășește capul gol; C1: acordurile gravate): 0 semnale.
+console.log('\n[9] Stratul 3 · inelul traversat');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const POS = ['F7.tipar-greu.0', 'F7.tipar-greu.1', 'F8d.tipar-greu.2', 'F8d.mână-îngrijit.0', 'F2.tipar-curat.0'];
+	const sc = POS.map((id) => GEN.list().find((s) => s.id === id).make());
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const sig = (G) => (G.signals || []).filter((s) => s.kind === 'inel-traversat');
+	for (const scn of sc) {
+		const r = out.get(scn.id);
+		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const k = sig(r.relations), gr = r.res.graph;
+		const edgesOf = new Map(r.relations.unexplained.filter((u) => u.kind === 'trăsătură').map((u) => [u.id, u.edges]));
+		const heads = new Set(scn.truth.heads.map((h) => h.tag));
+		const inkOf = (x) => {
+			const cnt = new Map();
+			for (const z of x.strokes) for (const e of edgesOf.get(z) || []) for (const [px, py] of gr.edges[e].points) for (const sy of scn.truth.symbols) if (!sy.tag.startsWith('L') && scn.cv.has(sy.tag, Math.round(px), Math.round(py))) cnt.set(sy.tag, (cnt.get(sy.tag) || 0) + 1);
+			let t = null, n = 0;
+			for (const [q, v] of cnt) if (v > n || (v === n && q < t)) { t = q; n = v; }
+			return t;
+		};
+		const tags = k.map(inkOf);
+		check(k.length >= 1 && k.every((x) => !x.heads.length && x.strokes.length >= 2) && tags.every((t) => t && !heads.has(t)), `${scn.id}: ${k.length} semnal(e) inel-traversat, fără capete, pe cerneala ${tags.join(', ')}`);
+	}
+	// partitura: semnalul poate scoate un cap inventat (19°: hârtia de lângă capul (590, −1) al portativului 2, cu tija în jos
+	// și două steaguri), dar niciun cap gol desenat nu se pierde
+	// (capetele goale (140, −1,5) și (90, 0,5) lipsesc și fără semnal, la 0°: limita de la [1]) — niciun cap gol desenat
+	// negăsit nu stă lângă (≤ 2 spații) cerneala unui semnal
+	const hollow = HEADS.filter((H) => H.hollow);
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) {
+		const A = score(deg);
+		const ue = new Map(G.unexplained.filter((u) => u.kind === 'trăsătură').map((u) => [u.id, u]));
+		const at = [];
+		for (const x of sig(G)) for (const z of x.strokes) { const u = ue.get(z); if (u) at.push(A.back((u.box[0] + u.box[2]) / 2, (u.box[1] + u.box[3]) / 2)); }
+		const lost = hollow.filter((H) => !G.drawnFound.has(hk(H)) && at.some(([x, y]) => Math.hypot(x - H.x, y - H.y) <= 2 * SP));
+		check(!lost.length, `partitura ${deg}°: ${sig(G).length} semnal(e) inel-traversat, niciun cap gol desenat pierdut lângă ele${lost.length ? ' — ' + lost.map(hk).join('; ') : ''}`);
+	}
+	let n = 0;
+	const bad = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale inel-traversat (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

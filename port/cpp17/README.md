@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -203,6 +203,13 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   mișcare, nu. Fără talie: un singur cap, în fanta dintre grupuri; acordul rămâne alternativa expusă (`cap-fără-talie`
   {heads, stems, readings ["un cap", "acord"], alternatives [{reading "acord", pos}], note}). Pe V1: talia acordurilor
   reale 11–18 px, a capetelor alungite despicate ≤ 1,4 px (cu 6 excepții); capete FP 700 → 615, recall −3, 87 semnale.
+- **(inelul traversat, sprint MUSCIMA; `notes.cpp`, după vârful comun)** Un INEL din care cerneala a cel puțin doi
+  candidați de tijă distincți pleacă de AMBELE părți după normala portativului (brațele = părțile candidaților dinaintea
+  primului și de după ultimul contact cu inelul) nu e cap gol: celula unui diez / becar, hârtia dintre coloanele unei chei
+  do, bucla steag–tijă. Un cap gol își poartă tija de o parte; tija care depășește capul (P6b) ori tija unui acord e o
+  singură trăsătură și rămâne. Contactele cu inelul se scot ca la vârful comun; semnalul `inel-traversat` {strokes, note}.
+  Pe V1: capete FP 573 → 543 (TP −3, precizie 73,3 %), tije FP 523 → 480 (TP −5, precizie 76,5 %), L4 necitit 42 → 36;
+  corpus 93 → 94 afirmații; Pen Test / P9 / P10 identice (prima variantă, cu un singur candidat, pierdea P6b#1 și C1#1).
 - **(o tijă pe o parte, sprint MUSCIMA; `build.cpp`, lângă linia suplimentară prin cap)** Un cap poartă cel mult o tijă
   pe o parte (două voci pe un cap: părți opuse după normala portativului). O regiune la care ≥ 2 tije își au capătul liber
   de aceeași parte nu e cap — verticalele unui diez prin celula lui centrală, bucla unei chei, joncțiunea tijă–steag luată

@@ -453,6 +453,46 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			cuspSignals.push_back(jobj({{"kind", jstr("vârf-comun")}, {"strokes", jints(zs)}, {"regions", jints({kv.first})}, {"side", jnum(side)},
 				{"note", jstr("două sau mai multe trăsături transversale se termină pe aceeași pată și pleacă de aceeași parte (după normala portativului): un cap poartă cel mult o tijă pe o parte — joncțiune tijă–steag, alterație, capăt de grindă, cheie, cifră sau literă; cerneala rămâne neexplicată")}}));
 		}
+		// (inelul traversat · sprint MUSCIMA) Un INEL din care cerneala a cel puțin DOI candidați de tijă distincți pleacă de
+		// AMBELE părți (după normala portativului n0; brațele = părțile candidaților dinaintea primului și de după ultimul
+		// contact cu inelul) nu e cap gol: celula unui diez / becar (verticalele trec pe lângă ea), hârtia dintre coloanele
+		// unei chei do, bucla steag–tijă. Un cap gol își poartă tija de o parte; tija care depășește capul în grabă, ori tija
+		// unui acord care trece pe lângă mai multe capete, e O singură trăsătură (rămâne). Două voci pe același cap gol (tije
+		// de părți opuse) se potrivesc și ele: cerneala rămâne neexplicată (omisiune cinstită, Stratul 4 nu afirmă). Ca la
+		// vârful comun: contactele cu inelul se scot, cerneala rămâne în G.unexplained, semnalul `inel-traversat` numește
+		// trăsăturile. Invariantul: incidența + semnul orientării față de portativ; nicio lungime, grosime, unghi sau pixel.
+		{
+			std::map<int, std::pair<std::vector<int>, int>> arms; // inel → (candidații, mască de părți: 1 = +, 2 = −)
+			for (const auto& s : strokes) {
+				if (!cand[s.id] || ladder[s.id] || s.closed || s.ends.size() != 2) continue;
+				const auto cs = contactsOf(s);
+				if (cs.empty()) continue;
+				const auto pos = posOf(s);
+				const double L = pos.back();
+				std::map<int, std::pair<int, int>> at; // inel → (indicele minim, maxim al contactelor)
+				for (const auto& c : cs) if (c.region >= 0 && regions[c.region].ring) {
+					auto it = at.find(c.region);
+					if (it == at.end()) at[c.region] = {c.i, c.i}; else { it->second.first = std::min(it->second.first, c.i); it->second.second = std::max(it->second.second, c.i); }
+				}
+				for (const auto& kv : at) {
+					const Region& R = regions[kv.first];
+					auto& A = arms[kv.first];
+					if (!contains(A.first, s.id)) A.first.push_back(s.id);
+					auto side = [&](int n) { const double d = (nodes[n].x - R.x) * SG->n0[0] + (nodes[n].y - R.y) * SG->n0[1]; return d > 0 ? 1 : d < 0 ? 2 : 0; };
+					if (pos[kv.second.first] > 0) A.second |= side(s.ends[0]);
+					if (L - pos[kv.second.second] > 0) A.second |= side(s.ends[1]);
+				}
+			}
+			bool any = false;
+			for (const auto& kv : arms) {
+				if (kv.second.second != 3 || kv.second.first.size() < 2 || cuspReg[kv.first]) continue;
+				cuspReg[kv.first] = 1; any = true;
+				for (int z : kv.second.first) cuspZ[z] = 1;
+				cuspSignals.push_back(jobj({{"kind", jstr("inel-traversat")}, {"strokes", jints(kv.second.first)}, {"regions", jints({kv.first})},
+					{"note", jstr("cerneala transversală pleacă din inel de ambele părți (după normala portativului): celula unei alterații, nu un cap gol; cerneala rămâne neexplicată")}}));
+			}
+			if (any) resetContacts();
+		}
 		if (!cuspSignals.empty()) resetContacts();
 	}
 

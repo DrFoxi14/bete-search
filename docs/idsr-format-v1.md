@@ -266,6 +266,12 @@ ieșire de pe pată — niciunul), `stems` = []. Ca `scară-alterație`: Stratul
 eveniment; cerneala rămâne în `G.unexplained`, cu rolul ei (2f / 2f′). Formatul binar nu se schimbă; paritatea C++ / JS
 și recodarea identică sunt verificate pe pagini V1 care îl poartă.
 
+(sprint MUSCIMA) `inel-traversat` — semnal-dovadă al Stratului 3, fără citiri: un inel din care cerneala a cel puțin doi
+candidați de tijă distincți pleacă de ambele părți după normala portativului (celula unui diez / becar, hârtia dintre
+coloanele unei chei do, bucla steag–tijă) NU e cap gol. `strokes` = candidații care ating inelul (id-urile trăsăturilor),
+`heads` = [] (inelul nu iese cap), `stems` = []. Ca `vârf-comun`: Stratul 4 nu face din el nicio variabilă și niciun
+eveniment; cerneala rămâne în `G.unexplained`. Formatul binar nu se schimbă.
+
 (runda F8d) `inel-cu-bară` — semnal-contradicție al Stratului 3: un inel folosit drept cap a cărui latură împarte
 cerneala cu o trăsătură citită ca bară de măsură (aceeași cerneală e perete de cap și bară). `heads` (capul de ieșire al
 inelului), `stems` (tijele lui), `note`. Stratul 4 nu face din el o variabilă: evenimentul tijei capului
