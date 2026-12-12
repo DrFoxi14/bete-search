@@ -26,6 +26,23 @@
 //    Bucățile aceleiași chei rupte de ștergerea liniilor (centrul în cutia cheii, pe u și pe poziții) intră în cheie.
 //    Pen Test: o cheie scrisă în grabă își păstrează bucla, coada, coloanele, punctele de o parte și de alta a liniei fa și
 //    locul în fața notelor; nicio lungime, grosime de trăsătură sau prag în pixeli (doar S și t ale portativului).
+// 4. DIEZUL ȘI BECARUL. Invariantul: o componentă (fără cerneală între liniile altui portativ, în afara cheilor) cu O
+//    SINGURĂ celulă — hârtie închisă de ea, de cel puțin t² pixeli —, aflată în jumătatea din mijloc a componentei pe
+//    ambele axe (șinele o trec de ambele părți; o notă lipită de o alterație deplasează celula spre margine), și cu ȘINE:
+//    brațele libere ale scheletului ei (de la un vârf la prima joncțiune) mai lungi decât lățimea peniței componentei,
+//    transversale (la ≤ 45° de normala portativului, |ΔV| > |ΔU| — decizia §3 pentru tije, în cadrul θ), cu vârful
+//    dincolo de celulă pe normală și pornite din celulă (joncțiunea pe bucla scheletului din jurul ei, ori la cel mult o
+//    lățime de peniță de ea pe u: tija unei note lipite pornește din capul ei). Partea (stânga / dreapta) = față de centrul
+//    celulei. Diez: șine în sus și în jos de ambele părți, ori trei din cele patru cu o diagonală (o șină scurtă lipsește);
+//    becar-sau-diez: o parte în sus și cealaltă în jos, numai (un diez cu două șine arată la fel). Lățimea peniței =
+//    2 · aria / perimetrul componentei (auto-calibrată pe componentă). Bemolul e topologic o doime cu tija în sus (P6c
+//    interzice partea capului): nu are regulă aici.
+//    Pen Test: un diez grăbit își păstrează cele două șine care trec două trepte în jurul unei celule; ordinea, mărimea
+//    celulei și lungimea șinelor sunt libere; testul părții e simetric la oglindire (nicio chiralitate).
+//    Limita deschisă: la șaisprezecimea tipărită, două steaguri care se ating închid cu tija o lentilă citită ca becar
+//    (vârful steagului și ciotul tijei sunt șinele; capul nu are vârf liber). Separatoarele încercate (chiralitatea,
+//    întinderea șinelor, joncțiunea pe normală, cerneala de dincolo de celulă, masa de dincolo de celulă) pierd alterații
+//    reale pe V1 ori pică Pen Test-ul — README, „Diezii și becarii din imagine”.
 #pragma STDC FP_CONTRACT OFF
 
 #include "symbols.hpp"
@@ -59,6 +76,123 @@ double vAtPos(const GStaff& St, double U, double pos) {
 	if (k > 3) k = 3;
 	const double f = pos + 2 - k, a = St.rows[k].a + St.rows[k].b * U, b = St.rows[k + 1].a + St.rows[k + 1].b * U;
 	return a + f * (b - a);
+}
+// (4) forma de diez / becar a unei componente: "" ori felul. P = pixelii (indici în masca de lucru de lățime w), C = cutia;
+// toUV = coordonatele (U, V) ale pixelului de lucru; tw = t în pixeli de lucru; stepG = un pixel de lucru în unitățile grafului
+template <class F>
+std::string accidentalShape(const std::vector<int>& P, const SymCC& C, int w, double tw, double stepG, F toUV) {
+	const int bw = C.x1 - C.x0 + 3, bh = C.y1 - C.y0 + 3;
+	std::vector<uint8_t> m((size_t)bw * bh, 0);
+	for (int q : P) m[(size_t)((q / w) - C.y0 + 1) * bw + (q % w) - C.x0 + 1] = 1;
+	auto uvOf = [&](int i, double& U, double& V) { const int x = (i % bw) + C.x0 - 1, y = (i / bw) + C.y0 - 1; toUV(y * w + x, U, V); };
+	// celulele: hârtia 4-conexă a cutiei care nu atinge marginea, de cel puțin t² pixeli — exact una
+	std::vector<int> bg((size_t)bw * bh, -1);
+	int cell = -1, nCells = 0, nb = 0;
+	{
+		std::vector<int> stk;
+		for (int i = 0; i < bw * bh; i++) {
+			if (m[(size_t)i] || bg[(size_t)i] >= 0) continue;
+			int n = 0; bool edge = false;
+			bg[(size_t)i] = nb; stk.push_back(i);
+			while (!stk.empty()) {
+				const int q = stk.back(); stk.pop_back(); n++;
+				const int x = q % bw, y = q / bw;
+				if (x == 0 || y == 0 || x == bw - 1 || y == bh - 1) edge = true;
+				const int d4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+				for (const auto& d : d4) {
+					const int xx = x + d[0], yy = y + d[1];
+					if (xx < 0 || yy < 0 || xx >= bw || yy >= bh) continue;
+					const int qq = yy * bw + xx;
+					if (!m[(size_t)qq] && bg[(size_t)qq] < 0) { bg[(size_t)qq] = nb; stk.push_back(qq); }
+				}
+			}
+			if (!edge && n >= tw * tw) { nCells++; cell = nb; }
+			nb++;
+		}
+	}
+	if (nCells != 1) return "";
+	// întinderile componentei și ale celulei (U, V), centrul celulei în jumătatea din mijloc a componentei
+	double u0 = js::INF, u1 = -js::INF, v0 = js::INF, v1 = -js::INF, hu0 = js::INF, hu1 = -js::INF, hv0 = js::INF, hv1 = -js::INF;
+	for (int i = 0; i < bw * bh; i++) {
+		if (!m[(size_t)i] && bg[(size_t)i] != cell) continue;
+		double U, V; uvOf(i, U, V);
+		if (m[(size_t)i]) { u0 = std::min(u0, U); u1 = std::max(u1, U); v0 = std::min(v0, V); v1 = std::max(v1, V); }
+		else { hu0 = std::min(hu0, U); hu1 = std::max(hu1, U); hv0 = std::min(hv0, V); hv1 = std::max(hv1, V); }
+	}
+	if (!(u1 > u0) || !(v1 > v0)) return "";
+	const double hc = (hu0 + hu1) / 2, cu = (hc - u0) / (u1 - u0), cv = ((hv0 + hv1) / 2 - v0) / (v1 - v0);
+	if (js::abs(cu - 0.5) > 0.25 || js::abs(cv - 0.5) > 0.25) return "";
+	// lățimea peniței: 2 · aria / perimetru (pixelii de cerneală cu un vecin-4 hârtie)
+	int per = 0;
+	for (int i = 0; i < bw * bh; i++) if (m[(size_t)i] && (!m[(size_t)i - 1] || !m[(size_t)i + 1] || !m[(size_t)i - bw] || !m[(size_t)i + bw])) per++;
+	const double pw = std::max(1.0, 2.0 * (double)P.size() / std::max(1, per)), pwG = pw * stepG;
+	// scheletul (Zhang–Suen)
+	std::vector<uint8_t> sk = m;
+	auto nbr = [&](int i, int* p) { p[0] = sk[(size_t)(i - bw)]; p[1] = sk[(size_t)(i - bw + 1)]; p[2] = sk[(size_t)(i + 1)]; p[3] = sk[(size_t)(i + bw + 1)]; p[4] = sk[(size_t)(i + bw)]; p[5] = sk[(size_t)(i + bw - 1)]; p[6] = sk[(size_t)(i - 1)]; p[7] = sk[(size_t)(i - bw - 1)]; };
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (int pass = 0; pass < 2; pass++) {
+			std::vector<int> del;
+			for (int y = 1; y < bh - 1; y++) for (int x = 1; x < bw - 1; x++) {
+				const int i = y * bw + x;
+				if (!sk[(size_t)i]) continue;
+				int p[8]; nbr(i, p);
+				int B = 0; for (int k = 0; k < 8; k++) B += p[k];
+				if (B < 2 || B > 6) continue;
+				int A = 0; for (int k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) A++;
+				if (A != 1) continue;
+				if (pass == 0 ? (p[0] * p[2] * p[4] == 0 && p[2] * p[4] * p[6] == 0) : (p[0] * p[2] * p[6] == 0 && p[0] * p[4] * p[6] == 0)) del.push_back(i);
+			}
+			for (int i : del) sk[(size_t)i] = 0;
+			if (!del.empty()) changed = true;
+		}
+	}
+	const int N8[8] = {-bw - 1, -bw, -bw + 1, -1, 1, bw - 1, bw, bw + 1};
+	auto deg = [&](int i) { int d = 0; for (int k = 0; k < 8; k++) d += sk[(size_t)(i + N8[k])] ? 1 : 0; return d; };
+	// bucla celulei: pixelii scheletului vecini-4 cu fața scheletului care conține celula
+	std::vector<uint8_t> face((size_t)bw * bh, 0), cyc((size_t)bw * bh, 0);
+	{
+		std::vector<int> stk;
+		for (int i = 0; i < bw * bh; i++) if (!m[(size_t)i] && bg[(size_t)i] == cell) { face[(size_t)i] = 1; stk.push_back(i); }
+		while (!stk.empty()) {
+			const int k = stk.back(); stk.pop_back();
+			const int x = k % bw;
+			for (int d : {1, -1, bw, -bw}) {
+				const int kk = k + d;
+				if (kk < 0 || kk >= bw * bh) continue;
+				if ((d == 1 && x == bw - 1) || (d == -1 && x == 0)) continue;
+				if (sk[(size_t)kk]) { cyc[(size_t)kk] = 1; continue; }
+				if (!face[(size_t)kk]) { face[(size_t)kk] = 1; stk.push_back(kk); }
+			}
+		}
+	}
+	auto onCyc = [&](int i) { if (cyc[(size_t)i]) return true; for (int k = 0; k < 8; k++) if (cyc[(size_t)(i + N8[k])]) return true; return false; };
+	// brațele: de la fiecare vârf (un singur vecin) până la primul pixel cu ≥ 3 vecini
+	bool UL = false, UR = false, DL = false, DR = false;
+	for (int i = 0; i < bw * bh; i++) {
+		if (!sk[(size_t)i] || deg(i) != 1) continue;
+		int prev = -1, cur = i, len = 0;
+		while (true) {
+			int nx = -1, cnt = 0;
+			for (int k = 0; k < 8; k++) { const int j = cur + N8[k]; if (sk[(size_t)j] && j != prev) { cnt++; nx = j; } }
+			if (cnt != 1 || len > 4 * bw * bh) break;
+			prev = cur; cur = nx; len++;
+			if (deg(cur) >= 3) break;
+		}
+		if (!(len > pw)) continue;
+		double U1, V1, U0, V0; uvOf(i, U1, V1); uvOf(cur, U0, V0);
+		if (!(js::abs(V1 - V0) > js::abs(U1 - U0))) continue;                 // transversală
+		const bool up = V1 < hv0, dn = V1 > hv1;
+		if (!up && !dn) continue;                                               // vârful dincolo de celulă
+		const double ju = js::max({0, hu0 - U0, U0 - hu1});
+		if (!onCyc(cur) && ju > pwG) continue;                                  // pornește din celulă
+		const bool L = U1 < hc;
+		if (up) (L ? UL : UR) = true; else (L ? DL : DR) = true;
+	}
+	if (UL && UR && DL && DR) return "diez";
+	if ((UL && DR && !UR && !DL) || (UR && DL && !UL && !DR)) return "becar-sau-diez";
+	if ((UL && DR) || (UR && DL)) return "diez";
+	return "";
 }
 } // namespace
 
@@ -282,6 +416,25 @@ SymbolMap findSymbols(const lines::InkModel& M, double fx, double fy, const Staf
 			S.u0 = std::min(S.u0, C.u0); S.u1 = std::max(S.u1, C.u1); S.p0 = std::min(S.p0, C.p0); S.p1 = std::max(S.p1, C.p1);
 			out.symOfCC[(size_t)id] = (int)out.syms.size();
 		}
+		out.syms.push_back(std::move(S));
+	}
+	// 4. diezii și becarii: componentele fiecărui portativ, în afara cheilor
+	for (size_t c = 0; c < pix.size(); c++) {
+		const SymCC& C = out.ccs[c];
+		if (C.multi || out.symOfCC[c] >= 0 || C.holes < 1) continue;
+		const GStaff& St = SG.staves[C.staff];
+		const double tw = std::max(1.0, St.thickness / step);
+		const std::string kind = accidentalShape(pix[c], C, w, tw, step, [&](int q, double& U, double& V) { const double X = gx(q), Y = gy(q); U = X * d0[0] + Y * d0[1]; V = X * n0[0] + Y * n0[1]; });
+		if (kind.empty()) continue;
+		Symbol S;
+		S.kind = kind;
+		S.staff = C.staff;
+		S.ccs.push_back(C.id);
+		S.u0 = C.u0; S.u1 = C.u1; S.p0 = C.p0; S.p1 = C.p1;
+		S.note = kind == "diez"
+			? "o singură celulă de hârtie în mijlocul componentei, cu șine transversale care pornesc din ea în sus și în jos de ambele părți"
+			: "o singură celulă de hârtie în mijlocul componentei, cu o șină transversală în sus de o parte și una în jos de cealaltă (becar; ori diez cu două șine)";
+		out.symOfCC[c] = (int)out.syms.size();
 		out.syms.push_back(std::move(S));
 	}
 	out.ok = true;

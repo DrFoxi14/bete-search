@@ -58,7 +58,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
 `vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, `simbol`, mai jos), `staffSignals`, `residual`,
-`disagree`, `unexplained`, `symbols` (doar în C++, sprint MUSCIMA: cheile recunoscute în imagine, mai jos), `stats`.
+`disagree`, `unexplained`, `symbols` (doar în C++, sprint MUSCIMA: cheile, diezii și becarii recunoscuți în imagine, mai jos), `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
 jos).
@@ -194,7 +194,7 @@ cerneală (pixelul de cerneală cel mai apropiat, la ≤ 2 pixeli de lucru; punc
 votează), la fel o masă (pixelii ei) și un inel (punctele lui: hârtia închisă de cheie și de liniile portativului, ori de
 cheie și de bara de început). Trăsăturile simbolului ies din candidații de tijă (ca la vârful comun), masele și inelele lui
 nu mai sunt regiuni de cap, nu sunt bare (o bară de sistem care atinge cheia rămâne bară) și nici `cap-posibil` (b7);
-`build()` le scoate din `unexplained`. Ieșirea: `relations.symbols[]` `{id, kind (cheie-sol | cheie-fa | cheie-do),
+`build()` le scoate din `unexplained`. Ieșirea: `relations.symbols[]` `{id, kind (cheie-sol | cheie-fa | cheie-do | diez | becar-sau-diez),
 staff, strokes, edges, masses, u [u0, u1], pos [p0, p1], note}` și semnalul `simbol` `{symbol, staff, strokes, note,
 heads: [], stems: []}`. Pe V1: 61 de chei (sol 32, fa 23, do 6), toate pe cerneala cheii MuNG de același fel (din 95);
 capete FP 536 → 499, tije FP 492 → 458, grinzi FP 60 → 57, bare FP 30 → 25; 0 capete, 0 bare reale pierdute, o tijă
@@ -202,6 +202,73 @@ capete FP 536 → 499, tije FP 492 → 458, grinzi FP 60 → 57, bare FP 30 → 
 Cheia citită NU intră (încă) în `.idsr` PERF.clefs / înălțimi: rămâne `sol-implicită`, `provizorie`. Testul:
 `test/relations-cpp.js` [14] (pozitiv F8s / F8f / F8d, negativ pe restul corpusului, partitura de la [1], cele 39 de
 scene PT, P9, P10).
+
+**Diezii și becarii din imagine** (Blocul 2, familia a doua; același `symbols.cpp`, după chei, pe componentele care nu
+sunt chei). O componentă cu cel puțin o gaură e alterație dacă:
+- are **exact o celulă** (hârtie 4-conexă închisă, de cel puțin t² pixeli), cu centrul în jumătatea din mijloc a
+  componentei pe ambele axe (u și normala); o alterație lipită de o notă își păstrează celula în mijloc, o notă cu bucla
+  ei la capăt nu;
+- are **șine** pe scheletul ei (Zhang–Suen). O șină e un braț de la un vârf liber al scheletului până la primul pixel
+  cu ≥ 3 vecini și trebuie să îndeplinească toate condițiile:
+  - mai lung decât penița (pw = 2 · aria / perimetrul componentei);
+  - transversal: |ΔV| > |ΔU| în cadrul θ;
+  - cu vârful dincolo de celulă pe normală;
+  - pornește din celulă: joncțiunea e pe bucla celulei (ori vecină cu ea), ori la cel mult o peniță de ea de-a lungul
+    portativului.
+
+  Partea fiecărei șine (stânga / dreapta) se ia după vârful ei față de centrul celulei; testul e simetric la oglindire
+  (un becar grăbit, desenat dintr-o trăsătură cu buclă, își are șinele „în oglindă”: chiralitatea pică Pen Test-ul).
+
+**Felul alterației:**
+- șine în sus și în jos de ambele părți → **`diez`**;
+- o diagonală plus a treia șină → **`diez`**;
+- exact o diagonală (în sus de o parte, în jos de cealaltă) → **`becar-sau-diez`** (un diez cu două șine
+  nerecunoscute arată la fel).
+
+**Bemolul nu e recunoscut.** Topologic e o doime cu tija în sus (P6c), deci rămâne ipoteză, ca înainte.
+
+**În nucleu**, regulile sunt cele de la chei, plus una: cerneala unui simbol nu leagă și nu e bucată de grindă. Concret,
+trăsăturile simbolului sunt sărite la:
+- legătura prin cerneală a tijelor (`reachesOther`);
+- candidații goi de la scara alterației;
+- treapta scării;
+- bucățile de grindă, împreună cu orice trăsătură care atinge o masă ori un inel al simbolului (incidență: regula
+  simbolului scoate regiunea dintre capete, nu face din cerneala care pleacă din ea o grindă; W-47: altfel o grindă
+  înghițea bara);
+- vârful liber al ciotului.
+
+**Pe V1:**
+- 142 de alterații (diez 84, becar-sau-diez 58), toate pe cerneala unui diez / becar MuNG, cu o excepție: un
+  „y” de pauză de optime cu un por închis (W-37);
+- capete FP 499 → 467 (precizie 78,6 → 79,7%), tije FP 458 → 421 (80,1 → 81,4%);
+- grinzi găsite 297 → 298, bare găsite 238 → 239;
+- 0 capete, 0 tije, 0 grinzi și 0 bare reale pierdute; L4 pe V1 cu metrul dat: 6 afirmații, 0 minciuni.
+
+**Limita documentată (tiparul).** La șaisprezecimea tipărită a corpusului, cele două steaguri se ating și închid cu tija
+o lentilă. Ea se citește ca becar cu două șine: vârful steagului e o șină, ciotul tijei de sub steaguri e cealaltă. Capul
+și restul tijei nu au vârf liber, iar nota își pierde capul. Cazurile sunt F2.tipar-curat.0, F2.tipar-curat.2 (două) și
+F5.tipar-curat.1, toate în măsuri deja `incomplet` / `necitit`: nicio afirmație schimbată, 0 minciuni.
+
+Separatoarele încercate nu despart curat lentila de becarul de mână cu buclă fără să piardă alterații reale pe V1, deci
+limita rămâne deschisă:
+
+| separator încercat | ce pică |
+| --- | --- |
+| chiralitatea | Pen Test-ul |
+| întinderea șinelor | −10 diezi pe V1 |
+| joncțiunea aproape de celulă și pe normală | −31 de alterații |
+| toată cerneala de dincolo de celulă poartă o șină | −16 diezi |
+| o masă cu totul dincolo de celulă | la marginea de proporție, ca un becar real de pe W-48 |
+
+**Corpusul L4:** 97 / 97 / 0, amprenta 45fa97575f53a300 → 8a6ef5e99b0b4760. Se schimbă cinci măsuri, fiecare cu un
+eveniment mai puțin:
+- un eveniment fals scos (F7.tipar-greu.0 m0: becarul citit notă);
+- patru note reale pierdute (limita de mai sus: F2.tipar-curat.0 m0, F2.tipar-curat.2 m0 și m1, F5.tipar-curat.1 m2).
+
+**Testul:** `test/relations-cpp.js` [15]:
+- pozitiv F7: felul compatibil, niciodată bemol; nimic pe cerneala lor; cel puțin 12;
+- negativ: corpusul fără alterații, doar limita documentată; partitura de la [1] — fiecare pe un diez / becar desenat;
+  PT / P9 / P10 la [14].
 
 **Tijele — stem-first** (Stratul 3, `src/relations/notes.cpp` · `noteCore`; deciziile D-SF-1…6 din 2026-12-10, pilotul
 P-SF1). Capetele se ancorează numai pe tije, iar tijele vin numai din candidații de mai jos. Excepția explicită din

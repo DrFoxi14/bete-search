@@ -24,7 +24,7 @@ struct SymCC {
 	std::array<int, 4> sp{{0, 0, 0, 0}};     // traversările spațiilor interioare (poz −1,5 −0,5 0,5 1,5): rulările componentei
 };
 struct Symbol {
-	std::string kind;                        // "cheie-sol" · "cheie-fa" · "cheie-do"
+	std::string kind;                        // "cheie-sol" · "cheie-fa" · "cheie-do" · "diez" · "becar-sau-diez"
 	int staff = -1;
 	std::vector<int> ccs;
 	double u0 = 0, u1 = 0, p0 = 0, p1 = 0;

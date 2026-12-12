@@ -278,6 +278,16 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 	std::vector<JV> symSignals;
 	std::vector<char> symReg(regions.size(), 0); // (simbolurile) regiunile din cerneala unui simbol
+	// (simbolurile) o trăsătură care atinge masa ori inelul unui simbol e cerneală care pleacă din simbol, nu bucată liberă
+	// de grindă: regula simbolului scoate regiunea dintre capete, nu face din cerneala din jurul ei o grindă (incidență)
+	auto touchesSym = [&](const Stroke& s) {
+		for (int n : s.nodes) {
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); if (it != regOfMass.end() && symReg[it->second]) return true; }
+			auto ra = ringAt.find(n);
+			if (ra != ringAt.end()) for (int r : ra->second) if (symReg[r]) for (int e : s.edges) if (!regions[r].edges.has(e)) return true;
+		}
+		return false;
+	};
 	// (simbolurile din imagine · sprint MUSCIMA, Blocul 2; symbols.cpp) Cerneala unui simbol recunoscut în imagine (cheie)
 	// nu e cap, tijă ori bară: trăsăturile ale căror puncte cad în majoritate pe componentele simbolului ies din candidați
 	// (ca la vârful comun), masele și inelele lui nu mai sunt regiuni de cap; build() o scoate din cerneala neexplicată și o
@@ -357,7 +367,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		for (size_t h = 0; h < q.size(); h++) {
 			const int n = q[h];
 			for (int z : strokesAt[n]) {
-				if (z == self || isStaff(z)) continue;
+				if (z == self || isStaff(z) || C.symStroke[z] >= 0) continue; // (simbolurile) cerneala unui simbol nu leagă
 				if (cand[z]) { if (!beamOnly || !start.count(n)) return true; continue; }
 				if (beamOnly && isTr[z]) continue;
 				if (!seenZ.insert(z).second) continue;
@@ -406,7 +416,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			for (int k = 0; k < 2; k++) {
 				std::vector<int> G;
 				for (int q : strokesAt[s.ends[k]]) {
-					if (q == s.id || isStaff(q) || cand[q] || strokes[q].closed) continue;
+					if (q == s.id || isStaff(q) || cand[q] || strokes[q].closed || C.symStroke[q] >= 0) continue;
 					if (!(isTr[q] && !isStep[q])) continue;
 					for (const auto& c : contactsOf(strokes[q])) if (c.region >= 0 && !contains(G, c.region)) G.push_back(c.region);
 				}
@@ -458,7 +468,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			if (R.size() < 2) {
 				std::unordered_set<int> nB(strokes[B].nodes.begin(), strokes[B].nodes.end());
 				for (int n : strokes[A].nodes) for (int q : strokesAt[n]) {
-					if (rungZ >= 0 || q == A || q == B || isStaff(q) || cand[q]) continue;
+					if (rungZ >= 0 || q == A || q == B || isStaff(q) || cand[q] || C.symStroke[q] >= 0) continue;
 					bool touchB = false;
 					for (int m : strokes[q].nodes) if (nB.count(m)) touchB = true;
 					if (!touchB) continue;
@@ -683,7 +693,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		for (size_t i = 0; i < par.size(); i++) par[i] = (int)i;
 		auto fr = [&](int i) { while (par[i] != i) { par[i] = par[par[i]]; i = par[i]; } return i; };
 		std::vector<char> isPiece(strokes.size(), 0);
-		for (const auto& b : strokes) if (!isStaff(b.id) && !stemOf.count(b.id) && !cand[b.id] && !touchesRegion(b.id)) isPiece[b.id] = 1;
+		for (const auto& b : strokes) if (!isStaff(b.id) && !stemOf.count(b.id) && !cand[b.id] && C.symStroke[b.id] < 0 && !touchesRegion(b.id) && !touchesSym(b)) isPiece[b.id] = 1;
 		std::unordered_map<int, int> pAt;
 		for (const auto& b : strokes) if (isPiece[b.id]) for (int n : b.nodes) { auto it = pAt.find(n); if (it != pAt.end()) par[fr(b.id)] = fr(it->second); else pAt[n] = b.id; }
 		// nodul n → lanțul (rădăcina) care îl atinge
@@ -905,7 +915,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			for (int z : strokesAt[h]) {
 				if (z == s.id || isStaff(z)) continue;
 				const Stroke& Z = strokes[z];
-				if (cand[z] || Z.closed || Z.ends.size() != 2 || touchesRegion(z)) return false;
+				if (cand[z] || C.symStroke[z] >= 0 || Z.closed || Z.ends.size() != 2 || touchesRegion(z)) return false;
 				for (int e : Z.ends) if (e != h) for (int w : strokesAt[e]) if (w != z && !isStaff(w)) return false;
 				const int kz = provK(nodes[h].x, nodes[h].y);
 				if (kz < 0) return false;
@@ -1225,6 +1235,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	for (const auto& b : strokes) {
 		if (isStaff(b.id) || stemOf.count(b.id) || touchesRegion(b.id) || dashZ[b.id]) continue;
 		if (cand[b.id]) continue; // (S2) un candidat de tijă nu e bucată de grindă
+		if (C.symStroke[b.id] >= 0 || touchesSym(b)) continue; // (simbolurile) cerneala unui simbol și cea care pleacă din el nu e bucată de grindă
 		ISet ids;
 		for (int e : b.edges) if (!edges[e].lineIds.empty()) { const int id = edges[e].lineIds[0]; if (!rowOf.has(id)) ids.add(id); }
 		ISet ns, ext;
