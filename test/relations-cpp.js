@@ -15,6 +15,8 @@
           negativ partitura de la [1] (cu metrul) și cele 39 de scene PT
    [12] ordinea pe linie în portativele din imagine (sprint MUSCIMA): pozitiv linia din mijloc cu goluri de hârtie (și o
           pauză doime pe ea), negativ aceeași scenă fără goluri și un fragment de-a lungul unei linii continue
+   [13] capul lipit și capul în afara portativului (sprint MUSCIMA): pozitiv 4 pătrimi cu capul-liniuță lipit de vârf și o
+          notă înaintea liniilor, negativ gemenii (steag, trăsătură lungă), partitura de la [1] și cele 39 de scene PT
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -844,6 +846,109 @@ console.log('\n[12] Stratul 2 · ordinea pe linie (portativele din imagine)');
 		check(okRows && !noRows, `${pos ? 'POZITIV' : 'NEGATIV'} ${id}: ${G.staves.length} portativ(e), rândurile ${rows.map((v) => v.toFixed(1)).join(' ')} (desenat ${[-2, -1, 0, 1, 2].map(yOf).join(' ')})${noRows ? ', semnal fără-rânduri' : ''}`);
 		check(heads === want, `${id}: capetele ${heads || '–'} (desenat ${want})`);
 	}
+}
+
+// ------------------------------------------------------------------ [13] Stratul 3 · capul lipit, capul în afara portativului
+// (capul lipit) un candidat curat fără regiune își ia capul în cerneala lipită de vârful lui: izolată în rest (capetele ei
+//   ating doar rânduri), în întregime dincolo de vârf pe axa tijei, pe o singură poziție care își acoperă treapta
+//   (½ ≤ |Δpoz| < 1), mai mică decât tija, plecând de la vârf, cu celelalte capete în hârtie (peretele buclei deschise a unui
+//   cap gol se pierde în linia portativului: D9, fără citire — negativul ei e scena PT P4c). POZITIV — 4 pătrimi în 4/4 cu capul-liniuță LIPIT de vârful tijei (cotul
+//   liniuță–tijă, fără masă): 4 semnale cap-lipit, capetele desenate, măsura dovedit. NEGATIV — geamănul STEAG: la vârf, o
+//   trăsătură care se întoarce de-a lungul tijei (nu e dincolo de vârf); geamănul LUNG: trăsătura lipită schimbă mai mult de
+//   o poziție (|Δpoz| ≥ 1): 0 semnale cap-lipit.
+// (capul în afara portativului) POZITIV — o notă desenată înaintea începutului liniilor (ca bucla unei acolade): semnalul
+//   cap-în-afara-portativului, niciun cap acolo. NEGATIV (ambele reguli) — partitura de la [1] (0° / 19°) și cele 39 de
+//   scene PT: 0 semnale cap-lipit, 0 cap-în-afara-portativului.
+console.log('\n[13] Stratul 3 · capul lipit, capul în afara portativului');
+{
+	const W = 520, H = 280, S = 24, pw = 2.5;
+	const canvas = (x0 = 40) => {
+		const g = new Float32Array(W * H).fill(1);
+		const seg = (ax, ay, bx, by) => {
+			const xa = Math.floor(Math.min(ax, bx) - pw), xb = Math.ceil(Math.max(ax, bx) + pw), ya = Math.floor(Math.min(ay, by) - pw), yb = Math.ceil(Math.max(ay, by) + pw);
+			const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+			for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+				const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+				const c = Math.max(0, Math.min(1, pw / 2 + 0.5 - d));
+				if (c > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - c);
+			}
+		};
+		const ell = (cx, cy, rx, ry, rot) => {
+			const c = Math.cos(rot), sn = Math.sin(rot), R = Math.max(rx, ry) + 2;
+			for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+				const u = (x - cx) * c + (y - cy) * sn, v = -(x - cx) * sn + (y - cy) * c;
+				const cov = Math.max(0, Math.min(1, (1 - Math.hypot(u / rx, v / ry)) * Math.min(rx, ry) + 0.5));
+				if (cov > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - cov);
+			}
+		};
+		const yOf = (p) => 140 + S * p;
+		for (let k = -2; k <= 2; k++) seg(x0, yOf(k), 480, yOf(k));
+		seg(x0, yOf(-2), x0, yOf(2)); seg(480, yOf(-2), 480, yOf(2));
+		return { seg, ell, yOf, img: { gray: g, width: W, height: H } };
+	};
+	const NOTES = [[130, 0.5, -1], [220, -0.5, -1], [310, -1.5, 1], [400, -0.5, 1]]; // [x, poz, sensul tijei]
+	// kind: 'cap' (liniuța lipită de vârf) | 'steag' (trăsătura de la vârf se întoarce de-a lungul tijei) | 'lung' (trăsătura
+	// lipită trece de o poziție)
+	const attScene = (kind) => {
+		const D = canvas();
+		for (const [x, p, dir] of NOTES) {
+			const y = D.yOf(p), hx = 8, hy = 7.5; // liniuța: mai lată decât înaltă (nu e ea însăși candidat), ~0,6 S pe normală
+			const tx = dir < 0 ? x + hx : x - hx, ty = dir < 0 ? y - hy : y + hy; // vârful tijei = capătul liniuței
+			const far = dir < 0 ? ty - 82 : ty + 82;
+			D.seg(tx, ty, tx, far);
+			if (kind === 'cap') D.seg(x - hx, y + hy, x + hx, y - hy);
+			if (kind === 'steag') D.seg(tx, ty, tx + 9, ty + 16 * dir); // înapoi, spre celălalt capăt al tijei
+			if (kind === 'lung') D.seg(tx, ty, tx - 2 * hx * (dir < 0 ? 1 : -1), ty - 30 * dir);
+		}
+		return D.img;
+	};
+	const spanScene = () => {
+		const D = canvas(90);
+		for (const [x, p] of [[150, 0.5], [230, -0.5], [310, 0], [390, 0.5]]) { const y = D.yOf(p); D.ell(x, y, 7.5, 5.5, -0.35); D.seg(x + 6.5, y - 2, x + 6.5, y - 72); }
+		const y = D.yOf(1); D.ell(55, y, 7.5, 5.5, -0.35); D.seg(61.5, y - 2, 61.5, y - 72); // înaintea începutului liniilor (x0 = 90)
+		return D.img;
+	};
+	const PS = require('./pentest-scenes.js');
+	const ptl = PS.list().map((s) => s.make());
+	const P = [0, 19].map((deg) => [deg, score(deg)]);
+	const out = EC.runBatch([
+		{ id: 'cap', image: attScene('cap'), meter: '4/4' },
+		{ id: 'steag', image: attScene('steag'), meter: '4/4' },
+		{ id: 'lung', image: attScene('lung'), meter: '4/4' },
+		{ id: 'span', image: spanScene(), meter: '4/4' },
+		...P.map(([deg, A]) => ({ id: 'p' + deg, image: { gray: A.g, width: A.w, height: A.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const get = (id, what) => { const r = out.get(id); if (!r || !r.ok) { check(false, `${what}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); return null; } return r; };
+	const sig = (G, k) => (G.signals || []).filter((s) => s.kind === k);
+	const want = NOTES.map(([x, p]) => `${x}:${p}`).sort().join(' ');
+	const got = (G) => G.heads.map((h) => `${Math.round(h.x / 10) * 10}:${h.pos}`).sort().join(' ');
+	const mv = (M) => M ? M.verdict + (M.rule ? ` ${M.rule} ← ${M.blocked}` : '') : '-';
+	{
+		const r = get('cap', 'capul lipit');
+		if (r) {
+			const G = r.relations, M = (r.brain.measures || [])[0];
+			check(sig(G, 'cap-lipit').length === 4, `capul lipit (liniuța lipită de vârful tijei, cot fără masă): ${sig(G, 'cap-lipit').length} semnale cap-lipit (trebuie 4)`);
+			check(G.heads.length === 4 && got(G) === want && G.heads.every((h) => !h.hollow && h.stems.length === 1), `capul lipit: capete ${got(G)} (desenat ${want}), toate pline, fiecare cu o tijă`);
+			check(r.brain.measures.length === 1 && M.verdict === 'dovedit', `capul lipit: măsura ${mv(M)} (4 pătrimi în 4/4: dovedit)`);
+		}
+	}
+	for (const [id, what] of [['steag', 'geamănul steag (trăsătura de la vârf se întoarce de-a lungul tijei)'], ['lung', 'geamănul lung (trăsătura lipită trece de o poziție)']]) {
+		const r = get(id, what);
+		if (r) check(!sig(r.relations, 'cap-lipit').length, `${what}: ${sig(r.relations, 'cap-lipit').length} semnale cap-lipit, ${r.relations.heads.length} capete`);
+	}
+	{
+		const r = get('span', 'capul în afara portativului');
+		if (r) {
+			const G = r.relations, k = sig(G, 'cap-în-afara-portativului');
+			check(k.length === 1, `capul în afara portativului (nota înaintea începutului liniilor): ${k.length} semnale cap-în-afara-portativului (trebuie 1)`);
+			check(G.heads.length === 4 && G.heads.every((h) => h.x > 90), `capul în afara portativului: ${G.heads.length} capete, toate pe portativ (${got(G)})`);
+		}
+	}
+	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-lipit').length, b = sig(q.relations, 'cap-în-afara-portativului').length; return a || b ? `${id}: cap-lipit ${a}, în afară ${b}` : null; };
+	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit, 0 cap-în-afara-portativului${e ? ' — ' + e : ''}`); }
+	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit, 0 cap-în-afara-portativului${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

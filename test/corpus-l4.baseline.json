@@ -1,5 +1,5 @@
 {
-	"fingerprint": "4b6c105da5428033",
+	"fingerprint": "b1bb2898d63be3b5",
 	"claims": 88,
 	"correct": 88,
 	"lies": 0,
@@ -220,7 +220,7 @@
 		"F8s.mână-rapid.0 p0 m0 incomplet/b - - - - -",
 		"F8s.mână-rapid.1 p0 m0 incomplet/a2 - - - -",
 		"F8s.mână-rapid.2 p0 m0 incomplet/a2 - - - - -",
-		"F8f.tipar-curat.0 p0 m0 incomplet/b7 - - - -",
+		"F8f.tipar-curat.0 p0 m0 incomplet/a2 - - - - -",
 		"F8f.tipar-curat.1 p0 m0 incomplet/b - - - - -",
 		"F8f.tipar-curat.2 p0 m0 incomplet/b7 - - - -",
 		"F8f.tipar-greu.0 p0 m0 dovedit 1 1 1 1",

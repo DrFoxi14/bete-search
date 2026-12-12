@@ -306,6 +306,20 @@ Out build(const lines::Result& R) {
 			}
 		}
 	}
+	// (capul în afara portativului · sprint MUSCIMA) Un cap stă printre liniile portativului lui: în ordinea pe direcția
+	//  portativului (cadrul θ), între prima și ultima coloană a liniilor lui (U0 ≤ u ≤ U1, măsurate din cerneala lui). O tijă
+	//  ale cărei regiuni de cap stau TOATE înainte de începutul ori după capătul liniilor (bucla acoladei, a parantezei,
+	//  cârligul barei finale) nu se păstrează, ca tijele de aceeași parte; cerneala rămâne neexplicată. Semnalul
+	//  `cap-în-afara-portativului` {strokes, regions, note}. Ordine și incluziune, nicio distanță.
+	for (const auto& cs : core.stems) {
+		if (cs.regions.empty() || ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
+		bool out = true;
+		for (int rid : cs.regions) { const Region& g = core.regions[rid]; const Prov pg = provAt(g.x, g.y); if (pg.k < 0 || (pg.U >= pg.St->U0 && pg.U <= pg.St->U1)) out = false; }
+		if (!out) continue;
+		sameSide.insert(cs.id);
+		sideSignals.push_back(jobj({{"kind", jstr("cap-în-afara-portativului")}, {"strokes", jints({cs.stroke})}, {"regions", jints(cs.regions)},
+			{"note", jstr("regiunile capului stau înaintea începutului ori după capătul liniilor portativului lor (ordinea pe direcția portativului): nu e cap; tija nu se păstrează, cerneala rămâne neexplicată")}}));
+	}
 	for (const auto& cs : core.stems) {
 		if (ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];

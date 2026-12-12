@@ -301,6 +301,11 @@ ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. 
 moarte rămase pe treapta lor (întinderea pozițiilor < ½: cârligul peniței). `cap-prin-gol-sens` — o tijă ale cărei regiuni
 erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S) își ia capul prin gol dincolo de vârful ei liber: `stems` =
 [tija], `heads` = [capul nou], `masses` = masele petelor lăsate (ca în `G.unexplained`), `note`. Formatul binar nu se schimbă.
+`cap-lipit` — un candidat de tijă curat fără regiune devine tijă cu capul în cerneala lipită de vârful lui (izolată în
+rest, cu celelalte capete în hârtie, în întregime dincolo de vârf și plecând de la el, pe o singură poziție care își acoperă
+treapta, mai mică decât tija): `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. `cap-în-afara-portativului`
+— o tijă ale cărei regiuni de cap stau toate înaintea începutului ori după capătul liniilor portativului lor nu se păstrează:
+`strokes`, `heads` (de regulă niciunul), `note`. Formatul binar nu se schimbă.
 `tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)
 nu e cap: tijele nu se păstrează; `strokes` = trăsăturile lor, `heads` = capul regiunii doar dacă o tijă de partea cealaltă
 îl poartă, `side`, `note`. Formatul binar nu se schimbă.

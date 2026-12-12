@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-în-afara-portativului`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -304,6 +304,23 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   tijei nu schimbă nimic. Respinse în aceeași rundă: capetele-liniuță lipite printr-un cârlig de vârf (precizie 30–65 %,
   66 % cu dovada grinzii: pauze, chei, steaguri, legato-uri), convenția părții tijei (partea greșită: 266 FP / 91 TP) și
   capetele din bucăți mixte (58 %).
+  **(capul lipit)** Capul-liniuță scris în grabă e adesea LIPIT de vârful tijei (cot ori joncțiune, fără masă). Un candidat
+  A fără regiune, curat, își ia capul în cerneala D lipită de vârful lui h dacă: (i) D = trăsăturile ne-rând legate de h,
+  fără candidat, tijă, scară, vârf comun, trăsătură închisă, inel, masă ori contact cu o regiune, și nu atinge A decât în
+  h; (ii) toată cerneala lui D stă dincolo de h pe axa lui A (toleranța: ½ din lățimea peniței în h); (iii) ½ ≤ |Δpoz| < 1
+  și diagonala lui D în cadrul θ < coarda lui A; (iv) un singur capăt al lui A, nicio trăsătură a lui D cerută de alt
+  candidat; (v) D PLEACĂ de la vârf (pe fiecare muchie, distanța de la h nu se întoarce cu mai mult de lățimea peniței);
+  (vi) capetele depărtate ale lui D stau în hârtie — un capăt pe un rând poate continua ascuns în linie (peretele buclei
+  deschise a unui cap gol, D9: P4c#2 se citea „plin”), deci fără citire. Capul: D ca regiune-liniuță. Semnalul `cap-lipit`
+  {stems, heads, note}. Pe V1 (cu regula de mai jos): capete 1712 → 1760 (69,2 %), FP 558 → 550 (precizie 76,3 %), tije
+  1712 → 1760 (75,3 %), FP 498 → 492 (78,6 %), grinzi 279 → 284; L4 0 minciuni; corpus o măsură F8f b7 → a2 (rebaseline
+  b1bb2898d63be3b5), Pen Test / P9 / P10 / stres identice. Măsurat (scratch): fără (vi) +6 TP / +5 FP și P4c#2 citit plin;
+  cu candidați admiși în D +9 TP / +19 FP; D ca lanț unic din h pierde capetele în „⊥” (tija în mijlocul liniuței). FP
+  rămase: pauze de optime „7” / „3” (topologic, o tijă cu o liniuță la vârf), un steag, un „t”.
+  **(capul în afara portativului, `build.cpp`)** O tijă ale cărei regiuni de cap stau TOATE înaintea începutului ori după
+  capătul liniilor portativului lor (ordinea pe direcția portativului: U0 ≤ u ≤ U1, din cerneala lui) nu se păstrează, ca
+  tijele de aceeași parte; semnalul `cap-în-afara-portativului` {strokes, regions, note}. Pe V1: −19 capete FP (bucla
+  acoladei / parantezei, cârligul barei finale), 0 TP pierdute.
 - **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
   regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
   (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o
