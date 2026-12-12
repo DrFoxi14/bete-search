@@ -299,11 +299,15 @@ dincolo de vârf pe axa tijei, la un gol mai scurt decât tija, reciproc cea mai
 [capul], `note`. Capul e plin; când bucata are trăsături (nu o masă), regiunea lui e o „liniuță” (punctele trăsăturilor,
 ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. Vârful e liber și când îl ating doar trăsături
 moarte rămase pe treapta lor (întinderea pozițiilor < ½: cârligul peniței). `cap-prin-gol-sens` — o tijă ale cărei regiuni
-erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S) își ia capul prin gol dincolo de vârful ei liber: `stems` =
-[tija], `heads` = [capul nou], `masses` = masele petelor lăsate (ca în `G.unexplained`), `note`. Formatul binar nu se schimbă.
+erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S) ori colțuri de grindă (din masă, doar prin trăsături
+netransversale, se ajunge la altă tijă) își ia capul prin gol dincolo de vârful ei liber: `stems` =
+[tija], `heads` = [capul nou], `masses` = masele petelor / colțurilor lăsate (ca în `G.unexplained`), `note`. Formatul binar nu se schimbă.
 `cap-lipit` — un candidat de tijă curat fără regiune devine tijă cu capul în cerneala lipită de vârful lui (izolată în
 rest, cu celelalte capete în hârtie, în întregime dincolo de vârf și plecând de la el, pe o singură poziție care își acoperă
-treapta, mai mică decât tija): `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. `cap-în-afara-portativului`
+treapta, mai mică decât tija): `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. `cap-lipit-sens` — la fel,
+pentru o tijă ale cărei regiuni erau toate pete mai mici decât un cap ori colțuri de grindă (ca la `cap-prin-gol-sens`):
+capul lipit de vârful ei liber o înlocuiește, sensul se răstoarnă: `stems`, `heads` = [capul nou], `masses` = masele
+lăsate, `note`. `cap-în-afara-portativului`
 — o tijă ale cărei regiuni de cap stau toate înaintea începutului ori după capătul liniilor portativului lor nu se păstrează:
 `strokes`, `heads` (de regulă niciunul), `note`. Formatul binar nu se schimbă.
 `tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)

@@ -282,26 +282,32 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// (C4) colțul grindă–tijă: candidat cu regiuni la AMBELE extreme; o extremă e colț dacă din regiunea ei (masă), prin
 	// trăsături care nu sunt nici rând, nici candidat (și prin masele lor), se ajunge la un nod al ALTUI candidat — iar din
 	// cealaltă nu. Masa-colț nu e cap: e cerneala comună a grinzii cu tija (partea liberă a tijei trece prin ea).
-	if (haveFrame) {
-		auto reachesOther = [&](int rid, int self) {
-			const Region& R = regions[rid];
-			if (R.ring || R.mass < 0) return false;
-			std::vector<int> q; std::unordered_set<int> seenN, seenZ, seenM{R.mass};
-			for (int n : masses[R.mass].nodes) if (seenN.insert(n).second) q.push_back(n);
-			for (size_t h = 0; h < q.size(); h++) {
-				const int n = q[h];
-				for (int z : strokesAt[n]) {
-					if (z == self || isStaff(z)) continue;
-					if (cand[z]) return true;
-					if (!seenZ.insert(z).second) continue;
-					for (int m : strokes[z].nodes) {
-						if (seenN.insert(m).second) q.push_back(m);
-						for (int mm : nodes[m].masses) if (seenM.insert(mm).second) for (int m2 : masses[mm].nodes) if (seenN.insert(m2).second) q.push_back(m2);
-					}
+	// (colțul grindă–tijă, ca la C4) din masa regiunii, prin trăsături care nu sunt nici rând, nici candidat (și prin masele lor),
+	// se ajunge la un nod al ALTUI candidat. `beamOnly` (sensul răsturnat): drumul trece doar prin trăsături netransversale —
+	// grinda pleacă de-a lungul portativului — și un candidat care atinge chiar masa nu e o grindă (steagul ori tija vecină
+	// a unui cap în acord pornesc din cap).
+	auto reachesOther = [&](int rid, int self, bool beamOnly = false) {
+		const Region& R = regions[rid];
+		if (R.ring || R.mass < 0) return false;
+		std::vector<int> q; std::unordered_set<int> seenN, seenZ, seenM{R.mass};
+		for (int n : masses[R.mass].nodes) if (seenN.insert(n).second) q.push_back(n);
+		const std::unordered_set<int> start(q.begin(), q.end());
+		for (size_t h = 0; h < q.size(); h++) {
+			const int n = q[h];
+			for (int z : strokesAt[n]) {
+				if (z == self || isStaff(z)) continue;
+				if (cand[z]) { if (!beamOnly || !start.count(n)) return true; continue; }
+				if (beamOnly && isTr[z]) continue;
+				if (!seenZ.insert(z).second) continue;
+				for (int m : strokes[z].nodes) {
+					if (seenN.insert(m).second) q.push_back(m);
+					for (int mm : nodes[m].masses) if (seenM.insert(mm).second) for (int m2 : masses[mm].nodes) if (seenN.insert(m2).second) q.push_back(m2);
 				}
 			}
-			return false;
-		};
+		}
+		return false;
+	};
+	if (haveFrame) {
 		std::vector<int> mark;
 		for (const auto& s : strokes) {
 			if (!cand[s.id]) continue;
@@ -745,9 +751,11 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// tijei, poziția discretă pe portativ și comparația bucată ↔ tijă; Stratul 3. Semnalul `cap-prin-gol` {stems, regions}.
 	// (sensul răsturnat) O tijă a pasului 4 al cărei cap a fost ales DOAR din pete mai mici decât un cap — toate regiunile ei
 	// sunt mase cu raza discului înscris < 0,2 S (S al portativului, calibrat pe pagină; aceeași măsură ca la SENS-mărime:
-	// pata joncțiunii grindă–tijă, a unui steag ori a unei bucle de tijă) — e tratată ca A la capătul ei liber: dacă acolo
-	// D îndeplinește (i)–(iv), D devine capul ei, sensul se răstoarnă, iar petele rămân cerneală neexplicată. Semnalul
-	// `cap-prin-gol-sens` {stems, regions, masses: masele petelor lăsate}.
+	// pata joncțiunii grindă–tijă, a unui steag ori a unei bucle de tijă) — ori din COLȚURI DE GRINDĂ (sprint MUSCIMA: din
+	// masă, doar prin trăsături netransversale, se ajunge la alt candidat — `reachesOther` cu `beamOnly`; C4 cere regiuni la
+	// ambele capete, aici capătul liber n-are încă una) — e tratată ca A la capătul ei liber: dacă acolo D îndeplinește
+	// (i)–(iv), D devine capul ei, sensul se răstoarnă, iar petele / colțurile rămân cerneală neexplicată. Semnalul
+	// `cap-prin-gol-sens` {stems, regions, masses: masele petelor lăsate}; la capul lipit, `cap-lipit-sens`.
 	std::vector<char> dashZ(strokes.size(), 0);
 	if (haveFrame) {
 		const auto d0 = SG->d0, n0 = SG->n0;
@@ -810,7 +818,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				if (r < 0 || regions[r].ring || regions[r].mass < 0) return -1;
 				double rm = 0;
 				for (const auto& lb : masses[regions[r].mass].lobes) rm = std::max(rm, lb.r);
-				if (!(rm < 0.2 * SG->staves[kk].S)) return -1;
+				if (!(rm < 0.2 * SG->staves[kk].S) && !reachesOther(r, s.id, true)) return -1;
 			}
 			return st0.free;
 		};
@@ -948,16 +956,21 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		//         (peretele unei bucle deschise, D9: P4c) — întinderea și umplerea capului nu se decid, deci fără citire.
 		// Capul: D ca regiune-liniuță (ca la capul prin gol). Invariantul: incidența, ordinea pe axa tijei, poziția discretă pe
 		// portativ și comparația D ↔ tijă; Stratul 3; mărimi: S, lățimea peniței (măsurată). Semnalul `cap-lipit` {stems, regions}.
+		// (sensul răsturnat, ca la capul prin gol) A poate fi și o tijă a pasului 4 cu doar pete ori colțuri de grindă: atunci
+		// doar capătul ei liber, iar D poate fi un candidat (liniuța culcată pieziș schimbă treapta) — tija e deja stabilită de
+		// grindă, D rămâne mai mică, dincolo de vârf, pe o singură poziție; semnalul `cap-lipit-sens` {stems, regions, masses}.
 		{
 			struct Att { int a, k; std::vector<int> zs; };
 			std::vector<Att> atts;
 			for (const auto& s : strokes) {
-				if (!cand[s.id] || ladder[s.id] || cuspZ[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty()) continue;
+				const int fK = cand[s.id] && !ladder[s.id] && !cuspZ[s.id] && !s.closed && s.ends.size() == 2 ? flipEnd(s) : -1; // (sensul răsturnat)
+				if (fK < 0 && (!cand[s.id] || ladder[s.id] || cuspZ[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty())) continue;
 				bool clean = true;
 				for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
 				if (!clean) continue;
 				const double aL = std::hypot(nodes[s.ends[1]].x - nodes[s.ends[0]].x, nodes[s.ends[1]].y - nodes[s.ends[0]].y);
 				for (int k = 0; k < 2; k++) {
+					if (fK >= 0 && k != fK) continue;
 					const int h = s.ends[k], o = s.ends[1 - k];
 					std::vector<int> st, zs;
 					std::unordered_set<int> seen;
@@ -969,7 +982,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						if (!seen.insert(z).second) continue;
 						zs.push_back(z);
 						const Stroke& Z = strokes[z];
-						if (cand[z] || stemOf.count(z) || ladder[z] || cuspZ[z] || Z.closed || touchesRegion(z) || dashZ[z]) { bad = true; break; }
+						if ((cand[z] && fK < 0) || stemOf.count(z) || ladder[z] || cuspZ[z] || Z.closed || touchesRegion(z) || dashZ[z]) { bad = true; break; }
 						for (int n : Z.nodes) {
 							if (ringAt.count(n)) {
 								bool sliver = true; // (felia: fiecare inel al nodului are pe margine cerneala unui rând)
@@ -1033,6 +1046,14 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				regions.push_back(std::move(R));
 				cornerReg.push_back(0); cuspReg.push_back(0); directByCand.push_back(0);
 				const int rid = regions.back().id;
+				if (stemOf.count(t.a)) { // (sensul răsturnat) petele ori colțurile nu mai sunt capul tijei
+					CoreStem& sx = stems[stemOf[t.a]];
+					std::vector<int> dropped; for (int r : sx.regions) dropped.push_back(regions[r].mass);
+					sx.regions.assign(1, rid); sx.free = 1 - t.k;
+					sx.iLo = sx.iHi = t.k == 0 ? 0 : (int)sx.pos.size() - 1;
+					signals.push_back(jobj({{"kind", jstr("cap-lipit-sens")}, {"stems", jints({sx.id})}, {"regions", jints({rid})}, {"masses", jints(dropped)}, {"note", jstr("tija avea doar pete mai mici decât un cap ori colțuri de grindă; capul: cerneala lipită de vârful ei liber — sensul se răstoarnă")}}));
+					continue;
+				}
 				const Stroke& As = strokes[t.a];
 				CoreStem st;
 				st.id = (int)stems.size(); st.stroke = t.a; st.pos = posOf(As); st.free = 1 - t.k;

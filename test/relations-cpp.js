@@ -858,7 +858,7 @@ console.log('\n[12] Stratul 2 · ordinea pe linie (portativele din imagine)');
 //   o poziție (|Δpoz| ≥ 1): 0 semnale cap-lipit.
 // (capul în afara portativului) POZITIV — o notă desenată înaintea începutului liniilor (ca bucla unei acolade): semnalul
 //   cap-în-afara-portativului, niciun cap acolo. NEGATIV (ambele reguli) — partitura de la [1] (0° / 19°) și cele 39 de
-//   scene PT: 0 semnale cap-lipit, 0 cap-în-afara-portativului.
+//   scene PT: 0 semnale cap-lipit (nici cap-lipit-sens), 0 cap-în-afara-portativului.
 console.log('\n[13] Stratul 3 · capul lipit, capul în afara portativului');
 {
 	const W = 520, H = 280, S = 24, pw = 2.5;
@@ -945,10 +945,10 @@ console.log('\n[13] Stratul 3 · capul lipit, capul în afara portativului');
 			check(G.heads.length === 4 && G.heads.every((h) => h.x > 90), `capul în afara portativului: ${G.heads.length} capete, toate pe portativ (${got(G)})`);
 		}
 	}
-	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-lipit').length, b = sig(q.relations, 'cap-în-afara-portativului').length; return a || b ? `${id}: cap-lipit ${a}, în afară ${b}` : null; };
-	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit, 0 cap-în-afara-portativului${e ? ' — ' + e : ''}`); }
+	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-lipit').length + sig(q.relations, 'cap-lipit-sens').length, b = sig(q.relations, 'cap-în-afara-portativului').length; return a || b ? `${id}: cap-lipit(-sens) ${a}, în afară ${b}` : null; };
+	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${e ? ' — ' + e : ''}`); }
 	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
-	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit, 0 cap-în-afara-portativului${bad.length ? ' — ' + bad.join('; ') : ''}`);
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

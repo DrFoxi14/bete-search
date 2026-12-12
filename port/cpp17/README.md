@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-în-afara-portativului`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -322,6 +322,16 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   tăiat de o linie se oprește la (vi)). Pe V1: capete 1760 → 1781 (70,1 %), FP 550 = 550 (76,5 %), tije 1760 → 1781
   (76,2 %), grinzi 284 → 292; toate capetele noi citite pline (confuzia umplerii neschimbată); corpus, Pen Test, P9, P10,
   stres identice; 0 minciuni.
+  **(colțul de grindă răsturnat)** Sensul răsturnat (mai sus) primește și tijele ale căror regiuni sunt toate COLȚURI DE
+  GRINDĂ: din masă, doar prin trăsături netransversale (grinda pleacă de-a lungul portativului) și fără un candidat care
+  atinge chiar masa (steagul ori tija vecină a unui acord pornesc din cap), se ajunge la alt candidat — C4 cere regiuni la
+  ambele capete, aici capătul liber n-are încă una. Capul lipit primește aceleași tije ca A (doar capătul liber; D poate fi
+  atunci un candidat — liniuța culcată pieziș schimbă treapta, tija e deja stabilită de grindă); semnalul `cap-lipit-sens`
+  {stems, heads, masses: masele lăsate, note}. Pe V1: capete 1781 → 1790 (70,4 %), FP 550 → 546 (76,7 %), tije 1781 → 1782,
+  FP 492 → 493; corpus, stres identice; 0 minciuni. Măsurat (scratch): cu orice candidat atins (ca la C4) +12 / −1 FP, dar
+  steagul tras din cap și acordurile pierdeau capete; capul în COT (tija și liniuța dintr-o singură trăsătură, cotul = punctul
+  cel mai depărtat de coardă) +7 capete dar +10 tije FP — trăsătura e doar bucata de deasupra ultimei linii (tija ruptă la
+  încrucișarea X cu linia, backlog L2), iar trecerea X fără primitivă comună în strokeIndex: −188 tije (abandonat).
   **(capul în afara portativului, `build.cpp`)** O tijă ale cărei regiuni de cap stau TOATE înaintea începutului ori după
   capătul liniilor portativului lor (ordinea pe direcția portativului: U0 ≤ u ≤ U1, din cerneala lui) nu se păstrează, ca
   tijele de aceeași parte; semnalul `cap-în-afara-portativului` {strokes, regions, note}. Pe V1: −19 capete FP (bucla
