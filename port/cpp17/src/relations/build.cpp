@@ -274,8 +274,40 @@ Out build(const lines::Result& R) {
 			if (line || realStems[kv.first] > 0) for (const auto& a : kv.second) ledgerArm.insert(a.stem);
 		}
 	}
+	// (o tijă pe o parte · sprint MUSCIMA) un cap poartă cel mult o tijă pe o parte (două voci pe un cap: părți opuse, după
+	//  normala portativului). O regiune la care ≥ 2 tije își au capătul liber de ACEEAȘI parte nu e cap: diezul (verticalele
+	//  lui prin celula centrală), cheia, joncțiunea steagului. Tijele acelea nu se păstrează; cerneala rămâne neexplicată.
+	//  Invariantul: incidența tijă–regiune + semnul capătului liber față de regiune pe n0 (decizia §3 din 2026-12-10); nicio
+	//  lungime, grosime sau pixel. Generalizează vârful comun (care cere ca regiunea să atingă DOAR capătul candidatului).
+	std::unordered_set<int> sameSide;
+	std::vector<JV> sideSignals;
+	{
+		std::map<int, std::vector<std::pair<int, int>>> bySide; // regiune → (tijă, partea capătului liber)
+		for (const auto& cs : core.stems) {
+			if (ledgerArm.count(cs.id) || cs.free < 0) continue;
+			const Stroke& s = T.strokes[cs.stroke];
+			if (s.ends.size() != 2) continue;
+			const auto& F = gN[s.ends[cs.free]];
+			for (int rid : cs.regions) {
+				const Region& g = core.regions[rid];
+				const double d = (F.x - g.x) * n0[0] + (F.y - g.y) * n0[1];
+				bySide[rid].push_back({cs.id, d > 0 ? 1 : d < 0 ? -1 : 0});
+			}
+		}
+		for (const auto& kv : bySide) {
+			std::map<int, std::vector<int>> per;
+			for (const auto& x : kv.second) if (x.second != 0) per[x.second].push_back(x.first);
+			for (const auto& p : per) {
+				if (p.second.size() < 2) continue;
+				std::vector<int> zs;
+				for (int id : p.second) { sameSide.insert(id); zs.push_back(core.stems[id].stroke); }
+				sideSignals.push_back(jobj({{"kind", jstr("tije-pe-aceeași-parte")}, {"strokes", jints(zs)}, {"regions", jints({kv.first})}, {"side", jnum(p.first)},
+					{"note", jstr("două sau mai multe tije ar pleca din aceeași regiune de aceeași parte (după normala portativului): un cap poartă cel mult o tijă pe o parte — alterație, cheie, joncțiune de steag; tijele nu se păstrează, cerneala rămâne neexplicată")}}));
+			}
+		}
+	}
 	for (const auto& cs : core.stems) {
-		if (ledgerArm.count(cs.id)) continue;
+		if (ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];
 		const auto &a = gN[s.ends[0]], &b = gN[s.ends[1]];
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -1106,6 +1138,7 @@ Out build(const lines::Result& R) {
 	for (const auto& sg : core.signals) all.push_back(&sg);
 	for (const auto& sg : fillSignals) all.push_back(&sg);
 	for (const auto& sg : posSignals) all.push_back(&sg);
+	for (const auto& sg : sideSignals) all.push_back(&sg);
 	for (const JV* sg : all) {
 		std::vector<int> ids;
 		if (const JV* st = sg->get("stems")) for (int id : jintsOf(*st)) if (stemById.count(id)) ids.push_back(id);

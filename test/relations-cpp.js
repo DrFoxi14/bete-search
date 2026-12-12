@@ -423,5 +423,37 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	for (const G of [G0, G19]) if (G) for (const x of ft(G)) check(x.heads.length === 1 && x.readings[0] === 'un cap' && x.alternatives[0].reading === 'acord', 'cap-fără-talie: un cap, alternativa acord');
 }
 
+// ------------------------------------------------------------------ [7] Stratul 3 · o tijă pe o parte (sprint MUSCIMA)
+// Un cap poartă cel mult o tijă pe o parte (după normala portativului): o regiune la care ≥ 2 tije își au capătul liber de
+// aceeași parte nu e cap; tijele nu se păstrează (semnalul `tije-pe-aceeași-parte`).
+//   POZITIV — F8d.tipar-greu.2: bucla cheii sol (un inel) cu două trăsături care pleacă în jos: un semnal; „măsura”
+//   dinaintea primei bare, făcută doar din cheie, dispare. NEGATIV — partitura de la [1] și cele 39 de scene PT: 0 semnale.
+console.log('\n[7] Stratul 3 · o tijă pe o parte');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const scn = GEN.list().find((s) => s.id === 'F8d.tipar-greu.2').make();
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		{ id: scn.id, image: { gray: scn.gray, width: scn.w, height: scn.h }, meter: '4/4' },
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const sig = (G) => (G.signals || []).filter((s) => s.kind === 'tije-pe-aceeași-parte');
+	const r = out.get(scn.id);
+	if (!r || !r.ok) check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`);
+	else {
+		const k = sig(r.relations);
+		// (bucla rămâne „cap” doar prin trăsătura care pleacă de partea cealaltă — tot cerneala cheii; vârful comun nu e aici)
+		check(k.length === 1 && k[0].strokes.length === 2, `${scn.id}: un semnal tije-pe-aceeași-parte cu 2 trăsături (${JSON.stringify(k.map((x) => [x.strokes, x.heads]))})`);
+		const ms = (r.brain && r.brain.measures) || [];
+		check(ms.length === 1 && ms[0].bounds === 'închisă', `${scn.id}: o singură măsură, cea închisă între bare (${ms.map((m) => m.bounds).join(', ')})`);
+	}
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!sig(G).length, `${deg}°: niciun semnal tije-pe-aceeași-parte (${sig(G).length})`);
+	let n = 0;
+	const bad = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tije-pe-aceeași-parte (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = fails ? 1 : 0;

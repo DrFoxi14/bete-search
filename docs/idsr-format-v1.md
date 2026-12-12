@@ -277,8 +277,10 @@ unui cap (inel ori raza înscrisă ≥ 0,2 S): sensul e decis, capul e acolo; ac
 lobi în fante diferite (tăietura ar fi fost `cap-sau-acord`) fără talie între grupurile de lobi (nicio felie a profilului
 lățimii nu e mai îngustă decât capătul mai îngust cu mai mult de o grosime de rând): un singur cap în fanta dintre ele;
 `heads` = [capul], `stems`, `readings` = ["un cap", "acord"], `alternatives` = [{reading "acord", pos: pozițiile grupurilor
-cu o singură fantă}], `note`. Nu intră în indexul `alternatives` al fișierului (doar în layer3Signals). Formatul binar nu se
-schimbă.
+cu o singură fantă}], `note`. Nu intră în indexul `alternatives` al fișierului (doar în layer3Signals).
+`tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)
+nu e cap: tijele nu se păstrează; `strokes` = trăsăturile lor, `heads` = capul regiunii doar dacă o tijă de partea cealaltă
+îl poartă, `side`, `note`. Formatul binar nu se schimbă.
 
 (Valul 1) `steag-ambiguu` / `punct-ambiguu` — ipoteze de ritm ale Stratului 3 pe o singură tijă (`stems` = [s], `heads` =
 capetele ei; `flags` = k, respectiv `dots` = d; `items` = elementele `G.unexplained` care sunt cerneala ipotezei). Stratul 3

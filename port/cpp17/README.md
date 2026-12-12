@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -188,6 +188,12 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   mișcare, nu. Fără talie: un singur cap, în fanta dintre grupuri; acordul rămâne alternativa expusă (`cap-fără-talie`
   {heads, stems, readings ["un cap", "acord"], alternatives [{reading "acord", pos}], note}). Pe V1: talia acordurilor
   reale 11–18 px, a capetelor alungite despicate ≤ 1,4 px (cu 6 excepții); capete FP 700 → 615, recall −3, 87 semnale.
+- **(o tijă pe o parte, sprint MUSCIMA; `build.cpp`, lângă linia suplimentară prin cap)** Un cap poartă cel mult o tijă
+  pe o parte (două voci pe un cap: părți opuse după normala portativului). O regiune la care ≥ 2 tije își au capătul liber
+  de aceeași parte nu e cap — verticalele unui diez prin celula lui centrală, bucla unei chei, joncțiunea tijă–steag luată
+  drept cap: tijele acelea nu se păstrează, cerneala rămâne neexplicată; semnalul `tije-pe-aceeași-parte` {strokes, heads,
+  side, note}. Generalizează vârful comun (care cere ca regiunea să atingă doar capătul candidatului). Pe V1: tije FP
+  619 → 521 (69 de diezi), recall −10 (tije cu steag a căror joncțiune era luată drept cap), capete FP 615 → 570.
 - **(S2)** Un candidat de tijă nu e bucată de grindă (grinda rămâne lanțul de incidență între părțile libere a ≥ 2 tije,
   cu Menger).
 - **(C4) colțul grindă–tijă**: un candidat cu regiuni la ambele extreme, dintre care exact o extremă e masă din care se
