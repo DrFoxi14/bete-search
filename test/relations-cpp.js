@@ -402,11 +402,16 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 		for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
 		return t;
 	};
-	let f3 = 0;
+	let f3 = 0, gb = 0;
 	for (const scn of sc) {
 		const r = out.get(scn.id);
 		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
 		const G = r.relations, k = sig(G);
+		// (sensul din grindă) fiecare cap decis prin colțul grinzii de la celălalt capăt e cerneala unui cap adevărat
+		for (const z of (G.signals || []).filter((x) => x.kind === 'sens-din-grindă')) {
+			gb++;
+			for (const hid of z.heads) { const h = G.heads.find((q) => q.id === hid); const vh = h ? vote(scn, [[h.x, h.y]], (g) => !g.startsWith('L')) : null; check(vh && /^C/.test(vh), `${scn.id}: sens-din-grindă, tija #${z.stems[0]} — capul #${hid} e un cap adevărat (${vh})`); }
+		}
 		if (scn.id === SZ) {
 			// SENS-mărime, martorul pozitiv: la capătul grinzii stă celula închisă de grindă și de tijele vecine (inel atins de
 			// alt candidat), nu un cap; capul decis e cerneala unui cap adevărat (C…)
@@ -424,6 +429,7 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 		check(vt && /^T/.test(vt) && vh && /^C/.test(vh), `${scn.id}: tija #${t.id} e o tijă adevărată (${vt}), capul #${h.id} un cap adevărat (${vh})`);
 		if (scn.id === 'F10.tipar-greu.2') { const M = (r.brain.measures || [])[0]; check(M && M.verdict === 'dovedit', `${scn.id}: măsura 0 dovedit (${M ? M.verdict : 'lipsă'})`); }
 	}
+	console.log(`    (sensul din grindă) corpusul de simboluri: ${gb} semnale sens-din-grindă, toate pe capete adevărate`);
 	console.log(`    (limita cunoscută) F3 tipar: ${f3} semnale tijă-curată-gol (punctul de staccato lângă arcul deschis al unui cap gol; măsurile rămân neafirmate)`);
 	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!sig(G).length, `${deg}°: niciun semnal tijă-curată-gol (${sig(G).length})`);
 	let n = 0;
@@ -436,6 +442,11 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	let nz = 0;
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) nz += sz(q.relations); }
 	check(!nz && (!G0 || !sz(G0)) && (!G19 || !sz(G19)), `partitura 0° / 19° și cele ${ptl.length} de scene PT: 0 semnale sens-din-mărime (${nz})`);
+	// sensul din grindă: negativ pe partitură și pe cele 39 de PT (capetele lor tipărite au tije curate)
+	const sg = (G) => (G.signals || []).filter((x) => x.kind === 'sens-din-grindă').length;
+	let ng = 0;
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) ng += sg(q.relations); }
+	check(!ng && (!G0 || !sg(G0)) && (!G19 || !sg(G19)), `partitura 0° / 19° și cele ${ptl.length} de scene PT: 0 semnale sens-din-grindă (${ng})`);
 	// talia: capul despicat ambiguu fără talie devine un cap (cap-fără-talie, alternativa „acord”); capetele lipite
 	// desenate ale scenelor PT au talie — rămân cap-sau-acord (Pen Test identic), 0 semnale cap-fără-talie
 	const ft = (G) => (G.signals || []).filter((x) => x.kind === 'cap-fără-talie');

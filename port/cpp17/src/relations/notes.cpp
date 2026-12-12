@@ -286,11 +286,12 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// se ajunge la un nod al ALTUI candidat. `beamOnly` (sensul răsturnat): drumul trece doar prin trăsături netransversale —
 	// grinda pleacă de-a lungul portativului — și un candidat care atinge chiar masa nu e o grindă (steagul ori tija vecină
 	// a unui cap în acord pornesc din cap).
-	auto reachesOther = [&](int rid, int self, bool beamOnly = false) {
+	auto reachesOther = [&](int rid, int self, bool beamOnly = false, bool rings = false) {
 		const Region& R = regions[rid];
-		if (R.ring || R.mass < 0) return false;
-		std::vector<int> q; std::unordered_set<int> seenN, seenZ, seenM{R.mass};
-		for (int n : masses[R.mass].nodes) if (seenN.insert(n).second) q.push_back(n);
+		if (R.ring ? !rings : R.mass < 0) return false;
+		std::vector<int> q; std::unordered_set<int> seenN, seenZ, seenM;
+		if (R.ring) { for (int n : R.nodes) if (seenN.insert(n).second) q.push_back(n); }
+		else { seenM.insert(R.mass); for (int n : masses[R.mass].nodes) if (seenN.insert(n).second) q.push_back(n); }
 		const std::unordered_set<int> start(q.begin(), q.end());
 		for (size_t h = 0; h < q.size(); h++) {
 			const int n = q[h];
@@ -543,14 +544,29 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return ownRing(R); if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
 					bool hl[2] = {false, false};
 					for (const auto& c : cs) { if (!(pos[c.i] > 0) && headLike(c.region)) hl[0] = true; if (!(L - pos[c.i] > 0) && headLike(c.region)) hl[1] = true; }
-					if (hl[0] != hl[1]) {
-						const int he = hl[0] ? 0 : 1;
+					// (sensul din grindă · sprint MUSCIMA) ambele capete au o regiune de mărimea unui cap: capătul din a cărui
+					// regiune (inel inclus — grinda trasă dublu închide hârtie la joncțiune) cerneala care nu e rând ori candidat
+					// ajunge la ALT candidat e colțul grinzii (C4, aici și pentru inele); capul e celălalt capăt — doar dacă
+					// exact un capăt ajunge, iar regiunile capului sunt cele care nu ajung
+					int rc[2] = {0, 0};
+					if (hl[0] && hl[1]) for (const auto& c : cs) {
+						if (c.region < 0) continue;
+						const bool r = reachesOther(c.region, s.id, false, true);
+						if (!(pos[c.i] > 0) && r) rc[0] = 1;
+						if (!(L - pos[c.i] > 0) && r) rc[1] = 1;
+					}
+					const bool byBeam = hl[0] == hl[1] && rc[0] != rc[1];
+					const int he = byBeam ? (rc[0] ? 1 : 0) : hl[0] ? 0 : 1;
+					std::vector<int> hr;
+					int lo = -1, hi = -1;
+					if (hl[0] != hl[1] || byBeam) for (const auto& c : cs) { const bool atHead = he == 0 ? !(pos[c.i] > 0) : !(L - pos[c.i] > 0); if (!atHead || !headLike(c.region)) continue; if (byBeam && reachesOther(c.region, s.id, false, true)) continue; if (!contains(hr, c.region)) hr.push_back(c.region); if (lo < 0 || c.i < lo) lo = c.i; if (hi < 0 || c.i > hi) hi = c.i; }
+					if (lo >= 0) {
 						CoreStem st;
 						st.id = (int)stems.size(); st.stroke = s.id; st.pos = pos; st.free = 1 - he;
-						int lo = -1, hi = -1;
-						for (const auto& c : cs) { const bool atHead = he == 0 ? !(pos[c.i] > 0) : !(L - pos[c.i] > 0); if (!atHead || !headLike(c.region)) continue; if (!contains(st.regions, c.region)) st.regions.push_back(c.region); if (lo < 0 || c.i < lo) lo = c.i; if (hi < 0 || c.i > hi) hi = c.i; }
+						st.regions = hr;
 						st.iLo = lo; st.iHi = hi;
-						signals.push_back(jobj({{"kind", jstr("sens-din-mărime")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"note", jstr("regiuni la ambele capete; doar capătul capului are o regiune de mărimea unui cap (inel ori raza înscrisă ≥ 0,2 S)")}}));
+						if (byBeam) signals.push_back(jobj({{"kind", jstr("sens-din-grindă")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"note", jstr("regiuni de mărimea unui cap la ambele capete; din regiunea unui singur capăt (inel inclus) cerneala ajunge la alt candidat de tijă — colțul grinzii; capul e celălalt capăt")}}));
+						else signals.push_back(jobj({{"kind", jstr("sens-din-mărime")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"note", jstr("regiuni la ambele capete; doar capătul capului are o regiune de mărimea unui cap (inel ori raza înscrisă ≥ 0,2 S)")}}));
 						stemOf[s.id] = st.id;
 						stems.push_back(std::move(st));
 						continue;

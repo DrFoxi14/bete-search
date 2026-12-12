@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -214,6 +214,11 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   de mărimea unui cap doar dacă e conturul lui propriu: niciun alt candidat nu-i atinge nodurile și marginea lui nu e
   făcută și din cerneala acestei tije — altfel e celula dintre tije și grinzi ori bucla unui steag întors în tijă (pe V1, la
   toate cele 27 de tije adevărate cu inel la un capăt și masă la celălalt, capul era masa): +11 capete, P9 +6 celule.
+  **(sensul din grindă, sprint MUSCIMA)** Când AMBELE capete au o regiune de mărimea unui cap, decide C4 extins la inele:
+  capătul din a cărui regiune — masă ori inel (grinda trasă dublu închide hârtie la joncțiunea cu tija) — cerneala care
+  nu e rând ori candidat ajunge la ALT candidat de tijă e colțul grinzii; capul e celălalt capăt (doar regiunile lui care
+  nu ajung), doar dacă exact un capăt ajunge. Semnalul `sens-din-grindă` {stems, heads, note}. Pe V1: +12 capete, 0 FP,
+  +2 grinzi; Pen Test / P9 / P10 / corpus identice.
 - **(talia, sprint MUSCIMA; `build.cpp`)** Despicarea unei mase cu lobi în fante diferite lasă o tăietură ambiguă
   (`cap-sau-acord`: talia rând-între-spații ori două spații cu rândul dintre ele). Cerneala o hotărăște când masa NU are
   talie: profilul lățimii ei de-a lungul segmentului dintre centrele celor două grupuri de lobi (o felie pe pixel, lățimea
