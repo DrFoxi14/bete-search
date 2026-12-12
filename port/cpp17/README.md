@@ -151,7 +151,13 @@ completat; candidații contrazis de imagine cad; un portativ din imagine fără 
 cele 5 rânduri au cerneală. Banda intră în rânduri doar dincolo de întinderea rândului existent (în interior, cerneala
 din bandă poate fi peretele comun al unui cap cu linia) și doar fără **vârf liber**: un capăt din interiorul portativului
 (la > D de capetele lui) fără altă trăsătură și fără masă — o linie de portativ nu se termină în mijlocul portativului
-(steagul izolat, liniuța, punctul rămân simboluri). Semnalele (doar când fuziunea schimbă ceva): `portativ-din-imagine`
+(steagul izolat, liniuța, punctul rămân simboluri). **Ordinea pe linie** (sprint MUSCIMA): nu e vârf liber nici capătul
+care are în față bucata următoare a aceleiași linii peste un gol pe care nicio altă bucată din bandă nu-l acoperă (linia
+tipărită are goluri de hârtie de 2–3 px; scheletul se rupe sub pauza doime așezată pe linie), nici cel dincolo de care
+linia nu mai are nicio bucată (capătul liniei: întinderea pieptenelui poate include acolada sistemului). Un fragment de
+lângă o linie continuă are capetele acoperite de bucata liniei și rămâne vârf liber. Pe V1: portativele stricte 91 → 93
+/ 94, 0 amestecate (W-38 portativul 6: rândul din mijloc era bucata unei pauze; W-21 parțial → găsit). Semnalele (doar
+când fuziunea schimbă ceva): `portativ-din-imagine`
 `{action: nou | completat | unit | fără-rânduri, cols, added, dropped, note}` și, pe pagină, `portative-imagine`
 `{thetaDeg, t, D, staves}`. Pe V1: portative OK 40 → 91 / 94, 0 amestecate; grinzi găsite 148 → 226.
 

@@ -13,6 +13,8 @@
           despărțit de tijă), negativ geamănul ei (liniuța alături), partitura de la [1] și cele 39 de scene PT
    [11] vârful cu cârlig, sensul răsturnat, b7 „cap-posibil” (sprint MUSCIMA): scene desenate aici cu gemenii lor,
           negativ partitura de la [1] (cu metrul) și cele 39 de scene PT
+   [12] ordinea pe linie în portativele din imagine (sprint MUSCIMA): pozitiv linia din mijloc cu goluri de hârtie (și o
+          pauză doime pe ea), negativ aceeași scenă fără goluri și un fragment de-a lungul unei linii continue
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -788,6 +790,60 @@ console.log('\n[11] Stratul 3 + 4 · vârful cu cârlig, sensul răsturnat, b7 �
 	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}° (metrul 4/4): 0 semnale cap-prin-gol-sens, 0 mase cap-posibil, 0 măsuri b7${e ? ' — ' + e : ''}`); }
 	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-prin-gol-sens, 0 mase cap-posibil, 0 măsuri b7${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [12] Stratul 2 · ordinea pe linie (portativele din imagine)
+// În banda unei linii a pieptenelui, un capăt nu e vârf liber când (a) bucata următoare a aceleiași linii îi stă în față
+// peste un gol pe care nicio altă bucată din bandă nu-l acoperă (consecutive pe linie), ori (b) linia nu mai are nicio
+// bucată dincolo de el (capătul liniei). POZITIV — un portativ (S = 24 px) cu linia din mijloc ruptă de două goluri de
+// hârtie de 4 px (ca liniile tipărite din MUSCIMA, W-38) și, în a doua variantă, cu o pauză doime plină așezată pe ea:
+// un portativ, rândurile pe liniile desenate, cele 4 capete citite (fără regulă: rândul din mijloc nu avea nicio bucată —
+// `fără-rânduri`, 0 portative). NEGATIV — aceeași scenă fără goluri, cu pauza, și cu un fragment de 40 px la 3 px de o
+// linie continuă (în bandă; capetele lui sunt acoperite de bucata liniei): rândurile rămân cele desenate.
+console.log('\n[12] Stratul 2 · ordinea pe linie (portativele din imagine)');
+{
+	const W = 760, H = 220, S = 24, pw = 2.5;
+	const yOf = (p) => 110 + S * p;
+	const NOTES = [[110, 0.5], [180, -0.5], [560, 1], [640, 0]];
+	const scene = (gaps, rest, frag) => {
+		const g = new Float32Array(W * H).fill(1);
+		const seg = (ax, ay, bx, by, w = pw) => {
+			const x0 = Math.floor(Math.min(ax, bx) - w), x1 = Math.ceil(Math.max(ax, bx) + w), y0 = Math.floor(Math.min(ay, by) - w), y1 = Math.ceil(Math.max(ay, by) + w);
+			const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+			for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+				const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+				const c = Math.max(0, Math.min(1, w / 2 + 0.5 - d));
+				if (c > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - c);
+			}
+		};
+		for (let k = -2; k <= 2; k++) {
+			if (k !== 0 || !gaps) { seg(40, yOf(k), 720, yOf(k), 2); continue; }
+			const cuts = [40, ...gaps.flatMap((x) => [x - 2, x + 2]), 720];
+			for (let i = 0; i < cuts.length; i += 2) seg(cuts[i], yOf(k), cuts[i + 1], yOf(k), 2);
+		}
+		if (frag) seg(frag[0], yOf(frag[2]) - frag[3], frag[1], yOf(frag[2]) - frag[3], 2);
+		if (rest) for (let y = yOf(0) - 11; y <= yOf(0); y++) for (let x = rest; x <= rest + 30; x++) g[y * W + x] = 0; // pauza doime pe linie
+		for (const [x, p] of NOTES) {
+			const y = yOf(p);
+			for (let a = -8; a <= 8; a++) for (let b = -6; b <= 6; b++) if ((a / 7.5) ** 2 + (b / 5.5) ** 2 <= 1) g[Math.round(y + b) * W + Math.round(x + a)] = 0;
+			seg(x + 7, y - 1, x + 7, y - 70);
+		}
+		return { gray: g, width: W, height: H };
+	};
+	const cases = [['goluri', [250, 420], 0, null, true], ['goluri+pauză', [250, 420], 320, null, true], ['fără goluri, cu pauză', null, 320, null, false], ['fragment lângă linia 1', null, 0, [300, 340, -1, 3], false]];
+	const out = EC.runBatch(cases.map(([id, gaps, rest, frag]) => ({ id, image: scene(gaps, rest, frag) })));
+	const want = NOTES.map(([, p]) => p).sort((a, b) => a - b).join(',');
+	for (const [id, , , , pos] of cases) {
+		const r = out.get(id);
+		if (!r || !r.ok) { check(false, `${id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const G = r.relations, St = G.staves[0];
+		const rows = St ? St.rows.map((w) => w.a + w.b * 380) : [];
+		const okRows = G.staves.length === 1 && rows.every((v, k) => Math.abs(v - yOf(k - 2)) <= 0.5);
+		const heads = G.heads.map((h) => h.pos).sort((a, b) => a - b).join(',');
+		const noRows = [...(G.staffSignals || []), ...(G.signals || [])].some((s) => s.kind === 'portativ-din-imagine' && s.action === 'fără-rânduri');
+		check(okRows && !noRows, `${pos ? 'POZITIV' : 'NEGATIV'} ${id}: ${G.staves.length} portativ(e), rândurile ${rows.map((v) => v.toFixed(1)).join(' ')} (desenat ${[-2, -1, 0, 1, 2].map(yOf).join(' ')})${noRows ? ', semnal fără-rânduri' : ''}`);
+		check(heads === want, `${id}: capetele ${heads || '–'} (desenat ${want})`);
+	}
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

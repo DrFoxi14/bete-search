@@ -377,6 +377,30 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 			}
 			// (vârful liber: un capăt din interiorul portativului fără nicio altă trăsătură și fără masă — un fragment de steag,
 			//  o liniuță, un punct; o linie de portativ nu se termină în mijlocul portativului)
+			// (ordinea pe linie · sprint MUSCIMA) Nici capătul care, pe linia pieptenelui, (a) are în față bucata următoare a
+			//  aceleiași linii peste un gol pe care nicio altă bucată din banda liniei nu-l acoperă — cele două sunt consecutive
+			//  pe linie: linia tipărită are goluri de hârtie, iar scheletul se rupe sub un simbol plin așezat pe ea (pauza
+			//  doime) —, ori (b) nu are dincolo de el nicio bucată a liniei — e capătul liniei însăși (întinderea pieptenelui
+			//  poate include acolada sistemului). Un fragment de steag de lângă o linie continuă are capetele acoperite de
+			//  bucata liniei: rămâne vârf liber. Invariantul: ordinea bucăților pe linie (nicio lungime, nicio cerneală).
+			std::vector<int> rowZ(St.rows[k].begin(), St.rows[k].end());
+			rowZ.insert(rowZ.end(), cand.begin(), cand.end());
+			auto lineOrder = [&](int z, double un) {
+				const bool right = std::fabs(un - uv[z].ub) < std::fabs(un - uv[z].ua); // capătul din dreapta (pe u) al lui z
+				bool beyond = false;
+				int ny = -1;
+				for (int y : rowZ) {
+					if (y == z || uv[y].p.empty()) continue;
+					if (right ? uv[y].ub > uv[z].ub : uv[y].ua < uv[z].ua) beyond = true;
+					if (right ? uv[y].ua < uv[z].ub : uv[y].ub > uv[z].ua) continue; // y nu e în întregime dincolo de capăt
+					if (ny < 0 || (right ? uv[y].ua < uv[ny].ua : uv[y].ub > uv[ny].ub)) ny = y;
+				}
+				if (!beyond) return true; // (b)
+				if (ny < 0) return false;
+				const double lo = right ? uv[z].ub : uv[ny].ub, hi = right ? uv[ny].ua : uv[z].ua;
+				for (int y : rowZ) if (y != z && y != ny && !uv[y].p.empty() && uv[y].ub > lo && uv[y].ua < hi) return false;
+				return true; // (a)
+			};
 			std::vector<char> keepZ(N, 0);
 			for (int z : cand) {
 				bool ok = true;
@@ -386,7 +410,7 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 					if (!T.g->nodes[n].masses.empty()) continue;
 					bool other = false;
 					for (int y : T.strokesAt[n]) if (y != z) { other = true; break; }
-					if (!other) { ok = false; break; }
+					if (!other && !lineOrder(z, un)) { ok = false; break; }
 				}
 				keepZ[z] = ok ? 1 : 0;
 			}
