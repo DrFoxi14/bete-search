@@ -214,7 +214,9 @@ contextul Stratului 2), `i32 id` (în lista sursei; nu e un id al fișierului), 
 `contur-rupt`; trăsătură: `linie-suplimentară` — Stratul 3, cerneală ne-ritmică, rol `explicat` · `candidat-tijă` — sprint
 MUSCIMA: un candidat de tijă izolat (transversal, schimbă treapta, fără regiune și fără contact, curat, capetele libere de
 altă cerneală decât rândurile, unul în hârtie, nu scară și nu vârf comun) rămas neexplicat, rolul lui rămâne cel calculat
-(`neexplicat` / `blochează`), iar regula b6 se aplică; altfel `""`), `u8 role` (0 `explicat` — clasificat prin incidență, doar listat · 1 `neexplicat` — contează
+(`neexplicat` / `blochează`), iar regula b6 se aplică; masă: `cap-posibil` — sprint MUSCIMA: o masă de mărimea unui cap
+(raza discului înscris ≥ 0,2 S, nu colț de scară, nu vârf comun) rămasă neexplicată, rolul ei rămâne cel calculat, iar
+regula b7 se aplică; altfel `""`), `u8 role` (0 `explicat` — clasificat prin incidență, doar listat · 1 `neexplicat` — contează
 doar cu o lipsă / un exces / o anacruză · 2 `blochează` — atinge un obiect purtător de ritm al măsurii · 3 `scutit` —
 singurele contacte de blocare sunt capete libere de tije numite de `grindă-ambiguă`, sau — Valul 1 — e cerneala unei
 ipoteze `steag-ambiguu` / `punct-ambiguu` pe care ecuația n-a hotărât-o), `list contacts` (`i32 stem`,
@@ -232,7 +234,8 @@ element neexplicat în măsură → `incomplet`, iar tupletul implicit e interzi
 `ambiguu` → `incomplet`; (b5) orice verdict care afirmă, într-o măsură cu semnalul `ipoteză-neevaluată` (o a doua citire
 propusă de Stratul 3 pe care garda ipotezelor n-a judecat-o) → `incomplet`; (b6, sprint MUSCIMA) orice verdict care
 afirmă, într-o măsură acoperită de un element `candidat-tijă` (`neexplicat` / `blochează`) → `incomplet`: tija izolată
-poate fi a unei note necitite. O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge
+poate fi a unei note necitite; (b7, sprint MUSCIMA) orice verdict care afirmă, într-o măsură acoperită de un element
+`cap-posibil` (`neexplicat` / `blochează`) → `incomplet`: capul neexplicat poate fi al unei note necitite. O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge
 variabilele comune ale altor măsuri (verdictul ei se calculează singur); o măsură `incomplet` nu dă durate reale
 (`value`), nici soluții; `solutions` / `readings` rămân cele ale verdictului împiedicat.
 
@@ -294,7 +297,10 @@ cu o singură fantă}], `note`. Nu intră în indexul `alternatives` al fișieru
 cerneală (componentă fără rânduri, pe o singură poziție care își acoperă treapta, mai mică decât tija), aflată în întregime
 dincolo de vârf pe axa tijei, la un gol mai scurt decât tija, reciproc cea mai apropiată: `stems` = [tija], `heads` =
 [capul], `note`. Capul e plin; când bucata are trăsături (nu o masă), regiunea lui e o „liniuță” (punctele trăsăturilor,
-ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. Formatul binar nu se schimbă.
+ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. Vârful e liber și când îl ating doar trăsături
+moarte rămase pe treapta lor (întinderea pozițiilor < ½: cârligul peniței). `cap-prin-gol-sens` — o tijă ale cărei regiuni
+erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S) își ia capul prin gol dincolo de vârful ei liber: `stems` =
+[tija], `heads` = [capul nou], `masses` = masele petelor lăsate (ca în `G.unexplained`), `note`. Formatul binar nu se schimbă.
 `tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)
 nu e cap: tijele nu se păstrează; `strokes` = trăsăturile lor, `heads` = capul regiunii doar dacă o tijă de partea cealaltă
 îl poartă, `side`, `note`. Formatul binar nu se schimbă.

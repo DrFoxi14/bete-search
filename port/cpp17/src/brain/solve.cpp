@@ -659,8 +659,10 @@ Out run(const In& in0, const Meter& meter) {
 	//     neevaluată: Stratul 3 a propus o a doua citire a unui eveniment, garda ipotezelor n-a judecat-o — citirile măsurii
 	//     nu sunt complete (indicele b4 nu e folosit: regula respinsă în pilotul P-SYM1). (b6, sprint MUSCIMA) orice afirmație
 	//     într-o măsură acoperită de un candidat de tijă neexplicat (clasa „candidat-tijă” a Stratului 3: o trăsătură
-	//     transversală care schimbă treapta, nescoasă ca alterație / vârf comun): poate fi tija unei note necitite. Verdictul
-	//     împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
+	//     transversală care schimbă treapta, nescoasă ca alterație / vârf comun): poate fi tija unei note necitite. (b7, sprint
+	//     MUSCIMA) orice afirmație într-o măsură acoperită de o masă neexplicată de mărimea unui cap (clasa „cap-posibil” a
+	//     Stratului 3: raza înscrisă ≥ 0,2 S, nu colț ori vârf comun): poate fi capul unei note necitite. Verdictul împiedicat
+	//     rămâne scris; duratele reale și soluția nu se afirmă.
 	for (auto& m : o.measures) {
 		const std::string& v = m.verdict;
 		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu" || v == "parțială";
@@ -672,6 +674,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
 		else if (claims && hypOff.count(m.id)) rule = "b5";
 		else if (claims && m.anyStemInk()) rule = "b6";
+		else if (claims && m.anyHeadInk()) rule = "b7";
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }

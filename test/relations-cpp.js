@@ -11,6 +11,8 @@
      [7] o tijă pe o parte · [8] bara prin geometrie + candidat-tijă · [9] inelul traversat (sprint MUSCIMA)
      [10] capul prin gol, bucata separată (sprint MUSCIMA): pozitiv scena desenată aici (4 pătrimi cu capul-liniuță
           despărțit de tijă), negativ geamănul ei (liniuța alături), partitura de la [1] și cele 39 de scene PT
+   [11] vârful cu cârlig, sensul răsturnat, b7 „cap-posibil” (sprint MUSCIMA): scene desenate aici cu gemenii lor,
+          negativ partitura de la [1] (cu metrul) și cele 39 de scene PT
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -216,7 +218,8 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 //   P8#5: acordul gol): niciun semnal `inel-cu-bară`.
 // SENSD: o tijă cu regiuni la ambele capete rămâne (`sens-tijă-nedecis`) numai dacă regiunile sunt distincte; aceeași regiune
 //   la ambele capete e o bucată din conturul ei. Martorul: F8f.tipar-greu.1 (conturul capului peste linie): nicio tijă
-//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit`. Ne-vacuitate: SENS rămâne pe F2
+//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit` (ori oprită de b7: punctul cheii fa e
+//   o masă de mărimea unui cap, neexplicată — verdictul împiedicat rămâne `dovedit`). Ne-vacuitate: SENS rămâne pe F2
 //   (F2.tipar-greu.0; pe F2.tipar-curat.0 bucla steag–tijă e acum inel-traversat, la [9]).
 console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d');
 {
@@ -279,7 +282,9 @@ console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENS
 			const notStem = G.stems.filter((t) => { const v = vote(scn, seg(t.x1, t.y1, t.x2, t.y2), (k) => !k.startsWith('L')); return !(v && v.startsWith('T')); });
 			check(!notStem.length, `${SD}: fiecare tijă detectată e cerneala unei tije adevărate (${G.stems.length} tije${notStem.length ? '; altfel: ' + notStem.map((t) => '#' + t.id).join(', ') : ''})`);
 			const M = (B.measures || [])[1];
-			check(M && M.verdict === 'dovedit', `${SD}: măsura 1 dovedit (${M ? M.verdict : 'lipsă'})`);
+			// (b7, sprint MUSCIMA) punctul cheii fa e o masă de mărimea unui cap, neexplicată: măsura poate fi oprită de b7 —
+			// verdictul împiedicat rămâne „dovedit” (costul cunoscut al regulii, nu o regresie a citirii)
+			check(M && (M.verdict === 'dovedit' || (M.verdict === 'incomplet' && M.rule === 'b7' && M.blocked === 'dovedit')), `${SD}: măsura 1 dovedit, ori oprită de b7 cu verdictul împiedicat dovedit (${M ? M.verdict + (M.rule ? ' ' + M.rule + ' ← ' + M.blocked : '') : 'lipsă'})`);
 		}
 		const r2 = get(SENS_ON);
 		if (r2) check(kindOf(r2.relations, 'sens-tijă-nedecis').length > 0, `${SENS_ON}: SENS rămâne activ (${kindOf(r2.relations, 'sens-tijă-nedecis').length} semnale sens-tijă-nedecis)`);
@@ -650,6 +655,139 @@ console.log('\n[10] Stratul 3 · capul prin gol (bucata separată)');
 	const bad = [];
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-prin-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [11] Stratul 3 + 4 · vârful cu cârlig, sensul răsturnat, b7
+// (vârful cu cârlig) vârful liber al tijei din regula capului prin gol admite cârligul peniței: o trăsătură moartă care atinge
+//   vârful și rămâne pe treapta ei (întinderea pozițiilor pe portativ < ½, adică sub un pas). POZITIV — scena de la [10] cu o
+//   liniuță de-a curmezișul fiecărui vârf (serif-ul aterizării peniței): 4 semnale cap-prin-gol, capetele desenate, măsura
+//   dovedit. NEGATIV — geamănul: o trăsătură care schimbă treapta taie vârful: 0 semnale, 0 capete.
+// (sensul răsturnat) o tijă ale cărei regiuni sunt toate pete mai mici decât un cap (raza înscrisă < 0,2 S) ia capul prin gol
+//   de dincolo de vârful ei liber; petele rămân neexplicate (semnalul `cap-prin-gol-sens`). POZITIV — pata de r = 4 px
+//   (S = 24) la capătul depărtat al fiecărei tije: 4 semnale, capetele pe liniuțele desenate, măsura nu afirmă (petele
+//   neexplicate stau pe tije: a2). NEGATIV — geamănul cu pata de mărimea unui cap (r = 7 px): 0 semnale, capul rămâne pata.
+// (b7) o masă neexplicată de mărimea unui cap (raza înscrisă ≥ 0,2 S, nu colț ori vârf comun) poartă clasa `cap-posibil` și
+//   oprește orice afirmație a măsurii ei. POZITIV — 4 pătrimi desenate în 4/4 + o pată de cap fără tijă: o masă cap-posibil,
+//   măsura incomplet b7 cu verdictul împiedicat dovedit. NEGATIV — geamănul fără pată: dovedit, 0 cap-posibil; partitura de la
+//   [1] (0° / 19°, metrul 4/4) și cele 39 de scene PT: 0 semnale cap-prin-gol-sens, 0 mase cap-posibil, 0 măsuri b7.
+console.log('\n[11] Stratul 3 + 4 · vârful cu cârlig, sensul răsturnat, b7 „cap-posibil”');
+{
+	const W = 520, H = 280, S = 24, pw = 2.5;
+	const canvas = () => {
+		const g = new Float32Array(W * H).fill(1);
+		const seg = (ax, ay, bx, by) => {
+			const x0 = Math.floor(Math.min(ax, bx) - pw), x1 = Math.ceil(Math.max(ax, bx) + pw), y0 = Math.floor(Math.min(ay, by) - pw), y1 = Math.ceil(Math.max(ay, by) + pw);
+			const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+			for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+				const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+				const c = Math.max(0, Math.min(1, pw / 2 + 0.5 - d));
+				if (c > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - c);
+			}
+		};
+		const ell = (cx, cy, rx, ry, rot) => { // elipsă plină (cap plin ori pată)
+			const c = Math.cos(rot), sn = Math.sin(rot), R = Math.max(rx, ry) + 2;
+			for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+				const u = (x - cx) * c + (y - cy) * sn, v = -(x - cx) * sn + (y - cy) * c;
+				const cov = Math.max(0, Math.min(1, (1 - Math.hypot(u / rx, v / ry)) * Math.min(rx, ry) + 0.5));
+				if (cov > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - cov);
+			}
+		};
+		const yOf = (p) => 140 + S * p;
+		for (let k = -2; k <= 2; k++) seg(40, yOf(k), 480, yOf(k));
+		seg(40, yOf(-2), 40, yOf(2)); seg(480, yOf(-2), 480, yOf(2));
+		return { seg, ell, yOf, img: { gray: g, width: W, height: H } };
+	};
+	const NOTES = [[130, 0.5, -1], [220, -0.5, -1], [310, -1.5, 1], [400, -0.5, 1]]; // ca la [10]: [x, poz, sensul tijei]
+	// tip: 'serif' (cârligul pe treaptă) | 'slash' (trăsătura care schimbă treapta) | null; blob: raza petei de la capătul depărtat
+	const gapScene = (tip, blob) => {
+		const D = canvas();
+		for (const [x, p, dir] of NOTES) {
+			const y = D.yOf(p), hx = 5, hy = 6.5, sx = dir < 0 ? x + hx + 1 : x - hx - 1;
+			const tipY = dir < 0 ? y - hy - 10 : y + hy + 10, farY = dir < 0 ? y - hy - 82 : y + hy + 82;
+			D.seg(x - hx, y + hy, x + hx, y - hy);
+			D.seg(sx, tipY, sx, farY);
+			if (tip === 'serif') D.seg(sx - 5, tipY, sx + 5, tipY);
+			if (tip === 'slash') D.seg(sx - 7, tipY - 13 * dir, sx + 7, tipY + 13 * dir);
+			if (blob) D.ell(sx, farY, blob, blob, 0);
+		}
+		return D.img;
+	};
+	const b7Scene = (withBlob) => {
+		const D = canvas();
+		for (const [x, p] of [[110, 0.5], [190, -0.5], [270, 0], [350, 0.5]]) { const y = D.yOf(p); D.ell(x, y, 7.5, 5.5, -0.35); D.seg(x + 6.5, y - 2, x + 6.5, y - 72); }
+		if (withBlob) D.ell(420, D.yOf(1), 7.5, 5.5, -0.35);
+		return D.img;
+	};
+	const { score } = require('./relations.js');
+	const PS = require('./pentest-scenes.js');
+	const ptl = PS.list().map((s) => s.make());
+	const P = [0, 19].map((deg) => [deg, score(deg)]);
+	const out = EC.runBatch([
+		{ id: 'serif', image: gapScene('serif', 0), meter: '4/4' },
+		{ id: 'slash', image: gapScene('slash', 0), meter: '4/4' },
+		{ id: 'flip', image: gapScene(null, 4), meter: '4/4' },
+		{ id: 'noflip', image: gapScene(null, 7), meter: '4/4' },
+		{ id: 'b7', image: b7Scene(true), meter: '4/4' },
+		{ id: 'b7twin', image: b7Scene(false), meter: '4/4' },
+		...P.map(([deg, A]) => ({ id: 'p' + deg, image: { gray: A.g, width: A.w, height: A.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const get = (id, what) => { const r = out.get(id); if (!r || !r.ok) { check(false, `${what}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); return null; } return r; };
+	const sig = (G, k) => (G.signals || []).filter((s) => s.kind === k);
+	const capPos = (G) => (G.unexplained || []).filter((u) => u.class === 'cap-posibil');
+	const want = NOTES.map(([x, p]) => `${x}:${p}`).sort().join(' ');
+	const got = (G) => G.heads.map((h) => `${Math.round(h.x / 10) * 10}:${h.pos}`).sort().join(' ');
+	const mv = (M) => M ? M.verdict + (M.rule ? ` ${M.rule} ← ${M.blocked}` : '') : '-';
+	{
+		const r = get('serif', 'vârful cu cârlig');
+		if (r) {
+			const G = r.relations, M = (r.brain.measures || [])[0];
+			check(sig(G, 'cap-prin-gol').length === 4, `vârful cu cârlig (liniuța pe treaptă de-a curmezișul vârfului): ${sig(G, 'cap-prin-gol').length} semnale cap-prin-gol (trebuie 4)`);
+			check(G.heads.length === 4 && got(G) === want && G.heads.every((h) => !h.hollow && h.stems.length === 1), `vârful cu cârlig: capete ${got(G)} (desenat ${want}), toate pline, fiecare cu o tijă`);
+			check(r.brain.measures.length === 1 && M.verdict === 'dovedit', `vârful cu cârlig: măsura ${mv(M)} (4 pătrimi în 4/4: dovedit)`);
+		}
+	}
+	{
+		const r = get('slash', 'geamănul vârfului');
+		if (r) check(!sig(r.relations, 'cap-prin-gol').length && !r.relations.heads.length, `geamănul (trăsătura care schimbă treapta taie vârful): ${sig(r.relations, 'cap-prin-gol').length} semnale, ${r.relations.heads.length} capete`);
+	}
+	{
+		const r = get('flip', 'sensul răsturnat');
+		if (r) {
+			const G = r.relations, k = sig(G, 'cap-prin-gol-sens');
+			check(k.length === 4 && k.every((s) => s.stems.length === 1 && s.heads.length === 1 && s.masses.length >= 1 && s.masses.every((m) => (G.unexplained || []).some((u) => u.kind === 'masă' && u.id === m))), `sensul răsturnat (pata r = 4 px < 0,2 S la capătul depărtat): ${k.length} semnale cap-prin-gol-sens, fiecare cu tija, capul și pata lăsată neexplicată (trebuie 4)`);
+			check(G.heads.length === 4 && got(G) === want && G.heads.every((h) => !h.hollow && h.stems.length === 1), `sensul răsturnat: capete ${got(G)} (desenat ${want}: liniuțele, nu petele)`);
+			const CL = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
+			check((r.brain.measures || []).every((M) => !CL.has(M.verdict)), `sensul răsturnat: nicio afirmație cu petele neexplicate pe tije (${(r.brain.measures || []).map(mv).join(', ')})`);
+		}
+	}
+	{
+		const r = get('noflip', 'geamănul sensului');
+		if (r) {
+			const G = r.relations;
+			check(!sig(G, 'cap-prin-gol-sens').length && !sig(G, 'cap-prin-gol').length, `geamănul (pata de mărimea unui cap, r = 7 px): ${sig(G, 'cap-prin-gol-sens').length} semnale cap-prin-gol-sens, ${sig(G, 'cap-prin-gol').length} cap-prin-gol`);
+			check(G.heads.length === 4 && G.heads.every((h) => !NOTES.some(([x, p]) => Math.abs(h.x - x) < 3 && h.pos === p)), `geamănul: capul rămâne pata (capete ${got(G)})`);
+		}
+	}
+	{
+		const r = get('b7', 'b7');
+		if (r) {
+			const M = (r.brain.measures || [])[0];
+			check(capPos(r.relations).length === 1, `b7: pata de cap fără tijă e o masă cap-posibil (${capPos(r.relations).length})`);
+			check(r.brain.measures.length === 1 && M.verdict === 'incomplet' && M.rule === 'b7' && M.blocked === 'dovedit', `b7: măsura ${mv(M)} (trebuie incomplet b7 ← dovedit)`);
+		}
+	}
+	{
+		const r = get('b7twin', 'geamănul b7');
+		if (r) {
+			const M = (r.brain.measures || [])[0];
+			check(!capPos(r.relations).length && r.brain.measures.length === 1 && M.verdict === 'dovedit', `geamănul b7 (fără pată): măsura ${mv(M)}, ${capPos(r.relations).length} mase cap-posibil`);
+		}
+	}
+	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-prin-gol-sens').length, b = capPos(q.relations).length, c = ((q.brain || {}).measures || []).filter((M) => M.rule === 'b7').length; return a || b || c ? `${id}: sens ${a}, cap-posibil ${b}, b7 ${c}` : null; };
+	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}° (metrul 4/4): 0 semnale cap-prin-gol-sens, 0 mase cap-posibil, 0 măsuri b7${e ? ' — ' + e : ''}`); }
+	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-prin-gol-sens, 0 mase cap-posibil, 0 măsuri b7${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

@@ -350,9 +350,10 @@ In fromJSON(const JV& G) {
 			common(ux.a[i], w, u);
 			// (linia suplimentară, Stratul 3) clasa dată prin poziție și incidență: doar pe o trăsătură, cu capetele servite
 			// (b6 · sprint MUSCIMA) „candidat-tijă”: o trăsătură transversală care schimbă treapta, rămasă neexplicată (fără câmpuri)
+			// (b7 · sprint MUSCIMA) „cap-posibil”: o masă de mărimea unui cap rămasă neexplicată (fără câmpuri; doar pe o masă)
 			if (const JV* c = ux.a[i].get("class")) {
-				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă")) bad(w + ".class trebuie să fie \"linie-suplimentară\" sau \"candidat-tijă\"");
-				if (u.source != U_STROKE) bad(w + ": doar o trăsătură poate fi " + (c->s == "candidat-tijă" ? "candidat de tijă" : "linie suplimentară"));
+				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă" && c->s != "cap-posibil")) bad(w + ".class trebuie să fie \"linie-suplimentară\", \"candidat-tijă\" sau \"cap-posibil\"");
+				if (c->s == "cap-posibil" ? u.source != U_MASS : u.source != U_STROKE) bad(w + ": doar " + (c->s == "cap-posibil" ? "o masă poate fi cap posibil" : std::string("o trăsătură poate fi ") + (c->s == "candidat-tijă" ? "candidat de tijă" : "linie suplimentară")));
 				u.cls = c->s;
 				if (c->s == "linie-suplimentară") {
 					const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);
@@ -421,7 +422,7 @@ In fromJSON(const JV& G) {
 				if (f == idx.end()) bad(w + ": " + what + " nu e în G.unexplained");
 				if (!claimed.insert(f->second).second) bad(w + ": " + what + " e numită de două ipoteze (o cerneală, o singură citire propusă)");
 				const IUnexplained& u = in.unexplained[f->second];
-				if (!u.cls.empty() && u.cls != "candidat-tijă") bad(w + ": " + what + " e deja clasificată (" + u.cls + ")"); // (b6: candidatul neexplicat poate fi cerneala unei ipoteze)
+				if (!u.cls.empty() && u.cls != "candidat-tijă" && u.cls != "cap-posibil") bad(w + ": " + what + " e deja clasificată (" + u.cls + ")"); // (b6: candidatul neexplicat poate fi cerneala unei ipoteze)
 				if (!u.heads.empty() || !u.beams.empty() || !u.barlines.empty()) bad(w + ": " + what + " atinge un cap, o grindă sau o bară");
 				if (flag) {
 					for (int t : u.stems) if (t != sid) bad(w + ": " + what + " atinge tija " + std::to_string(t) + ", nu doar tija steagului");

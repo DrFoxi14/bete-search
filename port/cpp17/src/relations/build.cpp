@@ -1478,6 +1478,8 @@ Out build(const lines::Result& R) {
 			where2f(bx, tc, o);
 			jset(o, "touches", tc);
 			jset(o, "stemContacts", jarr(contacts(M.nodes)));
+			// (b7 · sprint MUSCIMA) o masă de mărimea unui cap rămasă neexplicată poate fi capul unei note necitite
+			if (m < core.headInk.size() && core.headInk[m]) jset(o, "class", jstr("cap-posibil"));
 			um.push_back(UM{(int)m, std::move(o)});
 		}
 		// (Valul 1 de simboluri ritmice · steaguri + puncte de prelungire; decizia §3 din 2026-12-10) IPOTEZE de ritm din

@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -180,6 +180,11 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   (`NoteCore::stemInk`); în `build.cpp`, dacă rămân neexplicați (și nu sunt tije de aceeași parte ori brațe de linie
   suplimentară), primesc clasa `candidat-tijă`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b6). Rămân materie
   pentru ipoteze (steag / punct).
+  **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
+  portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
+  neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula
+  oprește o singură măsură, minciuna latentă W-04 portativul 2 măsura 2 (grinda nu atinge tijele, două capete omise —
+  masele de r = 0,28 S); pe corpus costă 6 afirmații (punctele cheii fa: F8f, și capătul unui legato tipărit: F10).
   O trăsătură cu regiune care nu e candidat nu mai e tijă (fragmentele de linie de portativ, de linie suplimentară, de
   grindă și bucățile de alterații dispar din tije). Fără portative (fără cadru), regula de dinainte rămâne: orice
   trăsătură deschisă cu regiune.
@@ -264,6 +269,19 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   același rezultat (±5 FP); fără excluderea formei de bară, 8 bare devin tije. Costul cunoscut (corpus): coada cheii fa
   tăiată de linia de jos (F8f.mână-îngrijit.2) și accentul de deasupra barei inițiale scurte (F10.mână-rapid.1) — note
   false, măsurile rămân incomplete (a2), nicio afirmație.
+  **(vârful cu cârlig)** Vârful h e liber și când îl ating doar trăsături moarte care rămân pe treapta lor: fiecare are
+  două capete, nu e candidat, nu e închisă, nu atinge o regiune, capătul ei depărtat nu atinge altă cerneală decât
+  rândurile, iar întinderea pozițiilor ei pe portativ e < ½ (sub un pas) — cârligul ori serif-ul aterizării peniței.
+  **(sensul răsturnat)** O tijă a pasului 4 ale cărei regiuni sunt TOATE pete mai mici decât un cap (mase cu raza discului
+  înscris < 0,2 S — aceeași măsură ca la SENS-mărime: pata joncțiunii grindă–tijă, a unui steag, a aterizării peniței) e
+  tratată ca A la capătul ei liber: dacă acolo D îndeplinește (i)–(iv), D devine capul, sensul se răstoarnă, iar petele
+  rămân cerneală neexplicată (pe tijă: a2). Semnalul `cap-prin-gol-sens` {stems, heads, masses: masele lăsate, note}.
+  Pe V1 (cu b7 de mai jos): capete 1657 → 1689 (FP 557 → 553, precizie 74,9 → 75,4 %), tije 1680 → 1709 (FP 496 → 495,
+  77,7 → 78,0 %), grinzi 270 → 273, bare neschimbate, L4 `dovedit` 6 = 6, 0 minciuni. Măsurat (scratch): sensul răsturnat
+  fără condiția „pete mai mici decât un cap” pierde 9 capete adevărate; toleranța cârligului pe nodurile interioare ale
+  tijei nu schimbă nimic. Respinse în aceeași rundă: capetele-liniuță lipite printr-un cârlig de vârf (precizie 30–65 %,
+  66 % cu dovada grinzii: pauze, chei, steaguri, legato-uri), convenția părții tijei (partea greșită: 266 FP / 91 TP) și
+  capetele din bucăți mixte (58 %).
 - **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
   regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
   (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o
@@ -385,7 +403,7 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
   nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
   `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
-- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5 → b6:
+- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5 → b6 → b7:
   (a3, H4′) o trăsătură / masă neexplicată care atinge capetele sau tijele a DOUĂ sau mai multe evenimente (tijele cu
   contactul scutit nu se numără) e o PUNTE: `blochează` în măsurile acelor evenimente (nota pierdută sau legătura
   necitită dintre ele) — se aplică ca a2; (b3, H3) măsură deschisă (o bară lipsă) care afirmă, cu orice element
@@ -396,7 +414,9 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   citire a unui eveniment al măsurii (steag / punct), iar garda ipotezelor n-a judecat-o — citirile măsurii nu sunt
   complete (corpusul F3); (b6, sprint MUSCIMA) orice verdict care afirmă, într-o măsură acoperită de un element
   `candidat-tijă`: tija izolată poate fi a unei note necitite (V1 W-37 p3 m5: o notă doime falsă afirmată, două note
-  reale cu capete-liniuță rămase neexplicate, după ce bara geometrică a închis măsura). Indicele `b4` nu e folosit
+  reale cu capete-liniuță rămase neexplicate, după ce bara geometrică a închis măsura); (b7, sprint MUSCIMA) orice verdict
+  care afirmă, într-o măsură acoperită de o masă `cap-posibil`: capul neexplicat poate fi al unei note necitite (V1 W-04
+  p2 m2: două capete omise sub o grindă care nu atinge tijele). Indicele `b4` nu e folosit
   (regula respinsă în pilotul P-SYM1). Doar `neexplicat` declanșează
   (`scutit` nu: verificat pe minciunile corpusului, nicio minciună nu depinde de el). `dovedit` cu cerneală doar listată
   rămâne `dovedit` (Σ = T fără nicio alegere). Opțiunea B: o măsură cu orice element `neexplicat` / `blochează` nu

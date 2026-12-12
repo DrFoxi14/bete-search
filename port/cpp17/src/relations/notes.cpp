@@ -575,6 +575,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		stemOf[s.id] = st.id;
 		stems.push_back(std::move(st));
 	}
+	const size_t coreStems = stems.size(); // tijele pasului 4 (din contactele cu regiunile), înaintea regulilor prin gol
 
 	// (tija din grindă · sprint MUSCIMA, Blocul 3) Grinda e definită de legătura ei topologică între capetele tijelor
 	// (CLAUDE.md §3). Un candidat de tijă fără regiune A e tijă dacă:
@@ -731,13 +732,22 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	//         masă (nu amândouă);
 	//   (ii)  ORDINEA pe axa lui A (capătul celălalt → vârful h): toată cerneala lui D stă dincolo de h — tija se termină în
 	//         cap; becarul, legato-ul, litera de lângă un cap îl au alături, nu în prelungire;
-	//   (iii) h e un vârf liber (doar rânduri îl ating) și golul de hârtie de la h la cerneala lui D e mai scurt decât tija
-	//         însăși (capul e mai aproape de tija lui decât e ea de lungă) — nicio mărime în pixeli ori în S;
+	//   (iii) h e un vârf liber și golul de hârtie de la h la cerneala lui D e mai scurt decât tija însăși (capul e mai
+	//         aproape de tija lui decât e ea de lungă) — nicio mărime în pixeli ori în S. Vârful e liber dacă, în afara
+	//         rândurilor, îl ating cel mult PINTENI: trăsături deschise fără regiune, nu candidați, al căror celălalt capăt nu
+	//         atinge altă cerneală decât rânduri și care rămân în treapta lor (|Δpoz| < ½, ca la (P)): cârligul peniței la
+	//         ridicare face parte din tijă, nu e un simbol (un steag, o grindă, un legato pleacă mai departe ori schimbă
+	//         treapta);
 	//   (iv)  RECIPROC: D e bucata validă cea mai apropiată de h, iar h e vârful valid cel mai apropiat de D; un singur capăt
 	//         al lui A își ia astfel capul.
 	// Capul: masa unică a lui D (regiunea ei), ori D ca regiune-liniuță (Region.dash: punctele, muchiile și nodurile
 	// trăsăturilor, ca un inel; plină — nu mărginește hârtie). Invariantul: incidența (izolarea bucății), ordinea pe axa
 	// tijei, poziția discretă pe portativ și comparația bucată ↔ tijă; Stratul 3. Semnalul `cap-prin-gol` {stems, regions}.
+	// (sensul răsturnat) O tijă a pasului 4 al cărei cap a fost ales DOAR din pete mai mici decât un cap — toate regiunile ei
+	// sunt mase cu raza discului înscris < 0,2 S (S al portativului, calibrat pe pagină; aceeași măsură ca la SENS-mărime:
+	// pata joncțiunii grindă–tijă, a unui steag ori a unei bucle de tijă) — e tratată ca A la capătul ei liber: dacă acolo
+	// D îndeplinește (i)–(iv), D devine capul ei, sensul se răstoarnă, iar petele rămân cerneală neexplicată. Semnalul
+	// `cap-prin-gol-sens` {stems, regions, masses: masele petelor lăsate}.
 	std::vector<char> dashZ(strokes.size(), 0);
 	if (haveFrame) {
 		const auto d0 = SG->d0, n0 = SG->n0;
@@ -789,8 +799,42 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 		struct Tri { int a, k, c; double d; };
 		std::vector<Tri> tris;
+		// (sensul răsturnat) capătul liber al unei tije a pasului 4 cu doar pete mai mici decât un cap; −1 = nu e cazul
+		auto flipEnd = [&](const Stroke& s) {
+			auto it = stemOf.find(s.id);
+			if (it == stemOf.end() || (size_t)it->second >= coreStems) return -1;
+			const CoreStem& st0 = stems[it->second];
+			const int kk = provK((nodes[s.ends[0]].x + nodes[s.ends[1]].x) / 2, (nodes[s.ends[0]].y + nodes[s.ends[1]].y) / 2);
+			if (st0.free < 0 || kk < 0 || st0.regions.empty()) return -1;
+			for (int r : st0.regions) {
+				if (r < 0 || regions[r].ring || regions[r].mass < 0) return -1;
+				double rm = 0;
+				for (const auto& lb : masses[regions[r].mass].lobes) rm = std::max(rm, lb.r);
+				if (!(rm < 0.2 * SG->staves[kk].S)) return -1;
+			}
+			return st0.free;
+		};
+		// (vârful liber: în afara rândurilor îl ating cel mult pinteni în treapta lor)
+		auto freeTip = [&](const Stroke& s, int h) {
+			for (int z : strokesAt[h]) {
+				if (z == s.id || isStaff(z)) continue;
+				const Stroke& Z = strokes[z];
+				if (cand[z] || Z.closed || Z.ends.size() != 2 || touchesRegion(z)) return false;
+				for (int e : Z.ends) if (e != h) for (int w : strokesAt[e]) if (w != z && !isStaff(w)) return false;
+				const int kz = provK(nodes[h].x, nodes[h].y);
+				if (kz < 0) return false;
+				double lo = 1e300, hi = -1e300;
+				for (int e : Z.edges) for (const auto& q : edges[e].points) {
+					const double p = staffPosProv(SG->staves[kz], q[0] * d0[0] + q[1] * d0[1], q[0] * n0[0] + q[1] * n0[1]);
+					lo = std::min(lo, p); hi = std::max(hi, p);
+				}
+				if (!(hi - lo < 0.5)) return false;
+			}
+			return true;
+		};
 		for (const auto& s : strokes) {
-			if (!cand[s.id] || ladder[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty()) continue;
+			const int flipK = cand[s.id] && !ladder[s.id] && !s.closed && s.ends.size() == 2 ? flipEnd(s) : -1;
+			if (flipK < 0 && (!cand[s.id] || ladder[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty())) continue;
 			bool clean = true;
 			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
 			if (!clean) continue;
@@ -813,10 +857,9 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			}
 			const double aL = std::hypot(nodes[s.ends[1]].x - nodes[s.ends[0]].x, nodes[s.ends[1]].y - nodes[s.ends[0]].y);
 			for (int k = 0; k < 2; k++) {
+				if (flipK >= 0 && k != flipK) continue;
 				const int h = s.ends[k], o = s.ends[1 - k];
-				bool tip = true;
-				for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) { tip = false; break; }
-				if (!tip) continue;
+				if (!freeTip(s, h)) continue;
 				const double x = nodes[h].x, y = nodes[h].y;
 				const double vx = x - nodes[o].x, vy = y - nodes[o].y, L2 = vx * vx + vy * vy;
 				if (!(L2 > 0)) continue;
@@ -867,6 +910,14 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				regions.push_back(std::move(R));
 				cornerReg.push_back(0); cuspReg.push_back(0); directByCand.push_back(0);
 				rid = regions.back().id;
+			}
+			if (stemOf.count(t.a)) { // (sensul răsturnat) petele nu mai sunt capul tijei
+				CoreStem& sx = stems[stemOf[t.a]];
+				std::vector<int> dropped; for (int r : sx.regions) dropped.push_back(regions[r].mass); // (masele petelor lăsate, ca în G.unexplained)
+				sx.regions.assign(1, rid); sx.free = 1 - t.k;
+				sx.iLo = sx.iHi = t.k == 0 ? 0 : (int)sx.pos.size() - 1;
+				signals.push_back(jobj({{"kind", jstr("cap-prin-gol-sens")}, {"stems", jints({sx.id})}, {"regions", jints({rid})}, {"masses", jints(dropped)}, {"note", jstr("tija avea doar pete mai mici decât un cap (raza înscrisă < 0,2 S); capul: bucata separată de dincolo de vârful ei liber — sensul se răstoarnă")}}));
+				continue;
 			}
 			const Stroke& As = strokes[t.a];
 			CoreStem st;
@@ -1199,6 +1250,20 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		bool tips = true, paper = false;
 		for (int h : s.ends) { for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) tips = false; if (strokesAt[h].size() == 1) paper = true; }
 		if (tips && paper) C.stemInk[s.id] = 1;
+	}
+	// (b7 · sprint MUSCIMA) cerneala de cap: masele de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al portativului cel
+	// mai apropiat, calibrat pe pagină; aceeași măsură ca la SENS-mărime și la tija curată cu cap prin gol), nu colțul
+	// grindă–tijă și nu un vârf comun. Dacă rămân neexplicate, pot fi capul unei note necitite (Stratul 4 nu afirmă măsura pe
+	// care o acoperă). Garda doar oprește afirmații (nu creează conținut).
+	C.headInk.assign(masses.size(), 0);
+	if (haveFrame) for (const auto& M : masses) {
+		auto it = regOfMass.find(M.id);
+		if (it != regOfMass.end() && (cornerReg[it->second] || cuspReg[it->second])) continue;
+		const int k = provK(M.x, M.y);
+		if (k < 0) continue;
+		double rm = 0;
+		for (const auto& lb : M.lobes) rm = std::max(rm, lb.r);
+		if (rm >= 0.2 * SG->staves[k].S) C.headInk[M.id] = 1;
 	}
 	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
 	for (auto& sg : cuspSignals) C.signals.push_back(std::move(sg));   // (vârful comun) după scară

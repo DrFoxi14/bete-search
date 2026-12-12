@@ -259,6 +259,7 @@ struct Measure {
 	bool blocking() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS) return true; return false; }
 	bool anyUnexplained() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS || u.role == R_UNEXPLAINED) return true; return false; }
 	bool anyNeexplicat() const { for (const auto& u : unexplained) if (u.role == R_UNEXPLAINED) return true; return false; }
+	bool anyHeadInk() const { for (const auto& u : unexplained) if ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.cls == "cap-posibil") return true; return false; }
 	bool anyStemInk() const { for (const auto& u : unexplained) if ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.cls == "candidat-tijă") return true; return false; }
 };
 // (M3) o coloană a contractului, cum o vede Stratul 4: măsurile ei (−1 = portativul n-are măsura cu acele bare, ex.
