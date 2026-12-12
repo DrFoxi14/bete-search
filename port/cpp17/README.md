@@ -156,7 +156,15 @@ care are în față bucata următoare a aceleiași linii peste un gol pe care ni
 tipărită are goluri de hârtie de 2–3 px; scheletul se rupe sub pauza doime așezată pe linie), nici cel dincolo de care
 linia nu mai are nicio bucată (capătul liniei: întinderea pieptenelui poate include acolada sistemului). Un fragment de
 lângă o linie continuă are capetele acoperite de bucata liniei și rămâne vârf liber. Pe V1: portativele stricte 91 → 93
-/ 94, 0 amestecate (W-38 portativul 6: rândul din mijloc era bucata unei pauze; W-21 parțial → găsit). Semnalele (doar
+/ 94, 0 amestecate (W-38 portativul 6: rândul din mijloc era bucata unei pauze; W-21 parțial → găsit). **Cotul
+capătului** (sprint MUSCIMA): o trăsătură respinsă doar de punctele aflate la < ½ D de capetele ei (scheletul liniei
+cotește acolo spre nodul joncțiunii cu simbolul care o taie: 3 puncte la 4–6 px pe W-40, peste limita de t puncte) intră
+în bandă dacă are un trup pe linie — punctele din bandă de dincolo de coate se întind pe u cel puțin un spațiu D — și
+nicio altă trăsătură din banda aceleiași linii nu i se suprapune pe u (o grindă culcată pe linie stă peste bucata liniei
+de dedesubt; bucățile liniei, rupte la joncțiuni, sunt disjuncte). Fără trupul de un spațiu, bucățile de cap lipite de o
+linie intrau în rând și rupeau grinda din partitura de la relations-cpp [1]; fără condiția trupului deloc, 19 portative
+amestecate. Pe V1: portative stricte 93 → 94 / 94 (W-40 portativul 2: linia de jos avea doar bucăți cotite), capete
++5, tije +4, grinzi +5 (FP 67 → 61), bare +2; P9 +2 celule (`e.portativ`, S4 / S3). Semnalele (doar
 când fuziunea schimbă ceva): `portativ-din-imagine`
 `{action: nou | completat | unit | fără-rânduri, cols, added, dropped, note}` și, pe pagină, `portative-imagine`
 `{thetaDeg, t, D, staves}`. Pe V1: portative OK 40 → 91 / 94, 0 amestecate; grinzi găsite 148 → 226.

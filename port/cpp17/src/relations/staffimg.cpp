@@ -278,11 +278,16 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 	}
 	const double c = js::cos(IS.th), s = js::sin(IS.th), tol = 1.5 * IS.t, D = IS.D;
 	// trăsăturile deschise în cadrul (u, v) de lucru
-	struct UV { std::vector<std::array<double, 2>> p; double ua = 1e300, ub = -1e300, va = 1e300, vb = -1e300; };
+	struct UV { std::vector<std::array<double, 2>> p, e; double ua = 1e300, ub = -1e300, va = 1e300, vb = -1e300; };
 	std::vector<UV> uv(N);
 	for (const auto& z : strokes) {
 		if (z.closed || z.ends.size() != 2) continue;
 		UV& o = uv[z.id];
+		for (int n : z.ends) {
+			const auto& Nd = T.g->nodes[n];
+			const double xw = (Nd.x + 0.5) / IS.fx - 0.5, yw = (Nd.y + 0.5) / IS.fy - 0.5;
+			o.e.push_back({xw * c + yw * s, -xw * s + yw * c});
+		}
 		for (int e : z.edges) for (const auto& q : edges[e].points) {
 			const double xw = (q[0] + 0.5) / IS.fx - 0.5, yw = (q[1] + 0.5) / IS.fy - 0.5;
 			const double u = xw * c + yw * s, v = -xw * s + yw * c;
@@ -291,22 +296,49 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 		}
 	}
 	// banda fiecărei linii: trăsăturile întregi la ≤ tol de linie, alungite de-a lungul ei
+	// (abaterile scheletului la joncțiunile cu simboluri groase: cel mult t puncte în afara benzii — zgomotul de lungimea
+	//  grosimii liniei)
+	// (cotul capătului · sprint MUSCIMA) O trăsătură respinsă doar de punctele aflate la < ½ D (un pas al portativului din
+	//  imagine) de capetele ei — acolo scheletul liniei cotește spre nodul joncțiunii cu simbolul care o taie — intră în bandă
+	//  dacă are un trup pe linie (punctele din bandă aflate la ≥ ½ D de ambele capete se întind pe u cel puțin un spațiu D:
+	//  o bucată de linie, nu un fragment de cap ori de grindă lipit de ea) și nicio altă trăsătură din banda aceleiași
+	//  linii nu i se suprapune pe u: o grindă culcată pe linie, cu capetele cotite în tije, stă peste bucata liniei de
+	//  dedesubt; bucățile liniei, rupte la joncțiuni, sunt disjuncte. Invariantul: incidența la capete + ordinea pe linie.
 	const int NS = (int)IS.staves.size();
-	std::vector<std::array<std::vector<int>, 5>> band(NS);
+	std::vector<std::array<std::vector<int>, 5>> band(NS), elbow(NS);
+	const double hD = 0.5 * D;
 	for (int z = 0; z < N; z++) {
 		const UV& o = uv[z];
 		if (o.p.empty() || o.ub - o.ua < o.vb - o.va) continue;
+		auto nearEnd = [&](const std::array<double, 2>& q) { for (const auto& e : o.e) if (std::hypot(q[0] - e[0], q[1] - e[1]) < hD) return true; return false; };
 		for (int si = 0; si < NS; si++) {
 			const ImgStaff& S = IS.staves[si];
 			if (o.ua < S.u0 - D || o.ub > S.u1 + D) continue;
-			for (int k = 0; k < 5; k++) {
-				// (abaterile scheletului la joncțiunile cu simboluri groase: cel mult t puncte în afara benzii — zgomotul de
-				//  lungimea grosimii liniei)
-				int outN = 0;
-				for (const auto& q : o.p) if (!(std::fabs(q[1] - S.vAt(k, q[0])) <= tol) && ++outN > IS.t) break;
-				if (outN <= IS.t) { band[si][k].push_back(z); break; }
+			int kE = -1;
+			bool placed = false;
+			for (int k = 0; k < 5 && !placed; k++) {
+				int outN = 0, outF = 0;
+				double bLo = 1e300, bHi = -1e300;
+				for (const auto& q : o.p) {
+					const bool in = std::fabs(q[1] - S.vAt(k, q[0])) <= tol, ne = nearEnd(q);
+					if (in && !ne) { bLo = std::min(bLo, q[0]); bHi = std::max(bHi, q[0]); }
+					if (!in) { outN++; if (!ne) outF++; }
+				}
+				const bool body = bHi - bLo >= D;
+				if (outN <= IS.t) { band[si][k].push_back(z); placed = true; }
+				else if (kE < 0 && body && outF <= IS.t) kE = k;
 			}
+			if (!placed && kE >= 0) elbow[si][kE].push_back(z);
 		}
+	}
+	for (int si = 0; si < NS; si++) for (int k = 0; k < 5; k++) {
+		std::vector<int> acc;
+		for (int z : elbow[si][k]) {
+			bool over = false;
+			for (const auto* L : {&band[si][k], &elbow[si][k]}) for (int y : *L) if (y != z && uv[y].ub > uv[z].ua && uv[y].ua < uv[z].ub) over = true;
+			if (!over) acc.push_back(z);
+		}
+		for (int z : acc) band[si][k].push_back(z);
 	}
 	// rangul fiecărei trăsături în candidații din graf
 	struct RK { int st = -1, r = -1; };
