@@ -10,10 +10,11 @@
 #include <string>
 
 #include "relations.hpp"
+#include "symbols.hpp"
 
 namespace relations {
 
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG) {
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY) {
 	const auto& nodes = T.g->nodes;
 	const auto& edges = T.g->edges;
 	const auto& masses = T.g->masses;
@@ -275,6 +276,66 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			if (isTr[s.id] && isStep[s.id] && !barShape(s)) cand[s.id] = 1;                    // (ne-bară)
 		}
 	}
+	std::vector<JV> symSignals;
+	std::vector<char> symReg(regions.size(), 0); // (simbolurile) regiunile din cerneala unui simbol
+	// (simbolurile din imagine · sprint MUSCIMA, Blocul 2; symbols.cpp) Cerneala unui simbol recunoscut în imagine (cheie)
+	// nu e cap, tijă ori bară: trăsăturile ale căror puncte cad în majoritate pe componentele simbolului ies din candidați
+	// (ca la vârful comun), masele și inelele lui nu mai sunt regiuni de cap; build() o scoate din cerneala neexplicată și o
+	// expune în `symbols`. Votul: pixelul de cerneală (liniile scoase) cel mai apropiat de fiecare punct, la ≤ 2 pixeli de
+	// lucru — apartenența la o componentă, nicio mărime nouă.
+	C.symStroke.assign(strokes.size(), -1);
+	C.symMass.assign(masses.size(), -1);
+	if (SY && SY->ok && !SY->syms.empty()) {
+		auto vote = [&](const std::vector<std::array<double, 2>>& pts, int r) {
+			// punctele fără cerneală rămasă (−2: pe o linie de portativ scoasă) nu votează; simbolul cu cele mai multe puncte,
+			// dacă are cel puțin jumătate din punctele cu cerneală
+			std::map<int, int> cnt;
+			int nInk = 0;
+			for (const auto& q : pts) { const int a = SY->symAt(q[0], q[1], r); if (a == -2) continue; if (a >= 0) cnt[a]++; nInk++; }
+			int best = -1, bn = 0;
+			for (const auto& kv : cnt) if (kv.second > bn) { bn = kv.second; best = kv.first; }
+			return best >= 0 && 2 * bn >= nInk ? best : -1;
+		};
+		for (const auto& s : strokes) {
+			if (isStaff(s.id)) continue;
+			std::vector<std::array<double, 2>> pts;
+			for (int e : s.edges) for (const auto& q : edges[e].points) pts.push_back({q[0], q[1]});
+			if (pts.empty()) continue;
+			C.symStroke[s.id] = vote(pts, 2);
+		}
+		for (const auto& M : masses) {
+			std::vector<std::array<double, 2>> pts;
+			for (const auto& r : M.runs) for (double x = r[1]; x <= r[2]; x += 1) pts.push_back({x, r[0]});
+			if (pts.empty()) for (const auto& lb : M.lobes) pts.push_back({lb.x, lb.y});
+			if (pts.empty()) continue;
+			C.symMass[M.id] = vote(pts, 1);
+		}
+		std::vector<std::vector<int>> zs(SY->syms.size()), ms(SY->syms.size()), rs(SY->syms.size());
+		for (const auto& s : strokes) if (C.symStroke[s.id] >= 0) { zs[C.symStroke[s.id]].push_back(s.id); cand[s.id] = 0; }
+		for (const auto& M : masses) if (C.symMass[M.id] >= 0) ms[C.symMass[M.id]].push_back(M.id);
+		for (const auto& R : regions) {
+			int sy = -1;
+			if (!R.ring && R.mass >= 0) sy = C.symMass[R.mass];
+			else if (R.ring && !R.points.empty()) { std::vector<std::array<double, 2>> pts; for (const auto& q : R.points) pts.push_back({q[0], q[1]}); sy = vote(pts, 2); }
+			if (sy < 0) continue;
+			cuspReg[R.id] = 1; symReg[R.id] = 1;
+			rs[sy].push_back(R.id);
+		}
+		for (size_t i = 0; i < SY->syms.size(); i++) {
+			const Symbol& S = SY->syms[i];
+			const double r2 = 100;
+			auto rnd = [&](double x) { return js::round(x * r2) / r2; };
+			std::vector<int> es;
+			for (int z : zs[i]) for (int e : strokes[z].edges) es.push_back(e);
+			std::sort(es.begin(), es.end());
+			es.erase(std::unique(es.begin(), es.end()), es.end());
+			C.symbols.push_back(jobj({{"id", jnum((double)i)}, {"kind", jstr(S.kind)}, {"staff", jnum(S.staff)}, {"strokes", jints(zs[i])}, {"edges", jints(es)}, {"masses", jints(ms[i])},
+				{"u", jarr({jnum(rnd(S.u0)), jnum(rnd(S.u1))})}, {"pos", jarr({jnum(rnd(S.p0)), jnum(rnd(S.p1))})}, {"note", jstr(S.note)}}));
+			symSignals.push_back(jobj({{"kind", jstr("simbol")}, {"symbol", jstr(S.kind)}, {"staff", jnum(S.staff)}, {"strokes", jints(zs[i])}, {"regions", jints(rs[i])},
+				{"note", jstr("cerneala unui simbol recunoscut în imagine (symbols): nu e cap, tijă ori bară; scoasă din cerneala neexplicată")}}));
+		}
+		resetContacts();
+	}
 	// regiunile atinse DIRECT de un candidat (contactele brute, înainte de C4 / H1-ciot′)
 	std::vector<char> directByCand(regions.size(), 0);
 	for (const auto& s : strokes) if (cand[s.id]) for (const auto& c : contactsOf(s)) if (c.region >= 0) directByCand[c.region] = 1;
@@ -424,6 +485,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// (decizia §3 din 2026-12-10, relativ la cadrul θ); nicio lungime, grosime, unghi sau pixel.
 	std::vector<JV> cuspSignals;
 	std::vector<char> cuspZ(strokes.size(), 0);
+	for (size_t z = 0; z < strokes.size(); z++) if (C.symStroke[z] >= 0) cuspZ[z] = 1; // (simbolurile, mai sus)
 	if (haveFrame) {
 		std::map<int, std::vector<std::pair<int, int>>> endsOn; // regiune → (candidat, partea capătului opus: −1 / 0 / +1)
 		for (const auto& s : strokes) {
@@ -932,7 +994,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (int z : c.zs) { for (int e : strokes[z].edges) R.edges.add(e); for (int n : strokes[z].nodes) ns.add(n); dashZ[z] = 1; }
 				R.nodes = ns.v;
 				regions.push_back(std::move(R));
-				cornerReg.push_back(0); cuspReg.push_back(0); directByCand.push_back(0);
+				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0);
 				rid = regions.back().id;
 			}
 			if (stemOf.count(t.a)) { // (sensul răsturnat) petele nu mai sunt capul tijei
@@ -1060,7 +1122,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (int z : t.zs) { for (int e : strokes[z].edges) { R.edges.add(e); for (const auto& q : edges[e].points) { R.points.push_back(Pair{{q[0], q[1]}}); sx += q[0]; sy += q[1]; np++; } } for (int n : strokes[z].nodes) ns.add(n); dashZ[z] = 1; }
 				R.x = sx / np; R.y = sy / np; R.nodes = ns.v;
 				regions.push_back(std::move(R));
-				cornerReg.push_back(0); cuspReg.push_back(0); directByCand.push_back(0);
+				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0);
 				const int rid = regions.back().id;
 				if (stemOf.count(t.a)) { // (sensul răsturnat) petele ori colțurile nu mai sunt capul tijei
 					CoreStem& sx = stems[stemOf[t.a]];
@@ -1368,14 +1430,14 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	for (const auto& B : beams) for (int z : B.strokes) beamStroke.insert(z);
 	auto touchesCusp = [&](const Stroke& s) {
 		for (int n : s.nodes) {
-			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); if (it != regOfMass.end() && cuspReg[it->second]) return true; }
+			for (int m : nodes[n].masses) { auto it = regOfMass.find(m); if (it != regOfMass.end() && cuspReg[it->second] && !symReg[it->second]) return true; }
 			auto ra = ringAt.find(n);
-			if (ra != ringAt.end()) for (int r : ra->second) if (cuspReg[r]) for (int e : s.edges) if (!regions[r].edges.has(e)) return true;
+			if (ra != ringAt.end()) for (int r : ra->second) if (cuspReg[r] && !symReg[r]) for (int e : s.edges) if (!regions[r].edges.has(e)) return true;
 		}
 		return false;
 	};
 	for (const auto& s : strokes) {
-		if (isStaff(s.id) || stemOf.count(s.id) || beamStroke.count(s.id) || s.closed || touchesRegion(s.id) || touchesCusp(s)) continue;
+		if (isStaff(s.id) || stemOf.count(s.id) || beamStroke.count(s.id) || s.closed || touchesRegion(s.id) || touchesCusp(s) || C.symStroke[s.id] >= 0) continue;
 		js::OMap<int, std::vector<int>> seq; // portativ → rândurile atinse, în ordinea de pe trăsătură
 		for (int n : s.nodes) for (int z : strokesAt[n]) {
 			const RowRef R = rowOfStroke[z];
@@ -1442,6 +1504,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	if (haveFrame) for (const auto& M : masses) {
 		auto it = regOfMass.find(M.id);
 		if (it != regOfMass.end() && (cornerReg[it->second] || cuspReg[it->second])) continue;
+		if (C.symMass[M.id] >= 0) continue; // (simbolurile) cerneala unei chei nu e cap posibil
 		const int k = provK(M.x, M.y);
 		if (k < 0) continue;
 		double rm = 0;
@@ -1450,6 +1513,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	}
 	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
 	for (auto& sg : cuspSignals) C.signals.push_back(std::move(sg));   // (vârful comun) după scară
+	for (auto& sg : symSignals) C.signals.push_back(std::move(sg));    // (simbolurile din imagine) la sfârșit
 	return C;
 }
 

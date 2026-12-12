@@ -129,6 +129,9 @@ const G0 = run(0), G19 = run(19);
 //   `vârf-comun` numește doar cerneală care NU e a unui cap și nu numește capete sau tije; (c) niciun cap detectat nu stă pe
 //   cerneala unei pete declarate (fără regulă: capul fals al joncțiunii — verificarea nu depinde de semnal); (d) fiecare
 //   bară detectată e o bară adevărată (F8d: coloana cheii do, eliberată de pată, devenea bară fără păstrarea regiunii).
+//   (Blocul 2 al sprintului, symbols.cpp) Pe o pată de cheie pe care cheia e recunoscută în imagine (`sym`), trăsăturile ei
+//   sunt ale simbolului și nu mai intră în vârful comun: (a) cere atunci simbolul de felul declarat, cu toată cerneala
+//   muchiilor lui pe pată (cheile nerecunoscute rămân la vârful comun).
 //   NEGATIV — note reale și acorduri pe portativ: partitura de la [1] (0° și 19°: terța și secunda din acord, grinzile,
 //   alterațiile) și cele 39 de scene de bază ale Pen Test-ului (acordurile P8 / C1, capetele goale, grinzile — doar rulate
 //   aici; matricea și baseline-ul Pen Test-ului nu se ating): niciun semnal `vârf-comun`.
@@ -141,13 +144,13 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 		{ id: 'F2.tipar-curat.2', at: [['Fm0n15.5']] },
 		{ id: 'F2.tipar-greu.0', at: [['Tm1n8.5', 'Fm1n8.5'], ['Fm0n19']] },
 		{ id: 'F2.mână-rapid.2', at: [['Tm0n19', 'Fm0n19']] },
-		{ id: 'F8f.tipar-greu.0', at: [['Qm0c1.8']] },
-		{ id: 'F8d.mână-rapid.2', at: [['Qm0c2']] },
+		{ id: 'F8f.tipar-greu.0', at: [['Qm0c1.8']], sym: 'cheie-fa' },
+		{ id: 'F8d.mână-rapid.2', at: [['Qm0c2']], sym: 'cheie-do' },
 	];
 	const inCusp = (tag, P) => P.some((p) => tag === p || tag.startsWith(p + '.'));
 	const cusps = (G) => (G.signals || []).filter((s) => s.kind === 'vârf-comun');
 	const byId = new Map(GEN.list().map((s) => [s.id, s]));
-	const pos = VC_POS.map((w) => Object.assign(byId.get(w.id).make(), { at: w.at }));
+	const pos = VC_POS.map((w) => Object.assign(byId.get(w.id).make(), { at: w.at, sym: w.sym }));
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
 		...pos.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
@@ -177,6 +180,14 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 		}) }));
 		// (a) pe fiecare pată declarată, un semnal ale cărui trăsături sunt toate cerneala ei
 		for (const P of scn.at) {
+			if (scn.sym) {
+				// cheia recunoscută în imagine: simbolul de felul declarat, cu cerneala tuturor muchiilor lui pe pată
+				const sy = (G.symbols || []).filter((y) => y.kind === scn.sym), pts = [];
+				for (const y of sy) for (const e of y.edges) pts.push(...gr.edges[e].points);
+				const off = pts.filter(([x, yy]) => { const [t] = vote([[x, yy]], (k) => !k.startsWith('L')); return t && !inCusp(t, P); }).length;
+				check(sy.length === 1 && pts.length > 0 && !off, `${scn.id}: ${scn.sym} pe pata ${P.join(' + ')} (${sy.length} simboluri, ${pts.length} puncte, ${off} pe altă cerneală)`);
+				continue;
+			}
 			const hit = sig.filter((x) => x.tags.length >= 2 && x.tags.every((t) => t && inCusp(t, P)));
 			check(hit.length === 1, `${scn.id}: vârf-comun pe pata ${P.join(' + ')} (${hit.length ? hit.map((x) => `trăsăturile [${x.s.strokes.join(', ')}] → ${x.tags.join(', ')}`).join('; ') : 'niciun semnal'})`);
 		}
@@ -218,22 +229,26 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 //   POZITIV — martorii corpusului de simboluri: hârtia dintre bara de început și coloana cheii (do: F8d; sol: F8s), închisă
 //   de bucăți de rând. (a) exact un semnal; (b) capul numit nu stă pe cerneala unui cap adevărat; (c) evenimentul tijei lui
 //   n-are durată și are `why` `inel-cu-bară`; (d) F8d.tipar-greu.0: măsura 0 nu afirmă (fără semnal: `parțială 2`, minciuna).
+//   (Blocul 2, symbols.cpp) Pe F8s.tipar-curat.0 cheia sol e recunoscută în imagine: hârtia ei închisă de bara de început
+//   e acum o regiune a simbolului, nu un cap — niciun semnal `inel-cu-bară`, fiecare cap
+//   detectat e cerneala unui cap adevărat, măsura `dovedit`. Martorul RBAR rămâne F8d.tipar-greu.0 (cheia do nerecunoscută).
 //   NEGATIV — partitura de la [1] (0° / 19°) și cele 39 de scene de bază ale Pen Test-ului (P8#4: doimea de peniță pe linie,
 //   P8#5: acordul gol): niciun semnal `inel-cu-bară`.
 // SENSD: o tijă cu regiuni la ambele capete rămâne (`sens-tijă-nedecis`) numai dacă regiunile sunt distincte; aceeași regiune
 //   la ambele capete e o bucată din conturul ei. Martorul: F8f.tipar-greu.1 (conturul capului peste linie): nicio tijă
-//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit` (ori oprită de b7: punctul cheii fa e
-//   o masă de mărimea unui cap, neexplicată — verdictul împiedicat rămâne `dovedit`). Ne-vacuitate: SENS rămâne pe F2
+//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura notelor `dovedit` (ori oprită de b7: punctul cheii
+//   fa e o masă de mărimea unui cap, neexplicată — verdictul împiedicat rămâne `dovedit`; cu cheia fa recunoscută în
+//   imagine, coada ei nu mai e bară și măsura notelor e prima). Ne-vacuitate: SENS rămâne pe F2
 //   (F2.tipar-greu.0; pe F2.tipar-curat.0 bucla steag–tijă e acum inel-traversat, la [9]).
 console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const RB_POS = ['F8s.tipar-curat.0', 'F8d.tipar-greu.0']; // (F8d.tipar-greu.2 / F8d.mână-îngrijit.0: hârtia cheii do e acum inel-traversat, la [9])
-	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-greu.0';
+	const RB_POS = ['F8d.tipar-greu.0']; // (F8d.tipar-greu.2 / F8d.mână-îngrijit.0: hârtia cheii do e acum inel-traversat, la [9])
+	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-greu.0', RB_SYM = 'F8s.tipar-curat.0';
 	const CLAIMS = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
 	const byId = new Map(GEN.list().map((s) => [s.id, s]));
-	const sc = [...RB_POS, SD, SENS_ON].map((id) => byId.get(id).make());
+	const sc = [...RB_POS, SD, SENS_ON, RB_SYM].map((id) => byId.get(id).make());
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
 		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
@@ -285,13 +300,30 @@ console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENS
 			check(!kindOf(G, 'sens-tijă-nedecis').length, `${SD}: nicio tijă SENS (bucla conturului capului peste linie nu e tijă)`);
 			const notStem = G.stems.filter((t) => { const v = vote(scn, seg(t.x1, t.y1, t.x2, t.y2), (k) => !k.startsWith('L')); return !(v && v.startsWith('T')); });
 			check(!notStem.length, `${SD}: fiecare tijă detectată e cerneala unei tije adevărate (${G.stems.length} tije${notStem.length ? '; altfel: ' + notStem.map((t) => '#' + t.id).join(', ') : ''})`);
-			const M = (B.measures || [])[1];
+			// măsura notelor: cea a evenimentelor cu capete (cu cheia fa recunoscută, coada ei nu mai e bară: prima măsură)
+			const ms = [...new Set((B.events || []).filter((e) => (e.heads || []).length).map((e) => e.measure))];
+			const M = ms.length === 1 ? (B.measures || [])[ms[0]] : null;
 			// (b7, sprint MUSCIMA) punctul cheii fa e o masă de mărimea unui cap, neexplicată: măsura poate fi oprită de b7 —
 			// verdictul împiedicat rămâne „dovedit” (costul cunoscut al regulii, nu o regresie a citirii)
-			check(M && (M.verdict === 'dovedit' || (M.verdict === 'incomplet' && M.rule === 'b7' && M.blocked === 'dovedit')), `${SD}: măsura 1 dovedit, ori oprită de b7 cu verdictul împiedicat dovedit (${M ? M.verdict + (M.rule ? ' ' + M.rule + ' ← ' + M.blocked : '') : 'lipsă'})`);
+			check(M && (M.verdict === 'dovedit' || (M.verdict === 'incomplet' && M.rule === 'b7' && M.blocked === 'dovedit')), `${SD}: măsura notelor (${ms.join(', ')}) dovedit, ori oprită de b7 cu verdictul împiedicat dovedit (${M ? M.verdict + (M.rule ? ' ' + M.rule + ' ← ' + M.blocked : '') : 'lipsă'})`);
 		}
 		const r2 = get(SENS_ON);
 		if (r2) check(kindOf(r2.relations, 'sens-tijă-nedecis').length > 0, `${SENS_ON}: SENS rămâne activ (${kindOf(r2.relations, 'sens-tijă-nedecis').length} semnale sens-tijă-nedecis)`);
+	}
+	{
+		// hârtia cheii sol recunoscute: regiune a simbolului, nu cap
+		const scn = sc[sc.length - 1], r = get(RB_SYM);
+		if (r) {
+			const G = r.relations, B = r.brain, T = scn.truth;
+			const headTags = new Set(T.heads.map((h) => h.tag));
+			const sy = kindOf(G, 'simbol').filter((x) => x.symbol === 'cheie-sol');
+			check(sy.length === 1 && (G.symbols || []).length === 1, `${RB_SYM}: cheia sol recunoscută (${(G.symbols || []).map((x) => x.kind).join(', ')})`);
+			check(!kindOf(G, 'inel-cu-bară').length, `${RB_SYM}: niciun semnal inel-cu-bară (hârtia cheii nu e cap)`);
+			const notHead = G.heads.filter((h) => !headTags.has(vote(scn, disc(h.x, h.y, 0.5 * T.S), (k) => !k.startsWith('L'))));
+			check(G.heads.length === T.heads.length && !notHead.length, `${RB_SYM}: fiecare cap detectat e cerneala unui cap adevărat (${G.heads.length} / ${T.heads.length}${notHead.length ? '; altfel: ' + notHead.map((h) => '#' + h.id).join(', ') : ''})`);
+			const M = (B.measures || [])[0];
+			check(B.measures.length === 1 && M.verdict === 'dovedit', `${RB_SYM}: măsura ${M ? M.verdict : 'lipsă'} (dovedit)`);
+		}
 	}
 }
 // ------------------------------------------------------------------ [4] Stratul 2 · portativele din imagine (sprint MUSCIMA)
@@ -960,6 +992,61 @@ console.log('\n[13] Stratul 3 · capul lipit, capul în afara portativului');
 	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${e ? ' — ' + e : ''}`); }
 	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [14] Stratul 3 · cheile din imagine (symbols.cpp)
+// Blocul 2 al sprintului: cheile sol / fa / do recunoscute din cerneala imaginii (liniile portativului scoase, componentele
+// conexe, pozițiile în trepte pe normala portativului, găurile, tăieturile spațiilor) — nu „prima componentă”. Cerneala
+// cheii iese din candidații de cap / tijă / bară și din cerneala neexplicată și e expusă în `symbols` + semnalul `simbol`.
+// Judecata e adevărul scenei (votul cernelii, ca în corpus-l4.js).
+//   POZITIV — corpusul de simboluri, familiile F8s (sol), F8f (fa), F8d (do), 12 scene fiecare: (a) fiecare simbol are
+//   felul familiei; (b) cerneala muchiilor lui e a cheii (nicio muchie pe cerneala unui cap, a unei tije ori a unei bare);
+//   (c) pe o scenă cu cheia recunoscută, niciun cap, nicio tijă și nicio bară detectate nu stau pe cerneala cheii;
+//   (d) recunoașterile nu scad sub cele de la introducere (sol 8, fa 7, do 1 din 12; do de mână e rupt de linii în bucăți
+//   care nu trec, singure, de ambele margini).
+//   NEGATIV — fără chei: celelalte 108 scene ale corpusului (F1–F7, F9, F10: note cu punct și pete deasupra liniei fa —
+//   F3.mână-rapid.0 —, alterații, pauze, grinzi), partitura de la [1] (0° / 19°), cele 39 de scene de bază ale Pen
+//   Test-ului, seria P9 și seria P10 (sisteme cu acolade și bare comune): 0 simboluri.
+console.log('\n[14] Stratul 3 · cheile din imagine (symbols.cpp): pozitiv F8s / F8f / F8d, negativ corpus, PT, P9, P10');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const WANT = { F8s: 'cheie-sol', F8f: 'cheie-fa', F8d: 'cheie-do' };
+	const MIN = { F8s: 8, F8f: 7, F8d: 1 };
+	const sc = GEN.list().map((s) => s.make());
+	const neg = [...PS.list().map((s) => s.make()), ...PS.micro().map((s) => s.make()), ...PS.p10().map((s) => s.make())];
+	const out = EC.runBatch([
+		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...neg.map((s, i) => ({ id: 'N' + i + '-' + (s.truth && s.truth.id || s.id), image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const tagAt = (scn, x, y) => { for (const q of scn.truth.symbols) if (!q.tag.startsWith('L') && scn.cv.has(q.tag, x, y)) return q.tag; return null; };
+	const vote = (scn, pts) => { const cnt = new Map(); for (const [x, y] of pts) { const t = tagAt(scn, x, y); if (t) cnt.set(t, (cnt.get(t) || 0) + 1); } let t = null, n = 0; for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; } return t; };
+	const disc = (x, y, R) => { const P = []; for (let a = -R; a <= R; a += 0.5) for (let b = -R; b <= R; b += 0.5) if (a * a + b * b <= R * R) P.push([x + a, y + b]); return P; };
+	const seg = (x1, y1, x2, y2, n = 20) => { const p = []; for (let k = 0; k <= n; k++) p.push([x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n]); return p; };
+	const got = {}, wrong = [], badInk = [], onClef = [], noClef = [];
+	for (const scn of sc) {
+		const r = out.get(scn.id), fam = scn.id.split('.')[0];
+		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const G = r.relations, gr = r.res.graph, sy = G.symbols || [];
+		if (!WANT[fam]) { if (sy.length) noClef.push(`${scn.id}: ${sy.map((y) => y.kind).join(', ')}`); continue; }
+		for (const y of sy) {
+			if (y.kind === WANT[fam]) got[fam] = (got[fam] || 0) + 1; else wrong.push(`${scn.id}: ${y.kind}`);
+			for (const e of y.edges) { const t = vote(scn, gr.edges[e].points); if (t && !t.startsWith('Q')) badInk.push(`${scn.id}: muchia ${e} → ${t}`); }
+		}
+		if (!sy.length) continue;
+		for (const h of G.heads) { const t = vote(scn, disc(h.x, h.y, 0.5 * scn.truth.S)); if (t && t.startsWith('Q')) onClef.push(`${scn.id}: capul #${h.id}`); }
+		for (const t of G.stems) { const v = vote(scn, seg(t.x1, t.y1, t.x2, t.y2)); if (v && v.startsWith('Q')) onClef.push(`${scn.id}: tija #${t.id}`); }
+		for (const b of G.barlines || []) { const v = vote(scn, seg(b.x1, b.y1, b.x2, b.y2)); if (v && v.startsWith('Q')) onClef.push(`${scn.id}: bara #${b.id}`); }
+	}
+	check(!wrong.length, `corpus F8: fiecare cheie recunoscută are felul familiei${wrong.length ? ' — ' + wrong.join('; ') : ''}`);
+	check(!badInk.length, `corpus F8: cerneala cheilor recunoscute e a cheii (nicio muchie pe un cap, o tijă ori o bară)${badInk.length ? ' — ' + badInk.slice(0, 8).join('; ') : ''}`);
+	check(!onClef.length, `corpus F8, scenele cu cheia recunoscută: niciun cap, nicio tijă, nicio bară pe cerneala cheii${onClef.length ? ' — ' + onClef.slice(0, 8).join('; ') : ''}`);
+	for (const f of Object.keys(WANT)) check((got[f] || 0) >= MIN[f], `${f}: ${got[f] || 0} / 12 chei ${WANT[f].slice(6)} recunoscute (cel puțin ${MIN[f]})`);
+	check(!noClef.length, `corpus fără chei (F1–F7, F9, F10; ${sc.filter((s) => !WANT[s.id.split('.')[0]]).length} de scene): 0 simboluri${noClef.length ? ' — ' + noClef.join('; ') : ''}`);
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!(G.symbols || []).length, `partitura ${deg}° (note, acorduri, grinzi, alterații): 0 simboluri (${(G.symbols || []).length})`);
+	const bad = [];
+	neg.forEach((s, i) => { const id = 'N' + i + '-' + (s.truth && s.truth.id || s.id), q = out.get(id); if (!q || !q.ok) bad.push(`${id}: ${q ? q.error : 'fără răspuns'}`); else if ((q.relations.symbols || []).length) bad.push(`${id}: ${q.relations.symbols.map((y) => y.kind).join(', ')}`); });
+	check(!bad.length, `Pen Test: cele ${PS.list().length} de scene de bază, seria P9 (${PS.micro().length}) și seria P10 (${PS.p10().length}): 0 simboluri${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

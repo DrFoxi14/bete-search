@@ -57,8 +57,8 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
-`disagree`, `unexplained`, `stats`.
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, `simbol`, mai jos), `staffSignals`, `residual`,
+`disagree`, `unexplained`, `symbols` (doar în C++, sprint MUSCIMA: cheile recunoscute în imagine, mai jos), `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
 jos).
@@ -170,6 +170,38 @@ când fuziunea schimbă ceva): `portativ-din-imagine`
 `{thetaDeg, t, D, staves}`. Pe V1: portative OK 40 → 91 / 94, 0 amestecate; grinzi găsite 148 → 226.
 
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
+
+**Cheile din imagine** (sprint MUSCIMA, Blocul 2; CLAUDE.md §7, doar pe ramura `idsr/muscima-sprint`;
+`src/relations/symbols.cpp`, apelat din `build()` înaintea nucleului). Cerneala imaginii (`InkModel`) cu liniile fiecărui
+portativ scoase (pe fiecare rând modelat, rularea pe normală care conține linia, căutată la ⌈t⌉, se șterge dacă e ≤ 2t +
+un pas: t = grosimea liniilor portativului), apoi componentele 8-conexe ale cernelii rămase. Fiecare componentă primește
+portativul ei, întinderea pe u (în S, de-a lungul portativului) și pe poziții (în trepte pe normala lui: 0 = linia din
+mijloc, ±2 = liniile de margine), găurile (hârtie 4-conexă închisă de ea, de cel puțin t² pixeli) și tăieturile celor
+4 spații (de câte ori o parcurge fiecare spațiu, de-a lungul lui). Candidații: componentele portativului, în bandă (nu
+cu totul dincolo de o treaptă peste marginile lui), fără cerneală pe alt portativ, care își părăsesc treapta și nu sunt o
+transversală pe tot portativul fără găuri (bara de început). PRIMUL candidat pe u e o cheie dacă forma lui o spune:
+- **sol**: trece de linia de sus, coboară sub cea de jos cu mai mult de o treaptă, închide hârtie și taie spațiile de
+  cel puțin 6 ori în total, de cel mult 4 ori fiecare (o componentă care a înghițit note taie mai des și rămâne necitită);
+- **do**: ajunge la ambele linii de margine fără să le depășească cu o treaptă și taie FIECARE spațiu de cel puțin 2 ori;
+- **fa**: corpul taie linia fa (poz −1) și stă în portativ deasupra ei (nu trece de linia de sus cu mai mult de o treaptă:
+  o tijă de notă care urcă peste portativ nu e bucla cheii), urmat imediat (primele trei componente de după începutul lui,
+  de cel puțin t² pixeli) de două puncte care nu-și părăsesc spațiul, unul deasupra liniei fa, celălalt dedesubt,
+  suprapuse pe u.
+Bucățile aceleiași chei rupte de ștergerea liniilor (centrul în cutia cheii) intră în cheie. Nicio lungime, grosime de
+trăsătură sau prag în pixeli: doar S, t și pozițiile în trepte ale portativului; nicio orizontală (totul în cadrul θ).
+**În nucleu** (`noteCore`): o trăsătură a grafului e a simbolului dacă simbolul are cel puțin jumătate din punctele ei cu
+cerneală (pixelul de cerneală cel mai apropiat, la ≤ 2 pixeli de lucru; punctele de pe o linie de portativ scoasă nu
+votează), la fel o masă (pixelii ei) și un inel (punctele lui: hârtia închisă de cheie și de liniile portativului, ori de
+cheie și de bara de început). Trăsăturile simbolului ies din candidații de tijă (ca la vârful comun), masele și inelele lui
+nu mai sunt regiuni de cap, nu sunt bare (o bară de sistem care atinge cheia rămâne bară) și nici `cap-posibil` (b7);
+`build()` le scoate din `unexplained`. Ieșirea: `relations.symbols[]` `{id, kind (cheie-sol | cheie-fa | cheie-do),
+staff, strokes, edges, masses, u [u0, u1], pos [p0, p1], note}` și semnalul `simbol` `{symbol, staff, strokes, note,
+heads: [], stems: []}`. Pe V1: 61 de chei (sol 32, fa 23, do 6), toate pe cerneala cheii MuNG de același fel (din 95);
+capete FP 536 → 499, tije FP 492 → 458, grinzi FP 60 → 57, bare FP 30 → 25; 0 capete, 0 bare reale pierdute, o tijă
+(legată de punctul cheii fa de pe portativul de dedesubt, W-46). Corpusul L4: 88 → 97 de afirmații corecte, 0 minciuni.
+Cheia citită NU intră (încă) în `.idsr` PERF.clefs / înălțimi: rămâne `sol-implicită`, `provizorie`. Testul:
+`test/relations-cpp.js` [14] (pozitiv F8s / F8f / F8d, negativ pe restul corpusului, partitura de la [1], cele 39 de
+scene PT, P9, P10).
 
 **Tijele — stem-first** (Stratul 3, `src/relations/notes.cpp` · `noteCore`; deciziile D-SF-1…6 din 2026-12-10, pilotul
 P-SF1). Capetele se ancorează numai pe tije, iar tijele vin numai din candidații de mai jos. Excepția explicită din

@@ -13,6 +13,7 @@
 #include <set>
 
 #include "relations.hpp"
+#include "symbols.hpp"
 
 namespace relations {
 
@@ -165,7 +166,11 @@ Out build(const lines::Result& R) {
 	const double S0 = median(Ss);
 
 	// --- NUCLEUL (Pașii 2.1–2.3): capete, tije, bare de măsură, grinzi — numai din graful trăsăturilor (noteCore) ---
-	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG);
+	// (sprint MUSCIMA, Blocul 2) simbolurile din imagine (cheile): cerneala lor iese din piscina capetelor, tijelor și barelor
+	SymbolMap SY;
+	if (topo && R.model && hasSG) SY = findSymbols(*R.model, R.fx, R.fy, SG);
+	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG, &SY);
+	G.symbols = core.symbols;
 	const auto& rowOf = SG.rowOf;
 	const auto& gN = T.g->nodes;
 	const auto& gE = T.g->edges;
@@ -1348,6 +1353,7 @@ Out build(const lines::Result& R) {
 		for (size_t z = 0; z < T.strokes.size(); z++) {
 			const int zi = (int)z;
 			if (rowOfZ.count(zi) || stemOfZ.count(zi) || beamOfZ.count(zi) || barOfZ.count(zi)) continue;
+			if (z < core.symStroke.size() && core.symStroke[z] >= 0) continue; // (simbolurile) cerneala unei chei e explicată
 			bool ring = false;
 			for (int e : T.strokes[z].edges) if (ringE.count(e)) ring = true;
 			if (ring) continue;
@@ -1489,6 +1495,7 @@ Out build(const lines::Result& R) {
 		std::vector<UM> um;
 		for (size_t m = 0; m < T.g->masses.size(); m++) {
 			if (headOfM.count((int)m)) continue;
+			if (m < core.symMass.size() && core.symMass[m] >= 0) continue; // (simbolurile) cerneala unei chei e explicată
 			const auto& M = T.g->masses[m];
 			std::array<double, 4> bx{{js::INF, js::INF, -js::INF, -js::INF}};
 			for (const auto& r : M.runs) { bx[0] = js::min2(bx[0], r[1]); bx[2] = js::max2(bx[2], r[2]); bx[1] = js::min2(bx[1], r[0]); bx[3] = js::max2(bx[3], r[0]); }
@@ -1915,6 +1922,7 @@ void write(io::JW& j, const Out& G) {
 	j.key("residual"); j.beginArr(); for (const auto& s : G.residual) writeJV(j, s); j.endArr();
 	j.key("disagree"); j.beginArr(); for (const auto& s : G.disagree) writeJV(j, s); j.endArr();
 	j.key("unexplained"); j.beginArr(); for (const auto& s : G.unexplained) writeJV(j, s); j.endArr();
+	j.key("symbols"); j.beginArr(); for (const auto& s : G.symbols) writeJV(j, s); j.endArr();
 	j.key("stats"); j.beginObj(); j.ki("ms", G.ms); if (!G.empty) { j.ki("inspected", G.inspected); j.ki("strokes", G.strokes); } j.endObj();
 	j.endObj();
 }

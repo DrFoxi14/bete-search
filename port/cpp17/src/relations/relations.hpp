@@ -149,9 +149,10 @@ struct CoreStem {
 };
 struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
-struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };
+struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<int> symStroke, symMass; /* (simboluri) trăsătura / masa → simbolul din imagine (−1) */ std::vector<JV> symbols; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };
 // SG: cadrul θ și portativele (staffGeometry) pentru candidații de tijă (T, P); fără portative, nicio trăsătură nu e filtrată
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG);
+struct SymbolMap; // (symbols.hpp) simbolurile din imagine: cerneala lor iese din piscina capetelor, tijelor și barelor
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY = nullptr);
 
 // ------------------------------------------------------------------ 5. ieșirea (contractul nucleului, CP3)
 struct OStaff { int id = 0; double S = 0, thickness = 0, U0 = 0, U1 = 0; std::vector<GRow> rows; int system = 0; };
@@ -202,6 +203,7 @@ struct Out {
 	// cu fiecare tijă finală (liber · corp · cap · nedecis); fără portativ validat (D7) lista e goală — nucleul nu clasifică
 	// nimic, iar semnalul niciun-portativ o spune
 	std::vector<JV> unexplained;
+	std::vector<JV> symbols;      // (sprint MUSCIMA, Blocul 2) simbolurile recunoscute în imagine (symbols.cpp): {id, kind, staff, strokes, masses, u, pos, note}
 	long long ms = 0; int inspected = 0, strokes = 0;
 };
 // lanțul nucleului pe rezultatul lui lines.js (doar citit): res.lines + res.graph
