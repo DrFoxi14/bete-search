@@ -212,13 +212,14 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 //   P8#5: acordul gol): niciun semnal `inel-cu-bară`.
 // SENSD: o tijă cu regiuni la ambele capete rămâne (`sens-tijă-nedecis`) numai dacă regiunile sunt distincte; aceeași regiune
 //   la ambele capete e o bucată din conturul ei. Martorul: F8f.tipar-greu.1 (conturul capului peste linie): nicio tijă
-//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit`. Ne-vacuitate: SENS rămâne pe F2.
+//   SENS, fiecare tijă detectată e cerneala unei tije adevărate, măsura 1 `dovedit`. Ne-vacuitate: SENS rămâne pe F2
+//   (F2.tipar-greu.0; pe F2.tipar-curat.0 sensul îl decide acum mărimea — martorul pozitiv al SENS-mărime, la [6]).
 console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENSD), runda F8d');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
 	const RB_POS = ['F8s.tipar-curat.0', 'F8d.tipar-greu.0', 'F8d.tipar-greu.2', 'F8d.mână-îngrijit.0'];
-	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-curat.0';
+	const SD = 'F8f.tipar-greu.1', SENS_ON = 'F2.tipar-greu.0';
 	const CLAIMS = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
 	const byId = new Map(GEN.list().map((s) => [s.id, s]));
 	const sc = [...RB_POS, SD, SENS_ON].map((id) => byId.get(id).make());
@@ -373,8 +374,8 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const POS = ['F10.tipar-greu.2', 'F7.mână-rapid.1'];
-	const sc = GEN.list().filter((s) => POS.includes(s.id) || s.id.startsWith('F3.tipar')).map((s) => s.make());
+	const POS = ['F10.tipar-greu.2', 'F7.mână-rapid.1'], SZ = 'F2.tipar-curat.0';
+	const sc = GEN.list().filter((s) => POS.includes(s.id) || s.id === SZ || s.id.startsWith('F3.tipar')).map((s) => s.make());
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
 		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
@@ -393,6 +394,14 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 		const r = out.get(scn.id);
 		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
 		const G = r.relations, k = sig(G);
+		if (scn.id === SZ) {
+			// SENS-mărime, martorul pozitiv: la capătul grinzii stă celula închisă de grindă și de tijele vecine (inel atins de
+			// alt candidat), nu un cap; capul decis e cerneala unui cap adevărat (C…)
+			const zs = (G.signals || []).filter((x) => x.kind === 'sens-din-mărime');
+			check(zs.length >= 1, `${SZ}: semnale sens-din-mărime (${zs.length})`);
+			for (const z of zs) { const h = G.heads.find((q) => q.id === z.heads[0]); const vh = h ? vote(scn, [[h.x, h.y]], (g) => !g.startsWith('L')) : null; check(vh && /^C/.test(vh), `${SZ}: tija #${z.stems[0]} — capul #${z.heads[0]} e un cap adevărat (${vh})`); }
+			continue;
+		}
 		if (!POS.includes(scn.id)) { f3 += k.length; continue; }
 		check(k.length === 1 && k[0].stems.length === 1 && k[0].heads.length === 1, `${scn.id}: un semnal tijă-curată-gol cu o tijă și un cap (${JSON.stringify(k.map((x) => [x.stems, x.heads]))})`);
 		if (!k.length) continue;
@@ -408,8 +417,8 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 	const bad = [];
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tijă-curată-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
-	// SENS-mărime: o tijă cu regiuni la ambele capete, dintre care exact unul are mărimea unui cap, își decide sensul. Pe
-	// scenele sintetice nu apare (dovada pozitivă e V1: +17 capete); negativ: partitura și cele 39 de scene PT, 0 semnale.
+	// SENS-mărime: o tijă cu regiuni la ambele capete, dintre care exact unul are mărimea unui cap (inel propriu ori masă cu
+	// raza înscrisă ≥ 0,2 S), își decide sensul. Pozitiv: F2.tipar-curat.0 (mai sus); negativ: partitura și cele 39 de PT.
 	const sz = (G) => (G.signals || []).filter((x) => x.kind === 'sens-din-mărime').length;
 	let nz = 0;
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (q && q.ok) nz += sz(q.relations); }

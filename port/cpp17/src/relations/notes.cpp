@@ -485,7 +485,15 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				const int kk = provK((nodes[s.ends[0]].x + nodes[s.ends[1]].x) / 2, (nodes[s.ends[0]].y + nodes[s.ends[1]].y) / 2);
 				if (kk >= 0) {
 					const double S = SG->staves[kk].S;
-					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return true; if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
+					// (inelul: e de mărimea unui cap doar dacă e conturul lui propriu — niciun alt candidat nu-i atinge nodurile, iar
+					//  marginea lui nu e făcută și din cerneala acestei tije; altfel e celula dintre tije și grinzi, ori bucla unui
+					//  steag care se întoarce în tijă — hârtie închisă de cerneala altor simboluri, nu un cap)
+					auto ownRing = [&](const Region& R) {
+						for (int e : s.edges) if (R.edges.has(e)) return false;
+						for (int n : R.nodes) for (int z : strokesAt[n]) if (z != s.id && cand[z]) return false;
+						return true;
+					};
+					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return ownRing(R); if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
 					bool hl[2] = {false, false};
 					for (const auto& c : cs) { if (!(pos[c.i] > 0) && headLike(c.region)) hl[0] = true; if (!(L - pos[c.i] > 0) && headLike(c.region)) hl[1] = true; }
 					if (hl[0] != hl[1]) {

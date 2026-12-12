@@ -179,7 +179,10 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   conturul ei (o buclă), nu o tijă, și se lasă ca înainte (pe V1, 13 asemenea bucle: 0 tije reale). **(SENS-mărime,
   sprint MUSCIMA)** Când exact un capăt are o regiune de mărimea unui cap — inel, ori masă cu raza discului înscris
   ≥ 0,2 S (S al portativului, calibrat pe pagină) —, acela e capul, iar celălalt capăt (joncțiunea steagului, colțul
-  grinzii) devine partea liberă; semnalul `sens-din-mărime` {stems, heads, note}. Pe V1: +17 capete (FP +3).
+  grinzii) devine partea liberă; semnalul `sens-din-mărime` {stems, heads, note}. Pe V1: +17 capete (FP +3). Un inel e
+  de mărimea unui cap doar dacă e conturul lui propriu: niciun alt candidat nu-i atinge nodurile și marginea lui nu e
+  făcută și din cerneala acestei tije — altfel e celula dintre tije și grinzi ori bucla unui steag întors în tijă (pe V1, la
+  toate cele 27 de tije adevărate cu inel la un capăt și masă la celălalt, capul era masa): +11 capete, P9 +6 celule.
 - **(talia, sprint MUSCIMA; `build.cpp`)** Despicarea unei mase cu lobi în fante diferite lasă o tăietură ambiguă
   (`cap-sau-acord`: talia rând-între-spații ori două spații cu rândul dintre ele). Cerneala o hotărăște când masa NU are
   talie: profilul lățimii ei de-a lungul segmentului dintre centrele celor două grupuri de lobi (o felie pe pixel, lățimea
