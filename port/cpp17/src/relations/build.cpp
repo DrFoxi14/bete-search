@@ -325,6 +325,39 @@ Out build(const lines::Result& R) {
 		sideSignals.push_back(jobj({{"kind", jstr("cap-în-afara-portativului")}, {"strokes", jints({cs.stroke})}, {"regions", jints(cs.regions)},
 			{"note", jstr("regiunile capului stau înaintea începutului ori după capătul liniilor portativului lor (ordinea pe direcția portativului): nu e cap; tija nu se păstrează, cerneala rămâne neexplicată")}}));
 	}
+	// (forma bemolului · maratonul #2) O tijă fără grindă, cu o singură regiune — un inel ori o masă cu gaură (hârtie
+	//  închisă), regiune pe care n-o mai poartă altă tijă —, al cărei capăt liber stă de partea −n0 a regiunii (tija urcă din
+	//  bucla închisă) și a cărei regiune stă ÎNAINTEA tijei pe direcția portativului d0 (bucla pe partea citirii), cu tija
+	//  curată (în interiorul ei o ating doar rânduri și trăsăturile buclei), are forma bemolului, nu a unei note: ♭ își
+	//  închide bucla la capătul de jos al tijei, pe partea citirii (oglindit ori răsturnat nu mai e ♭); o doime cu tija în sus
+	//  își are capul de partea cealaltă (convenția; o doime scrisă invers pierde capul, nu primește o citire falsă — tija din
+	//  interiorul unui acord atins de alt cap nu e curată). Tija nu se păstrează, cerneala rămâne neexplicată (ca la tijele
+	//  de aceeași parte). Semnalul `formă-de-bemol` {strokes, regions, note}. Invariantul: incidența tijă–regiune–grindă, fața închisă, semnele pe n0 și
+	//  pe d0 în cadrul θ (orientarea și ordinea aprobate pentru simboluri, decizia §3 din 2026-12-10); nicio lungime,
+	//  grosime, unghi sau pixel. Stratul 3; nicio citire ritmică.
+	{
+		std::map<int, int> nSt;
+		for (const auto& cs : core.stems) if (!ledgerArm.count(cs.id) && !sameSide.count(cs.id)) for (int rid : cs.regions) nSt[rid]++;
+		for (const auto& cs : core.stems) {
+			if (ledgerArm.count(cs.id) || sameSide.count(cs.id) || cs.free < 0 || cs.regions.size() != 1 || !cs.beams.empty()) continue;
+			const int rid = cs.regions[0];
+			const Region& g = core.regions[rid];
+			if (nSt[rid] != 1 || g.dash || !(g.ring || g.holes > 0)) continue;
+			const Stroke& s = T.strokes[cs.stroke];
+			if (s.ends.size() != 2) continue;
+			const auto &a = gN[s.ends[0]], &b = gN[s.ends[1]], &F = gN[s.ends[cs.free]];
+			if (!((F.x - g.x) * n0[0] + (F.y - g.y) * n0[1] < 0)) continue;
+			if (!(Ucoord(g.x, g.y) > (Ucoord(a.x, a.y) + Ucoord(b.x, b.y)) / 2)) continue;
+			std::unordered_set<int> ringZ;
+			for (int e : g.edges.v) ringZ.insert(T.strokeOf[e]);
+			bool clean = true;
+			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : T.strokesAt[s.nodes[i]]) if (z != cs.stroke && SG.rowOfStroke[z].staff < 0 && !ringZ.count(z)) { clean = false; break; }
+			if (!clean) continue;
+			sameSide.insert(cs.id);
+			sideSignals.push_back(jobj({{"kind", jstr("formă-de-bemol")}, {"strokes", jints({cs.stroke})}, {"regions", jints(cs.regions)},
+				{"note", jstr("tija urcă din singura ei regiune închisă, care stă înaintea ei pe direcția portativului, fără grindă și cu tija curată: forma bemolului; tija nu se păstrează, cerneala rămâne neexplicată")}}));
+		}
+	}
 	for (const auto& cs : core.stems) {
 		if (ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];
