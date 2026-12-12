@@ -1034,9 +1034,10 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		//         ori a grinzilor și capul gol se închid prin cerneala lor; capul gol tăiat de o linie se oprește la (vi));
 		//   (ii)  ORDINEA pe axa lui A (capătul celălalt → h): toată cerneala lui D stă dincolo de h (toleranța: jumătate din
 		//         lățimea peniței în h, măsurată) — tija se termină în cap; steagul se întoarce de-a lungul tijei;
-		//   (iii) D marchează o singură poziție dar își acoperă treapta: ½ ≤ |Δpoz| < 1 (poz în S pe portativul ei; cârligul
-		//         peniței rămâne în treapta lui, ca pintenii vârfului liber) și e mai mică decât tija: diagonala ei în cadrul θ <
-		//         coarda lui A;
+		//   (iii) D marchează o singură poziție dar își acoperă treapta: linia ei de mijloc |Δpoz| < 1, cerneala ei |Δpoz| ≥ ½
+		//         (poz în S pe portativul ei; cerneala = scheletul ± jumătate din lățimea peniței măsurată în fiecare punct, pe
+		//         normală; cârligul peniței rămâne în treapta lui, ca pintenii vârfului liber) și e mai mică decât tija:
+		//         diagonala ei în cadrul θ < coarda lui A;
 		//   (iv)  un singur capăt al lui A își ia astfel capul, iar nicio trăsătură a lui D nu e cerută de alt candidat;
 		//   (v)   D PLEACĂ de la vârf: pe fiecare muchie a ei, distanța de la h nu se întoarce cu mai mult de lățimea peniței
 		//         (măsurată în acel punct) — liniuța se depărtează de tijă, bucla unui cap gol se întoarce spre ea;
@@ -1087,14 +1088,19 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					const double vx = nodes[h].x - nodes[o].x, vy = nodes[h].y - nodes[o].y, L2 = vx * vx + vy * vy;
 					if (!(L2 > 0)) continue;
 					const double tol = nodes[h].width / 2 / std::sqrt(L2);
-					double pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300;
+					// (iii) poziția: linia de mijloc a lui D (scheletul) rămâne într-o singură poziție; acoperirea treptei: CERNEALA lui
+					//       D, nu scheletul — fiecare punct ± jumătate din lățimea peniței măsurată acolo, pe normala portativului
+					double pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300, iLo = 1e300, iHi = -1e300;
 					bool beyond = true;
-					for (int z : zs) for (int e : strokes[z].edges) for (const auto& q : edges[e].points) {
+					for (int z : zs) for (int e : strokes[z].edges) for (size_t qi = 0; qi < edges[e].points.size(); qi++) {
+						const auto& q = edges[e].points[qi];
 						const double U = q[0] * d0[0] + q[1] * d0[1], V = q[0] * n0[0] + q[1] * n0[1], p = staffPosProv(SG->staves[kz], U, V);
 						pLo = std::min(pLo, p); pHi = std::max(pHi, p); uLo = std::min(uLo, U); uHi = std::max(uHi, U); vLo = std::min(vLo, V); vHi = std::max(vHi, V);
+						const double hw = (qi < edges[e].widths.size() ? edges[e].widths[qi] : 0) / 2;
+						for (double dv : {-hw, hw}) { const double pi = staffPosProv(SG->staves[kz], U, V + dv); iLo = std::min(iLo, pi); iHi = std::max(iHi, pi); }
 						if (!(((q[0] - nodes[o].x) * vx + (q[1] - nodes[o].y) * vy) / L2 >= 1 - tol)) beyond = false;
 					}
-					if (!beyond || !(pHi - pLo >= 0.5 && pHi - pLo < 1) || !(std::hypot(uHi - uLo, vHi - vLo) < aL)) continue;
+					if (!beyond || !(iHi - iLo >= 0.5 && pHi - pLo < 1) || !(std::hypot(uHi - uLo, vHi - vLo) < aL)) continue;
 					// (v) plecarea de la vârf: pe fiecare muchie a lui D, distanța de la h nu se întoarce cu mai mult de lățimea peniței
 					//     (măsurată în acel punct) sub cea mai mare atinsă — ori, parcursă invers, peste cea mai mică
 					bool away = true;
