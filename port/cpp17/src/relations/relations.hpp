@@ -148,7 +148,7 @@ struct CoreStem {
 };
 struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
-struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; };
+struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ };
 // SG: cadrul θ și portativele (staffGeometry) pentru candidații de tijă (T, P); fără portative, nicio trăsătură nu e filtrată
 NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG);
 

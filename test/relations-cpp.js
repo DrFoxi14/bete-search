@@ -464,5 +464,66 @@ console.log('\n[7] Stratul 3 · o tijă pe o parte');
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale tije-pe-aceeași-parte (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
+// ------------------------------------------------------------------ [8] Stratul 3 · bara prin geometria rândurilor + candidat-tijă (sprint MUSCIMA)
+// (a) O trăsătură transversală cu capetele LIBERE (doar rânduri la capete) ale cărei poziții pe portativ trec monoton de la un
+//     spațiu exterior la celălalt (|poz| între 1,5 și 2,5) e bară chiar dacă incidența nu vede toate cele 5 rânduri.
+//     POZITIV — F1.tipar-curat.0 și F7.tipar-curat.0: toate cele 3 bare adevărate, fiecare pe cerneala unei bare.
+//     (limita cunoscută) F8f.mână-rapid.1: coada cheii fa, cu capetele libere, citită bară (măsura dinaintea ei: gol).
+// (b) Un candidat de tijă rămas neexplicat (izolat, curat, capetele libere, unul în hârtie) are clasa `candidat-tijă`;
+//     Stratul 4 nu afirmă măsura pe care o acoperă (regula b6): poate fi tija unei note necitite.
+//     POZITIV — F8f.mână-îngrijit.2: măsura 0 incomplet/b6 (împiedicat: dovedit) cu un element candidat-tijă (o bucată a
+//     cheii fa — costul cunoscut, fără modulul de chei). NEGATIV — cele 39 de scene PT: nicio măsură b6.
+console.log('\n[8] Stratul 3 · bara prin geometrie + candidat-tijă');
+{
+	const GEN = require('./corpus/gen.js');
+	const PS = require('./pentest-scenes.js');
+	const ids = ['F1.tipar-curat.0', 'F7.tipar-curat.0', 'F8f.mână-îngrijit.2', 'F8f.mână-rapid.1'];
+	const sc = ids.map((id) => GEN.list().find((s) => s.id === id).make());
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		...sc.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: s.truth.meter || '4/4' })),
+	]);
+	const vote = (scn, pts, ok) => {
+		const cnt = new Map();
+		for (const [x, y] of pts) for (const s of scn.truth.symbols) if (ok(s.tag) && scn.cv.has(s.tag, Math.round(x), Math.round(y))) cnt.set(s.tag, (cnt.get(s.tag) || 0) + 1);
+		let t = null, n = 0;
+		for (const [k, v] of cnt) if (v > n || (v === n && k < t)) { t = k; n = v; }
+		return t;
+	};
+	for (const scn of sc.slice(0, 2)) {
+		const r = out.get(scn.id);
+		if (!r || !r.ok) { check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`); continue; }
+		const bars = r.relations.barlines;
+		const tags = bars.map((b) => { const seg = []; for (let i = 0; i <= 20; i++) seg.push([b.x1 + (b.x2 - b.x1) * i / 20, b.y1 + (b.y2 - b.y1) * i / 20]); return vote(scn, seg, (g) => !g.startsWith('L')); });
+		check(bars.length === scn.truth.bars.length && tags.every((t) => t && /^B/.test(t)) && new Set(tags).size === tags.length, `${scn.id}: ${bars.length}/${scn.truth.bars.length} bare, fiecare pe o bară adevărată (${tags.join(', ')})`);
+	}
+	{
+		const scn = sc[2], r = out.get(scn.id);
+		if (!r || !r.ok) check(false, `${scn.id}: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`);
+		else {
+			const M = (r.brain.measures || [])[0];
+			const ci = M ? M.unexplained.filter((u) => u.class === 'candidat-tijă') : [];
+			check(M && M.verdict === 'incomplet' && M.rule === 'b6' && M.blocked === 'dovedit' && ci.length >= 1, `${scn.id}: măsura 0 incomplet/b6 (împiedicat ${M ? M.blocked : '-'}), ${ci.length} element(e) candidat-tijă`);
+			const L3 = r.relations.unexplained.filter((u) => u.class === 'candidat-tijă');
+			const gr = r.res.graph;
+			const who = L3.map((u) => { const pts = []; for (const e of u.edges) for (const p of gr.edges[e].points) pts.push(p); return vote(scn, pts, (g) => !g.startsWith('L')); });
+			console.log(`    (costul cunoscut) ${scn.id}: candidat-tijă pe ${who.join(', ')} (cheia fa nu are încă modul)`);
+		}
+	}
+	{
+		const scn = sc[3], r = out.get(scn.id);
+		if (r && r.ok) console.log(`    (limita cunoscută) ${scn.id}: ${r.relations.barlines.length} bare (adevăr ${scn.truth.bars.length}) — coada cheii fa citită bară`);
+	}
+	const bad = [];
+	let nc = 0;
+	for (const s of ptl) {
+		const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue;
+		nc += q.relations.unexplained.filter((u) => u.class === 'candidat-tijă').length;
+		if (((q.brain && q.brain.measures) || []).some((m) => m.rule === 'b6')) bad.push(s.truth.id);
+	}
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: nicio măsură b6 (${nc} elemente candidat-tijă)${bad.length ? ' — ' + bad.join(', ') : ''}`);
+}
+
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');
 process.exitCode = fails ? 1 : 0;

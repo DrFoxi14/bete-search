@@ -168,6 +168,18 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
     treaptă). Adimensional, fără pixeli: o tijă poate fi oricât de scurtă sau de lungă dacă trece de o treaptă. Treapta
     lui P e distinctă de cele două trepte (|Δpoz| < 1) ale brațului de linie suplimentară;
   - **ne-bară**: nu trece monoton, fără regiune, prin toate cele 5 rânduri ale aceluiași portativ.
+  **(bara prin geometria rândurilor, sprint MUSCIMA; pasul 7)** Portativele din imagine (Blocul 1) au rânduri fără
+  trăsături în graf, iar incidența nu vede liniile pe care bara le taie. O trăsătură transversală (în cadrul θ al
+  portativului) care nu atinge prin incidență cele 5 rânduri e totuși bară dacă pozițiile pe portativ ale nodurilor ei trec
+  MONOTON de la un spațiu exterior la celălalt (capetele cu |poz| între 1,5 — mijlocul spațiului exterior — și 2,5 — ½
+  spațiu dincolo de linia exterioară) și ambele capete sunt LIBERE (la capete doar rânduri). Garda capetelor și fereastra
+  resping, nu inventează: coada unei chei e legată de restul cheii, tija unei note își poartă capul. Pe V1: bare 51,8% →
+  73,8% recall, precizie 87,8% → 90,0%; corpusul: 3 bare adevărate câștigate, 1 falsă (coada cheii fa, F8f.mână-rapid.1).
+  **(candidat-tijă)** La sfârșitul nucleului, candidații izolați — fără regiune și fără contact, curați, cu ambele capete
+  libere de altă cerneală decât rândurile și unul în hârtie, nu scară, nu vârf comun — sunt cerneală de tijă
+  (`NoteCore::stemInk`); în `build.cpp`, dacă rămân neexplicați (și nu sunt tije de aceeași parte ori brațe de linie
+  suplimentară), primesc clasa `candidat-tijă`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b6). Rămân materie
+  pentru ipoteze (steag / punct).
   O trăsătură cu regiune care nu e candidat nu mai e tijă (fragmentele de linie de portativ, de linie suplimentară, de
   grindă și bucățile de alterații dispar din tije). Fără portative (fără cadru), regula de dinainte rămâne: orice
   trăsătură deschisă cu regiune.
@@ -346,7 +358,7 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
   nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
   `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
-- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5:
+- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5 → b6:
   (a3, H4′) o trăsătură / masă neexplicată care atinge capetele sau tijele a DOUĂ sau mai multe evenimente (tijele cu
   contactul scutit nu se numără) e o PUNTE: `blochează` în măsurile acelor evenimente (nota pierdută sau legătura
   necitită dintre ele) — se aplică ca a2; (b3, H3) măsură deschisă (o bară lipsă) care afirmă, cu orice element
@@ -355,7 +367,10 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   tocmai simbolul care ar fi schimbat suma (nota, punctul, grinda pierdută; V1 W-27 p1 m3 cu VC: 5 note omise);
   (b5, L4-H) orice verdict care afirmă, într-o măsură cu semnalul `ipoteză-neevaluată`: Stratul 3 a propus o a doua
   citire a unui eveniment al măsurii (steag / punct), iar garda ipotezelor n-a judecat-o — citirile măsurii nu sunt
-  complete (corpusul F3). Indicele `b4` nu e folosit (regula respinsă în pilotul P-SYM1). Doar `neexplicat` declanșează
+  complete (corpusul F3); (b6, sprint MUSCIMA) orice verdict care afirmă, într-o măsură acoperită de un element
+  `candidat-tijă`: tija izolată poate fi a unei note necitite (V1 W-37 p3 m5: o notă doime falsă afirmată, două note
+  reale cu capete-liniuță rămase neexplicate, după ce bara geometrică a închis măsura). Indicele `b4` nu e folosit
+  (regula respinsă în pilotul P-SYM1). Doar `neexplicat` declanșează
   (`scutit` nu: verificat pe minciunile corpusului, nicio minciună nu depinde de el). `dovedit` cu cerneală doar listată
   rămâne `dovedit` (Σ = T fără nicio alegere). Opțiunea B: o măsură cu orice element `neexplicat` / `blochează` nu
   constrânge variabilele comune, nu e martor al metrului și se rezolvă singură.

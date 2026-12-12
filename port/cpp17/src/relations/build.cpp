@@ -1323,6 +1323,8 @@ Out build(const lines::Result& R) {
 		auto contacts = [&](const std::vector<int>& nodes) { return contactsJV(rawContacts(nodes)); };
 		struct UZ { int z; JV o; std::vector<Contact> sc; std::vector<int> heads; };
 		std::vector<UZ> uz;
+		std::unordered_set<int> nonStemZ; // (b6) trăsăturile tijelor scoase: de aceeași parte, brațele liniei suplimentare
+		for (const auto& cs : core.stems) if (sameSide.count(cs.id) || ledgerArm.count(cs.id)) nonStemZ.insert(cs.stroke);
 		for (size_t z = 0; z < T.strokes.size(); z++) {
 			const int zi = (int)z;
 			if (rowOfZ.count(zi) || stemOfZ.count(zi) || beamOfZ.count(zi) || barOfZ.count(zi)) continue;
@@ -1343,6 +1345,9 @@ Out build(const lines::Result& R) {
 			jset(o, "touches", tc);
 			std::vector<Contact> sc = rawContacts(T.strokes[z].nodes);
 			jset(o, "stemContacts", jarr(contactsJV(sc)));
+			// (b6 · sprint MUSCIMA) un candidat de tijă rămas neexplicat — nu scară, nu vârf comun, nu una dintre tijele de
+			// aceeași parte și nu brațul unei linii suplimentare prin cap: poate fi tija unei note necitite
+			if (z < core.stemInk.size() && core.stemInk[z] && !nonStemZ.count(zi)) jset(o, "class", jstr("candidat-tijă"));
 			uz.push_back(UZ{zi, std::move(o), std::move(sc), jintsOf(*tc.get("heads"))});
 		}
 		// (linia suplimentară, Strat 3) O trăsătură neclasificată e LINIE SUPLIMENTARĂ a unui cap H dacă:
@@ -1510,7 +1515,7 @@ Out build(const lines::Result& R) {
 			struct It { int kind; size_t idx; int id; const std::vector<int>* nodes; const std::vector<int>* edges; int mass; const JV* o; };
 			std::vector<It> items;
 			static const std::vector<int> none;
-			for (size_t i = 0; i < uz.size(); i++) if (!uz[i].o.get("class")) items.push_back(It{0, i, uz[i].z, &T.strokes[uz[i].z].nodes, &T.strokes[uz[i].z].edges, -1, &uz[i].o});
+			for (size_t i = 0; i < uz.size(); i++) if (!uz[i].o.get("class") || uz[i].o.get("class")->s == "candidat-tijă") items.push_back(It{0, i, uz[i].z, &T.strokes[uz[i].z].nodes, &T.strokes[uz[i].z].edges, -1, &uz[i].o});
 			for (size_t i = 0; i < um.size(); i++) items.push_back(It{1, i, um[i].m, &T.g->masses[um[i].m].nodes, &none, um[i].m, &um[i].o});
 			const int N = (int)items.size();
 			std::vector<int> par(N);

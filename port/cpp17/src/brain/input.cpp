@@ -349,13 +349,16 @@ In fromJSON(const JV& G) {
 			u.source = k.s == "trăsătură" ? U_STROKE : U_MASS;
 			common(ux.a[i], w, u);
 			// (linia suplimentară, Stratul 3) clasa dată prin poziție și incidență: doar pe o trăsătură, cu capetele servite
+			// (b6 · sprint MUSCIMA) „candidat-tijă”: o trăsătură transversală care schimbă treapta, rămasă neexplicată (fără câmpuri)
 			if (const JV* c = ux.a[i].get("class")) {
-				if (c->kind != JV::Str || c->s != "linie-suplimentară") bad(w + ".class trebuie să fie \"linie-suplimentară\"");
-				if (u.source != U_STROKE) bad(w + ": doar o trăsătură poate fi linie suplimentară");
+				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă")) bad(w + ".class trebuie să fie \"linie-suplimentară\" sau \"candidat-tijă\"");
+				if (u.source != U_STROKE) bad(w + ": doar o trăsătură poate fi " + (c->s == "candidat-tijă" ? "candidat de tijă" : "linie suplimentară"));
 				u.cls = c->s;
-				const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);
-				if (lh.empty()) bad(w + ".ledgerHeads: o linie suplimentară servește cel puțin un cap");
-				for (int h : lh) known(headAt, h, "capul", w + ".ledgerHeads");
+				if (c->s == "linie-suplimentară") {
+					const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);
+					if (lh.empty()) bad(w + ".ledgerHeads: o linie suplimentară servește cel puțin un cap");
+					for (int h : lh) known(headAt, h, "capul", w + ".ledgerHeads");
+				} else if (ux.a[i].get("ledgerHeads")) bad(w + ".ledgerHeads fără class \"linie-suplimentară\"");
 			} else if (ux.a[i].get("ledgerHeads")) bad(w + ".ledgerHeads fără class \"linie-suplimentară\"");
 			const JV& sc = arrOf(ux.a[i], "stemContacts", w);
 			for (size_t c = 0; c < sc.a.size(); c++) {
@@ -418,7 +421,7 @@ In fromJSON(const JV& G) {
 				if (f == idx.end()) bad(w + ": " + what + " nu e în G.unexplained");
 				if (!claimed.insert(f->second).second) bad(w + ": " + what + " e numită de două ipoteze (o cerneală, o singură citire propusă)");
 				const IUnexplained& u = in.unexplained[f->second];
-				if (!u.cls.empty()) bad(w + ": " + what + " e deja clasificată (" + u.cls + ")");
+				if (!u.cls.empty() && u.cls != "candidat-tijă") bad(w + ": " + what + " e deja clasificată (" + u.cls + ")"); // (b6: candidatul neexplicat poate fi cerneala unei ipoteze)
 				if (!u.heads.empty() || !u.beams.empty() || !u.barlines.empty()) bad(w + ": " + what + " atinge un cap, o grindă sau o bară");
 				if (flag) {
 					for (int t : u.stems) if (t != sid) bad(w + ": " + what + " atinge tija " + std::to_string(t) + ", nu doar tija steagului");

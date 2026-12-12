@@ -657,8 +657,10 @@ Out run(const In& in0, const Meter& meter) {
 	//     chiar cerneala necitită; (b2) o alegere a ecuației (rezolvat-prin-ecuație; ambiguu, L4-HONESTY) — ecuația nu umple
 	//     golul unei cerneli pe care nu o citim. (b5, L4-HONESTY) orice afirmație într-o măsură cu o ipoteză de ritm
 	//     neevaluată: Stratul 3 a propus o a doua citire a unui eveniment, garda ipotezelor n-a judecat-o — citirile măsurii
-	//     nu sunt complete (indicele b4 nu e folosit: regula respinsă în pilotul P-SYM1). Verdictul împiedicat rămâne
-	//     scris; duratele reale și soluția nu se afirmă.
+	//     nu sunt complete (indicele b4 nu e folosit: regula respinsă în pilotul P-SYM1). (b6, sprint MUSCIMA) orice afirmație
+	//     într-o măsură acoperită de un candidat de tijă neexplicat (clasa „candidat-tijă” a Stratului 3: o trăsătură
+	//     transversală care schimbă treapta, nescoasă ca alterație / vârf comun): poate fi tija unei note necitite. Verdictul
+	//     împiedicat rămâne scris; duratele reale și soluția nu se afirmă.
 	for (auto& m : o.measures) {
 		const std::string& v = m.verdict;
 		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu" || v == "parțială";
@@ -669,6 +671,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
 		else if (claims && hypOff.count(m.id)) rule = "b5";
+		else if (claims && m.anyStemInk()) rule = "b6";
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }

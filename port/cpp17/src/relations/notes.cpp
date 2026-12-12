@@ -416,6 +416,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// regiunea (→ capetele de ieșire: niciunul) și partea. Invariantul: incidența + semnul orientării față de portativ
 	// (decizia §3 din 2026-12-10, relativ la cadrul θ); nicio lungime, grosime, unghi sau pixel.
 	std::vector<JV> cuspSignals;
+	std::vector<char> cuspZ(strokes.size(), 0);
 	if (haveFrame) {
 		std::map<int, std::vector<std::pair<int, int>>> endsOn; // regiune → (candidat, partea capătului opus: −1 / 0 / +1)
 		for (const auto& s : strokes) {
@@ -448,7 +449,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			if (side == 2) continue;
 			cuspReg[kv.first] = 1;
 			std::vector<int> zs;
-			for (const auto& x : kv.second) zs.push_back(x.first);
+			for (const auto& x : kv.second) { zs.push_back(x.first); cuspZ[x.first] = 1; }
 			cuspSignals.push_back(jobj({{"kind", jstr("vârf-comun")}, {"strokes", jints(zs)}, {"regions", jints({kv.first})}, {"side", jnum(side)},
 				{"note", jstr("două sau mai multe trăsături transversale se termină pe aceeași pată și pleacă de aceeași parte (după normala portativului): un cap poartă cel mult o tijă pe o parte — joncțiune tijă–steag, alterație, capăt de grindă, cheie, cifră sau literă; cerneala rămâne neexplicată")}}));
 		}
@@ -958,7 +959,45 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			for (size_t i = 1; i < q.size(); i++) { if (q[i] < q[i - 1]) up = false; if (q[i] > q[i - 1]) down = false; }
 			if (up || down) staves.push_back(kv.first);
 		}
+		if (staves.empty() && haveFrame && isTr[s.id]) {
+			// (sprint MUSCIMA · bara prin geometria rândurilor) Portativele din imagine (Blocul 1) au rânduri fără trăsături în
+			// graf: acolo incidența nu vede liniile pe care bara le taie. Invariantul: pozițiile pe portativ ale nodurilor
+			// trăsăturii (în S, din geometria portativului, orice rotație) trec MONOTON de la un spațiu exterior la celălalt —
+			// capetele la liniile exterioare, |poz| între 1,5 (mijlocul spațiului exterior) și 2,5 (½ spațiu dincolo de linie) —
+			// și ambele capete sunt LIBERE (acolo nu stă altă cerneală decât rândurile). Garda capetelor și fereastra resping,
+			// nu inventează: o bară care atinge alt simbol la capăt ori depășește mult portativul rămâne necitită (cerneala
+			// rămâne neexplicată); coada unei chei e legată de restul cheii, tija unei note își poartă capul la un capăt.
+			const int k = provK((nodes[s.ends[0]].x + nodes[s.ends[1]].x) / 2, (nodes[s.ends[0]].y + nodes[s.ends[1]].y) / 2);
+			bool freeEnds = k >= 0;
+			for (int h : s.ends) for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) freeEnds = false;
+			if (freeEnds) {
+				const GStaff& St = SG->staves[k];
+				std::vector<double> ps;
+				for (int n : s.nodes) ps.push_back(staffPosProv(St, nodes[n].x * SG->d0[0] + nodes[n].y * SG->d0[1], nodes[n].x * SG->n0[0] + nodes[n].y * SG->n0[1]));
+				bool up = true, down = true;
+				for (size_t i = 1; i < ps.size(); i++) { if (ps[i] < ps[i - 1]) up = false; if (ps[i] > ps[i - 1]) down = false; }
+				const double a = std::min(ps.front(), ps.back()), b = std::max(ps.front(), ps.back());
+				if ((up || down) && a <= -1.5 && a >= -2.5 && b >= 1.5 && b <= 2.5) staves.push_back(k);
+			}
+		}
 		if (!staves.empty()) C.bars.push_back(CoreBar{(int)C.bars.size(), s.id, staves});
+	}
+	// (b6 · sprint MUSCIMA) cerneala de tijă: candidații (T, P, ne-bară) care nu sunt scara unei alterații ori un vârf comun —
+	// dacă rămân neexplicați, pot fi tija unei note necitite (Stratul 4 nu afirmă măsura pe care o acoperă)
+	// — doar forma unei tije izolate: fără regiune și fără contact de tijă, curată (în interior o ating doar rânduri ori
+	// trăsături de-a lungul portativului fără regiune), cu ambele capete libere de altă cerneală decât rândurile și cel
+	// puțin un capăt în hârtie (vârful liber al unei tije). Cerneala unei chei, a unei cifre, a unei acolade e legată la
+	// capete ori încrucișată de alte trăsături transversale; bucata unei curbe tăiate de două linii are capetele pe linii.
+	// Garda doar oprește afirmații (nu creează conținut).
+	C.stemInk.assign(strokes.size(), 0);
+	for (const auto& s : strokes) {
+		if (!cand[s.id] || ladder[s.id] || cuspZ[s.id] || s.closed || s.ends.size() != 2 || stemOf.count(s.id) || !contactsOf(s).empty()) continue;
+		bool clean = true;
+		for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
+		if (!clean) continue;
+		bool tips = true, paper = false;
+		for (int h : s.ends) { for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) tips = false; if (strokesAt[h].size() == 1) paper = true; }
+		if (tips && paper) C.stemInk[s.id] = 1;
 	}
 	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
 	for (auto& sg : cuspSignals) C.signals.push_back(std::move(sg));   // (vârful comun) după scară
