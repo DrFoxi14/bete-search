@@ -298,6 +298,10 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 	// banda fiecărei linii: trăsăturile întregi la ≤ tol de linie, alungite de-a lungul ei
 	// (abaterile scheletului la joncțiunile cu simboluri groase: cel mult t puncte în afara benzii — zgomotul de lungimea
 	//  grosimii liniei)
+	// (cerneala pe linie · sprint MUSCIMA) Zgomotul se iartă doar unei trăsături care stă pe linie: cel puțin un punct al
+	//  ei e în bandă. Altfel o trăsătură de cel mult t puncte (o muchie scurtă între două joncțiuni, oriunde pe pagină)
+	//  trecea testul fără să atingă linia și intra în banda liniei 0 a fiecărui portativ peste care trece pe u —
+	//  rândurile primeau bucăți de pe alte portative (W-46 p0: rândul 0 cu bucăți de la 600–1700 px).
 	// (cotul capătului · sprint MUSCIMA) O trăsătură respinsă doar de punctele aflate la < ½ D (un pas al portativului din
 	//  imagine) de capetele ei — acolo scheletul liniei cotește spre nodul joncțiunii cu simbolul care o taie — intră în bandă
 	//  dacă are un trup pe linie (punctele din bandă aflate la ≥ ½ D de ambele capete se întind pe u cel puțin un spațiu D:
@@ -325,7 +329,7 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 					if (!in) { outN++; if (!ne) outF++; }
 				}
 				const bool body = bHi - bLo >= D;
-				if (outN <= IS.t) { band[si][k].push_back(z); placed = true; }
+				if (outN <= IS.t && outN < (int)o.p.size()) { band[si][k].push_back(z); placed = true; }
 				else if (kE < 0 && body && outF <= IS.t) kE = k;
 			}
 			if (!placed && kE >= 0) elbow[si][kE].push_back(z);
