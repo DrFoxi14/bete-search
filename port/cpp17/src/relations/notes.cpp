@@ -932,8 +932,10 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		// cot (o trăsătură care cotește) ori o joncțiune, fără masă — L1 nu vede o regiune, iar pasul 4 nu are cap. Un candidat
 		// A fără regiune, curat (ca mai sus), își ia capul în cerneala D lipită de vârful lui h dacă:
 		//   (i)   D = trăsăturile ne-rând legate de h (prin noduri comune, fără A): niciun candidat, tijă, scară, vârf comun,
-		//         trăsătură închisă, inel, masă ori contact cu o regiune, nicio bucată deja folosită; D nu atinge A decât în h
-		//         (o grindă duce la altă tijă, un steag ori o literă se leagă de altă cerneală);
+		//         trăsătură închisă, masă ori contact cu o regiune, nicio bucată deja folosită; D nu atinge A decât în h (o
+		//         grindă duce la altă tijă, un steag ori o literă se leagă de altă cerneală); niciun inel, afară de FELIA dintre
+		//         liniuța culcată pe o linie și linie — fiecare inel al nodului are pe margine cerneala unui rând (celula diezului
+		//         ori a grinzilor și capul gol se închid prin cerneala lor; capul gol tăiat de o linie se oprește la (vi));
 		//   (ii)  ORDINEA pe axa lui A (capătul celălalt → h): toată cerneala lui D stă dincolo de h (toleranța: jumătate din
 		//         lățimea peniței în h, măsurată) — tija se termină în cap; steagul se întoarce de-a lungul tijei;
 		//   (iii) D marchează o singură poziție dar își acoperă treapta: ½ ≤ |Δpoz| < 1 (poz în S pe portativul ei; cârligul
@@ -969,7 +971,12 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						const Stroke& Z = strokes[z];
 						if (cand[z] || stemOf.count(z) || ladder[z] || cuspZ[z] || Z.closed || touchesRegion(z) || dashZ[z]) { bad = true; break; }
 						for (int n : Z.nodes) {
-							if (ringAt.count(n) || !nodes[n].masses.empty()) { bad = true; break; }
+							if (ringAt.count(n)) {
+								bool sliver = true; // (felia: fiecare inel al nodului are pe margine cerneala unui rând)
+								for (int r : ringAt.at(n)) { bool st = false; for (int e : regions[r].edges.v) if (isStaff(strokeOf[e])) st = true; if (!st) sliver = false; }
+								if (!sliver) { bad = true; break; }
+							}
+							if (!nodes[n].masses.empty()) { bad = true; break; }
 							for (int w : strokesAt[n]) { if (w == s.id) { if (n != h) bad = true; continue; } if (isStaff(w)) continue; if (!seen.count(w)) st.push_back(w); }
 						}
 					}

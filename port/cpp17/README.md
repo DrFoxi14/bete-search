@@ -316,7 +316,12 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   1712 → 1760 (75,3 %), FP 498 → 492 (78,6 %), grinzi 279 → 284; L4 0 minciuni; corpus o măsură F8f b7 → a2 (rebaseline
   b1bb2898d63be3b5), Pen Test / P9 / P10 / stres identice. Măsurat (scratch): fără (vi) +6 TP / +5 FP și P4c#2 citit plin;
   cu candidați admiși în D +9 TP / +19 FP; D ca lanț unic din h pierde capetele în „⊥” (tija în mijlocul liniuței). FP
-  rămase: pauze de optime „7” / „3” (topologic, o tijă cu o liniuță la vârf), un steag, un „t”.
+  rămase: pauze de optime „7” / „3” (topologic, o tijă cu o liniuță la vârf), un steag, un „t”. **(felia)** D poate trece
+  prin nodurile unui inel doar dacă fiecare inel al nodului are pe margine cerneala unui rând: felia de hârtie dintre
+  liniuța culcată pe o linie și linie (celula diezului ori a grinzilor și capul gol se închid prin cerneala lor; capul gol
+  tăiat de o linie se oprește la (vi)). Pe V1: capete 1760 → 1781 (70,1 %), FP 550 = 550 (76,5 %), tije 1760 → 1781
+  (76,2 %), grinzi 284 → 292; toate capetele noi citite pline (confuzia umplerii neschimbată); corpus, Pen Test, P9, P10,
+  stres identice; 0 minciuni.
   **(capul în afara portativului, `build.cpp`)** O tijă ale cărei regiuni de cap stau TOATE înaintea începutului ori după
   capătul liniilor portativului lor (ordinea pe direcția portativului: U0 ≤ u ≤ U1, din cerneala lui) nu se păstrează, ca
   tijele de aceeași parte; semnalul `cap-în-afara-portativului` {strokes, regions, note}. Pe V1: −19 capete FP (bucla
