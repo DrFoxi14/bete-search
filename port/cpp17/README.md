@@ -293,6 +293,13 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   (`NoteCore::stemInk`); în `build.cpp`, dacă rămân neexplicați (și nu sunt tije de aceeași parte ori brațe de linie
   suplimentară), primesc clasa `candidat-tijă`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b6). Rămân materie
   pentru ipoteze (steag / punct).
+  **(pinten · maratonul #2)** În `build.cpp`, o trăsătură neclasificată care, în afara rândurilor, atinge DOAR capătul
+  liber al unei singure tije (niciun cap, grindă, bară ori masă) și al cărei schelet nu e mai lung decât lățimea peniței
+  măsurată pe ea primește clasa `pinten`: urma scheletului în cerneala vârfului (cârligul ridicării peniței). Poarta
+  cernelii (imaginea): de o parte și de alta a vârfului, între ½ S și S, rândul cel mai apropiat rămâne sub de două ori
+  grosimea liniei măsurată pe tot rândul — altfel o grindă ori un steag pleacă din vârf de-a lungul liniei (absorbit de
+  rând). Stratul 4 o citește ca explicată (ca linia suplimentară). Pe V1: 8 pinteni (7 refuzați de poartă, toți început de
+  grindă ori steag MuNG); metrul D-L6: dovedit 5 → 7, 0 minciuni.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula

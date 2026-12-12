@@ -14,7 +14,8 @@
 // nu e punte. Strat: 4.
 //
 // Rolurile (brain.hpp): explicat (clasificat prin incidență: contur-masă, contur-conex; trăsătura pe care Stratul 3 o
-// numește linie-suplimentară — cerneală ne-ritmică, prin poziție și incidență), neexplicat, blochează, scutit
+// numește linie-suplimentară — cerneală ne-ritmică, prin poziție și incidență; pintenul tijei, clasa `pinten` a Stratului 3:
+// urma scheletului la vârful liber, nu mai lungă decât lățimea peniței), neexplicat, blochează, scutit
 // (singurele contacte de blocare sunt capete libere ale unor tije numite de grindă-ambiguă — scutirea e pe TIJĂ, fiindcă
 // semnalul numește trăsătura de portativ, nu trăsătura neclasificată).
 // §5 · (Valul 1) cerneala unei IPOTEZE de ritm (steag-ambiguu / punct-ambiguu: semnalul o numește, element cu element) e
@@ -60,7 +61,7 @@ void attachUnexplained(const In& in, Out& o) {
 		it.source = u.source; it.id = u.id; it.kind = u.kind; it.cls = u.cls; it.contacts = u.contacts;
 		it.heads = u.heads; it.stems = u.stems; it.beams = u.beams;
 		const bool explained = (u.source == U_RESIDUAL && u.cls == "contur-masă") || (u.source == U_DISAGREE && u.cls == "contur-conex")
-			|| (u.source == U_STROKE && u.cls == "linie-suplimentară");
+			|| (u.source == U_STROKE && (u.cls == "linie-suplimentară" || u.cls == "pinten"));
 		std::set<int> blocks, bridge;
 		bool exempt = false;
 		const auto byStem = [&](int s) { auto f = measureOfStem.find(s); if (f != measureOfStem.end()) blocks.insert(f->second); };

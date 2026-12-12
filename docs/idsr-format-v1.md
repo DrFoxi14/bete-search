@@ -211,7 +211,10 @@ Regula v1 (fără nicio alegere între citiri):
 (0 `trăsătură` · 1 `masă` — neclasificate de Stratul 3, `G.unexplained`; 2 `residual` · 3 `disagree` — Stratul 1, cu
 contextul Stratului 2), `i32 id` (în lista sursei; nu e un id al fișierului), `str kind` (disagree: `gaură-deschisă`,
 `ciclu-fără-gaură` …; altfel `""`), `str class` (residual: `contur-masă` / `neexplicat`; disagree: `contur-conex` /
-`contur-rupt`; trăsătură: `linie-suplimentară` — Stratul 3, cerneală ne-ritmică, rol `explicat` · `candidat-tijă` — sprint
+`contur-rupt`; trăsătură: `linie-suplimentară` — Stratul 3, cerneală ne-ritmică, rol `explicat` · `pinten` — Stratul 3
+(maratonul #2): urma scheletului la vârful LIBER al unei singure tije (arc deschis care, în afara rândurilor, atinge doar
+acel vârf; scheletul nu e mai lung decât lățimea peniței măsurată pe el; în imagine, rândul cel mai apropiat nu e îngroșat
+lângă vârf — o grindă ori un steag absorbit de linie), cerneală ne-ritmică, rol `explicat` · `candidat-tijă` — sprint
 MUSCIMA: un candidat de tijă izolat (transversal, schimbă treapta, fără regiune și fără contact, curat, capetele libere de
 altă cerneală decât rândurile, unul în hârtie, nu scară și nu vârf comun) rămas neexplicat, rolul lui rămâne cel calculat
 (`neexplicat` / `blochează`), iar regula b6 se aplică; masă: `cap-posibil` — sprint MUSCIMA: o masă de mărimea unui cap

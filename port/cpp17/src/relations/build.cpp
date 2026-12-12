@@ -1523,6 +1523,104 @@ Out build(const lines::Result& R) {
 				jset(uz[i].o, "ledgerHeads", jints(sortedInts(served[i])));
 			}
 		}
+		// (pintenul tijei · maratonul #2) O trăsătură neclasificată e PINTENUL unei tije dacă:
+		//  (1) e un arc deschis care atinge DOAR capătul LIBER al unei singure tije: niciun cap, nicio grindă, bară ori masă,
+		//      iar în nodurile ei nu mai stă altă trăsătură decât a tijei și rândurile;
+		//  (2) scheletul ei nu e mai lung decât lățimea peniței măsurată pe ea (cea mai mare lățime din punctele ei): urma
+		//      scheletului în cerneala vârfului (cârligul ridicării peniței), nu o trăsătură desenată — un steag, un ciot de
+		//      grindă, o liniuță trasă lasă cerneală mai lungă decât e penița de lată;
+		//  (3) poarta cernelii: rândul cel mai apropiat de vârf (pe portativul tijei) nu e îngroșat lângă vârf — de o parte și
+		//      de alta, între ½ S și S de vârf, mediana grosimii cernelii lui pe normala portativului rămâne sub de două ori
+		//      grosimea liniei (mediana aceleiași măsuri pe tot rândul). O grindă ori un steag care pleacă din vârf de-a lungul
+		//      liniei e absorbit de rând (L2), iar pintenul e atunci singura urmă a lui în graf; cerneala îngroșată îl arată
+		//      (pe V1: 7 din 15 pinteni, toți refuzați; cei 8 păstrați au rândul exact cât linia).
+		// Clasa `pinten` — Stratul 4 o citește ca cerneală explicată (ne-ritmică). Pen Test: o grindă trasă cu o peniță
+		// subțire exact pe linie nu se vede nici aici, nici fără pinten (tija care se oprește pe linie); poarta nu adaugă un
+		// caz nou, scoate doar o blocare întâmplătoare acolo unde imaginea nu arată altă cerneală. Invariantul: incidența (un
+		// singur vârf liber) și comparațiile cu mărimi măsurate pe aceeași pagină (lățimea peniței pe trăsătură, grosimea
+		// liniei pe rând, S; mandatul §7); nicio mărime în pixeli; rotația prin cadrul θ (d0, n0). Stratul 3.
+		{
+			std::unordered_map<int, int> strokeOfStem;
+			for (const auto& st : finalStems) strokeOfStem[st.id] = st.stroke;
+			// (poarta cernelii) grosimea cernelii unui rând în dreptul lui U, pe normala portativului, în unitățile grafului
+			// (0 = gol în linie); mediana ei pe tot rândul e grosimea liniei, măsurată (mandatul §7)
+			const double stp = std::min(R.fx, R.fy);
+			auto inkUV = [&](double Uq, double Vq) {
+				if (!R.model) return false;
+				const lines::InkModel& IM = *R.model;
+				const double x = Uq * d0[0] + Vq * n0[0], y = Uq * d0[1] + Vq * n0[1];
+				const long X = std::lround((x + 0.5) / R.fx - 0.5), Y = std::lround((y + 0.5) / R.fy - 0.5);
+				return X >= 0 && Y >= 0 && X < IM.W - 2 && Y < IM.H - 2 && IM.m[(size_t)(Y + 1) * IM.W + X + 1] != 0;
+			};
+			auto runAt = [&](const GStaff& St, const GRow& r, double Uq) {
+				const double V = r.a + r.b * Uq, t = js::max2(stp, St.thickness);
+				const int tolN = (int)std::ceil(t / stp);
+				double v0 = 0;
+				bool found = false;
+				for (int k = 0; k <= tolN && !found; k++) for (int sg : {1, -1}) {
+					if (k == 0 && sg < 0) continue;
+					if (inkUV(Uq, V + sg * k * stp)) { v0 = V + sg * k * stp; found = true; break; }
+				}
+				if (!found) return 0.0;
+				int lo = 0, hi = 0;
+				while ((hi - lo) * stp < St.S && inkUV(Uq, v0 + (lo - 1) * stp)) lo--;
+				while ((hi - lo) * stp < St.S && inkUV(Uq, v0 + (hi + 1) * stp)) hi++;
+				return (hi - lo + 1) * stp;
+			};
+			auto medianOf = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v.empty() ? 0.0 : v[v.size() / 2]; };
+			std::map<std::pair<int, int>, double> rowMed;
+			// rândul cel mai apropiat de vârf, pe portativul tijei: de o parte și de alta a vârfului, între ½ S și S, cerneala
+			// lui nu e de două ori mai groasă decât linia (o grindă ori un steag lipit de linie îngroașă rândul lângă vârf)
+			auto rowInkClean = [&](int k, double x, double y) {
+				if (!R.model || k < 0 || k >= (int)staves.size()) return false;
+				const GStaff& St = staves[k];
+				if (St.rows.empty() || !(St.S > 0)) return false;
+				const double Uq = x * d0[0] + y * d0[1], Vq = x * n0[0] + y * n0[1];
+				int j = 0;
+				for (int q = 1; q < (int)St.rows.size(); q++) if (js::abs(St.rows[q].a + St.rows[q].b * Uq - Vq) < js::abs(St.rows[j].a + St.rows[j].b * Uq - Vq)) j = q;
+				const GRow& r = St.rows[j];
+				auto it = rowMed.find({k, j});
+				if (it == rowMed.end()) {
+					std::vector<double> v;
+					for (double u = St.U0; u <= St.U1; u += stp) { const double q = runAt(St, r, u); if (q > 0) v.push_back(q); }
+					it = rowMed.emplace(std::make_pair(k, j), medianOf(v)).first;
+				}
+				const double m = it->second;
+				if (!(m > 0)) return false;
+				for (int sg : {-1, 1}) {
+					std::vector<double> v;
+					for (double t = St.S / 2; t <= St.S; t += stp) v.push_back(runAt(St, r, Uq + sg * t));
+					if (!(medianOf(v) < 2 * m)) return false;
+				}
+				return true;
+			};
+			for (auto& U : uz) {
+				if (U.o.get("class") || U.sc.size() != 1 || std::string(U.sc[0].second) != "liber" || !U.heads.empty()) continue;
+				const JV& tc = *U.o.get("touches");
+				if (!jintsOf(*tc.get("beams")).empty() || !jintsOf(*tc.get("barlines")).empty() || !jintsOf(*tc.get("masses")).empty()) continue;
+				const Stroke& S0 = T.strokes[U.z];
+				if (S0.closed || S0.ends.size() != 2) continue;
+				const int sz = strokeOfStem.at(U.sc[0].first);
+				bool alone = true;
+				for (int n : S0.nodes) {
+					if (!gN[n].masses.empty()) alone = false;
+					for (int y : T.strokesAt[n]) if (y != U.z && y != sz && SG.rowOfStroke[y].staff < 0) alone = false;
+				}
+				if (!alone) continue;
+				double len = 0, w = 0;
+				for (int e : S0.edges) {
+					const auto& P = gE[e].points;
+					for (size_t q = 1; q < P.size(); q++) len += std::hypot(P[q][0] - P[q - 1][0], P[q][1] - P[q - 1][1]);
+					for (double x : gE[e].widths) w = js::max2(w, x);
+				}
+				if (!(len <= w)) continue;
+				const IStem* ps = nullptr;
+				for (const auto& st : finalStems) if (st.id == U.sc[0].first) ps = &st;
+				if (!ps || ps->headEnd < 0) continue;
+				if (!rowInkClean(ps->staff, ps->headEnd == 0 ? ps->x2 : ps->x1, ps->headEnd == 0 ? ps->y2 : ps->y1)) continue;
+				jset(U.o, "class", jstr("pinten"));
+			}
+		}
 		// masele neclasificate (aceleași câmpuri ca mai sus); împinse în G.unexplained după trăsături
 		struct UM { int m; JV o; };
 		std::vector<UM> um;
