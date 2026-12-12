@@ -820,9 +820,10 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	// prin gol), care nu are forma barei (capete libere, poziții monotone de la un spațiu exterior la celălalt: decide regula
 	// barei din pasul 7) și nu e el însuși o bucată bună (două liniuțe: nu se știe care e tija), își ia capul în bucata D dacă:
 	//   (i)   D e bună: nu conține tijă, scară, vârf comun, inel ori trăsătură închisă, nici masă folosită / colț / cu gaură;
-	//         D marchează o singură poziție dar își acoperă treapta: ½ ≤ |Δpoz| < 1 (poz în S pe portativul ei — o linie
-	//         suplimentară, un punct, un tenuto nu acoperă o treaptă; un cap nu trece de două trepte, ca brațul liniei
-	//         suplimentare); D e mai mică decât tija: diagonala ei în cadrul θ < coarda lui A; D are trăsături ori o singură
+	//         D marchează o singură poziție dar își acoperă treapta: linia ei de mijloc (scheletul trăsăturilor, pixelii
+	//         masei) |Δpoz| < 1, cerneala ei |Δpoz| ≥ ½ (poz în S pe portativul ei; cerneala trăsăturilor = scheletul ±
+	//         jumătate din lățimea peniței măsurată în fiecare punct — o linie suplimentară, un punct, un tenuto nu acoperă o
+	//         treaptă; un cap nu trece de două trepte, ca brațul liniei suplimentare); D e mai mică decât tija: diagonala ei în cadrul θ < coarda lui A; D are trăsături ori o singură
 	//         masă (nu amândouă);
 	//   (ii)  ORDINEA pe axa lui A (capătul celălalt → vârful h): toată cerneala lui D stă dincolo de h — tija se termină în
 	//         cap; becarul, legato-ul, litera de lângă un cap îl au alături, nu în prelungire;
@@ -860,23 +861,23 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 		std::vector<char> usedRegD(regions.size(), 0);
 		for (const auto& st : stems) for (int r : st.regions) usedRegD[r] = 1;
-		struct Piece { std::vector<int> zs, ms; bool bad = false; std::vector<Pair> pts; std::vector<double> ws; double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300; };
+		struct Piece { std::vector<int> zs, ms; bool bad = false; std::vector<Pair> pts; std::vector<double> ws, hc; double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300; };
 		std::map<int, Piece> pcs;
-		auto addPt = [&](Piece& c, double x, double y, double w) { c.pts.push_back(Pair{{x, y}}); c.ws.push_back(w); c.x0 = std::min(c.x0, x); c.y0 = std::min(c.y0, y); c.x1 = std::max(c.x1, x); c.y1 = std::max(c.y1, y); };
+		auto addPt = [&](Piece& c, double x, double y, double w, double hc) { c.pts.push_back(Pair{{x, y}}); c.ws.push_back(w); c.hc.push_back(hc); c.x0 = std::min(c.x0, x); c.y0 = std::min(c.y0, y); c.x1 = std::max(c.x1, x); c.y1 = std::max(c.y1, y); };
 		for (const auto& s : strokes) {
 			if (isStaff(s.id)) continue;
 			Piece& c = pcs[fr(s.id)];
 			c.zs.push_back(s.id);
 			if (stemOf.count(s.id) || ladder[s.id] || cuspZ[s.id] || s.closed) c.bad = true;
 			for (int n : s.nodes) if (ringAt.count(n)) c.bad = true;
-			for (int e : s.edges) for (size_t i = 0; i < edges[e].points.size(); i++) addPt(c, edges[e].points[i][0], edges[e].points[i][1], i < edges[e].widths.size() ? edges[e].widths[i] : 1);
+			for (int e : s.edges) for (size_t i = 0; i < edges[e].points.size(); i++) addPt(c, edges[e].points[i][0], edges[e].points[i][1], i < edges[e].widths.size() ? edges[e].widths[i] : 1, i < edges[e].widths.size() ? edges[e].widths[i] / 2 : 0);
 		}
 		for (const auto& M : masses) {
 			Piece& c = pcs[fr(NS + M.id)];
 			c.ms.push_back(M.id);
 			auto it = regOfMass.find(M.id);
 			if (it == regOfMass.end() || usedRegD[it->second] || cornerReg[it->second] || cuspReg[it->second] || regions[it->second].holes > 0) c.bad = true;
-			for (const auto& q : M.runs) for (double x = q[1]; x <= q[2]; x += 1) addPt(c, x, q[0], 1);
+			for (const auto& q : M.runs) for (double x = q[1]; x <= q[2]; x += 1) addPt(c, x, q[0], 1, 0);
 		}
 		std::vector<int> good;
 		for (auto& kv : pcs) {
@@ -885,13 +886,18 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			const int k = provK((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2);
 			if (k < 0) { c.bad = true; continue; }
 			const GStaff& St = SG->staves[k];
-			for (const auto& q : c.pts) {
+			// (poziția: linia de mijloc a trăsăturilor ori pixelii masei; acoperirea treptei: CERNEALA — la trăsături, fiecare punct
+			//  ± jumătate din lățimea peniței măsurată acolo, pe normală; pixelii masei sunt deja cerneală)
+			double iLo = 1e300, iHi = -1e300;
+			for (size_t qi = 0; qi < c.pts.size(); qi++) {
+				const auto& q = c.pts[qi];
 				const double U = q[0] * d0[0] + q[1] * d0[1], V = q[0] * n0[0] + q[1] * n0[1], p = staffPosProv(St, U, V);
 				c.pLo = std::min(c.pLo, p); c.pHi = std::max(c.pHi, p); c.uLo = std::min(c.uLo, U); c.uHi = std::max(c.uHi, U); c.vLo = std::min(c.vLo, V); c.vHi = std::max(c.vHi, V);
+				for (double dv : {-c.hc[qi], c.hc[qi]}) { const double pi = staffPosProv(St, U, V + dv); iLo = std::min(iLo, pi); iHi = std::max(iHi, pi); }
 			}
 			const double dp = c.pHi - c.pLo;
 			if (!(dp < 1)) c.bad = true;
-			else if (dp >= 0.5 && (c.zs.empty() || c.ms.empty()) && (!c.zs.empty() || c.ms.size() == 1)) good.push_back(kv.first);
+			else if (iHi - iLo >= 0.5 && (c.zs.empty() || c.ms.empty()) && (!c.zs.empty() || c.ms.size() == 1)) good.push_back(kv.first);
 		}
 		struct Tri { int a, k, c; double d; };
 		std::vector<Tri> tris;
