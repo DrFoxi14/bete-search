@@ -133,6 +133,7 @@ struct Region {
 	ISet edges;                   // inelul: muchiile lui
 	std::vector<int> nodes;
 	bool frame = false;
+	bool dash = false;            // capul-liniuță (sprint): o componentă de trăsături ținută ca un inel (points / edges / nodes), plin
 	bool hollow = false;          // fill === 'gol'
 	bool hasFillAlt = false;      // fillAlternatives = [{ fill: 'gol', source, faces: pockets }]
 };

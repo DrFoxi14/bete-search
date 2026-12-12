@@ -290,6 +290,11 @@ lobi în fante diferite (tăietura ar fi fost `cap-sau-acord`) fără talie înt
 lățimii nu e mai îngustă decât capătul mai îngust cu mai mult de o grosime de rând): un singur cap în fanta dintre ele;
 `heads` = [capul], `stems`, `readings` = ["un cap", "acord"], `alternatives` = [{reading "acord", pos: pozițiile grupurilor
 cu o singură fantă}], `note`. Nu intră în indexul `alternatives` al fișierului (doar în layer3Signals).
+(sprint MUSCIMA) `cap-prin-gol` — un candidat de tijă curat, cu vârf liber, devine tijă cu capul într-o bucată separată de
+cerneală (componentă fără rânduri, pe o singură poziție care își acoperă treapta, mai mică decât tija), aflată în întregime
+dincolo de vârf pe axa tijei, la un gol mai scurt decât tija, reciproc cea mai apropiată: `stems` = [tija], `heads` =
+[capul], `note`. Capul e plin; când bucata are trăsături (nu o masă), regiunea lui e o „liniuță” (punctele trăsăturilor,
+ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. Formatul binar nu se schimbă.
 `tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)
 nu e cap: tijele nu se păstrează; `strokes` = trăsăturile lor, `heads` = capul regiunii doar dacă o tijă de partea cealaltă
 îl poartă, `side`, `note`. Formatul binar nu se schimbă.

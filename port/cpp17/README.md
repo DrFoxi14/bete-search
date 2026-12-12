@@ -57,7 +57,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `sens-din-mărime`, `cap-fără-talie`, `tije-pe-aceeași-parte`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -244,6 +244,26 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   atinsă direct de un candidat ori capul altei tije. Semnalul `tijă-curată-gol` {stems, heads, note}. Pe V1: tije
   1415 → 1513 (FP +7; precizie 70,6 → 71,7 %), capete 1349 → 1450. Limita cunoscută: în corpus (F3 tipar), punctul de
   staccato lângă arcul deschis al unui cap gol (măsura rămâne neafirmată).
+- **(capul prin gol: bucata separată, sprint MUSCIMA; `notes.cpp`, după tija curată cu cap prin gol)** Capul plin scris
+  în grabă (liniuță, mâzgălitură, pată subțire) e adesea despărțit de tija lui printr-un gol de hârtie mai mare de ½ S și
+  nu are raza unei mase de cap. O BUCATĂ = o componentă de cerneală fără rânduri (trăsăturile ne-rând legate prin noduri
+  comune, cu masele lor). Un candidat curat A cu vârf liber h (ca mai sus), care nu are forma barei (capete libere, poziții
+  monotone de la un spațiu exterior la celălalt: decide regula barei din pasul 7) și nu e el însuși o bucată bună, își ia
+  capul în bucata D dacă: (i) D nu conține tijă, scară, vârf comun, inel, trăsătură închisă, masă folosită / colț / cu
+  gaură; marchează o singură poziție dar își acoperă treapta (½ ≤ |Δpoz| < 1: linia suplimentară, punctul, tenuto-ul nu
+  acoperă o treaptă; un cap nu trece de două trepte); e mai mică decât tija (diagonala ei în cadrul θ < coarda lui A);
+  are trăsături ori o singură masă; (ii) ORDINEA: toată cerneala lui D stă dincolo de h pe axa lui A (capătul celălalt
+  → h) — tija se termină în cap; becarul, legato-ul, litera de lângă un cap îl au alături, nu în prelungire; (iii) golul de
+  la h la cerneala lui D e mai scurt decât tija însăși (nicio mărime în pixeli ori în S); (iv) RECIPROC: D e bucata validă
+  cea mai apropiată de h și h vârful valid cel mai apropiat de D; un singur capăt al lui A își ia astfel capul. Capul:
+  masa unică a lui D, ori D ca regiune-liniuță (`Region.dash`: punctele, muchiile și nodurile trăsăturilor, ca un inel;
+  plină, nu mărginește hârtie). Semnalul `cap-prin-gol` {stems, heads, note}. Pe V1: capete 1486 → 1657 (FP 543 → 557,
+  precizie 73,3 → 74,9 %), tije 1513 → 1680 (FP 480 → 496, 76,5 → 77,7 %), bare neschimbate, L4 `dovedit` 5 → 6, 0
+  minciuni. Măsurat (scratch): fără „își acoperă treapta” intră liniile suplimentare și punctele; fără ORDINE, becarii
+  și legato-urile de lângă capete (precizia perechilor 62 → 90 %); cu golul ≤ 1,5 S în loc de „mai scurt decât tija”,
+  același rezultat (±5 FP); fără excluderea formei de bară, 8 bare devin tije. Costul cunoscut (corpus): coada cheii fa
+  tăiată de linia de jos (F8f.mână-îngrijit.2) și accentul de deasupra barei inițiale scurte (F10.mână-rapid.1) — note
+  false, măsurile rămân incomplete (a2), nicio afirmație.
 - **(scara alterației)** (pilotul P-ACC1, aprobat 2026-12-11) Doi candidați A, B nu sunt tije dacă (i) ating ACELEAȘI
   regiuni, R(A) = R(B) ≠ ∅, fiecare regiune din R fiind atinsă de exact ei doi candidați; (ii) n-au niciun capăt comun
   (două jumătăți ale aceleiași linii, tăiate cap la cap de o masă, rămân tije); (iii) au o a doua treaptă: |R| ≥ 2, ori o

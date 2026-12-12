@@ -8,6 +8,9 @@
      [4] portativele din imagine (sprint MUSCIMA): pozitiv P10d#5, negativ pagina de stres 26 × 1 și partitura de la [1]
      [5] tija din grindă (sprint MUSCIMA): pozitiv F1.mână-rapid.2, negativ partitura de la [1] și cele 39 de scene PT
      [6] tija curată cu cap prin gol (sprint MUSCIMA): pozitiv F10.tipar-greu.2 + F7.mână-rapid.1, negativ ca la [5]
+     [7] o tijă pe o parte · [8] bara prin geometrie + candidat-tijă · [9] inelul traversat (sprint MUSCIMA)
+     [10] capul prin gol, bucata separată (sprint MUSCIMA): pozitiv scena desenată aici (4 pătrimi cu capul-liniuță
+          despărțit de tijă), negativ geamănul ei (liniuța alături), partitura de la [1] și cele 39 de scene PT
    Capetele lipite (D11: terța și secunda din acord) sunt raportate separat: etapa S1-B. */
 'use strict';
 const path = require('path');
@@ -472,13 +475,14 @@ console.log('\n[7] Stratul 3 · o tijă pe o parte');
 //     (limita cunoscută) F8f.mână-rapid.1: coada cheii fa, cu capetele libere, citită bară (măsura dinaintea ei: gol).
 // (b) Un candidat de tijă rămas neexplicat (izolat, curat, capetele libere, unul în hârtie) are clasa `candidat-tijă`;
 //     Stratul 4 nu afirmă măsura pe care o acoperă (regula b6): poate fi tija unei note necitite.
-//     POZITIV — F8f.mână-îngrijit.2: măsura 0 incomplet/b6 (împiedicat: dovedit) cu un element candidat-tijă (o bucată a
-//     cheii fa — costul cunoscut, fără modulul de chei). NEGATIV — cele 39 de scene PT: nicio măsură b6.
+//     POZITIV — F8d.tipar-greu.2: măsura 0 incomplet/b6 (împiedicat: dovedit) cu un element candidat-tijă (o bucată a
+//     cheii do — costul cunoscut, fără modulul de chei; martorul vechi, bucata cheii fa din F8f.mână-îngrijit.2, e citit de la
+//     [10] ca notă cu cap prin gol, măsura rămâne incompletă). NEGATIV — cele 39 de scene PT: nicio măsură b6.
 console.log('\n[8] Stratul 3 · bara prin geometrie + candidat-tijă');
 {
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
-	const ids = ['F1.tipar-curat.0', 'F7.tipar-curat.0', 'F8f.mână-îngrijit.2', 'F8f.mână-rapid.1'];
+	const ids = ['F1.tipar-curat.0', 'F7.tipar-curat.0', 'F8d.tipar-greu.2', 'F8f.mână-rapid.1'];
 	const sc = ids.map((id) => GEN.list().find((s) => s.id === id).make());
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
@@ -509,7 +513,7 @@ console.log('\n[8] Stratul 3 · bara prin geometrie + candidat-tijă');
 			const L3 = r.relations.unexplained.filter((u) => u.class === 'candidat-tijă');
 			const gr = r.res.graph;
 			const who = L3.map((u) => { const pts = []; for (const e of u.edges) for (const p of gr.edges[e].points) pts.push(p); return vote(scn, pts, (g) => !g.startsWith('L')); });
-			console.log(`    (costul cunoscut) ${scn.id}: candidat-tijă pe ${who.join(', ')} (cheia fa nu are încă modul)`);
+			console.log(`    (costul cunoscut) ${scn.id}: candidat-tijă pe ${who.join(', ')} (cheia do nu are încă modul)`);
 		}
 	}
 	{
@@ -578,6 +582,74 @@ console.log('\n[9] Stratul 3 · inelul traversat');
 	const bad = [];
 	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
 	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale inel-traversat (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
+}
+
+// ------------------------------------------------------------------ [10] Stratul 3 · capul prin gol: bucata separată (sprint MUSCIMA)
+// Un candidat de tijă curat, cu vârf liber, își ia capul într-o BUCATĂ separată de cerneală (componentă fără rânduri, pe o
+// singură poziție care își acoperă treapta: ½ ≤ |Δpoz| < 1, mai mică decât tija) aflată în întregime DINCOLO de vârf pe axa
+// tijei, la un gol mai scurt decât tija, reciproc cea mai apropiată (semnalul `cap-prin-gol`).
+//   POZITIV — scena desenată aici (S = 24 px, mina 2,5 px): 4 pătrimi cu capul-liniuță despărțit de tijă printr-un gol de
+//   hârtie (2 cu tija în sus, 2 în jos): 4 semnale, 4 capete pline pe pozițiile desenate, fiecare cu tija lui, măsura
+//   dovedit (4/4). NEGATIV — geamănul ei: aceleași liniuțe, dar ALĂTURI de o verticală (becarul, legato-ul, litera de lângă
+//   un cap), nu în prelungirea ei: 0 semnale, 0 capete; partitura de la [1] (0° / 19°) și cele 39 de scene PT: 0 semnale.
+//   (costul cunoscut) corpusul: coada cheii fa tăiată de linia de jos (F8f.mână-îngrijit.2) și accentul de deasupra barei
+//   inițiale scurte (F10.mână-rapid.1) — notă falsă, măsura rămâne incompletă (a2), nicio afirmație.
+console.log('\n[10] Stratul 3 · capul prin gol (bucata separată)');
+{
+	const NOTES = [[130, 0.5, -1], [220, -0.5, -1], [310, -1.5, 1], [400, -0.5, 1]]; // [x, poz, sensul tijei: −1 sus, +1 jos]
+	const gapScene = (beside) => {
+		const W = 520, H = 280, S = 24, pw = 2.5, g = new Float32Array(W * H).fill(1);
+		const seg = (ax, ay, bx, by) => {
+			const x0 = Math.floor(Math.min(ax, bx) - pw), x1 = Math.ceil(Math.max(ax, bx) + pw), y0 = Math.floor(Math.min(ay, by) - pw), y1 = Math.ceil(Math.max(ay, by) + pw);
+			const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+			for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+				const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+				const c = Math.max(0, Math.min(1, pw / 2 + 0.5 - d));
+				if (c > 0) g[y * W + x] = Math.min(g[y * W + x], 1 - c);
+			}
+		};
+		const yOf = (p) => 140 + S * p;
+		for (let k = -2; k <= 2; k++) seg(40, yOf(k), 480, yOf(k));
+		seg(40, yOf(-2), 40, yOf(2)); seg(480, yOf(-2), 480, yOf(2));
+		for (const [x, p, dir] of NOTES) {
+			const y = yOf(p), hx = 5, hy = 6.5; // liniuța: de la (x − 5, y + 6,5) la (x + 5, y − 6,5)
+			seg(x - hx, y + hy, x + hx, y - hy);
+			if (!beside) { const sx = dir < 0 ? x + hx + 1 : x - hx - 1; if (dir < 0) seg(sx, y - hy - 10, sx, y - hy - 82); else seg(sx, y + hy + 10, sx, y + hy + 82); }
+			else { const sx = dir < 0 ? x + hx + 12 : x - hx - 12; seg(sx, y + 40, sx, y - 40); }
+		}
+		return { gray: g, width: W, height: H };
+	};
+	const PS = require('./pentest-scenes.js');
+	const ptl = PS.list().map((s) => s.make());
+	const out = EC.runBatch([
+		{ id: 'gap', image: gapScene(false), meter: '4/4' },
+		{ id: 'beside', image: gapScene(true), meter: '4/4' },
+		...ptl.map((s) => ({ id: 'PT-' + s.truth.id, image: { gray: s.gray, width: s.w, height: s.h } })),
+	]);
+	const sig = (G) => (G.signals || []).filter((s) => s.kind === 'cap-prin-gol');
+	{
+		const r = out.get('gap');
+		if (!r || !r.ok) check(false, `scena capului prin gol: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`);
+		else {
+			const G = r.relations, k = sig(G);
+			const want = NOTES.map(([x, p]) => `${x}:${p}`).sort().join(' ');
+			const got = G.heads.map((h) => `${Math.round(h.x / 10) * 10}:${h.pos}`).sort().join(' ');
+			check(k.length === 4, `scena desenată: ${k.length} semnale cap-prin-gol (trebuie 4)`);
+			check(G.heads.length === 4 && got === want && G.heads.every((h) => !h.hollow && h.stems.length === 1), `scena desenată: capete ${got} (desenat ${want}), toate pline, fiecare cu o tijă`);
+			const M = (r.brain.measures || [])[0];
+			check(r.brain.measures.length === 1 && M.verdict === 'dovedit', `scena desenată: măsura ${M ? M.verdict : '-'} (4 pătrimi în 4/4: dovedit)`);
+		}
+	}
+	{
+		const r = out.get('beside');
+		if (!r || !r.ok) check(false, `geamănul: motorul C++ a dat eroare: ${r ? r.error : 'fără răspuns'}`);
+		else check(!sig(r.relations).length && !r.relations.heads.length, `geamănul (liniuța alături de verticală, nu în prelungire): ${sig(r.relations).length} semnale, ${r.relations.heads.length} capete`);
+	}
+	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) check(!sig(G).length, `partitura ${deg}°: 0 semnale cap-prin-gol (${sig(G).length})`);
+	let n = 0;
+	const bad = [];
+	for (const s of ptl) { const q = out.get('PT-' + s.truth.id); if (!q || !q.ok) continue; const c = sig(q.relations).length; n += c; if (c) bad.push(`${s.truth.id}: ${c}`); }
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-prin-gol (${n})${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 console.log(fails ? `\n${fails} verificări au eșuat` : '\nToate verificările au trecut');

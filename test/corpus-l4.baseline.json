@@ -1,5 +1,5 @@
 {
-	"fingerprint": "6180e2011b5554a3",
+	"fingerprint": "d964270653367653",
 	"claims": 94,
 	"correct": 94,
 	"lies": 0,
@@ -229,7 +229,7 @@
 		"F8f.tipar-greu.2 p0 m0 dovedit 1 1 1 1",
 		"F8f.mână-îngrijit.0 p0 m0 dovedit 1 1 1 1",
 		"F8f.mână-îngrijit.1 p0 m0 incomplet/b2 - - - -",
-		"F8f.mână-îngrijit.2 p0 m0 incomplet/b6 - - - -",
+		"F8f.mână-îngrijit.2 p0 m0 incomplet/a2 - - - - -",
 		"F8f.mână-rapid.0 p0 m0 dovedit 1 1 1 1",
 		"F8f.mână-rapid.1 p0 m0 gol ",
 		"F8f.mână-rapid.1 p0 m1 dovedit 1 1 1 1",
@@ -292,7 +292,7 @@
 		"F10.mână-îngrijit.2 p0 m1 incomplet/b2 - - - -",
 		"F10.mână-rapid.0 p0 m0 rezolvat-prin-ecuație 1 1 1 1",
 		"F10.mână-rapid.0 p0 m1 dovedit 1 1 1 1",
-		"F10.mână-rapid.1 p0 m0 incomplet/b3 - - - -",
+		"F10.mână-rapid.1 p0 m0 incomplet/a2 - - - - -",
 		"F10.mână-rapid.1 p0 m1 incomplet/b2 - - - -",
 		"F10.mână-rapid.2 p0 m0 dovedit 1 1 1 1",
 		"F10.mână-rapid.2 p0 m1 incomplet/b2 - - - -"
