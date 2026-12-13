@@ -374,6 +374,7 @@ Out build(const lines::Result& R) {
 		//  portativului (|Δ·d0| ≥ |Δ·n0|: grinda), iar partea dinspre cap până acolo e transversală. Ordinea pe trăsătură și
 		//  proiecțiile pe θ / θ + 90°; nicio lungime. Pen Test: tija trasă în grindă dintr-o mișcare rămâne tijă până la colț.
 		//  Doar geometria de ieșire a tijei; topologia (capete, grinzi) nu se schimbă.
+		int fIdx = cs.free == 1 ? (int)s.nodes.size() - 1 : 0; // indicele capătului liber al segmentului, pe trăsătură
 		if (cs.free >= 0 && s.nodes.size() >= 3) {
 			const int N = (int)s.nodes.size(), fe = cs.free == 1 ? N - 1 : 0, he = cs.free == 1 ? 0 : N - 1, step = cs.free == 1 ? -1 : 1;
 			const auto& F = gN[s.nodes[fe]];
@@ -387,7 +388,29 @@ Out build(const lines::Result& R) {
 				if (!along) break;
 				if (trans) cut = j;
 			}
-			if (cut >= 0) { if (cs.free == 1) pb0 = &gN[s.nodes[cut]]; else pa0 = &gN[s.nodes[cut]]; }
+			if (cut >= 0) { fIdx = cut; if (cs.free == 1) pb0 = &gN[s.nodes[cut]]; else pa0 = &gN[s.nodes[cut]]; }
+		}
+		// (capul tras în trăsătura tijei · maratonul #2) Capul desenat din aceeași mișcare cu tija: trăsătura intră în cerneala
+		//  capului și se termină acolo. Tija se termină în primul nod, venind dinspre capătul liber, care e cerneala regiunilor
+		//  ei (nodurile masei, ori ale inelului), dacă de acolo până la capătul dinspre cap TOATE nodurile sunt cerneala lor
+		//  (un acord, cu capete despărțite de tijă, nu se scurtează; tija trasă prin cap și ieșită de partea cealaltă nici ea).
+		//  Incidența nod–regiune și ordinea pe trăsătură; nicio lungime. Pen Test: tija care curge în cap rămâne tijă până la
+		//  marginea capului. Doar geometria de ieșire a tijei (capătul dinspre cap, dacă nu l-a pus cotul).
+		if (cs.free >= 0 && !cs.regions.empty() && s.nodes.size() >= 3 && (cs.free == 1 ? pa0 == &gN[s.ends[0]] : pb0 == &gN[s.ends[1]])) {
+			std::unordered_set<int> hn;
+			for (int rid : cs.regions) {
+				const Region& g = core.regions[rid];
+				if (g.ring) for (int n : g.nodes) hn.insert(n);
+				else if (g.mass >= 0) for (int n : T.g->masses[g.mass].nodes) hn.insert(n);
+			}
+			const int N = (int)s.nodes.size(), he = cs.free == 1 ? 0 : N - 1, step = cs.free == 1 ? -1 : 1;
+			int c = -1;
+			for (int j = fIdx; j != he + step; j += step) if (hn.count(s.nodes[j])) { c = j; break; }
+			if (c >= 0 && c != he && c != fIdx) {
+				bool all = true;
+				for (int j = c; j != he + step; j += step) if (!hn.count(s.nodes[j])) { all = false; break; }
+				if (all) { if (cs.free == 1) pa0 = &gN[s.nodes[c]]; else pb0 = &gN[s.nodes[c]]; }
+			}
 		}
 		const auto &a = *pa0, &b = *pb0;
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;

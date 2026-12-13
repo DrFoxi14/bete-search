@@ -324,6 +324,11 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   capătul liber, stă de-a lungul portativului (|Δ·d0| ≥ |Δ·n0|), iar partea dinspre cap până acolo e transversală. Doar
   ordinea pe trăsătură și proiecțiile pe θ / θ + 90°, nicio lungime; topologia nu se schimbă. Pe V1: tije +10 / −11
   false (79,9 % / 83,1 %), capete identice; L4, corpus, Pen Test / P9 / P10, stres identice.
+  **(capul tras în trăsătura tijei · maratonul #2)** La celălalt capăt: când trăsătura tijei intră în cerneala capului și
+  se termină acolo, segmentul se termină în primul nod (dinspre capătul liber) care e cerneala regiunilor tijei, dacă
+  toate nodurile de acolo până la capăt sunt cerneala lor (acordurile și tija trasă prin cap nu se scurtează). Incidența
+  nod–regiune și ordinea; nicio lungime. Pe V1: tije +1 / −5 false (79,9 % / 83,3 %); L4, corpus, Pen Test / P9 / P10
+  identice; pe paginile de stres se schimbă doar geometria tijelor (capătul dinspre cap), Stratul 4 identic.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula
