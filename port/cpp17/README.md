@@ -333,8 +333,9 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   proprie: Stratul 1 o înghite în rând. În `build.cpp`, două tije vecine (în ordinea pe θ) fără grindă, cu cap, ale căror
   capete libere cad în cerneala aceluiași rând, se leagă printr-o grindă dacă, între ele (fără câte S/4 la capete),
   cerneala rândului din imagine nu are niciun gol și grosimea ei mediană pe normală e ≥ 2 × mediana grosimii acelui rând
-  pe tot portativul (mărime auto-calibrată pe rând, mandatul §7). Pe V1 raportul e bimodal: 54/54 perechi cu grindă
-  desenată ≥ 2, 16/969 fără grindă. Tijele astfel legate ies din semnalul `grindă-ambiguă` (imaginea a hotărât) și își
+  pe tot portativul (mărime auto-calibrată pe rând, mandatul §7). Pe V1 raportul e bimodal: din 1023 de perechi vecine,
+  54 au raportul ≥ 2 și toate au grindă desenată; 969 au raportul < 1,5 (16 dintre ele cu grindă desenată, ratate);
+  niciuna între 1,5 și 2, deci orice prag din [1,5; 2] alege aceleași perechi. Tijele astfel legate ies din semnalul `grindă-ambiguă` (imaginea a hotărât) și își
   pierd alternativa cu același număr de grinzi. Pe V1: grinzi 313 → 330 găsite (46,9 %), precizie 82,7 → 83,4 %;
   capete, tije, L4, corpus, Pen Test / P9 / P10, stres identice.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
