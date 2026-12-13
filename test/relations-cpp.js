@@ -991,10 +991,10 @@ console.log('\n[13] Stratul 3 · capul lipit, capul în afara portativului');
 			check(G.heads.length === 4 && G.heads.every((h) => h.x > 90), `capul în afara portativului: ${G.heads.length} capete, toate pe portativ (${got(G)})`);
 		}
 	}
-	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-lipit').length + sig(q.relations, 'cap-lipit-sens').length, b = sig(q.relations, 'cap-în-afara-portativului').length; return a || b ? `${id}: cap-lipit(-sens) ${a}, în afară ${b}` : null; };
-	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${e ? ' — ' + e : ''}`); }
+	const neg = (id) => { const q = out.get(id); if (!q || !q.ok) return `${id}: ${q ? q.error : 'fără răspuns'}`; const a = sig(q.relations, 'cap-lipit').length + sig(q.relations, 'cap-lipit-sens').length, b = sig(q.relations, 'cap-în-afara-portativului').length, c = sig(q.relations, 'cap-în-cot').length; return a || b || c ? `${id}: cap-lipit(-sens) ${a}, în afară ${b}, în cot ${c}` : null; };
+	for (const [deg] of P) { const e = neg('p' + deg); check(!e, `partitura ${deg}°: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului, 0 cap-în-cot${e ? ' — ' + e : ''}`); }
 	const bad = ptl.map((s) => neg('PT-' + s.truth.id)).filter(Boolean);
-	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului${bad.length ? ' — ' + bad.join('; ') : ''}`);
+	check(!bad.length, `Pen Test, cele ${ptl.length} de scene de bază: 0 semnale cap-lipit / cap-lipit-sens, 0 cap-în-afara-portativului, 0 cap-în-cot${bad.length ? ' — ' + bad.join('; ') : ''}`);
 }
 
 // ------------------------------------------------------------------ [14] Stratul 3 · cheile din imagine (symbols.cpp)

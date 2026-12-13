@@ -1165,6 +1165,103 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			}
 		}
 	}
+	// (capul în cot · maratonul #2) Capul tras din ACEEAȘI trăsătură cu tija: un candidat curat, fără regiune, a cărui muchie
+	//  de CAPĂT (după ultimul nod al trăsăturii, unde Stratul 1 schimbă primitiva) e capul-liniuță, iar restul trăsăturii e
+	//  tija. La un singur capăt al candidatului:
+	//   (i)   în nodul cotului și în vârful muchiei nu se întâlnește nimic în afară de trăsătură și de rânduri (vârful în hârtie
+	//         ori pe o linie);
+	//   (ii)  restul trăsăturii e încă tijă: coarda lui e transversală (T) și își schimbă treapta (P), iar punctele lui merg
+	//         monoton pe normala portativului (o întoarcere mai mare decât lățimea peniței măsurată în acel punct nu e tijă —
+	//         arcul cheii fa urcă și coboară);
+	//   (iii) muchia de capăt e de-a lungul portativului (|Δ·d0| ≥ |Δ·n0|), marchează o singură poziție dar își acoperă
+	//         treapta (linia de mijloc |Δpoz| < 1, cerneala — scheletul ± ½ lățimea peniței măsurată — |Δpoz| ≥ ½, ca la
+	//         `cap-lipit`) și e mai mică decât restul trăsăturii (diagonala ei în cadrul θ < coarda tijei).
+	// Capul: muchia de capăt ca regiune-liniuță; tija se termină în nodul cotului (ieșirea, build). Invariantul: ordinea pe
+	// trăsătură, poziția discretă pe portativ și proiecțiile pe θ / θ + 90° (§7); Stratul 3; mărimi: S, lățimea peniței
+	// (măsurată). Pen Test: capul grăbit e o liniuță trasă din vârful tijei fără ridicarea penei; nicio grosime ori lungime
+	// absolută. Semnalul `cap-în-cot` {stems, regions, note}.
+	if (haveFrame) {
+		const auto d0 = SG->d0, n0 = SG->n0;
+		struct Elbow { int a, k, e; };
+		std::vector<Elbow> elbows;
+		for (const auto& s : strokes) {
+			if (!cand[s.id] || ladder[s.id] || cuspZ[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty() || C.symStroke[s.id] >= 0) continue;
+			if (s.edges.size() < 2 || s.nodes.size() != s.edges.size() + 1) continue;
+			const int nN = (int)s.nodes.size();
+			int got = -1, gotE = -1, nGot = 0;
+			for (int k = 0; k < 2; k++) {
+				const int h = k == 0 ? s.nodes[0] : s.nodes[nN - 1], el = k == 0 ? s.nodes[1] : s.nodes[nN - 2], o = k == 0 ? s.nodes[nN - 1] : s.nodes[0];
+				const int e = k == 0 ? s.edges[0] : s.edges.back();
+				const auto& E = edges[e];
+				if (!((E.a == h && E.b == el) || (E.a == el && E.b == h))) continue;
+				// (i) cotul și vârful: doar trăsătura și rândurile
+				bool clean = true;
+				for (int z : strokesAt[el]) if (z != s.id && !isStaff(z)) clean = false;
+				for (int z : strokesAt[h]) if (z != s.id && !isStaff(z)) clean = false;
+				if (!clean) continue;
+				const int kz = provK(nodes[el].x, nodes[el].y);
+				if (kz < 0) continue;
+				const auto& St = SG->staves[kz];
+				// (ii) restul trăsăturii: (T), (P) pe coarda o → cot, monoton pe normală
+				const double dx = nodes[el].x - nodes[o].x, dy = nodes[el].y - nodes[o].y;
+				const double dU = dx * d0[0] + dy * d0[1], dV = dx * n0[0] + dy * n0[1];
+				if (!(std::fabs(dV) > std::fabs(dU))) continue;
+				const double po = staffPosProv(St, nodes[o].x * d0[0] + nodes[o].y * d0[1], nodes[o].x * n0[0] + nodes[o].y * n0[1]);
+				const double pe = staffPosProv(St, nodes[el].x * d0[0] + nodes[el].y * d0[1], nodes[el].x * n0[0] + nodes[el].y * n0[1]);
+				if (!(std::fabs(pe - po) >= 0.5)) continue;
+				bool inc = true, dec = true;
+				double mx = -1e300, mn = 1e300;
+				for (int e2 : s.edges) {
+					if (e2 == e) continue;
+					const auto& P = edges[e2].points;
+					for (size_t q = 0; q < P.size(); q++) {
+						const double V = P[q][0] * n0[0] + P[q][1] * n0[1], w = q < edges[e2].widths.size() ? edges[e2].widths[q] : 1;
+						if (V < mx - w) inc = false;
+						if (V > mn + w) dec = false;
+						mx = std::max(mx, V); mn = std::min(mn, V);
+					}
+				}
+				if (!inc && !dec) continue;
+				// (iii) muchia de capăt: de-a lungul portativului, o singură poziție care își acoperă treapta, mai mică decât tija
+				const double tx = nodes[h].x - nodes[el].x, ty = nodes[h].y - nodes[el].y;
+				if (!(std::fabs(tx * d0[0] + ty * d0[1]) >= std::fabs(tx * n0[0] + ty * n0[1]))) continue;
+				double pLo = 1e300, pHi = -1e300, iLo = 1e300, iHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300;
+				for (size_t qi = 0; qi < E.points.size(); qi++) {
+					const auto& q = E.points[qi];
+					const double U = q[0] * d0[0] + q[1] * d0[1], V = q[0] * n0[0] + q[1] * n0[1], pp = staffPosProv(St, U, V);
+					pLo = std::min(pLo, pp); pHi = std::max(pHi, pp); uLo = std::min(uLo, U); uHi = std::max(uHi, U); vLo = std::min(vLo, V); vHi = std::max(vHi, V);
+					const double hw = (qi < E.widths.size() ? E.widths[qi] : 0) / 2;
+					for (double dv : {-hw, hw}) { const double pi = staffPosProv(St, U, V + dv); iLo = std::min(iLo, pi); iHi = std::max(iHi, pi); }
+				}
+				if (!(pHi - pLo < 1 && iHi - iLo >= 0.5)) continue;
+				if (!(std::hypot(uHi - uLo, vHi - vLo) < std::hypot(dx, dy))) continue;
+				got = k; gotE = e; nGot++;
+			}
+			if (nGot == 1) elbows.push_back(Elbow{s.id, got, gotE});
+		}
+		for (const auto& b : elbows) {
+			const Stroke& As = strokes[b.a];
+			const int nN = (int)As.nodes.size();
+			Region R;
+			R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
+			double sx = 0, sy = 0; size_t np = 0;
+			R.edges.add(b.e);
+			for (const auto& q : edges[b.e].points) { R.points.push_back(Pair{{q[0], q[1]}}); sx += q[0]; sy += q[1]; np++; }
+			ISet ns;
+			ns.add(edges[b.e].a); ns.add(edges[b.e].b);
+			R.x = sx / np; R.y = sy / np; R.nodes = ns.v;
+			regions.push_back(std::move(R));
+			cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0);
+			const int rid = regions.back().id;
+			CoreStem st;
+			st.id = (int)stems.size(); st.stroke = b.a; st.pos = posOf(As); st.free = 1 - b.k;
+			st.iLo = st.iHi = b.k == 0 ? 1 : nN - 2;
+			st.regions.push_back(rid);
+			signals.push_back(jobj({{"kind", jstr("cap-în-cot")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("candidat curat fără regiune; capul: muchia lui de capăt — de-a lungul portativului, pe o singură poziție care își acoperă treapta, mai mică decât tija —, trasă din aceeași trăsătură cu tija (cotul); restul trăsăturii e tijă (T, P, monotonă pe normală)")}}));
+			stemOf[b.a] = st.id;
+			stems.push_back(std::move(st));
+		}
+	}
 
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
 	// (fața închisă de cap · sprint MUSCIMA) O față de hârtie mărginită de O SINGURĂ masă și, în rest, doar de rânduri și de

@@ -300,6 +300,13 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   grosimea liniei măsurată pe tot rândul — altfel o grindă ori un steag pleacă din vârf de-a lungul liniei (absorbit de
   rând). Stratul 4 o citește ca explicată (ca linia suplimentară). Pe V1: 8 pinteni (7 refuzați de poartă, toți început de
   grindă ori steag MuNG); metrul D-L6: dovedit 5 → 7, 0 minciuni.
+  **(cap-în-cot · maratonul #2)** În `notes.cpp`, capul tras din aceeași trăsătură cu tija: un candidat curat fără regiune a
+  cărui muchie de capăt (Stratul 1 pune un nod acolo unde se schimbă primitiva) e de-a lungul portativului, pe o singură
+  poziție care își acoperă treapta (cerneala, ca la `cap-lipit`) și mai mică decât restul, iar restul trăsăturii rămâne
+  tijă: (T), (P) pe coarda lui și monoton pe normala portativului (toleranța: lățimea peniței măsurată; arcul cheii fa
+  urcă și coboară). În cot și în vârf: doar trăsătura și rândurile. Capul e muchia de capăt (regiune-liniuță), iar tija
+  se termină în nodul cotului (`build.cpp`). Semnalul `cap-în-cot`. Pe V1: capete +11 / 0 false, tije +11 / 0, grinzi
+  găsite +4 (W-07: capetele-liniuță trase fără ridicarea penei); L4, corpus, Pen Test / P9 / P10, stres identice.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula

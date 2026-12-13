@@ -310,7 +310,11 @@ rest, cu celelalte capete în hârtie, în întregime dincolo de vârf și plec�
 treapta, mai mică decât tija): `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. `cap-lipit-sens` — la fel,
 pentru o tijă ale cărei regiuni erau toate pete mai mici decât un cap ori colțuri de grindă (ca la `cap-prin-gol-sens`):
 capul lipit de vârful ei liber o înlocuiește, sensul se răstoarnă: `stems`, `heads` = [capul nou], `masses` = masele
-lăsate, `note`. `cap-în-afara-portativului`
+lăsate, `note`. `cap-în-cot` — capul tras din ACEEAȘI trăsătură cu tija (maratonul #2): un candidat curat fără regiune a
+cărui muchie de capăt (după ultimul nod al trăsăturii) e de-a lungul portativului, pe o singură poziție care își acoperă
+treapta și mai mică decât restul, iar restul trăsăturii e tijă (transversal, își schimbă treapta, monoton pe normală);
+în cot și în vârf doar trăsătura și rândurile: `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. Tija se
+termină în nodul cotului (`x1`…`y2`). `cap-în-afara-portativului`
 — o tijă ale cărei regiuni de cap stau toate înaintea începutului ori după capătul liniilor portativului lor nu se păstrează:
 `strokes`, `heads` (de regulă niciunul), `note`. Formatul binar nu se schimbă.
 `tije-pe-aceeași-parte` — o regiune la care ≥ 2 tije și-ar avea capătul liber de aceeași parte (după normala portativului)

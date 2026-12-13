@@ -361,7 +361,15 @@ Out build(const lines::Result& R) {
 	for (const auto& cs : core.stems) {
 		if (ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];
-		const auto &a = gN[s.ends[0]], &b = gN[s.ends[1]];
+		// (capul în cot) capul e muchia de capăt a trăsăturii tijei: tija se termină în nodul cotului
+		const lines::GNode* pa0 = &gN[s.ends[0]];
+		const lines::GNode* pb0 = &gN[s.ends[1]];
+		if (cs.free >= 0 && cs.regions.size() == 1 && cs.iLo == cs.iHi && cs.iLo > 0 && cs.iLo + 1 < (int)s.nodes.size()) {
+			bool own = false;
+			for (int e : s.edges) if (core.regions[cs.regions[0]].edges.has(e)) own = true;
+			if (own) { if (cs.free == 1) pa0 = &gN[s.nodes[cs.iLo]]; else pb0 = &gN[s.nodes[cs.iLo]]; }
+		}
+		const auto &a = *pa0, &b = *pb0;
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
 		const Prov pa = provAt(mx, my);
 		const auto ids = primOf({cs.stroke});
