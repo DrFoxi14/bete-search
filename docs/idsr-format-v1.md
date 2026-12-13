@@ -302,13 +302,15 @@ dincolo de vârf pe axa tijei, la un gol mai scurt decât tija, reciproc cea mai
 [capul], `note`. Capul e plin; când bucata are trăsături (nu o masă), regiunea lui e o „liniuță” (punctele trăsăturilor,
 ca un inel, fără hârtie închisă) — în fișier, un cap ca oricare altul. Vârful e liber și când îl ating doar trăsături
 moarte rămase pe treapta lor (întinderea pozițiilor < ½: cârligul peniței). `cap-prin-gol-sens` — o tijă ale cărei regiuni
-erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S) ori colțuri de grindă (din masă, doar prin trăsături
+erau toate pete mai mici decât un cap (raza înscrisă < 0,2 S), inele mici (maratonul #2: nici forma umplută a inelului —
+fețele lui și scheletul, față de conturul exterior, plus jumătate din lățimea peniței — nu cuprinde un disc de 0,2 S;
+bucla din colțul grindă–tijă ori a unui steag) ori colțuri de grindă (din masă, doar prin trăsături
 netransversale, se ajunge la altă tijă) își ia capul prin gol dincolo de vârful ei liber: `stems` =
 [tija], `heads` = [capul nou], `masses` = masele petelor / colțurilor lăsate (ca în `G.unexplained`), `note`. Formatul binar nu se schimbă.
 `cap-lipit` — un candidat de tijă curat fără regiune devine tijă cu capul în cerneala lipită de vârful lui (izolată în
 rest, cu celelalte capete în hârtie, în întregime dincolo de vârf și plecând de la el, pe o singură poziție care își acoperă
 treapta, mai mică decât tija): `stems` = [tija], `heads` = [capul — o „liniuță”, plin], `note`. `cap-lipit-sens` — la fel,
-pentru o tijă ale cărei regiuni erau toate pete mai mici decât un cap ori colțuri de grindă (ca la `cap-prin-gol-sens`):
+pentru o tijă ale cărei regiuni erau toate pete mai mici decât un cap, inele mici ori colțuri de grindă (ca la `cap-prin-gol-sens`):
 capul lipit de vârful ei liber o înlocuiește, sensul se răstoarnă: `stems`, `heads` = [capul nou], `masses` = masele
 lăsate, `note`. `cap-în-cot` — capul tras din ACEEAȘI trăsătură cu tija (maratonul #2): un candidat curat fără regiune a
 cărui muchie de capăt (după ultimul nod al trăsăturii) e de-a lungul portativului, pe o singură poziție care își acoperă

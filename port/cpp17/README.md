@@ -307,6 +307,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   urcă și coboară). În cot și în vârf: doar trăsătura și rândurile. Capul e muchia de capăt (regiune-liniuță), iar tija
   se termină în nodul cotului (`build.cpp`). Semnalul `cap-în-cot`. Pe V1: capete +11 / 0 false, tije +11 / 0, grinzi
   găsite +4 (W-07: capetele-liniuță trase fără ridicarea penei); L4, corpus, Pen Test / P9 / P10, stres identice.
+  **(inelul mai mic decât un cap · maratonul #2)** Sensul răsturnat (`cap-prin-gol-sens`, `cap-lipit-sens`) primește și
+  tijele al căror cap ales e un INEL mic: bucla din colțul grindă–tijă ori a unui steag, citită drept cap gol. Măsura e
+  aceeași ca la pete (raza discului înscris < 0,2 S), luată pe inelul UMPLUT (`ringInR`): hârtia de afară se umple pe o
+  rețea de 1 px din scheletul muchiilor (legate de nodurile lor), iar raza e distanța până la conturul exterior plus
+  jumătate din lățimea peniței măsurată acolo — tija trasă prin capul gol (o coardă) nu-l micșorează (W-40: doimea cu
+  tija trasă prin cap 0,48 S, bucla din colțul tijei 0,19 S). Răsturnarea cere în continuare capul valid de la vârful
+  liber. Pe V1: capete
+  +5 / −3 false, tije +2 / 0; L4, corpus, Pen Test / P9 / P10, stres identice.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula
