@@ -95,7 +95,7 @@ struct ImgStaves { bool ok = false; double th = 0, t = 0, D = 0, fx = 1, fy = 1;
 ImgStaves staffImage(const lines::InkModel& M, double fx, double fy);
 // fuziunea: candidații Stratului 2 aliniați cu un portativ din imagine se unesc și primesc trăsăturile din banda liniilor;
 // cei contrazis de imagine (ferestre decalate) cad; un portativ din imagine fără candidat devine portativ nou
-StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS);
+StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS, const lines::InkModel* M = nullptr);
 
 // ------------------------------------------------------------------ 3. geometria portativelor (doar ieșire și ordine)
 struct RowRef { int staff = -1, row = -1; };

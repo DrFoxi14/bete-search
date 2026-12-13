@@ -168,6 +168,21 @@ amestecate. Pe V1: portative stricte 93 → 94 / 94 (W-40 portativul 2: linia de
 când fuziunea schimbă ceva): `portativ-din-imagine`
 `{action: nou | completat | unit | fără-rânduri, cols, added, dropped, note}` și, pe pagină, `portative-imagine`
 `{thetaDeg, t, D, staves}`. Pe V1: portative OK 40 → 91 / 94, 0 amestecate; grinzi găsite 148 → 226.
+**Interiorul rândului** (maratonul #2): la un candidat aliniat, bucata din bandă din interiorul întinderii rândului
+intră și ea în rând când (1) cerneala liniei de-a lungul ei, fără câte D/4 la capete, are grosimea mediană pe normală
+sub dublul medianei grosimii aceleiași linii pe tot portativul (rularea pe normală care conține cerneala cea mai
+apropiată de linie, la ≤ 1,5 t, plafonată la D — mărime auto-calibrată pe linie, mandatul §7) și (2) nu e urma unui
+simbol pe linie. Partea unui capăt de bucată = în ce parte a normalei ies din banda liniei celelalte trăsături din
+nodul lui (punctul lor cel mai depărtat de linie, dincolo de 1,5 t). Refuzată: (i) bucata cu un capăt din care nu iese
+nimic (fără masă) și cu celălalt atins dintr-o singură parte — continuă pe linie trăsătura care se oprește pe ea
+(grinda trasă din vârful tijei de-a lungul liniei, P2a#2; conturul unui cap, P4b#2); (ii) peretele: ambele capete
+atinse din aceeași singură parte, iar trăsăturile lor se leagă prin cerneală care nu e linie (trăsăturile benzii ori
+ale rândurilor alungite pe θ nu contează) în întinderea bucății ± D — capul gol culcat pe linie (P9 P1-1.S8.φ0).
+Bucățile liniei dintre tijele unui grup cu grinzi (W-07, W-37, W-43) rămâneau trăsături neexplicate care atingeau
+tijele. Pe V1 (cu tija sub grindă, mai jos): capete 1894 → 1941 (76,4 %), precizie 81,3 → 81,8 %; tije 1868 → 1906
+(81,6 %), precizie 83,3 → 83,5 %; grinzi găsite 330 → 349 (49,6 %), precizie 83,4 → 89,9 %; L4 0 minciuni, `dovedit` 7
++ 1 rezolvat (identic). Fără (2), Pen Test pierdea P2a#2, P4b#2 și P9 P1-1.S8.φ0; cu (2) Pen Test / P9 identice, P10
++1 (P10a#1 `m.durate`); pe 26 × 1 imaginea doar completează un rând (`completat`, nimic scos).
 
 Geometria de ieșire (`staffGeometry`) rămâne neschimbată.
 
@@ -338,6 +353,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   niciuna între 1,5 și 2, deci orice prag din [1,5; 2] alege aceleași perechi. Tijele astfel legate ies din semnalul `grindă-ambiguă` (imaginea a hotărât) și își
   pierd alternativa cu același număr de grinzi. Pe V1: grinzi 313 → 330 găsite (46,9 %), precizie 82,7 → 83,4 %;
   capete, tije, L4, corpus, Pen Test / P9 / P10, stres identice.
+  **(tija sub grindă · maratonul #2)** În `build.cpp`, după `keep`: o tijă cu cap și fără grindă al cărei vârf liber cade
+  în deschiderea unei grinzi — pe θ strict între două tije ale ei de pe același portativ, toate cu vârful liber de
+  aceeași parte a capului ca ea, iar grinda trece dincolo de vârf (pe normală: cap, vârf, grindă) — primește a doua
+  citire: în grupa grinzii, cu numărul de grinzi al celei mai mici dintre tijele vecine (≥ 1). Semnal `grindă-ambiguă`
+  („sub grindă” / „fără grindă”); Stratul 4 nu afirmă citirea fără grindă decât dacă ecuația o alege. Ordinea pe θ și
+  pe normală; nicio lungime. Măsurat pe interiorul rândului fără poarta urmei de simbol: fără ea, două măsuri W-05
+  afirmau o grupă citită greșit (tija oprită înainte de grinda ei); cu ea, 0 minciuni. Pe V1 (forma portată) 36 de tije
+  primesc semnalul: toate cele 25 potrivite cu MuNG sunt în grindă, 11 sunt tije false (litere, alterații).
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula
@@ -734,7 +757,9 @@ celulă cu celulă:
     node test/idsr-format.js          # formatul .idsr: paritatea C++ / JS, recodarea identică, fișierele corupte
     node test/app-e2e.js              # aplicația (server, API, browser headless dacă există)
     node test/relations-cpp.js        # 0° / 19°: 4 eșecuri cunoscute (D-S1-2, grinzile multiple); [2] vârful comun:
-                                      #   pozitiv (corpusul de simboluri) și negativ (note, acorduri) — toate trec;
+                                      #   pozitiv (corpusul de simboluri) și negativ (note, acorduri) — trec, afară
+                                      #   de 1 eșec cunoscut din maratonul #2: F2.mână-rapid.2 (c), bucla steagului
+                                      #   de la vârful liber al tijei acum citite e cap gol fals (fără afirmație L4);
                                       #   [3] inelul cu bară și SENSD — toate trec
 
 plus, în afara suitei: paginile de stres (`stress()` din `test/pentest-scenes.js`: 1×26, 13×2, 26×1 — ieșirea completă,

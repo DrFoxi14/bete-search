@@ -127,7 +127,9 @@ const G0 = run(0), G19 = run(19);
 //   POZITIV — martori din corpusul de simboluri (test/corpus/gen.js, adevărul scris înainte de rulare), fiecare cu petele
 //   lui declarate prin simbolurile adevărate care le fac (etichetele generatorului: T<n> tija notei n, F<n>.<k> steagurile
 //   ei, Q… cheia): joncțiunea tijă–steag (F2) ori capătul comun al trăsăturilor unei chei (F8f fa, F8d do de mână).
-//   (a) pe fiecare pată declarată e emis un semnal `vârf-comun` ale cărui trăsături sunt toate cerneala ei; (b) orice semnal
+//   (a) pe fiecare pată declarată e emis un semnal `vârf-comun` ale cărui trăsături sunt toate cerneala ei — afară de
+//   petele tijă + steag a căror tijă e acum citită (maratonul #2, interiorul rândului: bucata liniei care îi atingea vârful
+//   intră în rând): (a′) o tijă detectată e cerneala ei și poartă un cap adevărat; (b) orice semnal
 //   `vârf-comun` numește doar cerneală care NU e a unui cap și nu numește capete sau tije; (c) niciun cap detectat nu stă pe
 //   cerneala unei pete declarate (fără regulă: capul fals al joncțiunii — verificarea nu depinde de semnal); (d) fiecare
 //   bară detectată e o bară adevărată (F8d: coloana cheii do, eliberată de pată, devenea bară fără păstrarea regiunii).
@@ -142,17 +144,17 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
 	const VC_POS = [
-		{ id: 'F2.tipar-curat.1', at: [['Tm1n8.5', 'Fm1n8.5']] },
+		{ id: 'F2.tipar-curat.1', at: [['Tm1n8.5', 'Fm1n8.5']], read: ['Tm1n8.5'] },
 		{ id: 'F2.tipar-curat.2', at: [['Fm0n15.5']] },
-		{ id: 'F2.tipar-greu.0', at: [['Tm1n8.5', 'Fm1n8.5'], ['Fm0n19']] },
-		{ id: 'F2.mână-rapid.2', at: [['Tm0n19', 'Fm0n19']] },
+		{ id: 'F2.tipar-greu.0', at: [['Tm1n8.5', 'Fm1n8.5'], ['Fm0n19']], read: ['Tm1n8.5'] },
+		{ id: 'F2.mână-rapid.2', at: [['Tm0n19', 'Fm0n19']], read: ['Tm0n19'] },
 		{ id: 'F8f.tipar-greu.0', at: [['Qm0c1.8']], sym: 'cheie-fa' },
 		{ id: 'F8d.mână-rapid.2', at: [['Qm0c2']], sym: 'cheie-do' },
 	];
 	const inCusp = (tag, P) => P.some((p) => tag === p || tag.startsWith(p + '.'));
 	const cusps = (G) => (G.signals || []).filter((s) => s.kind === 'vârf-comun');
 	const byId = new Map(GEN.list().map((s) => [s.id, s]));
-	const pos = VC_POS.map((w) => Object.assign(byId.get(w.id).make(), { at: w.at, sym: w.sym }));
+	const pos = VC_POS.map((w) => Object.assign(byId.get(w.id).make(), { at: w.at, sym: w.sym, read: w.read || [] }));
 	const ptl = PS.list().map((s) => s.make());
 	const out = EC.runBatch([
 		...pos.map((s) => ({ id: s.id, image: { gray: s.gray, width: s.w, height: s.h }, meter: '4/4' })),
@@ -188,6 +190,17 @@ console.log('\n[2] Stratul 3 · vârful comun (P-SYM1): pozitiv pe corpusul de s
 				for (const y of sy) for (const e of y.edges) pts.push(...gr.edges[e].points);
 				const off = pts.filter(([x, yy]) => { const [t] = vote([[x, yy]], (k) => !k.startsWith('L')); return t && !inCusp(t, P); }).length;
 				check(sy.length === 1 && pts.length > 0 && !off, `${scn.id}: ${scn.sym} pe pata ${P.join(' + ')} (${sy.length} simboluri, ${pts.length} puncte, ${off} pe altă cerneală)`);
+				continue;
+			}
+			const rd = P.find((p) => scn.read.includes(p));
+			if (rd) {
+				// (a′) tija petei e citită (interiorul rândului, maratonul #2): o tijă detectată e cerneala ei și poartă un cap
+				// adevărat; joncțiunea e partea ei liberă, nu mai e vârf comun (capul fals rămâne verificat la (c))
+				//  (votul pe vecinătatea 3 × 3 a coardei: tija sintetică înclinată e subțire, coarda dreaptă o atinge în puține puncte)
+				const near3 = (P) => { const q = []; for (const [x, y] of P) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) q.push([x + dx, y + dy]); return q; };
+				const vs = G.stems.map((t) => { const [vt] = vote(near3(seg(t.x1, t.y1, t.x2, t.y2)), (k) => !k.startsWith('L')); return { t, vt }; }).filter((x) => x.vt === rd);
+				const okH = vs.filter((x) => (x.t.heads || []).some((hid) => { const h = G.heads.find((q) => q.id === hid); if (!h) return false; const [vh] = vote([[h.x, h.y]], (k) => !k.startsWith('L')); return vh && headTags.has(vh); }));
+				check(vs.length === 1 && okH.length === 1, `${scn.id}: tija ${rd} citită, cu un cap adevărat (${vs.map((x) => '#' + x.t.id + ' capete ' + JSON.stringify(x.t.heads)).join('; ') || 'nicio tijă'})`);
 				continue;
 			}
 			const hit = sig.filter((x) => x.tags.length >= 2 && x.tags.every((t) => t && inCusp(t, P)));
@@ -334,8 +347,9 @@ console.log('\n[3] Stratul 3 · inelul cu bară (RBAR) și bucla de contur (SENS
 // imaginea nu se folosește), absorbția trăsăturilor din bandă fără vârf liber în interiorul portativului.
 //   POZITIV — P10d#5 (două portative, Mensurstrich: graful nu le găsea): portativele adevărate, cu semnalul
 //   `portativ-din-imagine`. NEGATIV — pagina de stres 26 × 1 (latura scurtă a paginii nu câștigă θ: energia e raportată la
-//   întinderea proiecției): 26 de portative, niciun semnal `portativ-din-imagine`; partitura de la [1] (0° / 19°): 2
-//   portative, niciun portativ `nou` din imagine.
+//   întinderea proiecției): 26 de portative; imaginea doar completează rândurile grafului (maratonul #2: interiorul
+//   rândului primește bucățile subțiri ale liniei — `completat`, nimic scos; înainte, niciun semnal), iar portativele ei
+//   sunt cele 26; partitura de la [1] (0° / 19°): 2 portative, niciun portativ `nou` din imagine.
 console.log('\n[4] Stratul 2 · portativele din imagine (staffImage + fuseImageStaves)');
 {
 	const PS = require('./pentest-scenes.js');
@@ -357,7 +371,11 @@ console.log('\n[4] Stratul 2 · portativele din imagine (staffImage + fuseImageS
 	else {
 		const G = rn.relations;
 		check(G.staves.length === 26, `P10s#26x1: 26 de portative (${G.staves.length})`);
-		check(!img(G).length, `P10s#26x1: niciun semnal portativ-din-imagine (${img(G).length})`);
+		// (interiorul rândului · maratonul #2) imaginea, cu θ-ul ei, poate doar COMPLETA rândurile grafului cu bucățile subțiri
+		// ale liniei din interior (niciun portativ nou ori fără rânduri, nicio trăsătură scoasă), iar portativele ei sunt cele 26
+		const IMG = (G.staffSignals || []).filter((s) => s.kind === 'portative-imagine');
+		check(img(G).every((s) => s.action === 'completat' && s.dropped === 0) && IMG.every((s) => s.staves === 26),
+			`P10s#26x1: imaginea doar completează rândurile (${img(G).map((s) => `${s.action} +${s.added} −${s.dropped}`).join(', ') || 'niciun semnal'}; portative-imagine ${IMG.map((s) => s.staves + ' la θ ' + s.thetaDeg + '°').join(', ') || '–'})`);
 	}
 	for (const [deg, G] of [[0, G0], [19, G19]]) if (G) {
 		const nou = img(G).filter((s) => s.action === 'nou');

@@ -14,8 +14,10 @@
 //      cerneală la poziția lor (golurile ≤ D).
 // Fuziunea cu candidații din graf (staffCore), doar dacă direcția rândurilor lor e la ≤ 6° de θ: rândurile primesc
 // trăsăturile deschise ale Stratului 1 care stau la ≤ 1.5 t de o linie (cel mult t puncte în afară) și sunt alungite de-a
-// lungul ei, fără vârf liber în interiorul portativului și, la un candidat existent, doar dincolo de întinderea rândului
-// lui; un candidat aliniat (rang k ↔ linia k, în ordine sau inversă) se unește, unul contrazis (rangurile pe alte linii:
+// lungul ei, fără vârf liber în interiorul portativului și, la un candidat existent, dincolo de întinderea rândului
+// lui ori, în interior, doar dacă cerneala liniei nu e îngroșată de-a lungul ei (< 2 × grosimea mediană a liniei) și
+// bucata nu e urma unui simbol pe linie (continuarea unei trăsături oprite pe linie, peretele unei fețe); un
+// candidat aliniat (rang k ↔ linia k, în ordine sau inversă) se unește, unul contrazis (rangurile pe alte linii:
 // fereastra decalată) cade, iar un portativ din imagine fără candidat devine portativ nou dacă fiecare linie are cel
 // puțin o trăsătură.
 #pragma STDC FP_CONTRACT OFF
@@ -248,7 +250,7 @@ ImgStaves staffImage(const lines::InkModel& M, double fx, double fy) {
 	return out;
 }
 
-StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS) {
+StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& IS, const lines::InkModel* M) {
 	if (!IS.ok || IS.staves.empty()) return SC;
 	const auto& strokes = T.strokes;
 	const auto& edges = T.g->edges;
@@ -314,6 +316,86 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 	//  pieptene (V1: ~120 de bucăți lungi respinse de 3–47 puncte la 3,1–5,5 px, ~65 rămâneau fără rând).
 	const int NS = (int)IS.staves.size();
 	std::vector<std::array<std::vector<int>, 5>> band(NS), elbow(NS);
+	// (interiorul rândului · maratonul #2) grosimea liniei k din imagine la abscisa u: rularea pe normală care conține
+	// cerneala cea mai apropiată de linie (la ≤ tol), plafonată la D de fiecare parte; mediana ei pe toată întinderea
+	// portativului e grosimea liniei (auto-calibrată pe linie, mandatul §7). O bucată din bandă e „subțire” dacă mediana
+	// grosimii liniei de-a lungul ei (fără câte D/4 la capete, unde o taie simbolurile) rămâne sub dublul ei.
+	auto inkW = [&](double U, double V) { if (!M) return false; const long x = std::lround(U * c - V * s), y = std::lround(U * s + V * c); return x >= 0 && y >= 0 && x < M->W - 2 && y < M->H - 2 && M->m[(size_t)(y + 1) * M->W + x + 1] != 0; };
+	auto runAt = [&](const ImgStaff& S, int k, double u) {
+		const double v = S.vAt(k, u);
+		double v0 = 0;
+		bool f = false;
+		for (int d = 0; d <= (int)std::ceil(tol) && !f; d++) for (int sg : {1, -1}) { if (d == 0 && sg < 0) continue; if (inkW(u, v + sg * d)) { v0 = v + sg * d; f = true; break; } }
+		if (!f) return 0.0;
+		int lo = 0, hi = 0;
+		while (hi - lo <= D && inkW(u, v0 + lo - 1)) lo--;
+		while (hi - lo <= D && inkW(u, v0 + hi + 1)) hi++;
+		return (double)(hi - lo + 1);
+	};
+	std::map<std::pair<int, int>, double> lineMed;
+	auto lineMedian = [&](int si, int k) {
+		const auto key = std::make_pair(si, k);
+		auto it = lineMed.find(key);
+		if (it != lineMed.end()) return it->second;
+		const ImgStaff& S = IS.staves[si];
+		std::vector<double> v;
+		for (double u = S.u0; u <= S.u1; u += 1) { const double r = runAt(S, k, u); if (r > 0) v.push_back(r); }
+		return lineMed[key] = medianD(v);
+	};
+	auto thinOnLine = [&](int si, int k, int z) {
+		if (!M) return false;
+		const double m = lineMedian(si, k);
+		if (!(m > 0)) return false;
+		std::vector<double> v;
+		const double ea = uv[z].ua + D / 4, eb = uv[z].ub - D / 4;
+		for (double u = ea; u <= eb; u += 1) v.push_back(runAt(IS.staves[si], k, u));
+		if (v.empty()) return false;
+		return medianD(v) < 2 * m;
+	};
+	// (interiorul rândului · maratonul #2) bucata nu e o urmă a unui simbol desenată pe linie. Partea unui capăt de bucată:
+	// trăsăturile din nodul lui (afară de ea) care ies din banda liniei — punctul lor cel mai depărtat de linie, pe
+	// normală, dincolo de tol — după partea în care ies (1 = +n, 2 = −n, 3 = ambele, 0 = niciuna). Refuzate:
+	//  (i) un capăt fără nimic care iese (0, fără masă) și celălalt atins dintr-o singură parte (1 / 2): bucata continuă pe
+	//      linie trăsătura care se oprește pe ea — grinda trasă din vârful tijei de-a lungul liniei (P2a#2), conturul unui
+	//      cap pe linie (P4b#2); sub Single-Pen linia singură nu le deosebește;
+	//  (ii) peretele: ambele capete atinse din aceeași singură parte, iar trăsăturile lor se leagă printr-o cerneală care
+	//      nu e linie (trăsăturile benzii ori ale rândurilor de-a lungul lui θ nu contează), în întinderea bucății ± D —
+	//      bucata închide atunci o față cu ele: peretele unui cap gol culcat pe linie (P9 P1-1.S8.φ0).
+	//  Bucata dintre două simboluri care traversează ori ating linia, ori cea care atinge o masă, rămâne „subțire”.
+	std::vector<char> isBand(N, 0);
+	auto sideMask = [&](int si, int k, int z, int n) {
+		int mask = 0;
+		for (int y : T.strokesAt[n]) {
+			if (y == z || uv[y].p.empty()) continue;
+			double best = 0;
+			for (const auto& q : uv[y].p) { const double dv = q[1] - IS.staves[si].vAt(k, q[0]); if (std::fabs(dv) > std::fabs(best)) best = dv; }
+			if (std::fabs(best) > tol) mask |= best > 0 ? 1 : 2;
+		}
+		return mask;
+	};
+	auto notSymbolTrace = [&](int si, int k, int z) {
+		if (strokes[z].ends.size() != 2) return false;
+		const int a = strokes[z].ends[0], b = strokes[z].ends[1];
+		const int ma = sideMask(si, k, z, a), mb = sideMask(si, k, z, b);
+		const bool Ma = !T.g->nodes[a].masses.empty(), Mb = !T.g->nodes[b].masses.empty();
+		if ((!ma && !Ma && (mb == 1 || mb == 2)) || (!mb && !Mb && (ma == 1 || ma == 2))) return false; // (i)
+		if (ma != mb || ma == 0 || ma == 3) return true;
+		// (ii) peretele
+		const double lo = uv[z].ua - D, hi = uv[z].ub + D;
+		auto inside = [&](int y) { if (uv[y].p.empty()) return false; for (const auto& q : uv[y].p) if (q[0] < lo || q[0] > hi) return false; return true; };
+		auto lineLike = [&](int y) { if (!isBand[y]) return false; if (uv[y].e.size() != 2) return true; return std::fabs(uv[y].e[1][1] - uv[y].e[0][1]) <= std::fabs(uv[y].e[1][0] - uv[y].e[0][0]); };
+		std::vector<char> seen(N, 0);
+		std::vector<int> st;
+		for (int y : T.strokesAt[a]) if (y != z && !lineLike(y) && inside(y)) { seen[y] = 1; st.push_back(y); }
+		while (!st.empty()) {
+			const int y = st.back(); st.pop_back();
+			for (int n : strokes[y].ends) {
+				if (n == b) return false;
+				for (int w : T.strokesAt[n]) if (w != z && !seen[w] && !lineLike(w) && inside(w)) { seen[w] = 1; st.push_back(w); }
+			}
+		}
+		return true;
+	};
 	const double hD = 0.5 * D;
 	for (int z = 0; z < N; z++) {
 		const UV& o = uv[z];
@@ -354,6 +436,8 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 	struct RK { int st = -1, r = -1; };
 	std::vector<RK> rankOf(N);
 	for (int j = 0; j < (int)SC.staves.size(); j++) for (int r = 0; r < 5; r++) for (int z : SC.staves[j].rows[r]) rankOf[z] = RK{j, r};
+	for (const auto& A : band) for (const auto& L : A) for (int z : L) isBand[z] = 1;
+	for (int j = 0; j < (int)SC.staves.size(); j++) for (int r = 0; r < 5; r++) for (int z : SC.staves[j].rows[r]) isBand[z] = 1;
 	std::vector<char> consumed(SC.staves.size(), 0), taken(N, 0);
 	StaffCore out;
 	out.signals = SC.signals;
@@ -410,11 +494,22 @@ StaffCore fuseImageStaves(const Topo& T, const StaffCore& SC, const ImgStaves& I
 			std::vector<char> inRow(N, 0), elig(N, 0);
 			// (un candidat din graf aliniat își păstrează interiorul: rândul lui crește doar dincolo de capetele întinderii lui —
 			//  în interior, cerneala din bandă poate fi peretele comun al unui cap cu linia, ambiguu sub Single-Pen)
+			// (interiorul rândului · maratonul #2) ... afară de bucata SUBȚIRE: în interior, o bucată din bandă intră în rând
+			//  dacă imaginea nu arată o a doua urmă de peniță pe linie de-a lungul ei (grosimea mediană a liniei sub dublul
+			//  grosimii ei pe tot portativul). O grindă ori peretele unui cap culcat pe linie îngroașă cerneala liniei; bucata
+			//  liniei dintre două simboluri rămâne cât linia. Fără ea, bucățile liniei dintre tijele unui grup cu grinzi (W-07,
+			//  W-43) rămâneau trăsături neexplicate și murdăreau tijele care le ating. Pen Test: o linie e linie cu orice
+			//  peniță; o grindă ori un cap trase pe linie adaugă cerneală pe normală; o trăsătură suprapusă exact peste linie nu
+			//  se vede pentru nimeni (ca la grinda pe linie și la poarta pintenului). Invariantul: banda liniei (neschimbată) și
+			//  comparația cu grosimea aceleiași linii pe pagină; nicio mărime în pixeli. Stratul 2.
+			//  Linia singură nu deosebește însă o urmă de același pix suprapusă exact peste ea: bucata care continuă pe linie
+			//  o trăsătură oprită pe linie ori închide o față cu cerneala de la capetele ei rămâne în afara rândului
+			//  (`notSymbolTrace`; incidența, partea pe normală, conexiunea în întinderea bucății ± D).
 			double ra = 1e300, rb = -1e300;
 			for (int z : St.rows[k]) { inRow[z] = 1; if (!uv[z].p.empty()) { ra = std::min(ra, uv[z].ua); rb = std::max(rb, uv[z].ub); } }
 			std::vector<int> cand;
 			for (int z : band[si][k]) if (!taken[z] && (rankOf[z].st < 0 || consumed[rankOf[z].st])) {
-				if (!aligned.empty() && ra <= rb && !(uv[z].ub <= ra || uv[z].ua >= rb)) continue;
+				if (!aligned.empty() && ra <= rb && !(uv[z].ub <= ra || uv[z].ua >= rb) && !(thinOnLine(si, k, z) && notSymbolTrace(si, k, z))) continue;
 				cand.push_back(z); elig[z] = 1;
 			}
 			// (vârful liber: un capăt din interiorul portativului fără nicio altă trăsătură și fără masă — un fragment de steag,

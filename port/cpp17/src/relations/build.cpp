@@ -42,7 +42,7 @@ Out build(const lines::Result& R) {
 	StaffCore SC;
 	if (topo) SC = staffCore(T);
 	// (sprint MUSCIMA, Blocul 1) portativele din imagine: unesc / completează / înlocuiesc candidații din graf
-	if (topo && R.model) SC = fuseImageStaves(T, SC, staffImage(*R.model, R.fx, R.fy));
+	if (topo && R.model) SC = fuseImageStaves(T, SC, staffImage(*R.model, R.fx, R.fy), R.model.get());
 	StaffGeom SG;
 	const bool hasSG = !SC.staves.empty();
 	if (hasSG) SG = staffGeometry(T, SC, lines);
@@ -853,6 +853,59 @@ Out build(const lines::Result& R) {
 			rowBeamStems.insert(st.id);
 		}
 	}
+	// (tija sub grindă · maratonul #2) O tijă cu cap și fără grindă al cărei vârf liber cade în deschiderea unei grinzi —
+	// pe θ strict între două tije ale ei de pe același portativ, toate cu vârful liber de aceeași parte a capului ca ea, iar
+	// grinda trece dincolo de vârf (pe normală: cap, vârf, grindă) — are a doua citire: în grupa grinzii (tija oprită
+	// înainte de grindă), cu numărul de grinzi al celei mai mici dintre tijele vecine ale grinzii (≥ 1). Semnal
+	// `grindă-ambiguă` („sub grindă” / „fără grindă”): Stratul 4 nu afirmă citirea fără grindă decât dacă ecuația o
+	// alege. Pe V1 (cu interiorul rândului) 25 din 25 de tije potrivite cu MuNG sunt în grindă, iar 11 tije false (litere,
+	// alterații) primesc și ele doar ambiguitatea — de aceea e o variabilă, nu o legătură. Fără ea, bucățile liniei care
+	// atingeau vârful tijei (neexplicate, regula a2) erau singura gardă: cu interiorul rândului (măsurat înainte de poarta
+	// urmei de simbol din `staffimg.cpp`) două măsuri W-05 afirmau o grupă citită greșit.
+	// Pen Test: o tijă grăbită se poate opri înainte de grinda ei fără să iasă din grupă; ordinea pe θ și pe normală
+	// rezistă oricărei peniței. Invariantul: ordinea (nicio lungime, nicio distanță). Stratul 3.
+	std::vector<JV> ubSignals;
+	{
+		auto tipOf = [&](const IStem& st, double& U, double& V, double& Vh) {
+			const double fx = st.headEnd == 0 ? st.x2 : st.x1, fy = st.headEnd == 0 ? st.y2 : st.y1, hx = st.headEnd == 0 ? st.x1 : st.x2, hy = st.headEnd == 0 ? st.y1 : st.y2;
+			U = fx * d0[0] + fy * d0[1]; V = fx * n0[0] + fy * n0[1]; Vh = hx * n0[0] + hy * n0[1];
+		};
+		std::unordered_map<int, size_t> idx;
+		for (size_t i = 0; i < keep.size(); i++) idx[keep[i].id] = i;
+		for (auto& st : keep) {
+			if (st.headEnd < 0 || st.heads.empty() || !st.beams.empty() || !st.altBeamCounts.empty() || st.staff < 0) continue;
+			double U, V, Vh;
+			tipOf(st, U, V, Vh);
+			const double sg = V > Vh ? 1 : -1;
+			for (const auto& B : beams) {
+				int cl = -1, cr = -1;
+				double ul = -js::INF, ur = js::INF;
+				bool side = true;
+				int n = 0;
+				for (int sid : B.stems) {
+					auto it = idx.find(sid);
+					if (it == idx.end()) continue;
+					const IStem& o = keep[it->second];
+					if (o.staff != st.staff || o.headEnd < 0) continue;
+					double Uo, Vo, Vho;
+					tipOf(o, Uo, Vo, Vho);
+					if ((Vo > Vho ? 1 : -1) != sg) side = false;
+					n++;
+					if (Uo < U && Uo > ul) { ul = Uo; cl = o.beamCount; }
+					if (Uo > U && Uo < ur) { ur = Uo; cr = o.beamCount; }
+				}
+				if (n < 2 || !side || cl < 0 || cr < 0) continue;
+				const double ua = B.x1 * d0[0] + B.y1 * d0[1], ub = B.x2 * d0[0] + B.y2 * d0[1];
+				if (!(std::min(ua, ub) <= U && U <= std::max(ua, ub)) || ua == ub) continue;
+				const double va = B.x1 * n0[0] + B.y1 * n0[1], vb = B.x2 * n0[0] + B.y2 * n0[1], bv = va + (vb - va) * (U - ua) / (ub - ua);
+				if (!((bv - V) * sg >= 0)) continue;
+				const int c = std::max(1, std::min(cl, cr));
+				st.altBeamCounts.push_back(c);
+				ubSignals.push_back(jobj({{"kind", jstr("grindă-ambiguă")}, {"stems", jints(std::vector<int>{st.id})}, {"readings", jstrs({"sub grindă", "fără grindă"})}, {"note", jstr("vârful liber al tijei cade în deschiderea unei grinzi, de aceeași parte, înaintea ei")}}));
+				break;
+			}
+		}
+	}
 	const auto& finalStems = keep;
 	std::vector<OBeamStem> beamStem;
 	for (const auto& st : finalStems) for (int b : st.beams) beamStem.push_back(OBeamStem{b, st.id});
@@ -1362,6 +1415,7 @@ Out build(const lines::Result& R) {
 	for (const auto& sg : fillSignals) all.push_back(&sg);
 	for (const auto& sg : posSignals) all.push_back(&sg);
 	for (const auto& sg : sideSignals) all.push_back(&sg);
+	for (const auto& sg : ubSignals) all.push_back(&sg);
 	for (const JV* sg : all) {
 		std::vector<int> ids;
 		const bool gAmb = sg->get("kind")->s == "grindă-ambiguă";
