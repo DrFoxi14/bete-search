@@ -319,6 +319,11 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   linie ori în colțul grinzii nu mai blochează sensul unei pătrimi): V1 capete +3 / −1 false, grinzi +1; corpus
   rebaseline `4625fe2bf3a180fd` (F2.mână-îngrijit.0 m1: `necitit` → `incomplet`/a2 cu toate cele 6 note citite;
   97 / 97 corecte, 0 minciuni).
+  **(colțul grinzii în trăsătura tijei · maratonul #2)** Când Stratul 1 trage tija și grinda ei într-o singură trăsătură
+  (D-2d-11), segmentul de ieșire al tijei (`build.cpp`) se termină în nodul de după care restul trăsăturii, până la
+  capătul liber, stă de-a lungul portativului (|Δ·d0| ≥ |Δ·n0|), iar partea dinspre cap până acolo e transversală. Doar
+  ordinea pe trăsătură și proiecțiile pe θ / θ + 90°, nicio lungime; topologia nu se schimbă. Pe V1: tije +10 / −11
+  false (79,9 % / 83,1 %), capete identice; L4, corpus, Pen Test / P9 / P10, stres identice.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula

@@ -369,6 +369,26 @@ Out build(const lines::Result& R) {
 			for (int e : s.edges) if (core.regions[cs.regions[0]].edges.has(e)) own = true;
 			if (own) { if (cs.free == 1) pa0 = &gN[s.nodes[cs.iLo]]; else pb0 = &gN[s.nodes[cs.iLo]]; }
 		}
+		// (colțul grinzii în trăsătura tijei · maratonul #2) Stratul 1 poate trage tija și grinda ei într-o singură trăsătură
+		//  (D-2d-11): segmentul tijei se termină în nodul de după care restul trăsăturii, până la capătul liber, stă de-a lungul
+		//  portativului (|Δ·d0| ≥ |Δ·n0|: grinda), iar partea dinspre cap până acolo e transversală. Ordinea pe trăsătură și
+		//  proiecțiile pe θ / θ + 90°; nicio lungime. Pen Test: tija trasă în grindă dintr-o mișcare rămâne tijă până la colț.
+		//  Doar geometria de ieșire a tijei; topologia (capete, grinzi) nu se schimbă.
+		if (cs.free >= 0 && s.nodes.size() >= 3) {
+			const int N = (int)s.nodes.size(), fe = cs.free == 1 ? N - 1 : 0, he = cs.free == 1 ? 0 : N - 1, step = cs.free == 1 ? -1 : 1;
+			const auto& F = gN[s.nodes[fe]];
+			const auto& Hn = gN[s.nodes[he]];
+			int cut = -1;
+			for (int j = fe + step; j != he; j += step) {
+				const auto& J = gN[s.nodes[j]];
+				const double tx = F.x - J.x, ty = F.y - J.y, hx = J.x - Hn.x, hy = J.y - Hn.y;
+				const bool along = std::fabs(tx * d0[0] + ty * d0[1]) >= std::fabs(tx * n0[0] + ty * n0[1]);
+				const bool trans = std::fabs(hx * n0[0] + hy * n0[1]) > std::fabs(hx * d0[0] + hy * d0[1]);
+				if (!along) break;
+				if (trans) cut = j;
+			}
+			if (cut >= 0) { if (cs.free == 1) pb0 = &gN[s.nodes[cut]]; else pa0 = &gN[s.nodes[cut]]; }
+		}
 		const auto &a = *pa0, &b = *pb0;
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
 		const Prov pa = provAt(mx, my);
