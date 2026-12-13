@@ -739,6 +739,120 @@ Out build(const lines::Result& R) {
 	// --- 5. SENSUL PORTATIVULUI: votul vine din carantină (alterații, bemoli); fără ea e 0 ⇒ regula implicită (D-C1) ---
 	const int vote = 0;
 	const int sign = d0[0] > 1e-9 || (js::abs(d0[0]) <= 1e-9 && d0[1] > 0) ? 1 : -1;
+	// (cerneala rândurilor din imagine · mandatul §7) grosimea cernelii unui rând în dreptul lui U, pe normala portativului, în
+	//  unitățile grafului (0 = gol în linie): de la cerneala cea mai apropiată de curba rândului (cel mult o grosime de linie
+	//  depărtare), cât ține cerneala de o parte și de alta, cel mult S; mediana ei pe tot rândul e grosimea liniei, măsurată.
+	//  Folosită de grinda pe linie (mai jos) și de poarta pintenului (G.unexplained).
+	const double stp = std::min(R.fx, R.fy);
+	auto inkUV = [&](double Uq, double Vq) {
+		if (!R.model) return false;
+		const lines::InkModel& IM = *R.model;
+		const double x = Uq * d0[0] + Vq * n0[0], y = Uq * d0[1] + Vq * n0[1];
+		const long X = std::lround((x + 0.5) / R.fx - 0.5), Y = std::lround((y + 0.5) / R.fy - 0.5);
+		return X >= 0 && Y >= 0 && X < IM.W - 2 && Y < IM.H - 2 && IM.m[(size_t)(Y + 1) * IM.W + X + 1] != 0;
+	};
+	auto runIv = [&](const GStaff& St, const GRow& r, double Uq, double& lo, double& hi) {
+		const double V = r.a + r.b * Uq, t = js::max2(stp, St.thickness);
+		const int tolN = (int)std::ceil(t / stp);
+		double v0 = 0;
+		bool found = false;
+		for (int k = 0; k <= tolN && !found; k++) for (int sg : {1, -1}) {
+			if (k == 0 && sg < 0) continue;
+			if (inkUV(Uq, V + sg * k * stp)) { v0 = V + sg * k * stp; found = true; break; }
+		}
+		if (!found) return false;
+		int l = 0, h = 0;
+		while ((h - l) * stp < St.S && inkUV(Uq, v0 + (l - 1) * stp)) l--;
+		while ((h - l) * stp < St.S && inkUV(Uq, v0 + (h + 1) * stp)) h++;
+		lo = v0 + l * stp; hi = v0 + h * stp;
+		return true;
+	};
+	auto runAt = [&](const GStaff& St, const GRow& r, double Uq) { double lo, hi; return runIv(St, r, Uq, lo, hi) ? hi - lo + stp : 0.0; };
+	auto medianOf = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v.empty() ? 0.0 : v[v.size() / 2]; };
+	std::map<std::pair<int, int>, double> rowMed;
+	auto rowMedian = [&](int k, int j) {
+		auto it = rowMed.find({k, j});
+		if (it == rowMed.end()) {
+			const GStaff& St = staves[k];
+			std::vector<double> v;
+			for (double u = St.U0; u <= St.U1; u += stp) { const double q = runAt(St, St.rows[j], u); if (q > 0) v.push_back(q); }
+			it = rowMed.emplace(std::make_pair(k, j), medianOf(v)).first;
+		}
+		return it->second;
+	};
+	// (grinda culcată pe linie · maratonul #2) O grindă trasă exact pe o linie de portativ e absorbită de rând (Stratul 2), iar
+	//  tijele ei au vârful liber pe linie: pasul 5 nu vede bucata de grindă, P2b / 6b expun doar ambiguitatea (`grindă-ambiguă`).
+	//  Imaginea o arată: două tije finale cu cap, VECINE pe rând (ordinea vârfurilor de-a lungul rândului), fiecare cu vârful
+	//  liber în cerneala rândului (în fâșia de cerneală care trece prin rând în dreptul lui, cu toleranța unei grosimi de linie),
+	//  iar între ele cerneala rândului e continuă (niciun gol) și are mediana grosimii de cel puțin DOUĂ ori grosimea liniei
+	//  (mediana aceleiași măsuri pe tot rândul — același raport ca la poarta pintenului); intervalul măsurat lasă de fiecare
+	//  parte o pătrime de S (o jumătate de treaptă), cerneala tijei care intră în rând. Atunci rândul poartă o grindă între
+	//  ele: un obiect grindă de la un vârf la celălalt (lanțurile de vecini dau aceeași grindă), un nivel pe fiecare tijă, iar
+	//  tijele ies din `grindă-ambiguă` (imaginea a hotărât citirea „grindă pe linie”). Doar tije fără grinzi din pasul 5 (o
+	//  grindă liberă plus una pe linie la aceeași tijă ar cere numărarea nivelurilor, nehotărâtă aici). Pe V1 raportul e
+	//  bimodal: perechile cu grindă MuNG au ≥ 2,5, celelalte < 1,5 (54 / 54 față de 16 / 969). Pen Test: o grindă trasă cu o
+	//  peniță subțire exact pe linie nu se vede (rămâne ambiguă, ca înainte); niciun prag în pixeli, nicio lungime, rotația
+	//  prin cadrul θ (d0, n0); mărimi: grosimea liniei măsurată pe rând, S (mandatul §7). Stratul 3.
+	std::unordered_set<int> rowBeamStems; // tijele (ids) legate de o grindă pe linie
+	if (R.model) {
+		struct Tip { int i; double U; };
+		std::map<std::pair<int, int>, std::vector<Tip>> onRow;
+		for (size_t i = 0; i < keep.size(); i++) {
+			const auto& st = keep[i];
+			if (st.headEnd < 0 || st.heads.empty() || !st.beams.empty() || st.staff < 0 || st.staff >= (int)staves.size()) continue;
+			const GStaff& St = staves[st.staff];
+			if (St.rows.empty() || !(St.S > 0)) continue;
+			const double fx = st.headEnd == 0 ? st.x2 : st.x1, fy = st.headEnd == 0 ? st.y2 : st.y1;
+			const double U = fx * d0[0] + fy * d0[1], V = fx * n0[0] + fy * n0[1];
+			int j = 0;
+			for (int q = 1; q < (int)St.rows.size(); q++) if (js::abs(St.rows[q].a + St.rows[q].b * U - V) < js::abs(St.rows[j].a + St.rows[j].b * U - V)) j = q;
+			double lo, hi;
+			if (!runIv(St, St.rows[j], U, lo, hi)) continue;
+			const double t = js::max2(stp, St.thickness);
+			if (!(V >= lo - t && V <= hi + t)) continue;
+			onRow[{st.staff, j}].push_back(Tip{(int)i, U});
+		}
+		std::map<int, int> rowBeamOf; // indicele în keep → grinda pe linie
+		for (auto& kv : onRow) {
+			auto& v = kv.second;
+			std::sort(v.begin(), v.end(), [](const Tip& a, const Tip& b) { return a.U < b.U; });
+			const GStaff& St = staves[kv.first.first];
+			const GRow& r = St.rows[kv.first.second];
+			const double m = rowMedian(kv.first.first, kv.first.second);
+			if (!(m > 0)) continue;
+			for (size_t q = 0; q + 1 < v.size(); q++) {
+				const double u0 = v[q].U + St.S / 4, u1 = v[q + 1].U - St.S / 4;
+				if (!(u1 > u0)) continue;
+				std::vector<double> w;
+				bool gap = false;
+				for (double u = u0; u <= u1; u += stp) { const double q2 = runAt(St, r, u); if (!(q2 > 0)) { gap = true; break; } w.push_back(q2); }
+				const double wm = medianOf(w);
+				if (gap || w.empty() || !(wm >= 2 * m)) continue;
+				auto &A = keep[v[q].i], &B = keep[v[q + 1].i];
+				int bid;
+				auto ia = rowBeamOf.find(v[q].i);
+				if (ia != rowBeamOf.end()) bid = ia->second;
+				else {
+					bid = (int)beams.size();
+					const double ax = A.headEnd == 0 ? A.x2 : A.x1, ay = A.headEnd == 0 ? A.y2 : A.y1;
+					beams.push_back(IBeam{bid, -1, {}, ax, ay, ax, ay, 0, {A.id}, {}});
+					A.beams.push_back(bid); A.beamCount += 1;
+					rowBeamOf[v[q].i] = bid;
+				}
+				IBeam& Bm = beams[bid];
+				Bm.x2 = B.headEnd == 0 ? B.x2 : B.x1; Bm.y2 = B.headEnd == 0 ? B.y2 : B.y1;
+				Bm.thickness = js::max2(Bm.thickness, wm);
+				Bm.stems.push_back(B.id);
+				B.beams.push_back(bid); B.beamCount += 1;
+				rowBeamOf[v[q + 1].i] = bid;
+			}
+		}
+		for (const auto& kv : rowBeamOf) {
+			auto& st = keep[kv.first];
+			st.altBeamCounts.erase(std::remove(st.altBeamCounts.begin(), st.altBeamCounts.end(), st.beamCount), st.altBeamCounts.end());
+			rowBeamStems.insert(st.id);
+		}
+	}
 	const auto& finalStems = keep;
 	std::vector<OBeamStem> beamStem;
 	for (const auto& st : finalStems) for (int b : st.beams) beamStem.push_back(OBeamStem{b, st.id});
@@ -1250,11 +1364,14 @@ Out build(const lines::Result& R) {
 	for (const auto& sg : sideSignals) all.push_back(&sg);
 	for (const JV* sg : all) {
 		std::vector<int> ids;
-		if (const JV* st = sg->get("stems")) for (int id : jintsOf(*st)) if (stemById.count(id)) ids.push_back(id);
+		const bool gAmb = sg->get("kind")->s == "grindă-ambiguă";
+		if (const JV* st = sg->get("stems")) for (int id : jintsOf(*st)) if (stemById.count(id) && !(gAmb && rowBeamStems.count(id))) ids.push_back(id);
 		// grindă-ambiguă e o variabilă a Stratului 4 peste tijele ei; dacă NICIUNA nu e în graful de ieșire (toate erau brațe
 		// ale unei linii suplimentare prin cap, `ledgerArm`), variabila nu numește niciun obiect și nu se emite (ca în JS:
 		// semnalul fără tijă rămasă nu are măsură). Cerneala brațelor rămâne în G.unexplained (sau linie-suplimentară).
 		// Invariant: apartenența la mulțimea tijelor de ieșire; nicio metrică. Strat 3 (contractul L3 → L4, neschimbat).
+		// (grinda pe linie · maratonul #2) tijele pe care imaginea a hotărât grinda culcată pe linie ies din variabilă: citirea
+		// lor e dată (un nivel în plus), iar celelalte tije ale semnalului rămân ambigue.
 		if (ids.empty() && sg->get("kind")->s == "grindă-ambiguă") continue;
 		JV out = *sg;
 		jset(out, "stems", jints(ids));
@@ -1593,33 +1710,6 @@ Out build(const lines::Result& R) {
 		{
 			std::unordered_map<int, int> strokeOfStem;
 			for (const auto& st : finalStems) strokeOfStem[st.id] = st.stroke;
-			// (poarta cernelii) grosimea cernelii unui rând în dreptul lui U, pe normala portativului, în unitățile grafului
-			// (0 = gol în linie); mediana ei pe tot rândul e grosimea liniei, măsurată (mandatul §7)
-			const double stp = std::min(R.fx, R.fy);
-			auto inkUV = [&](double Uq, double Vq) {
-				if (!R.model) return false;
-				const lines::InkModel& IM = *R.model;
-				const double x = Uq * d0[0] + Vq * n0[0], y = Uq * d0[1] + Vq * n0[1];
-				const long X = std::lround((x + 0.5) / R.fx - 0.5), Y = std::lround((y + 0.5) / R.fy - 0.5);
-				return X >= 0 && Y >= 0 && X < IM.W - 2 && Y < IM.H - 2 && IM.m[(size_t)(Y + 1) * IM.W + X + 1] != 0;
-			};
-			auto runAt = [&](const GStaff& St, const GRow& r, double Uq) {
-				const double V = r.a + r.b * Uq, t = js::max2(stp, St.thickness);
-				const int tolN = (int)std::ceil(t / stp);
-				double v0 = 0;
-				bool found = false;
-				for (int k = 0; k <= tolN && !found; k++) for (int sg : {1, -1}) {
-					if (k == 0 && sg < 0) continue;
-					if (inkUV(Uq, V + sg * k * stp)) { v0 = V + sg * k * stp; found = true; break; }
-				}
-				if (!found) return 0.0;
-				int lo = 0, hi = 0;
-				while ((hi - lo) * stp < St.S && inkUV(Uq, v0 + (lo - 1) * stp)) lo--;
-				while ((hi - lo) * stp < St.S && inkUV(Uq, v0 + (hi + 1) * stp)) hi++;
-				return (hi - lo + 1) * stp;
-			};
-			auto medianOf = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v.empty() ? 0.0 : v[v.size() / 2]; };
-			std::map<std::pair<int, int>, double> rowMed;
 			// rândul cel mai apropiat de vârf, pe portativul tijei: de o parte și de alta a vârfului, între ½ S și S, cerneala
 			// lui nu e de două ori mai groasă decât linia (o grindă ori un steag lipit de linie îngroașă rândul lângă vârf)
 			auto rowInkClean = [&](int k, double x, double y) {
@@ -1630,13 +1720,7 @@ Out build(const lines::Result& R) {
 				int j = 0;
 				for (int q = 1; q < (int)St.rows.size(); q++) if (js::abs(St.rows[q].a + St.rows[q].b * Uq - Vq) < js::abs(St.rows[j].a + St.rows[j].b * Uq - Vq)) j = q;
 				const GRow& r = St.rows[j];
-				auto it = rowMed.find({k, j});
-				if (it == rowMed.end()) {
-					std::vector<double> v;
-					for (double u = St.U0; u <= St.U1; u += stp) { const double q = runAt(St, r, u); if (q > 0) v.push_back(q); }
-					it = rowMed.emplace(std::make_pair(k, j), medianOf(v)).first;
-				}
-				const double m = it->second;
+				const double m = rowMedian(k, j);
 				if (!(m > 0)) return false;
 				for (int sg : {-1, 1}) {
 					std::vector<double> v;

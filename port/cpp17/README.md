@@ -329,6 +329,14 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   toate nodurile de acolo până la capăt sunt cerneala lor (acordurile și tija trasă prin cap nu se scurtează). Incidența
   nod–regiune și ordinea; nicio lungime. Pe V1: tije +1 / −5 false (79,9 % / 83,3 %); L4, corpus, Pen Test / P9 / P10
   identice; pe paginile de stres se schimbă doar geometria tijelor (capătul dinspre cap), Stratul 4 identic.
+  **(grinda culcată pe linie · maratonul #2)** O grindă trasă de-a lungul unei linii de portativ nu are trăsătură
+  proprie: Stratul 1 o înghite în rând. În `build.cpp`, două tije vecine (în ordinea pe θ) fără grindă, cu cap, ale căror
+  capete libere cad în cerneala aceluiași rând, se leagă printr-o grindă dacă, între ele (fără câte S/4 la capete),
+  cerneala rândului din imagine nu are niciun gol și grosimea ei mediană pe normală e ≥ 2 × mediana grosimii acelui rând
+  pe tot portativul (mărime auto-calibrată pe rând, mandatul §7). Pe V1 raportul e bimodal: 54/54 perechi cu grindă
+  desenată ≥ 2, 16/969 fără grindă. Tijele astfel legate ies din semnalul `grindă-ambiguă` (imaginea a hotărât) și își
+  pierd alternativa cu același număr de grinzi. Pe V1: grinzi 313 → 330 găsite (46,9 %), precizie 82,7 → 83,4 %;
+  capete, tije, L4, corpus, Pen Test / P9 / P10, stres identice.
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula
