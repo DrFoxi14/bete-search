@@ -575,6 +575,67 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		if (!cuspSignals.empty()) resetContacts();
 	}
 
+	// (inelul mai mic decât un cap · maratonul #2) raza discului înscris în inelul UMPLUT: tot ce nu e hârtie de afară
+	// (fețele închise de muchiile lui și scheletul, găsite prin umplerea hârtiei din afară pe o rețea de 1 px), față de
+	// marginea exterioară (punctele scheletului vecine cu hârtia de afară), plus jumătate din lățimea peniței măsurată în
+	// punctul de margine. Pen Test: capul gol scris în grabă închide hârtie cât să-și umple treapta; tija trasă prin el (o
+	// coardă) nu-l micșorează — măsura e conturul, nu o față.
+	auto ringInR = [&](const Region& R) {
+		double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+		for (int e : R.edges.v) { for (const auto& q : edges[e].points) { x0 = std::min(x0, q[0]); y0 = std::min(y0, q[1]); x1 = std::max(x1, q[0]); y1 = std::max(y1, q[1]); } for (int n : {edges[e].a, edges[e].b}) { x0 = std::min(x0, nodes[n].x); y0 = std::min(y0, nodes[n].y); x1 = std::max(x1, nodes[n].x); y1 = std::max(y1, nodes[n].y); } }
+		if (!(x1 >= x0)) return 0.0;
+		const int ox = (int)std::floor(x0) - 2, oy = (int)std::floor(y0) - 2, W = (int)std::ceil(x1) + 3 - ox, H = (int)std::ceil(y1) + 3 - oy;
+		std::vector<char> g((size_t)W * H, 0);
+		std::vector<std::array<double, 3>> bd;
+		auto seg = [&](double ax, double ay, double bx, double by) {
+			const double L = std::max(1.0, std::hypot(bx - ax, by - ay));
+			for (double t = 0; t <= L; t += 0.25) { const int X = (int)std::lround(ax + (bx - ax) * t / L) - ox, Y = (int)std::lround(ay + (by - ay) * t / L) - oy; if (X >= 0 && Y >= 0 && X < W && Y < H) g[(size_t)Y * W + X] = 1; }
+		};
+		for (int e : R.edges.v) {
+			const auto& P = edges[e].points;
+			if (P.empty()) continue;
+			// (muchia se leagă de nodurile ei: punctele ei nu ating mereu centrul nodului)
+			for (int n : {edges[e].a, edges[e].b}) {
+				const auto& N = nodes[n];
+				const bool front = std::hypot(P.front()[0] - N.x, P.front()[1] - N.y) <= std::hypot(P.back()[0] - N.x, P.back()[1] - N.y);
+				const auto& q = front ? P.front() : P.back();
+				seg(N.x, N.y, q[0], q[1]);
+			}
+			for (size_t i = 0; i < P.size(); i++) {
+				const double w = i < edges[e].widths.size() ? edges[e].widths[i] : 1;
+				bd.push_back({P[i][0], P[i][1], w});
+				if (i + 1 < P.size()) {
+					const double L = std::max(1.0, std::hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]));
+					for (double t = 0; t <= L; t += 0.25) { const int X = (int)std::lround(P[i][0] + (P[i + 1][0] - P[i][0]) * t / L) - ox, Y = (int)std::lround(P[i][1] + (P[i + 1][1] - P[i][1]) * t / L) - oy; g[(size_t)Y * W + X] = 1; }
+				} else { const int X = (int)std::lround(P[i][0]) - ox, Y = (int)std::lround(P[i][1]) - oy; g[(size_t)Y * W + X] = 1; }
+			}
+		}
+		std::vector<int> st{0};
+		g[0] = 2;
+		while (!st.empty()) {
+			const int c = st.back(); st.pop_back();
+			const int X = c % W, Y = c / W;
+			const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+			for (const auto& d : nb) { const int a = X + d[0], b = Y + d[1]; if (a < 0 || b < 0 || a >= W || b >= H) continue; const size_t i = (size_t)b * W + a; if (!g[i]) { g[i] = 2; st.push_back((int)i); } }
+		}
+		// (marginea exterioară: punctele scheletului vecine cu hârtia de afară; o coardă prin inel — tija trasă prin cap —
+		//  nu micșorează capul umplut)
+		std::vector<std::array<double, 3>> outer;
+		for (const auto& q : bd) {
+			const int X = (int)std::lround(q[0]) - ox, Y = (int)std::lround(q[1]) - oy;
+			bool out = false;
+			for (int dy = -1; dy <= 1 && !out; dy++) for (int dx = -1; dx <= 1; dx++) { const int a = X + dx, b = Y + dy; if (a >= 0 && b >= 0 && a < W && b < H && g[(size_t)b * W + a] == 2) { out = true; break; } }
+			if (out) outer.push_back(q);
+		}
+		double best = 0;
+		for (int Y = 0; Y < H; Y++) for (int X = 0; X < W; X++) {
+			if (g[(size_t)Y * W + X] == 2) continue;
+			double m = 1e300;
+			for (const auto& q : outer) m = std::min(m, std::hypot(X + ox - q[0], Y + oy - q[1]) + q[2] / 2);
+			best = std::max(best, m);
+		}
+		return best;
+	};
 	// 4. tijele
 	auto& stems = C.stems;
 	auto& signals = C.signals;
@@ -607,13 +668,15 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					const double S = SG->staves[kk].S;
 					// (inelul: e de mărimea unui cap doar dacă e conturul lui propriu — niciun alt candidat nu-i atinge nodurile, iar
 					//  marginea lui nu e făcută și din cerneala acestei tije; altfel e celula dintre tije și grinzi, ori bucla unui
-					//  steag care se întoarce în tijă — hârtie închisă de cerneala altor simboluri, nu un cap)
+					//  steag care se întoarce în tijă — hârtie închisă de cerneala altor simboluri, nu un cap — și dacă forma lui
+					//  umplută cuprinde, ca masa, un disc de 0,2 S (`ringInR`, maratonul #2: bucla mică de la capătul tijei pe o
+					//  linie ori în colțul grinzii nu e un cap))
 					auto ownRing = [&](const Region& R) {
 						for (int e : s.edges) if (R.edges.has(e)) return false;
 						for (int n : R.nodes) for (int z : strokesAt[n]) if (z != s.id && cand[z]) return false;
 						return true;
 					};
-					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return ownRing(R); if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
+					auto headLike = [&](int r) { if (r < 0) return false; const Region& R = regions[r]; if (R.ring) return ownRing(R) && ringInR(R) >= 0.2 * S; if (R.mass < 0) return false; double rm = 0; for (const auto& lb : masses[R.mass].lobes) rm = std::max(rm, lb.r); return rm >= 0.2 * S; };
 					bool hl[2] = {false, false};
 					for (const auto& c : cs) { if (!(pos[c.i] > 0) && headLike(c.region)) hl[0] = true; if (!(L - pos[c.i] > 0) && headLike(c.region)) hl[1] = true; }
 					// (sensul din grindă · sprint MUSCIMA) ambele capete au o regiune de mărimea unui cap: capătul din a cărui
@@ -904,67 +967,6 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		struct Tri { int a, k, c; double d; };
 		std::vector<Tri> tris;
 		// (sensul răsturnat) capătul liber al unei tije a pasului 4 cu doar pete mai mici decât un cap; −1 = nu e cazul
-		// (inelul mai mic decât un cap · maratonul #2) raza discului înscris în inelul UMPLUT: tot ce nu e hârtie de afară
-		// (fețele închise de muchiile lui și scheletul, găsite prin umplerea hârtiei din afară pe o rețea de 1 px), față de
-		// marginea exterioară (punctele scheletului vecine cu hârtia de afară), plus jumătate din lățimea peniței măsurată în
-		// punctul de margine. Pen Test: capul gol scris în grabă închide hârtie cât să-și umple treapta; tija trasă prin el (o
-		// coardă) nu-l micșorează — măsura e conturul, nu o față.
-		auto ringInR = [&](const Region& R) {
-			double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
-			for (int e : R.edges.v) { for (const auto& q : edges[e].points) { x0 = std::min(x0, q[0]); y0 = std::min(y0, q[1]); x1 = std::max(x1, q[0]); y1 = std::max(y1, q[1]); } for (int n : {edges[e].a, edges[e].b}) { x0 = std::min(x0, nodes[n].x); y0 = std::min(y0, nodes[n].y); x1 = std::max(x1, nodes[n].x); y1 = std::max(y1, nodes[n].y); } }
-			if (!(x1 >= x0)) return 0.0;
-			const int ox = (int)std::floor(x0) - 2, oy = (int)std::floor(y0) - 2, W = (int)std::ceil(x1) + 3 - ox, H = (int)std::ceil(y1) + 3 - oy;
-			std::vector<char> g((size_t)W * H, 0);
-			std::vector<std::array<double, 3>> bd;
-			auto seg = [&](double ax, double ay, double bx, double by) {
-				const double L = std::max(1.0, std::hypot(bx - ax, by - ay));
-				for (double t = 0; t <= L; t += 0.25) { const int X = (int)std::lround(ax + (bx - ax) * t / L) - ox, Y = (int)std::lround(ay + (by - ay) * t / L) - oy; if (X >= 0 && Y >= 0 && X < W && Y < H) g[(size_t)Y * W + X] = 1; }
-			};
-			for (int e : R.edges.v) {
-				const auto& P = edges[e].points;
-				if (P.empty()) continue;
-				// (muchia se leagă de nodurile ei: punctele ei nu ating mereu centrul nodului)
-				for (int n : {edges[e].a, edges[e].b}) {
-					const auto& N = nodes[n];
-					const bool front = std::hypot(P.front()[0] - N.x, P.front()[1] - N.y) <= std::hypot(P.back()[0] - N.x, P.back()[1] - N.y);
-					const auto& q = front ? P.front() : P.back();
-					seg(N.x, N.y, q[0], q[1]);
-				}
-				for (size_t i = 0; i < P.size(); i++) {
-					const double w = i < edges[e].widths.size() ? edges[e].widths[i] : 1;
-					bd.push_back({P[i][0], P[i][1], w});
-					if (i + 1 < P.size()) {
-						const double L = std::max(1.0, std::hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]));
-						for (double t = 0; t <= L; t += 0.25) { const int X = (int)std::lround(P[i][0] + (P[i + 1][0] - P[i][0]) * t / L) - ox, Y = (int)std::lround(P[i][1] + (P[i + 1][1] - P[i][1]) * t / L) - oy; g[(size_t)Y * W + X] = 1; }
-					} else { const int X = (int)std::lround(P[i][0]) - ox, Y = (int)std::lround(P[i][1]) - oy; g[(size_t)Y * W + X] = 1; }
-				}
-			}
-			std::vector<int> st{0};
-			g[0] = 2;
-			while (!st.empty()) {
-				const int c = st.back(); st.pop_back();
-				const int X = c % W, Y = c / W;
-				const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-				for (const auto& d : nb) { const int a = X + d[0], b = Y + d[1]; if (a < 0 || b < 0 || a >= W || b >= H) continue; const size_t i = (size_t)b * W + a; if (!g[i]) { g[i] = 2; st.push_back((int)i); } }
-			}
-			// (marginea exterioară: punctele scheletului vecine cu hârtia de afară; o coardă prin inel — tija trasă prin cap —
-			//  nu micșorează capul umplut)
-			std::vector<std::array<double, 3>> outer;
-			for (const auto& q : bd) {
-				const int X = (int)std::lround(q[0]) - ox, Y = (int)std::lround(q[1]) - oy;
-				bool out = false;
-				for (int dy = -1; dy <= 1 && !out; dy++) for (int dx = -1; dx <= 1; dx++) { const int a = X + dx, b = Y + dy; if (a >= 0 && b >= 0 && a < W && b < H && g[(size_t)b * W + a] == 2) { out = true; break; } }
-				if (out) outer.push_back(q);
-			}
-			double best = 0;
-			for (int Y = 0; Y < H; Y++) for (int X = 0; X < W; X++) {
-				if (g[(size_t)Y * W + X] == 2) continue;
-				double m = 1e300;
-				for (const auto& q : outer) m = std::min(m, std::hypot(X + ox - q[0], Y + oy - q[1]) + q[2] / 2);
-				best = std::max(best, m);
-			}
-			return best;
-		};
 		auto flipEnd = [&](const Stroke& s) {
 			auto it = stemOf.find(s.id);
 			if (it == stemOf.end() || (size_t)it->second >= coreStems) return -1;

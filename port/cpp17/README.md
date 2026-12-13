@@ -314,7 +314,11 @@ CLAUDE.md §3 (doar pentru candidații de tijă) folosește cadrul θ al portati
   jumătate din lățimea peniței măsurată acolo — tija trasă prin capul gol (o coardă) nu-l micșorează (W-40: doimea cu
   tija trasă prin cap 0,48 S, bucla din colțul tijei 0,19 S). Răsturnarea cere în continuare capul valid de la vârful
   liber. Pe V1: capete
-  +5 / −3 false, tije +2 / 0; L4, corpus, Pen Test / P9 / P10, stres identice.
+  +5 / −3 false, tije +2 / 0; L4, corpus, Pen Test / P9 / P10, stres identice. Aceeași măsură intră în SENS-mărime: un
+  inel e „de mărimea unui cap” doar dacă forma lui umplută cuprinde discul de 0,2 S (bucla mică de la capătul tijei pe o
+  linie ori în colțul grinzii nu mai blochează sensul unei pătrimi): V1 capete +3 / −1 false, grinzi +1; corpus
+  rebaseline `4625fe2bf3a180fd` (F2.mână-îngrijit.0 m1: `necitit` → `incomplet`/a2 cu toate cele 6 note citite;
+  97 / 97 corecte, 0 minciuni).
   **(cap-posibil)** La sfârșitul nucleului, fiecare masă de mărimea unui cap — raza discului înscris ≥ 0,2 S (S al
   portativului ei), nu colț de scară, nu vârf comun — e cerneală de cap (`NoteCore::headInk`); în `build.cpp`, dacă rămâne
   neexplicată, primește clasa `cap-posibil`: Stratul 4 nu afirmă măsura pe care o acoperă (regula b7). Pe V1 regula

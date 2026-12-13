@@ -1,5 +1,5 @@
 {
-	"fingerprint": "b8d9b397c9684d55",
+	"fingerprint": "4625fe2bf3a180fd",
 	"claims": 97,
 	"correct": 97,
 	"lies": 0,
@@ -41,7 +41,7 @@
 		"F2.tipar-greu.2 p0 m0 incomplet/a2 - - - - - -",
 		"F2.tipar-greu.2 p0 m1 incomplet/a2 - - - - - -",
 		"F2.mână-îngrijit.0 p0 m0 incomplet/a2 - - - - - -",
-		"F2.mână-îngrijit.0 p0 m1 necitit - - - - - -",
+		"F2.mână-îngrijit.0 p0 m1 incomplet/a2 - - - - - -",
 		"F2.mână-îngrijit.1 p0 m0 rezolvat-prin-ecuație 2 1 1/2 1/4 1/8 1/8",
 		"F2.mână-îngrijit.1 p0 m1 incomplet/a2 - - - - - -",
 		"F2.mână-îngrijit.2 p0 m0 necitit - - - - - -",
