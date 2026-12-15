@@ -647,8 +647,14 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   regulilor pe schelet), celălalt capăt e vârf gol, nodurile dintre ele ating doar rânduri; (iv) lobul își acoperă
   treapta și marchează o singură poziție (întinderea pe normală ≥ ½ și < 1 S) și e mai mic decât tija (diagonala cutiei
   lui în cadrul θ sub coarda trăsăturii); (v) lobul stă lateral: centrul cutiei lui cade în afara benzii de cerneală a
-  tijei (jumătate din lățimea ei proprie), de oricare parte. Regiunea capului: masa Stratului 1 din componentă, dacă e
-  una; altfel cerneala componentei. Măsurat și respins pe V1 (regula fără (iii)–(v) dădea 24 adevărate și 24 false):
+  tijei (jumătate din lățimea ei proprie), de oricare parte. **Umplerea nu se presupune:** lobul care e un inel al
+  Stratului 1 e cap GOL (regiunea e inelul — doimea cu capul desprins de tijă); altfel masa Stratului 1 din componentă;
+  altfel cerneala componentei, cu hârtia închisă din cutia ei citită pe mască: închisă de cerneala componentei singure →
+  gol; închisă doar cu ajutorul altei cerneli (linia portativului, tija) → plin cu citirea „gol” expusă (D5,
+  `umplere-ambiguă`, pe fețele Stratului 1 din acea hârtie; dacă fețele n-o acoperă toată, nu se afirmă nimic); fără
+  hârtie închisă → plin. (Prima formă, d10fca6, scotea orice lob ca liniuță plină: 6 din cele 8 note noi de pe V1 sunt
+  doimi și ieșeau pătrimi — neafirmate de Stratul 4, dar greșite în Stratul 3; reparat în comiterea următoare, toate 8
+  umplerile verificate pe adnotare: 6 goale, 2 pline, una dintre ele cu D5.) Măsurat și respins pe V1 (regula fără (iii)–(v) dădea 24 adevărate și 24 false):
   grosimea lobului față de lățimea tijei (capetele tăiate de linie și capetele-liniuță sunt la fel de subțiri ca arcul
   unui legato), scheletul care continuă din capăt (îl au și capetele, și legato-urile); partea pe care stă capul față de
   tijă ar fi despărțit 23 / 9, dar e chiralitate (P6c) și n-a fost folosită. Rămân nefăcute cele 15 capete adevărate cu

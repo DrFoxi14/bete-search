@@ -1796,8 +1796,12 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			//  §5 · invariantul: INCIDENȚA pe cerneală (lob exclusiv, la un singur capăt), ordinea pe axa tijei (celălalt capăt
 			//  gol) și poziția discretă pe portativ. Mărimi auto-calibrate: lățimea proprie a trăsăturii și S al portativului
 			//  ei; niciun pixel, nicio fereastră de lungime, nicio parte preferată (stânga / dreapta). Pen Test: nota cu capul
-			//  scris peste linie e aceeași notă oricât de groasă ar fi linia care îl taie. Stratul 3. Regiunea capului: masa
-			//  Stratului 1 din componentă, dacă e una; altfel cerneala componentei însăși.
+			//  scris peste linie e aceeași notă oricât de groasă ar fi linia care îl taie. Stratul 3.
+			//  UMPLEREA nu se presupune: lobul care e un inel al Stratului 1 e cap GOL (regiunea e inelul); altfel masa
+			//  Stratului 1 din componentă; altfel cerneala componentei, cu hârtia închisă din cutia ei citită pe mască —
+			//  închisă de cerneala componentei singure → gol; închisă doar cu ajutorul altei cerneli (linia, tija) → plin cu
+			//  citirea „gol” expusă (D5, `umplere-ambiguă`) pe fețele Stratului 1 din acea hârtie, iar dacă fețele n-o acoperă
+			//  toată nu se afirmă nimic; fără hârtie închisă → plin.
 			{
 				struct Lobe { int z, e, comp, cut; };
 				std::vector<Lobe> lobes;
@@ -1837,8 +1841,23 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (const auto& L : lobes) {
 					if (nComp[L.comp] != 1 || stemOf.count(L.z)) continue;
 					const AttRibbon& r = RB[AM.ribOf[L.z]];
+					// (umplerea) lobul care e un INEL al Stratului 1 (ciclu de trăsături, nefolosit de altă tijă) e cap GOL: regiunea
+					// lui e inelul însuși, iar umplerea o hotărăște Pasul 4b, ca la orice inel. Altfel masa; altfel cerneala
+					// componentei — doar dacă nu închide hârtie (o pată cu hârtie închisă și fără inel în graf nu se afirmă plină).
 					int rid = -1;
-					for (const auto& R : regions) {
+					{
+						std::unordered_set<int> taken;
+						for (const auto& q : stems) for (int r0 : q.regions) taken.insert(r0);
+						size_t bestN = 0;
+						for (const auto& R : regions) {
+							if (!R.ring || R.dash || R.frame || R.mass >= 0 || taken.count(R.id) || usedReg[R.id] || cornerReg[R.id] || cuspReg[R.id] || symReg[R.id] || R.points.empty()) continue;
+							size_t in = 0;
+							for (const auto& q : R.points) if (AM.compAt(q[0], q[1]) == L.comp) in++;
+							if (2 * in < R.points.size()) continue;
+							if (rid < 0 || R.points.size() > bestN) { rid = R.id; bestN = R.points.size(); }
+						}
+					}
+					if (rid < 0) for (const auto& R : regions) {
 						if (R.ring || R.frame || R.mass < 0 || usedReg[R.id] || cornerReg[R.id] || cuspReg[R.id] || symReg[R.id]) continue;
 						long in = 0, all = 0;
 						for (const auto& q : R.runs) for (int x = q[1]; x <= q[2]; x++) { all++; if (AM.compAt(x, q[0]) == L.comp) in++; }
@@ -1846,22 +1865,61 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						if (rid < 0 || R.area > regions[rid].area) rid = R.id;
 					}
 					if (rid >= 0) usedReg[rid] = 1;
+					if (rid < 0) {
+						// Hârtia închisă din cutia componentei (hârtie la care nu se ajunge din afara cutiei): (a) închisă de cerneala
+						// componentei SINGURE → capul e gol; (b) închisă doar cu ajutorul altei cerneli (linia portativului, tija) →
+						// D5: plin, cu citirea „gol” expusă pe fețele Stratului 1 din acea hârtie; dacă hârtia închisă nu e toată
+						// acoperită de fețe, nu se afirmă nimic; (c) nicio hârtie închisă → plin.
+						int x0 = AM.w, y0 = AM.h, x1 = -1, y1 = -1;
+						std::vector<Pair> pts;
+						double sx = 0, sy = 0;
+						for (int y = 0; y < AM.h; y++) for (int x = 0; x < AM.w; x++) if (AM.lab[(size_t)y * AM.w + x] == L.comp) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); const double gx = (x + 0.5) * fx - 0.5, gy = (y + 0.5) * fy - 0.5; pts.push_back(Pair{{gx, gy}}); sx += gx; sy += gy; }
+						if (pts.empty()) continue;
+						x0 = std::max(0, x0 - 1); y0 = std::max(0, y0 - 1); x1 = std::min(AM.w - 1, x1 + 1); y1 = std::min(AM.h - 1, y1 + 1);
+						const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+						auto at = [&](int x, int y) { return (size_t)(y - y0) * bw + (x - x0); };
+						auto flood = [&](bool ownOnly) {
+							std::vector<char> seen((size_t)bw * bh, 0);
+							std::vector<std::array<int, 2>> st2;
+							auto open = [&](int x, int y) { return ownOnly ? AM.lab[(size_t)y * AM.w + x] != L.comp : AM.ink[(size_t)y * AM.w + x] == 0; };
+							for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if ((x == x0 || x == x1 || y == y0 || y == y1) && open(x, y) && !seen[at(x, y)]) { seen[at(x, y)] = 1; st2.push_back({{x, y}}); }
+							while (!st2.empty()) {
+								const auto q = st2.back(); st2.pop_back();
+								for (int d = 0; d < 4; d++) { const int x = q[0] + (d == 0) - (d == 1), y = q[1] + (d == 2) - (d == 3); if (x < x0 || x > x1 || y < y0 || y > y1 || !open(x, y) || seen[at(x, y)]) continue; seen[at(x, y)] = 1; st2.push_back({{x, y}}); }
+							}
+							return seen;
+						};
+						const std::vector<char> seenAll = flood(false), seenOwn = flood(true);
+						bool own = false; long nEnc = 0;
+						std::vector<char> enc((size_t)bw * bh, 0);
+						for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (AM.ink[(size_t)y * AM.w + x] == 0) { if (!seenOwn[at(x, y)]) own = true; if (!seenAll[at(x, y)]) { enc[at(x, y)] = 1; nEnc++; } }
+						std::vector<int> pockets;
+						if (!own && nEnc) {
+							for (const auto& F : faces) {
+								if (!F.masses.empty() || F.runs.empty()) continue;
+								bool inside = true; long n = 0;
+								for (const auto& q : F.runs) for (int gx = q[1]; gx <= q[2] && inside; gx++) { const int x = (int)std::lround((gx + 0.5) / fx - 0.5), y = (int)std::lround((q[0] + 0.5) / fy - 0.5); if (x < x0 || x > x1 || y < y0 || y > y1 || !enc[at(x, y)]) inside = false; else n++; }
+								if (!inside || !n) continue;
+								for (const auto& q : F.runs) for (int gx = q[1]; gx <= q[2]; gx++) { const int x = (int)std::lround((gx + 0.5) / fx - 0.5), y = (int)std::lround((q[0] + 0.5) / fy - 0.5); if (enc[at(x, y)] == 1) { enc[at(x, y)] = 2; nEnc--; } }
+								pockets.push_back(F.id);
+							}
+							if (nEnc) continue;
+						}
+						Region R;
+						R.id = (int)regions.size(); R.ring = true; R.dash = !own; R.holes = own ? 1 : 0; R.area = 0;
+						R.pockets = pockets;
+						R.points = std::move(pts);
+						R.x = sx / R.points.size(); R.y = sy / R.points.size();
+						regions.push_back(std::move(R));
+						cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
+						rid = regions.back().id;
+					}
+					// firele de schelet din componentă sunt ale capului (nu mai pot fi altceva)
 					for (const auto& b : strokes) {
 						if (b.id == L.z || isStaff(b.id) || stemOf.count(b.id) || dashZ[b.id] || C.symStroke[b.id] >= 0 || touchesRegion(b.id)) continue;
 						long in = 0, all = 0;
 						for (int e : b.edges) for (const auto& q : edges[e].points) { all++; if (AM.compAt(q[0], q[1]) == L.comp) in++; }
 						if (all && 2 * in >= all) dashZ[b.id] = 1;
-					}
-					if (rid < 0) {
-						Region R;
-						R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
-						double sx = 0, sy = 0; long np = 0;
-						for (int y = 0; y < AM.h; y++) for (int x = 0; x < AM.w; x++) if (AM.lab[(size_t)y * AM.w + x] == L.comp) { const double gx = (x + 0.5) * fx - 0.5, gy = (y + 0.5) * fy - 0.5; R.points.push_back(Pair{{gx, gy}}); sx += gx; sy += gy; np++; }
-						if (!np) continue;
-						R.x = sx / np; R.y = sy / np;
-						regions.push_back(std::move(R));
-						cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
-						rid = regions.back().id;
 					}
 					CoreStem st;
 					st.id = (int)stems.size(); st.stroke = L.z; st.pos = posOf(strokes[L.z]); st.free = 1 - L.e;
@@ -1909,7 +1967,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		if (roots.size() == 1) closedBy[m].push_back(F.id);
 	}
 	for (auto& g : regions) {
-		if (g.dash) { g.hollow = false; g.hasFillAlt = false; continue; }
+		if (g.dash) { g.hollow = false; g.hasFillAlt = !g.pockets.empty(); continue; } // (capul-lob pe cerneală) liniuța cu buzunar: D5
 		if (g.ring || g.holes > 0) { g.hollow = true; g.hasFillAlt = false; continue; }
 		g.hollow = false;
 		if (g.mass >= 0) { auto it = closedBy.find(g.mass); if (it != closedBy.end()) for (int f : it->second) if (!contains(g.pockets, f)) g.pockets.push_back(f); }
