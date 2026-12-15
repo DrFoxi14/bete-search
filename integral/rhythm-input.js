@@ -1,3 +1,3 @@
 'use strict'
-const stage=['open-pair','bar-chords','through-row','row-bridge','row-return','pocket','key','accidental','return','fork','ownership','attachment','mass-cut','levels','terminal','span','pair','hook','mass','staff-loop','rejoin','circuit','shaft','branches','chord-path','carrier','partition'].find(s=>process.argv.includes('--'+s))
+const stage=['beam-interior','open-pair','bar-chords','through-row','row-bridge','row-return','pocket','key','accidental','return','fork','ownership','attachment','mass-cut','levels','terminal','span','pair','hook','mass','staff-loop','rejoin','circuit','shaft','branches','chord-path','carrier','partition'].find(s=>process.argv.includes('--'+s))
 module.exports={source:'data/int-results/integral-'+(stage||'incidence'),suffix:stage?'-'+stage:''}

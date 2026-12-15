@@ -7,7 +7,8 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const open=process.argv.includes('--open-pair')
-const stages=open?['bar-chords','open-pair']:['through-row','bar-chords']
+const interior=process.argv.includes('--beam-interior')
+const stages=interior?['open-pair','beam-interior']:open?['bar-chords','open-pair']:['through-row','bar-chords']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -22,7 +23,10 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const appended=next.r.signals.slice(old.r.signals.length)
+	const prior=interior?next.r.signals.filter(a=>a.kind==='cap-detașat'&&a.prior&&a.heads.some(i=>!old.r.heads.some(h=>h.id===i))).flatMap(a=>a.prior):[]
+	const kept=old.r.signals.filter(a=>!prior.some(t=>JSON.stringify(a)===JSON.stringify(t)))
+	if(interior)assert.deepEqual(next.r.signals.slice(0,kept.length),kept)
+	const appended=next.r.signals.slice(kept.length)
 	const changes=appended.filter(a=>a.kind==='grindă-ambiguă'&&(open?a.proof?.open:a.proof?.parts)&&a.added)
 	const n=changes.length
 	const dots=appended.filter(a=>a.kind==='punct-ambiguu'&&a.proof?.links)
@@ -58,7 +62,7 @@ for(const page of pages){
 	assert.equal(y.stems.found,x.stems.found+new Set(changes.flatMap(a=>a.stems)).size)
 	assert.equal(y.beams.found,x.beams.found+(open?1:2)*n)
 	assert.equal(y.headStem.recalled,x.headStem.recalled+added)
-	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(open?2:3)*n)
+	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(interior?6:open?2:3)*n)
 	assert(y.stemBeam.beamCount.wrong<=x.stemBeam.beamCount.wrong)
 	for(const [stage,e] of [['beforeTotals',x],['afterTotals',y]]){
 		const sum=counts[stage]??={}
@@ -67,7 +71,7 @@ for(const page of pages){
 			sum[k]=(sum[k]||0)+v
 		}
 	}
-	const retired=open?[]:changes.map(a=>a.proof.bar)
+	const retired=open||interior?[]:changes.map(a=>a.proof.bar)
 	assert.deepEqual(y.bars,{...x.bars,idsr:x.bars.idsr-retired.length,fp:x.bars.fp.filter(t=>!retired.includes(t.id))})
 	assert.deepEqual(next.r.barlines,old.r.barlines.filter(t=>!retired.includes(t.id)))
 	const ids=new Set(next.r.barlines.map(t=>t.id))
@@ -82,7 +86,12 @@ for(const page of pages){
 	}
 	for(const a of changes){
 		const c=a.proof
-		if(open){
+		if(interior){
+			assert.deepEqual(next.r.unexplained,old.r.unexplained)
+			assert.deepEqual(next.r.groups,old.r.groups)
+			assert.equal(c.parts.length,3)
+			assert.equal(c.paths.length,2)
+		}else if(open){
 			assert.deepEqual(c.open,['beam','head'])
 			assert.deepEqual(next.r.signals.slice(0,old.r.signals.length),old.r.signals)
 			assert.deepEqual(next.r.unexplained,old.r.unexplained)
@@ -106,7 +115,7 @@ for(const page of pages){
 			assert(ref.out.includes(new Map(next.trace.stems).get(t.stem)))
 			assert.equal(h.hollow,undefined)
 			assert.equal(h.duration,null)
-			if(open){
+			if(open||interior){
 				const m=next.input.res.graph.masses.find(m=>m.id===t.mass)
 				const pixels=m.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,x)=>[x+a,y]))
 				masks.push({head:ref.id,inside:pixels.filter(p=>inside(ref,p)).length,total:pixels.length})
@@ -117,13 +126,13 @@ for(const page of pages){
 			heads.push(ref.id)
 		}
 		const group=groups.find(g=>heads.every(i=>g.heads.includes(i)))
-		assert(group&&status(group,next.r,next).complete&&!status(group,old.r,old).complete)
-		const samples=(open?[c.beam]:[c.beam,c.hook.line]).map(i=>{
+		assert(group&&(interior||status(group,next.r,next).complete)&&!status(group,old.r,old).complete)
+		const samples=(interior?c.paths.map(t=>t.line):open?[c.beam]:[c.beam,c.hook.line]).map(i=>{
 			const b=next.r.beams.find(b=>b.lineId===i)
 			const [id]=new Map(next.trace.beams).get(b.id)
 			const pts=next.input.res.lines.find(v=>v.id===i).points
 			assert(group.beams.includes(id))
-			if(open)assert(pts.every(p=>inside(byId.get(id),p)))
+			if(open||interior)assert(pts.every(p=>inside(byId.get(id),p)))
 			return {id,inside:pts.filter(p=>inside(byId.get(id),p)).length,total:pts.length}
 		})
 		report.push({page,heads,group,samples,masks})
@@ -143,7 +152,13 @@ for(const page of pages){
 		gained.push(dot.id)
 		report.push({page,head:h.id,dot:dot.id,pixels:pixels.length})
 	}
-	assert.deepEqual(y.dots,{...x.dots,hyp:x.dots.hyp+dots.length,tp:x.dots.tp+dots.length,
+	if(interior){
+		assert(prior.every(t=>t.kind==='punct-ambiguu'))
+		assert.equal(y.dots.fp,x.dots.fp-prior.length)
+		assert.equal(y.dots.hyp,x.dots.hyp-prior.length)
+		assert.deepEqual(y.dots.foundIds,x.dots.foundIds)
+		assert.equal(y.dots.tp,x.dots.tp)
+	}else assert.deepEqual(y.dots,{...x.dots,hyp:x.dots.hyp+dots.length,tp:x.dots.tp+dots.length,
 		found:x.dots.found+gained.length,foundIds:[...x.dots.foundIds,...gained]})
 }
 fs.writeFileSync(root+stages[1]+'.json',JSON.stringify({counts,report},null,2))

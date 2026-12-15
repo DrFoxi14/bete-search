@@ -857,3 +857,13 @@ Rezultatul păstrează coordonatele traseelor originale. Atât legătura primei 
 | Grupuri complete din 471 | 248 | 249 |
 
 Toate cele 110 eșantioane ale grinzii 279 sunt în masca ei. Centrele corespund capetelor 45 și 46, cu 452 din 486 și respectiv 244 din 249 de pixeli ai maselor în măști. Grupul este complet în auditul structural și rămâne exclus din proiecția ritmică. Cele 49 de grupuri admise condiționat au zero erori observate. Nu s-au pierdut corespondențe anterioare. Rămân trei perechi cu cap plin și cerneală comună în grupuri cu grinzi unde lipsesc ambele localizări, una pe W-43 și două pe W-47. În toate grupurile cu grinzi, incluzând măștile disjuncte și celelalte tipuri de cap, sunt 37 de perechi cu ambele localizări lipsă.
+
+### Două trasee independente între trei tije
+
+După etapa open-pair, rulează `sh integral/beam-interior.sh`. Rezultatele sunt în `data/int-results/beam-interior.json`, `pair-ledger-beam-interior.json` și `rhythm-beam-interior.json` în același director.
+
+Două mase ajung prin câte o intersecție a aceluiași rând la două noduri unite prin două căi fără muchii sau noduri interioare comune. Fiecare cale se prelungește separat până la o a treia tijă. Exclud traseul tijei când urmăresc cele două ramuri ale rândului prin intersecție. În spațiul vecin delimitat de intersecțiile rândului există o singură componentă izolată candidată. Ipoteza precedentă de punct este salvată în semnalul de cap detașat. Fragmentul comun celor două prelungiri rămâne neatribuit. Nicio linie de portativ nu este eliminată.
+
+Pe cele 15 pagini a trecut un singur grup, pe W-47. Capetele 121–123 au 175/183, 222/241 și 169/181 pixeli ai maselor în măști. Grinzile 426 și 425 au 112/112 și 80/80 eșantioane în măști. Capetele principale cresc de la 2 196 la 2 199, tijele de la 2 143 la 2 146, grinzile de la 528 la 530. Legăturile cap–tijă cresc de la 2 164 la 2 167, cele tijă–grindă de la 1 429 la 1 435. Nicio localizare falsă nouă în aceste clase și nicio relație greșită nouă în cele două categorii. Punctele false scad de la 27 la 26 cu 116 puncte regăsite. Testele inversează traseele, întrerup fiecare segment necesar și introduc revendicări sau mase concurente.
+
+La a patra tijă, 237, ambele măști de grindă se suprapun cu masca tijei, dar există relație adnotată numai cu 426. Grupul rămâne deschis. Sunt tot 249/471 grupuri complete și 49 admise condiționat ritmic cu zero erori observate. Rămân 34 perechi cu ambele localizări absente în grupuri cu grinzi, dintre care una cu cap plin și cerneală comună.
