@@ -615,3 +615,22 @@ Am respins o variantă care introducea o legătură falsă pe W-01, unde exista 
 Auditul verifică pentru fiecare dintre cele șase grinzi rezultate identitatea unică și lista completă a tijelor. Pe W-45, ambele legături recuperate aparțin grinzii 335. Pe W-47, evaluatorul creditase deja conexiunile obiectului comun la ambele măști. Separarea închide grupul structural. Pe W-33, o grindă folosește două primitive, cu 141 din 142 de eșantioane în mască. Tija 173 rămâne fără cap. Pe W-45, un alt grup de zece tije rămâne unit printr-o primitivă comună cu portativul. Separarea sa necesită refacerea componenței grupului.
 
 Nu s-au schimbat localizările capetelor și tijelor, graful primitiv, portativele sau rezultatul L4. Cele 46 de grupuri admise condiționat au 123 de evenimente și 135 de capete, dintre care 46 necesită confirmarea umplerii. Auditul proiecțiilor admise are zero erori. Duratele rămân nedecise în motorul experimental.
+
+### Separarea grupurilor la contacte prin mase de cerneală
+
+După `sh integral/levels.sh`, rulează `sh integral/mass-cut.sh`. Rezultatele sunt în `data/int-results/mass-cut.json` și `data/int-results/rhythm-mass-cut.json`. Detectorul citește graful și imaginea V1. Doar auditul consultă adnotările.
+
+Într-un grup cu o grindă comună tuturor tijelor și discrepanțe între legături și numărători, căutăm o acoperire exactă unică a tijelor prin trasee principale independente. Fiecare traseu trebuie să atingă capetele libere ale tijelor, inclusiv printr-o masă de cerneală sau printr-o muchie comună cu tija la nodul vecin. Traseele principale trebuie să aibă mase de contact disjuncte. Verificarea conexiunii în raster include numai pixelii muchiilor, ai nodurilor și ai maselor incidente. Portativul rămâne în graf. O primitivă comună cu un rând al său poate susține o grindă secundară dacă are exact contactele cerute. Etapa tratează grupuri cu una sau două grinzi pe tijă și păstrează alternativele inițiale.
+
+| Indicator V1 | levels | mass-cut |
+|---|---:|---:|
+| Componente complete structural din 471 | 237 | 239 |
+| Grinzi acoperite din 703 | 517 | 518 |
+| Localizări false de grinzi | 37 | 36 |
+| Legături tijă–grindă recuperate | 1.394 | 1.405 |
+| Legături greșite / neverificabile | 21 / 100 | 16 / 97 |
+| Proiecții condiționate admise / grupuri modificate față de D5 | 46 / 98 | 47 / 99 |
+
+Pe cele 15 pagini a fost eligibil un singur grup, pe W-45. Scheletul traseului 81 este întrerupt la masa 240, iar rasterul confirmă legătura. Traseul 49 include un segment de portativ între grupuri și rămâne discontinuu chiar incluzând masele de contact. Cele două grupuri rezultate au câte cinci tije și câte trei legături cu grinda secundară. Auditul confirmă toate cele 16 legături și toate cele 597 de eșantioane din primitivele grinzilor 363–366. Această verificare nu măsoară completitudinea contururilor. Interpretarea anterioară este arhivată, iar contactele maselor sunt actualizate. Numărătorile concurente ale tijelor 142 și 146 mențin unul dintre grupuri în afara proiecției ritmice.
+
+Testele acoperă partiții concurente, inversarea muchiilor, pierderea de cerneală în mase și trasee, proprietari concurenți și capete de tijă indisponibile. După extragerea funcțiilor comune, cele 90 de fișiere ale etapelor span și levels au fost reproduse identic. Auditul păstrează localizările capetelor și tijelor, toate legăturile recuperate anterior, graful primitiv, portativele și ieșirea L4. Cele 47 de proiecții admise condiționat au 128 de evenimente și 140 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Dintre cele 232 de grupuri incomplete, 63 au toate obiectele localizate și trebuie verificate la nivelul relațiilor. Etapa rămâne experimentală.
