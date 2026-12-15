@@ -4,14 +4,16 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const detached=process.argv.includes('--detached')
+const junctions=process.argv.includes('--junctions')
+const detached=junctions||process.argv.includes('--detached')
 const loops=detached||process.argv.includes('--loops')
 const pairs=loops||process.argv.includes('--pairs')
-const root='data/int-results',dirs=(detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
+const root='data/int-results',dirs=(junctions?['integral-detached','integral-junctions']:detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
 if(detached)profile.singleFull={total:0,recovered:0,beamed:0,knownBeam:0,withoutMass:0,overlap:0,adjacent:0,separate:0}
+if(junctions)profile.overlap={total:0,recovered:0,beamed:0,withoutMass:0}
 const inside=(n,x,y)=>{
 	const i=Math.round(x)-n.left,j=Math.round(y)-n.top
 	return i>=0&&j>=0&&i<n.w&&j<n.h&&!!n.mask[j*n.w+i]
@@ -83,6 +85,12 @@ for(const page of pages){
 				if(beams.some(i=>a.beams.foundIds.includes(i)))cohort.knownBeam++
 				if(!mass)cohort.withoutMass++
 				cohort[mask]++
+				if(junctions&&mask==='overlap'){
+					profile.overlap.total++
+					if(found)profile.overlap.recovered++
+					if(beams.length)profile.overlap.beamed++
+					if(!mass)profile.overlap.withoutMass++
+				}
 				cases.push({head:h.id,stem:n.id,beams,found,mask,mass})
 			}
 			if(notes.some(h=>oldHeads.has(h.id)))profile.missingStemOnly++
@@ -153,4 +161,4 @@ for(const page of pages){
 	report.push({page,cases:detached?cases:undefined,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 console.log({sum,profile})
-fs.writeFileSync(root+(detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(junctions?'/junctions.json':detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))

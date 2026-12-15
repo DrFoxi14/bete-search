@@ -3,10 +3,13 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
-const {report,profile:{singleFull:c}}=require('../data/int-results/detached.json')
+const junctions=process.argv.includes('--junctions')
+const stage=junctions?'junctions':'detached'
+const {report,profile:{singleFull:c,overlap}}=require('../data/int-results/'+stage+'.json')
 const root='data/muscima-pp/'
 const labels={overlap:'măști suprapuse',adjacent:'măști vecine',separate:'măști separate'}
-const source={branch:'ramură la portativ',fork:'patru extremități',mass:'regiune cu două brațe'}
+const source=junctions?{fork:'bifurcație',return:'revenire pe portativ',continuation:'trăsătură continuă',
+	paired:'două trasee vecine',ledger:'joncțiune cu cinci brațe'}:{branch:'ramură la portativ',fork:'patru extremități',mass:'regiune cu două brațe'}
 const cards=[],images=[]
 function mask(g){
 	let d=''
@@ -23,7 +26,8 @@ for(const {page,cases,heads,extensions} of report){
 	const {byId}=parse(root+'mung/v2.0/data/annotations/'+page+'.xml')
 	const path=root+'images/'+page+'.png',im=decodeGray(path)
 	const name=page.replace('CVC-MUSCIMA_','').replace('_D-ideal','')
-	const pad=require('../data/int-results/integral-detached/'+page+'.json').relations.frame.S
+	const {res,relations}=require('../data/int-results/integral-'+stage+'/'+page+'.json')
+	const pad=relations.frame.S
 	images.push(`<image id="${name}" width="${im.width}" height="${im.height}" href="data:image/png;base64,${fs.readFileSync(path).toString('base64')}"/>`)
 	for(const z of cases){
 		const h=byId.get(z.head),s=byId.get(z.stem)
@@ -34,6 +38,10 @@ for(const {page,cases,heads,extensions} of report){
 			const a=heads.find(a=>a.truth===h.id),b=extensions.find(b=>b.truth===s.id)
 			assert(a&&b&&a.id===b.id)
 			marks=`<g class="marks" fill="none" stroke="#50eac5" stroke-width="2"><circle cx="${a.xy[0]}" cy="${a.xy[1]}" r="${pad/2}"/><path d="M${b.from}L${b.to}"/></g>`
+			if(junctions){
+				const paths=[...a.route,...a.arms].map(i=>`<polyline points="${res.graph.edges[i].points.join(' ')}"/>`).join('')
+				marks+=`<g class="paths" fill="none" stroke="#cf91ff" stroke-width="1.5">${paths}</g>`
+			}
 			caption=source[a.source]+' · '+b.hits+'/'+b.samples+' puncte pe tijă'
 		}
 		cards.push({found:z.found,html:`<article data-state="${z.found?'found':'open'}" data-mask="${z.mask}" data-beam="${z.beams.length?'yes':'no'}">
@@ -54,16 +62,17 @@ select{font:inherit;background:#25323d;color:inherit;padding:5px;border-radius:6
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
 article{background:#202d39;border-radius:10px;overflow:hidden}header,footer{padding:10px 12px;font-size:14px}
 article svg{display:block;width:100%;height:265px;background:#070a0d}
-body:has(#marks:not(:checked)) .marks,body:has(#mask:not(:checked)) .mask{display:none}
+body:has(#paths:not(:checked)) .paths,body:has(#marks:not(:checked)) .marks,body:has(#mask:not(:checked)) .mask{display:none}
 [data-state=open] footer b{color:#c3ced7}
-</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL · REFERINȚĂ 3dc8109</small>
-<h1>Capete pline și tije omise împreună</h1>
-<p><b>${c.recovered} din ${c.total} perechi recuperate.</b> Marcajele verzi arată ipotezele vizuale confirmate în evaluare. Spațiul dintre cap și tijă rămâne intact. Interpretarea muzicală nu a fost recalculată.</p>
+</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL · REFERINȚĂ ${junctions?'b2b71ce':'3dc8109'}</small>
+<h1>${junctions?'Cerneală comună între cap și tijă':'Capete pline și tije omise împreună'}</h1>
+${junctions?`<p><b>${overlap.recovered} din ${overlap.total} perechi cu pixeli comuni recuperate.</b> Filtrul inițial arată acest grup. Selectează „Orice contact” pentru toate cele ${c.total} de perechi analizate.</p>`:''}
+<p><b>${c.recovered} din ${c.total} perechi recuperate.</b> Marcajele verzi arată ipotezele vizuale confirmate în evaluare. Imaginea originală rămâne intactă. Interpretarea muzicală nu a fost recalculată.</p>
 <p>În adnotări, ${c.overlap} perechi au pixeli comuni, ${c.adjacent} au pixeli vecini și ${c.separate} au măști separate. Aceste categorii descriu măștile MuNG. Pot exista alte trasee de cerneală între simboluri.</p>
 <nav><select aria-label="Rezultat" data-key="state"><option value="">Toate perechile</option><option value="found">Recuperate</option><option value="open">Rămase</option></select>
-<select aria-label="Contact" data-key="mask"><option value="">Orice contact</option><option value="overlap">Suprapuse</option><option value="adjacent">Vecine</option><option value="separate">Separate</option></select>
+<select aria-label="Contact" data-key="mask"><option value="">Orice contact</option><option value="overlap" ${junctions?'selected':''}>Suprapuse</option><option value="adjacent">Vecine</option><option value="separate">Separate</option></select>
 <select aria-label="Grindă" data-key="beam"><option value="">Toate grupurile</option><option value="yes">Cu grindă</option><option value="no">Fără grindă</option></select>
-<label><input type="checkbox" checked id="marks"> IDSR</label><label style="color:#ffa549"><input type="checkbox" id="mask"> MuNG</label><output>${c.total}</output></nav>
+<label><input type="checkbox" checked id="marks"> IDSR</label><label style="color:#ffa549"><input type="checkbox" id="mask"> MuNG</label>${junctions?'<label style="color:#cf91ff"><input type="checkbox" id="paths"> Trasee</label>':''}<output>${junctions?overlap.total:c.total}</output></nav>
 <svg style="position:absolute;width:0;height:0"><defs>${images.join('')}</defs></svg>
 <main>${cards.sort((a,b)=>b.found-a.found).map(t=>t.html).join('')}</main>
 <script>
@@ -76,5 +85,6 @@ for(const s of selectors)s.onchange=()=>{
 	}
 	document.querySelector('output').textContent=n
 }
+selectors[0].onchange()
 </script></body></html>`
-fs.writeFileSync('data/int-results/detached.html',html)
+fs.writeFileSync('data/int-results/'+stage+'.html',html)

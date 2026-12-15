@@ -2,9 +2,10 @@
 const fs=require('fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
-const detached=process.argv.includes('--detached')
-const stage=detached?'detached':'loops'
-const previous=detached?'loops':'pairs'
+const junctions=process.argv.includes('--junctions')
+const detached=junctions||process.argv.includes('--detached')
+const stage=junctions?'junctions':detached?'detached':'loops'
+const previous=junctions?'detached':detached?'loops':'pairs'
 const dir='data/int-results/integral-'+stage
 fs.mkdirSync(dir,{recursive:true})
 for(const p of pages){
@@ -14,7 +15,7 @@ for(const p of pages){
 	const changes=detached?[]:require('./common-edge')(input)
 	for(const z of changes)r.beams.find(b=>b.id===z.beamId).lineIds.push(z.line)
 	const {candidates,resolve}=require('./detached')
-	const groups=detached?resolve(candidates(input)):require('./loops').loops(input,im)
+	const groups=junctions?require('./junctions').junctions(input,im):detached?resolve(candidates(input)):require('./loops').loops(input,im)
 	for(const z of groups){
 		if(z.pending){
 			changes.push(z)

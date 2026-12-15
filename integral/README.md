@@ -183,3 +183,35 @@ Cele șase recuperări au măști separate. Pe W-04 sunt două regiuni cu câte 
 Detectorul primește proiecția vizuală anterioară și graful D5. Caută drumuri fără ramificații între intersecții consecutive cu portativul. Verifică separat o prelungire la margine sau incidența la o grindă. Compară ordinea candidaților în reperul portativului și blochează asocierile peste capete, tije sau bare deja identificate. Verifică unicitatea pentru ambele elemente din lista de candidați. Cele 17 alternative concurente apar în câmpul `pending` al raportului. Numărul reprezintă alternative, nu perechi distincte din referință.
 
 Unicitatea este condiționată de candidații generați. Legătura vizuală poartă `contact: 'unproven'`. Nu se adaugă pixeli în goluri, portativele se păstrează și umplerea rămâne nerezolvată. Numai evaluatorul și galeria citesc adnotările. Evaluatorul verifică individual corespondențele vechi, tipul fiecărui cap recuperat și toate grinzile asociate tijelor noi. V1 a fost folosit și pentru dezvoltare. Câmpul `brain` a fost verificat pentru egalitate, fără recalcularea interpretării muzicale.
+
+## Joncțiuni în cerneala comună
+
+După etapa `detached`, rulează `sh integral/junctions.sh`. Rezultatele sunt în `data/int-results/junctions.json` și `data/int-results/junctions.html`. Galeria pornește cu cele 63 de perechi cu pixeli comuni. Selectează „Orice contact” pentru toate cele 144 de perechi omise la `b2b71ce`. Verdele arată localizarea propusă, movul arată muchiile folosite de detector și portocaliul arată măștile MuNG.
+
+| Grup cu pixeli comuni | Inițial | Recuperate | Rămase |
+|---|---:|---:|---:|
+| Fără grindă adnotată | 29 | 10 | 19 |
+| Cu cel puțin o grindă adnotată | 34 | 0 | 34 |
+| Total | 63 | 10 | 53 |
+
+În 56 dintre cele 63 de cazuri niciun centru de regiune D5 nu cade în masca adnotată a capului. Nouă dintre cele zece recuperări fac parte din acest subgrup. În plus, pe W-05 s-a recuperat perechea cap 122 și tijă 333 cu măști vecine.
+
+### Dovezi structurale
+
+Pe cele 63 de cazuri, trei recuperări au o bifurcație terminală, două au o revenire pe linia portativului, două au o primitivă care continuă prin toate brațele joncțiunii și două au trasee vecine cu aceeași succesiune de traversări și o muchie comună. Ultima, pe W-43, are cinci brațe și două continuări disjuncte. Legăturile noi păstrează `contact: 'graph'`. Adnotările sunt citite numai în evaluare și în galerie.
+
+O bifurcație singură poate aparține unei alterații sau unei chei. Motorul verifică și celelalte ramuri, continuitatea primitivelor și ordinea traversărilor. Pentru căutarea în graf folosește drumurile minime în număr de muchii și respinge egalitățile concurente. Această căutare nu epuizează toate interpretările muzicale. Pe W-47, două trasee concurente pe primitiva 312 rămân în `pending`. Portativele se păstrează.
+
+### Audit pe cele 15 pagini V1
+
+| Indicator | b2b71ce | Joncțiuni |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.122 | 2.133 |
+| Tije găsite din 2.337 | 2.092 | 2.103 |
+| Grinzi acoperite din 703 | 456 | 456 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.087 / 1.259 | 2.098 / 1.259 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 358 | 358 |
+
+Toate cele 11 puncte propuse sunt în măștile capetelor și legăturile cu tijele sunt confirmate. Pentru cele zece tije din grupul cu pixeli comuni, 791 din 859 de eșantioane ale segmentelor sunt în măștile exacte. Pentru tija suplimentară sunt 73 din 80. Geometria rămâne aproximativă. Sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Câmpul `brain` a rămas identic, umplerea rămâne nerezolvată în motor și interpretarea muzicală nu a fost recalculată.
