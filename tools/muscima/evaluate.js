@@ -68,7 +68,7 @@ function polySamples(pts) {
 	return out;
 }
 
-function evalPage(page, outDir) {
+function evalPage(page, outDir, trace = null) {
 	const gt = M.parse(path.join(ANN, page + '.xml'));
 	const raw = fs.readFileSync(path.join(outDir, page + '.json'), 'utf8');
 	const R = JSON.parse(raw);
@@ -534,6 +534,12 @@ function evalPage(page, outDir) {
 	// o eroare de contract în Stratul 4 se numără explicit (EROARE-L4), nu oprește evaluarea L1–L3
 	if (B && B.error) verdicts['EROARE-L4'] = 1;
 	for (const m of (B && B.measures) || []) verdicts[m.verdict] = (verdicts[m.verdict] || 0) + 1;
+	if (trace) {
+		trace.heads = [...h2g].map(([id, n]) => [id, n.id]);
+		trace.stems = [...s2g].map(([id, n]) => [id, n.id]);
+		trace.stemIds = [...stemFound].map(n => n.id);
+		trace.beams = [...b2g].map(([id, ns]) => [id, ns.map(n => n.id)]);
+	}
 	const gtMeasures = gt.nodes.filter((n) => n.cls === 'measureSeparator').length;
 
 	return {
@@ -695,4 +701,5 @@ function main() {
 	fs.writeFileSync(rep, L.join('\n') + '\n');
 	console.log(L.join('\n'));
 }
-main();
+if (require.main === module) main();
+module.exports = { evalPage };

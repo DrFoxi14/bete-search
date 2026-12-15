@@ -64,3 +64,37 @@ După `sh integral/run.sh`, rulează `sh integral/shared.sh` cu ieșirile D5 dis
 | Localizări false de capete / tije / grinzi | 411 / 375 / 49 | 411 / 369 / 49 |
 | Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
 | Număr greșit de grinzi pe tijele potrivite | 359 | 359 |
+
+## Continuitate și acorduri · față de a38b1b4
+
+În copia cu datele V1 și ieșirile D5 instalate, rulează în ordine `sh integral/run.sh`, `sh integral/shared.sh`, apoi `sh integral/continuity.sh`. Dacă primele două etape sunt deja disponibile în `data/int-results`, este suficientă ultima comandă. Raportul vizual local este `data/int-results/continuity.html`, iar comparația detaliată este `data/int-results/continuity.json`. Prelucrarea scrie într-un director separat, `integral-continuity`. Predicțiile originale și imaginile sunt păstrate.
+
+### Ce au în comun omisiunile inițiale
+
+- Dintre cele 476 de capete principale lipsă, 404 sunt pline, 62 aparțin doimilor și 10 notelor întregi. 106 împart tija cu cel puțin un cap localizat.
+- Din 283 de tije lipsă, 230 nu au niciun cap asociat localizat. Alte 53 au cel puțin unul.
+- Din 252 de grinzi lipsă, 103 au cel puțin două capete localizate fiecare cu tijă găsită. Alte 85 au o singură legătură cu un cap în referință. O căutare limitată la perechi de tije nu le poate acoperi pe toate.
+
+### Ce s-a testat
+
+1. Un cap suplimentar poate apărea într-o regiune neatribuită legată de o singură tijă. Prima familie caută o regiune incidentă la două linii consecutive și examinează și celelalte regiuni ale aceleiași tije. A doua cere ca patru ramuri să se poată repartiza în mod unic între tijă și linia de portativ. A treia verifică separat contactul cu o trăsătură liberă în cele două descompuneri raster. Au rezultat 13, 8 și respectiv 1 localizări noi. Toate sunt ipoteze vizuale cu umplerea nesoluționată.
+2. O tijă se poate opri prematur la o intersecție. Pentru o prelungire cer drum continuu de cerneală, o altă linie întâlnită în același grup și fie o linie nouă față de porțiunea anterioară, fie dovezi de acord. Un cap cu mai multe tije exclude prelungirea. Prima încercare afecta o astfel de tijă pe W-46 și a fost respinsă.
+3. Pentru grinzi verific contactele cu extremități distincte sau intersecțiile poliliniilor cu tijele, confirmate și prin cealaltă baleiere. Două identificatoare pe aceeași extremitate nu sunt două contacte. Este necesară cerneală în afara traseului atribuit portativului. Pe W-07 au fost adăugate două primitive vizuale aceluiași grup existent. Cele două măști de grinzi conțin 171/171 și 155/155 eșantioane ale primitivelor. Nu se emite o nouă valoare ritmică.
+
+| Indicator V1 | a38b1b4 | Continuitate |
+|---|---:|---:|
+| Capete principale localizate | 2.066 | 2.088 |
+| Tije găsite | 2.054 | 2.062 |
+| Grinzi acoperite | 451 | 453 |
+| Legături cap–tijă / tijă–grindă recuperate | 2.031 / 1.244 | 2.053 / 1.252 |
+| Localizări false de capete / tije / grinzi | 411 / 369 / 49 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr de grinzi greșit pe tijele potrivite | 359 | 359 |
+
+### Verificare și limite
+
+Evaluatorul exportă opțional corespondențele deja calculate. Formula de evaluare și toleranțele au rămas aceleași. Pe fiecare pagină se verifică păstrarea potrivirilor, a identificatorilor deja recuperați și absența unor noi obiecte false. Toate cele 22 de centre noi cad direct în măștile adnotate și au legătura corectă cu tija.
+
+Din 20 de prelungiri, 8 trec pragul de acoperire al evaluatorului pentru tije anterior omise, iar 12 privesc tije deja găsite. Ca verificare separată, 1.167 din 1.221 de eșantioane ale prelungirilor cad exact în măști. Pe W-43, tija MuNG 338 are numai 50/94. O tijă găsită nu implică un contur perfect.
+
+Experimentul folosește ipotezele vizuale D5, inclusiv primitivele și incidențele lor. V1 a servit și la dezvoltare. Stratul muzical a fost copiat și verificat pentru egalitate. Integrarea în aplicație, reconstruirea duratelor și validarea pe scris nou rămân deschise.

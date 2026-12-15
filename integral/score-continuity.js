@@ -1,0 +1,89 @@
+'use strict'
+const fs=require('fs')
+const assert=require('assert/strict')
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const root='data/int-results',dirs=['integral-shared','integral-continuity'].map(t=>root+'/'+t)
+const diff=(a,b)=>a.filter(id=>!b.includes(id))
+const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
+const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
+const inside=(n,x,y)=>{
+	const i=Math.round(x)-n.left,j=Math.round(y)-n.top
+	return i>=0&&j>=0&&i<n.w&&j<n.h&&!!n.mask[j*n.w+i]
+}
+for(const page of pages){
+	const [base,next]=dirs.map(d=>read(d+'/'+page))
+	const [before,after]=dirs.map((d,i)=>{
+		const trace={}
+		const e=evalPage(page,d,trace)
+		const measures={heads:e.heads.tpMain,stems:e.stems.found,beams:e.beams.found,hs:e.headStem.recalled,sb:e.stemBeam.recalled,
+			fpHeads:e.heads.fp.length,fpStems:e.stems.fp.length,fpBeams:e.beams.fp.length,wrongHS:e.headStem.wrong,wrongSB:e.stemBeam.wrong,wrongCounts:e.stemBeam.beamCount.wrong}
+		for(const [k,v] of Object.entries(measures))sum[i][k]=(sum[i][k]||0)+v
+		return {e,trace}
+	})
+	const {e:a,trace:x}=before,{e:b,trace:y}=after
+	assert.deepEqual(base.brain,next.brain)
+	for(const k of ['L4','staves','bars','flags','dots','ledgers','clefTruth'])assert.deepEqual(a[k],b[k],page+' '+k)
+	for(const k of ['heads','stems','beams']){
+		const now=new Map(y[k])
+		for(const [id,g] of x[k]){
+			if(k==='beams')assert.deepEqual(diff(g,now.get(id)||[]),[])
+			else assert.equal(now.get(id),g,page+' reassigned '+k)
+		}
+		for(const f of b[k].fp)assert.deepEqual(f,a[k].fp.find(t=>t.id===f.id),page+' false '+k)
+	}
+	for(const k of ['headStem','stemBeam','beams'])assert.deepEqual(diff(a[k].foundIds,b[k].foundIds),[])
+	for(const k of ['headStem','stemBeam']){
+		assert(b[k].wrong<=a[k].wrong)
+		assert(b[k].unverifiable<=a[k].unverifiable)
+	}
+	assert(b.stemBeam.beamCount.wrong<=a.stemBeam.beamCount.wrong)
+	assert.deepEqual(diff(x.stemIds,y.stemIds),[])
+	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const oldHeads=new Set(x.heads.map(t=>t[1]))
+	for(const n of nodes){
+		const notes=n.in.map(i=>byId.get(i)).filter(h=>h.cls.startsWith('notehead'))
+		if(n.cls==='stem'&&!x.stemIds.includes(n.id)){
+			if(notes.some(h=>oldHeads.has(h.id)))profile.missingStemOnly++
+			else profile.missingBoth++
+		}
+		if(n.cls==='beam'&&!a.beams.foundIds.includes(n.id)){
+			if(notes.length===1)profile.singleBeam++
+			const matches=notes.filter(h=>oldHeads.has(h.id)&&h.out.some(i=>x.stemIds.includes(i)))
+			if(matches.length>=2)profile.beamWithAnchors++
+		}
+		if(/^notehead(Full|Half|Whole)$/.test(n.cls)&&!oldHeads.has(n.id)&&n.out.some(i=>byId.get(i).cls==='stem'&&byId.get(i).in.some(h=>oldHeads.has(h))))profile.chord++
+	}
+	const changes=read(dirs[1]+'/'+page+'.changes')
+	const heads=[],extensions=[]
+	const stems=diff(y.stemIds,x.stemIds),beams=diff(b.beams.foundIds,a.beams.foundIds)
+	const hs=diff(b.headStem.foundIds,a.headStem.foundIds),sb=diff(b.stemBeam.foundIds,a.stemBeam.foundIds)
+	for(const z of changes){
+		if(z.head!==undefined){
+			const truth=new Map(y.heads).get(z.head),n=byId.get(truth)
+			assert(n&&inside(n,...z.mid),page+' missed exact head mask')
+			assert(!oldHeads.has(truth))
+			assert(hs.includes(truth+':'+new Map(y.stems).get(z.id)))
+			heads.push({...z,truth})
+		}
+		if(z.to){
+			const truth=new Map(y.stems).get(z.id),n=byId.get(truth)
+			const [u,v]=z.from,dx=z.to[0]-u,dy=z.to[1]-v
+			const samples=Math.ceil(Math.hypot(dx,dy))
+			let hits=0
+			for(let i=1;i<=samples;i++)if(inside(n,u+dx*i/samples,v+dy*i/samples))hits++
+			extensions.push({...z,truth,hits,samples})
+		}
+	}
+	assert.equal(b.heads.tpMain-a.heads.tpMain,heads.length)
+	assert.equal(hs.length,heads.length)
+	assert(stems.every(id=>extensions.some(t=>t.truth===id)))
+	const beamEvidence=changes.filter(t=>t.beamId!==undefined).map(t=>{
+		const pts=next.res.lines.find(l=>l.id===t.line).points
+		return {...t,samples:pts.length,masks:beams.map(id=>[id,pts.filter(q=>inside(byId.get(id),...q)).length])}
+	})
+	report.push({page,heads,stems,extensions,beams,beamEvidence,hs,sb})
+}
+console.log({sum,profile})
+fs.writeFileSync(root+'/continuity.json',JSON.stringify({sum,profile,report},null,'\t'))
