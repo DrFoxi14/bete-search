@@ -554,3 +554,25 @@ Trei dintre aceste grupuri rămân incomplete. Pe W-01 apare o tijă suplimentar
 Pentru perechi, două tije dintr-un grup mai mare indică fiecare o grindă în plus față de lista obiectelor. Cerem un traseu unic, independent de grinda principală, cu muchii comune exact celor două tije. Cinci dintre cele șase trasee sunt atribuite și portativului. Toate cele șase grupuri devin complete structural. Variantele concurente de numărătoare rămân disponibile. Toate șase rămân blocate ritmic. Din 307 eșantioane, 274 sunt în măștile noilor grinzi. Pe W-47 doar 32 din 65 de eșantioane ale unei primitive se află în masca grinzii 407. Acoperirea validată de evaluator nu dovedește o segmentare exactă.
 
 Testele inversează muchiile, întrerup drumurile și cerneala, elimină contacte și introduc trasee sau proprietari concurenți. Auditul păstrează corespondențele anterioare, toate componentele complete și proiecțiile admise, portativele, graful primitiv și ieșirea L4 anterioară. Capetele și tijele localizate rămân 2.176 și 2.133, cu 387 și respectiv 360 de localizări false. Cele 37 de proiecții admise condiționat au 100 de evenimente și 112 capete, dintre care 43 necesită confirmarea umplerii. Auditul lor raportează zero erori. Duratele anterioare ale capetelor afectate sunt păstrate în jurnal și nu sunt afirmate ca rezultat final. Aplicația nu a fost modificată.
+
+## Separarea traseelor comune grinzilor și tijelor
+
+După `sh integral/hook.sh`, rulează `sh integral/span.sh`. Rezultatele pe V1 sunt în `data/int-results/span.json` și `data/int-results/rhythm-span.json`. Adnotările sunt citite numai în audit.
+
+| Indicator | pair | span |
+|---|---:|---:|
+| Grinzi acoperite din 703 | 510 | 517 |
+| Grinzi false | 43 | 37 |
+| Legături tijă–grindă recuperate în total | 1.376 | 1.392 |
+| Legături tijă–grindă greșite / neverificabile | 21 / 115 | 21 / 100 |
+| Componente complete din 471 | 230 | 234 |
+| Detecții cu număr exact / ambiguu / greșit de grinzi | 1.605 / 254 / 303 | 1.605 / 255 / 302 |
+| Grupuri admise condiționat / modificate față de D5 | 37 / 80 | 43 / 94 |
+
+În 31 de grinzi cu mai multe primitive era inclusă cel puțin o primitivă de tijă. Prima încercare de a păstra un singur traseu între tije a recuperat două grinzi, dar a pierdut acoperirea altor patru. Am respins-o. Pe W-05, una dintre primitivele suplimentare avea contact cu o tijă exterioară grupului. Noua verificare protejează astfel de contacte și cere ca primitiva comună să includă ambele extremități ale tijei. Un cuplaj în graful bipartit al tijelor și nodurilor cere contacte distincte. Dacă traseul candidat trece și prin capul unei note, verificăm separat drumul dintre extremitățile libere fără muchiile tijelor.
+
+Treisprezece grinzi au un singur traseu eligibil. Pe W-47, altă grindă include două drumuri independente pe aceeași pereche de tije și o extensie discontinuă care atinge și tije din afara grupului. Separarea celor două grinzi lasă a treia tijă cu două interpretări. Vechea legătură este documentată în jurnal și durata rămâne nedecisă. Pe W-46, cerneala unei legături de expresie atribuită anterior grinzii se regăsește parțial între traseele neexplicate. Motorul nu a identificat încă acel simbol.
+
+Șase dintre grinzile nou acoperite au toate eșantioanele în măștile corespunzătoare. Pe W-47, grinda 410 are doar 207 din 513 eșantioane în mască. Grupul trece verificarea relațiilor, însă segmentarea nu este demonstrată. Pe W-46 rămâne o numărătoare concurentă, iar pe W-48 un cap citit ca gol este legat de o grindă. Rămân 237 de grupuri incomplete, dintre care 60 au doar grinzi nelocalizate și 64 au toate obiectele localizate.
+
+Testele verifică inversarea muchiilor, eliminarea cernelii, contactele concurente și reconectarea extensiei. Auditul compară acoperirea tuturor grinzilor și legăturilor anterioare, componentele complete, capetele, tijele, portativele, graful primitiv și ieșirea L4 anterioară. Cele 43 de proiecții admise condiționat au 114 evenimente și 126 de capete, dintre care 44 necesită confirmarea umplerii. Trei grupuri admise erau deja complete structural în D5. Nu au apărut erori în proiecțiile admise. Etapa este experimentală și nu schimbă aplicația.
