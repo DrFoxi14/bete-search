@@ -744,3 +744,25 @@ Etapa cere două trasee de pe conturul aceleiași cavități între un capăt li
 Pe W-07, capul 113 și tija 337 completează grupul cu patru note. Toate cele 232 și 235 de eșantioane ale celor două primitive sunt în măștile grinzilor 447 și 448. Toate corespondențele vechi și grupurile complete au fost păstrate. Au rămas 10 relații cap–tijă greșite și 442 neverificabile, respectiv 16 relații tijă–grindă greșite și 97 neverificabile. Grupul nou rămâne exclus din proiecția ritmică. Cele 49 de grupuri admise condiționat au zero erori observate. Regula are un singur exemplu pozitiv în V1. Testele inversează traseele și contestă separat continuitatea, capătul liber și proprietatea cernelii.
 
 Inventarul folosește atribuirea tijei din auditul relațiilor. În șase perechi lipsă, aceasta diferă de acoperirea independentă a măștii tijei. Dintre cele 391 de relații lipsă, în 188 lipsesc ambele localizări, în 163 lipsește doar capul, în 27 doar tija, iar în 13 lipsește doar legătura. În grupurile cu grinzi mai sunt 11 perechi cu ambele localizări lipsă, cap plin și măști suprapuse, dintre care șapte au o altă tijă atribuită în grup. Aceste numere se referă la perechi, iar mai multe capete pot împărți o singură tijă.
+
+### Întoarcerea prin portativ și capul detașat
+
+După `sh integral/pocket.sh` rulează `sh integral/row-return.sh`. Rezultatele se află în `data/int-results/row-return.json`, `pair-ledger-row-return.json` și `rhythm-row-return.json` în același director.
+
+O primitivă de la capătul liber al unei tije continuă pe un traseu comun cu o a doua tijă. Circuitul se închide printr-un rând de portativ. Pe drumul de întoarcere o ramură independentă se termină înainte de prima tijă. Păstrăm această ramură ca ipoteză de grindă parțială. O ipoteză de steag se retrage doar dacă toată cerneala invocată de ea se regăsește pe traseele revendicate. Semnalele și pozițiile anterioare sunt arhivate.
+
+Prima verificare a recuperat capul 425, tija 423 și grinzile 429 și 430 pe W-33. Auditul grupului a eșuat deoarece capul vecin fusese localizat pe tija 422. La acea masă de cerneală se întâlnesc doar tija și un rând al portativului. Ultima traversare a tijei noi conduce pe alt rând la o singură ramură cu două terminații libere. Am păstrat centrul acestei ramificații drept candidat pentru capul 424. Toate cele 31 de eșantioane ale primitivei se află în mască. Între acest cap și tija sa lipsește contactul direct. Semnalul `cap-detașat` expune problema, iar poziția veche rămâne în istoricul semnalului de grindă. Nu am completat golul din imagine.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 181 | 2 183 |
+| Localizări false de capete | 380 | 379 |
+| Tije distincte regăsite din 2 337 | 2 135 | 2 136 |
+| Grinzi regăsite din 703 | 520 | 522 |
+| Relații cap–tijă regăsite din 2 540 | 2 149 | 2 151 |
+| Relații tijă–grindă regăsite din 1 902 | 1 414 | 1 417 |
+| Grupuri complete din 471 | 244 | 245 |
+
+Rămân 348 de tije false și 36 de grinzi false. Pe W-33, ipotezele false de steag au scăzut de la 10 la 9. Toate cele 76 și 17 eșantioane ale primitivelor de grindă se află în măștile corespunzătoare. Nicio asociere corectă anterioară nu s-a pierdut. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică, iar punctul de prelungire rămâne ambiguu. În grupurile cu grinzi mai sunt zece perechi cu cap plin și cerneală suprapusă în care lipsesc ambele localizări.
+
+Pe V1 există un singur exemplu pozitiv pentru această configurație. Testele inversează traseele, întrerup fiecare segment al circuitului, retrag rândul de portativ și introduc proprietari concurenți. O corespondență completă cu adnotarea nu dovedește că interpretarea e unică.
