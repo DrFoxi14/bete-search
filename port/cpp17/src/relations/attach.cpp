@@ -270,6 +270,7 @@ AttMap inkAttachments(const lines::InkModel& M, double fx, double fy, const Staf
 			r.probe[end].push_back(AttProbe{gp, -1, c});
 		}
 	}
+	A.ink = ink;
 	A.ok = true;
 	return A;
 }

@@ -1397,7 +1397,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			// prins de grindă, e) — aceeași formă de regiune ca liniuța, dar fără să scoată trăsătura dintre tije
 			auto hookRegion = [&](int z, const AttRibbon& r, int elbow, int e) {
 				Region R;
-				R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
+				R.id = (int)regions.size(); R.ring = true; R.dash = true; R.hook = true; R.holes = 0; R.area = 0;
 				double sx = 0, sy = 0; int np = 0;
 				ISet ns;
 				for (int ed : strokes[z].edges) {

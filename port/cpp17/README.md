@@ -595,9 +595,15 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   (`CoreStem.cut`), dacă e ea însăși dreaptă (aceeași măsură) și candidat de tijă ((T) și (P) pe coarda ei); bucata de
   după cot, când (H) n-a văzut alt cap, e capul-`cârlig` (regiune-liniuță din muchiile de după cot). Colțul tijei cu
   grinda nu e cot: cât ține lipirea de cerneala prinsă la capătul liber nu se caută nimic. Nicio lungime, niciun unghi,
-  niciun pixel. Limită cunoscută (V1): mărimea cârligului nu desparte capul de un cioc al peniței la capătul tijei
-  (2 din 8 capete-cârlig stau lângă capul adevărat, desprins de tijă) — poziția unui cap-`cârlig` e a cârligului.
-  Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | cârlig | fără, elbow: 0 | 1, note}.
+  niciun pixel. **(certificarea capului-cârlig)** Mărimea cârligului nu îl desparte de ciocul peniței de la capătul
+  tijei, deci cârligul se afirmă drept cap doar dacă seamănă cu capetele dovedite ale scriitorului paginii: corpul lui
+  (cel mai mare disc de cerneală de simbol din jurul centrului, raportat la penița tijei lui, luată de-a curmezișul
+  tijei) nu stă sub PROFILUL paginii — marginea de jos (decila întâi) a corpului capetelor pline ale tijelor prinse de
+  o grindă cu cel puțin două tije; sub zece astfel de capete pagina nu are profil și niciun cârlig nu se afirmă (garda
+  de pornire la rece). Cârligul necertificat: tija rămâne tăiată la cot și fără cap (`head: fără`, nicio afirmație).
+  V1: 8 cârlige — 5 certificate, toate pe capul MuNG; 3 necertificate (2 ciocuri de peniță, 1 cap adevărat sub profil).
+  Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | cârlig | fără, elbow: 0 | 1, note}; la un cot
+  cu cârlig judecat și {hook: certificat | necertificat, body, profile, sure}.
 - **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
   partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
   ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când

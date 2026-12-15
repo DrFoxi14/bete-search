@@ -6,6 +6,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 #include "relations.hpp"
@@ -38,6 +39,7 @@ struct AttMap {
 	int w = 0, h = 0;
 	double fx = 1, fy = 1;
 	double ux = 1, uy = 0;         // un pas pe direcția portativului, în pixelii măștii de lucru
+	std::vector<uint8_t> ink;      // masca de lucru: 1 = cerneală de simbol, 2 = linie pură de portativ, 0 = hârtie
 	std::vector<int> lab;          // pixel al măștii de lucru → componenta liberă (−1)
 	std::vector<AttRibbon> ribs;
 	std::vector<int> ribOf;        // trăsătură → panglică (−1)

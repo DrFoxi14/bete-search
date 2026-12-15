@@ -170,7 +170,102 @@ Out build(const lines::Result& R) {
 	// (sprint MUSCIMA, Blocul 2) simbolurile din imagine (cheile): cerneala lor iese din piscina capetelor, tijelor și barelor
 	SymbolMap SY;
 	if (topo && R.model && hasSG) SY = findSymbols(*R.model, R.fx, R.fy, SG);
-	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG, &SY, topo && hasSG ? R.model.get() : nullptr, R.fx, R.fy);
+	NoteCore coreM = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG, &SY, topo && hasSG ? R.model.get() : nullptr, R.fx, R.fy);
+	// (CERTIFICAREA CAPULUI-CÂRLIG · „caracterul notelor scriitorului”) §5 · invariantul: CONȚINEREA — corpul unui cap e cel
+	//  mai mare disc de cerneală de simbol care încape în jurul centrului lui, raportat la penița tijei LUI (lățimea cernelii
+	//  de-a curmezișul tijei, mediana pe jumătatea ei din mijloc). Mărimea auto-calibrată (mandatul §7): PROFILUL paginii =
+	//  marginea de jos (decila întâi) a corpului capetelor SIGURE ale paginii — capete pline ale tijelor prinse de o grindă a
+	//  nucleului cu cel puțin două tije, fără capetele-cârlig înseși; sub zece capete sigure pagina nu are profil (garda de
+	//  pornire la rece). Un cârlig de după cot se afirmă drept cap doar dacă pagina are profil și corpul lui nu stă sub el:
+	//  seamănă cu capetele dovedite ale aceluiași om. Altfel e ciocul peniței la capătul tijei — tija rămâne tăiată la cot
+	//  și FĂRĂ cap (nicio afirmație), ca înainte de regula cotului. Pen Test: un cap poate fi oricât de subțire, deci
+	//  aceasta NU e o regulă de identitate a capului; hotărăște doar dacă o bucată din trăsătura tijei înseși se afirmă drept
+	//  cap, iar un cârlig cât penița nu se poate deosebi de un cioc — nu se afirmă. Nicio constantă de grosime, niciun
+	//  pixel; discul e izotrop, penița e luată de-a curmezișul tijei (invariant la rotație). Stratul 3: nicio durată.
+	if (coreM.att && coreM.att->ok && !coreM.att->ink.empty()) {
+		const AttMap& AM = *coreM.att;
+		const int mw = AM.w, mh = AM.h;
+		auto sym = [&](long X, long Y) { return X >= 0 && Y >= 0 && X < mw && Y < mh && AM.ink[(size_t)Y * mw + X] == 1; };
+		auto mx = [&](double x) { return (x + 0.5) / AM.fx - 0.5; };
+		auto my = [&](double y) { return (y + 0.5) / AM.fy - 0.5; };
+		auto penOf = [&](double x1, double y1, double x2, double y2) {
+			const double ax = mx(x2) - mx(x1), ay = my(y2) - my(y1), len = std::hypot(ax, ay);
+			if (!(len > 0)) return 0.0;
+			const double nx = -ay / len, ny = ax / len;
+			std::vector<double> ws;
+			const int n = std::max(1, (int)std::lround(len / 2));
+			for (int i = 0; i <= n; i++) {
+				const double t = 0.25 + 0.5 * i / n, px = mx(x1) + ax * t, py = my(y1) + ay * t;
+				if (!sym(std::lround(px), std::lround(py))) continue;
+				int a = 0, b = 0;
+				while (sym(std::lround(px - nx * (a + 1)), std::lround(py - ny * (a + 1)))) a++;
+				while (sym(std::lround(px + nx * (b + 1)), std::lround(py + ny * (b + 1)))) b++;
+				ws.push_back(a + b + 1);
+			}
+			std::sort(ws.begin(), ws.end());
+			return ws.empty() ? 0.0 : ws[ws.size() / 2];
+		};
+		auto discOf = [&](double hx, double hy, double S) {
+			const long cx = std::lround(mx(hx)), cy = std::lround(my(hy)), Rr = (long)std::ceil(0.5 * S);
+			int best = -1;
+			for (long dy = -Rr; dy <= Rr; dy++) for (long dx = -Rr; dx <= Rr; dx++) {
+				if (dx * dx + dy * dy > Rr * Rr || !sym(cx + dx, cy + dy)) continue;
+				int r = 0;
+				for (;;) {
+					const int t = r + 1; bool ok = true;
+					for (int ey = -t; ey <= t && ok; ey++) { const int ex = (int)std::floor(std::sqrt((double)(t * t - ey * ey))); for (int e = -ex; e <= ex; e++) if (!sym(cx + dx + e, cy + dy + ey)) { ok = false; break; } }
+					if (!ok) break;
+					r = t;
+				}
+				if (r > best) best = r;
+			}
+			return best < 0 ? 0.0 : 2.0 * best + 1;
+		};
+		std::set<int> onBeam;
+		for (const auto& b : coreM.beams) if (b.stems.size() >= 2) for (int s : b.stems) onBeam.insert(s);
+		struct HookC { size_t stem; int rid; double body; };
+		std::vector<HookC> hooks;
+		std::vector<double> ref;
+		for (size_t si = 0; si < coreM.stems.size(); si++) {
+			const CoreStem& cs = coreM.stems[si];
+			if (cs.regions.empty() || cs.stroke < 0 || (size_t)cs.stroke >= T.strokes.size()) continue;
+			const Stroke& z = T.strokes[(size_t)cs.stroke];
+			const int ri = (size_t)cs.stroke < AM.ribOf.size() ? AM.ribOf[(size_t)cs.stroke] : -1;
+			if (z.ends.size() != 2 || ri < 0) continue;
+			double x1 = T.g->nodes[z.ends[0]].x, y1 = T.g->nodes[z.ends[0]].y, x2 = T.g->nodes[z.ends[1]].x, y2 = T.g->nodes[z.ends[1]].y;
+			if (cs.cut && cs.free >= 0) { if (cs.free == 1) { x1 = cs.cutX; y1 = cs.cutY; } else { x2 = cs.cutX; y2 = cs.cutY; } }
+			const double pen = penOf(x1, y1, x2, y2), S = AM.ribs[(size_t)ri].S;
+			if (!(pen > 0) || !(S > 0)) continue;
+			bool hollow = false; int hookRid = -1; double disc = -1;
+			for (int rid : cs.regions) { const Region& g = coreM.regions[(size_t)rid]; if (g.hollow) hollow = true; if (g.hook) hookRid = rid; const double d = discOf(g.x, g.y, S); if (disc < 0 || d < disc) disc = d; }
+			if (hollow || disc < 0) continue;
+			if (hookRid >= 0) hooks.push_back(HookC{si, hookRid, disc / pen});
+			else if (onBeam.count(cs.id)) ref.push_back(disc / pen);
+		}
+		std::sort(ref.begin(), ref.end());
+		const bool hasProfile = ref.size() >= 10;
+		const double low = hasProfile ? ref[(size_t)std::floor(0.1 * (double)(ref.size() - 1))] : 0;
+		auto r2 = [](double v) { return std::round(v * 100) / 100; };
+		for (const auto& hk : hooks) {
+			CoreStem& cs = coreM.stems[hk.stem];
+			const bool keep = hasProfile && !(hk.body < low);
+			if (!keep) cs.regions.erase(std::remove(cs.regions.begin(), cs.regions.end(), hk.rid), cs.regions.end());
+			for (auto& sg : coreM.signals) {
+				const JV *k = sg.get("kind"), *st = sg.get("stems");
+				if (!k || k->s != "tijă-din-punte" || !st || st->a.size() != 1 || (int)st->a[0].n != cs.id) continue;
+				for (auto& kv : sg.o) {
+					if (kv.first == "regions") kv.second = jints(cs.regions);
+					else if (kv.first == "head" && !keep) kv.second = jstr("fără");
+				}
+				JV nul;
+				sg.o.push_back({"hook", jstr(keep ? "certificat" : "necertificat")});
+				sg.o.push_back({"body", jnum(r2(hk.body))});
+				sg.o.push_back({"profile", hasProfile ? jnum(r2(low)) : nul});
+				sg.o.push_back({"sure", jnum((double)ref.size())});
+			}
+		}
+	}
+	const NoteCore& core = coreM;
 	G.symbols = core.symbols;
 	const auto& rowOf = SG.rowOf;
 	const auto& gN = T.g->nodes;
