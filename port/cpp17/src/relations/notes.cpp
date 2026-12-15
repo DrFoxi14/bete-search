@@ -927,7 +927,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 		std::vector<char> usedRegD(regions.size(), 0);
 		for (const auto& st : stems) for (int r : st.regions) usedRegD[r] = 1;
-		struct Piece { std::vector<int> zs, ms; bool bad = false; std::vector<Pair> pts; std::vector<double> ws, hc; double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300; };
+		struct Piece { std::vector<int> zs, ms; bool bad = false, spurred = false; double mdg = 0; std::vector<Pair> pts; std::vector<double> ws, hc; double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300, pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300; };
 		std::map<int, Piece> pcs;
 		auto addPt = [&](Piece& c, double x, double y, double w, double hc) { c.pts.push_back(Pair{{x, y}}); c.ws.push_back(w); c.hc.push_back(hc); c.x0 = std::min(c.x0, x); c.y0 = std::min(c.y0, y); c.x1 = std::max(c.x1, x); c.y1 = std::max(c.y1, y); };
 		for (const auto& s : strokes) {
@@ -962,8 +962,42 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (double dv : {-c.hc[qi], c.hc[qi]}) { const double pi = staffPosProv(St, U, V + dv); iLo = std::min(iLo, pi); iHi = std::max(iHi, pi); }
 			}
 			const double dp = c.pHi - c.pLo;
-			if (!(dp < 1)) c.bad = true;
-			else if (iHi - iLo >= 0.5 && (c.zs.empty() || c.ms.empty()) && (!c.zs.empty() || c.ms.size() == 1)) good.push_back(kv.first);
+			// (pata cu pintenii ei rămâne pată · sprint MUSCIMA) O bucată cu O singură masă și cu trăsături care sunt toate PINTENI —
+			//  deschise, nu candidați, nu simbol / scară / vârf comun, fiecare rămasă în treapta ei (|Δpoz| < ½ pe scheletul ei, ca
+			//  la (P)) și cu cerneala (scheletul ± jumătate din lățimea măsurată în punct) neieșită din pată pe normala portativului
+			//  — e capul-pată cu firele de schelet ale conturului ori cu linia (de portativ, suplimentară) care îl taie, nu o
+			//  mâzgălitură din trăsături. De-a lungul portativului pintenul e liber: linia suplimentară trece dincolo de cap.
+			//  §5 · invariantul: incidența (bucata = componenta de cerneală fără rânduri) și poziția discretă pe portativ; Pen
+			//  Test: pata plină scrisă în grabă își păstrează identitatea oricâte firicele îi lasă scheletul pe margine; nicio
+			//  mărime în pixeli; Stratul 3.
+			if (c.ms.size() == 1 && !c.zs.empty()) {
+				bool spurs = true;
+				double mu0 = 1e300, mu1 = -1e300, mv0 = 1e300, mv1 = -1e300; // cutia masei în cadrul θ
+				for (const auto& M : masses) if (M.id == c.ms[0]) for (const auto& q : M.runs) for (double x : {q[1], q[2]}) { const double U = x * d0[0] + q[0] * d0[1], V = x * n0[0] + q[0] * n0[1]; mu0 = std::min(mu0, U); mu1 = std::max(mu1, U); mv0 = std::min(mv0, V); mv1 = std::max(mv1, V); }
+				for (int z : c.zs) {
+					const Stroke& Z = strokes[z];
+					if (cand[z] || C.symStroke[z] >= 0 || Z.closed || Z.ends.size() != 2 || ladder[z] || cuspZ[z]) { spurs = false; break; }
+					double lo = 1e300, hi = -1e300;
+					for (int e : Z.edges) for (size_t i = 0; i < edges[e].points.size(); i++) {
+						const auto& q = edges[e].points[i];
+						const double U = q[0] * d0[0] + q[1] * d0[1], V = q[0] * n0[0] + q[1] * n0[1], hw = i < edges[e].widths.size() ? edges[e].widths[i] / 2 : 0;
+						const double pz = staffPosProv(St, U, V); lo = std::min(lo, pz); hi = std::max(hi, pz);
+						if (V + hw < mv0 || V - hw > mv1) spurs = false;
+					}
+					if (!(hi - lo < 0.5)) { spurs = false; break; }
+				}
+				c.spurred = spurs;
+				c.mdg = std::hypot(mu1 - mu0, mv1 - mv0); // mărimea capului = a petei, nu a pintenilor ori a liniei suplimentare
+			}
+			// (linia de mijloc a petei) La trăsături, „o singură poziție” se judecă pe schelet (cerneala minus penița). Analogul la
+			//  o pată: întinderea cernelii ei pe normală MINUS diametrul celui mai mare disc înscris al ei (lobul cel mai mare) —
+			//  o pată rotundă, oricât de groasă, marchează o singură poziție; o dâră lungă peste mai multe trepte nu. Mărime
+			//  proprie petei, nicio constantă de mărime a capului. Pen Test: capul plin scris gros trece ușor de un spațiu fără
+			//  să-și piardă identitatea.
+			double dpm = dp;
+			if (c.zs.empty() || c.spurred) { double rm = 0; for (const auto& M : masses) if (M.id == c.ms[0]) for (const auto& lb : M.lobes) rm = std::max(rm, lb.r); dpm = std::max(0.0, dp - 2 * rm / St.S); }
+			if (!(dpm < 1)) c.bad = true;
+			else if (iHi - iLo >= 0.5 && (c.zs.empty() || c.ms.empty() || c.spurred) && (!c.zs.empty() || c.ms.size() == 1)) good.push_back(kv.first);
 		}
 		struct Tri { int a, k, c; double d; };
 		std::vector<Tri> tris;
@@ -1039,7 +1073,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					if (r == rA) continue;
 					const Piece& c = pcs[r];
 					if (x < c.x0 - aL || x > c.x1 + aL || y < c.y0 - aL || y > c.y1 + aL) continue;
-					if (!(std::hypot(c.uHi - c.uLo, c.vHi - c.vLo) < aL)) continue;
+					if (!((c.spurred ? c.mdg : std::hypot(c.uHi - c.uLo, c.vHi - c.vLo)) < aL)) continue;
 					double d = 1e300;
 					bool beyond = true;
 					for (size_t i = 0; i < c.pts.size(); i++) {
@@ -1069,7 +1103,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			if (endsOf[t.a] != 1) continue;
 			const Piece& c = pcs[t.c];
 			int rid;
-			if (c.zs.empty()) rid = regOfMass[c.ms[0]];
+			if (c.zs.empty() || c.spurred) rid = regOfMass[c.ms[0]];
 			else {
 				Region R;
 				R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
@@ -1096,6 +1130,40 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			st.id = (int)stems.size(); st.stroke = t.a; st.pos = posOf(As); st.free = 1 - t.k;
 			st.iLo = st.iHi = t.k == 0 ? 0 : (int)st.pos.size() - 1;
 			st.regions.push_back(rid);
+			{
+				// (COTUL, și la tija cu cap prin gol · „trăsătura care cotește se taie la cot”) Aceeași regulă ca la tija din punte,
+				//  pe scheletul trăsăturii: dacă axa se depărtează de coarda dintre capete cu mai mult decât lățimea proprie a
+				//  trăsăturii (mediana lățimilor măsurate pe schelet), tija e bucata de la capătul liber până la cot — dacă e ea
+				//  însăși dreaptă (aceeași măsură) și candidat ((T) și (P) pe coarda ei), iar bucata de la cot până la vârf NU
+				//  mai e candidat pe coarda ei (nu mai traversează ori nu mai schimbă treapta): ciocul peniței de lângă cap.
+				//  O bucată care încă traversează trepte e tot tijă — tija curbată rămâne întreagă, nu se taie nimic. Capul
+				//  rămâne bucata de dincolo de vârf; cotul schimbă doar geometria tijei (`CoreStem.cut`). Nicio lungime, niciun
+				//  unghi, niciun pixel.
+				std::vector<Pair> ax; std::vector<double> wsA;
+				for (size_t i = 0; i < As.edges.size() && i < As.nodes.size(); i++) {
+					const auto& E = edges[As.edges[i]];
+					if (E.points.empty()) continue;
+					const auto& n0p = nodes[As.nodes[i]];
+					const bool fwd = std::hypot(E.points.front()[0] - n0p.x, E.points.front()[1] - n0p.y) <= std::hypot(E.points.back()[0] - n0p.x, E.points.back()[1] - n0p.y);
+					for (size_t q = 0; q < E.points.size(); q++) { const size_t j = fwd ? q : E.points.size() - 1 - q; ax.push_back(Pair{{E.points[j][0], E.points[j][1]}}); if (j < E.widths.size()) wsA.push_back(E.widths[j]); }
+				}
+				if (ax.size() >= 3 && !wsA.empty() && As.nodes.size() == As.edges.size() + 1) {
+					if (As.nodes.front() != As.ends[0]) std::reverse(ax.begin(), ax.end()); // ax: de la ends[0] la ends[1]
+					std::sort(wsA.begin(), wsA.end());
+					const double wA = wsA[wsA.size() / 2];
+					const int n = (int)ax.size(), iFree = t.k == 0 ? n - 1 : 0, iHead = t.k == 0 ? 0 : n - 1;
+					const auto dev = [&](int j0, int j1, int& at) { const double cx = ax[j1][0] - ax[j0][0], cy = ax[j1][1] - ax[j0][1], cl = std::hypot(cx, cy); double best = 0; at = j0; if (!(cl > 0)) return 0.0; for (int k = j0 + 1; k < j1; k++) { const double d = js::abs((ax[k][0] - ax[j0][0]) * cy - (ax[k][1] - ax[j0][1]) * cx) / cl; if (d > best) { best = d; at = k; } } return best; };
+					int bk = 0, tmp = 0;
+					const auto straight = [&](int j0, int j1) { return !(dev(std::min(j0, j1), std::max(j0, j1), tmp) > wA); };
+					const auto stemLike = [&](int j0, int j1) { // (T), (P) pe coarda j0–j1
+						const double ax0 = ax[j0][0], ay0 = ax[j0][1], bx = ax[j1][0], by = ax[j1][1];
+						const double du = (bx - ax0) * d0[0] + (by - ay0) * d0[1], dv = (bx - ax0) * n0[0] + (by - ay0) * n0[1];
+						const int ks = provK((ax0 + bx) / 2, (ay0 + by) / 2);
+						return ks >= 0 && js::abs(dv) > js::abs(du) && js::abs(staffPosProv(SG->staves[ks], ax0 * d0[0] + ay0 * d0[1], ax0 * n0[0] + ay0 * n0[1]) - staffPosProv(SG->staves[ks], bx * d0[0] + by * d0[1], bx * n0[0] + by * n0[1])) >= 0.5;
+					};
+					if (dev(0, n - 1, bk) > wA && bk > 0 && bk < n - 1 && straight(iFree, bk) && stemLike(iFree, bk) && !stemLike(bk, iHead)) { st.cut = true; st.cutX = ax[bk][0]; st.cutY = ax[bk][1]; }
+				}
+			}
 			signals.push_back(jobj({{"kind", jstr("cap-prin-gol")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("candidat curat fără regiune; capul: bucata separată de cerneală (o singură poziție, își acoperă treapta, mai mică decât tija) aflată în întregime dincolo de vârful liber, reciproc cea mai apropiată")}}));
 			stemOf[t.a] = st.id;
 			stems.push_back(std::move(st));
@@ -1231,6 +1299,131 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				st.regions.push_back(rid);
 				signals.push_back(jobj({{"kind", jstr("cap-lipit")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("candidat curat fără regiune; capul: cerneala lipită de vârful lui, izolată în rest (celelalte capete în hârtie), în întregime dincolo de vârf și plecând de la el, pe o singură poziție care își acoperă treapta, mai mică decât tija")}}));
 				stemOf[t.a] = st.id;
+				stems.push_back(std::move(st));
+			}
+		}
+		// (capul gol închis prin linie · sprint MUSCIMA) Doimea scrisă dintr-o mișcare — tija și bucla capului, „p” ori „d” — își
+		// închide bucla PRIN linia portativului când arcul ei se contopește cu linia: Stratul 1 nu vede inel (muchiile de rând nu
+		// închid inele: două tije între aceleași linii ar face un „inel”). O FAȚĂ de hârtie fără mase, mărginită de muchiile
+		// unui SINGUR rând și, în rest, de un candidat curat fără regiune A și de un lanț D, e capul gol al lui A dacă:
+		//   (i)   bucata lui A de pe față e TERMINALĂ: de la joncțiunea j cu D până la vârful h, iar h stă pe rândul feței și
+		//         nu mai atinge altă cerneală; în afara lui j, A nu atinge decât rânduri;
+		//   (ii)  D nu e candidat, tijă, scară, vârf comun, trăsătură închisă, liniuță deja folosită, simbol, nu atinge regiuni,
+		//         mase ori alte inele; atinge A doar în j și, în rest, doar rânduri; muchiile ei din afara feței sunt muchii de
+		//         rând (cerneala contopită cu linia) ori mărginesc AL DOILEA BUZUNAR: altă față fără mase, închisă de același
+		//         rând și, în rest, doar de D — hârtia capului de cealaltă parte a liniei (bucla trece de linie);
+		//   (iii) restul lui A (capătul celălalt → j) e încă tijă: (T) și (P) pe coarda lui; marginea feței marchează o singură
+		//         poziție dar își acoperă treapta (|Δpoz| < 1 pe schelet, ≥ ½ cu cerneala, ca la capul lipit) și e mai mică
+		//         decât tija rămasă (diagonala ei în cadrul θ < coarda);
+		//   (iv)  un singur capăt al lui A își ia astfel capul, iar nicio muchie a lui D nu e cerută de alt candidat.
+		// §5 · invariantul: incidența (față–muchii–rând), conținerea (hârtie închisă), ordinea pe trăsătura A (bucata terminală)
+		// și poziția discretă pe portativ; Pen Test: bucla trasă în grabă peste o linie rămâne o buclă închisă — hârtia dinăuntru
+		// e tot înconjurată de cerneală, oricât de strâmbă, de mare ori de rotită; nicio mărime în pixeli; Stratul 3.
+		// Capul: regiune-inel (gol); tija se termină în j. Semnalul `cap-gol-prin-linie` {stems, regions, faces}.
+		{
+			struct Cl { int a, k, j; std::vector<int> es, fs; };
+			std::vector<Cl> cls;
+			std::unordered_map<int, std::vector<int>> facesOfEdge;
+			for (const auto& F : faces) for (int e : F.edges) facesOfEdge[e].push_back(F.id);
+			for (const auto& F : faces) {
+				if (!F.masses.empty()) continue;
+				int row = -1; bool one = true; std::vector<int> es;
+				for (int e : F.edges) {
+					const int z = strokeOf[e];
+					if (isStaff(z)) { const int rk = rowKey(rowOfStroke[z]); if (row < 0) row = rk; else if (row != rk) one = false; }
+					else if (!staffEdge(e)) es.push_back(e);
+				}
+				if (!one || row < 0 || es.empty()) continue;
+				int a = -1; std::vector<int> zs; bool bad = false;
+				for (int e : es) { const int z = strokeOf[e]; if (cand[z]) { if (a >= 0 && a != z) bad = true; a = z; } else if (std::find(zs.begin(), zs.end(), z) == zs.end()) zs.push_back(z); }
+				if (bad || a < 0 || zs.empty()) continue;
+				const Stroke& s = strokes[a];
+				if (ladder[a] || cuspZ[a] || stemOf.count(a) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty() || s.nodes.size() != s.edges.size() + 1) continue;
+				for (size_t i = 0; i < s.edges.size(); i++) { const auto& E = edges[s.edges[i]]; if (!((E.a == s.nodes[i] && E.b == s.nodes[i + 1]) || (E.b == s.nodes[i] && E.a == s.nodes[i + 1]))) bad = true; }
+				if (bad) continue;
+				// (i) bucata terminală
+				const int nE = (int)s.edges.size();
+				std::vector<char> on(nE, 0); int nOn = 0;
+				for (int i = 0; i < nE; i++) if (std::find(es.begin(), es.end(), s.edges[i]) != es.end()) { on[i] = 1; nOn++; }
+				if (!nOn || nOn == nE || (on.front() != 0) == (on.back() != 0)) continue;
+				int ji, hN;
+				if (on.front()) { for (int i = 0; i < nOn; i++) if (!on[i]) bad = true; ji = nOn; hN = s.nodes.front(); }
+				else { for (int i = 0; i < nOn; i++) if (!on[nE - 1 - i]) bad = true; ji = nE - nOn; hN = s.nodes.back(); }
+				if (bad) continue;
+				const int k = s.ends[0] == hN ? 0 : 1, h = s.ends[k], o = s.ends[1 - k], j = s.nodes[ji];
+				if (h != hN) continue;
+				bool onRow = false;
+				for (int z : strokesAt[h]) { if (isStaff(z)) { if (rowKey(rowOfStroke[z]) == row) onRow = true; } else if (z != a) bad = true; }
+				for (size_t i = 1; i + 1 < s.nodes.size() && !bad; i++) for (int z : strokesAt[s.nodes[i]]) if (z != a && !isStaff(z) && !(s.nodes[i] == j && std::find(zs.begin(), zs.end(), z) != zs.end())) bad = true;
+				if (!onRow || bad) continue;
+				// (ii) lanțul D
+				std::vector<int> extraE, extraF;
+				for (int z : zs) {
+					const Stroke& Z = strokes[z];
+					if (stemOf.count(z) || ladder[z] || cuspZ[z] || Z.closed || touchesRegion(z) || dashZ[z] || C.symStroke[z] >= 0) { bad = true; break; }
+					for (int e : Z.edges) if (std::find(es.begin(), es.end(), e) == es.end() && !staffEdge(e)) {
+						bool pocket = false; // (al doilea buzunar)
+						for (int g : facesOfEdge[e]) {
+							if (g == F.id || g < 0 || g >= (int)faces.size() || !faces[g].masses.empty()) continue;
+							bool okG = true, rowG = false;
+							for (int f : faces[g].edges) { const int zf = strokeOf[f]; if (isStaff(zf)) { if (rowKey(rowOfStroke[zf]) == row) rowG = true; else okG = false; } else if (!staffEdge(f) && std::find(zs.begin(), zs.end(), zf) == zs.end()) okG = false; }
+							if (okG && rowG) { pocket = true; if (std::find(extraF.begin(), extraF.end(), g) == extraF.end()) extraF.push_back(g); }
+						}
+						if (pocket) { if (std::find(extraE.begin(), extraE.end(), e) == extraE.end()) extraE.push_back(e); }
+						else bad = true;
+					}
+					for (int n : Z.nodes) {
+						if (ringAt.count(n) || !nodes[n].masses.empty()) bad = true;
+						for (int w : strokesAt[n]) { if (isStaff(w) || w == z || std::find(zs.begin(), zs.end(), w) != zs.end()) continue; if (w != a || n != j) bad = true; }
+					}
+				}
+				if (bad) continue;
+				// (iii) restul lui A e tijă; marginea feței: o poziție, își acoperă treapta, mai mică decât tija
+				const int kz = provK(nodes[h].x, nodes[h].y);
+				if (kz < 0) continue;
+				const auto& SK = SG->staves[kz];
+				const double ox = nodes[o].x, oy = nodes[o].y, jx = nodes[j].x, jy = nodes[j].y;
+				const double du = (jx - ox) * d0[0] + (jy - oy) * d0[1], dv = (jx - ox) * n0[0] + (jy - oy) * n0[1];
+				if (!(js::abs(dv) > js::abs(du)) || !(js::abs(staffPosProv(SK, ox * d0[0] + oy * d0[1], ox * n0[0] + oy * n0[1]) - staffPosProv(SK, jx * d0[0] + jy * d0[1], jx * n0[0] + jy * n0[1])) >= 0.5)) continue;
+				for (int e : extraE) es.push_back(e);
+				double pLo = 1e300, pHi = -1e300, uLo = 1e300, uHi = -1e300, vLo = 1e300, vHi = -1e300, iLo = 1e300, iHi = -1e300;
+				for (int e : es) for (size_t qi = 0; qi < edges[e].points.size(); qi++) {
+					const auto& q = edges[e].points[qi];
+					const double U = q[0] * d0[0] + q[1] * d0[1], V = q[0] * n0[0] + q[1] * n0[1], pz = staffPosProv(SK, U, V);
+					pLo = std::min(pLo, pz); pHi = std::max(pHi, pz); uLo = std::min(uLo, U); uHi = std::max(uHi, U); vLo = std::min(vLo, V); vHi = std::max(vHi, V);
+					const double hw = (qi < edges[e].widths.size() ? edges[e].widths[qi] : 0) / 2;
+					for (double dw : {-hw, hw}) { const double pi = staffPosProv(SK, U, V + dw); iLo = std::min(iLo, pi); iHi = std::max(iHi, pi); }
+				}
+				if (!(pHi - pLo < 1) || !(iHi - iLo >= 0.5) || !(std::hypot(uHi - uLo, vHi - vLo) < std::hypot(du, dv))) continue;
+				bool merged = false;
+				for (auto& c : cls) if (c.a == a && c.k == k && c.j == j) { for (int e : es) if (std::find(c.es.begin(), c.es.end(), e) == c.es.end()) c.es.push_back(e); c.fs.push_back(F.id); merged = true; }
+				if (!merged) { cls.push_back(Cl{a, k, j, es, {F.id}}); for (int g : extraF) cls.back().fs.push_back(g); }
+			}
+			std::map<int, int> nOfA, claimE;
+			for (const auto& c : cls) { nOfA[c.a]++; for (int e : c.es) if (strokeOf[e] != c.a) claimE[e]++; }
+			for (const auto& c : cls) {
+				if (nOfA[c.a] != 1 || stemOf.count(c.a)) continue;
+				bool shared = false;
+				for (int e : c.es) if (strokeOf[e] != c.a && claimE[e] != 1) shared = true;
+				if (shared) continue;
+				Region R;
+				R.id = (int)regions.size(); R.ring = true; R.holes = 1; R.area = 0;
+				double sx = 0, sy = 0; size_t np = 0;
+				ISet ns;
+				for (int e : c.es) { R.edges.add(e); for (const auto& q : edges[e].points) { R.points.push_back(Pair{{q[0], q[1]}}); sx += q[0]; sy += q[1]; np++; } ns.add(edges[e].a); ns.add(edges[e].b); if (strokeOf[e] != c.a) dashZ[strokeOf[e]] = 1; }
+				if (!np) continue;
+				R.x = sx / np; R.y = sy / np; R.nodes = ns.v;
+				regions.push_back(std::move(R));
+				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0);
+				const int rid = regions.back().id;
+				const Stroke& As = strokes[c.a];
+				CoreStem st;
+				st.id = (int)stems.size(); st.stroke = c.a; st.pos = posOf(As); st.free = 1 - c.k;
+				st.iLo = st.iHi = c.k == 0 ? 0 : (int)st.pos.size() - 1;
+				st.regions.push_back(rid);
+				st.cut = true; st.cutX = nodes[c.j].x; st.cutY = nodes[c.j].y;
+				signals.push_back(jobj({{"kind", jstr("cap-gol-prin-linie")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"faces", jints(c.fs)}, {"note", jstr("candidat curat fără regiune; capul gol: fața de hârtie închisă de bucata terminală a tijei, de lanțul care pleacă din ea și de linia portativului pe care se termină — bucla contopită cu linia")}}));
+				stemOf[c.a] = st.id;
 				stems.push_back(std::move(st));
 			}
 		}

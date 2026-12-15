@@ -604,6 +604,30 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   V1: 8 cârlige — 5 certificate, toate pe capul MuNG; 3 necertificate (2 ciocuri de peniță, 1 cap adevărat sub profil).
   Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | cârlig | fără, elbow: 0 | 1, note}; la un cot
   cu cârlig judecat și {hook: certificat | necertificat, body, profile, sure}.
+- **(tijele și capetele scăpate · runda 1, sprint MUSCIMA)** Patru îndreptări la capul prin gol și o regulă nouă, fiecare
+  scrisă pe un caz V1 și măsurată pe toate cele 15 pagini. **(pata cu pintenii ei rămâne pată)** O bucată cu o singură
+  masă și cu trăsături care sunt toate pinteni (deschise, nu candidați / simbol / scară / vârf comun, fiecare rămasă în
+  treapta ei, |Δpoz| < ½, cu cerneala neieșită din pată pe normala portativului) e capul-pată, nu o mâzgălitură: firele de
+  schelet ale conturului ori linia suplimentară care taie capul nu-i mai iau identitatea (W-04: tija dreaptă cu pata la
+  0,4 S sub vârf). De-a lungul portativului pintenul e liber (linia suplimentară trece dincolo de cap); regiunea capului
+  e masa. **(linia de mijloc a petei)** „O singură poziție” se judecă la pată pe întinderea ei pe normală minus diametrul
+  celui mai mare disc înscris (lobul cel mai mare) — analogul scheletului la trăsături; pata scrisă gros nu mai cade
+  pentru că trece ușor de un spațiu. **(mărimea capului)** La pata cu pinteni, „mai mică decât tija” compară cutia MASEI
+  în cadrul θ, nu a bucății cu linia suplimentară cu tot. **(cotul la tija cu cap prin gol)** Regula cotului și aici:
+  tija e bucata dreaptă, candidat ((T), (P)), de la capătul liber până la cot, doar când bucata de după cot NU mai e
+  candidat pe coarda ei (ciocul peniței de lângă cap); tija curbată, ale cărei bucăți traversează amândouă trepte, rămâne
+  întreagă. **(capul gol închis prin linie)** Doimea scrisă dintr-o mișcare („p” / „d”) a cărei buclă se contopește cu
+  linia portativului: o față de hârtie fără mase, mărginită de muchiile unui singur rând, de bucata TERMINALĂ a unui
+  candidat curat fără regiune (de la joncțiune până la vârful aflat pe rând) și de lanțul care pleacă din joncțiune; lanțul
+  poate trece de linie (al doilea buzunar, închis de același rând și doar de el). Restul candidatului e încă tijă ((T),
+  (P)); marginea feței marchează o poziție, își acoperă treapta și e mai mică decât tija rămasă. Capul: regiune-inel
+  (gol); semnalul `cap-gol-prin-linie` {stems, regions, faces}. V1 (evaluatorul MuNG, față de 88617f4): tije găsite
+  2044 → 2059 din 2337, tije false 402 → 402, capete scăpate 531 → 512, capete false 451 → 448; Stratul 4: 15 afirmații,
+  0 minciuni; `corpus-l4` (+ `--mutate`) și `pentest` identice cu baseline-ul, fără rebaseline. O tijă falsă nouă (W-38,
+  pauza de optime cu punctul desprins, citită cap prin gol — ambiguă, nimic afirmat din ea) și una îndreptată (W-07).
+  Măsurate și respinse în aceeași rundă: direcția golului (de-a lungul tijei vs. lateral: 20 adevărate / 10 false au
+  golul lateral), golul raportat la mărimea capului (peste 2 diagonale: 10 adevărate / 5 false), inelul desprins drept
+  cap gol prin gol (1 adevărat, 2 litere false).
 - **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
   partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
   ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când
