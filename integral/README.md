@@ -270,3 +270,29 @@ Cele 24 de perechi aparțin la 21 de grupuri. Din cele 20 de perechi cu o tijă 
 Cele patru puncte ale capetelor sunt în măștile exacte. Pentru tije sunt în măști 248 din 290 de eșantioane, iar pentru grinzi 299 din 300. Rezultatele sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Câmpul `brain` și evaluarea L4 au rămas identice. Umplerea, duratele și înălțimile nu au fost deduse din noile legături.
 
 Rămân 21 de perechi în 18 grupuri. Pentru 18 dintre aceste perechi niciun centru al maselor deja extrase nu se află în masca de referință a capului. În grupurile cu o tijă recunoscută, situația apare la 16 dintre cele 18 perechi rămase. Detectarea bazată doar pe asemenea centre nu le poate recupera fără o nouă descompunere a cernelii sau o localizare directă pe traseu.
+
+## Localizarea pe trasee terminale
+
+După etapa de joncțiuni, `sh integral/term.sh` reproduce grupurile, completările și localizarea pe trasee. Referința este `b655846`. Raportul `data/int-results/term.json` și galeria `data/int-results/term.html` acoperă cele 21 de perechi rămase în 18 grupuri. Stratul roz arată pozițiile anterioare, cel verde arată corecțiile, iar cel portocaliu măștile MuNG.
+
+În trei cazuri detectorul anterior avea deja un obiect de tip tijă, dar segmentul atribuit nu corespundea adnotării. Toate trei au un cap fără centru de masă detectat în masca de referință. Motorul folosește incidențele din graf și imaginea cu portative. Adnotările intră doar în evaluare și în galerie.
+
+- W-01 N-14, tija 256. Două primitive de grindă întâlnesc tija la o joncțiune comună prin muchii diferite. Segmentul până la ramificația următoare și ramura terminală furnizează separat tija și localizarea capului. Grupul are șase tije.
+- W-07 N-08, tija 248. O ramură împărțită de tije pe o linie de portativ duce la cap. Poziția veche cădea pe un punct de prelungire. Cealaltă tijă are o ramură liberă de grindă. Evaluarea punctelor de prelungire a rămas identică.
+- W-45 N-01, tija 182. O singură grindă din pereche se extinde la a treia tijă printr-o regiune comună de cerneală. Două localizări false, una pe o buclă și alta la contactul cu grinda, sunt înlocuite prin localizarea capului la extremitatea opusă. Jurnalul păstrează obiectele anterioare. Identificatorii capetelor rămân stabili pentru elementele neatinse și pot avea discontinuități. Cititorii trebuie să caute după câmpul `id`.
+
+La separarea unui obiect de grindă compus, auditul cere exact aceleași primitive, aceleași identități MuNG reunite și aceleași tije pe ambele componente, cu singura adăugare declarată explicit pentru extindere. Fiecare grup trebuie să coincidă integral cu referința. Testele elimină contacte și pixeli din copii în memorie și verifică respingerea propunerilor. Testul sintetic verifică și inversarea traseului și ambiguitatea drumului.
+
+| Indicator V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.147 | 2.150 |
+| Tije găsite din 2.337 | 2.117 | 2.120 |
+| Grinzi acoperite din 703 | 466 | 467 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.112 / 1.286 | 2.115 / 1.291 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 408 / 366 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 356 | 355 |
+
+Cele trei localizări de cap cad în măștile exacte. Pentru tije sunt în măști 205 din 229 de eșantioane, iar pentru grinda suplimentară 24 din 24. Geometria tijelor rămâne aproximativă. Sunt ipoteze vizuale evaluate pe același V1 folosit pentru dezvoltare. Câmpul `brain` și rezultatul L4 au rămas identice. Etapa nu recalculează durate sau înălțimi.
+
+Rămân 18 perechi în 15 grupuri, dintre care 15 perechi fără centru de masă în masca de referință. Din lotul inițial de 34 de perechi cu grinzi au fost recuperate cumulativ 16.

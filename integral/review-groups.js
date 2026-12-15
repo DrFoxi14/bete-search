@@ -3,7 +3,8 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
-const stage=process.argv.includes('--anchors')?'anchors':'groups'
+const term=process.argv.includes('--term')
+const stage=term?'term':process.argv.includes('--anchors')?'anchors':'groups'
 const {report,profile:{groups:c}}=require('../data/int-results/'+stage+'.json')
 const root='data/muscima-pp/'
 const cards=[],images=[]
@@ -32,6 +33,11 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 		const found=g.after.complete,local=heads.filter(z=>g.heads.includes(z.truth))
 		const recovered=g.targets.filter(i=>g.after.stems.includes(i)).length
 		const extra=local.length-recovered
+		const old=term?local.map(z=>{
+			const {stem:s,heads}=z.previous
+			return `<path d="M${s.x1},${s.y1}L${s.x2},${s.y2}"/>`+
+				heads.map(h=>`<circle cx="${h.x}" cy="${h.y}" r="${pad/2}"/>`).join('')
+		}).join(''):''
 		const marks=local.map(z=>{
 			const s=extensions.find(t=>t.id===z.id)
 			return `<circle cx="${z.xy[0]}" cy="${z.xy[1]}" r="${pad/2}"/><path d="M${s.from}L${s.to}"/>`
@@ -44,6 +50,7 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 			<header>${name} <strong>${found?'Complet':'Incomplet'} · +${recovered}/${g.targets.length}${extra?' · +'+extra+' în afara lotului':''}</strong></header>
 			<svg viewBox="${x} ${y} ${w} ${h}" aria-label="Grupul cu tijele ${g.stems}">
 				<use href="#${name}"/><path class="mask" d="${all.map(mask).join('')}" stroke="#ffae49" fill="none" opacity=".8"/>
+				${old?`<g class="old" stroke="#f488b3" fill="none" stroke-width="2">${old}</g>`:''}
 				<g class="marks" fill="none" stroke="#4cf4cf" stroke-width="2">${marks}${beams}</g>
 			</svg>
 			<section>${counts}</section><footer>Tije căutate în MuNG · ${g.targets.join(', ')}</footer></article>`})
@@ -61,13 +68,13 @@ article{background:#1b2834;border-radius:12px;overflow:hidden}header,section,foo
 section{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}b{color:white}
 strong{float:right}label:first-of-type,[data-state=done] strong{color:#4cf4cf}label:last-of-type{color:#ffae49}
 footer{padding-top:0;font-size:13px}article svg{width:100%;height:280px;background:black}
-.hideMarks .marks,.hideMask .mask{display:none}</style>
-<body class="hideMask"><svg width="0" height="0"><defs>${images.join('')}</defs></svg>
+.hideMarks .marks,.hideMask .mask{display:none}${term?'.hideOld .old{display:none}':''}</style>
+<body class="hideMask${term?' hideOld':''}"><svg width="0" height="0"><defs>${images.join('')}</defs></svg>
 IDSR &nbsp; / &nbsp; MUSCIMA++ V1
 <h1>${c.recovered} din ${c.targets} de perechi recuperate</h1>
 <p>${c.complete} din ${c.total} de grupuri complete. Fiecare fișă arată câte perechi căutate au fost recuperate, apoi rezultatele întregului grup înainte → după / total.</p>
 <nav><select aria-label="Stare"><option value="">Toate grupurile</option><option value="done">Complete</option><option value="open">Incomplete</option></select>
-<label><input type="checkbox" checked data-hide="hideMarks"> Adăugiri IDSR</label>
+<label><input type="checkbox" checked data-hide="hideMarks"> ${term?'Corecții':'Adăugiri'} IDSR</label>${term?'<label style="color:#f488b3"><input type="checkbox" data-hide="hideOld"> Poziții vechi</label>':''}
 <label><input type="checkbox" data-hide="hideMask"> Măști MuNG</label></nav>
 <main>${cards.sort((a,b)=>b.found-a.found).map(t=>t.html).join('')}</main>
 <script>
