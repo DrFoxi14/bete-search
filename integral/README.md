@@ -215,3 +215,34 @@ O bifurcație singură poate aparține unei alterații sau unei chei. Motorul ve
 | Număr greșit de grinzi pe tijă | 358 | 358 |
 
 Toate cele 11 puncte propuse sunt în măștile capetelor și legăturile cu tijele sunt confirmate. Pentru cele zece tije din grupul cu pixeli comuni, 791 din 859 de eșantioane ale segmentelor sunt în măștile exacte. Pentru tija suplimentară sunt 73 din 80. Geometria rămâne aproximativă. Sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Câmpul `brain` a rămas identic, umplerea rămâne nerezolvată în motor și interpretarea muzicală nu a fost recalculată.
+
+## Grupuri cu grinzi și cerneală comună
+
+După `sh integral/junctions.sh`, rulează `sh integral/groups.sh`. Rezultatele sunt în `data/int-results/groups.json` și `data/int-results/groups.html`. Galeria permite ascunderea separată a ipotezelor noi și a măștilor MuNG. Dezactivează ambele straturi pentru a vedea manuscrisul original.
+
+Pe cele 15 pagini V1, cele 34 de perechi lipsă cu un singur cap plin, mască suprapusă cu tija și cel puțin o grindă aparțin la 25 de componente. Detectorul citește imaginea integrală și graful anterior. Caută grinzi cu mulțimi de tije incluse una în alta sau disjuncte, ramuri libere la joncțiune sau pe drumul comun până la traversările portativului și continuări ale unei grinzi deja legate de tije. Verifică cerneala pe traseele propuse. Respinge propunerile care își dispută aceleași primitive. Aceste configurații sunt ipoteze vizuale și nu definesc toate modurile de scriere.
+
+Evaluatorul folosește adnotările separat. Pornește de la fiecare pereche și urmărește toate legăturile dintre capete, tije și grinzi. Cere corespondența întregului grup, inclusiv numărul de grinzi pe fiecare tijă și legăturile în ambele sensuri. O pereche nouă într-un grup incomplet oprește verificarea. Testele includ ramuri incompatibile, întreruperi, legături suplimentare și număr eronat de grinzi.
+
+| Manuscris | Perechi adăugate | Tije în grup | Grinzi în grup | Legături tijă–grindă în grup |
+|---|---:|---:|---:|---:|
+| W-05 N-11 | 1 | 3 | 1 | 3 |
+| W-07 N-08 | 5 | 5 | 3 | 13 |
+| W-43 N-10, tije 279 și 280 | 2 | 2 | 2 | 3 |
+| W-43 N-10, tije 283 și 284 | 2 | 2 | 2 | 3 |
+
+Pe W-05 două tije și grinda existau deja. Pe W-07 grinda principală leagă toate cele cinci tije, iar celelalte două leagă câte patru. Pe W-43 ramura liberă apare în aceeași joncțiune cu grinda principală într-un grup și într-o joncțiune separată în celălalt.
+
+| Indicator pe V1 | Joncțiuni | Grupuri |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.133 | 2.143 |
+| Tije găsite din 2.337 | 2.103 | 2.113 |
+| Grinzi acoperite din 703 | 456 | 463 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.098 / 1.259 | 2.108 / 1.279 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 358 | 358 |
+
+Toate cele 10 puncte de localizare sunt în măștile exacte. Pentru segmentele tijelor, 862 din 913 eșantioane sunt în măștile respective. Pentru grinzi sunt 1.170 din 1.190. Geometria rămâne aproximativă. Portativele și câmpul `brain` sunt păstrate. Umplerea rămâne nerezolvată în motor. Nu s-au recalculat înălțimile și duratele. V1 a fost folosit și la dezvoltare.
+
+Rămân 24 de perechi în 21 de grupuri. În 18 grupuri cu 20 de perechi lipsă există deja cel puțin o tijă identificată. În 16 grupuri cu 19 perechi lipsă nu este identificată încă nicio grindă. Aceste categorii se suprapun. Următoarea ipoteză de verificat este urmărirea traseelor de la tijele deja recunoscute spre o grindă încă neidentificată.
