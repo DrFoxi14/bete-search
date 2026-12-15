@@ -7,6 +7,8 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
+const ownership=process.argv.includes('--ownership')
+const stage=ownership?'ownership':'attachment'
 const totals=[{},{}],report=[]
 const ids=a=>[...a].sort((a,b)=>a-b)
 function same(a,b){
@@ -40,11 +42,11 @@ function diagnose(c,a,{relations:r,trace}){
 	return {heads:c.heads,issues,stems:local.map(v=>v.id),beams:bars.map(v=>v.id)}
 }
 for(const page of pages){
-	const [old,next]=['mass-cut','attachment'].map(name=>{
+	const [old,next]=[ownership?'attachment':'mass-cut',stage].map(name=>{
 		const dir=root+'integral-'+name,trace={},e=evalPage(page,dir,trace)
 		return {...read(dir+'/'+page),trace,e}
 	})
-	const changes=read(root+'integral-attachment/'+page+'.changes')
+	const changes=read(root+'integral-'+stage+'/'+page+'.changes')
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const components=connected(byId,nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam')).map(n=>({head:n.id})))
 	const improved=[],remaining=[],diagnostics=[]
@@ -67,11 +69,17 @@ for(const page of pages){
 			if(a.complete&&!before.complete)improved.push(c.heads)
 			if(!a.complete)remaining.push({heads:c.heads,missing:missing.join('+')||'relations'})
 		}
-		const counts={complete,relations,sb:e.stemBeam.recalled,wrongSB:e.stemBeam.wrong,unverifiedSB:e.stemBeam.unverifiable,
+		const counts={heads:e.heads.tpMain,fpHeads:e.heads.fp.length,stems:e.stems.found,fpStems:e.stems.fp.length,
+			hs:e.headStem.recalled,wrongHS:e.headStem.wrong,unverifiedHS:e.headStem.unverifiable,complete,relations,sb:e.stemBeam.recalled,wrongSB:e.stemBeam.wrong,unverifiedSB:e.stemBeam.unverifiable,
 			exact:e.stemBeam.beamCount.exact,ambiguous:e.stemBeam.beamCount.ambiguousWithTruth,wrong:e.stemBeam.beamCount.wrong,...issues}
 		for(const [k,v] of Object.entries(counts))totals[i][k]=(totals[i][k]||0)+v
 	}
 	for(const k of ['brain','res','trace'])assert.deepEqual(next[k],old[k])
+	if(ownership){
+		const details=require('./ownership-audit').verify(old,next,changes)
+		report.push({page,improved,remaining,diagnostics,changes,...details})
+		continue
+	}
 	for(const k of Object.keys(old.e))if(!['stemBeam','cond'].includes(k))assert.deepEqual(next.e[k],old.e[k])
 	const r=next.relations
 	for(const k of Object.keys(old.relations))if(!['stems','beams','beamGroups','links','heads'].includes(k))assert.deepEqual(r[k],old.relations[k])
@@ -95,4 +103,4 @@ for(const page of pages){
 	report.push({page,improved,remaining,diagnostics,changes:changes.map(({before,...proof})=>proof)})
 }
 console.log(totals)
-fs.writeFileSync(root+'attachment.json',JSON.stringify({totals,report},null,'\t'))
+fs.writeFileSync(root+stage+'.json',JSON.stringify({totals,report},null,'\t'))

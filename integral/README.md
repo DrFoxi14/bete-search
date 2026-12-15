@@ -652,3 +652,21 @@ O coincidență de identificatori poate ascunde fragmente deconectate. Pentru o 
 Pe W-04, legătura 240–295 completează grupul de șase tije. Alternativa fără grindă rămâne explicită și blochează proiecția ritmică. Pe W-27, legătura 259–324 completează grupul de patru tije. Două tije au în continuare o atribuire ambiguă la portativ. Cele 48 de proiecții admise condiționat au 132 de evenimente și 144 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Duratele grupurilor modificate rămân nedecise. Localizările, graful primitiv, portativele și ieșirea L4 sunt neschimbate.
 
 Dintre cele 61 de grupuri incomplete cu toate obiectele localizate, 54 au liste de legături tijă–grindă diferite de referință, 30 au numărători greșite, 28 au limite de grup diferite și 27 au legături tijă–grindă lipsă. În 21, grinzile detectate și adnotate nu corespund unu la unu. Categoriile se suprapun. Auditul verifică separat relația cap–tijă în ambele sensuri. Pe W-45 și W-46, un cap din grup este atribuit și unei tije exterioare. Trebuie verificată cerneala ambelor tije înainte de a schimba interpretarea.
+
+### Atribuirea aceleiași cerneli mai multor tije
+
+După `sh integral/attachment.sh`, rulează `sh integral/ownership.sh`. Rezultatele pe V1 sunt în `data/int-results/ownership.json` și `data/int-results/rhythm-ownership.json`.
+
+O notă poate avea două tije valide. Etapa verifică două conflicte locale de atribuire pentru candidații cu umplere nedecisă. În primul, două primitive distincte atribuite unor tije izolate au în comun o muchie a conturului închis al presupusului cap. O a treia primitivă liberă acoperă exact muchia comună. În al doilea, traseul unic dintre extremitățile presupusei tije este deja acoperit de o primitivă ce unește masa de contact a unei tije cu grindă și masa de pe conturul celeilalte ipoteze de cap. Când rămâne un cap exterior, cerem ca acesta să fie legat și de o tijă cu grindă. Interpretările concurente sunt păstrate în `ownershipConflicts`. Contactele active, legăturile și semnalele sunt actualizate. Cerneala eliberată rămâne în graful original și în inventarul de trasee neexplicate.
+
+| Indicator V1 | attachment | ownership |
+|---|---:|---:|
+| Capete principale localizate / false | 2.179 / 387 | 2.179 / 384 |
+| Tije localizate / false | 2.133 / 360 | 2.133 / 355 |
+| Legături cap–tijă corecte / greșite / neverificabile | 2.147 / 10 / 456 | 2.147 / 10 / 449 |
+| Grupuri complete structural din 471 | 241 | 243 |
+| Proiecții condiționate admise / grupuri modificate față de D5 | 48 / 101 | 49 / 102 |
+
+Adnotările asociază obiectele false retrase cu doi becari pe W-37 și W-45, un diez și o porțiune din capul gol 88 pe W-46. Cele trei alterații sunt acum parțial neexplicate. Motorul nu le-a identificat muzical. Capul 88 și tija sa 342 lipsesc în continuare. Pe W-45, grupul de trei capete intră în proiecția condiționată cu avertisment de atribuire. Pe W-46, grupul de două capete este complet structural, dar rămâne exclus din proiecție.
+
+Testele inversează muchiile și verifică respingerea după pierderea suportului raster, a ipotezei de contur sau a disponibilității primitivei comune și după introducerea unei grinzi. Auditul verifică exact identificatorii retrași, toate corespondențele anterioare, legăturile rămase, portativele, graful primitiv și ieșirea L4. Cele 49 de proiecții admise condiționat au 135 de evenimente și 147 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Rezultatele se referă la motorul experimental.
