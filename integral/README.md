@@ -687,3 +687,24 @@ După `sh integral/ownership.sh`, rulează `sh integral/fork.sh` și `sh integra
 | Grupuri cu grinzi complete structural | 243 | 243 | 243 |
 
 Testele inversează ordinea și orientarea muchiilor, introduc o legătură între componente, schimbă gradul terminației, adaugă proprietari concurenți și întrerup cerneala în copii de test. Auditul verifică toate corespondențele anterioare, inclusiv capetele cu mai multe tije valide, semnalele arhivate, portativele, graful primitiv și ieșirea L4. Rapoartele ritmice ale ambelor etape sunt identice cu cel din ownership. Cele 49 de grupuri admise condiționat au zero erori observate. Nota recuperată nu face parte dintr-un grup cu grinzi.
+
+### Alterații și asocierea cu notele
+
+După `sh integral/return.sh`, rulează `sh integral/accidental.sh`. Rezultatele sunt în `data/int-results/accidental.json` și `data/int-results/rhythm-accidental.json`. Etapa folosește propunerile vizuale D5 păstrate în graf. Dintre cele 142 de propuneri relevante, 84 aveau deja eticheta diez și 58 erau ambigue între becar și diez.
+
+În graful fiecărui simbol, urmărim ramurile terminale pentru a izola porțiunea cu circuite. Refuzăm componentele deconectate și circuitele unite printr-o punte. Verificăm suportul raster, excludem contactele nerezolvate cu mase și cerem ca muchiile exterioare incidente să fie explicate de portativ. Două ramuri cu origini distincte și două terminații susțin o ipoteză de becar. Pentru un diez deja propus cerem patru origini distincte. Graful inițial și liniile portativului rămân intacte. Etichetele originale sunt în `relations.accidentalEvidence`.
+
+| Rezultat pe V1 | Număr |
+|---|---:|
+| Becari rezolvați din propunerile ambigue | 16 / 58 |
+| Diezi D5 verificați suplimentar | 29 / 84 |
+| Semne acceptate cu toate eșantioanele în mască | 22 / 45 |
+| Semne acceptate provenite din armuri conform adnotărilor | 9 |
+| Semne locale cu un cap localizat / nelocalizat | 32 / 4 |
+| Legături corecte propuse / propuneri | 11 / 11 |
+
+Referința conține 98 de becari, 242 de diezi, 100 de bemoli și 6 dubli diezi. Auditul cere ca fiecare simbol acceptat să atingă o singură mască de alterație, toate originile ramurilor să fie în acea mască, clasa să coincidă și corespondențele să fie distincte. Acoperirea segmentării rămâne parțială. Nu am reclasificat celelalte propuneri și nu am rezolvat armurile.
+
+Pentru asociere urmărim ordinea notelor și a simbolurilor pe portativ. Prima încercare a legat greșit un diez din armură pe W-47, deși existau două capete detectate înaintea lui. Cerem acum un context anterior în măsură susținut de o bară sau de o grupare cu grinzi. Dacă circuitul depășește portativul, cerem și contactul prin rândul exterior cu masa de la capătul tijei notei. Trei astfel de legături au trecut testul. Dintre cele trei contururi respinse anterior ca note, becarul 515 de pe W-21 și diezul 456 de pe W-38 au primit legăturile corecte. Becarul 368 de pe W-37 a rămas fără legătură deoarece capul 362 lipsește.
+
+Toate cele 11 propuneri din `relations.links.accidentalHead` sunt prezente în ambele sensuri în adnotări, trei pentru becari și opt pentru diezi. Niciuna nu leagă o armură de o notă. Asocierile sunt ipoteze locale. Nu determină încă efectul în restul măsurii, înălțimile MIDI sau exportul. Testele acoperă inversarea muchiilor, rotația cadrului și a coordonatelor cu 90° în stratul de relații, pierderea cernelii, capete concurente, o bară interpusă și pierderea dovezilor anterioare. Auditul compară integral ieșirile evaluatorului și verifică reversibilitatea schimbărilor. Proiecțiile ritmice au rămas identice pe toate cele 15 pagini.
