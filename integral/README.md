@@ -510,3 +510,24 @@ După `sh integral/branches.sh`, rulează `sh integral/circuit.sh`. Rezultatele 
 Pe W-01 și W-04, câte o tijă izolată închide o buclă cu grinda printr-o cale proprie. Când tot contactul este și pe portativ, eliminarea nodului de contact trebuie să lase două ramuri independente ale grinzii care ajung la tije distincte. Fără acest control și fără filtrul anterior de numărătoare, au apărut patru propuneri suplimentare, toate greșite. Controlul structural le respinge pe toate patru fără să consulte numărătoarea alternativă. Pe W-01, a doua grindă avea ambele capete pe o singură primitivă de portativ cu muchii comune tuturor celor patru tije. Toate cele 215 eșantioane ale acestei primitive se află în masca grinzii. Linia rămâne în portativ.
 
 Rămân 265 de grupuri incomplete, dintre care 68 au toate obiectele localizate. Localizările corecte de capete / tije / grinzi rămân 2.176 / 2.133 / 490, iar cele false 396 / 360 / 43. Auditul verifică toate grupurile complete anterior, păstrarea proiecțiilor admise și egalitatea rezultatului L4 anterior. Testele inversează muchiile, întrerup cerneala, elimină contacte și simulează atribuiri concurente. Cele 25 de proiecții admise condiționat au 75 de evenimente și 87 de capete, fără erori măsurate. Pentru 42 de capete rămâne de confirmat umplerea. Cele două grupuri reunite rămân blocate ritmic. Trei durate provizorii retrase sunt păstrate în `previous.heads`. Legăturile recuperate sunt ipoteze în stratul relațiilor. Nu s-au dedus ordinea vocilor ori duratele finale și nu s-a modificat aplicația.
+
+## Bucle comune cu portativul și pete despărțite în două capete
+
+După `sh integral/circuit.sh`, rulează `sh integral/mass.sh`. Rezultatele pe V1 se găsesc în `data/int-results/{staff-loop,mass,rhythm-staff-loop,rhythm-mass}.json`. Ambele etape sunt experimentale. Folosesc graful existent și imaginea integrală. Auditul citește separat adnotările.
+
+| Indicator V1 | rejoin | staff-loop | mass |
+|---|---:|---:|---:|
+| Componente complete din 471 | 206 | 208 | 213 |
+| Capete principale localizate din 2.542 | 2.176 | 2.176 | 2.176 |
+| Localizări false de capete | 396 | 394 | 387 |
+| Legături cap–tijă corecte / greșite | 2.144 / 10 | 2.144 / 10 | 2.144 / 10 |
+| Legături tijă–grindă corecte / greșite | 1.350 / 21 | 1.350 / 21 | 1.350 / 21 |
+| Grupuri admise condiționat / modificate față de D5 | 25 / 55 | 27 / 57 | 27 / 61 |
+
+Pe W-27 și W-45, câte o buclă de la intersecția cu portativul genera un cap gol suplimentar. Am identificat muchia sursă refăcând calculul centrului din detectorul anterior. Această coordonată servește doar la refacerea corespondenței. Muchia revine în același nod, aparține tijei și liniei de portativ, iar nodul ei este interior drumului unic dintre capul plin și capătul liber. Am păstrat buclele în graful cernelii și vechile citiri în jurnal.
+
+În alte șapte cazuri, cele două propuneri de cap plin provin din aceeași pată. Toate ieșirile în afara tijei ating o singură linie a portativului. Folosim centrul petei ca observație comună numai dacă acesta se află pe cerneală. Toate cele șapte centre sunt în măștile capetelor adnotate anterior. Cinci dintre observații completează grupuri cu grinzi. Ipoteza de acord rămâne disponibilă în `cap-sau-acord.chord`. Ambele interpretări au durata neprecizată. Grupurile respective rămân blocate ritmic.
+
+Pe W-21, o a opta propunere localiza corect capul, însă primitiva atribuită tijei atingea o altă pată, adnotată ca punct de prelungire. Tija nu corespundea adnotării. Etapa lasă neschimbate cazurile cu o astfel de incidență concurentă. Acest exemplu arată de ce corespondența centrului cu o mască este insuficientă.
+
+Auditul verifică păstrarea identităților MuNG, inclusiv după înlocuirea a două propuneri printr-o observație, a grupurilor deja complete, a portativelor, a primitivelor și a ieșirii L4 anterioare. Testele inversează muchiile și simulează lipsa cernelii, drumuri întrerupte, ramuri independente și contacte cu o altă pată. Cele 27 de proiecții admise condiționat conțin 79 de evenimente și 91 de capete, dintre care 42 încă necesită confirmarea umplerii. Auditul proiecțiilor nu găsește erori. Rămân 258 de grupuri incomplete, dintre care 61 au toate obiectele localizate. Aplicația și exportul muzical nu au fost modificate.

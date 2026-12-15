@@ -6,14 +6,15 @@ const {partition,nested}=require('./beam-partition')
 const {pockets}=require('./beam-pocket')
 const {index}=require('./cross-index')
 const circuit=process.argv.includes('--circuit')
-const dir='data/int-results/integral-'+(circuit?'circuit':'partition')
+const loop=process.argv.includes('--staff-loop')
+const dir='data/int-results/integral-'+(loop?'staff-loop':circuit?'circuit':'partition')
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
-	const base='data/int-results/integral-'+(circuit?'shaft':'incidence')+'/'+page
+	const base='data/int-results/integral-'+(loop?'rejoin':circuit?'shaft':'incidence')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
 	const {r,raw}=ctx
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const changes=circuit?require('./beam-circuit').separate(ctx,im):[...partition(ctx,im),...nested(ctx,im)]
+	const changes=loop?[]:circuit?require('./beam-circuit').separate(ctx,im):[...partition(ctx,im),...nested(ctx,im)]
 	for(const c of changes){
 		if(c.parts){
 			const b=r.beams.find(t=>t.id===c.parent)
@@ -35,7 +36,8 @@ for(const page of pages){
 		}
 	}
 	fs.copyFileSync(base+".meta.json",dir+"/"+page+".meta.json")
-	if(!circuit)for(const pocket of pockets(ctx,im,changes)){
+	const proposals=loop?require('./staff-loop').loops(ctx,im):circuit?[]:pockets(ctx,im,changes)
+	for(const pocket of proposals){
 		const {head:h,stem}=pocket
 		const mentions=t=>t.heads?.includes(h.id)
 		const signals=r.signals.filter(mentions)

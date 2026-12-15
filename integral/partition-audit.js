@@ -7,13 +7,14 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const circuit=process.argv.includes('--circuit')
 const rejoin=process.argv.includes('--rejoin')
-const stage=rejoin?'rejoin':circuit?'circuit':'partition'
+const loop=process.argv.includes('--staff-loop')
+const stage=loop?'staff-loop':rejoin?'rejoin':circuit?'circuit':'partition'
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
 const sum={groups:0,before:0,after:0,splits:0,individualLinks:0,primaryCorrections:0}
 const totals=[{},{}],report=[]
 for(const page of pages){
-	const [old,next]=[rejoin?'integral-circuit':circuit?'integral-shaft':'integral-incidence','integral-'+stage].map((name,i)=>{
+	const [old,next]=[loop?'integral-rejoin':rejoin?'integral-circuit':circuit?'integral-shaft':'integral-incidence','integral-'+stage].map((name,i)=>{
 		const dir=root+name,trace={},e=evalPage(page,dir,trace)
 		const metrics={heads:e.heads.tpMain,stems:e.stems.found,beams:e.beams.found,hs:e.headStem.recalled,sb:e.stemBeam.recalled,
 			fpHeads:e.heads.fp.length,fpStems:e.stems.fp.length,fpBeams:e.beams.fp.length,wrongHS:e.headStem.wrong,
@@ -39,7 +40,7 @@ for(const page of pages){
 	for(const k of ['L4','staves','bars','flags','dots','ledgers','clefTruth','stems'])assert.deepEqual(next.e[k],old.e[k],page+' '+k)
 	for(const k of rejoin?['beams']:['beams','stemBeam'])assert.deepEqual([...next.e[k].foundIds].sort(),[...old.e[k].foundIds].sort())
 	const retired=changes.filter(c=>c.pocket).map(c=>c.pocket.head.id)
-	for(const id of retired)assert(old.e.heads.fp.some(f=>f.id===id&&f.src==='beam'))
+	for(const id of retired)assert(old.e.heads.fp.some(f=>f.id===id&&f.src===(loop?'stem':'beam')))
 	const reset=new Set(changes.flatMap(c=>c.previous?.heads.map(h=>h.id)||[]))
 	assert.deepEqual(next.relations.heads,old.relations.heads.filter(h=>!retired.includes(h.id)).map(h=>reset.has(h.id)?{...h,duration:null}:h))
 	assert.deepEqual(next.relations.signals,old.relations.signals.filter(t=>!t.heads?.some(i=>retired.includes(i))))
@@ -66,7 +67,17 @@ for(const page of pages){
 			assert(group&&status(group,next.relations,next).complete&&!status(group,old.relations,old).complete)
 			continue
 		}
-		if(c.pocket)continue
+		if(c.pocket){
+			if(loop){
+				const {stem,head,anchor}=c.pocket
+				const s=next.relations.stems.find(t=>t.id===stem)
+				assert.deepEqual(s.heads,[anchor])
+				assert(!next.relations.links.headStem.some(t=>t.headId===head.id))
+				for(const key of ['unexplained','residual','disagree'])assert(!next.relations[key].some(t=>t.touches?.heads?.includes(head.id)))
+				assert(improved.some(ids=>ids.includes(new Map(next.trace.heads).get(anchor))))
+			}
+			continue
+		}
 		if(c.parts){
 			sum.splits++
 			const children=c.children.map(i=>next.relations.beams.find(b=>b.id===i))
@@ -98,7 +109,7 @@ for(const page of pages){
 		assert.deepEqual([...next.e.stemBeam.foundIds].sort(),[...old.e.stemBeam.foundIds,...expected].sort())
 		assert.equal(next.e.stemBeam.recalled,old.e.stemBeam.recalled+expected.length)
 	}
-	if(circuit||rejoin)assert.equal(improved.length,changes.length)
+	if(circuit||rejoin||loop)assert.equal(improved.length,changes.length)
 	const support=[]
 	// Report raw sample membership separately from the evaluator's segment match.
 	if(circuit||rejoin)for(const c of changes)for(const id of c.children||c.extensions.map(t=>t.beam)){
