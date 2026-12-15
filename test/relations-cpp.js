@@ -590,7 +590,7 @@ console.log('\n[8] Stratul 3 · bara prin geometrie + candidat-tijă');
 	}
 	{
 		const scn = sc[3], r = out.get(scn.id);
-		if (r && r.ok) console.log(`    (limita cunoscută) ${scn.id}: ${r.relations.barlines.length} bare (adevăr ${scn.truth.bars.length}) — coada cheii fa citită bară`);
+		check(r && r.ok && r.relations.barlines.length === scn.truth.bars.length, `${scn.id}: coada cheii Fa nu adaugă o bară`);
 	}
 	const bad = [];
 	let nc = 0;
@@ -1033,7 +1033,7 @@ console.log('\n[14] Stratul 3 · cheile din imagine (symbols.cpp): pozitiv F8s /
 	const GEN = require('./corpus/gen.js');
 	const PS = require('./pentest-scenes.js');
 	const WANT = { F8s: 'cheie-sol', F8f: 'cheie-fa', F8d: 'cheie-do' };
-	const MIN = { F8s: 8, F8f: 7, F8d: 1 };
+	const MIN = { F8s: 8, F8f: 12, F8d: 1 };
 	const sc = GEN.list().map((s) => s.make());
 	const neg = [...PS.list().map((s) => s.make()), ...PS.micro().map((s) => s.make()), ...PS.p10().map((s) => s.make())];
 	const out = EC.runBatch([

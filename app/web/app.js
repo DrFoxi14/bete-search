@@ -468,7 +468,12 @@
 
 	// ------------------------------------------------------------------ inspectorul
 	const NAMES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-	function pitchOf(step) { const D = 34 + step, o = Math.floor(D / 7), l = D - 7 * o; return { name: NAMES[l] + o, midi: 12 * (o + 1) + [0, 2, 4, 5, 7, 9, 11][l] }; }
+	function pitchOf(n) {
+		const cl = S.idx.clef.get(n.staff);
+		if (!cl || !['fa-4', 'sol-2'].includes(cl.clef)) return null;
+		const D = (cl.clef === 'fa-4' ? 22 : 34) + n.step, o = Math.floor(D / 7), l = D - 7 * o;
+		return { name: NAMES[l] + o + ' (provizoriu)', midi: 12 * (o + 1) + [0, 2, 4, 5, 7, 9, 11][l] };
+	}
 	const DUR = { '4': 'notă întreagă', '3': 'doime cu punct', '2': 'doime', '3/2': 'pătrime cu punct', '1': 'pătrime', '3/4': 'optime cu punct', '1/2': 'optime', '1/4': 'șaisprezecime', '1/8': 'treizecidoime' };
 	const durTxt = (r) => (r === null || r === undefined ? '–' : `${r}${DUR[r] ? ' <span class="muted">(' + DUR[r] + ')</span>' : ''}`);
 	const pill = (v) => `<span class="pill v-${esc(v)}">${esc(v)}</span>`;
@@ -524,7 +529,7 @@
 		return html;
 	}
 	function eventRows(e) {
-		const pitches = e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join(' + ');
+		const pitches = e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? (pitchOf(n)?.name || 'treapta ' + n.step) : '?'; }).join(' + ');
 		return [
 			['eveniment', `${e.id}${e.stem !== null ? ' · ' + link('stem', e.stem, 'tija ' + e.stem) : ' · fără tijă'}`],
 			e.kind !== 'notă' && ['fel', `<span class="pill v-${e.kind === 'nedecis' ? 'ambiguu' : 'rezolvat-prin-ecuație'}">${esc(e.kind)}</span> <span class="muted">citire-concurentă · semnalul ${e.symbol}</span>`],
@@ -678,7 +683,7 @@
 			html += '<h3>Evenimente (MUSC)</h3><table class="t"><tr><th>ev.</th><th>note</th><th>nominal</th><th>real</th><th>opțiuni</th></tr>' + m.events.map((eid) => {
 				const e = S.idx.event.get(eid);
 				// (pauza de măsură) evenimentul fără tijă și fără capete: blocul singur al măsurii — rândul selectează măsura
-				const notes = e.kind !== 'notă' ? (e.kind === 'pauză' && e.stem === null && !e.heads.length ? 'pauză de măsură' : e.kind) : e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join('+');
+				const notes = e.kind !== 'notă' ? (e.kind === 'pauză' && e.stem === null && !e.heads.length ? 'pauză de măsură' : e.kind) : e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? (pitchOf(n)?.name || 'treapta ' + n.step) : '?'; }).join('+');
 				return `<tr class="click" data-sel="${e.stem !== null ? 'stem:' + e.stem : e.heads.length ? 'head:' + e.heads[0] : 'measure:' + m.id}"><td class="num">${e.id}</td><td>${esc(notes)}</td><td class="mono">${esc(e.duration || '–')}</td><td class="mono">${esc(e.value || '–')}</td><td class="mono">${esc(e.options.join(' · ') || (e.why.length ? e.why.join(', ') : ''))}</td></tr>`;
 			}).join('') + '</table>';
 			if (v && v.detail && Object.keys(v.detail).length) html += '<h3>Detaliul Stratului 4</h3>' + jsonBlock(v.detail);
@@ -689,10 +694,11 @@
 			if (alts.size) html += '<h3>Alternative (comută vizual)</h3>' + [...alts].map(altBlock).join('');
 		} else if (kind === 'head') {
 			const h = S.idx.head.get(id), n = S.idx.note.get(id), e = S.idx.eventOfHead.get(id);
-			const p = n && n.step !== null ? pitchOf(n.step) : null;
+			const p = n && n.step !== null ? pitchOf(n) : null;
 			const cl = S.idx.clef.get(h.staff), amb = S.idx.ambOfHead.get(id);
-			html += `<h2>Cap ${id}${p ? ` · ${p.name} <span class="muted">(MIDI ${p.midi}, ${cl ? `cheia ${esc(cl.clef)} — ${esc(cl.status)}` : 'fără cheie'})</span>` : ''}</h2>`;
+			html += `<h2>Cap ${id}${p ? ` · ${p.name} <span class="muted">(MIDI ${p.midi})</span>` : ''}</h2>`;
 			html += kv([
+				['cheie pentru audiție', cl ? `${esc(cl.clef)} — ${esc(cl.status)}` : 'fără cheie'],
 				amb && ['portativul', `<span class="pill v-ambiguu">portativ-ambiguu</span> ${ambTxt(amb)}`],
 				['poziție (pos)', `${fmt(n ? n.pos : NaN)} <span class="muted">(0 = linia din mijloc, + în jos${amb ? '; față de portativul A, citirea dată' : ''})</span>`],
 				n && ['pas diatonic', n.step === null ? '–' : String(n.step)],

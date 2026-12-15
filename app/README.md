@@ -74,11 +74,12 @@ sau e vechi, îl construiește singur cu `OUT=build/idsr-app INSPECT=0 ./build.s
   mărită ×2 / ×3 (cel mai apropiat pixel, 10–22 Mpx, motorul micșorează intern peste 6 MP) → contradicții și note
   pierdute (×2: 26 de contradicții, 286 / 312 capete; ×3: 14 contradicții, 4 necitite). Stratul S1 brut al unei astfel de
   pagini are ~2,4 MB de JSON (~0,5 MB gzip) și ~30 000 de elemente SVG cu tot cu graful.
-- PERF e provizoriu: cheia Sol implicită pe fiecare portativ, fără armură și alterații (cenți 0), tempo 120 BPM,
+- PERF folosește provizoriu Fa pe linia 4 sau Sol pe linia 2. Pentru Do fără reper oprește notele.
+  Dacă lipsește cheia, inspectorul arată treptele, iar audiția presupune Sol. Nu aplică schimbări de cheie, armură sau alterații. Tempo 120 BPM,
   velocity 80; vocile sunt monofonice pe portativ (acordul = capetele aceluiași eveniment).
 - Demo-urile sunt reconstruite din PNG-ul pe 8 biți servit (exact ce vede browserul); Pen Test judecă imaginea float a
   scenei, iar cuantizarea schimbă rezultatul în 3 din 39 de scene (P2c#1, P3#2, P8#2).
-- Ce nu vede motorul nu apare: sistemele cu mai multe portative legate doar de bare lungi, cheile, armurile, pauzele
+- Ce nu vede motorul nu apare: sistemele cu mai multe portative legate doar de bare lungi, armurile și unele pauze
   încă nu sunt citite (`ambg.uncovered` le enumeră). Geometria afișată e exact cea din fișier, inclusiv defectele
   Straturilor 1–2 (de ex. un cap gol tăiat de o linie de portativ poate avea semiaxele degenerate).
 

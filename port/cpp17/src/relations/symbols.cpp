@@ -196,6 +196,46 @@ std::string accidentalShape(const std::vector<int>& P, const SymCC& C, int w, do
 }
 } // namespace
 
+// Observăm ordinea componentelor după separarea portativului. Coada
+// desprinsă poate preceda arcul. Căutăm o singură continuare, fără
+// a consuma o notă intermediară sau a cere ca punctele să fie aliniate.
+static std::vector<int> bassPieces(const SymCC& first, const std::vector<SymCC>& components) {
+	const auto onFa = [](const SymCC& c) { return c.p0 > -2 && c.p0 < -1 && c.p1 > -1; };
+	const auto above = [](const SymCC& c) { return c.p0 > -2 && c.p1 < -1; };
+	const auto below = [](const SymCC& c) { return c.p0 > -1 && c.p1 < 0; };
+	const SymCC* arc = &first;
+	std::vector<int> ids;
+	if (first.p0 > 0) {
+		for (const auto& c : components) {
+			if (c.staff != first.staff || c.multi || c.u0 > first.u1 || c.u1 < first.u0 || !onFa(c)) continue;
+			if (!ids.empty()) return {};
+			ids.push_back(c.id);
+			arc = &c;
+		}
+	}
+	if (!onFa(*arc)) return {};
+	std::vector<const SymCC*> next;
+	for (const auto& c : components) {
+		if (c.staff != first.staff || c.multi || c.u0 <= arc->u1 || c.p1 <= -2 || c.p0 >= 0) continue;
+		next.push_back(&c);
+	}
+	std::stable_sort(next.begin(), next.end(), [](const SymCC* a, const SymCC* b) { return a->u0 < b->u0; });
+	size_t i = 0;
+	if (arc->p1 < 0) {
+		if (next.empty() || !onFa(*next.front()) || next.front()->p1 <= 0) return {};
+		ids.push_back(next.front()->id);
+		++i;
+	}
+	if (next.size() < i + 2) return {};
+	const auto& a = *next[i];
+	const auto& b = *next[i + 1];
+	if (!((above(a) && below(b)) || (above(b) && below(a)))) return {};
+	if (next.size() > i + 2 && next[i + 2]->u0 <= std::max(a.u1, b.u1)) return {};
+	ids.push_back(a.id);
+	ids.push_back(b.id);
+	return ids;
+}
+
 SymbolMap findSymbols(const lines::InkModel& M, double fx, double fy, const StaffGeom& SG) {
 	SymbolMap out;
 	out.fx = fx; out.fy = fy;
@@ -350,6 +390,20 @@ SymbolMap findSymbols(const lines::InkModel& M, double fx, double fy, const Staf
 		}
 	}
 	out.symOfCC.assign(pix.size(), -1);
+	// O insulă creată prin ștergerea portativului nu dovedește un punct.
+	// Păstrăm aceeași conectivitate cu opt vecini ca la etichetare.
+	const auto independent = [&](int id) {
+		for (int q : pix[id]) {
+			const int x = q % w, y = q / w;
+			for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx) {
+				const int xx = x + dx, yy = y + dy;
+				if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+				const size_t r = (size_t)yy * w + xx;
+				if (ink[r] && !clean[r]) return false;
+			}
+		}
+		return true;
+	};
 	// 3. cheile, portativ cu portativ
 	for (int k = 0; k < NS; k++) {
 		const GStaff& St = SG.staves[k];
@@ -402,6 +456,14 @@ SymbolMap findSymbols(const lines::InkModel& M, double fx, double fy, const Staf
 			if (got) {
 				S.kind = "cheie-fa";
 				S.note = "primul simbol al portativului: corpul taie linia fa și e urmat imediat de două puncte, unul în spațiul de deasupra liniei fa, celălalt dedesubt, suprapuse pe direcția portativului";
+			}
+		}
+		if (S.kind.empty()) {
+			const auto pieces = bassPieces(B, out.ccs);
+			if (pieces.size() >= 2 && independent(pieces.back()) && independent(pieces[pieces.size() - 2])) {
+				S.kind = "cheie-fa";
+				S.ccs.insert(S.ccs.end(), pieces.begin(), pieces.end());
+				S.note = "arc pe linia Fa urmat de două componente în spațiile vecine ale liniei, cu coada întreagă sau desprinsă";
 			}
 		}
 		if (S.kind.empty()) continue;

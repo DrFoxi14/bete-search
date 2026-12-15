@@ -45,11 +45,11 @@ bool stepOf(double pos, int32_t& step) {
 	return true;
 }
 
-// înălțimea MIDI în cheia Sol implicită: linia din mijloc = Si4 (MIDI 71); pasul diatonic → semitonuri în do major
+// înălțimea MIDI față de reperul diatonic al liniei din mijloc; pasul diatonic → semitonuri în do major
 // (fără armură, fără alterații: nucleul nu le dă)
-bool midiOf(int32_t step, int32_t& midi) {
+bool midiOf(int middle, int32_t step, int32_t& midi) {
 	static const int SCALE[7] = {0, 2, 4, 5, 7, 9, 11};
-	const long long D = 34LL + step; // Do0 = 0; Si4 = 4·7 + 6
+	const long long D = (long long)middle + step; // Do0 = 0
 	const long long oct = D >= 0 ? D / 7 : -((-D + 6) / 7);
 	const long long letter = D - 7 * oct;
 	const long long m = 12 * (oct + 1) + SCALE[letter];
@@ -72,7 +72,7 @@ double secondsAt(const std::vector<Tempo>& tempos, const brain::Rat& q) {
 	return sec;
 }
 
-const char* const BASIS = "provizoriu: cheia Sol implicită pe fiecare portativ, marcată „provizorie” în PERF.clefs (nicio cheie nu e citită din cerneală și niciuna nu se deduce din poziția portativului în sistem; linia din mijloc = Si4, MIDI 71), fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / incomplet / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0); sincronizarea pe coloane (SYST): în fiecare sistem, măsurile unei coloane pornesc toate la începutul coloanei = cel mai târziu sfârșit al conținutului anterior pe portativele ei, iar o măsură din afara coloanelor urmează măsura anterioară a portativului ei, deci o măsură neredată sau un metru necunoscut nu desincronizează celelalte portative; capul din golul dintre portative (portativ-ambiguu) se redă pe portativul pe care îl pune variabila lui, cu înălțimea citită față de acel portativ, iar cu variabila nehotărâtă măsurile ei nu se redau";
+const char* const BASIS = "redare provizorie după semnalele de cheie din AMBG pe fiecare portativ. Fa pe linia 4 are Re3 la mijloc, Sol pe linia 2 are Si4. În lipsa cheii se folosește Sol implicită numai pentru audiție. Cheia Do fără linie identificată sau cheile concurente opresc redarea notelor. fără armură și fără alterații (nucleul nu le dă), velocity 80, canal = portativ mod 16, un singur tempo de 120 de pătrimi pe minut; evenimentele unei măsuri se redau în ordinea u, fiecare cu durata lui reală (valoarea unică din soluțiile Stratului 4) sau, fără ea, cu durata nominală unică; o măsură necitit / gol / incomplet / căutare-incompletă / depășire-aritmetică sau cu un eveniment fără durată unică nu se redă (durează T dacă metrul e cunoscut, altfel 0); sincronizarea pe coloane (SYST): în fiecare sistem, măsurile unei coloane pornesc toate la începutul coloanei = cel mai târziu sfârșit al conținutului anterior pe portativele ei, iar o măsură din afara coloanelor urmează măsura anterioară a portativului ei, deci o măsură neredată sau un metru necunoscut nu desincronizează celelalte portative; capul din golul dintre portative (portativ-ambiguu) se redă pe portativul pe care îl pune variabila lui, cu înălțimea citită față de acel portativ, iar cu variabila nehotărâtă măsurile ei nu se redau";
 
 // (2f) un element neexplicat al Stratului 4 → AMBG (enumerările au aceleași valori)
 UElem uelem(const brain::UItem& u) {
@@ -84,11 +84,26 @@ UElem uelem(const brain::UItem& u) {
 	return e;
 }
 
-// cheile per portativ: cheia Sol implicită, marcată „provizorie” (anti-OMR: niciuna citită, niciuna dedusă din poziție)
-std::vector<Clef> clefsOf(const Head& h) {
-	std::vector<Clef> c;
-	for (const auto& s : h.staves) c.push_back(Clef{s.id, "sol-implicită", 0});
-	return c;
+// Semnalele din AMBG păstrează proveniența. Do este mobilă și familia
+// singură nu dă linia. Nu propagăm o cheie între portative sau sisteme.
+std::vector<Clef> clefsOf(const Doc& d) {
+	std::map<int, std::set<std::string>> signs;
+	for (const auto& sg : d.ambg.layer3Signals) {
+		const Val *kind = sg.get("kind"), *symbol = sg.get("symbol"), *staff = sg.get("staff");
+		if (!kind || kind->s != "simbol" || !symbol || !staff || staff->kind != Val::Num) continue;
+		if (symbol->s.compare(0, 6, "cheie-") == 0) signs[(int)staff->n].insert(symbol->s);
+	}
+	std::vector<Clef> result;
+	for (const auto& s : d.head.staves) {
+		const auto& keys = signs[s.id];
+		std::string name = "sol-implicită";
+		if (keys.size() > 1) name = "chei-concurente";
+		else if (keys.count("cheie-fa")) name = "fa-4";
+		else if (keys.count("cheie-sol")) name = "sol-2";
+		else if (!keys.empty()) name = *keys.begin() + "-fără-linie";
+		result.push_back(Clef{s.id, name, 0});
+	}
+	return result;
 }
 
 // PERF: stratul de redare, derivat DETERMINIST din MUSC + SYST + verdictele AMBG + metru, fără nicio alegere între citiri.
@@ -99,7 +114,12 @@ std::vector<Clef> clefsOf(const Head& h) {
 // după cel mai lung portativ. Fără coloane (un singur portativ, Stratul 4 eșuat) — exact redarea secvențială.
 Perf perfOf(const Doc& d, const brain::Out& B) {
 	Perf p;
-	p.clefs = clefsOf(d.head);
+	p.clefs = clefsOf(d);
+	std::map<int, int> middle;
+	for (const auto& c : p.clefs) {
+		if (c.clef == "fa-4") middle[c.staff] = 22; // Re3, Fa3 la două trepte deasupra
+		if (c.clef == "sol-2" || c.clef == "sol-implicită") middle[c.staff] = 34; // Si4
+	}
 	p.basis = BASIS;
 	p.tempos.push_back(Tempo{Rat64{0, 1}, 120});
 	const bool known = B.meter.known;
@@ -159,7 +179,8 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 						bool ok = false;
 						if (pe.second) { auto it = posB.find(h); ok = it != posB.end() && stepOf(it->second, step); }
 						else { auto it = noteOf.find(h); ok = it != noteOf.end() && it->second->stepValid; if (ok) step = it->second->step; }
-						if (!ok || !midiOf(step, midi)) { reason = "capul " + std::to_string(h) + " fără înălțime redabilă"; break; }
+						if (!middle.count(m.staff)) { reason = "cheie fără reper unic pe portativul " + std::to_string(m.staff); break; }
+						if (!ok || !midiOf(middle.at(m.staff), step, midi)) { reason = "capul " + std::to_string(h) + " fără înălțime redabilă"; break; }
 						PNote n;
 						n.onset = r64(tt); n.dur = r64(dur); n.midi = midi; n.cents = 0; n.velocity = 80; n.channel = (uint8_t)(m.staff % 16);
 						n.staff = m.staff; n.event = e.id; n.head = h; n.measure = m.id;
@@ -532,7 +553,7 @@ Doc fromEngine(const lines::Result& R, const relations::Out& G, const brain::Out
 	// SYST (înainte de PERF: redarea se sincronizează pe coloanele lui)
 	d.syst = systOf(G, B);
 	if (B) d.perf = perfOf(d, *B);
-	else { d.perf.clefs = clefsOf(d.head); d.perf.basis = BASIS; d.perf.tempos.push_back(Tempo{Rat64{0, 1}, 120}); }
+	else { d.perf.clefs = clefsOf(d); d.perf.basis = BASIS; d.perf.tempos.push_back(Tempo{Rat64{0, 1}, 120}); }
 	return d;
 }
 

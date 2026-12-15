@@ -519,6 +519,28 @@ function eventAt(buf, e) {
 	negative('SYST.barOrBracket: bară inexistentă', refit(set(d4, (b) => b.writeInt32LE(9999, p0.bar))), 'referință');
 }
 
+// Cele patru poziții din F8 sunt +½, −1, +1, −½ în spații față de mijloc.
+{
+	const counts = {};
+	let faPlayed = 0;
+	for (const item of require('./corpus/gen.js').list().filter(x => /^F8[fsd]\./.test(x.id))) {
+		const sc = item.make(), a = encode(sc, '4/4'), d = jsDecode(a);
+		const key = d.perf.clefs[0].clef;
+		counts[key] = (counts[key] || 0) + 1;
+		const actual = d.perf.notes.map(n => n.midi);
+		if (key === 'fa-4' && actual.length) faPlayed++;
+		if (item.id.startsWith('F8f.')) check(key === 'fa-4', item.id + ' Fa pe linia 4');
+		if (key === 'sol-implicită') continue;
+		check(cj(cppDecode(a)) === cj(d) && cppRecode(a).equals(a), item.id + ' paritate și recodificare');
+		const want = { F8f: 'fa-4', F8s: 'sol-2', F8d: 'cheie-do-fără-linie' }[item.id.split('.')[0]];
+		check(key === want, item.id + ' ' + key);
+		if (key === 'cheie-do-fără-linie') check(!actual.length, item.id + ' fără reper, fără MIDI');
+		else if (actual.length) check(actual.join() === (key === 'fa-4' ? '48,53,47,52' : '69,74,67,72'), item.id + ' MIDI ' + actual);
+	}
+	check(faPlayed >= 11, 'redare Fa pe cel puțin 11 scene, găsite ' + faPlayed);
+	for (const key of ['fa-4', 'sol-2', 'cheie-do-fără-linie']) check(counts[key] > 0, 'cheie exportată ' + key);
+}
+
 // ------------------------------------------------------------------ 7c. pauza de măsură (Stratul 3 → 4 → .idsr)
 // O scenă a corpusului sintetic (test/corpus/gen.js) cu o pauză-bloc singură în măsură: Stratul 3 emite semnalul
 // `pauză-de-măsură`, Stratul 4 un eveniment `pauză` fără tijă și fără capete (durata T), iar formatul îl poartă fără

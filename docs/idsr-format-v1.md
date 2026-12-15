@@ -161,7 +161,7 @@ iar o măsură cu o astfel de variabilă nu e niciodată `dovedit`.
 
 | câmp | tip | sens |
 |---|---|---|
-| clefs | list | o cheie pe portativ, în ordinea `HEAD.staves`: `i32 staff`, `str clef` (`"sol-implicită"`), `u8 status` (0 `provizorie`: nicio cheie nu e citită din cerneală și niciuna nu se deduce din poziția portativului în sistem — singura valoare a v1.0) |
+| clefs | list | o cheie pe portativ, în ordinea `HEAD.staves`: `i32 staff`, `str clef` (`sol-implicită`, `sol-2`, `fa-4`, `cheie-do-fără-linie` sau `chei-concurente`), `u8 status` (0 `provizorie`: singura valoare a v1.0, inclusiv pentru cheile observate) |
 | basis | str | regulile exacte cu care s-a derivat stratul (text) |
 | tempos | list | `rat at` (pătrimi), `f64 bpm` (pătrimi pe minut, finit > 0); v1: un singur tempo, 0 → 120 |
 | spans | list | pe măsură: `i32 measure`, `i32 staff`, `rat start`, `rat length`, `u8 played`, `str reason` (de ce nu se redă) |
@@ -187,9 +187,11 @@ Regula v1 (fără nicio alegere între citiri):
    unul `nedecis` oprește redarea măsurii lui; o măsură **nu se redă** dacă are verdictul `necitit`, `gol`, `incomplet`, `căutare-incompletă` sau
    `depășire-aritmetică`, dacă nu are evenimente sau dacă vreun eveniment nu are o durată unică (ex. `ambiguu`) ori
    vreun cap nu are o înălțime redabilă; ea durează atunci T (metrul cunoscut) sau 0 și își notează motivul;
-4. înălțimea: cheia Sol implicită pe fiecare portativ, marcată `provizorie` în `clefs` (linia din mijloc = Si4 = MIDI
-   71), pasul diatonic → do major (fără armură / alterații: nucleul nu le dă încă); `cents` = 0; velocity 80; canalul =
-   portativ mod 16;
+4. Pentru fiecare portativ, PERF consultă semnalele de cheie din AMBG. La Fa pe linia a patra,
+   linia din mijloc este Re3 (MIDI 50). La Sol pe linia a doua este Si4 (71). Pentru Do fără linie
+   ori semnale concurente, măsurile cu note nu se redau. Fără semnal rămâne convenția de audiție
+   `sol-implicită`. Toate cheile sunt provizorii. Schimbările în interiorul portativului, armura și
+   alterațiile nu sunt rezolvate. Valorile rămân cents 0, velocity 80 și canalul portativ mod 16.
 5. ordinea notelor: onset, portativ, midi, cap, eveniment.
 
 ## 8. `AMBG` — onestitatea: verdicte, variabile, alternative
