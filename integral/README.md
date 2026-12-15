@@ -492,3 +492,21 @@ Cele nouă capete au umplerea nedecisă. Retrag cinci durate provizorii din cele
 În celelalte 73 de grupuri, toate obiectele sunt localizate. În 30 lipsesc legături tijă–grindă, într-unul lipsesc legături cap–tijă și într-unul lipsesc ambele tipuri. În 41 există toate legăturile așteptate, dar verificarea întregii structuri eșuează. Aici trebuie examinate duplicatele, gruparea, legăturile suplimentare și numărul de grinzi.
 
 Controale independente pe motorul C++ existent, fără modificarea referințelor. `node test/pentest.js` păstrează matricea și 86/86 la `m.onest`. `node test/corpus-l4.js --mutate` raportează 103 afirmații corecte din 103, toate mutațiile detectate și șapte cazuri cu bară greșită. Iese cu codul 2 pentru diferența de amprentă față de referință, de la `56e35321b202abe2` la `ac578c58d15e6016`. Aceste teste nu execută etapele JS experimentale.
+
+## Grinzi distincte și tije izolate
+
+După `sh integral/branches.sh`, rulează `sh integral/circuit.sh`. Rezultatele pe toate cele 15 pagini sunt în `data/int-results/{circuit,rejoin,rhythm-circuit,rhythm-rejoin}.json`. Adnotările sunt citite numai în audit.
+
+| Indicator | shaft | circuit | rejoin |
+|---|---:|---:|---:|
+| Componente complete din 471 | 201 | 204 | 206 |
+| Legături tijă–grindă recuperate în total | 1.346 | 1.346 | 1.350 |
+| Legături greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 | 10 / 21 |
+| Număr de grinzi greșit / ambiguu cu răspunsul corect disponibil | 319 / 252 | 319 / 252 | 317 / 254 |
+| Grupuri admise condiționat / modificate față de D5 | 24 / 50 | 25 / 53 | 25 / 55 |
+
+În trei grupuri de pe W-01, W-37 și W-47, fiecare tijă avea o grindă în plus în numărătoare față de lista obiectelor. Două primitive ating toate tijele și au drumuri proprii între noduri comune după excluderea muchiilor împărțite. Separarea celor trei perechi validează individual 24 de legături deja acoperite colectiv. Evaluatorul le număra și anterior. Din 1.185 de eșantioane brute ale celor șase primitive, 1.126 sunt în măștile corespunzătoare. Pe W-37 și W-47 rămân 46 și respectiv 13 eșantioane în afara măștilor.
+
+Pe W-01 și W-04, câte o tijă izolată închide o buclă cu grinda printr-o cale proprie. Când tot contactul este și pe portativ, eliminarea nodului de contact trebuie să lase două ramuri independente ale grinzii care ajung la tije distincte. Fără acest control și fără filtrul anterior de numărătoare, au apărut patru propuneri suplimentare, toate greșite. Controlul structural le respinge pe toate patru fără să consulte numărătoarea alternativă. Pe W-01, a doua grindă avea ambele capete pe o singură primitivă de portativ cu muchii comune tuturor celor patru tije. Toate cele 215 eșantioane ale acestei primitive se află în masca grinzii. Linia rămâne în portativ.
+
+Rămân 265 de grupuri incomplete, dintre care 68 au toate obiectele localizate. Localizările corecte de capete / tije / grinzi rămân 2.176 / 2.133 / 490, iar cele false 396 / 360 / 43. Auditul verifică toate grupurile complete anterior, păstrarea proiecțiilor admise și egalitatea rezultatului L4 anterior. Testele inversează muchiile, întrerup cerneala, elimină contacte și simulează atribuiri concurente. Cele 25 de proiecții admise condiționat au 75 de evenimente și 87 de capete, fără erori măsurate. Pentru 42 de capete rămâne de confirmat umplerea. Cele două grupuri reunite rămân blocate ritmic. Trei durate provizorii retrase sunt păstrate în `previous.heads`. Legăturile recuperate sunt ipoteze în stratul relațiilor. Nu s-au dedus ordinea vocilor ori duratele finale și nu s-a modificat aplicația.

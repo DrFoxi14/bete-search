@@ -5,14 +5,15 @@ const {decodeGray}=require('../tools/muscima/png')
 const {partition,nested}=require('./beam-partition')
 const {pockets}=require('./beam-pocket')
 const {index}=require('./cross-index')
-const dir='data/int-results/integral-partition'
+const circuit=process.argv.includes('--circuit')
+const dir='data/int-results/integral-'+(circuit?'circuit':'partition')
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
-	const base='data/int-results/integral-incidence/'+page
+	const base='data/int-results/integral-'+(circuit?'shaft':'incidence')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
 	const {r,raw}=ctx
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const changes=[...partition(ctx,im),...nested(ctx,im)]
+	const changes=circuit?require('./beam-circuit').separate(ctx,im):[...partition(ctx,im),...nested(ctx,im)]
 	for(const c of changes){
 		if(c.parts){
 			const b=r.beams.find(t=>t.id===c.parent)
@@ -22,8 +23,9 @@ for(const page of pages){
 			r.beams.push(bars[1])
 			r.links.beamStem=r.links.beamStem.filter(t=>t.beamId!==b.id)
 			for(const s of r.stems.filter(s=>b.stems.includes(s.id))){
-				s.beams=bars.filter(t=>t.stems.includes(s.id)).map(t=>t.id)
-				for(const beamId of s.beams)r.links.beamStem.push({stemId:s.id,beamId,hypothesis:true})
+				const childIds=bars.filter(t=>t.stems.includes(s.id)).map(t=>t.id)
+				s.beams=s.beams.flatMap(i=>i===b.id?childIds:[i])
+				for(const beamId of childIds)r.links.beamStem.push({stemId:s.id,beamId,hypothesis:true})
 			}
 		}else{
 			for(const s of r.stems.filter(s=>c.stems.includes(s.id))){
@@ -33,7 +35,7 @@ for(const page of pages){
 		}
 	}
 	fs.copyFileSync(base+".meta.json",dir+"/"+page+".meta.json")
-	for(const pocket of pockets(ctx,im,changes)){
+	if(!circuit)for(const pocket of pockets(ctx,im,changes)){
 		const {head:h,stem}=pocket
 		const mentions=t=>t.heads?.includes(h.id)
 		const signals=r.signals.filter(mentions)
