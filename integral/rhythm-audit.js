@@ -12,7 +12,7 @@ const report=[]
 for(const page of pages){
 	const {relations}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
 	const {groups}=require('../data/int-results/integral-rhythm'+suffix+'/'+page+'.json')
-	const previous={'-terminal':'-span','-span':'-pair','-pair':'-hook','-hook':'-mass','-mass':'-staff-loop','-staff-loop':'-rejoin','-rejoin':'-circuit','-circuit':'-shaft','-branches':'-chord-path','-shaft':'-branches'}[suffix]
+	const previous={'-levels':'-terminal','-terminal':'-span','-span':'-pair','-pair':'-hook','-hook':'-mass','-mass':'-staff-loop','-staff-loop':'-rejoin','-rejoin':'-circuit','-circuit':'-shaft','-branches':'-chord-path','-shaft':'-branches'}[suffix]
 	if(previous){
 		const priorGroups=require('../data/int-results/integral-rhythm'+previous+'/'+page+'.json').groups
 		for(const g of priorGroups.filter(t=>!t.issues.length)){

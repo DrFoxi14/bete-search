@@ -595,3 +595,23 @@ O singură tijă din grup nu are cap. Căutăm o ramură cu o cale unică prin t
 Pe W-05, toate cele 18 eșantioane sunt în mască și grupul este complet structural. Pe W-45, capul 39 are 26/31 eșantioane în mască, iar capul 118 are 23/23. Ambele puncte reprezentative sunt în măști. Lipsesc relațiile cu grinzile 335 și 364. Grinda propusă pentru al doilea grup include zece tije, deși componenta adnotată are cinci. Ambele grupuri rămân incomplete.
 
 Testul cu extremități suprapuse a descoperit o extensie acceptată eronat. După corecție, testele resping extremitățile coincidente, pierderea cernelii și o primitivă deja atribuită unui cap. Inversarea muchiilor păstrează rezultatul. Auditul verifică toate corespondențele anterioare, setul exact al legăturilor cap–tijă, portativele, graful primitiv și ieșirea L4. Cele 44 de proiecții admise condiționat au 117 evenimente și 129 de capete, dintre care 45 depind de confirmarea umplerii. Auditul lor are zero erori. Rezultatele măsoară etapa experimentală pe V1, fără integrare în aplicație.
+
+### Separarea grinzilor suprapuse în graful de incidență
+
+După `sh integral/terminal.sh`, rulează `sh integral/levels.sh`. Rapoartele sunt `data/int-results/levels.json` și `data/int-results/rhythm-levels.json`.
+
+În 37 de obiecte cu mai multe primitive, cel puțin o tijă avea un număr de grinzi mai mare decât numărul de legături. Pentru fiecare obiect eligibil căutăm două mulțimi minimale de primitive conectate, cu suport continuu în imagine. Prima trebuie să atingă toate tijele, a doua exact tijele cu o legătură lipsă în ipoteza curentă. Contactele fiecărui traseu trebuie să poată fi atribuite unor noduri distincte. Traseele pot împărți muchii ale tijelor comune. Păstrăm doar împărțirile unice, fără numărători concurente. Enumerarea submulțimilor are cost exponențial în numărul de primitive ale unui obiect. Numărătoarea de intrare și grupul inițial rămân ipoteze.
+
+Am respins o variantă care introducea o legătură falsă pe W-01, unde exista o interpretare cu o singură grindă. Pe W-07, o primitivă conținea un traseu întreg și o porțiune din celălalt. Am exclus astfel de propuneri cu suprapunere. Testele inversează ordinea primitivelor și orientarea muchiilor, apoi introduc o numărătoare concurentă, întrerup rasterul în memorie și atribuie fiecare primitivă unei alte grinzi.
+
+| Indicator pe 15 pagini | terminal | levels |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 235 | 237 |
+| Legături tijă–grindă recuperate | 1.392 | 1.394 |
+| Legături tijă–grindă greșite / neverificabile | 21 / 100 | 21 / 100 |
+| Grinzi acoperite / localizări false | 517 / 37 | 517 / 37 |
+| Proiecții condiționate admise / grupuri modificate față de D5 | 44 / 96 | 46 / 98 |
+
+Auditul verifică pentru fiecare dintre cele șase grinzi rezultate identitatea unică și lista completă a tijelor. Pe W-45, ambele legături recuperate aparțin grinzii 335. Pe W-47, evaluatorul creditase deja conexiunile obiectului comun la ambele măști. Separarea închide grupul structural. Pe W-33, o grindă folosește două primitive, cu 141 din 142 de eșantioane în mască. Tija 173 rămâne fără cap. Pe W-45, un alt grup de zece tije rămâne unit printr-o primitivă comună cu portativul. Separarea sa necesită refacerea componenței grupului.
+
+Nu s-au schimbat localizările capetelor și tijelor, graful primitiv, portativele sau rezultatul L4. Cele 46 de grupuri admise condiționat au 123 de evenimente și 135 de capete, dintre care 46 necesită confirmarea umplerii. Auditul proiecțiilor admise are zero erori. Duratele rămân nedecise în motorul experimental.

@@ -7,9 +7,11 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
+const split=process.argv.includes('--levels')
+const stage=split?'levels':'span'
 const totals=[{},{}],report=[]
 for(const page of pages){
-	const [old,next]=['pair','span'].map((name,i)=>{
+	const [old,next]=[split?'terminal':'pair',stage].map((name,i)=>{
 		const dir=root+'integral-'+name,trace={},e=evalPage(page,dir,trace)
 		const measures={heads:e.heads.tpMain,fpHeads:e.heads.fp.length,hs:e.headStem.recalled,wrongHS:e.headStem.wrong,
 			stems:e.stems.found,fpStems:e.stems.fp.length,beams:e.beams.found,fpBeams:e.beams.fp.length,
@@ -18,7 +20,7 @@ for(const page of pages){
 		for(const [k,v] of Object.entries(measures))totals[i][k]=(totals[i][k]||0)+v
 		return {...read(dir+'/'+page),trace,e}
 	})
-	const changes=read(root+'integral-span/'+page+'.changes')
+	const changes=read(root+'integral-'+stage+'/'+page+'.changes')
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam')).map(n=>({head:n.id}))
 	const components=connected(byId,targets),improved=[],remaining=[]
@@ -44,7 +46,15 @@ for(const page of pages){
 		assert.deepEqual({...n,cat:after.cat},after)
 	}
 	const r=next.relations,stems=new Map(next.trace.stems),beams=new Map(next.trace.beams)
-	for(const [id,gt] of old.trace.beams)assert.deepEqual(beams.get(id),gt)
+	for(const [id,gt] of old.trace.beams){
+		if(split&&changes.some(c=>c.beam===id))continue
+		assert.deepEqual(beams.get(id),gt)
+	}
+	if(split){
+		assert.deepEqual(next.e.stemBeam.beamCount,old.e.stemBeam.beamCount)
+		assert.deepEqual(r.beamGroups,old.relations.beamGroups)
+		assert.deepEqual(next.e.cannib,old.e.cannib)
+	}
 	const added=[],links=[],removed=[],support=[]
 	for(const c of changes){
 		assert.deepEqual(c.previous,old.relations.beams.find(b=>b.id===c.beam))
@@ -58,27 +68,35 @@ for(const page of pages){
 		}
 		for(const i of c.children||[c.beam]){
 			const bar=r.beams.find(t=>t.id===i),line=next.res.lines.find(l=>l.id===bar.lineId)
-			assert.deepEqual(bar.lineIds,[line.id])
+			assert.deepEqual(bar.lineIds,split?c.tracks[c.children.indexOf(i)]:[line.id])
 			assert.equal(bar.thickness,line.thickness)
 			for(const [k,v] of Object.entries(line.seg))assert.equal(bar[k],v)
 		}
-		if(!old.e.beams.fp.some(t=>t.id===c.beam))continue
-		removed.push(c.beam)
+		if(split){
+			const ids=c.children.flatMap(i=>beams.get(i))
+			assert.equal(new Set(ids).size,c.children.length)
+			for(const id of new Map(old.trace.beams).get(c.beam))assert(ids.includes(id))
+			for(const h of r.heads.filter(h=>h.stems.some(i=>c.previous.stems.includes(i))))assert.equal(h.duration,null)
+		}else{
+			if(!old.e.beams.fp.some(t=>t.id===c.beam))continue
+			removed.push(c.beam)
+		}
 		for(const i of c.children||[c.beam]){
 			assert.equal(beams.get(i).length,1)
 			const [id]=beams.get(i),n=byId.get(id)
 			const b=r.beams.find(t=>t.id===i)
 			const group=components.find(g=>g.beams.includes(id))
-			assert(!old.e.beams.foundIds.includes(id))
-			added.push(id)
+			if(!split)assert(!old.e.beams.foundIds.includes(id))
+			if(!old.e.beams.foundIds.includes(id))added.push(id)
 			const expected=group.sb.filter(([,j])=>j===id).map(([k])=>k)
 			assert.deepEqual(b.stems.map(k=>stems.get(k)).sort(),expected.sort())
 			assert.deepEqual(r.links.beamStem.filter(t=>t.beamId===i).map(t=>t.stemId).sort(),[...b.stems].sort())
 			for(const k of b.stems){
 				assert(r.stems.find(s=>s.id===k).beams.includes(i))
-				links.push(stems.get(k)+':'+id)
+				const key=stems.get(k)+':'+id
+				if(!old.e.stemBeam.foundIds.includes(key))links.push(key)
 			}
-			const pts=next.res.lines.find(l=>l.id===b.lineId).points
+			const pts=b.lineIds.flatMap(j=>next.res.lines.find(l=>l.id===j).points)
 			const inside=pts.filter(([x,y])=>{
 				const u=Math.round(x)-n.left,v=Math.round(y)-n.top
 				return u>=0&&u<n.w&&v>=0&&v<n.h&&n.mask[u+v*n.w]
@@ -96,4 +114,4 @@ for(const page of pages){
 	report.push({page,improved,remaining,support,released,changes:changes.map(({previous,before,...c})=>c)})
 }
 console.log(totals)
-fs.writeFileSync(root+'span.json',JSON.stringify({totals,report},null,'\t'))
+fs.writeFileSync(root+stage+'.json',JSON.stringify({totals,report},null,'\t'))
