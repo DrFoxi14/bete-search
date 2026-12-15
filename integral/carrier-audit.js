@@ -6,14 +6,16 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const chordPath=process.argv.includes('--chord-path')
-const stage=chordPath?'chord-path':'carrier'
+const shaft=process.argv.includes('--shaft')
+const branches=shaft||process.argv.includes('--branches')
+const stage=shaft?'shaft':branches?'branches':chordPath?'chord-path':'carrier'
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
 const totals=[{},{}],report=[]
 const ids=a=>[...a].sort((a,b)=>a-b)
 const same=(a,b)=>assert.deepEqual(ids(a),ids(b))
 for(const page of pages){
-	const [old,next]=[chordPath?'integral-carrier':'integral-partition','integral-'+stage].map((name,i)=>{
+	const [old,next]=[shaft?'integral-branches':branches?'integral-chord-path':chordPath?'integral-carrier':'integral-partition','integral-'+stage].map((name,i)=>{
 		const dir=root+name,trace={},e=evalPage(page,dir,trace)
 		const measures={heads:e.heads.tpMain,stems:e.stems.found,duplicates:e.stems.dup,beams:e.beams.found,hs:e.headStem.recalled,sb:e.stemBeam.recalled,
 			fpHeads:e.heads.fp.length,fpStems:e.stems.fp.length,fpBeams:e.beams.fp.length,wrongHS:e.headStem.wrong,wrongSB:e.stemBeam.wrong,
@@ -22,7 +24,7 @@ for(const page of pages){
 		return {...read(dir+'/'+page),trace,e}
 	})
 	const records=read(root+'integral-'+stage+'/'+page+'.changes')
-	const changes=chordPath?records.map(c=>({keep:{stem:c.keep},drop:{stem:c.drop},beam:c.retire,retired:[],chord:true})):records
+	const changes=branches?[]:chordPath?records.map(c=>({keep:{stem:c.keep},drop:{stem:c.drop},beam:c.retire,retired:[],chord:true})):records
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	// A repeated observation must not count twice as a successful stem.
 	const expectedCounts=new Map()
@@ -50,9 +52,15 @@ for(const page of pages){
 	for(const k of ['exact','matched'])for(const id of distinct[0][k])assert(distinct[1][k].has(id),page+' lost count '+id)
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam')).map(n=>({head:n.id}))
 	const components=connected(byId,targets)
-	const improved=[]
+	const improved=[],remaining=[]
 	for(const c of components){
-		const before=status(c,old.relations,old).complete,after=status(c,next.relations,next).complete
+		const current=status(c,next.relations,next)
+		const before=status(c,old.relations,old).complete,after=current.complete
+		if(shaft&&!after){
+			const missing=['heads','stems','beams'].filter(k=>current[k].length<c[k].length)
+			if(!missing.length)for(const k of ['hs','sb'])if(current[k].length<c[k].length)missing.push(k)
+			remaining.push({heads:c.heads,missing:missing.join('+')||'structure'})
+		}
 		for(const [i,v] of [before,after].entries())totals[i].complete=(totals[i].complete||0)+Number(v)
 		assert(!before||after,page+' lost component '+c.heads)
 		if(!before&&after)improved.push(c.heads)
@@ -70,11 +78,12 @@ for(const page of pages){
 		assert.deepEqual(now,expected)
 	}else assert.deepEqual(now,was)
 	const rings=chordPath?records.flatMap(c=>c.rings):[]
+	const additions=branches?records.flatMap(c=>c.additions):[]
 	const expectedFill=structuredClone(old.e.heads.fillConf)
 	const mapped=new Map(next.trace.heads)
 	for(const [id,gt] of old.trace.heads)assert.equal(mapped.get(id),gt)
-	assert.equal(next.trace.heads.length,old.trace.heads.length+rings.length)
-	assert.equal(next.e.heads.tpMain,old.e.heads.tpMain+rings.length)
+	assert.equal(next.trace.heads.length,old.trace.heads.length+rings.length+additions.length)
+	assert.equal(next.e.heads.tpMain,old.e.heads.tpMain+rings.length+additions.length)
 	for(const t of rings){
 		const n=byId.get(mapped.get(t.newHead)),prior=byId.get(mapped.get(t.head))
 		assert.equal(n.cls,'noteheadHalf')
@@ -86,8 +95,45 @@ for(const page of pages){
 		const fill=expectedFill[n.cls]??={}
 		fill['plin|gol']=(fill['plin|gol']||0)+1
 	}
+	for(const a of additions){
+		const n=byId.get(mapped.get(a.head))
+		assert.equal(n.cls,'noteheadFull')
+		assert(n.out.includes(new Map(next.trace.stems).get(a.stem)))
+		const fill=expectedFill[n.cls]??={}
+		fill['plin|gol']=(fill['plin|gol']||0)+1
+		const pts=next.res.lines.find(l=>l.id===a.line).points
+		assert(pts.length)
+		const inside=([x,y])=>{
+			const u=Math.round(x)-n.left,v=Math.round(y)-n.top
+			return u>=0&&u<n.w&&v>=0&&v<n.h&&n.mask[u+v*n.w]
+		}
+		const head=next.relations.heads.find(h=>h.id===a.head)
+		assert.equal(head.duration,null)
+		assert.equal(head.hollow,undefined)
+		assert.deepEqual(head.alternatives,[{fill:'unresolved'}])
+		assert.deepEqual(head.stems,[a.stem])
+		assert(inside([head.x,head.y]),page+' outside head '+n.id)
+		a.samples=pts.length
+		a.inside=pts.filter(inside).length
+		if(!shaft)assert.equal(a.inside,a.samples)
+	}
 	assert.deepEqual(next.e.heads.fillConf,expectedFill)
-	same(old.trace.stemIds,next.trace.stemIds)
+	if(branches){
+		const newStems=next.trace.stemIds.filter(i=>!old.trace.stemIds.includes(i))
+		const mappedStems=new Map(next.trace.stems)
+		assert(old.trace.stemIds.every(i=>next.trace.stemIds.includes(i)))
+		assert(newStems.every(i=>records.some(t=>mappedStems.get(t.stem)===i)))
+		assert.equal(next.e.headStem.recalled-old.e.headStem.recalled,additions.length)
+		for(const t of records){
+			const members=next.relations.beams.find(b=>b.id===t.beam).stems
+			const prior=old.relations.heads.filter(h=>h.stems.some(i=>members.includes(i))&&h.duration!=null)
+			assert.deepEqual(t.previous.durations,prior.map(h=>({head:h.id,duration:h.duration})))
+			for(const h of next.relations.heads)if(h.stems.some(i=>members.includes(i)))assert.equal(h.duration,null)
+			const group=components.find(c=>c.stems.includes(mappedStems.get(t.stem)))
+			assert(group&&status(group,next.relations,next).complete)
+			assert(!status(group,old.relations,old).complete)
+		}
+	}else same(old.trace.stemIds,next.trace.stemIds)
 	if(chordPath){
 		for(const c of records){
 			const st=next.relations.stems.find(s=>s.id===c.keep)
@@ -145,7 +191,7 @@ for(const page of pages){
 			assert(status(group,r,next).complete)
 		}
 	}
-	report.push({page,improved,ledgerShift,changes:records.map(({previous,...proof})=>proof)})
+	report.push({page,improved,...(shaft?{remaining}:{}),ledgerShift,changes:records.map(({previous,...proof})=>proof)})
 }
 console.log(totals)
 fs.writeFileSync(root+stage+'.json',JSON.stringify({totals,report},null,'\t'))

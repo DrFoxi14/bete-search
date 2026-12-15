@@ -460,3 +460,35 @@ Pe W-40, în două acorduri, câte o regiune interpretată ca un singur cap are 
 Opt reuniri au eliminat șapte duplicate și o localizare falsă de tijă. Contorul brut de detecții include duplicatele. Auditul compară și mulțimile de identificatori MuNG pentru a detecta pierderea unei soluții corecte chiar dacă alta se îmbunătățește. Nu s-au pierdut identificatori corecți sau componente complete. Relațiile greșite cap–tijă / tijă–grindă rămân 10 / 21. Pe W-40, două linii suplimentare deja ratate au trecut de la cerneală atribuită greșit grinzilor la cerneală fără proprietar. Numărul și localizarea liniilor suplimentare detectate nu s-au modificat.
 
 Cele 199 de componente complete din 471 rămân complete. Cele 23 de grupuri admise la proiecția ritmică sunt identice. Din 49 de grupuri modificate față de D5, 26 rămân blocate, inclusiv grupul cu patru tije de pe W-43 unde lipsesc alte capete. Testele simulează lipsa cernelii, contururi rupte, muchii inversate și atribuiri concurente. Primitivele, portativele și rezultatele L4 anterioare sunt păstrate. Evaluarea nu demonstrează reconstrucția muzicală finală.
+
+## Ramuri de acord cu cerneală comună
+
+După `sh integral/chord-path.sh`, rulează `sh integral/branches.sh`. Rezultatele se află în `data/int-results/{branches,shaft,rhythm-branches,rhythm-shaft}.json`. Primele două etape citesc numai imaginea inițială și graful anterior. Evaluatorul consultă separat adnotările celor 15 pagini V1.
+
+| Indicator | chord-path | branches | shaft |
+|---|---:|---:|---:|
+| Capete principale localizate din 2.542 | 2.167 | 2.171 | 2.176 |
+| Tije distincte localizate din 2.337 | 2.132 | 2.133 | 2.133 |
+| Grinzi acoperite din 703 | 490 | 490 | 490 |
+| Legături cap–tijă corecte | 2.135 | 2.139 | 2.144 |
+| Legături tijă–grindă corecte | 1.346 | 1.346 | 1.346 |
+| Componente complete din 471 | 199 | 200 | 201 |
+| Localizări false de capete / tije / grinzi | 396 / 360 / 43 | 396 / 360 / 43 | 396 / 360 / 43 |
+| Legături greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 | 10 / 21 |
+| Grupuri admise condiționat / modificate față de D5 | 23 / 49 | 24 / 49 | 24 / 50 |
+
+Ambele câștiguri sunt pe W-43. În primul grup, o tijă se oprea la o bifurcație. Continuarea unică trece printr-o altă linie de portativ. Un acord cu două capete deja observate confirmă linia comună de contact. Cele patru ramuri noi au 115 din 115 eșantioane în măștile capetelor.
+
+În al doilea grup, tija fragmentară avea deja un traseu până la al doilea contact. Cele două ramuri apar în ordine pe același drum unic de la grindă. Fiecare dintre celelalte tije are câte o ramură disponibilă. O ramură împărțită cu portativul are două căi distincte între aceleași noduri și o ieșire proprie. Cele cinci puncte de localizare sunt în măștile corecte. Doar 146 din 157 de eșantioane ale traseelor sunt în aceste măști. Trei trasee ies parțial din contur. Rezultatul validează localizarea și legătura, fără a revendica segmentarea exactă.
+
+Testele inversează muchiile, elimină pe rând muchii din drumurile verificate, întrerup cerneala și simulează atribuirea unei ramuri altui simbol. Auditul verifică păstrarea corespondențelor anterioare, a componentelor complete, a proiecțiilor admise, a primitivelor, a portativelor și a rezultatului L4 anterior. Numărul de detecții cu număr greșit de grinzi rămâne 319.
+
+Cele nouă capete au umplerea nedecisă. Retrag cinci durate provizorii din cele două grupuri și le păstrez în `previous.durations` în fișierele de schimbări. Al doilea grup rămâne blocat ritmic din cauza unei punți deschise și a unui cap citit anterior ca gol pe o tijă cu grindă. Există și o ambiguitate între două portative. În total, cele 24 de grupuri admise condiționat conțin 71 de evenimente și 83 de capete, dintre care 42 necesită confirmarea umplerii. Auditul găsește zero erori în proiecțiile admise. Duratele finale rămân neafirmate. Etapele sunt experimentale și nu modifică aplicația.
+
+### Ce lipsește din cele 270 de componente incomplete
+
+În `shaft.json`, câmpul `remaining` separă întâi obiectele lipsă. Din 197 de grupuri cu localizări lipsă, în 84 lipsesc doar grinzi, în 28 doar capete, în 4 doar tije, în 41 capete și grinzi, în 8 capete și tije, în 5 tije și grinzi, iar în 27 lipsesc toate trei tipurile. Aceste grupuri pot avea și relații greșite.
+
+În celelalte 73 de grupuri, toate obiectele sunt localizate. În 30 lipsesc legături tijă–grindă, într-unul lipsesc legături cap–tijă și într-unul lipsesc ambele tipuri. În 41 există toate legăturile așteptate, dar verificarea întregii structuri eșuează. Aici trebuie examinate duplicatele, gruparea, legăturile suplimentare și numărul de grinzi.
+
+Controale independente pe motorul C++ existent, fără modificarea referințelor. `node test/pentest.js` păstrează matricea și 86/86 la `m.onest`. `node test/corpus-l4.js --mutate` raportează 103 afirmații corecte din 103, toate mutațiile detectate și șapte cazuri cu bară greșită. Iese cu codul 2 pentru diferența de amprentă față de referință, de la `56e35321b202abe2` la `ac578c58d15e6016`. Aceste teste nu execută etapele JS experimentale.

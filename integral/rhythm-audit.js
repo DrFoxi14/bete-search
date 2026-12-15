@@ -5,17 +5,20 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
-const chordPath=process.argv.includes('--chord-path')
-const carrier=process.argv.includes('--carrier')
-const partition=process.argv.includes('--partition')
-const source='data/int-results/integral-'+(chordPath?'chord-path':carrier?'carrier':partition?'partition':'incidence')
-const suffix=chordPath?'-chord-path':carrier?'-carrier':partition?'-partition':''
+const {source,suffix}=require('./rhythm-input')
 const dir=source
 const sum={changedGroups:0,closedBridges:0,conditionalGroups:0,events:0,heads:0,requiresFull:0,values:{},warnings:{},completeBefore:0,completeGroups:0,errors:0,issues:{}}
 const report=[]
 for(const page of pages){
 	const {relations}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
 	const {groups}=require('../data/int-results/integral-rhythm'+suffix+'/'+page+'.json')
+	const previous={'-branches':'-chord-path','-shaft':'-branches'}[suffix]
+	if(previous){
+		const priorGroups=require('../data/int-results/integral-rhythm'+previous+'/'+page+'.json').groups
+		for(const g of priorGroups.filter(t=>!t.issues.length)){
+			assert.deepEqual(groups.find(t=>JSON.stringify(t.members)===JSON.stringify(g.members)),g)
+		}
+	}
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const base='data/muscima-pp/out/D5'
 	const prior=JSON.parse(fs.readFileSync(base+'/'+page+'.json','utf8')).relations

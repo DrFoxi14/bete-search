@@ -5,11 +5,7 @@ const {closure}=require('./bridge-closure')
 const {index}=require('./cross-index')
 const {decodeGray}=require('../tools/muscima/png')
 const {projection}=require('./rhythm-graph')
-const chordPath=process.argv.includes('--chord-path')
-const carrier=process.argv.includes('--carrier')
-const partition=process.argv.includes('--partition')
-const source='data/int-results/integral-'+(chordPath?'chord-path':carrier?'carrier':partition?'partition':'incidence')
-const suffix=chordPath?'-chord-path':carrier?'-carrier':partition?'-partition':''
+const {source,suffix}=require('./rhythm-input')
 const dir='data/int-results/integral-rhythm'+suffix
 fs.mkdirSync(dir,{recursive:true})
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'))
