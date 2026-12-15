@@ -589,7 +589,15 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   afirmație). Iterativ (tijele deduse devin ancore). Capul: masa din componentă ori trăsăturile ei ca regiune-liniuță;
   capul fără masă și fără schelet propriu rămâne necitit (tijă fără regiune). `CoreStem.cut`: capătul dinspre cap al
   segmentului de ieșire e punctul unde începe lobul (capul tras din aceeași mișcare cu tija, fără nod între ele).
-  Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | fără, note}.
+  **(cotul)** „Trăsătura care cotește se taie la cot”: tija e o linie dreaptă DE CERNEALĂ, deci coarda dintre capetele
+  ei stă în cerneala ei. Dacă axa candidatului se depărtează de coarda lui cu mai mult decât lățimea PROPRIE a
+  trăsăturii, trăsătura cotește; cotul e punctul axei cel mai depărtat de coardă. Tija e bucata de la grindă până la cot
+  (`CoreStem.cut`), dacă e ea însăși dreaptă (aceeași măsură) și candidat de tijă ((T) și (P) pe coarda ei); bucata de
+  după cot, când (H) n-a văzut alt cap, e capul-`cârlig` (regiune-liniuță din muchiile de după cot). Colțul tijei cu
+  grinda nu e cot: cât ține lipirea de cerneala prinsă la capătul liber nu se caută nimic. Nicio lungime, niciun unghi,
+  niciun pixel. Limită cunoscută (V1): mărimea cârligului nu desparte capul de un cioc al peniței la capătul tijei
+  (2 din 8 capete-cârlig stau lângă capul adevărat, desprins de tijă) — poziția unui cap-`cârlig` e a cârligului.
+  Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | cârlig | fără, elbow: 0 | 1, note}.
 - **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
   partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
   ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când

@@ -1393,6 +1393,31 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
 				return regions.back().id;
 			};
+			// (COTUL) capul-cârlig: muchiile trăsăturii z care stau, în majoritatea punctelor lor, dincolo de cot (față de capătul
+			// prins de grindă, e) — aceeași formă de regiune ca liniuța, dar fără să scoată trăsătura dintre tije
+			auto hookRegion = [&](int z, const AttRibbon& r, int elbow, int e) {
+				Region R;
+				R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
+				double sx = 0, sy = 0; int np = 0;
+				ISet ns;
+				for (int ed : strokes[z].edges) {
+					int beyond = 0, all = 0;
+					for (const auto& q : edges[ed].points) {
+						const double mx = (q[0] + 0.5) / fx - 0.5, my = (q[1] + 0.5) / fy - 0.5; size_t bi = 0; double bd = 1e300;
+						for (size_t k = 0; k < r.pts.size(); k++) { const double d = (r.pts[k][0] - mx) * (r.pts[k][0] - mx) + (r.pts[k][1] - my) * (r.pts[k][1] - my); if (d < bd) { bd = d; bi = k; } }
+						all++; if (e == 0 ? (int)bi > elbow : (int)bi < elbow) beyond++;
+					}
+					if (!all || 2 * beyond <= all) continue;
+					R.edges.add(ed);
+					for (const auto& q : edges[ed].points) { R.points.push_back(Pair{{q[0], q[1]}}); sx += q[0]; sy += q[1]; np++; }
+				}
+				if (!np) return -1;
+				for (int n : strokes[z].nodes) ns.add(n);
+				R.x = sx / np; R.y = sy / np; R.nodes = ns.v;
+				regions.push_back(std::move(R));
+				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
+				return regions.back().id;
+			};
 			auto regionOfComp = [&](int comp, int self) {
 				int best = -1;
 				for (const auto& R : regions) {
@@ -1481,6 +1506,37 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						if (!nAnch) continue;
 						const HeadEv hv = headOf(ri, 1 - e);
 						if (!hv.kind && nAnch < 2) continue;
+						// (COTUL · „trăsătura care cotește se taie la cot”) §5 · invariantul: CONȚINEREA — tija e o linie dreaptă DE
+						//  CERNEALĂ: coarda dintre capetele ei trebuie să stea în cerneala ei. Dacă axa trăsăturii se depărtează de
+						//  coardă cu mai mult decât lățimea PROPRIE a trăsăturii (mediana rulărilor ei, r.w — nicio constantă), coarda
+						//  iese din cerneală: trăsătura cotește. Cotul = punctul axei cel mai depărtat de coardă. Tija = bucata de la
+						//  capătul prins de grindă până la cot, dacă ea însăși e dreaptă (aceeași măsură pe coarda ei); bucata de după
+						//  cot e la capătul capului: capul-cârlig (scris subțire, fără nicio îngroșare). Pen Test: o tijă trasă în
+						//  grabă se poate înclina ori curba ușor, dar nu iese din propria ei lățime; un cârlig la capătul ei e capul,
+						//  oricât de subțire. Colțul tijei cu grinda nu e cot: cât ține lipirea de cerneala prinsă la capătul liber nu se
+						//  caută nimic, iar bucata rămasă trebuie să fie ea însăși candidat de tijă ((T) și (P), excepția §3). Nicio
+						//  lungime, niciun unghi fix, niciun pixel. Mărime auto-calibrată: lățimea trăsăturii. Strat 3: nicio durată.
+						int elbow = -1;
+						if (hv.cut <= 0 && r.pts.size() >= 3) {
+							const int n = (int)r.pts.size();
+							// (colțul cu grinda nu e cot) căutarea începe unde se termină lipirea de cerneala prinsă la capătul e
+							int i0 = e == 0 ? 0 : n - 1;
+							for (const auto& a : r.atts) if (a.s0 >= 0 && r.at(a, e) && !AM.comps[a.comp].inBand) i0 = e == 0 ? std::max(i0, a.s1) : std::min(i0, a.s0);
+							const int i1 = e == 0 ? n - 1 : 0, lo = std::min(i0, i1), hi = std::max(i0, i1);
+							const auto dev = [&](int j0, int j1, int& at) { const double cx = r.pts[j1][0] - r.pts[j0][0], cy = r.pts[j1][1] - r.pts[j0][1], cl = js::sqrt(cx * cx + cy * cy); double best = 0; at = j0; if (!(cl > 0)) return 0.0; for (int k = j0 + 1; k < j1; k++) { const double d = js::abs((r.pts[k][0] - r.pts[j0][0]) * cy - (r.pts[k][1] - r.pts[j0][1]) * cx) / cl; if (d > best) { best = d; at = k; } } return best; };
+							int bk = lo, tmp = 0;
+							if (hi - lo >= 2 && dev(lo, hi, bk) > r.w && bk > lo && bk < hi && !(dev(std::min(i0, bk), std::max(i0, bk), tmp) > r.w)) {
+								// bucata rămasă e ea însăși candidat de tijă: (T) și (P) pe coarda ei, în cadrul θ al portativului
+								const auto d0 = SG->d0, n0 = SG->n0;
+								const double ax = (r.pts[i0][0] + 0.5) * fx - 0.5, ay = (r.pts[i0][1] + 0.5) * fy - 0.5, bx = (r.pts[bk][0] + 0.5) * fx - 0.5, by = (r.pts[bk][1] + 0.5) * fy - 0.5;
+								const double du = (bx - ax) * d0[0] + (by - ay) * d0[1], dv = (bx - ax) * n0[0] + (by - ay) * n0[1];
+								const int ks = provK((ax + bx) / 2, (ay + by) / 2);
+								if (ks >= 0 && js::abs(dv) > js::abs(du)) {
+									const GStaff& St = SG->staves[ks];
+									if (js::abs(staffPosProv(St, ax * d0[0] + ay * d0[1], ax * n0[0] + ay * n0[1]) - staffPosProv(St, bx * d0[0] + by * d0[1], bx * n0[0] + by * n0[1])) >= 0.5) elbow = bk;
+								}
+							}
+						}
 						int rid = -1;
 						if (hv.kind == 1 || hv.kind == 2) rid = regionOfComp(hv.comp, z);
 						else if (hv.kind == 3) rid = dashRegion({RB[hv.rib].stroke});
@@ -1489,7 +1545,11 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						st.iLo = st.iHi = st.free == 1 ? 0 : (int)st.pos.size() - 1;
 						if (rid >= 0) st.regions.push_back(rid);
 						if (hv.cut > 0 && hv.cut < r.len) { st.cut = true; st.cutX = (r.pts[hv.cut][0] + 0.5) * fx - 0.5; st.cutY = (r.pts[hv.cut][1] + 0.5) * fy - 0.5; }
-						signals.push_back(jobj({{"kind", jstr("tijă-din-punte")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"head", jstr(hv.kind == 1 ? "lob" : hv.kind == 2 ? "pată" : hv.kind == 3 ? "liniuță" : "fără")}, {"note", jstr("candidat prins prin cerneală de capătul liber al unei tije (grinda), fără suprapunere cu ea; celălalt capăt: capul (lob lateral, pată izolată pe axă ori liniuță) — sau, fără cap văzut, grinda leagă cel puțin două tije")}}));
+						else if (elbow >= 0) {
+							st.cut = true; st.cutX = (r.pts[elbow][0] + 0.5) * fx - 0.5; st.cutY = (r.pts[elbow][1] + 0.5) * fy - 0.5;
+							if (rid < 0) { rid = hookRegion(z, r, elbow, e); if (rid >= 0) st.regions.push_back(rid); }
+						}
+						signals.push_back(jobj({{"kind", jstr("tijă-din-punte")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"head", jstr(hv.kind == 1 ? "lob" : hv.kind == 2 ? "pată" : hv.kind == 3 ? "liniuță" : elbow >= 0 && rid >= 0 ? "cârlig" : "fără")}, {"elbow", jnum(elbow >= 0 ? 1 : 0)}, {"note", jstr("candidat prins prin cerneală de capătul liber al unei tije (grinda), fără suprapunere cu ea; celălalt capăt: capul (lob lateral, pată izolată pe axă ori liniuță) — sau, fără cap văzut, grinda leagă cel puțin două tije")}}));
 						stemOf[z] = st.id;
 						stems.push_back(std::move(st));
 						changed = true;
