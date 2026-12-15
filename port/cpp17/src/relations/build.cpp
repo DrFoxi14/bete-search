@@ -372,6 +372,34 @@ Out build(const lines::Result& R) {
 			if (owners[r.id] != 1 || r.dash) continue;
 			const auto& s = T.strokes[cs.stroke];
 			const auto p = provAt(r.x, r.y);
+			const auto& h = gN[s.ends[1 - cs.free]];
+			const auto& f = gN[s.ends[cs.free]];
+			auto V = [&](double x, double y) { return x * n0[0] + y * n0[1]; };
+			const double uh = Ucoord(h.x, h.y), uf = Ucoord(f.x, f.y);
+			const double vh = V(h.x, h.y), vf = V(f.x, f.y);
+			// O ramură la vârful liber poate aparține unei
+			// grinzi sau unui steag. Nu retragem tija în acest caz.
+			bool independent = true;
+			for (int z : T.strokesAt[f.id]) if (z != cs.stroke && SG.rowOfStroke[z].staff < 0) independent = false;
+			const bool flat = f.degree == 1 && r.hasFillAlt && vf < vh && p.U > std::max(uh, uf);
+			bool rest = false;
+			if (r.mass >= 0 && (r.hasFillAlt || T.g->masses[r.mass].through.empty()) && !r.hollow && vf > vh && vh > p.V && uf < uh) {
+				// Brațul întors se termină liber în afara masei.
+				for (int n : T.g->masses[r.mass].nodes) for (int z : T.strokesAt[n]) {
+					if (z == cs.stroke || SG.rowOfStroke[z].staff >= 0 || core.symStroke[z] >= 0) continue;
+					const auto& arm = T.strokes[z];
+					if (arm.closed || arm.ends.size() != 2 || !contains(arm.ends, n)) continue;
+					const auto& t = gN[arm.ends[arm.ends.front() == n ? 1 : 0]];
+					const double ut = Ucoord(t.x, t.y);
+					if (t.degree == 1 && t.masses.empty() && uf < ut && ut < std::min(p.U, uh) && V(t.x, t.y) < p.V) rest = true;
+				}
+			}
+			if (independent && (flat || rest) && std::abs(p.pv) <= 2) {
+				sameSide.insert(cs.id);
+				sideSignals.push_back(jobj({{"kind", jstr(flat ? "buclă-de-alterație" : "întoarcere-de-pauză")}, {"strokes", jints({cs.stroke})}, {"regions", jints(cs.regions)},
+					{"note", jstr(flat ? "Buzunar închis cu altă cerneală, pe partea opusă capului unei tije ascendente." : "Braț liber întors peste corpul semnului, deasupra trăsăturii descendente.")}}));
+				continue;
+			}
 			bool anchored = false;
 			for (const auto& staff : staves) {
 				const double side = staffPosProv(staff, p.U, p.V) < 0 ? -1 : 1;
@@ -2343,8 +2371,20 @@ Out build(const lines::Result& R) {
 					if (u1 - u0 > 1) continue;                                       // (evidența; golul se verifică pe lanț)
 					const OStem& S0 = *fs->second;
 					bool between = false;                                            // nimic între cap și punct
-					for (const auto& H2 : G.heads) if (H2.staff == H.staff && !contains(S0.heads, H2.id) && H2.u > hx && H2.u < u0) between = true;
-					for (const auto& s2 : G.stems) if (s2.staff == H.staff && s2.id != S0.id && s2.u > hx && s2.u < u0) between = true;
+					// Două tije exterioare de părți opuse ale portativului.
+					// Capul exterior de peste portativ nu se interpune
+					// între celălalt cap și punctul din spațiul său.
+					auto opposite = [&](const OStem& other) {
+						if (other.heads.size() != 1) return false;
+						const double pos = G.heads[other.heads.front()].pos;
+						return (m >= 0 && S0.vTop > 2 && other.vBottom < -2 && pos < -2) ||
+							(m < 0 && S0.vBottom < -2 && other.vTop > 2 && pos > 2);
+					};
+					for (const auto& H2 : G.heads) if (H2.staff == H.staff && !contains(S0.heads, H2.id) && H2.u > hx && H2.u < u0) {
+						if (H2.stems.size() == 1 && stemW.count(H2.stems.front()) && opposite(*stemW.at(H2.stems.front()))) continue;
+						between = true;
+					}
+					for (const auto& s2 : G.stems) if (s2.staff == H.staff && s2.id != S0.id && s2.u > hx && s2.u < u0 && !opposite(s2)) between = true;
 					for (const auto& b : G.barlines) for (const auto& ku : b.u) if (ku.first == H.staff && ku.second > hx && ku.second < u0) between = true;
 					if (between) continue;
 					cand.push_back(Cand{(int)ci, S0.id, (int)m, u0, u1});

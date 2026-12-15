@@ -25,6 +25,18 @@ for (const scene of scenes) {
 	assert(result.ok, scene.id);
 	const g = result.relations;
 	const expected = scene.truth.symbols.filter(s => s.kind === 'întreagă' || s.kind === 'cap');
+	// Bemolul din prima măsură genera un eveniment suplimentar.
+	// Verificăm și conținutul măsurii incomplete, fără verdict ritmic.
+	if (scene.id === 'F7.tipar-greu.2') {
+		assert(g.signals.some(t => t.kind === 'buclă-de-alterație' && !t.heads.length));
+		for (const target of expected) {
+			const hits = g.heads.filter(h => inside(h, target.contour));
+			assert.equal(hits.length, 1, target.tag);
+			assert.equal(hits[0].pos, target.pos, target.tag);
+		}
+		const first = result.brain.measures.find(m => m.staff === 0 && m.index === 0);
+		assert.equal(first.events.length, expected.filter(t => t.tag.startsWith('Cm0')).length);
+	}
 	for (const signal of g.signals) {
 		if (!['inel-liber', 'inel-prin-gol', 'cap-pe-ramură'].includes(signal.kind)) continue;
 		for (const id of signal.heads) {

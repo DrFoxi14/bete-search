@@ -1657,28 +1657,38 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			// drum, de la vârful tijei până la capătul liniuței. Cotul este
 			// în spațiu, vârful liniuței pe rând, de partea capului.
 			for (const auto& s : strokes) {
-				if (!cand[s.id] || s.closed || s.ends.size() != 2 || stemOf.count(s.id) || ladder[s.id] || cuspZ[s.id] || dashZ[s.id] || C.symStroke[s.id] >= 0 || !contactsOf(s).empty()) continue;
+				// Păstrăm atribuirea și toate punțile unei tije fără cap.
+				const int existing = stemOf.count(s.id) ? stemOf.at(s.id) : -1;
+				if (existing >= 0 && (!stems[existing].regions.empty() || stems[existing].free < 0)) continue;
+				if (!cand[s.id] || s.closed || s.ends.size() != 2 || ladder[s.id] || cuspZ[s.id] || dashZ[s.id] || C.symStroke[s.id] >= 0 || !contactsOf(s).empty()) continue;
 				const auto& d = SG->d0;
 				const auto& normal = SG->n0;
 				const auto& start = nodes[s.ends.front()];
-				const int k = provK(start.x, start.y);
+				int k = provK(start.x, start.y);
 				if (k < 0) continue;
-				int branch = -1, end = -1;
+				int branch = -1, end = -1, hook = -1, root = -1;
 				bool clean = true, crosses = false;
 				for (int n : s.nodes) for (int z : strokesAt[n]) if (z != s.id) {
 					if (isStaff(z)) {
 						if (rowOfStroke[z].staff != k) clean = false;
 						else if (!contains(s.ends, n)) crosses = true;
+					} else if (existing >= 0 && n != s.ends[1 - stems[existing].free]) {
+						continue;
+					} else if (!contains(s.ends, n) && hook < 0) {
+						hook = z; root = n;
 					} else if (contains(s.ends, n) && branch < 0) {
 						branch = z; end = s.ends[1] == n ? 1 : 0;
 					} else clean = false;
 				}
-				if (!clean || !crosses || branch < 0) continue;
+				if (!clean || (!crosses && hook < 0) || branch < 0) continue;
 				// Un cot de grad doi poate despărți liniuța în mai
 				// multe trăsături. Urmărim numai continuarea unică.
 				const auto& h = nodes[s.ends[end]];
 				const auto& f = nodes[s.ends[1 - end]];
 				std::vector<int> path, boundary;
+				// Deasupra sau dedesubtul portativului, vârful liber
+				// poate fi mai aproape de alt sistem decât capul.
+				if (!crosses) k = provK(h.x, h.y);
 				int tip = h.id, ledger = -1;
 				while (branch >= 0) {
 					const auto& q = strokes[branch];
@@ -1713,6 +1723,19 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				for (int z : strokesAt[tip]) if (rowOfStroke[z].staff == k) onRow = true;
 				if (ledger < 0 ? !onRow : onRow || t.degree != 1) continue;
 				const double v = (h.x - f.x) * normal[0] + (h.y - f.y) * normal[1];
+				// O singură ramură înainte de primul rând revine
+				// spre cap. Rămâne disponibilă pentru ipoteza de steag.
+				if (hook >= 0) {
+					const auto& q = strokes[hook];
+					if (q.closed || q.ends.size() != 2 || !contains(q.ends, root) || stemOf.count(hook) || dashZ[hook] || C.symStroke[hook] >= 0 || touchesRegion(hook)) continue;
+					const auto& a = nodes[root];
+					const auto& b = nodes[q.ends[q.ends[0] == root ? 1 : 0]];
+					auto along = [&](const auto& m) { return ((m.x - f.x)*normal[0] + (m.y - f.y)*normal[1])*v; };
+					if (!(along(a) > 0 && along(a) < along(b) && along(b) < along(h))) continue;
+					for (int n : q.nodes) if (n != root) for (int z : strokesAt[n]) if (z != hook && !isStaff(z)) clean = false;
+					for (int n : s.nodes) for (int z : strokesAt[n]) if (isStaff(z) && along(nodes[n]) < along(a)) clean = false;
+					if (!clean) continue;
+				}
 				if (v * ((t.x - h.x) * d[0] + (t.y - h.y) * d[1]) >= 0 || v * ((t.x - h.x) * normal[0] + (t.y - h.y) * normal[1]) <= 0) continue;
 				// Și centrul ramurii, și vârful ei trebuie să fie pe partea
 				// capului. O întoarcere locală la îmbinare nu schimbă ordinea.
@@ -1744,7 +1767,9 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					if (inner != border || beyond(h) <= 0 || beyond(h) >= cross || cross >= beyond(t)) continue;
 					outer = border + (v > 0 ? 1 : -1);
 				}
-				if (inner < 0 || outer == inner) continue;
+				const bool exterior = inner < 0 && hook >= 0 && ledger < 0 && ((outer == 0 && v > 0) || (outer == 4 && v < 0));
+				if (exterior) inner = outer == 0 ? -1 : 5;
+				if ((!exterior && inner < 0) || outer == inner) continue;
 				bool loop = false;
 				for (const auto& face : faces) {
 					bool bounded = false;
@@ -1763,7 +1788,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						std::unordered_set<int> seen{part.first};
 						for (size_t j = 0; j < todo.size(); j++) for (int n : wall.at(todo[j])) {
 							if (!seen.insert(n).second) continue;
-							if (rowAt(n) == inner && nodes[n].degree == 3) loop = true;
+							if (!exterior && rowAt(n) == inner && nodes[n].degree == 3) loop = true;
 							if (rowAt(n) < 0 && nodes[n].degree == 2) todo.push_back(n);
 						}
 					}
@@ -1797,13 +1822,16 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				if (rid < 0) continue;
 				regions[rid].contactStaff = k;
 				regions[rid].contactStep = ledger >= 0 ? 2 * outer : inner + outer;
-				CoreStem st;
-				st.id = (int)stems.size(); st.stroke = s.id; st.pos = posOf(s); st.free = 1 - end;
-				st.iLo = st.iHi = end ? (int)st.pos.size() - 1 : 0;
+				if (existing < 0) {
+					CoreStem st;
+					st.id = (int)stems.size(); st.stroke = s.id; st.pos = posOf(s); st.free = 1 - end;
+					st.iLo = st.iHi = end ? (int)st.pos.size() - 1 : 0;
+					stemOf[s.id] = st.id;
+					stems.push_back(std::move(st));
+				}
+				auto& st = stems[stemOf.at(s.id)];
 				st.regions.push_back(rid);
-				signals.push_back(jobj({{"kind", jstr("cap-pe-ramură")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr(ledger >= 0 ? "Ramură terminală traversată de o linie suplimentară izolată." : "Capăt unic în cot, ramura proprie se încheie pe rândul portativului.")}}));
-				stemOf[s.id] = st.id;
-				stems.push_back(std::move(st));
+				signals.push_back(jobj({{"kind", jstr("cap-pe-ramură")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr(existing >= 0 ? "Ramură pe tijă existentă, la capătul opus punții." : hook >= 0 ? "Ramură terminală și întoarcere separată spre cap." : ledger >= 0 ? "Ramură terminală traversată de o linie suplimentară izolată." : "Capăt unic în cot, ramura proprie se încheie pe rândul portativului.")}}));
 			}
 			resetContacts();
 		}

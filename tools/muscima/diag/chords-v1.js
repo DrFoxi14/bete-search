@@ -1,5 +1,6 @@
 // node tools/muscima/diag/chords-v1.js K O >data/acorduri-v1.json
 // node tools/muscima/diag/chords-v1.js O Y --solo >data/solo-v1.json
+// --linked verifică și incidența grinzilor și ipotezele de steag din grupul cu suprapunere.
 // --prune permite doar eliminarea localizărilor și tijelor false verificate.
 // Implicit verifică adăugarea de capete pe tije existente.
 // --solo verifică grupul fără masă și fără tijă comună, inclusiv tijele noi.
@@ -11,7 +12,8 @@ const assert = require('node:assert/strict');
 const M = require('../mung.js');
 const root = path.join(__dirname, '../../../data/muscima-pp');
 const [before, after] = process.argv.slice(2);
-const prune = process.argv.includes('--prune');
+const linked = process.argv.includes('--linked');
+const prune = linked || process.argv.includes('--prune');
 const solo = prune || process.argv.includes('--solo');
 if (!before || !after) throw Error('Alege rularea inițială și candidatul');
 const read = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts), 'utf8'));
@@ -56,6 +58,8 @@ for (const page of read('splits.json').waves.v1.pages) {
 		const chord = stems.some(t => t.in.some(id => id !== f.id && gt.byId.get(id).cls.startsWith('notehead')));
 		const mass = old.res.graph.masses.some(m => overlaps(m, n));
 		if (solo && (mass || chord)) continue;
+		if (linked && (f.cls !== 'noteheadFull' || incidence(n, stems) !== 'suprapunere' ||
+			!links(n).some(t => t.cls === 'beam' || t.cls.startsWith('flag')))) continue;
 		census.push({ page, id: f.id, cls: f.cls, mass, chord, context: prune ? links(n).map(t => t.cls) : undefined, contact: solo ? incidence(n, stems) : undefined, recovered: !missing.has(f.id) });
 	}
 	for (const key of ['beams', 'stemBeam', 'headStem', 'flags', 'dots']) {
@@ -65,6 +69,21 @@ for (const page of read('splits.json').waves.v1.pages) {
 	for (const key of ['headStem', 'stemBeam']) for (const field of ['wrong', 'unverifiable'])
 		assert(b[key][field] <= a[key][field], page + ' ' + key + ' ' + field);
 	for (const key of ['dots', 'flags']) assert(b[key].fp <= a[key].fp);
+	if (linked) {
+		// Un punct regăsit pe aceeași pată, dar transferat la alt cap,
+		// ar trece verificarea mulțimii de identificatori MuNG.
+		const evidence = graph => graph.signals
+			.filter(t => t.kind === 'punct-ambiguu' || t.kind === 'steag-ambiguu')
+			.map(t => JSON.stringify([t.kind, t.items, t.flags, t.readings,
+				t.heads.map(id => [graph.heads[id].x, graph.heads[id].y])]));
+		const pending = evidence(g);
+		for (const item of evidence(old.relations)) {
+			const i = pending.indexOf(item);
+			assert(i >= 0, page + ' punct sau steag pierdut ori reatribuit');
+			pending.splice(i, 1);
+		}
+		assert.equal(pending.length, b.flags.found - a.flags.found, page + ' ipoteză suplimentară');
+	}
 	const removedStems = new Set(), newId = new Map();
 	if (solo) {
 		if (prune) {
@@ -109,9 +128,11 @@ for (const page of read('splits.json').waves.v1.pages) {
 		assert(i >= 0, page + ' localizare falsă nouă ' + f.id);
 		pending.splice(i, 1);
 	}
+	const withdrawn = new Set(removedStems);
 	for (const f of pending) {
 		const h = old.relations.heads.find(t => t.id === f.id);
-		assert(prune && h.stems.length === 1 && removedStems.delete(h.stems[0]), page + ' cap retras fără tijă falsă');
+		assert(prune && h.stems.length === 1 && withdrawn.has(h.stems[0]), page + ' cap retras fără tijă falsă');
+		removedStems.delete(h.stems[0]);
 		removed.push({page, ...f});
 	}
 	assert.equal(removedStems.size, 0);
@@ -167,12 +188,32 @@ for (const page of read('splits.json').waves.v1.pages) {
 		const s = g.stems.find(s => s.id === h.stems[0]);
 		const kind = solo ? (h.hollow ? 'inel-prin-gol' : 'cap-pe-ramură') : 'ramură-acord';
 		assert(g.signals.some(x => x.kind === kind && x.heads.includes(h.id) && x.stems.includes(s.id)));
+		const flags = out.filter(t => t.cls.startsWith('flag'));
+		if (linked) {
+			for (const beam of out.filter(t => t.cls === 'beam'))
+				assert(b.stemBeam.foundIds.includes(stem.id + ':' + beam.id), page + ' grindă ' + beam.id);
+			const signals = g.signals.filter(x => x.kind === 'steag-ambiguu' && x.stems.includes(s.id) && x.heads.includes(h.id));
+			assert.equal(signals.length, flags.length);
+			for (const flag of flags) {
+				assert(b.flags.foundIds.includes(flag.id));
+				assert.equal(flag.cls, 'flag8th' + (s.dir === 'sus' ? 'Up' : 'Down'));
+				const sig = signals[0];
+				assert.equal(sig.flags, 1);
+				const ink = sig.items.filter(t => t.kind === 'trăsătură').flatMap(t =>
+					g.unexplained.find(u => u.id === t.id && u.kind === t.kind).edges);
+				assert(ink.some(i => current.res.graph.edges[i].points.some(([x, y]) =>
+					x >= flag.left && x < flag.left + flag.w && y >= flag.top && y < flag.top + flag.h &&
+					flag.mask[(y - flag.top) * flag.w + x - flag.left])));
+				const event = current.brain.events.find(e => e.heads.includes(h.id));
+				assert.equal(event.value, null, page + ' steag certificat');
+			}
+		}
 		if (solo) {
 			assert.equal(s.beamCount, out.filter(t => t.cls === 'beam').length);
-			assert(!out.some(t => t.cls.startsWith('flag')));
+			if (!linked) assert(!flags.length);
 		} else assert.equal(old.relations.stems.find(t => t.id === s.id).beamCount, s.beamCount);
 		gained.push({ page, id: n.id, why: f.why, pos: h.pos, cls: solo ? n.cls : undefined, stem: stem.id, beamCount: s.beamCount,
-			beamOptions: solo ? s.alternatives.map(t => t.beamCount) : undefined, annotatedBeams: out.filter(t => t.cls === 'beam').length });
+			flags: linked ? flags.map(t => t.id) : undefined, beamOptions: solo ? s.alternatives.map(t => t.beamCount) : undefined, annotatedBeams: out.filter(t => t.cls === 'beam').length });
 	}
 }
 // Le separăm după relațiile din referință, fără a da detectorului

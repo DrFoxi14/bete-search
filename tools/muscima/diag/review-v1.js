@@ -32,10 +32,12 @@ for (const page of read(path.join(root, 'splits.json')).waves.v1.pages) {
 	const short = page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '');
 	for (const [id, label, gained, removedHead] of changes) {
 		const n = gt.byId.get(id) || { left: removedHead.x, top: removedHead.y, w: 0, h: 0 };
+		const match = gained && label === 'Cap' && gains.find(d => d.page === page && d.id === id);
+		const flags = (match?.flags || []).map(i => gt.byId.get(i));
 		const width = Math.max(n.w + 130, 300), height = Math.max(n.h + 150, 210);
 		const x = n.left + (n.w - width) / 2, y = n.top + (n.h - height) / 2;
 		const panel = (name, graph, color) => {
-			const marks = [];
+			const marks = flags.map(f => `<rect x="${f.left - 2}" y="${f.top - 2}" width="${f.w + 4}" height="${f.h + 4}" fill="none" stroke="#6441a5" stroke-width="1.5" stroke-dasharray="3 2"/>`);
 			if (graph) {
 				for (const h of graph.heads) if (h.x >= x && h.x <= x + width && h.y >= y && h.y <= y + height)
 					marks.push(`<circle cx="${h.x}" cy="${h.y}" r="6" fill="${color}" stroke="white" stroke-width="2"/>`);
@@ -48,10 +50,11 @@ for (const page of read(path.join(root, 'splits.json')).waves.v1.pages) {
 			return `<figure><figcaption>${name}</figcaption><svg viewBox="${x} ${y} ${width} ${height}"><use href="#${ref}" style="filter:invert(1);opacity:${graph ? 0.58 : 1}"/>${marks.join('')}<rect x="${n.left - 3}" y="${n.top - 3}" width="${n.w + 6}" height="${n.h + 6}" fill="none" stroke="#985e00" stroke-width="1.5" stroke-dasharray="5 3"/></svg></figure>`;
 		};
 		const why = removedHead ? removedHead.src : a.heads.fn.find(f => f.id === id)?.why;
-		const match = gained && label === 'Cap' && gains.find(d => d.page === page && d.id === id);
 		let detail = '';
 		if (match && match.stem === null) {
 			detail = `<p style="color:#865400">Inel fără tijă · Poziția ${match.pos} · <strong>Durată necitită</strong></p>`;
+		} else if (flags.length) {
+			detail = `<p style="color:#604397">Tija ${match.stem} · Poziția ${match.pos} · Steag ${match.flags.join(', ')} în chenar violet · <strong>Durată neconfirmată</strong></p>`;
 		} else if (match) {
 			const conflict = match.beamCount !== match.annotatedBeams;
 			const uncertain = match.beamOptions?.length;
