@@ -228,24 +228,64 @@ JointOut joint(const Out& o, std::vector<ME>& me, const std::vector<int>& ms) {
 		for (int m : C) for (int v : o.measures[m].vars) V.push_back(v);
 		std::sort(V.begin(), V.end()); V.erase(std::unique(V.begin(), V.end()), V.end());
 		const auto mark = [&](int c) { for (int m : C) { me[m].coupled = c; me[m].partners = C; me[m].partnerVars = V; } };
-		if (V.size() > VARS_LIMIT) { mark(2); J.incomplete = true; continue; }
-		std::vector<std::vector<int>> pos(C.size()); // per măsură: poziția fiecărei variabile a ei în V
-		for (size_t i = 0; i < C.size(); i++) for (int v : o.measures[C[i]].vars) pos[i].push_back((int)(std::find(V.begin(), V.end(), v) - V.begin()));
-		bool any = false;
-		for (uint32_t b = 0; b < (1u << V.size()); b++) {
-			std::vector<uint32_t> loc(C.size(), 0);
-			bool ok = true;
-			for (size_t i = 0; i < C.size() && ok; i++) {
-				for (size_t k = 0; k < pos[i].size(); k++) if ((b >> pos[i][k]) & 1u) loc[i] |= 1u << k;
-				ok = !me[C[i]].sol[loc[i]].all.isZero();
+		// Frontiera păstrează numai variabilele văzute care mai apar după pasul curent.
+		// Două prefixe cu aceeași frontieră admit exact aceleași continuări.
+		std::map<int, size_t> last;
+		for (size_t i = 0; i < C.size(); ++i)
+			for (int v : o.measures[C[i]].vars) last[v] = i;
+		using State = std::map<int, int>;
+		struct Edge { size_t from, to; uint32_t beta; };
+		std::vector<std::vector<Edge>> layers(C.size());
+		std::map<State, size_t> current{{State{}, 0}};
+		bool limited = false;
+		for (size_t i = 0; i < C.size() && !current.empty() && !limited; ++i) {
+			const auto& vars = o.measures[C[i]].vars;
+			const auto& sol = me[C[i]].sol;
+			std::map<State, size_t> next;
+			// Index pe intersecție: nu construim produsul cartezian cu prefixele.
+			std::map<uint32_t, std::vector<uint32_t>> rows;
+			uint32_t shared = 0;
+			for (size_t k = 0; k < vars.size(); ++k)
+				if (current.begin()->first.count(vars[k])) shared |= 1u << k;
+			for (uint32_t b = 0; b < sol.size(); ++b)
+				if (!sol[b].all.isZero()) rows[b & shared].push_back(b);
+			for (const auto& entry : current) {
+				uint32_t key = 0;
+				for (size_t k = 0; k < vars.size(); ++k)
+					if (shared & (1u << k)) key |= uint32_t(entry.first.at(vars[k])) << k;
+				auto it = rows.find(key);
+				if (it == rows.end()) continue;
+				for (uint32_t b : it->second) {
+					if (layers[i].size() == SEARCH_LIMIT) { limited = true; break; }
+					State out = entry.first;
+					for (size_t k = 0; k < vars.size(); ++k) {
+						if (last.at(vars[k]) == i) out.erase(vars[k]);
+						else out[vars[k]] = (b >> k) & 1u;
+					}
+					const size_t id = next.emplace(std::move(out), next.size()).first->second;
+					layers[i].push_back({entry.second, id, b});
+				}
+				if (limited) break;
 			}
-			if (!ok) continue;
-			any = true;
-			for (size_t i = 0; i < C.size(); i++) me[C[i]].betaSet.insert(loc[i]);
-			for (size_t k = 0; k < V.size(); k++) J.varOptions[V[k]].insert((int)((b >> k) & 1u));
+			current.swap(next);
 		}
-		if (!any) mark(1);
-		else if (C.size() > 1) for (int m : C) { me[m].partners = C; me[m].partnerVars = V; }
+		if (limited) { mark(2); J.incomplete = true; continue; }
+		if (current.empty()) { mark(1); continue; }
+		// La final frontiera este vidă. Parcurgerea inversă elimină prefixele
+		// fără continuare, păstrând toate alternativele, inclusiv pe cicluri.
+		std::set<size_t> live{0};
+		for (size_t i = C.size(); i-- > 0;) {
+			std::set<size_t> prev;
+			const auto& vars = o.measures[C[i]].vars;
+			for (const auto& edge : layers[i]) if (live.count(edge.to)) {
+				prev.insert(edge.from);
+				me[C[i]].betaSet.insert(edge.beta);
+				for (size_t k = 0; k < vars.size(); ++k)
+					J.varOptions[vars[k]].insert((edge.beta >> k) & 1u);
+			}
+			live.swap(prev);
+		}
+		if (C.size() > 1) mark(0);
 	}
 	return J;
 }
@@ -567,7 +607,7 @@ Out run(const In& in0, const Meter& meter) {
 	if (M.known) for (auto& m : o.measures) {
 		ME& x = me[m.id];
 		if (!x.countable) continue;
-		if (x.coupled == 2) { m.verdict = "căutare-incompletă"; m.search = "variabilele comune ale componentei: peste " + std::to_string(SEARCH_LIMIT) + " atribuiri"; continue; }
+		if (x.coupled == 2) { m.verdict = "căutare-incompletă"; m.search = "frontiera componentei: peste " + std::to_string(SEARCH_LIMIT) + " tranziții la un pas"; continue; }
 		m.hasSolutions = true;
 		if (x.own.all.isZero()) { // nicio citire, nicio explicație
 			m.verdict = "contradicție"; m.via = "ecuație"; m.solutions = BigNat(0);

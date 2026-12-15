@@ -192,6 +192,23 @@ class GB {
 	amb(stem, staves = [0, 1]) { const heads = this.G.stems[stem].heads.slice(); this.G.signals.push({ kind: 'portativ-ambiguu', heads, stems: [stem], staves, readings: [`portativul ${staves[0]}`, `portativul ${staves[1]}`], alternatives: [], given: staves[0], incidence: 'gol-între-portative' }); return this; }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
+// Fiecare pereche P2b împarte o alegere între două măsuri.
+// În 3/8, două pătrimi cu alternativă de optime impun stări opuse.
+function beamChain(n, ring, end = 'e') {
+	const g = new GB().staff(0);
+	g.bar([0], 0);
+	const pairs = [];
+	for (let i = 0; i < n; ++i) {
+		const u = 10 * i;
+		g.bar([0], u + 10);
+		const choice = x => g.q(x, { altBeams: 1 });
+		pairs.push([!ring && i === 0 ? g.e(u + 2) : choice(u + 2),
+			!ring && i === n - 1 ? g[end](u + 6) : choice(u + 6)]);
+		if (i) g.p2b([pairs[i - 1][1], pairs[i][0]]);
+	}
+	if (ring) g.p2b([pairs[n - 1][1], pairs[0][0]]);
+	return g;
+}
 const base = () => { const g = new GB().staff(0); g.bar([0], 0); g.bar([0], 10); return g; }; // o măsură închisă (0, 10)
 const M = (B, i = 0) => B.measures[i];
 const verdicts = (B) => B.measures.map((m) => m.verdict).join(',');
@@ -302,6 +319,16 @@ const CASES = [
 		check: (B) => [[B.meter.source === 'necunoscut' && B.meter.reason === 'metru-ambiguu' && JSON.stringify(B.meter.candidates) === '["4","5"]', JSON.stringify(B.meter)], [verdicts(B) === 'nedeterminat,nedeterminat', `verdicte ${verdicts(B)}`]] },
 	{ name: 'L4-3 · intersecția {4} nu ajunge: variabila comună ar cere atribuiri opuse → metru-inconsistent (verificat pe soluțiile comune)', make: () => { const g = base(); g.bar([0], 20); g.bar([0], 30); g.h(2); g.q(4); const a = g.q(6, { altBeams: 1 }); const b = g.q(12, { altBeams: 1 }); g.h(14); g.q(16); g.e(18); g.h(22); g.h(24); g.p2b([a, b]); return g; },
 		check: (B) => [[B.meter.source === 'necunoscut' && B.meter.reason === 'metru-inconsistent', JSON.stringify(B.meter)], [verdicts(B) === 'nedeterminat,nedeterminat,nedeterminat', `verdicte ${verdicts(B)}`]] },
+	{ name: 'Frontieră · 65 de măsuri, 64 alegeri comune, o singură alternanță', meter: '3/8', make: () => beamChain(65, false, 'q'),
+		check: B => [[B.measures.length === 65 && B.measures.every(m => m.verdict === 'rezolvat-prin-ecuație'), verdicts(B)],
+			[B.variables.length === 64 && B.variables.every((v, i) => v.value === i % 2), 'alternanța exactă']] },
+	{ name: 'Frontieră · același lanț fără metru extern, intersecția impune 3/2 pătrimi', make: () => beamChain(65, false, 'q'),
+		check: B => [[B.meter.source === 'consistență' && B.meter.T === '3/2' && B.variables.every((v, i) => v.value === i % 2), JSON.stringify(B.meter)]] },
+	{ name: 'Frontieră · ciclu par, ambele alternanțe rămân posibile', meter: '3/8', make: () => beamChain(64, true),
+		check: B => [[B.measures.length === 64 && B.measures.every(m => m.verdict === 'ambiguu' && m.solutions === '2'), verdicts(B)],
+			[B.variables.every(v => v.value === null), 'fără alegere arbitrară']] },
+	{ name: 'Frontieră · ciclu impar, contradicție globală deși toate perechile sunt compatibile', meter: '3/8', make: () => beamChain(65, true),
+		check: B => [[B.measures.length === 65 && B.measures.every(m => m.verdict === 'contradicție' && m.cuplaj && m.solutions === '0'), verdicts(B)]] },
 	{ name: 'L4-3 · 17 variabile comune într-o măsură (peste limita de RESURSE) → căutare-incompletă, niciodată contradicție', meter: '4/4', make: () => { const g = base(); for (let i = 0; i < 17; i++) { const a = g.q(0.5 + 0.5 * i, { altBeams: 1 }), b = g.q(0.75 + 0.5 * i, { altBeams: 1 }); g.p2b([a, b]); } return g; },
 		check: (B) => [[M(B).verdict === 'căutare-incompletă' && /atribuiri/.test(M(B).search) && M(B).solutions === undefined, `${M(B).verdict}: ${M(B).search}`]] },
 	{ name: 'L4-3 · 17 capete D5 cu durate distincte (sumele parțiale peste limita de RESURSE) → căutare-incompletă, niciodată contradicție', meter: '4/4', make: () => { const g = base(); for (let k = 0; k < 17; k++) g.note({ u: 0.5 + 0.5 * k, beams: k, heads: [{ altFill: true }] }); return g; },
@@ -633,6 +660,35 @@ const BAD = [
 section('2. Stratul 4 izolat (idsr --brain), verdictele fixate înainte de rulare');
 const reqs = CASES.map((c, i) => ({ id: 'c' + i, meter: c.meter, relations: c.make().json() })).concat(BAD.map((c, i) => ({ id: 'b' + i, meter: c.meter, relations: c.make().json() })));
 const R = EC.runBrain(reqs);
+// Experiment opțional cu motorul anterior, pe exact aceleași grafuri.
+if (process.env.IDSR_REFERENCE_BIN) {
+	const ref = process.env.IDSR_REFERENCE_BIN;
+	const small = [];
+	for (let n = 3; n <= 12; ++n) {
+		for (const ring of [false, true]) for (const end of (ring ? ['q'] : ['q', 'e'])) {
+			const g = beamChain(n, ring, end);
+			for (const meter of ['3/8', undefined]) {
+				for (const reverse of [false, true]) {
+					const relations = g.json();
+					if (reverse) relations.signals.reverse();
+					small.push({ id: String(small.length), relations, meter });
+				}
+			}
+		}
+	}
+	const previous = EC.runBrain(small, ref), current = EC.runBrain(small);
+	for (const { id } of small) {
+		const a = previous.get(id), b = current.get(id);
+		ok(a.ok && b.ok && JSON.stringify(a.brain) === JSON.stringify(b.brain), 'diferență față de enumerare la ' + id);
+	}
+	const large = reqs.filter((_, i) => CASES[i]?.name.startsWith('Frontieră'));
+	const old = EC.runBrain(large, ref);
+	for (const { id } of large) {
+		const b = old.get(id).brain;
+		console.log(id, 'referință', b.meter.reason || b.measures[0].verdict, 'curent', R.get(id).brain.measures[0].verdict);
+	}
+	console.log('Comparație cu', EC.version(ref).src, small.length, 'grafuri mici și', large.length, 'mari');
+}
 CASES.forEach((c, i) => {
 	const r = R.get('c' + i);
 	if (!ok(r && r.ok, `${c.name}: ${r ? r.error : 'niciun răspuns'}`)) return;
