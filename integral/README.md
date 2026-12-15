@@ -942,3 +942,25 @@ Toate eșantioanele celor cinci primitive de cap se află în măștile 450–45
 | Grupuri complete structural | 251 | 253 |
 
 Fiecare corespondență anterioară este păstrată. Localizările false rămân 376, 348 și 35 pentru capete, tije și grinzi. Dintre perechile din grupuri cu grinzi mai lipsesc ambele localizări în 26 de cazuri. Cele două grupuri noi sunt excluse din proiecția ritmică. Rămân 49 de grupuri admise condiționat cu zero erori observate.
+
+### Perechi cu punct și grindă parțială
+
+După beam-strip rulează `sh integral/beam-bay.sh`. Rezultatele se află în `data/int-results/beam-bay.json`, `pair-ledger-beam-bay.json` și `rhythm-beam-bay.json` în același director.
+
+Pe W-21, două perechi au aceeași structură. Tijele traversează rânduri consecutive. Din tija a doua pornește o ramură de grindă spre prima, terminată liber în interiorul intervalului. În primul caz grinda principală leagă tijele. În celălalt caz se întrerupe înaintea primei tije și fusese inventariată ca posibil steag. Păstrăm vechiul semnal în istoric și marcăm legătura întreruptă drept ipoteză detașată. Un segment al grinzii parțiale este comun cu traseul rândului. Toate eșantioanele celor patru primitive principale de grindă sunt în măștile adnotate (61, 21, 94 și 29).
+
+Prima masă din fiecare pereche are de ambele părți contact cu același rând. După ea apare o componentă izolată în același spațiu. Verificarea urmărește componenta completă în raster, inclusiv pixelii de dincolo de masca primitivă. În ambele cazuri punctele sunt ipoteze deschise. Auditul confirmă separat corespondențele 10–450 și 42–458 dintre cap și punct. Duplicarea masei, revendicarea ei de către alt semnal, întreruperea cernelii sau retragerea unei primitive necesare blochează propunerea.
+
+| Indicator V1 | După beam-strip | După beam-bay |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 210 | 2 213 |
+| Tije distincte regăsite | 2 155 | 2 158 |
+| Grinzi regăsite | 534 | 538 |
+| Relații cap–tijă regăsite | 2 179 | 2 182 |
+| Relații tijă–grindă regăsite | 1 449 | 1 455 |
+| Grupuri complete structural | 253 | 255 |
+| Puncte regăsite / false | 116 / 26 | 118 / 26 |
+| Steaguri regăsite / false | 91 / 126 | 91 / 125 |
+| Număr de grinzi greșit | 290 | 289 |
+
+Rămân 23 de perechi cu ambele localizări absente în grupurile cu grinzi. Pentru 19 există altă tijă recunoscută în același grup. În toate clasele de localizări și relații urmărite s-au păstrat corespondențele anterioare. Proiecția ritmică rămâne la 49 de grupuri admise condiționat cu zero erori observate. Nu se atribuie durate noi. Aceste rezultate descriu V1 folosit pentru dezvoltare.

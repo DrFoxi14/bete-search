@@ -6,7 +6,8 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
-const stages=['beam-border','beam-strip']
+const bay=process.argv.includes('--beam-bay')
+const stages=bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -21,8 +22,9 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.slice(old.r.signals.length)
-	const n=changes.flatMap(a=>a.heads).length,nb=changes.flatMap(a=>a.proof.bars).length
+	const changes=bay?next.r.signals.filter(a=>a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
+	const flags=changes.filter(t=>t.prior?.flag).map(t=>t.prior.flag)
+	const n=changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)
@@ -40,7 +42,7 @@ for(const page of pages){
 		for(const [id,value] of old.trace[k])assert.deepEqual(mapped.get(id),value)
 		assert.deepEqual(y[k].fp,x[k].fp)
 	}
-	for(const k of Object.keys(x))if(!['heads','stems','beams','headStem','stemBeam','bars','ledgers','coreFP','cond'].includes(k))
+	for(const k of Object.keys(x))if(!['heads','stems','beams','headStem','stemBeam','bars','ledgers','flags','dots','coreFP','cond'].includes(k))
 		assert.deepEqual(y[k],x[k])
 	assert.deepEqual({...next.input,relations:old.r},old.input)
 	for(const k of ['staves','columns','systems','keyFragments','symbols','accidentalEvidence','ownershipConflicts'])assert.deepEqual(next.r[k],old.r[k])
@@ -58,7 +60,15 @@ for(const page of pages){
 	assert.equal(y.beams.tp,x.beams.tp+nb)
 	assert.equal(new Set(next.trace.beams.flatMap(t=>t[1])).size,new Set(old.trace.beams.flatMap(t=>t[1])).size+nb)
 	assert.equal(y.headStem.recalled,x.headStem.recalled+n)
-	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+n)
+	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(bay?3*changes.length:n))
+	for(const flag of flags)assert(old.r.signals.some(t=>JSON.stringify(t)===JSON.stringify(flag)))
+	assert.deepEqual(y.flags.foundIds,x.flags.foundIds)
+	for(const k of ['tp','found','levelOk','stemOk'])assert.equal(y.flags[k],x.flags[k])
+	assert.equal(y.flags.fp,x.flags.fp-flags.length)
+	assert.equal(y.flags.hyp,x.flags.hyp-flags.length)
+	for(const i of x.dots.foundIds)assert(y.dots.foundIds.includes(i))
+	for(const k of ['tp','found','hyp'])assert.equal(y.dots[k],x.dots[k]+(bay?changes.length:0))
+	assert.equal(y.dots.fp,x.dots.fp)
 	assert.deepEqual(x.bars,y.bars)
 	assert.deepEqual(x.ledgers,y.ledgers)
 	assert.deepEqual(old.r.unexplained,next.r.unexplained)
@@ -67,6 +77,7 @@ for(const page of pages){
 		const sum=counts[stage]??={}
 		for(const [k,v] of Object.entries({heads:e.heads.tpMain,stems:e.stems.found,beams:e.beams.found,
 			falseHeads:e.heads.fp.length,falseStems:e.stems.fp.length,falseBeams:e.beams.fp.length,
+			dots:e.dots.found,falseDots:e.dots.fp,flags:e.flags.found,falseFlags:e.flags.fp,
 			falseLedgers:e.ledgers.fp.length,wrongCounts:e.stemBeam.beamCount.wrong,headStem:e.headStem.recalled,stemBeam:e.stemBeam.recalled})){
 			sum[k]=(sum[k]||0)+v
 		}
@@ -82,7 +93,7 @@ for(const page of pages){
 			assert(inside(ref,[h.x,h.y])&&ref.out.includes(staff.gt))
 			assert(ref.out.includes(new Map(next.trace.stems).get(stems[i])))
 			assert.equal(h.duration,null)
-			assert.equal(h.hollow,undefined)
+			if(id!==c.heads?.existing)assert.equal(h.hollow,undefined)
 			return ref.id
 		})
 		const samples=[]
@@ -92,12 +103,24 @@ for(const page of pages){
 			samples.push({id,hits,total:pts.length})
 			return hits===pts.length
 		}
-		for(const [i,p] of c.parts.entries()){
+		if(bay){
+			const m=next.input.res.graph.masses.find(t=>t.id===c.heads.dot)
+			const dots=nodes.filter(t=>t.cls==='augmentationDot'&&inside(t,[m.x,m.y]))
+			assert.equal(dots.length,1)
+			const [dot]=dots
+			assert(byId.get(refs[0]).out.includes(dot.id)&&dot.in.includes(refs[0]))
+			assert(y.dots.foundIds.includes(dot.id)&&!x.dots.foundIds.includes(dot.id))
+			const sig=next.r.signals.find(t=>t.kind==='punct-ambiguu'&&t.heads.includes(heads[0]))
+			assert.deepEqual(sig.items,[{kind:'masă',id:m.id}])
+			record(c.line,new Map(next.trace.stems).get(stems[0]))
+		}
+		for(const [i,p] of (c.parts||[]).entries()){
 			assert(record(p.head,refs[i]))
 			record(p.line,new Map(next.trace.stems).get(stems[i]))
 			assert.equal(next.r.links.headStem.find(t=>t.headId===heads[i]).contact,'detached')
 		}
-		for(const bar of c.bars){
+		const bars=bay?[{line:c.main,members:[0,1],detached:c.detached?0:undefined},{line:c.stub.line,members:[1]}]:c.bars
+		for(const bar of bars){
 			const group=groups.find(g=>bar.members.every(i=>g.heads.includes(refs[i])))
 			assert(group&&status(group,next.r,next).complete&&!status(group,old.r,old).complete)
 			const b=next.r.beams.find(b=>b.lineId===bar.line)
@@ -108,8 +131,8 @@ for(const page of pages){
 				assert.equal(link.contact,i===bar.detached?'detached':'joint')
 			}
 		}
-		report.push({page,refs,samples,bars:c.bars})
+		report.push({page,refs,samples,bars})
 	}
 }
-fs.writeFileSync(root+'beam-strip.json',JSON.stringify({counts,report},null,2))
+fs.writeFileSync(root+stages[1]+'.json',JSON.stringify({counts,report},null,2))
 console.log(counts)
