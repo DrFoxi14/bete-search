@@ -1,0 +1,42 @@
+# IDSR integral · experiment V1
+
+Motor C++17 separat de aplicație și de motorul din `5bf36cb`. Intrarea este imaginea binară integrală. Fiecare ieșire descrie **ipoteze**, inclusiv atunci când o asociere cu referința este unică. Nucleul nu scrie evenimente muzicale în .idsr.
+
+## Reproducere
+
+Din rădăcina copiei de lucru cu datele V1 instalate, rulează `sh integral/run.sh`. Rezultatele locale sunt în `data/int-results/`. Deschide `review.html` și selectează pagina și stratul. Datele manuscriselor nu sunt incluse în Git.
+
+1. `unit.cpp` verifică toate cele 512 imagini 3×3 în ambele sensuri de eșantionare. Compară numărul de goluri cu o umplere independentă a hârtiei și acoperirea prin cel mult două drumuri cu enumerarea exhaustivă. Pentru fiecare interval compară și verdictul de necesitate cu intersecția tuturor acoperirilor optime enumerate.
+2. `check.js` citește exclusiv lista V1 și decodifică PNG. Programul primește dimensiunile și octeții 0 sau 255 pe stdin. Nu primește numele paginii sau adnotările.
+3. `rotate.js` repetă inferența la 90°, 180° și 270°. Reasociază drumurile după ordine, inversează transformarea și compară intervalele complete.
+4. Numai `test.js` citește XML-urile de referință. Verifică fiecare interval pe imagine, adiacența consecutivă și unicitatea potrivirilor, apoi generează raportul. V1 a fost folosit și pentru dezvoltare.
+
+## Ce este demonstrat
+
+Graful reține fiecare interval maximal de cerneală. Două intervale din secțiuni consecutive sunt incidente dacă există contact între pixeli, inclusiv diagonal. Hârtia folosește vecinătatea cu patru direcții. Pentru ambele axe, motorul reconstruiește imaginea din intervale și verifică egalitatea fiecărui octet. Compară numărul componentelor și rangul ciclurilor E − V + C. Pe V1 sunt 1.382 de componente și 10.679 de goluri.
+
+Lanțurile bijective se comprimă reversibil. Pentru un număr fix de drumuri, fluxul de cost minim maximizează numărul de intervale distincte vizitate. Prima vizită valorifică fiecare interval o dată. Următoarele vizite sunt gratuite. Muchiile reziduale inverse permit refacerea alegerilor anterioare. Astfel, o intersecție poate aparține mai multor trasee. Reordonarea ieșirilor la o intersecție păstrează ordinea intrărilor și muchiile folosite.
+
+## Ce rămâne ipoteză
+
+Căutarea folosește două descompuneri raster. Selectarea axei prin acoperire și alegerea numărului de trasee prin cea mai mare scădere a câștigului marginal după un multiplu de cinci sunt criterii de explorare. Ele nu demonstrează existența unui portativ. Egalitatea între axe lasă orientarea nerezolvată. Gruparea cere o ordine unică a traseelor simultane. Modelul curent vizează portative cu cinci linii și nu acoperă încă pagini cu orientări mixte sau portative cu alt număr de linii.
+
+Pe W‑21 alegerea succesivă, fără reatribuire, a lăsat 30 de trasee în loc de 35. Fluxul global a recuperat grupul. Modul de departajare a soluțiilor egale poate varia cu rotația. Cele patru citiri au aceeași cardinalitate pe toate paginile, dar 21.229 de intervale ale citirii inițiale variază. Acordul celor patru citiri nu echivalează cu acordul tuturor soluțiilor admisibile.
+
+## Măsurători V1
+
+Fiecărui traseu îi corespunde linia cu cele mai multe coloane în care intervalul atinge masca. Cele 470 de maxime sunt unice și distincte. Toate cele 94 de grupuri corespund celor cinci linii consecutive ale unui portativ adnotat. Contactul nu cere egalitatea pixelilor. Un interval poate conține și o tijă, un cap sau alt simbol.
+
+Din 1.468.180 de coloane ale dreptunghiurilor, 1.387.667 au cerneală de referință. Traseele ating 1.310.702 dintre ele (94,45%). Rezultă 76.965 de coloane cu cerneală ratate. Numai 80 de linii au toate coloanele vizibile atinse. W‑38 are cea mai mică acoperire (79,14%).
+
+Un contact simultan al celor cinci trasee atinge 136 din 305 bare. Extinderea la secvențe consecutive de contacte care reunesc cele patru perechi vecine atinge 182. Dacă aceeași mască de bară trebuie să atingă fiecare dintre cele patru perechi la contact, rămân 180 de bare. Dintre cele 490 de zone, 348 îndeplinesc verificarea strictă, una are contact parțial și 141 nu ating nicio bară. O bară poate genera mai multe zone. Aceste rezultate nu măsoară segmentarea corectă în măsuri.
+
+## Necesitatea unui interval
+
+Pentru o axă și un număr de drumuri fixate, diferența a două fluxuri optime este o circulație de cost zero în rețeaua reziduală. După calculul potențialelor, toate costurile reduse reziduale sunt nenegative. Un arc de primă vizită folosit este înlocuibil exact când inversul său este disponibil, cu cost redus zero și capetele aparțin aceleiași componente tare conexe a subgrafului de cost redus zero. Astfel se poate testa necesitatea fără enumerarea soluțiilor pe pagini mari.
+
+Pe V1, 1.405.039 din 1.439.895 de intervale distincte selectate sunt obligatorii în acest sens. Celelalte 34.856 pot fi înlocuite individual. Există 14.782 de apariții stabile la toate cele patru rotații, dar înlocuibile matematic. O apariție se numără pe traseu, deci intervalele comune pot apărea de mai multe ori. Necesitatea vizitării unui interval nu stabilește care traseu îl vizitează sau dacă acel traseu este o linie muzicală.
+
+## Limite
+
+Următoarea problemă este atribuirea intersecțiilor comune, în special pe W‑38. Rămân de construit identificarea notelor, grinzilor, alterațiilor și pauzelor, rezolvarea muzicală și exportul. Pen Test al aplicației originale a rămas identic cu referința, inclusiv P9 și P10. Acesta nu validează motorul experimental.

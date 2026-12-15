@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDSR · V1 · Inspecție</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1c2933;background:#e8e9e6;font:15px system-ui}
+header{padding:18px 3%;background:white;border-bottom:1px solid #ccc}
+h1{font-size:20px;margin:0 0 12px}nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+select,button{padding:6px 12px;border:1px solid #aeb8bf;background:white;border-radius:6px;font:inherit}
+main{overflow:auto;height:68vh;padding:14px}canvas{display:block;width:100%;margin:auto;background:white}
+footer{padding:12px 3%;line-height:1.55}#stats{margin-top:10px;font-variant-numeric:tabular-nums}
+</style>
+<header><h1>IDSR &nbsp; / &nbsp; MUSCIMA++ V1 &nbsp; · &nbsp; Inspecția traseelor</h1>
+<nav><select id="page" aria-label="Pagina"></select>
+<select id="mode" aria-label="Stratul">
+<option value="trace">Trasee și abateri</option><option value="proof">Alternative la cost egal</option><option value="rotate">Stabilitate la rotație</option><option value="bars">Traversări</option>
+<option value="raw">Imagine originală cu polaritate inversată</option></select>
+<label>Zoom <input id="zoom" type="range" min="100" max="500" step="25" value="100"></label>
+<button id="reset">Încadrează</button></nav>
+<div id="stats"></div></header>
+<main><canvas></canvas></main><footer></footer>
+<script>
+const data=/*DATA*/
+const by=id=>document.getElementById(id)
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const page=by('page'),mode=by('mode'),zoom=by('zoom'),foot=document.querySelector('footer')
+for(const d of data)page.add(new Option(d.row.page,page.length))
+let image
+function load(){
+	const im=new Image()
+	image=im
+	im.onload=()=>{if(im===image)draw()}
+	im.src='data:image/png;base64,'+data[page.value].png
+}
+function draw(){
+	if(!image.naturalWidth)return
+	const {row:r,traces,crossings}=data[page.value]
+	canvas.width=image.width
+	canvas.height=image.height
+	ctx.filter='invert(1)'
+	ctx.drawImage(image,0,0)
+	ctx.filter='none'
+	by('stats').textContent=r.groups+' / '+r.staves+' portative grupate · '+r.distinct+' / '+r.reference+' linii asociate · '+(100*r.touched/r.visible).toFixed(2)+'% coloane cu cerneală atinse · '+r.strict+' / '+r.bars+' bare atinse la toate cele patru perechi'
+	if(mode.value==='trace'){
+		foot.textContent='Turcoaz indică intervale care ating masca liniei. Roșu indică traseul în afara măștii. Violet marchează cerneala de referință ratată. Un interval poate include și alte simboluri.'
+		for(const {l,offsets,missed} of traces){
+			const bad=new Set(offsets)
+			for(let i=1,x=l[0];i<l.length;i+=2,x++){
+				ctx.fillStyle=bad.has(x)?'#d6381c':'#00897e'
+				ctx.fillRect(x,l[i],1,1+l[i+1]-l[i])
+			}
+			ctx.fillStyle='#973ad7'
+			for(const [x,y] of missed)ctx.fillRect(x,y,1,1)
+		}
+	}else if(mode.value==='proof'){
+		foot.textContent='Albastru indică intervale prezente în orice soluție optimă pentru axa și numărul de trasee alese ('+r.fixed+' din '+r.selected+'). Portocaliu indică alternative la cost egal. Identitatea liniei rămâne o ipoteză.'
+		for(const {l,fixed} of traces)for(let i=1,x=l[0];i<l.length;i+=2,x++){
+			ctx.fillStyle=fixed[x-l[0]]==='1'?'#225baa':'#f46c14'
+			ctx.fillRect(x,l[i],1,1+l[i+1]-l[i])
+		}
+	}else if(mode.value==='rotate'){
+		foot.textContent='Portocaliu marchează cele '+r.unstable+' intervale care se schimbă la cel puțin o rotație. Albastru marchează acordul celor patru citiri. Acordul nu dovedește identitatea muzicală.'
+		for(const {l,stable} of traces)for(let i=1,x=l[0];i<l.length;i+=2,x++){
+			ctx.fillStyle=stable[x-l[0]]==='1'?'#225baa':'#f46c14'
+			ctx.fillRect(x,l[i],1,1+l[i+1]-l[i])
+		}
+	}else if(mode.value==='bars'){
+		foot.textContent='Verde indică un contact cu aceeași bară la toate cele patru perechi. Portocaliu indică suprapunere parțială, roșu nicio suprapunere. O bară poate traversa mai multe portative. Dreptunghiurile reprezintă ipoteze.'
+		ctx.lineWidth=3
+		for(const [a,b,y,z,k] of crossings){
+			ctx.strokeStyle=['#da3423','#d68b00','#00897e'][k]
+			ctx.strokeRect(a-3,y-3,b-a+7,z-y+7)
+		}
+	}else foot.textContent='Toți pixelii sursă sunt păstrați. Pentru afișare, cerneala apare neagră pe alb.'
+}
+page.onchange=load
+mode.onchange=draw
+zoom.oninput=()=>canvas.style.width=zoom.value+'%'
+by('reset').onclick=()=>{zoom.value=100;zoom.oninput()}
+load()
+</script>
+</html>
