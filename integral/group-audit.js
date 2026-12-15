@@ -71,14 +71,14 @@ function status(group,relations,{trace:t,e}){
 		})
 	return {heads,stems,beams,hs,sb,complete}
 }
-function audit(byId,cases,base,next,before,after,added){
+function audit(byId,cases,base,next,before,after,added,includeCompanions=false){
 	const groups=components(byId,cases)
 	for(const group of groups){
 		group.before=status(group,base.relations,before)
 		group.after=status(group,next.relations,after)
 		if(group.targets.some(i=>added.includes(i)))assert(group.after.complete,'incomplete group '+group.heads)
 	}
-	for(const i of added)assert(groups.some(g=>g.targets.includes(i)),'outside target group '+i)
+	for(const i of added)assert(groups.some(g=>g.targets.includes(i)||(includeCompanions&&g.after.complete&&g.stems.includes(i)&&g.targets.every(j=>added.includes(j)))),'outside target group '+i)
 	return groups
 }
 module.exports={components,status,audit}

@@ -3,7 +3,8 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
-const {report,profile:{groups:c}}=require('../data/int-results/groups.json')
+const stage=process.argv.includes('--anchors')?'anchors':'groups'
+const {report,profile:{groups:c}}=require('../data/int-results/'+stage+'.json')
 const root='data/muscima-pp/'
 const cards=[],images=[]
 function mask(g){
@@ -21,7 +22,7 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 	const {byId}=parse(root+'mung/v2.0/data/annotations/'+page+'.xml')
 	const path=root+'images/'+page+'.png',im=decodeGray(path)
 	const name=page.replace('CVC-MUSCIMA_','').replace('_D-ideal','')
-	const {res,relations}=require('../data/int-results/integral-groups/'+page+'.json')
+	const {res,relations}=require('../data/int-results/integral-'+stage+'/'+page+'.json')
 	const pad=relations.frame.S
 	images.push(`<image id="${name}" width="${im.width}" height="${im.height}" href="data:image/png;base64,${fs.readFileSync(path).toString('base64')}"/>`)
 	for(const g of components){
@@ -29,6 +30,8 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 		const x=Math.min(...all.map(t=>t.left))-pad,y=Math.min(...all.map(t=>t.top))-pad
 		const w=Math.max(...all.map(t=>t.left+t.w))+pad-x,h=Math.max(...all.map(t=>t.top+t.h))+pad-y
 		const found=g.after.complete,local=heads.filter(z=>g.heads.includes(z.truth))
+		const recovered=g.targets.filter(i=>g.after.stems.includes(i)).length
+		const extra=local.length-recovered
 		const marks=local.map(z=>{
 			const s=extensions.find(t=>t.id===z.id)
 			return `<circle cx="${z.xy[0]}" cy="${z.xy[1]}" r="${pad/2}"/><path d="M${s.from}L${s.to}"/>`
@@ -38,7 +41,7 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 		const labels={heads:'Capete',stems:'Tije',beams:'Grinzi',hs:'Cap–tijă',sb:'Tijă–grindă'}
 		const counts=Object.entries(labels).map(([k,v])=>`<span>${v}<br><b>${g.before[k].length} → ${g.after[k].length}</b> / ${g[k].length}</span>`).join('')
 		cards.push({found,html:`<article data-state="${found?'done':'open'}">
-			<header>${name} <strong>${found?'Complet':'Incomplet'} · +${local.length}/${g.targets.length}</strong></header>
+			<header>${name} <strong>${found?'Complet':'Incomplet'} · +${recovered}/${g.targets.length}${extra?' · +'+extra+' în afara lotului':''}</strong></header>
 			<svg viewBox="${x} ${y} ${w} ${h}" aria-label="Grupul cu tijele ${g.stems}">
 				<use href="#${name}"/><path class="mask" d="${all.map(mask).join('')}" stroke="#ffae49" fill="none" opacity=".8"/>
 				<g class="marks" fill="none" stroke="#4cf4cf" stroke-width="2">${marks}${beams}</g>
@@ -77,4 +80,4 @@ document.addEventListener('change',update)
 update()
 </script></body></html>`
 assert(!/undefined|NaN/.test(html.replace(/base64,[^"]+/g,'')))
-fs.writeFileSync('data/int-results/groups.html',html)
+fs.writeFileSync('data/int-results/'+stage+'.html',html)

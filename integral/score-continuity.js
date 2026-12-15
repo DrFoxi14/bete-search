@@ -4,12 +4,13 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const groups=process.argv.includes('--groups')
+const anchors=process.argv.includes('--anchors')
+const groups=anchors||process.argv.includes('--groups')
 const junctions=groups||process.argv.includes('--junctions')
 const detached=junctions||process.argv.includes('--detached')
 const loops=detached||process.argv.includes('--loops')
 const pairs=loops||process.argv.includes('--pairs')
-const root='data/int-results',dirs=(groups?['integral-junctions','integral-groups']:junctions?['integral-detached','integral-junctions']:detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
+const root='data/int-results',dirs=(anchors?['integral-groups','integral-anchors']:groups?['integral-junctions','integral-groups']:junctions?['integral-detached','integral-junctions']:detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
@@ -159,13 +160,18 @@ for(const page of pages){
 			assert.equal(linked.length,1,page+' beam not confirmed')
 		}
 	}
-	const components=groups?require('./group-audit').audit(byId,cases,base,next,before,after,stems):undefined
+	const components=groups?require('./group-audit').audit(byId,cases,base,next,before,after,stems,anchors):undefined
 	report.push({page,components,cases:detached?cases:undefined,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 if(groups){
 	const all=report.flatMap(t=>t.components)
 	profile.groups={total:all.length,complete:all.filter(t=>t.after.complete).length,
-		targets:all.flatMap(t=>t.targets).length,recovered:report.flatMap(t=>t.stems).length}
+		targets:all.flatMap(t=>t.targets).length,recovered:all.flatMap(g=>g.targets.filter(i=>g.after.stems.includes(i))).length}
+	if(anchors){
+		const known=all.filter(g=>g.before.stems.length)
+		profile.groups.withAnchor={targets:known.flatMap(g=>g.targets).length,recovered:known.filter(g=>g.after.complete).flatMap(g=>g.targets).length}
+		profile.groups.companions=report.flatMap(t=>t.stems).length-profile.groups.recovered
+	}
 }
 console.log({sum,profile})
-fs.writeFileSync(root+(groups?'/groups.json':junctions?'/junctions.json':detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(anchors?'/anchors.json':groups?'/groups.json':junctions?'/junctions.json':detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))

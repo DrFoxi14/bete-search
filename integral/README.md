@@ -246,3 +246,27 @@ Pe W-05 două tije și grinda existau deja. Pe W-07 grinda principală leagă to
 Toate cele 10 puncte de localizare sunt în măștile exacte. Pentru segmentele tijelor, 862 din 913 eșantioane sunt în măștile respective. Pentru grinzi sunt 1.170 din 1.190. Geometria rămâne aproximativă. Portativele și câmpul `brain` sunt păstrate. Umplerea rămâne nerezolvată în motor. Nu s-au recalculat înălțimile și duratele. V1 a fost folosit și la dezvoltare.
 
 Rămân 24 de perechi în 21 de grupuri. În 18 grupuri cu 20 de perechi lipsă există deja cel puțin o tijă identificată. În 16 grupuri cu 19 perechi lipsă nu este identificată încă nicio grindă. Aceste categorii se suprapun. Următoarea ipoteză de verificat este urmărirea traseelor de la tijele deja recunoscute spre o grindă încă neidentificată.
+
+## Completarea grupurilor pornind de la tije recunoscute
+
+După etapa de joncțiuni, `sh integral/anchors.sh` reproduce etapa de grupuri, rulează testele și scrie `data/int-results/anchors.json` și `data/int-results/anchors.html`. Referința este rezultatul din `14e8e33`. Adnotările sunt folosite la evaluare și în galerie. Propunerile folosesc imaginea originală și graful anterior.
+
+Cele 24 de perechi aparțin la 21 de grupuri. Din cele 20 de perechi cu o tijă deja identificată în grup au fost recuperate două. Din cele patru fără o asemenea tijă a fost recuperată una. Fiecare grup modificat a trecut verificarea tuturor capetelor, tijelor, grinzilor și relațiilor.
+
+- W-05 N-11, tija 413. O primitivă de portativ leagă o masă cu o singură joncțiune de două grinzi distincte. Primitiva rămâne și în portativ. Recalcularea numărului de grinzi din incidențele grupului a corectat contorul tijei 412 de la două la una. Valoarea anterioară se păstrează în fișierul de modificări.
+- W-47 N-12, tija 199. O grindă nouă leagă tija 198 de traseul care ajunge la o masă liberă. Pe graful traseului, toate drumurile de la grindă la extremitate trec printr-un contact cu linia de portativ comună.
+- W-43 N-10, tija 355. Două muchii formează un ciclu cu o ramură liberă la un capăt. Ambele tije trec prin aceeași joncțiune extinsă pe portativ. Eșantioanele intermediare dintre vârfurile subpixel sunt acceptate numai pe cerneală. Grupul include și tija 356 cu capul 92, ale căror măști sunt separate. Această pereche suplimentară este raportată distinct. Auditul acceptă o asemenea pereche doar în aceeași componentă completă, cu toate țintele recuperate.
+
+| Indicator V1 | Grupuri | Etapa nouă |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.143 | 2.147 |
+| Tije găsite din 2.337 | 2.113 | 2.117 |
+| Grinzi acoperite din 703 | 463 | 466 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.108 / 1.279 | 2.112 / 1.286 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 358 | 356 |
+
+Cele patru puncte ale capetelor sunt în măștile exacte. Pentru tije sunt în măști 248 din 290 de eșantioane, iar pentru grinzi 299 din 300. Rezultatele sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Câmpul `brain` și evaluarea L4 au rămas identice. Umplerea, duratele și înălțimile nu au fost deduse din noile legături.
+
+Rămân 21 de perechi în 18 grupuri. Pentru 18 dintre aceste perechi niciun centru al maselor deja extrase nu se află în masca de referință a capului. În grupurile cu o tijă recunoscută, situația apare la 16 dintre cele 18 perechi rămase. Detectarea bazată doar pe asemenea centre nu le poate recupera fără o nouă descompunere a cernelii sau o localizare directă pe traseu.
