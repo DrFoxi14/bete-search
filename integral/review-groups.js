@@ -3,9 +3,11 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
-const cross=process.argv.includes('--cross')
+const staffCycle=process.argv.includes('--staff-cycle')
+const cross=staffCycle||process.argv.includes('--cross')
 const term=cross||process.argv.includes('--term')
-const stage=cross?'cross':term?'term':process.argv.includes('--anchors')?'anchors':'groups'
+const incidence=process.argv.includes('--incidence')
+const stage=incidence?'incidence':staffCycle?'staff-cycle':cross?'cross':term?'term':process.argv.includes('--anchors')?'anchors':'groups'
 const {report,profile:{groups:c}}=require('../data/int-results/'+stage+'.json')
 const root='data/muscima-pp/'
 const cards=[],images=[]
@@ -19,7 +21,9 @@ function mask(g){
 	}
 	return d
 }
-for(const {page,components,heads,extensions,beamEvidence,corrections} of report){
+for(const row of report){
+	const {page,heads,extensions,beamEvidence,corrections}=row
+	const components=incidence?row.beamGroups:row.components
 	if(!components.length)continue
 	const {byId}=parse(root+'mung/v2.0/data/annotations/'+page+'.xml')
 	const path=root+'images/'+page+'.png',im=decodeGray(path)
@@ -32,12 +36,12 @@ for(const {page,components,heads,extensions,beamEvidence,corrections} of report)
 		const x=Math.min(...all.map(t=>t.left))-pad,y=Math.min(...all.map(t=>t.top))-pad
 		const w=Math.max(...all.map(t=>t.left+t.w))+pad-x,h=Math.max(...all.map(t=>t.top+t.h))+pad-y
 		const found=g.after.complete,local=heads.filter(z=>g.heads.includes(z.truth))
-		const recovered=g.targets.filter(i=>g.after.stems.includes(i)).length
-		const extra=local.length-recovered
+		const recovered=incidence?g.targets.length:g.targets.filter(i=>g.after.stems.includes(i)).length
+		const extra=incidence?0:local.length-recovered
 		const fixes=cross?corrections.filter(t=>g.stems.includes(t.stem)):[]
 		const previous=[...local,...fixes].flatMap(t=>t.previous?[t.previous]:[])
 		for(const t of fixes)if(cross&&t.existingHead!==undefined){
-			const change=require('../data/int-results/integral-cross/'+page+'.changes.json').find(z=>z.relink?.head===t.existingHead)
+			const change=require('../data/int-results/integral-'+stage+'/'+page+'.changes.json').find(z=>z.relink?.head===t.existingHead)
 			if(change){
 				const {arm,shaft,retired}=change.previous
 				previous.push({stem:arm,heads:[retired]},{stem:shaft,heads:[]})
@@ -70,10 +74,10 @@ for(const {page,components,heads,extensions,beamEvidence,corrections} of report)
 				${old?`<g class="old" stroke="#f488b3" fill="none" stroke-width="2">${old}</g>`:''}
 				<g class="marks" fill="none" stroke="#4cf4cf" stroke-width="2">${marks}${beams}</g>
 			</svg>
-			<section>${counts}</section><footer>Tije căutate în MuNG · ${g.targets.join(', ')}${diagnostic}</footer></article>`})
+			<section>${counts}</section><footer>${incidence?'Grinzi recuperate':'Tije căutate'} în MuNG · ${g.targets.join(', ')}${diagnostic}</footer></article>`})
 	}
 }
-assert.equal(cards.length,c.total)
+assert.equal(cards.length,incidence?report.flatMap(t=>t.beamGroups).length:c.total)
 const html=`<!doctype html><html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IDSR · Grupuri cu grinzi</title><style>
 body{background:#101820;color:#edf3f7;font:16px system-ui;margin:4vw auto;padding:0 4vw;max-width:1220px}
@@ -88,9 +92,9 @@ footer{padding-top:0;font-size:13px}article svg{width:100%;height:280px;backgrou
 .hideMarks .marks,.hideMask .mask{display:none}${term?'.hideOld .old{display:none}':''}</style>
 <body class="hideMask${term?' hideOld':''}"><svg width="0" height="0"><defs>${images.join('')}</defs></svg>
 IDSR &nbsp; / &nbsp; MUSCIMA++ V1
-<h1>${c.recovered} din ${c.targets} de perechi recuperate</h1>
-<p>${c.complete} din ${c.total} de grupuri complete. Fiecare fișă arată câte perechi căutate au fost recuperate, apoi rezultatele întregului grup înainte → după / total.</p>
-<nav><select aria-label="Stare"><option value="">Toate grupurile</option><option value="done">Complete</option><option value="open">Incomplete</option></select>
+<h1>${incidence?report.flatMap(t=>t.beams).length+' grinzi recuperate în '+cards.length+' grupuri':c.recovered+' din '+c.targets+' de perechi recuperate'}</h1>
+<p>${incidence?'Comparația include grupurile completate pornind de la tije și capete deja localizate. Valorile arată rezultatele înainte → după / total.':`${c.complete} din ${c.total} de grupuri complete. Fiecare fișă arată câte perechi căutate au fost recuperate, apoi rezultatele întregului grup înainte → după / total.`}</p>
+<nav><select${incidence?' hidden':''} aria-label="Stare"><option value="">Toate grupurile</option><option value="done">Complete</option><option value="open">Incomplete</option></select>
 <label><input type="checkbox" checked data-hide="hideMarks"> ${term?'Corecții':'Adăugiri'} IDSR</label>${term?'<label style="color:#f488b3"><input type="checkbox" data-hide="hideOld"> Poziții vechi</label>':''}
 <label><input type="checkbox" data-hide="hideMask"> Măști MuNG</label></nav>
 <main>${cards.sort((a,b)=>b.found-a.found).map(t=>t.html).join('')}</main>

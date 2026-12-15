@@ -7,6 +7,9 @@ function same(xs,ys){
 }
 function components(byId,cases){
 	const targets=cases.filter(c=>c.mask==='overlap'&&c.beams.length)
+	return connected(byId,targets)
+}
+function connected(byId,targets){
 	const seen=new Set(),out=[]
 	for(const c of targets){
 		if(seen.has(c.head))continue
@@ -81,4 +84,22 @@ function audit(byId,cases,base,next,before,after,added,includeCompanions=false){
 	for(const i of added)assert(groups.some(g=>g.targets.includes(i)||(includeCompanions&&g.after.complete&&g.stems.includes(i)&&g.targets.every(j=>added.includes(j)))),'outside target group '+i)
 	return groups
 }
-module.exports={components,status,audit}
+function beamAudit(byId,base,next,before,after,added){
+	const targets=[]
+	for(const id of added){
+		const notes=byId.get(id).in.filter(i=>byId.get(i).cls.startsWith('notehead'))
+		assert(notes.length)
+		for(const head of notes)for(const stem of byId.get(head).out.filter(i=>byId.get(i).cls==='stem'))targets.push({head,stem})
+	}
+	const groups=connected(byId,targets)
+	for(const group of groups){
+		group.targets=group.beams.filter(id=>added.includes(id))
+		group.before=status(group,base.relations,before)
+		group.after=status(group,next.relations,after)
+		assert(group.after.complete,'incomplete beam component '+group.beams)
+		assert(same(group.before.stems,group.stems)&&same(group.before.heads,group.heads))
+	}
+	assert(same(groups.flatMap(g=>g.targets),added))
+	return groups
+}
+module.exports={components,status,audit,beamAudit}

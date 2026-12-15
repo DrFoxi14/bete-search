@@ -3,17 +3,24 @@ const fs=require('fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {proposals}=require('./cross-proposals')
-const dir='data/int-results/integral-cross'
+const staffCycle=process.argv.includes('--staff-cycle')
+const dir='data/int-results/integral-'+(staffCycle?'staff-cycle':'cross')
+function detect(input,im){
+	if(!staffCycle)return proposals(input,im)
+	const found=require('./staff-cycle').staffCycles(require('./cross-index').index(input),im)
+	const support=p=>[p.line,p.extension,...p.beams]
+	return found.filter(p=>!found.some(q=>q!==p&&(p.anchor===q.anchor||support(p).some(i=>support(q).includes(i)))))
+}
 fs.mkdirSync(dir,{recursive:true})
 const nextId=items=>1+Math.max(-1,...items.map(t=>t.id))
 for(const page of pages){
-	const base='data/int-results/integral-term/'+page
+	const base='data/int-results/integral-'+(staffCycle?'cross':'term')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8'))
 	const {relations:r,res}=input,changes=[]
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const raw=new Map(res.lines.map(l=>[l.id,l]))
 	const longGroups=[]
-	for(const p of proposals(input,im)){
+	for(const p of detect(input,im)){
 		if(p.merge){
 			const [id,retired]=p.merge,main=r.beams.find(b=>b.id===id)
 			main.stems=[...p.members]
@@ -115,6 +122,10 @@ for(const page of pages){
 				link:{stemId:s,headId:i,hypothesis:true,contact:'graph'}}
 		}
 		const first=note(anchor,h.id,p.replace??old.lineId,known),second=note(id,head,line,xy)
+		if(p.single){
+			second.stem.beams=[beamIds[0]]
+			second.stem.beamCount=1
+		}
 		r.stems[r.stems.indexOf(old)]=first.stem
 		if(p.replace===undefined)r.heads[r.heads.indexOf(h)]=first.head
 		r.links.headStem=r.links.headStem.filter(a=>a.stemId!==anchor)
@@ -130,10 +141,10 @@ for(const page of pages){
 			changes.push({id:anchor,existingHead:h.id,line:p.replace,to:[first.stem.x2,first.stem.y2]})
 		}else changes.push({id,head,line,xy,source:'cycle',previous,correction:{id:anchor,head:h.id,xy:known}})
 		for(const [i,k] of beams.entries()){
-			const beamId=beamIds[i]
-			r.beams.push({id:beamId,lineId:k,lineIds:[k],stems:[...members],hypothesis:true,...raw.get(k).seg})
-			for(const stemId of members)r.links.beamStem.push({stemId,beamId,hypothesis:true})
-			changes.push({beamId,line:k,stems:[...members]})
+			const beamId=beamIds[i],stems=p.single&&i?[anchor]:[...members]
+			r.beams.push({id:beamId,lineId:k,lineIds:[k],stems,hypothesis:true,...raw.get(k).seg})
+			for(const stemId of stems)r.links.beamStem.push({stemId,beamId,hypothesis:true})
+			changes.push({beamId,line:k,stems})
 		}
 		const u=([x,y])=>x*r.frame.d[0]+y*r.frame.d[1]
 		const order=i=>{

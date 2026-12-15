@@ -333,3 +333,32 @@ Detectorul primește imaginea integrală și graful anterior. Nu citește adnot�
 Testele inversează ordinea și sensul muchiilor. Elimină pe rând suportul unei grinzi și pixelul propus pentru cap, pe copii în memorie. Prima variantă pentru W-07 a eșuat la eliminarea unei ramuri. Verificarea gradului joncțiunilor respinge acum graful inconsistent. Această probă nu simulează reextragerea întregului graf după modificarea manuscrisului.
 
 Au rămas opt perechi în șapte grupuri. În șase grupuri există cel puțin o relație pentru care măștile adnotate nu au pixeli comuni. Lista exactă apare în `disjoint` și în galerie. Măștile pot fi vecine sau separate chiar când există o relație muzicală. Pe W-07, la tija 337, ambele grinzi candidate ating aceeași regiune de cerneală la capătul tijei. Contactul singur nu distinge incidențele. Nu a fost emisă o asociere nouă pentru acel grup.
+
+## Cicluri prin portativ și grinzi între tije deja recunoscute
+
+Referința este `48726b6`. După etapa de joncțiuni, `sh integral/incidence.sh` reproduce ambele etape și auditul anterior. Fișierele `data/int-results/staff-cycle.{json,html}` urmăresc cele opt perechi inițiale. Fișierele `data/int-results/incidence.{json,html}` prezintă separat grupurile completate pornind de la tije și capete deja recunoscute.
+
+Pe W-43 N-10, o tijă și o grindă ajung în aceeași regiune de cerneală. Detectorul verifică legătura prin pixelii originali ai regiunii, continuarea spre cealaltă tijă, legătura prin aceeași linie de portativ și două ramuri distincte spre capete. A recuperat perechea cu tija 518 și capul 155 de pe tija 519. Grinda secundară are o singură incidență. Sunt în măștile exacte ambele localizări de cap, 67 din 69 de eșantioane de tijă și 152 din 152 de eșantioane de grindă.
+
+Etapa următoare verifică dacă o primitivă comună atinge capetele libere ale unor tije distincte, cu o traversare comună a portativului separată de grindă. Pentru acorduri urmărește contactele cu toate tijele și ramurile terminale. Prima regulă bazată exclusiv pe întâlnirea la extremități a confundat un steag de pe W-21 cu o grindă, deoarece legătura trecea prin portativ. Varianta reținută cere contact independent de portativ pentru fiecare tijă în această configurație. Auditul folosește adnotările separat și cere coincidența întregii componente, păstrarea capetelor și identitatea tuturor relațiilor.
+
+| Manuscris | Grupuri completate | Grinzi noi | Relații tijă–grindă noi |
+|---|---:|---:|---:|
+| W-38 N-18 | 2 | 3 | 5 |
+| W-45 N-01 | 1 | 1 | 3 |
+| W-46 N-20 | 1 | 1 | 4 |
+
+Cele 629 de eșantioane ale acestor cinci grinzi se află în măștile de referință. Testele inversează muchiile, elimină contacte și pixeli din copii în memorie și introduc atribuiri concurente. La eliminarea unei muchii, o versiune inițială nu verifica dacă nodul terminal avea o muchie disponibilă. Testul acoperă acum și acest caz.
+
+| Indicator V1 | Referință | După cicluri | După verificarea grinzilor |
+|---|---:|---:|---:|
+| Capete principale localizate din 2.542 | 2.163 | 2.165 | 2.165 |
+| Tije găsite din 2.337 | 2.131 | 2.132 | 2.132 |
+| Grinzi acoperite din 703 | 482 | 484 | 489 |
+| Relații cap–tijă | 2.130 | 2.132 | 2.132 |
+| Relații tijă–grindă | 1.324 | 1.327 | 1.339 |
+| Localizări false capete / tije / grinzi | 401 / 361 / 48 | 400 / 361 / 48 | 400 / 361 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 342 | 341 | 331 |
+
+Din cele 34 de perechi cu grinzi, 27 au fost recuperate. Cele șapte rămase se află în șase grupuri. Cazul 337 de pe W-07 rămâne ambiguu la contactul celor două grinzi. Pe celelalte cinci grupuri există cel puțin o legătură cu măști disjuncte. Acest diagnostic nu dovedește absența cernelii. Rezultatele sunt vizuale pe V1, folosit și pentru dezvoltare. Graful inițial, primitivele, portativele, câmpul `brain` și evaluarea L4 sunt verificate pentru fiecare etapă. Integrarea în reconstrucția ritmică și înălțimile muzicale rămâne deschisă.
