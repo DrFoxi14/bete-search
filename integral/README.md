@@ -1046,3 +1046,28 @@ Auditul confirmă în măștile corespunzătoare 17/17 eșantioane ale capului 1
 | Perechi complet absente în grupuri cu grinzi | 14 | 13 |
 
 Localizările false rămân 376 pentru capete, 348 pentru tije, 35 pentru grinzi și 241 pentru linii suplimentare. Rămân 258/471 grupuri complete structural. Aceleași 49 de grupuri condiționate trec auditul ritmic fără erori. Testele inversează traseele, întrerup cerneala și revendică muchiile prin identificatori concurenți. Am verificat prin SHA-256 că toate cele 15 fișiere ale etapei flag-bundle au rămas identice după modificarea codului comun.
+
+### Cap candidat pe o joncțiune între tijă și grindă
+
+După flag-cross rulează `sh integral/beam-junction.sh`. Rapoartele sunt `data/int-results/beam-junction.json`, `pair-ledger-beam-junction.json`, `rhythm-beam-junction.json` și `head-confusions-beam-junction.json` în același director.
+
+Pe W-04, o tijă avea două capete candidate la extremități opuse. Una dintre mase permite continuarea tijei și întâlnește o ramură care revine la tija interioară. Un al doilea traseu independent revine la aceeași tijă și continuă dincolo de ea. Ordinea celor trei tije se verifică pe două rânduri ale portativului. Ramura dintre capetele exterioare are cerneală proprie. Detectorul păstrează în istoric citirea veche, inclusiv capul retras, și marchează grupul drept ipoteză. Contactul grinzii cu a treia tijă și legătura cap–tijă din mijloc sunt separate în imagine. Nu deducem durata.
+
+Evaluarea identifică vechiul cap fals pe grinda 287. Grupul are capetele 74, 75 și 76, cele trei relații cap–tijă și toate cele cinci relații tijă–grindă adnotate. Pentru capul 75 sunt 26/29 eșantioane brute în mască și pentru tija 209 sunt 85/86. Pentru grinzile 288 și 287 sunt 184/190 și 129/129 pe primitive, respectiv 152/152 și 89/91 pe muchiile grafului. Testele inversează traseele și sensul de parcurgere a portativului, mută punctele capetelor în interiorul și în afara maselor, introduc revendicări concurente și întrerup individual cele 26 de muchii ale dovezii.
+
+| V1, 15 pagini | flag-cross | beam-junction |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 223 | 2 224 |
+| Capete false | 376 | 375 |
+| Tije distincte regăsite | 2 168 | 2 169 |
+| Grinzi regăsite | 546 | 548 |
+| Relații cap–tijă regăsite | 2 192 | 2 193 |
+| Relații tijă–grindă regăsite | 1 475 | 1 480 |
+| Steaguri false | 122 | 121 |
+| Număr greșit de grinzi | 286 | 284 |
+| Grupuri complete structural | 258 | 259 |
+| Perechi complet absente în grupuri cu grinzi | 13 | 12 |
+
+Auditul păstrează toate asocierile corecte anterioare. Rămân 348 de tije false, 35 de grinzi false, 9 relații cap–tijă greșite și 437 neverificabile. Raportul celor 49 de grupuri admise condiționat în auditul ritmic este identic cu etapa anterioară, cu zero erori observate.
+
+Inventarul de evaluare atribuie fiecărui cap fals sursa indicată de evaluator. Din 375 de localizări, 72 cad pe alterații, 69 pe pauze și 22 pe grinzi. Dintre cele de pe grinzi, numai 4 împart o tijă cu un cap corect localizat. Suprapunerea cu o adnotare este un diagnostic și nu determină interpretarea cernelii în motor.

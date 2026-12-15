@@ -6,12 +6,13 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const junction=process.argv.includes('--beam-junction')
 const cross=process.argv.includes('--flag-cross')
 const bundle=process.argv.includes('--flag-bundle')
 const ledger=process.argv.includes('--ledger-pair')
 const returning=process.argv.includes('--beam-return')
 const bay=returning||process.argv.includes('--beam-bay')
-const stages=cross?['flag-bundle','flag-cross']:bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
+const stages=junction?['flag-cross','beam-junction']:cross?['flag-bundle','flag-cross']:bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -26,9 +27,9 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=cross?next.r.signals.filter(a=>a.proof?.extension?.edges&&a.prior?.flag&&a.proof.parts?.some(p=>p.ledgerLine!==undefined)):bundle?next.r.signals.filter(a=>a.proof?.inner?.path&&a.proof?.outer?.path&&a.prior?.flag):bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
+	const changes=junction?next.r.signals.filter(a=>a.proof?.retire!==undefined&&a.proof?.bridge!==undefined&&a.prior?.flag):cross?next.r.signals.filter(a=>a.proof?.extension?.edges&&a.prior?.flag&&a.proof.parts?.some(p=>p.ledgerLine!==undefined)):bundle?next.r.signals.filter(a=>a.proof?.inner?.path&&a.proof?.outer?.path&&a.prior?.flag):bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
 	const flags=changes.filter(t=>t.prior?.flag).map(t=>t.prior.flag)
-	const n=changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
+	const n=junction?changes.length:changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)
@@ -44,7 +45,19 @@ for(const page of pages){
 	for(const k of ['heads','stems','beams']){
 		const mapped=new Map(next.trace[k])
 		for(const [id,value] of old.trace[k])assert.deepEqual(mapped.get(id),value)
-		assert.deepEqual(y[k].fp,x[k].fp)
+		if(junction&&k==='heads'){
+			const dropped=changes.map(a=>a.proof.retire)
+			for(const a of changes){
+				const oldHead=x.heads.fp.find(h=>h.id===a.proof.retire)
+				assert.equal(oldHead?.src,'beam')
+				const short=next.r.beams.find(b=>b.lineId===a.proof.short)
+				assert.deepEqual(new Map(next.trace.beams).get(short.id),[oldHead.gt])
+				assert(!next.r.heads.some(h=>h.id===oldHead.id))
+				assert(!next.r.links.headStem.some(t=>t.headId===oldHead.id))
+				assert(!next.r.signals.some(t=>t.heads?.includes(oldHead.id)))
+			}
+			assert.deepEqual(y.heads.fp,x.heads.fp.filter(h=>!dropped.includes(h.id)))
+		}else assert.deepEqual(y[k].fp,x[k].fp)
 	}
 	for(const k of Object.keys(x))if(!['heads','stems','beams','headStem','stemBeam','bars','ledgers','flags','dots','coreFP','cond'].includes(k))
 		assert.deepEqual(y[k],x[k])
@@ -57,11 +70,11 @@ for(const page of pages){
 	}
 	for(const k of ['headStem','stemBeam']){
 		assert.equal(y[k].wrong,x[k].wrong)
-		assert.equal(y[k].unverifiable,x[k].unverifiable)
+		assert.equal(y[k].unverifiable,x[k].unverifiable-(junction&&k==='headStem'?n:0))
 		for(const pair of x[k].foundIds)assert(y[k].foundIds.includes(pair))
 	}
 	assert.equal(y.heads.tpMain,x.heads.tpMain+n)
-	assert.equal(y.heads.fp.length,x.heads.fp.length)
+	assert.equal(y.heads.fp.length,x.heads.fp.length-(junction?n:0))
 	assert.equal(y.stems.found,x.stems.found+n)
 	for(const i of x.beams.foundIds)assert(y.beams.foundIds.includes(i))
 	assert.equal(y.beams.idsr,x.beams.idsr+nb)
@@ -80,6 +93,8 @@ for(const page of pages){
 	assert.deepEqual(x.bars,y.bars)
 	const added=next.r.unexplained.slice(old.r.unexplained.length)
 	const expected=old.r.unexplained.slice()
+	if(junction)for(const {proof:c} of changes)for(const [i,t] of expected.entries())if(t.touches?.heads?.includes(c.retire))
+		expected[i]={...t,touches:{...t.touches,heads:t.touches.heads.filter(h=>h!==c.retire)}}
 	if(cross)for(const {proof:c,heads} of changes){
 		const [p]=c.parts
 		const i=expected.findIndex(t=>t.kind==='trăsătură'&&t.id===p.ledger)
@@ -122,7 +137,7 @@ for(const page of pages){
 			assert(inside(ref,[h.x,h.y])&&ref.out.includes(staff.gt))
 			assert(ref.out.includes(new Map(next.trace.stems).get(stems[i])))
 			assert.equal(h.duration,null)
-			if(id!==c.heads?.existing&&stems[i]!==c.anchor)assert.equal(h.hollow,undefined)
+			if(id!==c.heads?.existing&&stems[i]!==c.anchor&&(!junction||stems[i]!==c.peer))assert.equal(h.hollow,undefined)
 			return ref.id
 		})
 		const samples=[]
@@ -131,6 +146,12 @@ for(const page of pages){
 			const hits=pts.filter(p=>inside(byId.get(id),p)).length
 			samples.push({id,hits,total:pts.length})
 			return hits===pts.length
+		}
+		if(junction){
+			record(c.head,refs[1])
+			record(c.line,new Map(next.trace.stems).get(stems[1]))
+			assert(samples.every(t=>t.hits>0))
+			assert.equal(next.r.links.headStem.find(t=>t.headId===heads[1]).contact,'detached')
 		}
 		if(bay){
 			const m=next.input.res.graph.masses.find(t=>t.id===c.heads.dot)
@@ -205,7 +226,12 @@ for(const page of pages){
 			const [id]=new Map(next.trace.beams).get(b.id)
 			assert(group.beams.includes(id))
 			const allInside=record(bar.line,id)
-			if(cross){
+			if(junction){
+				const pts=next.input.res.graph.edges.filter(e=>b.edges.includes(e.id)).flatMap(e=>e.points)
+				const hits=pts.filter(p=>inside(byId.get(id),p)).length
+				assert(hits>0&&samples.at(-1).hits>0&&(allInside||hits===pts.length))
+				Object.assign(samples.at(-1),{edgeHits:hits,edgeSamples:pts.length})
+			}else if(cross){
 				assert(allInside&&b.open)
 				assert.deepEqual(b.lineIds,[bar.line,c.extension.line])
 				const pts=next.input.res.graph.edges.filter(e=>b.edges.includes(e.id)).flatMap(e=>e.points)
