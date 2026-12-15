@@ -994,3 +994,13 @@ Toate eșantioanele ramurii 621, ale primitivelor principale de tijă 633 și 63
 | Grupuri complete structural | 256 | 257 |
 
 Nu au apărut localizări false noi în clasele urmărite. Proiecția ritmică admite 49 de grupuri condiționate cu zero erori observate. Rămân 19 perechi în grupuri cu grinzi unde lipsesc atât capul cât și tija, toate în grupuri având cel puțin o altă tijă identificată. Aceste rezultate sunt pentru V1 și nu echivalează cu reconstrucția muzicală integrală.
+
+### Trasee de grindă în cerneala atribuită unui steag
+
+După ledger-pair rulează `sh integral/flag-bundle.sh`. Rezultatele se află în `data/int-results/flag-bundle.json`, `pair-ledger-flag-bundle.json` și `rhythm-flag-bundle.json` în același director. Detectorul citește imaginea cu portative și graful anterior. Doar evaluarea folosește adnotările.
+
+Pe W-33 o singură ipoteză de steag acoperea două trasee cu aceleași tije în aceeași ordine. O masă de cerneală leagă unul dintre trasee de tija cunoscută. Ramurile libere care întâlnesc portativul au o asociere ordonată cu tijele. Păstrăm semnalul inițial în istoric. La tija 536 contactul terminal cu 533 admite și o simplă atingere. Rămân variantele una și două grinzi, fără durată. Adnotarea indică una. Grupul nu intră în totalul strict.
+
+Toate cele trei centre noi sunt în măști. Eșantioanele brute din măști sunt 43/43, 33/33 și 32/33 pentru capete, 101/101, 125/125 și 64/69 pentru tije. Pentru 532 și 533, primitivele au 185/185 și 189/198 eșantioane în mască, iar traseele de graf au 142/146 și 155/155. Fiecare nod de pe ambele trasee este în masca proprie. Nu rezultă o segmentare perfectă pixel cu pixel.
+
+În cele 15 pagini, capetele cresc de la 2 217 la 2 220, tijele de la 2 162 la 2 165 și grinzile de la 541 la 543. Relațiile cap–tijă cresc de la 2 186 la 2 189, cele tijă–grindă de la 1 460 la 1 467. Localizările false rămân 376, 348 și 35. Steagurile false scad de la 125 la 124 și numărătorile greșite de grinzi de la 289 la 288. Perechile complet absente în grupuri cu grinzi scad de la 19 la 16. Rămân 257/471 grupuri complete structural și 49 grupuri admise condiționat în proiecția ritmică, fără erori observate. Testele inversează traseele și ordinea intrărilor, întrerup cerneala și introduc revendicări concurente.
