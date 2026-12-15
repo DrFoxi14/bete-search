@@ -12,6 +12,7 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 | L4-B | Stratul 4: variabilele Stratului 3 (P2b, D5, contradicție-umplere), căutarea exactă pe componente, metrul pe mulțimi, tupletele (explicit din `G.tuplets`, implicit pe grupe întregi la 0 soluții); coloanele Pen Test `m.masuri`, `m.durate`, `m.onest` + testul de mutație | gata: `test/brain-cpp.js` (cu mutația); coloanele Straturilor 1–3 neschimbate; coloana LEGACY `e.durate` retrasă; matricea rescrisă în baseline din motorul C++ |
 | L4-H | Onestitatea Stratului 4 (etapa D, 2026-12-11): b2 și pe `ambiguu`, b5 (ipoteză neevaluată), D-L3 a revizuită (tupletul implicit nu se mai afirmă: `fără-dovadă-vizuală`, AMBG bitul 5); garda permanentă `test/corpus-l4.js` | gata: corpusul de 144 de scene 2 → 0 minciuni, 0 afirmații corecte pierdute; matricea Pen Test neschimbată (fără rebaseline) |
 | A-INK | Blocul A (ramura `idsr/atasamente-cerneala`, 2026-12-15): profilul de atașamente pe cerneală (`src/relations/attach.cpp`) — tija din punte, grinda din punte (cu numărul de grinzi pe cerneală), puntea deschisă; regula de onestitate b8 a Stratului 4 | gata: V1 tije 1906 → 2038 din 2337 (false 386 → 408), grinzi 349 → 439 din 703, numărul exact de grinzi pe tijă 68,4 % → 79,2 % (≥ 2 grinzi: 29,4 % → 50,6 %), 0 minciuni L4 cu metrul dat, 3 măsuri dovedite noi |
+| C-URMĂ | Blocul C (ramura `idsr/atasamente-cerneala`, 2026-12-15): urma proprie — cerneala scheletului rămasă în corpul unei tije / grinzi deja identificate se citește ca urmă (`pinten`), nu ca element neexplicat (`src/relations/build.cpp`) | gata: V1 356 de urme numite (290 pe tijă / cap / grindă adevărate), 0 obiecte și 0 semnale schimbate, 0 minciuni L4 cu metrul dat, `dovedit` 10 → 11 (W-27 p5 m4); corpus 97 → 100 afirmații, toate corecte |
 
 De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`lines.js`, `inspect.js`, `relations.js`,
 `brain.js`, `dialog.js`) e referința înghețată.
@@ -608,6 +609,36 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   `incomplet` 164 → 136 (o dată prin b8). Rămân ipoteze (Blocul B, neportate): perechile de candidați fără ancoră, lobul fără grindă,
   capătul prins cu celălalt capăt liber.
 
+**Urma proprie** (Blocul C, ramura `idsr/atasamente-cerneala`; `src/relations/build.cpp`, după regula pintenului).
+Cercetarea de după Blocul A: din 52 de verdicte oprite de regulile de onestitate pe V1, 12 aveau conținutul citit corect,
+iar ce le oprea era cerneală a obiectelor deja identificate — furca scheletului la capătul bont al tijei (două trăsături
+scurte, deci nu „un arc singur” ca la pinten), pintenul dintre tijă și cap, firul dublu din lungul unei grinzi groase.
+- CORPUL unei trăsături identificate (tijă, grindă) = reuniunea discurilor ei mediale (centrul: punctul de schelet;
+  raza: jumătatea lățimii cernelii măsurate acolo de Stratul 1).
+- O trăsătură neclasificată, deschisă, e URMĂ dacă atinge o tijă ori o grindă și niciun punct al scheletului ei nu se
+  depărtează de corpul unei trăsături identificate pe care o atinge cu mai mult de o lățime de peniță a acelei trăsături
+  (mediana lățimilor ei, + cuantumul rasterului), ori stă în masa unui cap. De ce o lățime: la un capăt bont scheletul
+  se desface în furcă spre colțurile capătului, iar brațele furcii nu pot fi mai lungi decât penița care a tras capătul.
+- ÎNCHIDEREA: în nodurile unei urme nu stau decât trăsături identificate, bare, rânduri, capete și alte urme; o urmă din
+  care pleacă altă cerneală nu e urmă (rădăcina unui steag rămâne cu steagul, neexplicată).
+- Invariantul: conținerea cernelii în corpul trăsăturii + incidența; mărimea auto-calibrată: lățimea peniței pe trăsătura
+  însăși. Pen Test: un steag, un punct, un cap ori un ciot de grindă trebuie să pună cerneală în afara corpului tijei ca
+  să existe. Nicio mărime în pixeli, nicio lungime, nicio direcție a paginii. Clasa `pinten` (aceeași pe care Stratul 4
+  o citea deja ca explicată; formatul `.idsr` și contractul Stratului 4 neschimbate).
+- Lăsată afară cu bună știință: PATA (masa) de la colțul grindă–tijă. În prototip trecea doar printr-o toleranță aleasă
+  de mână, iar ea poate fi și ciotul unei a doua grinzi lipit de prima; rămâne neexplicată (a2) până când Stratul 4 o
+  primește ca variabilă a ecuației (W-05 p0 m2 e măsura-martor: șase note citite corect, oprită de o asemenea pată).
+- Măsurat pe V1 (15 pagini): 356 de urme noi (10 → 366 cu clasa `pinten`), dintre care 290 pe cerneala unei tije, a unui
+  cap ori a unei grinzi adevărate; restul de 66 sunt bavuri ale unor trăsături pe care Stratul 3 le crede tije (alterații,
+  bare, pauze, cifre) — cerneala e a acelei trăsături, greșeala e în amonte. Niciun obiect (tijă, cap, grindă, bară) și
+  niciun semnal nu s-a schimbat. Stratul 4 cu metrul dat (7 pagini): 0 minciuni, `dovedit` 10 → 11 (W-27 p5 m4, corectă),
+  `incomplet` prin a2 88 → 79.
+- Oracolul de potențial (adevărul MuNG folosit doar la măsurat): chiar cu TOATĂ cerneala ne-ritmică numită corect
+  (legato, alterații, text, linii suplimentare, articulații) afirmațiile ar urca doar la 17, dintre care 4 minciuni —
+  cerneala neexplicată ține azi loc de plasă pentru citiri greșite ale notelor. Pe măsurile MuNG (471 pe V1), cea mai
+  deasă problemă SINGURĂ e numărul de grinzi pe o tijă găsită (22 de măsuri), apoi pauza (14); de aici ordinea blocurilor
+  următoare.
+
 ## Stratul 4 (`src/brain/`, Checkpoint A + B)
 
     build/idsr --brain    # Stratul 4 singur: o linie JSON pe cerere, {"id":…,"meter":"n/d"|null,"relations":{…G…}}
@@ -831,6 +862,16 @@ capul fără masă în Stratul 1), F1.tipar-curat.1 m0 `contradicție` → `inco
 m1 și F2.mână-îngrijit.2 m1 `incomplet/a2` cu un eveniment în plus. Baseline-urile (`corpus-l4.baseline.json` →
 `1ee6249235040825`, secțiunea P9 din `pentest-baseline.json` → `115f60e706858625`) au fost rescrise cu autorizare
 (2026-12-15), pe diferențele de mai sus și numai pe ele. Paginile de stres: ieșire identică cu cea dinaintea etapei.
+
+Starea gărzilor după Blocul C (urma proprie, 2026-12-15, surse `846b6637baf96d69`): `brain-cpp` 961 / 961, `idsr-format`
+2251 / 2251, `app-e2e` 260 / 260; `relations-cpp` cu aceleași 5 eșecuri cunoscute; `pentest` — o celulă câștigată în
+matrice (P6b#1 `m.durate`: FAIL → PASS), 0 regresii, seriile P9 și P10 identice; `corpus-l4` și `--mutate` — 100 de
+afirmații, 100 corecte, 0 minciuni, toate mutațiile prinse (100 / 100, 100 / 100, 69 / 69, 100 / 100); amprenta diferă
+de baseline pe 7 măsuri: trei afirmă acum, toate corecte (F1.mână-îngrijit.1 m1, F9.tipar-curat.1 m0 și F9.tipar-curat.2
+m1: `incomplet/b2` → `rezolvat-prin-ecuație`), două își arată contradicția în loc să fie oprite (F1.tipar-greu.2 m0
+`incomplet/a2` → `contradicție`, F4.tipar-greu.1 m1 `incomplet/b` → `contradicție`), două rămân oprite pe altă regulă
+(F7.tipar-greu.0 m0 a3 → b, F7.tipar-greu.1 m1 a2 → b2). Baseline-urile (`corpus-l4.baseline.json` → `bf2c99691ae69e5c`,
+matricea din `pentest-baseline.json`) rescrise pe aceste diferențe și numai pe ele. Paginile de stres: ieșire identică.
 
 `test/corpus-l4.js` (garda de onestitate a Stratului 4): generatorul determinist `test/corpus/gen.js` (12 familii de
 simboluri × 4 stiluri — tipar curat / greu, mână îngrijită / rapidă — × 3 variante; adevărul scris în scenă înainte de

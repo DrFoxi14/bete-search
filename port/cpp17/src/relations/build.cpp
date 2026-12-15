@@ -1813,6 +1813,89 @@ Out build(const lines::Result& R) {
 				jset(U.o, "class", jstr("pinten"));
 			}
 		}
+		// (urma proprie · Blocul C, ramura idsr/atasamente-cerneala) Scheletul de 1 px lasă, în cerneala unui obiect deja
+		// identificat, urme care nu sunt obiecte: furca de la capătul bont al tijei, pintenul dintre tijă și cap, firul dublu
+		// din lungul unei grinzi groase. Regula pintenului de mai sus le prinde doar pe cele singure la vârf și mai scurte
+		// decât penița; aici ele se citesc pe CERNEALĂ, față de corpul trăsăturii de care țin:
+		//  - CORPUL unei trăsături identificate (tijă, grindă) = reuniunea discurilor ei mediale (centrul: punctul de schelet;
+		//    raza: jumătatea lățimii cernelii măsurate acolo de Stratul 1);
+		//  - o trăsătură neclasificată, deschisă, e URMĂ dacă atinge o tijă ori o grindă și niciun punct al scheletului ei
+		//    nu se depărtează de corpul unei trăsături identificate pe care o atinge cu mai mult de o lățime de peniță a
+		//    acelei trăsături (mediana lățimilor ei; + cuantumul rasterului), ori stă în masa unui cap. De ce o lățime: la
+		//    un capăt bont scheletul se desface în furcă spre colțurile capătului, iar brațele furcii nu pot fi mai lungi
+		//    decât penița care a tras capătul;
+		//  - ÎNCHIDEREA: în nodurile unei urme nu stau decât trăsături identificate, bare, rânduri, capete și alte urme; o
+		//    urmă din care pleacă altă cerneală nu e urmă (rădăcina unui steag rămâne cu steagul, neexplicată).
+		// Invariantul: conținerea cernelii în corpul trăsăturii + incidența; mărimea auto-calibrată: lățimea peniței pe
+		// trăsătura însăși (aceeași margine de o lățime ca la lobul Blocului A). Pen Test: un steag, un punct, un cap ori un
+		// ciot de grindă trebuie să pună cerneală în afara corpului tijei ca să existe; bavura din grosimea peniței nu poate
+		// fi niciunul. Nicio mărime în pixeli, nicio lungime, nicio direcție a paginii. Clasa `pinten` (Stratul 4 o citește
+		// ca explicată). Stratul 3.
+		//   Lăsată afară, cu bună știință: PATA (masa) de la colțul grindă–tijă. Ea poate fi cerneală adunată la întoarcerea
+		//   peniței, dar și ciotul unei a doua grinzi lipit de prima — nu se deosebesc prin conținere; rămâne neexplicată
+		//   (a2) până când Stratul 4 o primește ca variabilă a ecuației.
+		std::vector<char> ownZ(T.strokes.size(), 0);
+		std::vector<double> wMed(T.strokes.size(), -1);
+		auto penOf = [&](int z) {
+			if (wMed[z] >= 0) return wMed[z];
+			std::vector<double> ws;
+			for (int e : T.strokes[z].edges) for (double w : gE[e].widths) ws.push_back(w);
+			std::sort(ws.begin(), ws.end());
+			return wMed[z] = ws.empty() ? 0 : ws[ws.size() / 2];
+		};
+		auto nearBody = [&](int z, double x, double y) {
+			const double pen = penOf(z);
+			for (int e : T.strokes[z].edges) {
+				const auto& P = gE[e].points; const auto& W = gE[e].widths;
+				for (size_t q = 0; q < P.size(); q++) {
+					const double r = (q < W.size() ? W[q] : 0) / 2 + pen + stp, dx = P[q][0] - x, dy = P[q][1] - y;
+					if (dx * dx + dy * dy <= r * r) return true;
+				}
+			}
+			return false;
+		};
+		auto inHeadMass = [&](double x, double y) {
+			for (const auto& kv : headOfM) {
+				const auto& M = T.g->masses[kv.first];
+				for (const auto& r : M.runs) if (js::abs(r[0] - y) <= stp && x >= r[1] - stp && x <= r[2] + stp) return true;
+			}
+			return false;
+		};
+		auto identified = [&](int y) { return stemOfZ.count(y) || beamOfZ.count(y); };
+		{
+			for (auto& U : uz) {
+				if (U.o.get("class")) continue;
+				const Stroke& S0 = T.strokes[U.z];
+				if (S0.closed) continue;
+				std::vector<int> owners;
+				for (int n : S0.nodes) for (int y : T.strokesAt[n]) if (y != U.z && identified(y)) addU(owners, y);
+				if (owners.empty()) continue;
+				bool all = true;
+				for (int e : S0.edges) {
+					for (const auto& q : gE[e].points) {
+						bool in = inHeadMass(q[0], q[1]);
+						for (int z : owners) if (!in && nearBody(z, q[0], q[1])) in = true;
+						if (!in) { all = false; break; }
+					}
+					if (!all) break;
+				}
+				if (all) ownZ[U.z] = 1;
+			}
+			bool ch = true;
+			while (ch) {
+				ch = false;
+				for (auto& U : uz) {
+					if (!ownZ[U.z]) continue;
+					bool ok = true;
+					for (int n : T.strokes[U.z].nodes) {
+						for (int m : gN[n].masses) if (!headOfM.count(m)) ok = false;
+						for (int y : T.strokesAt[n]) if (y != U.z && !rowOfZ.count(y) && !identified(y) && !barOfZ.count(y) && !ownZ[y]) ok = false;
+					}
+					if (!ok) { ownZ[U.z] = 0; ch = true; }
+				}
+			}
+			for (auto& U : uz) if (ownZ[U.z]) jset(U.o, "class", jstr("pinten"));
+		}
 		// masele neclasificate (aceleași câmpuri ca mai sus); împinse în G.unexplained după trăsături
 		struct UM { int m; JV o; };
 		std::vector<UM> um;
