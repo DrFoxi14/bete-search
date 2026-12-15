@@ -788,3 +788,29 @@ Prima implementare a preluat împreună cu capul toată ramificația și a lăsa
 Capetele 86 și 87, tijele 256 și 257 și grinda 420 completează grupul de patru note. Cele 362 de eșantioane ale grinzii se află în masca ei. Rămân 379 de localizări false de capete, 348 de tije false, 36 de grinzi false și 243 de linii suplimentare false. Toate corespondențele vechi și grupurile complete au fost păstrate. Au rămas nouă perechi cu cap plin și cerneală suprapusă în grupuri cu grinzi unde lipsesc ambele localizări. Cinci dintre ele au o tijă deja atribuită în grup, trei pe W-43 și două pe W-47.
 
 Auditul structural verifică localizările, incidența și limitele grupului. Nu verifică implicit portativul tuturor notelor. Cele două capete noi au portativul corect, însă capul 85 avea deja o atribuire principală la portativul vecin, cu o alternativă explicită. Am păstrat această ambiguitate. Nu am proiectat durate pentru noul grup. Cele 49 de grupuri admise condiționat au zero erori observate. Există un singur exemplu pozitiv pentru regula nouă pe V1. Testele inversează traseele, contestă proprietatea primitivelor, introduc o masă concurentă și întrerup individual traseele și cerneala masei.
+
+### Rând de portativ atribuit unei grinzi și două acorduri inversate
+
+După `sh integral/row-bridge.sh`, rulează `sh integral/through-row.sh`. Rezultatele se află în `data/int-results/through-row.json`, `pair-ledger-through-row.json` și `rhythm-through-row.json` în același director.
+
+Pe W-43, patru tije erau legate printr-o presupusă grindă. Toate traversau acea primitivă între aceleași rânduri și niciuna nu se termina pe ea. Rândului interior corespunzător îi lipsea traseul. Am verificat ordinea contactelor laterale pe fiecare tijă și existența unei alte legături între capetele tijelor de acord înainte să retrag ipoteza veche. Am completat lista primitivelor rândului fără să modific imaginea, graful de cerneală sau pozițiile portativelor. Din 4 113 eșantioane, 4 104 sunt în masca rândului 752.
+
+Masa considerată anterior cap de notă aparține grinzii 523. A doua grindă are o ramură liberă și cerneală proprie pe drumul spre o singură tijă. Am verificat continuitatea prin masa comună, traseul fiecărei tije și ramurile terminale și laterale ale acordurilor. Capetele 169–172 și tijele 514–515 formează acum un grup complet cu grinzile 523 și 526. O altă ramură din grinda retrasă a recuperat capul 164 pe tija 480. Centrele tuturor celor cinci capete sunt în măștile lor. Trei primitive au toate eșantioanele în mască, celelalte au 32 din 35 și 26 din 27.
+
+Prima separare a lăsat fără proprietar cerneală a barei 508 și a liniei suplimentare 492. Două brațe cu suport independent la aceeași ramificație dincolo de portativ furnizează ipoteza de linie suplimentară. O altă primitivă traversează succesiv toate rândurile a două portative vecine. Toate cele 526 de eșantioane ale sale se află în masca barei. Motorul păstrează gruparea veche în sisteme și semnalează contradicția prin `sisteme-ambigue`. Nu am recalculat măsurile pornind de la această ipoteză.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 185 | 2 190 |
+| Localizări false de capete | 379 | 378 |
+| Tije distincte regăsite din 2 337 | 2 138 | 2 139 |
+| Grinzi regăsite din 703 | 523 | 525 |
+| Grinzi false | 36 | 35 |
+| Bare de măsură regăsite | 254 | 255 |
+| Linii suplimentare regăsite din 717 | 312 | 313 |
+| Relații cap–tijă regăsite din 2 540 | 2 153 | 2 158 |
+| Relații tijă–grindă regăsite din 1 902 | 1 421 | 1 424 |
+| Număr greșit de grinzi pe tijă | 295 | 292 |
+| Grupuri complete din 471 | 246 | 247 |
+
+Auditul verifică păstrarea tuturor corespondențelor anterioare, a grupurilor complete și a ieșirii L4. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică. Testele inversează traseele, întrerup separat cerneala rândului, grinzilor, tijelor, masei și barei și introduc contact concurent pentru grinda scurtă. Pe V1 avem un singur exemplu pozitiv pentru această configurație. Numărul de perechi cu cap plin și cerneală comună din grupuri cu grinzi unde lipsesc ambele localizări a scăzut de la nouă la șapte.
