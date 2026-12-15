@@ -766,3 +766,25 @@ Prima verificare a recuperat capul 425, tija 423 și grinzile 429 și 430 pe W-3
 Rămân 348 de tije false și 36 de grinzi false. Pe W-33, ipotezele false de steag au scăzut de la 10 la 9. Toate cele 76 și 17 eșantioane ale primitivelor de grindă se află în măștile corespunzătoare. Nicio asociere corectă anterioară nu s-a pierdut. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică, iar punctul de prelungire rămâne ambiguu. În grupurile cu grinzi mai sunt zece perechi cu cap plin și cerneală suprapusă în care lipsesc ambele localizări.
 
 Pe V1 există un singur exemplu pozitiv pentru această configurație. Testele inversează traseele, întrerup fiecare segment al circuitului, retrag rândul de portativ și introduc proprietari concurenți. O corespondență completă cu adnotarea nu dovedește că interpretarea e unică.
+
+### Grindă suprapusă peste un rând exterior
+
+După `sh integral/row-return.sh`, rulează `sh integral/row-bridge.sh`. Rezultatele se află în `data/int-results/row-bridge.json`, `pair-ledger-row-bridge.json` și `rhythm-row-bridge.json` în același director.
+
+Pe W-47, o primitivă de portativ unește capetele libere a două tije. O altă primitivă împarte un arc cu ea și apoi se desprinde. Drumul ei întâlnește din nou rândul, formând o buclă. Urmărim ramurile care ies din buclă și intersecțiile lor cu un alt rând. Una ajunge la două terminații libere. Cealaltă conduce spre un spațiu delimitat de două rânduri și de intersecțiile vecine. Propunem o asociere numai pentru o singură masă izolată în acest spațiu și păstrăm semnalul `cap-detașat`. Conectivitatea masei este verificată pe imaginea originală.
+
+Prima implementare a preluat împreună cu capul toată ramificația și a lăsat o linie suplimentară fără proprietar. Verificăm acum ordinea rândurilor traversate după muchiile laterale. O muchie comună tijei și portativului poate purta identitatea altui rând. Dacă ordinea este completă și ambele brațe libere sunt în exterior, păstrăm separat o ipoteză de linie suplimentară. Nu deducem numărul ei sau înălțimea notei.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 183 | 2 185 |
+| Tije distincte regăsite din 2 337 | 2 136 | 2 138 |
+| Grinzi regăsite din 703 | 522 | 523 |
+| Linii suplimentare regăsite din 717 | 311 | 312 |
+| Relații cap–tijă regăsite din 2 540 | 2 151 | 2 153 |
+| Relații tijă–grindă regăsite din 1 902 | 1 417 | 1 421 |
+| Grupuri complete din 471 | 245 | 246 |
+
+Capetele 86 și 87, tijele 256 și 257 și grinda 420 completează grupul de patru note. Cele 362 de eșantioane ale grinzii se află în masca ei. Rămân 379 de localizări false de capete, 348 de tije false, 36 de grinzi false și 243 de linii suplimentare false. Toate corespondențele vechi și grupurile complete au fost păstrate. Au rămas nouă perechi cu cap plin și cerneală suprapusă în grupuri cu grinzi unde lipsesc ambele localizări. Cinci dintre ele au o tijă deja atribuită în grup, trei pe W-43 și două pe W-47.
+
+Auditul structural verifică localizările, incidența și limitele grupului. Nu verifică implicit portativul tuturor notelor. Cele două capete noi au portativul corect, însă capul 85 avea deja o atribuire principală la portativul vecin, cu o alternativă explicită. Am păstrat această ambiguitate. Nu am proiectat durate pentru noul grup. Cele 49 de grupuri admise condiționat au zero erori observate. Există un singur exemplu pozitiv pentru regula nouă pe V1. Testele inversează traseele, contestă proprietatea primitivelor, introduc o masă concurentă și întrerup individual traseele și cerneala masei.

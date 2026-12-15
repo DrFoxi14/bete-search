@@ -13,8 +13,8 @@ for(const page of pages){
 	const changes=returns(ctx,im)
 	for(const c of changes){
 		const s=r.stems.find(s=>s.id===c.peer)
-		const stem=1+Math.max(...r.stems.map(s=>s.id),...r.ownershipConflicts.flatMap(t=>t.stems))
-		const head=1+Math.max(...r.heads.map(h=>h.id),...r.ownershipConflicts.map(t=>t.head))
+		const stem=1+Math.max(...r.stems.map(s=>s.id),...(r.ownershipConflicts||[]).flatMap(t=>t.stems))
+		const head=1+Math.max(...r.heads.map(h=>h.id),...(r.ownershipConflicts||[]).map(t=>t.head))
 		const terminal=g.edges.find(e=>e.id===c.route.at(-1))
 		const points=terminal.b===c.leaf?terminal.points:terminal.points.slice().reverse()
 		const [x,y]=points[Math.floor(points.length/2)]
