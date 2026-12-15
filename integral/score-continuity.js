@@ -4,17 +4,32 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const loops=process.argv.includes('--loops')
+const detached=process.argv.includes('--detached')
+const loops=detached||process.argv.includes('--loops')
 const pairs=loops||process.argv.includes('--pairs')
-const root='data/int-results',dirs=(loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
+const root='data/int-results',dirs=(detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
+if(detached)profile.singleFull={total:0,recovered:0,beamed:0,knownBeam:0,withoutMass:0,overlap:0,adjacent:0,separate:0}
 const inside=(n,x,y)=>{
 	const i=Math.round(x)-n.left,j=Math.round(y)-n.top
 	return i>=0&&j>=0&&i<n.w&&j<n.h&&!!n.mask[j*n.w+i]
 }
+// Compare annotated masks only in the evaluator. No dilation in the detector.
+function contact(head,stem){
+	let result='separate'
+	for(let y=0;y<head.h;y++)for(let x=0;x<head.w;x++)if(head.mask[y*head.w+x]){
+		const i=x+head.left,j=y+head.top
+		if(inside(stem,i,j))return 'overlap'
+		if(result==='separate'){
+			for(const a of [-1,0,1])for(const b of [-1,0,1])if(inside(stem,i+a,j+b))result='adjacent'
+		}
+	}
+	return result
+}
 for(const page of pages){
+	const cases=[]
 	const [base,next]=dirs.map(d=>read(d+'/'+page))
 	const [before,after]=dirs.map((d,i)=>{
 		const trace={}
@@ -57,6 +72,19 @@ for(const page of pages){
 	for(const n of nodes){
 		const notes=n.in.map(i=>byId.get(i)).filter(h=>h.cls.startsWith('notehead'))
 		if(n.cls==='stem'&&!x.stemIds.includes(n.id)){
+			if(detached&&notes.length===1&&notes[0].cls==='noteheadFull'&&!oldHeads.has(notes[0].id)){
+				const cohort=profile.singleFull
+				cohort.total++
+				const h=notes[0],beams=h.out.filter(i=>byId.get(i).cls==='beam')
+				const found=y.stemIds.includes(n.id),mask=contact(h,n)
+				const mass=base.res.graph.masses.some(m=>inside(h,m.x,m.y))
+				if(found)cohort.recovered++
+				if(beams.length)cohort.beamed++
+				if(beams.some(i=>a.beams.foundIds.includes(i)))cohort.knownBeam++
+				if(!mass)cohort.withoutMass++
+				cohort[mask]++
+				cases.push({head:h.id,stem:n.id,beams,found,mask,mass})
+			}
 			if(notes.some(h=>oldHeads.has(h.id)))profile.missingStemOnly++
 			else profile.missingBoth++
 		}
@@ -109,6 +137,11 @@ for(const page of pages){
 		assert.equal(extensions.length,stems.length)
 		for(const id of stems){
 			const notes=byId.get(id).in.filter(i=>byId.get(i).cls.startsWith('notehead'))
+			if(detached){
+				assert(notes.length===1&&byId.get(notes[0]).cls==='noteheadFull')
+				const expected=byId.get(notes[0]).out.filter(i=>byId.get(i).cls==='beam')
+				assert.deepEqual(sb.filter(k=>k.startsWith(id+':')).sort(),expected.map(i=>id+':'+i).sort())
+			}
 			assert(notes.length&&!notes.some(i=>oldHeads.has(i)),page+' not jointly missing')
 			assert(notes.every(i=>hs.includes(i+':'+id)),page+' incomplete chord')
 		}
@@ -117,7 +150,7 @@ for(const page of pages){
 			assert.equal(linked.length,1,page+' beam not confirmed')
 		}
 	}
-	report.push({page,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
+	report.push({page,cases:detached?cases:undefined,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 console.log({sum,profile})
-fs.writeFileSync(root+(loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))

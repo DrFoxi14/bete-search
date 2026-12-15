@@ -152,3 +152,34 @@ Dintre cele 226 de tije fără cap găsit, 150 aveau câte un singur cap plin pr
 Toate cele 12 tije noi erau omise împreună cu toate capetele asociate. Fiecare dintre cele 13 puncte reprezentative este în masca exactă a unui cap de tip `noteheadHalf`. Au fost confirmate toate cele 13 legături cap–tijă și două legături tijă–grindă. Pe segmentele tijelor, 920 din 1.105 eșantioane cad în măștile exacte. Geometria rămâne aproximativă.
 
 Rezultatele sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Etapa folosește primitivele D5 și păstrează `brain` identic. Clasificarea umplerii, înălțimea și durata nu se deduc din corespondența cu adnotările. Testele acoperă cicluri, muchii multiple, acorduri, ambiguități, păstrarea potrivirilor și absența unor noi erori de numărare pe tijele potrivite.
+
+## Capete pline și tije separate
+
+După `sh integral/loops.sh`, rulează `sh integral/detached.sh`. Rezultatele sunt în `data/int-results/detached.json` și `data/int-results/detached.html`. Galeria arată toate cele 150 de cazuri de pe cele 15 pagini V1, cu filtre pentru contactul măștilor, grindă și starea recuperării.
+
+### Grupul inițial
+
+La `3dc8109`, dintre cele 214 tije omise fără vreun cap asociat găsit, 150 au exact un cap adnotat de tip `noteheadFull`. În 107 cazuri niciun centru al regiunilor D5 nu cade în masca respectivă. Din 73 de perechi cu grinzi, numai 13 au cel puțin o grindă deja găsită.
+
+În adnotări, 63 de perechi au pixeli comuni, 6 se ating doar în vecinătatea cu opt direcții și 81 au măști separate. Măștile descriu atribuirea pixelilor. O linie de portativ poate conecta regiunile în imagine chiar când măștile sunt separate.
+
+### Rezultate
+
+| Indicator | 3dc8109 | După asociere |
+|---|---:|---:|
+| Perechi lipsă din grupul de 150 | 150 | 144 |
+| Capete principale localizate din 2.542 | 2.116 | 2.122 |
+| Tije găsite din 2.337 | 2.086 | 2.092 |
+| Grinzi acoperite din 703 | 456 | 456 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.081 / 1.258 | 2.087 / 1.259 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 358 | 358 |
+
+Cele șase recuperări au măști separate. Pe W-04 sunt două regiuni cu câte două brațe, dintre care una asociată unei tije ce ajunge la grinda MuNG 285. Pe W-21 sunt două ramuri la portativ și o structură cu patru extremități. Pe W-37 este o ramură la portativ. Toate punctele reprezentative ale capetelor cad în măștile exacte. Pentru tije sunt 365 din 369 de eșantioane în mască.
+
+### Ce afirmă motorul
+
+Detectorul primește proiecția vizuală anterioară și graful D5. Caută drumuri fără ramificații între intersecții consecutive cu portativul. Verifică separat o prelungire la margine sau incidența la o grindă. Compară ordinea candidaților în reperul portativului și blochează asocierile peste capete, tije sau bare deja identificate. Verifică unicitatea pentru ambele elemente din lista de candidați. Cele 17 alternative concurente apar în câmpul `pending` al raportului. Numărul reprezintă alternative, nu perechi distincte din referință.
+
+Unicitatea este condiționată de candidații generați. Legătura vizuală poartă `contact: 'unproven'`. Nu se adaugă pixeli în goluri, portativele se păstrează și umplerea rămâne nerezolvată. Numai evaluatorul și galeria citesc adnotările. Evaluatorul verifică individual corespondențele vechi, tipul fiecărui cap recuperat și toate grinzile asociate tijelor noi. V1 a fost folosit și pentru dezvoltare. Câmpul `brain` a fost verificat pentru egalitate, fără recalcularea interpretării muzicale.
