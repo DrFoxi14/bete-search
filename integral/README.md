@@ -98,3 +98,27 @@ Evaluatorul exportă opțional corespondențele deja calculate. Formula de evalu
 Din 20 de prelungiri, 8 trec pragul de acoperire al evaluatorului pentru tije anterior omise, iar 12 privesc tije deja găsite. Ca verificare separată, 1.167 din 1.221 de eșantioane ale prelungirilor cad exact în măști. Pe W-43, tija MuNG 338 are numai 50/94. O tijă găsită nu implică un contur perfect.
 
 Experimentul folosește ipotezele vizuale D5, inclusiv primitivele și incidențele lor. V1 a servit și la dezvoltare. Stratul muzical a fost copiat și verificat pentru egalitate. Integrarea în aplicație, reconstruirea duratelor și validarea pe scris nou rămân deschise.
+
+## Perechi și trasee de cerneală pe V1
+
+Cu proiecția D5 și imaginile V1 disponibile local, succesiunea este `sh integral/run.sh`, `sh integral/shared.sh`, `sh integral/continuity.sh`, apoi `sh integral/pairs.sh`. Ultimul pas pornește din ieșirile de continuitate și scrie `data/int-results/pairs.json` și `data/int-results/pairs.html`. În raport se pot comuta separat propunerea și masca MuNG.
+
+La referința `c83fdc2`, 228 dintre cele 275 de tije lipsă nu aveau niciun cap asociat găsit. Pentru celelalte 47 exista deja cel puțin un cap. Dintre capetele principale lipsă, 91 împărțeau tija cu un cap găsit. Dintre grinzile lipsă, 103 aveau deja cel puțin două capete găsite cu tije găsite, iar 85 aveau un singur cap adnotat. Aceste măsurători provin exclusiv din evaluare.
+
+| Indicator | c83fdc2 | Perechi |
+|---|---:|---:|
+| Capete principale din 2.542 | 2.088 | 2.103 |
+| Tije din 2.337 | 2.062 | 2.074 |
+| Grinzi din 703 | 453 | 455 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.053 / 1.252 | 2.068 / 1.256 |
+| Localizări false capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 359 | 358 |
+
+### Dovezi și limite
+
+- Trei capete au o trăsătură comună cu tija, opt au un drum indirect, iar două au contact direct și indirect cu aceeași tijă fără cap. Alte două au fost recuperate împreună cu tija lor. Pe W-47, primitiva 312 are un contact concurent cu 207 la extremitatea liberă. Perechea rămâne în lista de cazuri deschise.
+- Lungimea vizibilă a unei tije poate fi subestimată la intersecții. Proiecția verifică traseul integral al primitivei la trecerea prin spații consecutive ale portativului sau până la contactul cu grinda. Din 19 trasee evaluate, 12 aduc tije noi și 7 privesc tije deja găsite. Pe segmentele complete, 2.065 din 2.151 de eșantioane cad în măștile tijelor. Pe W-38, tija 316 are numai 50/80. Capetele geometrice ale segmentelor pot diferi de ancorele grafului D5.
+- Pentru grinzi se verifică incidența prin intervale de cerneală cu două tije distincte. Un grup existent poate primi o primitivă suplimentară. Pentru un grup nou se cer două extremități. Pe W-38 și W-45, măștile noi conțin 165/171 și 53/53 puncte. Primitiva 112 de pe W-45 acoperă o grindă deja găsită și nu contribuie la câștig.
+- Testele compară potrivirile vechi individual, inclusiv numărul de grinzi pe tijă. Toate cele 15 centre noi sunt în măștile capetelor și legăturile cu tijele sunt confirmate. Evaluarea anterioară și formula de potrivire sunt păstrate.
+- Aceste propuneri vizuale depind de primitivele și etichetele de candidați D5. Portativele rămân în imagine. V1 a fost folosit și la dezvoltare. Câmpul `brain` a fost verificat pentru egalitate. Nu s-au recalculat durate, înălțimi sau evenimente pentru aplicație.

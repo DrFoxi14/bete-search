@@ -4,7 +4,8 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const root='data/int-results',dirs=['integral-shared','integral-continuity'].map(t=>root+'/'+t)
+const pairs=process.argv.includes('--pairs')
+const root='data/int-results',dirs=(pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
@@ -41,6 +42,16 @@ for(const page of pages){
 	assert(b.stemBeam.beamCount.wrong<=a.stemBeam.beamCount.wrong)
 	assert.deepEqual(diff(x.stemIds,y.stemIds),[])
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	if(pairs){
+		// Reject even a single new count error hidden by an improvement elsewhere.
+		for(const [id,g] of y.stems){
+			const heads=byId.get(g).in.map(i=>byId.get(i)).filter(h=>/^notehead(Full|Half|Whole|FullSmall|HalfSmall)$/.test(h.cls))
+			const count=new Set(heads.flatMap(h=>h.out).filter(i=>byId.get(i).cls==='beam')).size
+			const matches=s=>s.beamCount===count||s.alternatives?.some(a=>a.source!=='steag'&&a.beamCount===count)
+			const prev=base.relations.stems.find(s=>s.id===id)
+			if(!prev||matches(prev))assert(matches(next.relations.stems.find(s=>s.id===id)),page+' beam count '+id)
+		}
+	}
 	const oldHeads=new Set(x.heads.map(t=>t[1]))
 	for(const n of nodes){
 		const notes=n.in.map(i=>byId.get(i)).filter(h=>h.cls.startsWith('notehead'))
@@ -59,13 +70,19 @@ for(const page of pages){
 	const heads=[],extensions=[]
 	const stems=diff(y.stemIds,x.stemIds),beams=diff(b.beams.foundIds,a.beams.foundIds)
 	const hs=diff(b.headStem.foundIds,a.headStem.foundIds),sb=diff(b.stemBeam.foundIds,a.stemBeam.foundIds)
-	for(const z of changes){
+	for(const change of changes){
+		let z=change
+		if(pairs&&z.head!==undefined)z={...z,mid:z.xy}
 		if(z.head!==undefined){
 			const truth=new Map(y.heads).get(z.head),n=byId.get(truth)
 			assert(n&&inside(n,...z.mid),page+' missed exact head mask')
 			assert(!oldHeads.has(truth))
 			assert(hs.includes(truth+':'+new Map(y.stems).get(z.id)))
 			heads.push({...z,truth})
+		}
+		if(pairs&&(z.to||(z.head!==undefined&&z.line!==undefined))){
+			const {x1,y1,x2,y2}=next.relations.stems.find(s=>s.id===z.id)
+			z={...z,previous:z.from,from:[x1,y1],to:[x2,y2]}
 		}
 		if(z.to){
 			const truth=new Map(y.stems).get(z.id),n=byId.get(truth)
@@ -83,7 +100,7 @@ for(const page of pages){
 		const pts=next.res.lines.find(l=>l.id===t.line).points
 		return {...t,samples:pts.length,masks:beams.map(id=>[id,pts.filter(q=>inside(byId.get(id),...q)).length])}
 	})
-	report.push({page,heads,stems,extensions,beams,beamEvidence,hs,sb})
+	report.push({page,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 console.log({sum,profile})
-fs.writeFileSync(root+'/continuity.json',JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))

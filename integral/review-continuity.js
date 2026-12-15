@@ -1,6 +1,8 @@
 'use strict'
 const fs=require('fs')
-const {report,sum:[a,b]}=require('../data/int-results/continuity.json')
+const pairs=process.argv.includes('--pairs')
+const stage=pairs?'pairs':'continuity'
+const {report,sum:[a,b]}=require('../data/int-results/'+stage+'.json')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
 const delta=k=>b[k]-a[k]
@@ -16,8 +18,8 @@ nav{position:sticky;top:0;padding:13px 0;background:#141a21;z-index:1;display:fl
 a{color:#addbff}input{accent-color:#7edbc2}
 body:has(#marks:not(:checked)) .overlay,body:has(#mask:not(:checked)) .truth{display:none}
 h2{scroll-margin-top:100px}
-</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL</small><h1>Continuitatea cernelii</h1>
-<p>Față de a38b1b4, sunt ${delta('heads')} capete, ${delta('stems')} tije și ${delta('beams')} grinzi recuperate. Verificarea muzicală nu a fost reluată. Marcajele arată localizări și trasee, nu durate sau înălțimi muzicale.</p>
+</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL</small><h1>${pairs?'Legături în cerneala comună':'Continuitatea cernelii'}</h1>
+<p>Față de ${pairs?'c83fdc2':'a38b1b4'}, sunt ${delta('heads')} capete, ${delta('stems')} tije și ${delta('beams')} grinzi recuperate. Verificarea muzicală nu a fost reluată. Marcajele arată localizări și trasee, nu durate sau înălțimi muzicale.</p>
 <nav><label><input id="marks" type="checkbox" checked> <span style="color:#67e7c2">Propunerea</span></label>
 <label><input id="mask" type="checkbox"> <span style="color:#ffb668">Masca MuNG</span></label>
 <a href="#heads">Capete</a><a href="#stems">Tije</a><a href="#beams">Grinzi</a><a href="#other">Alte prelungiri</a></nav>`
@@ -28,7 +30,7 @@ for(const row of report){
 	const root='data/muscima-pp/'
 	const {byId}=parse(root+'mung/v2.0/data/annotations/'+p+'.xml')
 	const file=root+'images/'+p+'.png',im=decodeGray(file)
-	const {res,relations:r}=require('../data/int-results/integral-continuity/'+p+'.json')
+	const {res,relations:r}=require('../data/int-results/integral-'+stage+'/'+p+'.json')
 	const name=p.replace('CVC-MUSCIMA_','').replace('_D-ideal','')
 	html+=`<svg style="position:absolute;width:0;height:0"><defs><image id="${name}" width="${im.width}" height="${im.height}" href="data:image/png;base64,${fs.readFileSync(file).toString('base64')}"/></defs></svg>`
 	const pad=r.frame.S
@@ -45,11 +47,11 @@ for(const row of report){
 	}
 	for(const z of row.heads){
 		const [x,y]=z.mid
-		card('heads',z.truth,`<circle cx="${x}" cy="${y}" r="${pad/2}"/><circle cx="${x}" cy="${y}" r="1"/>`,`Tija #${z.id} · ${z.mass===undefined?'contact dublu':z.anchors.length?'grup pe aceeași tijă':'patru ramuri'}`)
+		card('heads',z.truth,`<circle cx="${x}" cy="${y}" r="${pad/2}"/><circle cx="${x}" cy="${y}" r="1"/>`,`Tija #${z.id} · ${pairs?pairLabel(z):z.mass===undefined?'contact dublu':z.anchors.length?'grup pe aceeași tijă':'patru ramuri'}`)
 	}
 	for(const z of row.extensions){
 		const [x,y]=z.from,[u,v]=z.to
-		card(row.stems.includes(z.truth)?'stems':'other',z.truth,`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}"/><circle cx="${x}" cy="${y}" r="4"/>`,`Prelungire · ${z.hits}/${z.samples} puncte în mască`)
+		card(row.stems.includes(z.truth)?'stems':'other',z.truth,`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}"/><circle cx="${x}" cy="${y}" r="4"/>`,`${pairs?'Tijă':'Prelungire'} · ${z.hits}/${z.samples} puncte în mască`)
 	}
 	for(const z of row.beamEvidence){
 		const [id,hits]=z.masks.slice().sort((a,b)=>b[1]-a[1])[0]||[]
@@ -61,4 +63,11 @@ for(const row of report){
 for(const [key,title] of Object.entries({heads:'Capete recuperate',stems:'Tije recuperate',beams:'Grinzi recuperate',other:'Prelungiri pe tije deja găsite'})){
 	html+=`<h2 id="${key}">${title} · ${cards[key].length}</h2><section>${cards[key].join('')}</section>`
 }
-fs.writeFileSync('data/int-results/continuity.html',html+'</body></html>')
+fs.writeFileSync('data/int-results/'+stage+'.html',html+'</body></html>')
+
+function pairLabel(z){
+	if(z.direct)return 'contact direct și indirect'
+	if(z.connector)return 'drum indirect'
+	if(z.fragment!==undefined)return 'trăsătură comună'
+	return 'pereche nouă'
+}
