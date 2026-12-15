@@ -888,3 +888,13 @@ Pe W-43, tija recunoscută avea o masă la fiecare extremitate. Din cea interpre
 | Număr de grinzi greșit | 292 | 291 |
 
 Toate corespondențele vechi s-au păstrat. Rămân 249/471 grupuri complete și 49 admise condiționat cu zero erori ritmice observate. Există încă 10 legături cap–tijă greșite și 439 neverificabile în evaluare. Toate cele 33 perechi cu ambele localizări absente din grupurile cu grinzi au cap plin și măști disjuncte. În 22 de cazuri există altă tijă identificată în grup. Pentru perechile cu cerneală comună din aceeași categorie lipsesc doar capul în 37 de cazuri, doar tija în 4 și numai legătura într-un caz. Aceste măsurători provin din același set V1 folosit pentru analiză.
+
+### Două grinzi reunite într-un singur obiect
+
+După beam-turn rulează `sh integral/beam-lanes.sh`. Rezultatele se află în `data/int-results/beam-lanes.json`, `pair-ledger-beam-lanes.json` și `rhythm-beam-lanes.json` în același director.
+
+Pe W-05, cele două trasee între tijele 317 și 318 aveau etichete comune pe graf. Eșantioanele proprii ale primitivelor arată că unul trece direct între extremități, celălalt ajunge prin alt nod la aceleași tije. Acesta explică și diferența dintre numărul de grinzi propus pe fiecare tijă și numărul de legături efective. Traseul principal continuă până la o tijă omisă. Rânduri consecutive o leagă de tija vecină. La capătul opus grinzii, traseul capului se întâlnește cu cel al tijei în graf deși măștile adnotate sunt disjuncte. Nicio cerneală adăugată sau eliminată.
+
+Cele 22 de eșantioane ale capului 103 și 59 ale tijei 315 sunt în măștile respective. Pentru grinzile 466 și 698 sunt 282/282 și 69/70. Numărul de grinzi acoperite rămâne 532, deoarece ambele măști aveau deja eșantioane în obiectul combinat. Acum fiecare grindă are o corespondență distinctă. Auditul integral câștigă trei relații tijă–grindă (1 441), un cap (2 202), o tijă (2 148), o relație cap–tijă (2 170) și un grup complet (250/471). Nu pierde nicio asociere verificată și nu introduce localizări false în cele trei clase. Rămân 32 de perechi cu ambele localizări absente în grupurile cu grinzi.
+
+Testele inversează traseele, subdivid o ramură fără a schimba rasterul, întrerup cerneala și introduc revendicări concurente. Semnalele de ambiguitate se păstrează. Proiecția ritmică admite tot 49 de grupuri condiționate cu zero erori observate.
