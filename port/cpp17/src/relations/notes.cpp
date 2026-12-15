@@ -1038,12 +1038,37 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			}
 			return true;
 		};
+		// (steagul prins sub vârf · sprint MUSCIMA) „Curat” cerea ca nicio altă trăsătură transversală / candidat / cu regiune
+		//  să nu atingă nodurile interioare ale lui A (diezul, becarul: verticala trece prin încrucișări). Steagul însă e adesea
+		//  prins cu un nod SUB vârful liber al tijei (T, nu încrucișare). Pentru capul la capătul k, A rămâne curat și când
+		//  o SINGURĂ astfel de trăsătură Z atinge nodul interior vecin cu celălalt capăt (cel liber), iar Z se TERMINĂ acolo
+		//  (unul dintre capetele ei), nu e tijă, scară, vârf comun, închisă, nu atinge regiuni, iar celălalt capăt al ei e un
+		//  vârf liber (steagul se termină în hârtie; tija adevărată, împerecheată greșit de urmărirea scheletului cu „coada +
+		//  steagul”, continuă în altă cerneală); vârful liber al lui A nu mai atinge nimic. §5 · invariantul: incidența (T, nu
+		//  X) și ordinea pe trăsătură (ultimul nod înaintea vârfului); Pen Test: steagul tras de sub vârf e tot steag; nicio
+		//  mărime. Stratul 3.
+		auto cleanFor = [&](const Stroke& s, int k) {
+			const int nN = (int)s.nodes.size();
+			const int flagIdx = s.nodes.front() == s.ends[k] ? nN - 2 : 1;
+			for (int i = 1; i + 1 < nN; i++) {
+				int nOther = 0; bool okFlag = true;
+				for (int z : strokesAt[s.nodes[i]]) {
+					if (z == s.id || isStaff(z) || !(cand[z] || isTr[z] || touchesRegion(z))) continue;
+					nOther++;
+					const Stroke& Z = strokes[z];
+					if (i != flagIdx || Z.closed || Z.ends.size() != 2 || (Z.ends[0] != s.nodes[i] && Z.ends[1] != s.nodes[i]) || stemOf.count(z) || touchesRegion(z) || ladder[z] || cuspZ[z]) okFlag = false;
+					else if (!freeTip(Z, Z.ends[0] == s.nodes[i] ? Z.ends[1] : Z.ends[0])) okFlag = false;
+				}
+				if (nOther > 1 || (nOther == 1 && !okFlag)) return false;
+				if (nOther == 1) for (int z : strokesAt[s.ends[1 - k]]) if (z != s.id && !isStaff(z)) return false;
+			}
+			return true;
+		};
 		for (const auto& s : strokes) {
 			const int flipK = cand[s.id] && !ladder[s.id] && !s.closed && s.ends.size() == 2 ? flipEnd(s) : -1;
 			if (flipK < 0 && (!cand[s.id] || ladder[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty())) continue;
-			bool clean = true;
-			for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
-			if (!clean) continue;
+			const bool cleanK[2] = {cleanFor(s, 0), cleanFor(s, 1)}; // (steagul prins sub vârf)
+			if (!cleanK[0] && !cleanK[1]) continue;
 			const int rA = fr(s.id);
 			if (!pcs[rA].bad) continue; // A e el însuși o bucată bună
 			{
@@ -1064,6 +1089,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			const double aL = std::hypot(nodes[s.ends[1]].x - nodes[s.ends[0]].x, nodes[s.ends[1]].y - nodes[s.ends[0]].y);
 			for (int k = 0; k < 2; k++) {
 				if (flipK >= 0 && k != flipK) continue;
+				if (!cleanK[k]) continue;
 				const int h = s.ends[k], o = s.ends[1 - k];
 				if (!freeTip(s, h)) continue;
 				const double x = nodes[h].x, y = nodes[h].y;
@@ -1198,12 +1224,14 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			for (const auto& s : strokes) {
 				const int fK = cand[s.id] && !ladder[s.id] && !cuspZ[s.id] && !s.closed && s.ends.size() == 2 ? flipEnd(s) : -1; // (sensul răsturnat)
 				if (fK < 0 && (!cand[s.id] || ladder[s.id] || cuspZ[s.id] || stemOf.count(s.id) || s.closed || s.ends.size() != 2 || !contactsOf(s).empty())) continue;
-				bool clean = true;
-				for (size_t i = 1; i + 1 < s.nodes.size() && clean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { clean = false; break; }
-				if (!clean) continue;
+				const bool cleanK[2] = {cleanFor(s, 0), cleanFor(s, 1)}; // (steagul prins sub vârf)
+				if (!cleanK[0] && !cleanK[1]) continue;
+				bool strictClean = true;
+				for (size_t i = 1; i + 1 < s.nodes.size() && strictClean; i++) for (int z : strokesAt[s.nodes[i]]) if (z != s.id && !isStaff(z) && (cand[z] || isTr[z] || touchesRegion(z))) { strictClean = false; break; }
 				const double aL = std::hypot(nodes[s.ends[1]].x - nodes[s.ends[0]].x, nodes[s.ends[1]].y - nodes[s.ends[0]].y);
 				for (int k = 0; k < 2; k++) {
 					if (fK >= 0 && k != fK) continue;
+					if (!cleanK[k]) continue;
 					const int h = s.ends[k], o = s.ends[1 - k];
 					std::vector<int> st, zs;
 					std::unordered_set<int> seen;
@@ -1227,6 +1255,9 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 						}
 					}
 					if (bad || zs.empty()) continue;
+					// (cu steag prins sub vârf) „coada + steagul” împerecheate greșit arată la fel ca „tija + coada”; acolo capul lipit
+					// trebuie să fie liniuță culcată, nu prelungirea trăsăturii: nicio trăsătură a lui D nu e transversală (T)
+					if (!strictClean) { bool lying = true; for (int z : zs) if (isTr[z]) lying = false; if (!lying) continue; }
 					const int kz = provK(nodes[h].x, nodes[h].y);
 					if (kz < 0) continue;
 					const double vx = nodes[h].x - nodes[o].x, vy = nodes[h].y - nodes[o].y, L2 = vx * vx + vy * vy;

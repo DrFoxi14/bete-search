@@ -628,6 +628,16 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   Măsurate și respinse în aceeași rundă: direcția golului (de-a lungul tijei vs. lateral: 20 adevărate / 10 false au
   golul lateral), golul raportat la mărimea capului (peste 2 diagonale: 10 adevărate / 5 false), inelul desprins drept
   cap gol prin gol (1 adevărat, 2 litere false).
+- **(tijele și capetele scăpate · runda 2: steagul prins sub vârf)** „Curat” (nicio altă trăsătură transversală, candidat
+  ori cu regiune în nodurile interioare ale candidatului) arunca nota cu steag al cărei steag e prins cu un nod SUB vârful
+  liber al tijei. La capul prin gol și la capul lipit, candidatul rămâne curat pentru capul de la capătul k și când o
+  singură astfel de trăsătură atinge nodul interior vecin cu celălalt capăt, se TERMINĂ acolo (T, nu încrucișare), nu e
+  tijă / scară / vârf comun / închisă, nu atinge regiuni, iar celălalt capăt al ei e un vârf liber; vârful liber al
+  candidatului nu mai atinge nimic. Urmărirea scheletului împerechează uneori „coada + steagul” în loc de „tija + coada”
+  (topologic la fel): tija adevărată continuă în altă cerneală (vârful ei nu e liber → refuz), iar capul LIPIT se
+  primește pe această cale doar ca liniuță culcată (nicio trăsătură a lui transversală — prelungirea steagului nu e cap).
+  V1 (față de runda 1): tije găsite 2059 → 2070 din 2337, tije false 402 → 401, capete scăpate 512 → 501, capete false
+  448 → 448; Stratul 4: 15 afirmații, 0 minciuni; `corpus-l4` (+ `--mutate`) și `pentest` identice, fără rebaseline.
 - **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
   partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
   ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când
