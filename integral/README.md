@@ -576,3 +576,22 @@ Treisprezece grinzi au un singur traseu eligibil. Pe W-47, altă grindă include
 Șase dintre grinzile nou acoperite au toate eșantioanele în măștile corespunzătoare. Pe W-47, grinda 410 are doar 207 din 513 eșantioane în mască. Grupul trece verificarea relațiilor, însă segmentarea nu este demonstrată. Pe W-46 rămâne o numărătoare concurentă, iar pe W-48 un cap citit ca gol este legat de o grindă. Rămân 237 de grupuri incomplete, dintre care 60 au doar grinzi nelocalizate și 64 au toate obiectele localizate.
 
 Testele verifică inversarea muchiilor, eliminarea cernelii, contactele concurente și reconectarea extensiei. Auditul compară acoperirea tuturor grinzilor și legăturilor anterioare, componentele complete, capetele, tijele, portativele, graful primitiv și ieșirea L4 anterioară. Cele 43 de proiecții admise condiționat au 114 evenimente și 126 de capete, dintre care 44 necesită confirmarea umplerii. Trei grupuri admise erau deja complete structural în D5. Nu au apărut erori în proiecțiile admise. Etapa este experimentală și nu schimbă aplicația.
+
+### Ramuri terminale pe tije fără cap
+
+După `sh integral/span.sh`, rulează `sh integral/terminal.sh`. Rezultatele pe cele 15 pagini V1 sunt în `data/int-results/terminal.json` și `data/int-results/rhythm-terminal.json`.
+
+O singură tijă din grup nu are cap. Căutăm o ramură cu o cale unică prin tijă între noduri distincte, cu cerneală verificată pe raster. Ramura poate aparține unui evantai de terminații, poate continua dincolo de nodul estimat sau poate reveni printr-o linie de portativ. În cazul extensiei, o tijă vecină cu cap poate avea în comun o porțiune de portativ numai dacă traseul de la joncțiune la terminația liberă a ramurii îi aparține exclusiv ramurii. Geometria originală a tijei rămâne disponibilă. Nodul de contact propus este în jurnal. Eșantionul central al primitivei reprezintă localizarea, fără a decide umplerea, înălțimea muzicală sau durata.
+
+| Indicator V1 | span | terminal |
+|---|---:|---:|
+| Capete principale din 2.542 | 2.176 | 2.179 |
+| Legături cap–tijă corecte | 2.144 | 2.147 |
+| Localizări false cap / tijă / grindă | 387 / 360 / 37 | 387 / 360 / 37 |
+| Legături greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Grupuri complete structural din 471 | 234 | 235 |
+| Proiecții condiționate admise / grupuri modificate față de D5 | 43 / 94 | 44 / 96 |
+
+Pe W-05, toate cele 18 eșantioane sunt în mască și grupul este complet structural. Pe W-45, capul 39 are 26/31 eșantioane în mască, iar capul 118 are 23/23. Ambele puncte reprezentative sunt în măști. Lipsesc relațiile cu grinzile 335 și 364. Grinda propusă pentru al doilea grup include zece tije, deși componenta adnotată are cinci. Ambele grupuri rămân incomplete.
+
+Testul cu extremități suprapuse a descoperit o extensie acceptată eronat. După corecție, testele resping extremitățile coincidente, pierderea cernelii și o primitivă deja atribuită unui cap. Inversarea muchiilor păstrează rezultatul. Auditul verifică toate corespondențele anterioare, setul exact al legăturilor cap–tijă, portativele, graful primitiv și ieșirea L4. Cele 44 de proiecții admise condiționat au 117 evenimente și 129 de capete, dintre care 45 depind de confirmarea umplerii. Auditul lor are zero erori. Rezultatele măsoară etapa experimentală pe V1, fără integrare în aplicație.

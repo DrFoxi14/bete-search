@@ -6,16 +6,17 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const chordPath=process.argv.includes('--chord-path')
-const shaft=process.argv.includes('--shaft')
+const terminal=process.argv.includes('--terminal')
+const shaft=terminal||process.argv.includes('--shaft')
 const branches=shaft||process.argv.includes('--branches')
-const stage=shaft?'shaft':branches?'branches':chordPath?'chord-path':'carrier'
+const stage=terminal?'terminal':shaft?'shaft':branches?'branches':chordPath?'chord-path':'carrier'
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
 const totals=[{},{}],report=[]
 const ids=a=>[...a].sort((a,b)=>a-b)
 const same=(a,b)=>assert.deepEqual(ids(a),ids(b))
 for(const page of pages){
-	const [old,next]=[shaft?'integral-branches':branches?'integral-chord-path':chordPath?'integral-carrier':'integral-partition','integral-'+stage].map((name,i)=>{
+	const [old,next]=[terminal?'integral-span':shaft?'integral-branches':branches?'integral-chord-path':chordPath?'integral-carrier':'integral-partition','integral-'+stage].map((name,i)=>{
 		const dir=root+name,trace={},e=evalPage(page,dir,trace)
 		const measures={heads:e.heads.tpMain,stems:e.stems.found,duplicates:e.stems.dup,beams:e.beams.found,hs:e.headStem.recalled,sb:e.stemBeam.recalled,
 			fpHeads:e.heads.fp.length,fpStems:e.stems.fp.length,fpBeams:e.beams.fp.length,wrongHS:e.headStem.wrong,wrongSB:e.stemBeam.wrong,
@@ -118,6 +119,13 @@ for(const page of pages){
 		if(!shaft)assert.equal(a.inside,a.samples)
 	}
 	assert.deepEqual(next.e.heads.fillConf,expectedFill)
+	if(terminal){
+		for(const key of ['stems','stemIds','beams'])assert.deepEqual(next.trace[key],old.trace[key])
+		for(const key of ['beams','stems','stemBeam'])assert.deepEqual(next.e[key],old.e[key])
+		assert.deepEqual(next.relations.staves,old.relations.staves)
+		assert.deepEqual(next.e.headStem.foundIds.slice().sort(),old.e.headStem.foundIds.concat(
+			additions.map(a=>mapped.get(a.head)+':'+new Map(next.trace.stems).get(a.stem))).sort())
+	}
 	if(branches){
 		const newStems=next.trace.stemIds.filter(i=>!old.trace.stemIds.includes(i))
 		const mappedStems=new Map(next.trace.stems)
@@ -130,7 +138,16 @@ for(const page of pages){
 			assert.deepEqual(t.previous.durations,prior.map(h=>({head:h.id,duration:h.duration})))
 			for(const h of next.relations.heads)if(h.stems.some(i=>members.includes(i)))assert.equal(h.duration,null)
 			const group=components.find(c=>c.stems.includes(mappedStems.get(t.stem)))
-			assert(group&&status(group,next.relations,next).complete)
+			assert(group)
+			if(terminal){
+				const after=status(group,next.relations,next)
+				t.complete=after.complete
+				for(const a of t.additions){
+					const id=mapped.get(a.head),st=mappedStems.get(a.stem)
+					assert(after.heads.includes(id)&&after.hs.some(([h,s])=>h===id&&s===st))
+					assert(!old.e.headStem.foundIds.includes(id+':'+st))
+				}
+			}else assert(status(group,next.relations,next).complete)
 			assert(!status(group,old.relations,old).complete)
 		}
 	}else same(old.trace.stemIds,next.trace.stemIds)
