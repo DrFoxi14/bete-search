@@ -6,8 +6,9 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
-const bay=process.argv.includes('--beam-bay')
-const stages=bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
+const returning=process.argv.includes('--beam-return')
+const bay=returning||process.argv.includes('--beam-bay')
+const stages=returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -22,7 +23,7 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=bay?next.r.signals.filter(a=>a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
+	const changes=bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
 	const flags=changes.filter(t=>t.prior?.flag).map(t=>t.prior.flag)
 	const n=changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
 	if(!n)assert.deepEqual(next.input,old.input)
@@ -45,8 +46,12 @@ for(const page of pages){
 	for(const k of Object.keys(x))if(!['heads','stems','beams','headStem','stemBeam','bars','ledgers','flags','dots','coreFP','cond'].includes(k))
 		assert.deepEqual(y[k],x[k])
 	assert.deepEqual({...next.input,relations:old.r},old.input)
-	for(const k of ['staves','columns','systems','keyFragments','symbols','accidentalEvidence','ownershipConflicts'])assert.deepEqual(next.r[k],old.r[k])
-	assert.deepEqual(next.r.links.accidentalHead,old.r.links.accidentalHead)
+	for(const k of ['staves','columns','systems','keyFragments','ownershipConflicts'])assert.deepEqual(next.r[k],old.r[k])
+	for(const k of ['symbols','accidentalEvidence','accidentalHead']){
+		const a=old.r[k]||old.r.links[k],b=next.r[k]||next.r.links[k]
+		assert.deepEqual(b.slice(0,a.length),a)
+		assert.equal(b.length,a.length+(returning?changes.length:0))
+	}
 	for(const k of ['headStem','stemBeam']){
 		assert.equal(y[k].wrong,x[k].wrong)
 		assert.equal(y[k].unverifiable,x[k].unverifiable)
@@ -114,6 +119,20 @@ for(const page of pages){
 			assert.deepEqual(sig.items,[{kind:'masă',id:m.id}])
 			record(c.line,new Map(next.trace.stems).get(stems[0]))
 		}
+		if(returning){
+			assert(record(c.heads.head,refs[1]))
+			assert(record(c.peer,new Map(next.trace.stems).get(stems[1])))
+			const link=next.r.links.accidentalHead.find(t=>t.head===heads[1])
+			const sign=next.r.symbols.find(s=>s.id===link.symbol)
+			assert(sign.hypothesis&&sign.kind==='becar'&&sign.staff===c.staff)
+			const pts=next.input.res.graph.edges.filter(e=>sign.edges.includes(e.id)).flatMap(e=>e.points)
+			const signs=nodes.filter(t=>t.cls.startsWith('accidental')&&pts.some(p=>inside(t,p)))
+			assert.equal(signs.length,1)
+			const [mark]=signs
+			assert.equal(mark.cls,'accidentalNatural')
+			assert(mark.in.includes(refs[1])&&byId.get(refs[1]).out.includes(mark.id))
+			samples.push({id:mark.id,hits:pts.filter(p=>inside(mark,p)).length,total:pts.length})
+		}
 		for(const [i,p] of (c.parts||[]).entries()){
 			assert(record(p.head,refs[i]))
 			record(p.line,new Map(next.trace.stems).get(stems[i]))
@@ -125,7 +144,13 @@ for(const page of pages){
 			assert(group&&status(group,next.r,next).complete&&!status(group,old.r,old).complete)
 			const b=next.r.beams.find(b=>b.lineId===bar.line)
 			const [id]=new Map(next.trace.beams).get(b.id)
-			assert(group.beams.includes(id)&&record(bar.line,id))
+			assert(group.beams.includes(id))
+			const allInside=record(bar.line,id)
+			if(returning&&bar.line===c.main){
+				const pts=next.input.res.graph.edges.find(e=>e.id===c.mainEdge).points
+				assert(pts.length&&pts.every(p=>inside(byId.get(id),p)))
+				samples.at(-1).jointSamples=pts.length
+			}else assert(allInside)
 			for(const i of bar.members){
 				const link=next.r.links.beamStem.find(t=>t.stemId===stems[i]&&t.beamId===b.id)
 				assert.equal(link.contact,i===bar.detached?'detached':'joint')

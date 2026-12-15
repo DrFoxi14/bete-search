@@ -964,3 +964,13 @@ Prima masă din fiecare pereche are de ambele părți contact cu același rând.
 | Număr de grinzi greșit | 290 | 289 |
 
 Rămân 23 de perechi cu ambele localizări absente în grupurile cu grinzi. Pentru 19 există altă tijă recunoscută în același grup. În toate clasele de localizări și relații urmărite s-au păstrat corespondențele anterioare. Proiecția ritmică rămâne la 49 de grupuri admise condiționat cu zero erori observate. Nu se atribuie durate noi. Aceste rezultate descriu V1 folosit pentru dezvoltare.
+
+### Grindă parțială suprapusă cu un rând și becar lipit de cap
+
+După beam-bay rulează `sh integral/beam-return.sh`. Rezultatele se află în `data/int-results/beam-return.json`, `pair-ledger-beam-return.json` și `rhythm-beam-return.json` în același director.
+
+Pe W-21, două muchii au aceleași extremități. Eșantioanele rândului se regăsesc pe una, ale unei primitive libere pe cealaltă. Circuitul se închide prin ambele tije și grinda principală. Capul 103 și punctul 481 au în comun un fragment al ultimului rând. Verificarea urmărește conectivitatea maselor inclusiv în raster. Ramura capului 102 ajunge direct la un contur închis cu două prelungiri opuse. Becarul rămâne ipoteză asociată acestui cap. Nu se modifică înălțimea sau durata.
+
+Referința confirmă cele două legături cap–tijă, cele trei legături tijă–grindă, punctul și asocierea becarului 518. Dintre eșantioanele conturului cu prelungiri, 79/80 sunt în masca becarului. Pentru grinda principală 445, 52/64 eșantioane ale primitivei și 39/39 ale muchiei dintre contacte sunt în mască. Pentru grinda parțială 446, 17/17 eșantioane ale primitivei sunt în mască. Acoperirea parțială a primei primitive rămâne vizibilă în audit.
+
+Pe cele 15 pagini, capetele cresc de la 2 213 la 2 215, tijele de la 2 158 la 2 160, grinzile de la 538 la 540, punctele de la 118 la 119. Relațiile cap–tijă cresc de la 2 182 la 2 184 și cele tijă–grindă de la 1 455 la 1 458. Grupurile complete structural cresc de la 255 la 256. Toate corespondențele vechi s-au păstrat. Nu au apărut localizări false noi în clasele urmărite. Rămân 21 de perechi cu ambele localizări lipsă în grupurile cu grinzi. Proiecția ritmică admite tot 49 de grupuri condiționate cu zero erori observate.
