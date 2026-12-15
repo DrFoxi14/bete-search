@@ -20,7 +20,7 @@
    depășire-aritmetică) expun: nu sunt minciuni.
 
    --mutate: autotestul gărzii — fiecare afirmație corectă e stricată în felurile în care Stratul 4 ar putea minți (o
-   durată, o notă omisă, un eveniment străin, „ambiguu” fără adevăr); fiecare mutație trebuie prinsă (altfel cod 3).
+   durată, tipul notă/pauză, o notă omisă, un eveniment străin, „ambiguu” fără adevăr); fiecare mutație trebuie prinsă (altfel cod 3).
 
    Ieșirea: raportul pe familii (tipar / mână), lista minciunilor, amprenta verdictelor pe măsură (scena, portativul,
    indexul, verdictul, regula, valorile) — ca matricea Pen Test-ului. Cod 1 la orice minciună sau eroare; 2 dacă amprenta
@@ -140,6 +140,13 @@ for (const scn of scenes) {
 			if (!nt) { why.push(`fantomă ev${e.id}`); continue; }
 			if (nt.mi !== ti) { why.push(`străin ev${e.id} (nota m${nt.mi})`); continue; }
 			if (seen.has(nt.k)) { why.push(`dublură ev${e.id}/ev${seen.get(nt.k).id}`); continue; }
+			const expected = nt.n.rest ? 'pauză' : 'notă';
+			if (e.kind === 'nedecis' && m.verdict === 'ambiguu') {
+				const signal = G.signals?.[e.symbol];
+				const variable = B.variables.find(v => v.kind === 'citire-concurentă' && v.signal === e.symbol && v.events.includes(e.id));
+				const allowed = variable?.value === null && variable.options.includes(0) && variable.options.includes(1);
+				if (!allowed || (expected === 'pauză' && signal?.alternative?.class !== 'pauză')) why.push(`ev${e.id} fără alternativa ${expected}`);
+			} else if (e.kind !== expected) why.push(`ev${e.id} tip ${e.kind} ≠ ${expected}`);
 			seen.set(nt.k, e);
 		}
 		tm.notes.forEach((n, k) => { if (!seen.has(k)) why.push(`omisă ${n.n} (${n.dur})`); });
@@ -175,6 +182,10 @@ for (const scn of scenes) {
 		// (--mutate) afirmația corectă, stricată: fiecare mutație trebuie prinsă
 		const ev0 = evs.find((e) => e.value != null || (e.options && e.options.length));
 		const muts = [];
+		for (const e of evs) {
+			const kind = evNote(e).n.rest ? 'notă' : 'pauză';
+			muts.push(['tip-în-' + kind, m, new Map([...evById, [e.id, { ...e, kind }]])]);
+		}
 		if (ev0) muts.push(['durată', m, new Map([...evById, [ev0.id, Object.assign({}, ev0, ev0.options && ev0.options.length ? { options: ev0.options.map(twice) } : { value: twice(ev0.value) })]])]);
 		if (m.events.length) muts.push(['notă-omisă', Object.assign({}, m, { events: m.events.slice(1) }), evById]);
 		const other = (B.measures || []).find((q) => q !== m && q.events.length);
