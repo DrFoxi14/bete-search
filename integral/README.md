@@ -814,3 +814,27 @@ Prima separare a lăsat fără proprietar cerneală a barei 508 și a liniei sup
 | Grupuri complete din 471 | 246 | 247 |
 
 Auditul verifică păstrarea tuturor corespondențelor anterioare, a grupurilor complete și a ieșirii L4. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică. Testele inversează traseele, întrerup separat cerneala rândului, grinzilor, tijelor, masei și barei și introduc contact concurent pentru grinda scurtă. Pe V1 avem un singur exemplu pozitiv pentru această configurație. Numărul de perechi cu cap plin și cerneală comună din grupuri cu grinzi unde lipsesc ambele localizări a scăzut de la nouă la șapte.
+
+### Bară confundată cu tija unui acord și puncte de prelungire
+
+După `sh integral/through-row.sh` rulează `sh integral/bar-chords.sh`. Rezultatele se află în `data/int-results/bar-chords.json`, `pair-ledger-bar-chords.json` și `rhythm-bar-chords.json` în același director.
+
+Pe W-43, o bară atribuită unui singur portativ continuă printr-o primitivă comună până la o altă tijă. Ambele traversează aceleași rânduri în ordine. Fiecare are o ramură laterală și o ramificație dincolo de ultimul rând. Cerem un traseu continuu și o singură ramură liberă de grindă pe una dintre tije. Retragem bara numai în absența unei coloane care o folosește ca limită. Păstrăm în semnal bara și înregistrările anterioare, actualizăm intervalele locale și menținem avertismentul de nealiniere. Nu stabilim duratele.
+
+Toate eșantioanele celor patru primitive de cap se află în măștile 189–192. Tijele 566 și 567 și grinzile 575 și 576 completează grupul. La grinda principală 106 din 120 de eșantioane se află în mască, la cea parțială toate cele 14. Auditul folosește incidența tijă–grindă. Adnotările nu leagă direct capul 190 de grinda 575, deși capul 189 de pe aceeași tijă are această legătură.
+
+Pentru un acord urmat de altă tijă pe aceeași grindă, verificăm ordinea capetelor și a maselor izolate. Cerem pentru fiecare cap câte o singură masă în același spațiu, fără o bară sau un alt cap între acorduri. Folosim toate rândurile paginii pentru a separa spațiile exterioare. Prima variantă lua în calcul și o pată de sub portativul următor. Testele întrerup traseele și cerneala maselor, introduc o bară, o coloană, o pată concurentă sau un alt proprietar și inversează muchiile. Auditul confirmă legăturile în ambele sensuri și toți pixelii punctelor 605 și 606, respectiv 28 și 29. Cele două puncte formează o singură ipoteză de acord punctat. Rămâne deschisă alternativa fără punct.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 190 | 2 194 |
+| Tije distincte regăsite din 2 337 | 2 139 | 2 141 |
+| Grinzi regăsite din 703 | 525 | 527 |
+| Bare false | 19 | 18 |
+| Puncte de prelungire regăsite | 114 | 116 |
+| Ipoteze false de punct | 27 | 27 |
+| Relații cap–tijă regăsite din 2 540 | 2 158 | 2 162 |
+| Relații tijă–grindă regăsite din 1 902 | 1 424 | 1 427 |
+| Grupuri complete din 471 | 247 | 248 |
+
+Nicio asociere corectă anterioară nu s-a pierdut. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică. Pe V1 ambele reguli au un singur grup pozitiv. Rămân patru perechi cu cap plin și cerneală suprapusă în grupuri cu grinzi unde lipsesc ambele localizări. Al patrulea cap recuperat pe W-43 nu avea suprapunere cu tija în măștile adnotate.
