@@ -327,13 +327,40 @@ async function browser(base) {
 		const up = await ev(`(async () => { const b = await (await fetch('/api/demos/P5-1/image.png')).blob(); document.querySelector('#meterSel').value = '4/4'; await IDSRApp.openImageFile(new File([b], 'P5-1.png', { type: 'image/png' }));
 			const a = IDSRApp.S.bytes, c = new Uint8Array(await (await fetch('/api/demos/P5-1/scene.idsr')).arrayBuffer()); return { same: a.length === c.length && a.every((x, i) => x === c[i]), err: document.querySelector('#status').classList.contains('err') }; })()`);
 		ok(up.same && !up.err, 'browser: imagine încărcată → .idsr identic cu demo-ul ' + JSON.stringify(up));
+		const locked = await ev(`(async () => {
+			const sel = document.querySelector('#meterSel');
+			const pending = IDSRApp.loadDemo('P5-1');
+			const during = sel.disabled;
+			await pending;
+			return during && !sel.disabled;
+		})()`);
+		ok(locked, 'browser: metrul este blocat numai cât timp se încarcă documentul');
+		// Aceeași partitură ca în relations-cpp. Comparația rămâne valabilă când motorul recuperează grinzile.
+		const beamScene = require('./relations.js').score(0);
+		const hdr = { width: beamScene.w, height: beamScene.h, format: 'gray-f32le', meter: '5/4' };
+		const encoded = spawnSync(engine.BIN, ['--encode-idsr'], { input: Buffer.concat([Buffer.from(JSON.stringify(hdr) + '\n'), Buffer.from(beamScene.g.buffer, beamScene.g.byteOffset, beamScene.g.byteLength)]) });
+		if (encoded.status !== 0) throw new Error(encoded.stderr.toString());
+		const diff = await ev(`(async () => {
+			const bytes = Uint8Array.from(atob('${encoded.stdout.toString('base64')}'), x => x.charCodeAt(0));
+			await IDSRApp.openIdsrFile(new File([bytes], 'grinzi.idsr'));
+			const d = IDSRApp.S.doc, pane = document.querySelector('#pane-insp');
+			const summary = pane.textContent;
+			const rows = d.musc.events.filter(e => e.stem !== null).map(e => {
+				const n = d.geom.beams.filter(b => b.stems.includes(e.stem)).length;
+				IDSRApp.select('stem', e.stem);
+				const text = 'MUSC ' + e.beamCount + ' · GEOM ' + n;
+				return n === e.beamCount ? !pane.textContent.includes('diferență de grinzi') : summary.includes('Tija ' + e.stem + ' · ' + text) && pane.textContent.includes(text);
+			});
+			return { meter: document.querySelector('#meterSel').value, rows };
+		})()`);
+		ok(diff.meter === '5/4' && diff.rows.length && diff.rows.every(Boolean), 'browser: metru din fișier și diferențe MUSC/GEOM ' + JSON.stringify(diff));
 		// .idsr local, apoi unul corupt (refuzat, documentul rămâne)
-		const loc = await ev(`(async () => { const b = await (await fetch('/api/demos/P8-4/scene.idsr')).arrayBuffer(); const u = new Uint8Array(b); await IDSRApp.openIdsrFile(new File([u], 'x.idsr')); const n1 = IDSRApp.S.name; const v = u.slice(); v[200] ^= 1; await IDSRApp.openIdsrFile(new File([v], 'corupt.idsr'));
+		const loc = await ev(`(async () => { const b = await (await fetch('/api/demos/P8-4/scene.idsr')).arrayBuffer(); const u = new Uint8Array(b); await IDSRApp.openIdsrFile(new File([u], 'x--2.idsr')); const n1 = IDSRApp.S.name; const v = u.slice(); v[200] ^= 1; await IDSRApp.openIdsrFile(new File([v], 'corupt.idsr'));
 			return { n1, n2: IDSRApp.S.name, status: document.querySelector('#status').textContent, err: document.querySelector('#status').classList.contains('err'), noImage: !IDSRApp.S.image }; })()`);
-		ok(loc.n1 === 'x.idsr' && loc.n2 === 'x.idsr' && loc.err && /\[crc\]/.test(loc.status) && loc.noImage, 'browser: .idsr local + corupt refuzat ' + JSON.stringify(loc));
+		ok(loc.n1 === 'x--2.idsr' && loc.n2 === 'x--2.idsr' && loc.err && /\[crc\]/.test(loc.status) && loc.noImage, 'browser: .idsr local + corupt refuzat ' + JSON.stringify(loc));
 		// export SVG 1:1
-		const svg = await ev(`(async () => { let got = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { got = b; return o(b); }; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {}; IDSRApp.exportSvg(); URL.createObjectURL = o; HTMLAnchorElement.prototype.click = c; const t = await got.text(); return { ok: /^<\\?xml/.test(t) && t.includes('viewBox="-0.5 -0.5 ' + IDSRApp.S.doc.file.width + ' ' + IDSRApp.S.doc.file.height + '"'), hits: /hit|data-kind/.test(t), heads: (t.match(/<ellipse/g) || []).length, want: IDSRApp.S.doc.geom.heads.length }; })()`);
-		ok(svg.ok && !svg.hits && svg.heads === svg.want, 'browser: export SVG 1:1 ' + JSON.stringify(svg));
+		const svg = await ev(`(async () => { let got = null; const o = URL.createObjectURL; URL.createObjectURL = (b) => { got = b; return o(b); }; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {}; IDSRApp.exportSvg(); URL.createObjectURL = o; HTMLAnchorElement.prototype.click = c; const t = await got.text(); return { valid: !new DOMParser().parseFromString(t, "image/svg+xml").querySelector("parsererror"), ok: /^<\\?xml/.test(t) && t.includes('viewBox="-0.5 -0.5 ' + IDSRApp.S.doc.file.width + ' ' + IDSRApp.S.doc.file.height + '"'), hits: /hit|data-kind/.test(t), heads: (t.match(/<ellipse/g) || []).length, want: IDSRApp.S.doc.geom.heads.length }; })()`);
+		ok(svg.valid && svg.ok && !svg.hits && svg.heads === svg.want, 'browser: export SVG 1:1 ' + JSON.stringify(svg));
 		// redarea: poziția avansează, cursorul e vizibil, Stop revine la 0
 		const pl = await ev(`(async () => { await IDSRApp.loadDemo('sint-tipar-3m'); const p = IDSRApp.player; document.querySelector('#btnPlay').click(); await new Promise((r) => setTimeout(r, 700)); const q = p.position(), st = p.state, cur = [...document.querySelectorAll('#layerCursor line')].some((l) => l.getAttribute('visibility') === 'visible'); document.querySelector('#btnStop').click(); return { q, st, cur, after: [p.state, p.position()] }; })()`);
 		ok(pl.st === 'playing' && pl.q > 0.5 && pl.cur && pl.after[0] === 'stopped' && pl.after[1] === 0, 'browser: redare ' + JSON.stringify(pl));

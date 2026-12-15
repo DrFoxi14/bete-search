@@ -32,7 +32,7 @@
 
 	// ------------------------------------------------------------------ stare / mesaje
 	function status(msg, err = false) { const s = $('#status'); s.textContent = msg; s.classList.toggle('err', !!err); s.title = msg; }
-	function busy(on, text) { S.busy = on; $('#busy').hidden = !on; if (text) $('#busyText').textContent = text; }
+	function busy(on, text) { S.busy = on; $('#meterSel').disabled = on; $('#busy').hidden = !on; if (text) $('#busyText').textContent = text; }
 
 	// ------------------------------------------------------------------ indexuri peste document
 	function buildIndex(d) {
@@ -59,6 +59,14 @@
 		}
 		for (const c of d.perf.clefs) I.clef.set(c.staff, c);
 		I.F = d.head.frame ? { d: d.head.frame.d0, n: d.head.frame.n0, sign: d.head.frame.sign } : null;
+		const drawn = new Map();
+		for (const b of I.beam.values()) for (const stem of new Set(b.stems)) drawn.set(stem, (drawn.get(stem) || 0) + 1);
+		I.beamDifferences = new Map();
+		for (const e of d.musc.events) {
+			if (e.stem === null) continue;
+			const count = drawn.get(e.stem) || 0;
+			if (count !== e.beamCount) I.beamDifferences.set(e.id, `MUSC ${e.beamCount} · GEOM ${count}`);
+		}
 		return I;
 	}
 	const verdictOfEvent = (e) => { if (!e || e.measure === null) return null; const v = S.idx.verdict.get(e.measure); return v ? v.verdict : null; };
@@ -529,6 +537,7 @@
 			e.sources.length && ['surse', esc(e.sources.join(', '))],
 			e.why.length && ['necitit pentru că', esc(e.why.join(', '))],
 			['grinzi', String(e.beamCount)],
+			S.idx.beamDifferences.has(e.id) && ['diferență de grinzi', `<span class="pill v-ambiguu">${S.idx.beamDifferences.get(e.id)}</span>`],
 			e.flags > 0 && ['steaguri (ipoteză)', hypTxt(e, 'steag-ambiguu', e.flags === 1 ? '1 steag' : e.flags + ' steaguri')],
 			e.dots > 0 && ['puncte (ipoteză)', hypTxt(e, 'punct-ambiguu', e.dots === 1 ? '1 punct' : e.dots + ' puncte')],
 			['măsura', e.measure === null ? 'nedelimitat' : link('measure', e.measure, measureName(e.measure))],
@@ -636,7 +645,10 @@
 				['redare', `${d.perf.notes.length} note · ${esc(d.perf.total)} pătrimi · ${fmt(d.perf.totalSec, 2)} s la 120 BPM · sincronizată pe coloane`],
 				['chei', clefSummary(d)],
 				!d.ambg.ok && ['Stratul 4', `<span class="pill v-contradicție">eroare</span> ${esc(d.ambg.error)}`],
-			]) + systemsBlock(d) + (d.ambg.alternatives.length ? '<h3>Alternativele Stratului 3</h3>' + d.ambg.alternatives.map((a, i) => altBlock(i)).join('') : '')
+			]) + (S.idx.beamDifferences.size ? '<h3>Grinzi cu număr diferit în desen și în eveniment</h3>' + [...S.idx.beamDifferences].map(([id, diff]) => {
+				const stem = S.idx.event.get(id).stem;
+				return link('stem', stem, 'Tija ' + stem) + ' · ' + diff;
+			}).join('<br>') : '') + systemsBlock(d) + (d.ambg.alternatives.length ? '<h3>Alternativele Stratului 3</h3>' + d.ambg.alternatives.map((a, i) => altBlock(i)).join('') : '')
 				+ (d.ambg.staffSignals.length || d.ambg.scoreSignals.length ? '<h3>Semnale</h3>' + jsonBlock(d.ambg.staffSignals.concat(d.ambg.scoreSignals)) : '')
 				+ '<p class="note">Clic pe o măsură, o notă, o tijă, o grindă sau o bară pentru datele exacte.</p>' + s1Summary();
 			return;
@@ -903,7 +915,12 @@
 		// un fișier refuzat nu atinge nimic din ce e deschis
 		try { window.IDSR.decode(bytes); } catch (e) { status(`.idsr refuzat: [${e.code || 'eroare'}] ${e.message}${e.offset !== undefined ? ' (octetul ' + e.offset + ')' : ''}`, true); return; }
 		setImage(null); S.demo = null; $('#demoSel').value = ''; S.viewFor = null;
-		if (setDoc(bytes, file.name)) status($('#status').textContent + ' · fără imaginea originală (atașeaz-o cu „Imagine pentru suprapunere”)');
+		if (!setDoc(bytes, file.name)) return;
+		const meter = S.doc.head.meter, sel = $('#meterSel');
+		const value = meter.num > 0 && meter.den > 0 ? meter.num + '/' + meter.den : 'auto';
+		if (![...sel.options].some(o => o.value === value)) sel.add(new Option(value, value));
+		sel.value = value;
+		status($('#status').textContent + ' · fără imaginea originală (atașeaz-o cu „Imagine pentru suprapunere”)');
 	}
 	async function attachOverlay(file) {
 		if (!S.doc) return;
@@ -948,7 +965,7 @@
 		for (const n of g.querySelectorAll('[data-kind]')) { n.removeAttribute('data-kind'); n.removeAttribute('data-id'); }
 		const size = mm ? `width="${W * mm}mm" height="${H * mm}mm"` : `width="${W}" height="${H}"`;
 		const note = `IDSR .idsr v1 · ${esc(S.name)} · 1:1 · ${mm ? mm + ' mm/unitate (' + d.file.precision + ')' : 'scară relativă: 1 unitate = 1 pixel sursă'}`;
-		const s = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="-0.5 -0.5 ${W} ${H}">\n<!-- ${note} -->\n<rect x="-0.5" y="-0.5" width="${W}" height="${H}" fill="#ffffff"/>\n<g color="#000000">${g.innerHTML}</g>\n</svg>\n`;
+		const s = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="-0.5 -0.5 ${W} ${H}">\n<desc>${note}</desc>\n<rect x="-0.5" y="-0.5" width="${W}" height="${H}" fill="#ffffff"/>\n<g color="#000000">${g.innerHTML}</g>\n</svg>\n`;
 		download(new Blob([s], { type: 'image/svg+xml' }), (S.name || 'idsr').replace(/\.idsr$/, '') + '-1la1.svg');
 		status(`SVG 1:1 exportat: ${mm ? fmt(W * mm, 2) + ' × ' + fmt(H * mm, 2) + ' mm' : W + ' × ' + H + ' px (scară relativă — introdu dpi pentru mm)'}`);
 	}
