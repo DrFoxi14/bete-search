@@ -670,6 +670,14 @@ Out run(const In& in0, const Meter& meter) {
 	//     deducția poate susține o dovadă directă (Σ = T, fără nicio alegere), dar ecuația nu alege între citiri sprijinite
 	//     pe o deducție — două necunoscute (ce n-a citit Stratul 3 și ce a dedus) se pot compensa în sumă (V1 W-07 p3 m4:
 	//     punctul de prelungire nevăzut pe linia portativului + vocea a doua; trei „soluții”, niciuna adevărată).
+	// O ramură nouă pe aceeași tijă nu schimbă suma duratelor.
+	// Ecuația nu îi verifică existența, nici în măsura gazdă.
+	std::set<int> branchStems, branchMeasures;
+	for (const auto& sg : in0.signals) if (sg.kind == "ramură-acord") for (int sid : sg.stems) branchStems.insert(sid);
+	for (const auto& e : o.events) if (branchStems.count(e.stem)) {
+		if (e.measure >= 0) branchMeasures.insert(e.measure);
+		if (e.away >= 0) branchMeasures.insert(e.away);
+	}
 	std::set<int> deducedM;
 	{
 		std::set<int> ded;
@@ -689,6 +697,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if ((v == "rezolvat-prin-ecuație" || v == "ambiguu") && deducedM.count(m.id)) rule = "b8";
+		else if ((claims || v == "rezolvat-prin-tuplet-implicit") && branchMeasures.count(m.id)) rule = "ramură-acord";
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }

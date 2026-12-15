@@ -1571,6 +1571,88 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					}
 				}
 			}
+			// Acord cu cap-liniuță. În ordinea de la cap spre extremitatea liberă
+			// apar un rând, o ramură cu capăt propriu, apoi o traversare simplă
+			// a unui rând. Ramura revine spre cap, pe aceeași parte a tijei.
+			// Strângem martorii înainte de a atribui cerneală. O ramură fără
+			// contact cu un rând cere un martor direct pe aceeași punte.
+			struct Branch { int stem, stroke; bool row; };
+			std::vector<Branch> branches;
+			auto onRow = [&](int n) {
+				for (int z : strokesAt[n]) if (isStaff(z)) return true;
+				return false;
+			};
+			for (const auto& st : stems) {
+				if (st.free < 0 || st.regions.empty()) continue;
+				const auto& s = strokes[st.stroke];
+				const int step = st.free ? 1 : -1;
+				const int first = st.free ? st.iHi : st.iLo;
+				const int last = st.free ? (int)s.nodes.size() - 1 : 0;
+				if (first == last) continue;
+				const auto& h = nodes[s.nodes[first]];
+				const auto& f = nodes[s.nodes[last]];
+				auto side = [&](double x, double y) { return (x - h.x) * (f.y - h.y) - (y - h.y) * (f.x - h.x); };
+				int stop = last;
+				for (int i = last - step; i != first; i -= step) {
+					const int n = s.nodes[i];
+					if (!onRow(n)) continue;
+					bool plain = true;
+					for (int z : strokesAt[n]) if (z != s.id && !isStaff(z)) plain = false;
+					if (plain) { stop = i; break; }
+				}
+				if (stop == last) continue;
+				bool crossed = false;
+				for (int i = first + step; i != stop; i += step) {
+					const int n = s.nodes[i];
+					if (!crossed) { crossed = onRow(n); continue; }
+					for (int z : strokesAt[n]) {
+						if (isStaff(z) || z == s.id || stemOf.count(z) || dashZ[z] || C.symStroke[z] >= 0 || touchesRegion(z)) continue;
+						const auto& q = strokes[z];
+						if (q.closed || q.ends.size() != 2 || !contains(q.ends, n)) continue;
+						const auto& t = nodes[q.ends[q.ends[0] == n ? 1 : 0]];
+						const auto& a = nodes[n];
+						if ((t.x - a.x) * (f.x - h.x) + (t.y - a.y) * (f.y - h.y) >= 0) continue;
+						bool clean = true, row = false;
+						for (int k : q.nodes) {
+							if (onRow(k)) row = true;
+							if (k != n) for (int b : strokesAt[k]) if (b != z && !isStaff(b)) clean = false;
+						}
+						if (!clean) continue;
+						bool linked = false;
+						for (int id : st.regions) {
+							const auto& r = regions[id];
+							if (side(r.x, r.y) * side(t.x, t.y) <= 0) continue;
+							for (int v : r.ring ? r.nodes : masses[r.mass].nodes) if (contains(s.nodes, v)) linked = true;
+						}
+						if (linked) branches.push_back({st.id, z, row});
+					}
+				}
+			}
+			auto witness = [&](const Branch& b) {
+				const auto& st = stems[b.stem];
+				const int ri = AM.ribOf[st.stroke];
+				if (ri < 0) return false;
+				for (const auto& a : RB[ri].atts) {
+					if (!terminal(RB[ri], a, st.free)) continue;
+					for (const auto& c : branches) {
+						if (!c.row || c.stem == b.stem) continue;
+						const auto& mate = stems[c.stem];
+						const int j = AM.ribOf[mate.stroke];
+						if (j < 0 || !noDirect(ri, j)) continue;
+						const auto* other = RB[j].with(a.comp);
+						if (other && terminal(RB[j], *other, mate.free)) return true;
+					}
+				}
+				return false;
+			};
+			for (const auto& b : branches) {
+				if (!b.row && !witness(b)) continue;
+				const int rid = dashRegion({b.stroke});
+				if (rid < 0) continue;
+				stems[b.stem].regions.push_back(rid);
+				signals.push_back(jobj({{"kind", jstr("ramură-acord")}, {"stems", jints({b.stem})}, {"regions", jints({rid})},
+					{"note", jstr(b.row ? "Ramură între traversări, cu contact pe rând. Acord de verificat." : "Ramură între traversări, cu martor pe puntea comună. Acord de verificat.")}}));
+			}
 			resetContacts();
 		}
 	}

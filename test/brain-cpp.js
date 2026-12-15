@@ -242,6 +242,13 @@ const CASES = [
 		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1', `${M(B).verdict}, exces ${M(B).exces}`], [!M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'fără posibil-polifonie']] },
 	{ name: 'acordul = o tijă: trei capete pe o tijă se numără o dată', meter: '2/4', make: () => { const g = base(); g.note({ u: 3, heads: [{}, { du: 0.3 }, { du: -0.3 }] }); g.q(6); return g; },
 		check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '2', `${M(B).verdict}, Σ ${M(B).total}`], [B.events.length === 2 && B.events[0].heads.length === 3, `${B.events.length} evenimente`]] },
+	{ name: 'o ramură de acord neverificată împiedică dovada chiar dacă suma rămâne exactă', meter: '2/4', make: () => {
+		const g = base();
+		const sid = g.note({ u: 3, heads: [{}, { du: 0.3 }] });
+		g.G.signals.push({ kind: 'ramură-acord', stems: [sid], heads: [g.G.stems[sid].heads[1]] });
+		g.q(6);
+		return g;
+	}, check: (B) => incomplete(B, 0, 'dovedit', 'ramură-acord') },
 	{ name: 'acord gol + plin pe aceeași tijă → necitit (acord-contradictoriu)', meter: '4/4', make: () => { const g = base(); g.note({ u: 3, heads: [{ hollow: true }, {}] }); g.h(6); return g; },
 		check: (B) => [[M(B).verdict === 'necitit' && B.events[0].why.includes('acord-contradictoriu'), `${M(B).verdict}, de ce: ${B.events[0].why}`], [M(B).total === null && M(B).sumReadable === '2', `total ${M(B).total}, suma citită ${M(B).sumReadable}`]] },
 	{ name: 'intervale deschise: început Σ < T → parțială; sfârșit Σ = T → dovedit; Σ > T → contradicție', meter: '4/4', make: () => { const g = new GB().staff(0); g.bar([0], 10); g.bar([0], 20); g.q(5); g.h(12); g.h(15); g.h(22); g.h(25); g.q(28); return g; },
