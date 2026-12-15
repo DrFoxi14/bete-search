@@ -638,6 +638,25 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   primește pe această cale doar ca liniuță culcată (nicio trăsătură a lui transversală — prelungirea steagului nu e cap).
   V1 (față de runda 1): tije găsite 2059 → 2070 din 2337, tije false 402 → 401, capete scăpate 512 → 501, capete false
   448 → 448; Stratul 4: 15 afirmații, 0 minciuni; `corpus-l4` (+ `--mutate`) și `pentest` identice, fără rebaseline.
+- **(tijele și capetele scăpate · runda 3: capul înghițit de linia portativului)** Când linia portativului taie capul
+  plin, Stratul 1 nu mai are nicio masă acolo; harta de atașamente pe cerneală vede însă lobul de la capătul trăsăturii
+  (dovada de cap de la tija din punte), iar până acum ea era folosită doar la tijele prinse de o grindă. Semnalul
+  `cap-lob-pe-cerneală` {stems, regions, note}: un candidat (T, P) curat, fără regiune, e tijă cu capul în lob dacă
+  (i) harta dă un lob la EXACT un capăt al lui și nimic la celălalt; (ii) componenta lobului e doar a lui și niciun alt
+  candidat n-o cere; (iii) capătul cu lobul n-are schelet propriu în afara rândurilor (capul cu schelet rămâne al
+  regulilor pe schelet), celălalt capăt e vârf gol, nodurile dintre ele ating doar rânduri; (iv) lobul își acoperă
+  treapta și marchează o singură poziție (întinderea pe normală ≥ ½ și < 1 S) și e mai mic decât tija (diagonala cutiei
+  lui în cadrul θ sub coarda trăsăturii); (v) lobul stă lateral: centrul cutiei lui cade în afara benzii de cerneală a
+  tijei (jumătate din lățimea ei proprie), de oricare parte. Regiunea capului: masa Stratului 1 din componentă, dacă e
+  una; altfel cerneala componentei. Măsurat și respins pe V1 (regula fără (iii)–(v) dădea 24 adevărate și 24 false):
+  grosimea lobului față de lățimea tijei (capetele tăiate de linie și capetele-liniuță sunt la fel de subțiri ca arcul
+  unui legato), scheletul care continuă din capăt (îl au și capetele, și legato-urile); partea pe care stă capul față de
+  tijă ar fi despărțit 23 / 9, dar e chiralitate (P6c) și n-a fost folosită. Rămân nefăcute cele 15 capete adevărate cu
+  schelet propriu la capăt (liniuțe trase din vârful tijei), de nedespărțit deocamdată de începutul abrupt al unui
+  legato. V1 (față de runda 2): tije găsite 2070 → 2078 din 2337, tije false 401 → 401, capete scăpate 501 → 493,
+  capete false 448 → 448; Stratul 4: 15 afirmații, 0 minciuni. **Rebaseline `corpus-l4`** (56e35321b202abe2 →
+  d5fa56ff316ce6b3): o singură diferență, `F7.tipar-greu.0 p0 m1` incomplet → dovedit 1 1 1 1, corect (afirmații
+  102 → 103, corecte 102 → 103, 0 minciuni); `--mutate` prinde tot (103/103, 103/103, 72/72, 103/103); `pentest` identic.
 - **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
   partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
   ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când

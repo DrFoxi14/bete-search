@@ -1781,6 +1781,98 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					}
 				}
 			}
+			// (capul-lob pe cerneală · sprint MUSCIMA) Capul plin înghițit de o linie de portativ: Stratul 1 nu mai vede nicio
+			//  masă (linia taie pata), dar harta de atașamente pe cerneală vede lobul de la capătul trăsăturii. Un candidat
+			//  (T, P) curat, fără regiune și care nu e ramura unei tije, e tijă cu capul în lob dacă:
+			//   (i)   la EXACT un capăt al lui harta dă un lob (aceeași dovadă de cap ca la tija din punte: componentă liberă în
+			//         zona capătului — lipită ori prin gol —, ieșită lateral din coarda lui), iar la celălalt capăt nimic;
+			//   (ii)  componenta e doar a lui (nicio altă panglică n-o atinge) și niciun alt candidat n-o cere;
+			//   (iii) capătul cu lobul n-are schelet propriu în afara rândurilor (capul cu schelet e al regulilor pe schelet:
+			//         liniuța, cotul, capul lipit), celălalt capăt e vârf gol, iar nodurile dintre ele ating doar rânduri;
+			//   (iv)  lobul își acoperă treapta și marchează o singură poziție (întinderea lui pe normală: ≥ ½ și < 1, în S al
+			//         portativului panglicii) și e mai mic decât tija (diagonala cutiei lui în cadrul θ < coarda trăsăturii);
+			//   (v)   lobul stă LATERAL: centrul cutiei lui cade în afara benzii de cerneală a tijei (jumătate din lățimea ei
+			//         proprie, mediana rulărilor), de oricare parte.
+			//  §5 · invariantul: INCIDENȚA pe cerneală (lob exclusiv, la un singur capăt), ordinea pe axa tijei (celălalt capăt
+			//  gol) și poziția discretă pe portativ. Mărimi auto-calibrate: lățimea proprie a trăsăturii și S al portativului
+			//  ei; niciun pixel, nicio fereastră de lungime, nicio parte preferată (stânga / dreapta). Pen Test: nota cu capul
+			//  scris peste linie e aceeași notă oricât de groasă ar fi linia care îl taie. Stratul 3. Regiunea capului: masa
+			//  Stratului 1 din componentă, dacă e una; altfel cerneala componentei însăși.
+			{
+				struct Lobe { int z, e, comp, cut; };
+				std::vector<Lobe> lobes;
+				std::map<int, int> nComp;
+				for (const auto& s : strokes) {
+					const int z = s.id;
+					if (AM.ribOf[z] < 0 || !cand[z] || stemOf.count(z) || ladder[z] || cuspZ[z] || dashZ[z] || C.symStroke[z] >= 0 || s.closed || s.ends.size() != 2 || !contactsOf(s).empty()) continue;
+					bool ofStem = false;
+					for (int n : s.nodes) for (int z2 : strokesAt[n]) if (z2 != z && stemOf.count(z2)) ofStem = true;
+					if (ofStem) continue;
+					const int ri = AM.ribOf[z];
+					const AttRibbon& r = RB[ri];
+					if (r.pts.size() < 2) continue;
+					const HeadEv h0 = headOf(ri, 0), h1 = headOf(ri, 1);
+					if ((h0.kind == 1) == (h1.kind == 1) || (h0.kind && h1.kind)) continue;
+					const int e = h0.kind == 1 ? 0 : 1;
+					const HeadEv& hv = e == 0 ? h0 : h1;
+					const AttComp& c = AM.comps[hv.comp];
+					if (c.ribs.size() != 1) continue;
+					const auto &pe = e == 0 ? r.pts.front() : r.pts.back(), &po = e == 0 ? r.pts.back() : r.pts.front();
+					bool bare = true;
+					for (int w : strokesAt[s.ends[0]]) if (w != z && !isStaff(w)) bare = false;
+					for (int w : strokesAt[s.ends[1]]) if (w != z && !isStaff(w)) bare = false;
+					for (size_t i = 1; i + 1 < s.nodes.size(); i++) for (int w : strokesAt[s.nodes[i]]) if (w != z && !isStaff(w)) bare = false;
+					if (!bare) continue;
+					const double dp = (c.v1 - c.v0) / r.S, diag = std::hypot(c.u1 - c.u0, c.v1 - c.v0);
+					const double chordM = std::hypot((nodes[s.ends[0]].x - nodes[s.ends[1]].x) / fx, (nodes[s.ends[0]].y - nodes[s.ends[1]].y) / fy);
+					if (!(dp >= 0.5) || !(dp < 1) || !(diag < chordM)) continue;
+					const double eu = pe[0] * AM.ux + pe[1] * AM.uy, ev = -pe[0] * AM.uy + pe[1] * AM.ux, ou = po[0] * AM.ux + po[1] * AM.uy, ov = -po[0] * AM.uy + po[1] * AM.ux;
+					const double al = std::hypot(eu - ou, ev - ov);
+					if (!(al > 0)) continue;
+					const double side = (((c.u0 + c.u1) / 2 - eu) * (ev - ov) - ((c.v0 + c.v1) / 2 - ev) * (eu - ou)) / al;
+					if (!(js::abs(side) > r.w / 2)) continue;
+					lobes.push_back(Lobe{z, e, hv.comp, hv.cut});
+					nComp[hv.comp]++;
+				}
+				for (const auto& L : lobes) {
+					if (nComp[L.comp] != 1 || stemOf.count(L.z)) continue;
+					const AttRibbon& r = RB[AM.ribOf[L.z]];
+					int rid = -1;
+					for (const auto& R : regions) {
+						if (R.ring || R.frame || R.mass < 0 || usedReg[R.id] || cornerReg[R.id] || cuspReg[R.id] || symReg[R.id]) continue;
+						long in = 0, all = 0;
+						for (const auto& q : R.runs) for (int x = q[1]; x <= q[2]; x++) { all++; if (AM.compAt(x, q[0]) == L.comp) in++; }
+						if (!all || 2 * in < all) continue;
+						if (rid < 0 || R.area > regions[rid].area) rid = R.id;
+					}
+					if (rid >= 0) usedReg[rid] = 1;
+					for (const auto& b : strokes) {
+						if (b.id == L.z || isStaff(b.id) || stemOf.count(b.id) || dashZ[b.id] || C.symStroke[b.id] >= 0 || touchesRegion(b.id)) continue;
+						long in = 0, all = 0;
+						for (int e : b.edges) for (const auto& q : edges[e].points) { all++; if (AM.compAt(q[0], q[1]) == L.comp) in++; }
+						if (all && 2 * in >= all) dashZ[b.id] = 1;
+					}
+					if (rid < 0) {
+						Region R;
+						R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
+						double sx = 0, sy = 0; long np = 0;
+						for (int y = 0; y < AM.h; y++) for (int x = 0; x < AM.w; x++) if (AM.lab[(size_t)y * AM.w + x] == L.comp) { const double gx = (x + 0.5) * fx - 0.5, gy = (y + 0.5) * fy - 0.5; R.points.push_back(Pair{{gx, gy}}); sx += gx; sy += gy; np++; }
+						if (!np) continue;
+						R.x = sx / np; R.y = sy / np;
+						regions.push_back(std::move(R));
+						cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
+						rid = regions.back().id;
+					}
+					CoreStem st;
+					st.id = (int)stems.size(); st.stroke = L.z; st.pos = posOf(strokes[L.z]); st.free = 1 - L.e;
+					st.iLo = st.iHi = st.free == 1 ? 0 : (int)st.pos.size() - 1;
+					st.regions.push_back(rid);
+					if (L.cut > 0 && L.cut < r.len) { st.cut = true; st.cutX = (r.pts[L.cut][0] + 0.5) * fx - 0.5; st.cutY = (r.pts[L.cut][1] + 0.5) * fy - 0.5; }
+					signals.push_back(jobj({{"kind", jstr("cap-lob-pe-cerneală")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("candidat curat fără regiune; capul: componenta de cerneală de la un singur capăt al lui, doar a lui, ieșită lateral din coarda lui, pe o singură poziție care își acoperă treapta, mai mică decât tija; capătul n-are schelet propriu, celălalt capăt e vârf gol")}}));
+					stemOf[L.z] = st.id;
+					stems.push_back(std::move(st));
+				}
+			}
 			resetContacts();
 		}
 	}
