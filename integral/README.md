@@ -974,3 +974,23 @@ Pe W-21, două muchii au aceleași extremități. Eșantioanele rândului se reg
 Referința confirmă cele două legături cap–tijă, cele trei legături tijă–grindă, punctul și asocierea becarului 518. Dintre eșantioanele conturului cu prelungiri, 79/80 sunt în masca becarului. Pentru grinda principală 445, 52/64 eșantioane ale primitivei și 39/39 ale muchiei dintre contacte sunt în mască. Pentru grinda parțială 446, 17/17 eșantioane ale primitivei sunt în mască. Acoperirea parțială a primei primitive rămâne vizibilă în audit.
 
 Pe cele 15 pagini, capetele cresc de la 2 213 la 2 215, tijele de la 2 158 la 2 160, grinzile de la 538 la 540, punctele de la 118 la 119. Relațiile cap–tijă cresc de la 2 182 la 2 184 și cele tijă–grindă de la 1 455 la 1 458. Grupurile complete structural cresc de la 255 la 256. Toate corespondențele vechi s-au păstrat. Nu au apărut localizări false noi în clasele urmărite. Rămân 21 de perechi cu ambele localizări lipsă în grupurile cu grinzi. Proiecția ritmică admite tot 49 de grupuri condiționate cu zero erori observate.
+
+### Pereche cu linii suplimentare deasupra portativului
+
+După beam-return rulează `sh integral/ledger-pair.sh`. Rezultatele se află în `data/int-results/ledger-pair.json`, `pair-ledger-ledger-pair.json` și `rhythm-ledger-pair.json` în același director.
+
+Pe W-33, două trasee de tijă au aceeași succesiune de rânduri și o singură punte la capete. Al doilea traseu schimbă primitiva pe o muchie cu eșantioane din ambele primitive. De partea cealaltă a portativului, două linii suplimentare izolate se află între primul cap și tijă. Alte trei corespund celui de-al doilea cap. Una dintre acestea este împărțită în două fragmente cu extremități în aceeași masă. Verificarea urmărește conectivitatea în raster prin masă. Păstrăm fragmentele originale și adăugăm ipoteza comună, fără a desena porțiunea lipsă sau a atribui o măsură.
+
+Toate eșantioanele ramurii 621, ale primitivelor principale de tijă 633 și 634 și ale grinzii 638 sunt în măști. Pentru masa capului 622 sunt 159/205 pixeli în masca acestuia. Fiecare dintre cele cinci ipoteze de linie suplimentară are toate punctele de graf în masca proprie și proprietarul corect în adnotări. Testele inversează traseele, întrerup cerneala, blochează primitivele și introduc o masă concurentă. Am verificat prin SHA-256 că modificările etapelor comune păstrează ieșirile anterioare beam-strip și beam-bay pe toate paginile.
+
+| Indicator V1 | După beam-return | După ledger-pair |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 215 | 2 217 |
+| Tije distincte regăsite | 2 160 | 2 162 |
+| Grinzi regăsite | 540 | 541 |
+| Linii suplimentare regăsite | 316 | 321 |
+| Relații cap–tijă regăsite | 2 184 | 2 186 |
+| Relații tijă–grindă regăsite | 1 458 | 1 460 |
+| Grupuri complete structural | 256 | 257 |
+
+Nu au apărut localizări false noi în clasele urmărite. Proiecția ritmică admite 49 de grupuri condiționate cu zero erori observate. Rămân 19 perechi în grupuri cu grinzi unde lipsesc atât capul cât și tija, toate în grupuri având cel puțin o altă tijă identificată. Aceste rezultate sunt pentru V1 și nu echivalează cu reconstrucția muzicală integrală.

@@ -6,9 +6,10 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const ledger=process.argv.includes('--ledger-pair')
 const returning=process.argv.includes('--beam-return')
 const bay=returning||process.argv.includes('--beam-bay')
-const stages=returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
+const stages=ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -75,15 +76,24 @@ for(const page of pages){
 	for(const k of ['tp','found','hyp'])assert.equal(y.dots[k],x.dots[k]+(bay?changes.length:0))
 	assert.equal(y.dots.fp,x.dots.fp)
 	assert.deepEqual(x.bars,y.bars)
-	assert.deepEqual(x.ledgers,y.ledgers)
-	assert.deepEqual(old.r.unexplained,next.r.unexplained)
+	const added=next.r.unexplained.slice(old.r.unexplained.length)
+	assert.deepEqual(next.r.unexplained.slice(0,old.r.unexplained.length),old.r.unexplained)
+	if(ledger){
+		assert.equal(added.length,changes.flatMap(a=>a.proof.ledgers.flat()).length)
+		assert.equal(y.ledgers.tp,x.ledgers.tp+added.length)
+		assert.equal(y.ledgers.found,x.ledgers.found+added.length)
+		assert.deepEqual(y.ledgers.fp,x.ledgers.fp)
+	}else{
+		assert.equal(added.length,0)
+		assert.deepEqual(x.ledgers,y.ledgers)
+	}
 	assert(y.stemBeam.beamCount.wrong<=x.stemBeam.beamCount.wrong)
 	for(const [stage,e] of [['beforeTotals',x],['afterTotals',y]]){
 		const sum=counts[stage]??={}
 		for(const [k,v] of Object.entries({heads:e.heads.tpMain,stems:e.stems.found,beams:e.beams.found,
 			falseHeads:e.heads.fp.length,falseStems:e.stems.fp.length,falseBeams:e.beams.fp.length,
 			dots:e.dots.found,falseDots:e.dots.fp,flags:e.flags.found,falseFlags:e.flags.fp,
-			falseLedgers:e.ledgers.fp.length,wrongCounts:e.stemBeam.beamCount.wrong,headStem:e.headStem.recalled,stemBeam:e.stemBeam.recalled})){
+			ledgers:e.ledgers.found,falseLedgers:e.ledgers.fp.length,wrongCounts:e.stemBeam.beamCount.wrong,headStem:e.headStem.recalled,stemBeam:e.stemBeam.recalled})){
 			sum[k]=(sum[k]||0)+v
 		}
 	}
@@ -134,7 +144,12 @@ for(const page of pages){
 			samples.push({id:mark.id,hits:pts.filter(p=>inside(mark,p)).length,total:pts.length})
 		}
 		for(const [i,p] of (c.parts||[]).entries()){
-			assert(record(p.head,refs[i]))
+			if(p.mass===undefined)assert(record(p.head,refs[i]))
+			else{
+				const m=next.input.res.graph.masses.find(m=>m.id===p.mass)
+				const pts=m.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,j)=>[a+j,y]))
+				samples.push({id:refs[i],hits:pts.filter(pt=>inside(byId.get(refs[i]),pt)).length,total:pts.length})
+			}
 			record(p.line,new Map(next.trace.stems).get(stems[i]))
 			assert.equal(next.r.links.headStem.find(t=>t.headId===heads[i]).contact,'detached')
 		}
@@ -156,7 +171,19 @@ for(const page of pages){
 				assert.equal(link.contact,i===bar.detached?'detached':'joint')
 			}
 		}
-		report.push({page,refs,samples,bars})
+		const ledgerIds=[]
+		if(ledger)for(const item of added.filter(t=>heads.includes(t.ledgerHeads[0]))){
+			const owner=refs[heads.indexOf(item.ledgerHeads[0])]
+			const pts=next.input.res.graph.edges.filter(e=>item.edges.includes(e.id)).flatMap(e=>e.points)
+			const marks=nodes.filter(t=>t.cls==='legerLine'&&pts.some(p=>inside(t,p)))
+			assert.equal(marks.length,1)
+			const [mark]=marks
+			assert(mark.in.includes(owner)&&byId.get(owner).out.includes(mark.id))
+			assert(pts.every(p=>inside(mark,p)))
+			assert(!ledgerIds.includes(mark.id))
+			ledgerIds.push(mark.id)
+		}
+		report.push({page,refs,samples,bars,ledgerIds})
 	}
 }
 fs.writeFileSync(root+stages[1]+'.json',JSON.stringify({counts,report},null,2))
