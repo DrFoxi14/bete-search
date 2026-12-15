@@ -3,7 +3,7 @@ const {isDeepStrictEqual:same}=require('util')
 const sorted=xs=>[...xs].sort((a,b)=>a-b)
 const index=xs=>new Map(xs.map(x=>[x.id,x]))
 const equal=(a,b)=>same(sorted(a),sorted(b))
-function projection(old,r){
+function projection(old,r,closures=new Map()){
 	const prior=index(old.stems),before=index(old.beams)
 	const stems=index(r.stems),heads=index(r.heads)
 	const groups=[]
@@ -11,7 +11,7 @@ function projection(old,r){
 		const ss=members.map(id=>stems.get(id))
 		const bars=r.beams.filter(b=>b.stems.some(id=>members.includes(id)))
 		if(!ss.some(s=>!s||!same(s,prior.get(s.id)))&&!bars.some(b=>!same(b,before.get(b.id))))continue
-		const issues=new Set(),warnings=new Set()
+		const issues=new Set(),warnings=new Set(),bridges=[]
 		const reached=new Set(members.slice(0,1))
 		for(const id of reached){
 			for(const bar of bars)if(bar.stems.includes(id))for(const j of bar.stems)reached.add(j)
@@ -32,6 +32,10 @@ function projection(old,r){
 		}
 		for(const signal of r.signals||[]){
 			if(!signal.stems?.some(id=>members.includes(id)))continue
+			if(signal.kind==='punte-deschisă'&&closures.has(signal)){
+				bridges.push({signal,proof:closures.get(signal)})
+				continue
+			}
 			if(['punte-deschisă','cap-sau-acord','contradicție-umplere','steag-ambiguu','grindă-ambiguă'].includes(signal.kind))issues.add(signal.kind)
 			else if(/ambigu|contradic/.test(signal.kind))warnings.add(signal.kind)
 		}
@@ -56,7 +60,7 @@ function projection(old,r){
 			events.push({stem:s.id,heads:sorted(s.heads),requiresFull:sorted(requiresFull),beams:sorted(incident),
 				baseQuarter:'1/'+(1n<<BigInt(incident.length)),duration:null})
 		}
-		groups.push({members:sorted(members),issues:[...issues].sort(),warnings:[...warnings].sort(),events:issues.size?[]:events.sort((a,b)=>a.stem-b.stem)})
+		groups.push({members:sorted(members),bridges,issues:[...issues].sort(),warnings:[...warnings].sort(),events:issues.size?[]:events.sort((a,b)=>a.stem-b.stem)})
 	}
 	return {unit:'quarter',status:'conditional',groups}
 }

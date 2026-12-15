@@ -138,6 +138,15 @@ for(const page of pages){
 	const stems=diff(y.stemIds,x.stemIds),beams=diff(b.beams.foundIds,a.beams.foundIds)
 	const hs=diff(b.headStem.foundIds,a.headStem.foundIds),sb=diff(b.stemBeam.foundIds,a.stemBeam.foundIds)
 	for(const change of changes){
+		if(change.terminal){
+			const {stem,beam}=change.terminal
+			const id=new Map(y.stems).get(stem),bars=new Map(y.beams).get(beam)
+			assert(x.stemIds.includes(id)&&bars?.length===1&&sb.includes(id+':'+bars[0]))
+			const groups=next.relations.beamGroups.filter(g=>g.includes(stem))
+			assert.equal(groups.length,1)
+			assert(next.relations.beams.find(b=>b.id===beam).stems.every(i=>groups[0].includes(i)))
+			continue
+		}
 		if(cross&&change.source==='merged'&&x.stemIds.includes(new Map(x.stems).get(change.id))){
 			const truth=new Map(y.heads).get(change.head),st=new Map(y.stems).get(change.id)
 			assert(!oldHeads.has(truth)&&inside(byId.get(truth),...change.xy)&&hs.includes(truth+':'+st))

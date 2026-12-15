@@ -9,7 +9,7 @@ const partition=process.argv.includes('--partition')
 const source='data/int-results/integral-'+(partition?'partition':'incidence')
 const suffix=partition?'-partition':''
 const dir=source
-const sum={changedGroups:0,conditionalGroups:0,events:0,heads:0,requiresFull:0,values:{},warnings:{},completeBefore:0,completeGroups:0,errors:0,issues:{}}
+const sum={changedGroups:0,closedBridges:0,conditionalGroups:0,events:0,heads:0,requiresFull:0,values:{},warnings:{},completeBefore:0,completeGroups:0,errors:0,issues:{}}
 const report=[]
 for(const page of pages){
 	const {relations}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
@@ -26,6 +26,13 @@ for(const page of pages){
 		for(const issue of group.issues)sum.issues[issue]=(sum.issues[issue]||0)+1
 		if(group.issues.length){assert(!group.events.length);continue}
 		sum.conditionalGroups++
+		for(const {signal,proof} of group.bridges){
+			assert.equal(signal.kind,'punte-deschisă')
+			assert.deepEqual(proof.contacts.map(t=>t.stem).sort(),[...group.members].sort())
+			assert(proof.contacts.every(t=>t.edges.length&&group.events.some(v=>v.stem===t.stem&&v.beams.includes(proof.beam))))
+			assert([...signal.stems,...signal.near].every(i=>group.members.includes(i)))
+			sum.closedBridges++
+		}
 		for(const warning of group.warnings)sum.warnings[warning]=(sum.warnings[warning]||0)+1
 		const errors=[],targets=[]
 		for(const v of group.events){
@@ -52,7 +59,7 @@ for(const page of pages){
 		if(completeBefore)sum.completeBefore++
 		if(complete)sum.completeGroups++
 		sum.errors+=errors.length
-		report.push({page,members:group.members,completeBefore,complete,errors})
+		report.push({page,members:group.members,bridges:group.bridges,completeBefore,complete,errors})
 	}
 }
 fs.writeFileSync('data/int-results/rhythm'+suffix+'.json',JSON.stringify({sum,report},null,'\t'))

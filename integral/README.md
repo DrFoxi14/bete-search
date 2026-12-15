@@ -396,3 +396,24 @@ Pe W-01 și W-45, trei obiecte compuse au devenit șase grinzi individuale. Fiec
 Pe W-45, două muchii distincte între aceleași joncțiuni închid între ele o cavitate albă. Niciuna nu o închide singură. Tija are un cap plin separat. Ipoteza suplimentară de cap gol a fost retrasă și păstrată cu legătura și contradicția în fișierul de modificări. Auditul confirmă că aceasta era o localizare falsă pe o grindă. Testele sintetice verifică inversarea muchiilor, deteriorarea cernelii, portativele și legăturile lipsă.
 
 Nu s-a pierdut nicio componentă completă. Datele primitive, portativele, câmpul brain și rezultatele L4 evaluate sunt neschimbate. Proiecția ritmică admite 19 dintre 47 de grupuri modificate față de D5, cu 51 de tije, 59 de capete și zero diferențe în verificările condiționate. Cele 18 grupuri admise anterior sunt păstrate. Noul grup provine din cele două grupuri suplimentare examinate. Cele 27 de grupuri blocate anterior rămân blocate, chiar dacă pentru două dintre ele s-a corectat structura. În total sunt acum 28 blocate. Duratele finale rămân nerezolvate.
+
+### Închiderea punților și sincronizarea grupurilor
+
+Din rezultatele etapei loops, `sh integral/bridge.sh` reconstruiește etapele dependente începând cu detached. Compararea cu versiunea `52eeb8e` folosește grafurile finale după separarea grinzilor. Indicatorii istorici de mai sus descriu starea de la fiecare commit. Reconstruirea de la detached include acum corecția și în etapele intermediare.
+
+Pe W-04, o tijă nouă fusese înregistrată în grindă și în tabelul de legături, dar lipsea din grup. Actualizarea se face acum în același pas. O a patra tijă, detectată anterior, are capătul liber exact în nodul terminal al unei singure grinzi. Muchia de contact nu aparține unui portativ și nici altei tije. Verificarea urmărește conectivitatea cernelii pe traseul grinzii. Auditul confirmă legătura nouă și toate cele patru note ale grupului.
+
+Pe W-27, toate tijele din avertismentul inițial și vecina lui apar acum în același grup. Fiecare împarte cu grinda muchii distincte, fără o tijă exterioară în joncțiunile grinzii. Proiecția păstrează semnalul inițial și lista de muchii în `bridges`. Am respins ipoteza că o tijă vecină poate fi exclusă doar fiindcă apare în alt grup. Pe W-45, două segmente ale aceleiași urme formează un grup fictiv. Pe W-46, două voci împart capete de note. Aceste cazuri nu au fost deblocate.
+
+| Indicator V1 | Anterior | Acum |
+|---|---:|---:|
+| Componente vizuale complete din 471 | 196 | 197 |
+| Relații tijă–grindă corecte | 1.339 | 1.340 |
+| Număr greșit de grinzi fără alternativă corectă | 330 | 329 |
+| Grupuri admise la proiecția condiționată din 47 | 19 | 21 |
+| Grupuri blocate | 28 | 26 |
+| Tije / capete în proiecție | 51 / 59 | 59 / 67 |
+
+Toate cele 21 de componente admise sunt complete în auditul MuNG. Cele 37 de capete cu umplere nedeterminată sau concurentă rămân condiții explicite. Nicio durată finală nu este afirmată. Nu s-au pierdut componente complete ori relații corecte. Localizările false rămân 399 / 361 / 48, iar relațiile greșite 10 / 21. Primitivele, portativele și rezultatele L4 evaluate sunt neschimbate.
+
+Diagnosticul suplimentar a găsit trei grinzi false pe W-38 și W-45. În fiecare caz cele două tije declarate au aceeași linie suport și același punct liber. Pe W-38 există două capete reale de acord. În cele două cazuri W-45 există câte un cap fals și o grindă reală distinctă de asociat. Simpla ștergere a legăturilor ar lăsa aceste relații nerezolvate.
