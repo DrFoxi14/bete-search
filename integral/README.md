@@ -923,3 +923,22 @@ Capul 756 își păstrează coordonatele. O linie separată cu ambele capete lib
 | Număr de grinzi greșit | 291 | 290 |
 
 Auditul păstrează fiecare corespondență veche și verifică individual noile legături. Testele inversează traseele și ordinea listei de contacte cu rândurile, blochează primitive, întrerup cerneala și introduc o legătură concurentă. Întreruperea traseului de întoarcere retrage ipoteza de steag. Reexecutarea finală a produs fișiere identice pe toate cele 15 pagini. Niciuna dintre noile ipoteze nu primește durată. Rămân 49 de grupuri admise condiționat cu zero erori ritmice observate și 31 de perechi cu ambele localizări absente în grupuri cu grinzi.
+
+### Două grupuri fără nicio tijă recunoscută inițial
+
+După beam-border rulează `sh integral/beam-strip.sh`. Rezultatele se află în `data/int-results/beam-strip.json`, `pair-ledger-beam-strip.json` și `rhythm-beam-strip.json` în același director.
+
+Pe W-33 am urmărit două rânduri între aceleași primitive de delimitare. Pe rândul exterior apar ramuri libere consecutive. Pe cel interior, fiecare intersecție are o trăsătură cu cerneală proprie pe ambele părți. Corespondența în ordine este unică. Grinzile împart seria în trei și două note. Prima grindă se termină înaintea ultimei tije din grupul ei. Această incidență și legăturile dintre capete și tije sunt marcate explicit ca detașate. Un segment al scheletului aflat dincolo de intersecția folosită la tija 457 nu are suport integral în raster. Motorul se limitează la traseul confirmat între noduri.
+
+Toate eșantioanele celor cinci primitive de cap se află în măștile 450–454. Pentru grinzile 460 și 461 au fost confirmate 102/102 și 80/80 eșantioane. Testele inversează traseele, transpun împreună rasterul, graful și axele portativului, întrerup segmentele necesare și introduc revendicări concurente. Aceeași configurație a fost găsită o singură dată pe V1. Testul transpunerii verifică relațiile pe graful transpus, fără a reextrage primitivele.
+
+| Indicator V1 | După beam-border | După beam-strip |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 205 | 2 210 |
+| Tije distincte regăsite | 2 150 | 2 155 |
+| Grinzi regăsite | 532 | 534 |
+| Relații cap–tijă regăsite | 2 174 | 2 179 |
+| Relații tijă–grindă regăsite | 1 444 | 1 449 |
+| Grupuri complete structural | 251 | 253 |
+
+Fiecare corespondență anterioară este păstrată. Localizările false rămân 376, 348 și 35 pentru capete, tije și grinzi. Dintre perechile din grupuri cu grinzi mai lipsesc ambele localizări în 26 de cazuri. Cele două grupuri noi sunt excluse din proiecția ritmică. Rămân 49 de grupuri admise condiționat cu zero erori observate.
