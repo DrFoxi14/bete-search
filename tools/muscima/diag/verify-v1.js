@@ -39,6 +39,32 @@ function claims(relations, meter) {
 	]);
 }
 
+// Comparăm familia cheii de pe portativ, nu certificăm înălțimea absolută.
+const stats = { single: 0, implicitSolCorrect: 0, identified: 0, wrong: 0, missing: 0, multiple: 0, unknown: 0, faNotes: 0 };
+function checkClefs(page, d) {
+	const truth = read(path.join(root, 'eval', after, 'v1', page + '.json')).clefTruth;
+	const family = { 'fa-4': 'fClef', 'sol-2': 'gClef', 'cheie-do-fără-linie': 'cClef' };
+	for (const c of d.perf.clefs) {
+		const t = truth.find(x => x.staff === c.staff);
+		if (!t.strict || !t.signs.length) { stats.unknown++; continue; }
+		if (t.signs.length > 1) { stats.multiple++; continue; }
+		stats.single++;
+		if (t.signs[0] === 'gClef') stats.implicitSolCorrect++;
+		if (c.clef === 'sol-implicită') { stats.missing++; continue; }
+		if (family[c.clef] !== t.signs[0]) { stats.wrong++; console.error(page, c, t); continue; }
+		stats.identified++;
+		if (c.clef !== 'fa-4') continue;
+		for (const note of d.perf.notes.filter(n => n.staff === c.staff)) {
+			const nt = d.musc.notes.find(n => n.head === note.head);
+			if (nt.staff !== note.staff) continue;
+			// Re3 = 50. Intervale naturale deasupra lui Re.
+			const oct = Math.floor(nt.step / 7);
+			assert.equal(note.midi, 50 + 12 * oct + [0, 2, 3, 5, 7, 9, 10][nt.step - 7 * oct]);
+			stats.faNotes++;
+		}
+	}
+}
+
 function roundTrip(page, g) {
 	const im = decodeGray(path.join(root, 'images', page + '.png'));
 	const hdr = { id: page, width: im.width, height: im.height, format: 'gray-f32le' };
@@ -47,6 +73,7 @@ function roundTrip(page, g) {
 	const buf = run('--encode-idsr', Buffer.concat([Buffer.from(JSON.stringify(hdr) + '\n'), Buffer.from(gray.buffer)]));
 	assert(buf.equals(run('--recode-idsr', buf)), page);
 	const d = decode(new Uint8Array(buf));
+	if (process.argv.includes('--clefs')) checkClefs(page, d);
 	assert.equal(d.geom.heads.length, g.heads.length, page);
 	assert.deepEqual(d.geom.beams.map(x => [x.id, x.stems]), g.beams.map(x => [x.id, x.stems]), page);
 	assert.deepEqual(d.musc.beamStem.map(x => [x.stem, x.beam]), g.links.beamStem.map(x => [x.stemId, x.beamId]), page);
@@ -69,3 +96,9 @@ for (const page of pages) {
 }
 assert.equal(checked, meters.size);
 console.log(pages.length, 'fișiere verificate,', checked, 'pagini cu metru extern,', unchanged, 'afirmații neschimbate');
+
+if (process.argv.includes('--clefs')) {
+	console.log(stats);
+	assert.equal(stats.wrong, 0);
+	assert(stats.faNotes > 0);
+}

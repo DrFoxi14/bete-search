@@ -1,4 +1,9 @@
-# Căutare Bețe
+# IDSR · Reconstrucția partiturilor
+
+Motorul activ este în [port/cpp17](port/cpp17/README.md). Pentru aplicația locală rulează `node app/server/server.js`.
+[Arhitectura, experimentele pe manuscrise și limitele cunoscute](docs/idsr-frontiera.md) descriu versiunea cu rezolvare pe graf și chei provizorii.
+
+## Detectorul JS de referință
 
 Detector de linii **100% determinist**: fără AI, fără ML, fără învățare, fără date de antrenament.
 Pui o imagine, primești toate liniile din ea, oricât de groase, lungi sau înclinate ar fi,

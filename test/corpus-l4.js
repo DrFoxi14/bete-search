@@ -72,6 +72,7 @@ const batch = EC.runBatch(scenes.map((s) => ({ id: s.id, image: { gray: s.gray, 
 const ms = Date.now() - t0;
 
 const fam = { tipar: {}, mână: {} }, verdicts = { tipar: {}, mână: {} };
+const ordered = new Set(), reordered = [];
 const lies = [], lines = [], errors = [], barsWrong = [], correctList = [];
 const mutTot = {}, mutHit = {}, mutMiss = [];
 let claims = 0, correct = 0;
@@ -120,7 +121,7 @@ for (const scn of scenes) {
 	const evById = new Map((B.events || []).map((e) => [e.id, e]));
 
 	// judecata unei afirmații: motivele pentru care e falsă (listă goală = corectă); evMap poate fi o copie mutată (--mutate)
-	const judge = (m, evMap, wrongBars) => {
+	const judge = (m, evMap, wrongBars, strict = false) => {
 		const v = m.verdict + (m.rule ? '/' + m.rule : '');
 		const evs = m.events.map((id) => evMap.get(id));
 		const why = [];
@@ -133,6 +134,8 @@ for (const scn of scenes) {
 		}
 		if (ti < 0) { why.push(`măsură-inexistentă (bare ${tl || '?'}–${tr || '?'}, conținut din mai multe măsuri adevărate sau din niciuna)`); return why; }
 		const tm = T.measures[ti];
+		if (strict && (!tl || !tr || tl !== tm.bars[0] || tr !== tm.bars[1])) why.push('limite diferite');
+		if (strict && m.verdict === 'ambiguu') why.push('citire nedeterminată');
 		// (M2) evenimentele ↔ notele măsurii adevărate
 		const seen = new Map();
 		for (const e of evs) {
@@ -147,6 +150,7 @@ for (const scn of scenes) {
 				const allowed = variable?.value === null && variable.options.includes(0) && variable.options.includes(1);
 				if (!allowed || (expected === 'pauză' && signal?.alternative?.class !== 'pauză')) why.push(`ev${e.id} fără alternativa ${expected}`);
 			} else if (e.kind !== expected) why.push(`ev${e.id} tip ${e.kind} ≠ ${expected}`);
+			if (strict && nt.k !== seen.size) why.push('ordine diferită');
 			seen.set(nt.k, e);
 		}
 		tm.notes.forEach((n, k) => { if (!seen.has(k)) why.push(`omisă ${n.n} (${n.dur})`); });
@@ -178,6 +182,19 @@ for (const scn of scenes) {
 		const why = judge(m, evById, barsWrong);
 		if (why.length) { S.lies++; lies.push(`${scn.id} p${m.staff} m${m.index} ${v}: ${why.join('; ')}`); continue; }
 		S.correct++; correct++; correctList.push(`${scn.id} p${m.staff} m${m.index} ${v}`);
+		// Proiecție ritmică strictă. O măsură adevărată se numără o singură dată.
+		const reasons = judge(m, evById, null, true);
+		if (reasons.includes('ordine diferită')) reordered.push(`${scn.id} p${m.staff} m${m.index}`);
+		if (!reasons.length && evs.length) {
+			ordered.add(`${scn.id}/${evNote(evs[0]).mi}`);
+			if (MUT && evs.length > 1) {
+				const swapped = { ...m, events: [m.events[1], m.events[0], ...m.events.slice(2)] };
+				const k = 'ordine-strictă';
+				mutTot[k] = (mutTot[k] || 0) + 1;
+				if (judge(swapped, evById, null, true).includes('ordine diferită')) mutHit[k] = (mutHit[k] || 0) + 1;
+				else mutMiss.push(`${scn.id} m${m.index} ${k}`);
+			}
+		}
 		if (!MUT) continue;
 		// (--mutate) afirmația corectă, stricată: fiecare mutație trebuie prinsă
 		const ev0 = evs.find((e) => e.value != null || (e.options && e.options.length));
@@ -203,6 +220,7 @@ for (const g of ['tipar', 'mână']) {
 	for (const [f, x] of Object.entries(fam[g]).sort()) rep += `  ${f.padEnd(5)} ${x.meas} / ${x.claims} / ${x.correct} / ${x.lies} / ${x.incomplete}\n`;
 }
 rep += `\nTOTAL: afirmații ${claims} · corecte ${correct} · MINCIUNI ${lies.length} · erori ${errors.length} · amprenta ${fp}\n`;
+rep += `Măsuri cu limite, ordine, tipuri și durate determinate corect: ${ordered.size}/${scenes.reduce((n, s) => n + s.truth.measures.length, 0)} · ordine diferită în ${reordered.length} afirmații acceptate\n`;
 if (barsWrong.length) rep += `\nafirmații corecte ca durate, cu conținutul unei măsuri adevărate întregi, dar cu o bară greșită (Straturile 2/3; nu sunt minciuni L4): ${barsWrong.length}\n${barsWrong.map((x) => '  ' + x).join('\n')}\n`;
 if (lies.length) rep += `\nMINCIUNI:\n${lies.map((x) => '  ' + x).join('\n')}\n`;
 if (errors.length) rep += `\nERORI:\n${errors.map((x) => '  ' + x).join('\n')}\n`;
@@ -228,5 +246,5 @@ if (!ONLY) {
 if (MUT && mutMiss.length) code = 3;
 console.log(rep);
 if (VERB) console.log(lines.join('\n'));
-if (JSONOUT) fs.writeFileSync(JSONOUT, JSON.stringify({ fingerprint: fp, claims, correct, lies, errors, barsWrong, correctList, lines }, null, '\t'));
+if (JSONOUT) fs.writeFileSync(JSONOUT, JSON.stringify({ fingerprint: fp, claims, correct, lies, errors, barsWrong, correctList, ordered: [...ordered], reordered, lines }, null, '\t'));
 process.exit(code);

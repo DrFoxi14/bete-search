@@ -539,6 +539,12 @@ function evalPage(page, outDir) {
 	return {
 		page, meta: { ms: meta.ms, W, H, S: fr.S ? +fr.S.toFixed(2) : null, gtS: +gtS.toFixed(2), staffS: G.staves.map((s) => +s.S.toFixed(2)), scale: res.stats.scale, scaleReason: res.stats.scaleReason, msEngine: res.stats.msDetect + res.stats.msGroup + (G.stats.ms || 0) },
 		staves,
+		// Numai legături MuNG explicite. Păstrăm inclusiv portativele cu schimbări de cheie.
+		clefTruth: G.staves.map(s => {
+			const staff = idsrStaffToGt.get(s.id);
+			const signs = gt.nodes.filter(n => /Clef$/.test(n.cls) && n.out.includes(staff));
+			return { staff: s.id, gt: staff ?? null, strict: okIdsr.has(s.id), signs: signs.map(n => n.cls) };
+		}),
 		heads: { gtMain: nGtMain, gtSmall: gtHeads.length - nGtMain, idsr: G.heads.length, tpMain, tpSmall, fp: headFP, fn: headFN, fillConf },
 		stems: { gt: gtStems.size, idsr: G.stems.length, tp: stemJ.filter((j) => j.tp).length, found: stemFound.size, dup: stemDup, fp: fpList(stemJ, 'stem') },
 		beams: { foundIds: [...beamFound].map(n => n.id), gt: gtBeams.size, idsr: G.beams.length, tp: beamJ.filter((j) => j.tp).length, found: beamFound.size, fp: fpList(beamJ, 'beam') },
