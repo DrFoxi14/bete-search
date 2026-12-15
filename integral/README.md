@@ -437,3 +437,26 @@ O ramură terminală a aceleiași urme fusese interpretată ca grindă între do
 Numărătorile se raportează pe detecții, deci eliminarea duplicatelor modifică numitorul. Cele 2.165 de capete principale și 2.132 de tije localizate rămân acoperite. Nu s-au pierdut componente complete ori legături corecte. Rămân 361 de tije false și 10 / 21 de relații greșite cap–tijă / tijă–grindă. Cele 23 de grupuri admise cuprind 67 de tije și 75 de capete, dintre care 38 au umplerea încă incertă. Cele două grupuri suplimentare de pe W-45 trec integral auditul. Acordul de pe W-38 nu intră în numărătoarea grupurilor cu grinzi.
 
 Testele inversează muchiile și simulează în memorie trasee întrerupte, lipsa cernelii, contacte concurente și proprietari multipli. Proiecția rămâne condiționată. Câmpul brain și rezultatele L4 vechi sunt verificate pentru egalitate. Acest experiment nu rulează o reconstrucție muzicală finală în aplicație. V1 este și corpusul de dezvoltare.
+
+### Traseul comun al capetelor unui acord
+
+După `sh integral/carrier.sh`, se rulează `sh integral/chord-path.sh`. Rezultatele se află în `data/int-results/chord-path.json` și `data/int-results/rhythm-chord-path.json`. În `data/int-results/integral-chord-path/` fiecare pagină păstrează un fișier de modificări cu muchiile folosite, regiunile, capetele și înregistrările anterioare.
+
+Două segmente de pe aceeași urmă pot aparține unui acord când succesiunea contactelor prin regiunile capetelor până la capătul liber este unică. Se păstrează toate muchiile care leagă aceleași regiuni și coordonatele segmentului original. Prima variantă a ales o singură ramură pe W-40 și a pierdut o tijă la evaluare. Varianta curentă păstrează ambele contacte și lasă punctul unic nedeterminat. Un caz pe W-07 rămâne blocat de o grindă concurentă. Acolo unul dintre capetele propuse corespunde unui steag în referință.
+
+Pe W-40, în două acorduri, câte o regiune interpretată ca un singur cap are două cavități cu contururi conexe și independente. Fiecare contur formează un ciclu după contracția regiunii comune. Auditul confirmă că fiecare pereche se află în două capete goale distincte. Localizările și legăturile noi sunt verificate. Motorul păstrează umplerea ambiguă și nu deduce duratele. Pentru un acord care implică două portative, apartenența capetelor se păstrează și ambiguitatea tijei rămâne explicită.
+
+| Indicator pe V1 | După reunirea segmentelor | După verificarea traseelor |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.165 | 2.167 |
+| Tije distincte localizate | 2.132 | 2.132 |
+| Tije duplicate | 27 | 20 |
+| Relații cap–tijă corecte | 2.132 | 2.135 |
+| Capete / tije / grinzi false | 396 / 361 / 45 | 396 / 360 / 43 |
+| Detecții cu număr exact / ambiguu / greșit de grinzi | 1.594 / 252 / 323 | 1.591 / 252 / 319 |
+| Tije MuNG distincte cu cel puțin o numărătoare exactă | 1.584 | 1.585 |
+| Tije MuNG distincte cu răspunsul corect printre opțiuni | 1.835 | 1.836 |
+
+Opt reuniri au eliminat șapte duplicate și o localizare falsă de tijă. Contorul brut de detecții include duplicatele. Auditul compară și mulțimile de identificatori MuNG pentru a detecta pierderea unei soluții corecte chiar dacă alta se îmbunătățește. Nu s-au pierdut identificatori corecți sau componente complete. Relațiile greșite cap–tijă / tijă–grindă rămân 10 / 21. Pe W-40, două linii suplimentare deja ratate au trecut de la cerneală atribuită greșit grinzilor la cerneală fără proprietar. Numărul și localizarea liniilor suplimentare detectate nu s-au modificat.
+
+Cele 199 de componente complete din 471 rămân complete. Cele 23 de grupuri admise la proiecția ritmică sunt identice. Din 49 de grupuri modificate față de D5, 26 rămân blocate, inclusiv grupul cu patru tije de pe W-43 unde lipsesc alte capete. Testele simulează lipsa cernelii, contururi rupte, muchii inversate și atribuiri concurente. Primitivele, portativele și rezultatele L4 anterioare sunt păstrate. Evaluarea nu demonstrează reconstrucția muzicală finală.
