@@ -3,8 +3,9 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
-const term=process.argv.includes('--term')
-const stage=term?'term':process.argv.includes('--anchors')?'anchors':'groups'
+const cross=process.argv.includes('--cross')
+const term=cross||process.argv.includes('--term')
+const stage=cross?'cross':term?'term':process.argv.includes('--anchors')?'anchors':'groups'
 const {report,profile:{groups:c}}=require('../data/int-results/'+stage+'.json')
 const root='data/muscima-pp/'
 const cards=[],images=[]
@@ -18,7 +19,7 @@ function mask(g){
 	}
 	return d
 }
-for(const {page,components,heads,extensions,beamEvidence} of report){
+for(const {page,components,heads,extensions,beamEvidence,corrections} of report){
 	if(!components.length)continue
 	const {byId}=parse(root+'mung/v2.0/data/annotations/'+page+'.xml')
 	const path=root+'images/'+page+'.png',im=decodeGray(path)
@@ -33,19 +34,35 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 		const found=g.after.complete,local=heads.filter(z=>g.heads.includes(z.truth))
 		const recovered=g.targets.filter(i=>g.after.stems.includes(i)).length
 		const extra=local.length-recovered
-		const old=term?local.map(z=>{
-			const {stem:s,heads}=z.previous
+		const fixes=cross?corrections.filter(t=>g.stems.includes(t.stem)):[]
+		const previous=[...local,...fixes].flatMap(t=>t.previous?[t.previous]:[])
+		for(const t of fixes)if(cross&&t.existingHead!==undefined){
+			const change=require('../data/int-results/integral-cross/'+page+'.changes.json').find(z=>z.relink?.head===t.existingHead)
+			if(change){
+				const {arm,shaft,retired}=change.previous
+				previous.push({stem:arm,heads:[retired]},{stem:shaft,heads:[]})
+			}
+		}
+		const old=term?previous.map(({stem:s,heads})=>{
 			return `<path d="M${s.x1},${s.y1}L${s.x2},${s.y2}"/>`+
 				heads.map(h=>`<circle cx="${h.x}" cy="${h.y}" r="${pad/2}"/>`).join('')
 		}).join(''):''
-		const marks=local.map(z=>{
+		const corrected=fixes.map(t=>{
+			const h=relations.heads.find(v=>v.id===(t.head??t.existingHead))
+			const s=relations.stems.find(v=>v.id===h.stems[0])
+			return `<circle cx="${h.x}" cy="${h.y}" r="${pad/2}"/><path d="M${s.x1},${s.y1}L${s.x2},${s.y2}"/>`
+		}).join('')
+		const marks=corrected+local.map(z=>{
 			const s=extensions.find(t=>t.id===z.id)
 			return `<circle cx="${z.xy[0]}" cy="${z.xy[1]}" r="${pad/2}"/><path d="M${s.from}L${s.to}"/>`
 		}).join('')
 		const beams=beamEvidence.filter(b=>b.masks.some(([i,n])=>n&&g.beams.includes(i)))
-			.map(b=>`<polyline points="${res.lines.find(l=>l.id===b.line).points.join(' ')}"/>`).join('')
+			.flatMap(b=>cross?relations.beams.find(t=>t.id===b.beamId).lineIds:[b.line])
+			.map(id=>`<polyline points="${res.lines.find(l=>l.id===id).points.join(' ')}"/>`).join('')
 		const labels={heads:'Capete',stems:'Tije',beams:'Grinzi',hs:'Cap–tijă',sb:'Tijă–grindă'}
 		const counts=Object.entries(labels).map(([k,v])=>`<span>${v}<br><b>${g.before[k].length} → ${g.after[k].length}</b> / ${g[k].length}</span>`).join('')
+		const gaps=cross?[...g.disjoint.headStem,...g.disjoint.stemBeam]:[]
+		const diagnostic=cross&&!found?'<br>'+(gaps.length?'Măști fără pixeli comuni · '+gaps.map(a=>a.join('–')).join(', '):'Toate măștile legate au pixeli comuni'):''
 		cards.push({found,html:`<article data-state="${found?'done':'open'}">
 			<header>${name} <strong>${found?'Complet':'Incomplet'} · +${recovered}/${g.targets.length}${extra?' · +'+extra+' în afara lotului':''}</strong></header>
 			<svg viewBox="${x} ${y} ${w} ${h}" aria-label="Grupul cu tijele ${g.stems}">
@@ -53,7 +70,7 @@ for(const {page,components,heads,extensions,beamEvidence} of report){
 				${old?`<g class="old" stroke="#f488b3" fill="none" stroke-width="2">${old}</g>`:''}
 				<g class="marks" fill="none" stroke="#4cf4cf" stroke-width="2">${marks}${beams}</g>
 			</svg>
-			<section>${counts}</section><footer>Tije căutate în MuNG · ${g.targets.join(', ')}</footer></article>`})
+			<section>${counts}</section><footer>Tije căutate în MuNG · ${g.targets.join(', ')}${diagnostic}</footer></article>`})
 	}
 }
 assert.equal(cards.length,c.total)

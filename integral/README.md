@@ -296,3 +296,40 @@ La separarea unui obiect de grindă compus, auditul cere exact aceleași primiti
 Cele trei localizări de cap cad în măștile exacte. Pentru tije sunt în măști 205 din 229 de eșantioane, iar pentru grinda suplimentară 24 din 24. Geometria tijelor rămâne aproximativă. Sunt ipoteze vizuale evaluate pe același V1 folosit pentru dezvoltare. Câmpul `brain` și rezultatul L4 au rămas identice. Etapa nu recalculează durate sau înălțimi.
 
 Rămân 18 perechi în 15 grupuri, dintre care 15 perechi fără centru de masă în masca de referință. Din lotul inițial de 34 de perechi cu grinzi au fost recuperate cumulativ 16.
+
+## Reconstrucția grupurilor prin traversări și contacte comune
+
+Referința este `bb34215`. După etapa de joncțiuni, `sh integral/cross.sh` reproduce întregul lanț de la grupuri până la această etapă. Rezultatele se află în `data/int-results/cross.json` și `data/int-results/cross.html`. Filtrul galeriei separă cele opt grupuri complete de cele șapte rămase. Straturile arată pozițiile anterioare, corecțiile și măștile de referință.
+
+Din 18 perechi lipsă au fost recuperate 10. Opt provin din cele 15 cazuri cu o tijă deja identificată în grup și două din cele trei cazuri fără nicio tijă recunoscută. Raportul numără separat reparațiile în care un singur element sau doar legătura lipsea.
+
+| Manuscris | Tije țintă recuperate în MuNG | Mecanism verificat |
+|---|---|---|
+| W-01 N-14 | 261 | Contacte la ambele extremități ale grinzii și o ramură de întoarcere prin portativ |
+| W-05 N-11 | 272 | Două primitive de portativ folosite și ca tije. Capul 60 păstrat a fost legat de tija 271 |
+| W-07 N-08 | 233 | Două obiecte cu aceeași primitivă de grindă reunite. Trei grinzi suplimentare, inclusiv două ramuri libere |
+| W-27 N-03 | 166 | Continuarea unui fragment până la bifurcație și corectarea capului de pe tija 168 |
+| W-43 N-10 | 410, 411 | Lanț de patru tije, trei grinzi și corectarea legăturii dintre capul 110 și tija 413 |
+| W-43 N-10 | 478, 479 | Două fragmente ale aceleiași grinzi și un capăt liber de grindă la o joncțiune comună |
+| W-45 N-01 | 190 | Ciclu cu două grinzi, inclusiv relocarea capului de pe tija 191 |
+| W-45 N-01 | 231 | Regiune de cerneală comună la extremitatea unei grinzi care leagă trei tije |
+
+| Indicator V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.150 | 2.163 |
+| Tije găsite din 2.337 | 2.120 | 2.131 |
+| Grinzi acoperite din 703 | 467 | 482 |
+| Relații cap–tijă / tijă–grindă recuperate | 2.115 / 1.291 | 2.130 / 1.324 |
+| Localizări false capete / tije / grinzi | 408 / 366 / 48 | 401 / 361 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 355 | 342 |
+
+Toate cele 13 puncte noi de cap sunt în măștile exacte. Pentru tijele recuperate, 683 din 776 de eșantioane sunt în măștile exacte. Pentru grinzi sunt 1.587 din 1.591. Geometria segmentelor rămâne aproximativă. Sunt ipoteze vizuale evaluate pe același V1 folosit pentru dezvoltare. Interpretarea ritmică și înălțimile nu au fost recalculate. Evaluatorul verifică păstrarea câmpului `brain` și a rezultatului L4. Etapa produce fișiere experimentale separate, fără integrare în fluxul de producție.
+
+### Verificări și limite
+
+Detectorul primește imaginea integrală și graful anterior. Nu citește adnotările. Auditul folosește măștile după inferență. Cere păstrarea asocierilor anterioare și potrivirea completă a grupului, inclusiv legăturile în ambele sensuri. Pentru o reunire de grinzi verifică identitatea primitivei, identitatea adnotării și reuniunea exactă a tijelor. Graful și toate primitivele originale sunt comparate cu intrarea. Pe W-07 o ramură scurtă a fost reprezentată suplimentar prin eșantioanele integrale ale muchiei originale, verificate pixel cu pixel.
+
+Testele inversează ordinea și sensul muchiilor. Elimină pe rând suportul unei grinzi și pixelul propus pentru cap, pe copii în memorie. Prima variantă pentru W-07 a eșuat la eliminarea unei ramuri. Verificarea gradului joncțiunilor respinge acum graful inconsistent. Această probă nu simulează reextragerea întregului graf după modificarea manuscrisului.
+
+Au rămas opt perechi în șapte grupuri. În șase grupuri există cel puțin o relație pentru care măștile adnotate nu au pixeli comuni. Lista exactă apare în `disjoint` și în galerie. Măștile pot fi vecine sau separate chiar când există o relație muzicală. Pe W-07, la tija 337, ambele grinzi candidate ating aceeași regiune de cerneală la capătul tijei. Contactul singur nu distinge incidențele. Nu a fost emisă o asociere nouă pentru acel grup.

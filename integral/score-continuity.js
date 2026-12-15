@@ -4,14 +4,15 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const term=process.argv.includes('--term')
+const cross=process.argv.includes('--cross')
+const term=cross||process.argv.includes('--term')
 const anchors=term||process.argv.includes('--anchors')
 const groups=anchors||process.argv.includes('--groups')
 const junctions=groups||process.argv.includes('--junctions')
 const detached=junctions||process.argv.includes('--detached')
 const loops=detached||process.argv.includes('--loops')
 const pairs=loops||process.argv.includes('--pairs')
-const root='data/int-results',dirs=(term?['integral-anchors','integral-term']:anchors?['integral-groups','integral-anchors']:groups?['integral-junctions','integral-groups']:junctions?['integral-detached','integral-junctions']:detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
+const root='data/int-results',dirs=(cross?['integral-term','integral-cross']:term?['integral-anchors','integral-term']:anchors?['integral-groups','integral-anchors']:groups?['integral-junctions','integral-groups']:junctions?['integral-detached','integral-junctions']:detached?['integral-loops','integral-detached']:loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
@@ -47,6 +48,19 @@ for(const page of pages){
 	const {e:a,trace:x}=before,{e:b,trace:y}=after
 	const changes=read(dirs[1]+'/'+page+'.changes')
 	const splits=new Map(changes.filter(t=>term&&t.parent!==undefined).map(t=>[t.parent,t]))
+	const aliases=new Map()
+	for(const t of changes.filter(t=>cross&&t.merged)){
+		const [id,removed]=t.merged
+		const orig=t.merged.map(i=>base.relations.beams.find(b=>b.id===i))
+		const current=next.relations.beams.find(b=>b.id===id)
+		for(const v of orig){
+			assert.deepEqual(v.lineIds,current.lineIds)
+			assert.deepEqual(new Map(x.beams).get(v.id),new Map(y.beams).get(id))
+		}
+		assert.deepEqual([...new Set(orig.flatMap(v=>v.stems))].sort(),[...current.stems].sort())
+		assert(!next.relations.beams.some(b=>b.id===removed))
+		aliases.set(removed,id)
+	}
 	assert.deepEqual(base.brain,next.brain)
 	for(const k of ['L4','staves','bars','flags','dots','ledgers','clefTruth'])assert.deepEqual(a[k],b[k],page+' '+k)
 	for(const k of ['heads','stems','beams']){
@@ -62,7 +76,7 @@ for(const page of pages){
 					assert.deepEqual(t.stems,extended?[...original.stems,added.id]:original.stems)
 				}
 				assert.deepEqual(children.flatMap(i=>now.get(i)).sort(),[...g].sort())
-			}else if(k==='beams')assert.deepEqual(diff(g,now.get(id)||[]),[])
+			}else if(k==='beams')assert.deepEqual(diff(g,now.get(aliases.get(id)??id)||[]),[])
 			else assert.equal(now.get(id),g,page+' reassigned '+k)
 		}
 		for(const f of b[k].fp)assert.deepEqual(f,a[k].fp.find(t=>t.id===f.id),page+' false '+k)
@@ -118,10 +132,34 @@ for(const page of pages){
 		}
 		if(/^notehead(Full|Half|Whole)$/.test(n.cls)&&!oldHeads.has(n.id)&&n.out.some(i=>byId.get(i).cls==='stem'&&byId.get(i).in.some(h=>oldHeads.has(h))))profile.chord++
 	}
-	const heads=[],extensions=[]
+	const heads=[],extensions=[],corrections=[]
 	const stems=diff(y.stemIds,x.stemIds),beams=diff(b.beams.foundIds,a.beams.foundIds)
 	const hs=diff(b.headStem.foundIds,a.headStem.foundIds),sb=diff(b.stemBeam.foundIds,a.stemBeam.foundIds)
 	for(const change of changes){
+		if(cross&&change.source==='merged'&&x.stemIds.includes(new Map(x.stems).get(change.id))){
+			const truth=new Map(y.heads).get(change.head),st=new Map(y.stems).get(change.id)
+			assert(!oldHeads.has(truth)&&inside(byId.get(truth),...change.xy)&&hs.includes(truth+':'+st))
+			corrections.push({...change,truth,stem:st})
+			continue
+		}
+		if(cross&&change.relink){
+			const c=change.relink,truth=new Map(x.heads).get(c.head),st=new Map(x.stems).get(c.id)
+			assert(x.stemIds.includes(st)&&oldHeads.has(truth)&&hs.includes(truth+':'+st))
+			corrections.push({existingHead:c.head,truth,stem:st})
+		}
+		if(cross&&change.correction){
+			const c=change.correction,truth=new Map(y.heads).get(c.head)
+			const st=new Map(x.stems).get(c.id)
+			assert(x.stemIds.includes(st)&&new Map(y.stems).get(c.id)===st)
+			assert(!oldHeads.has(truth)&&inside(byId.get(truth),...c.xy))
+			assert(hs.includes(truth+':'+st))
+			corrections.push({...c,truth,stem:st})
+		}
+		if(cross&&change.existingHead!==undefined){
+			const truth=new Map(x.heads).get(change.existingHead),st=new Map(y.stems).get(change.id)
+			assert(oldHeads.has(truth)&&stems.includes(st)&&hs.includes(truth+':'+st))
+			corrections.push({existingHead:change.existingHead,truth,stem:st})
+		}
 		let z=change
 		if(pairs&&z.head!==undefined)z={...z,mid:z.xy}
 		if(z.head!==undefined){
@@ -148,11 +186,12 @@ for(const page of pages){
 			extensions.push({...z,truth,hits,samples})
 		}
 	}
-	assert.equal(b.heads.tpMain-a.heads.tpMain,heads.length)
-	assert.equal(hs.length,heads.length)
+	assert.equal(b.heads.tpMain-a.heads.tpMain,heads.length+corrections.filter(c=>c.existingHead===undefined).length)
+	assert.equal(hs.length,heads.length+corrections.length)
 	assert(stems.every(id=>extensions.some(t=>t.truth===id)))
 	const beamEvidence=changes.filter(t=>t.beamId!==undefined).map(t=>{
-		const pts=next.res.lines.find(l=>l.id===t.line).points
+		const lines=cross?next.relations.beams.find(b=>b.id===t.beamId).lineIds:[t.line]
+		const pts=lines.flatMap(i=>next.res.lines.find(l=>l.id===i).points)
 		return {...t,samples:pts.length,masks:beams.map(id=>[id,pts.filter(q=>inside(byId.get(id),...q)).length])}
 	})
 	if(loops){
@@ -164,7 +203,8 @@ for(const page of pages){
 				const expected=byId.get(notes[0]).out.filter(i=>byId.get(i).cls==='beam')
 				assert.deepEqual(sb.filter(k=>k.startsWith(id+':')).sort(),expected.map(i=>id+':'+i).sort())
 			}
-			assert(notes.length&&!notes.some(i=>oldHeads.has(i)),page+' not jointly missing')
+			const recovered=corrections.find(c=>c.existingHead!==undefined&&c.stem===id)
+			assert(notes.length&&notes.every(i=>!oldHeads.has(i)||recovered?.truth===i),page+' not jointly missing')
 			assert(notes.every(i=>hs.includes(i+':'+id)),page+' incomplete chord')
 		}
 		for(const z of beamEvidence){
@@ -173,7 +213,9 @@ for(const page of pages){
 		}
 	}
 	const components=groups?require('./group-audit').audit(byId,cases,base,next,before,after,stems,anchors):undefined
-	report.push({page,components,cases:detached?cases:undefined,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
+	if(cross)require('./cross-audit').review(components,byId,base,next,changes)
+	for(const c of corrections)assert(components.some(g=>g.after.complete&&g.stems.includes(c.stem)&&g.targets.some(i=>stems.includes(i))))
+	report.push({page,corrections:cross?corrections:undefined,components,cases:detached?cases:undefined,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 if(groups){
 	const all=report.flatMap(t=>t.components)
@@ -182,8 +224,8 @@ if(groups){
 	if(anchors){
 		const known=all.filter(g=>g.before.stems.length)
 		profile.groups.withAnchor={targets:known.flatMap(g=>g.targets).length,recovered:known.filter(g=>g.after.complete).flatMap(g=>g.targets).length}
-		profile.groups.companions=report.flatMap(t=>t.stems).length-profile.groups.recovered
+		profile.groups.companions=report.flatMap(t=>t.heads).length-profile.groups.recovered
 	}
 }
 console.log({sum,profile})
-fs.writeFileSync(root+(term?'/term.json':anchors?'/anchors.json':groups?'/groups.json':junctions?'/junctions.json':detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(cross?'/cross.json':term?'/term.json':anchors?'/anchors.json':groups?'/groups.json':junctions?'/junctions.json':detached?'/detached.json':loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
