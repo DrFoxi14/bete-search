@@ -1,5 +1,6 @@
 // node tools/muscima/diag/chords-v1.js K O >data/acorduri-v1.json
 // node tools/muscima/diag/chords-v1.js O Y --solo >data/solo-v1.json
+// --prune permite doar eliminarea localizărilor și tijelor false verificate.
 // Implicit verifică adăugarea de capete pe tije existente.
 // --solo verifică grupul fără masă și fără tijă comună, inclusiv tijele noi.
 // Cohorta este înghețată după rularea inițială. Nicio etichetă nu ajunge în motor.
@@ -10,10 +11,11 @@ const assert = require('node:assert/strict');
 const M = require('../mung.js');
 const root = path.join(__dirname, '../../../data/muscima-pp');
 const [before, after] = process.argv.slice(2);
-const solo = process.argv.includes('--solo');
+const prune = process.argv.includes('--prune');
+const solo = prune || process.argv.includes('--solo');
 if (!before || !after) throw Error('Alege rularea inițială și candidatul');
 const read = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts), 'utf8'));
-const census = [], gained = [];
+const census = [], gained = [], removed = [];
 const location = h => [h.x, h.y, h.pos, h.staff, h.hollow, h.stems, h.duration, h.alternatives];
 const overlaps = (m, n) => m.runs.some(([y, l, r]) => {
 	if (y < n.top || y >= n.top + n.h) return false;
@@ -46,13 +48,15 @@ for (const page of read('splits.json').waves.v1.pages) {
 	const missing = new Set(b.heads.fn.map(f => f.id));
 	const recovered = a.heads.fn.filter(f => !missing.has(f.id));
 	const links = n => n.out.map(id => gt.byId.get(id));
+	const missed = new Set(a.heads.fn.map(f => f.id));
+	for (const f of b.heads.fn) assert(missed.has(f.id), page + ' pierdere ' + f.id);
 	for (const f of a.heads.fn.filter(f => f.why === 'neexplicat' && !f.cls.endsWith('Small'))) {
 		const n = gt.byId.get(f.id);
 		const stems = links(n).filter(t => t.cls === 'stem');
 		const chord = stems.some(t => t.in.some(id => id !== f.id && gt.byId.get(id).cls.startsWith('notehead')));
 		const mass = old.res.graph.masses.some(m => overlaps(m, n));
 		if (solo && (mass || chord)) continue;
-		census.push({ page, id: f.id, cls: f.cls, mass, chord, contact: solo ? incidence(n, stems) : undefined, recovered: !missing.has(f.id) });
+		census.push({ page, id: f.id, cls: f.cls, mass, chord, context: prune ? links(n).map(t => t.cls) : undefined, contact: solo ? incidence(n, stems) : undefined, recovered: !missing.has(f.id) });
 	}
 	for (const key of ['beams', 'stemBeam', 'headStem', 'flags', 'dots']) {
 		const ids = new Set(b[key].foundIds);
@@ -61,23 +65,61 @@ for (const page of read('splits.json').waves.v1.pages) {
 	for (const key of ['headStem', 'stemBeam']) for (const field of ['wrong', 'unverifiable'])
 		assert(b[key][field] <= a[key][field], page + ' ' + key + ' ' + field);
 	for (const key of ['dots', 'flags']) assert(b[key].fp <= a[key].fp);
+	const removedStems = new Set(), newId = new Map();
 	if (solo) {
-		assert.deepEqual(b.stems.fp, a.stems.fp, page + ' tije false');
+		if (prune) {
+			const unmatched = a.stems.fp.slice();
+			for (const item of b.stems.fp) {
+				const i = unmatched.findIndex(x => x.src === item.src && JSON.stringify(x.seg) === JSON.stringify(item.seg));
+				assert(i >= 0, page + ' tijă falsă nouă');
+				unmatched.splice(i, 1);
+			}
+			for (const item of unmatched) removedStems.add(item.id);
+		} else assert.deepEqual(b.stems.fp, a.stems.fp, page + ' tije false');
 		assert.equal(b.stems.dup, a.stems.dup);
-		assert.equal(b.stems.idsr - a.stems.idsr, b.stems.found - a.stems.found);
+		assert.equal(b.stems.idsr - a.stems.idsr + removedStems.size, b.stems.found - a.stems.found);
 		const signature = st => [st.staff, st.x1, st.y1, st.x2, st.y2, st.dir, st.beams, st.beamCount, st.alternatives];
+		// Inserarea într-o etapă anterioară poate renumerota tijele.
+		const free = new Set(g.stems);
 		for (const st of old.relations.stems) {
-			const current = g.stems.find(s => s.id === st.id);
+			if (removedStems.has(st.id)) continue;
+			const current = g.stems.find(s => free.has(s) && (prune
+				? s.x1 === st.x1 && s.y1 === st.y1 && s.x2 === st.x2 && s.y2 === st.y2
+				: s.id === st.id));
 			assert(current, page + ' tijă lipsă ' + st.id);
+			free.delete(current);
+			newId.set(st.id, current.id);
 			assert.deepEqual(signature(current), signature(st), page + ' tijă modificată ' + st.id);
 		}
 	} else assert.deepEqual(b.stems, a.stems);
-	for (const key of ['staves', 'beams', 'bars', 'ledgers']) assert.deepEqual(b[key], a[key], page + ' ' + key);
+	if (prune) {
+		const ledgers = graph => graph.unexplained.filter(u => u.class === 'linie-suplimentară');
+		const kept = ledgers(g);
+		for (const line of ledgers(old.relations))
+			assert(kept.some(t => t.id === line.id && t.kind === line.kind && JSON.stringify(t.box) === JSON.stringify(line.box)));
+		assert.deepEqual(b.ledgers.fp, a.ledgers.fp);
+		assert.equal(b.ledgers.found - a.ledgers.found, kept.length - ledgers(old.relations).length);
+	} else assert.deepEqual(b.ledgers, a.ledgers);
+	for (const key of ['staves', 'beams', 'bars']) assert.deepEqual(b[key], a[key], page + ' ' + key);
 	const falseHeads = d => d.heads.fp.map(({ id, ...f }) => f);
-	assert.deepEqual(falseHeads(b), falseHeads(a), page + ' capete false');
+	if (!prune) assert.deepEqual(falseHeads(b), falseHeads(a), page + ' capete false');
+	const pending = a.heads.fp.slice();
+	for (const f of b.heads.fp) {
+		const i = pending.findIndex(t => t.x === f.x && t.y === f.y && t.src === f.src);
+		assert(i >= 0, page + ' localizare falsă nouă ' + f.id);
+		pending.splice(i, 1);
+	}
+	for (const f of pending) {
+		const h = old.relations.heads.find(t => t.id === f.id);
+		assert(prune && h.stems.length === 1 && removedStems.delete(h.stems[0]), page + ' cap retras fără tijă falsă');
+		removed.push({page, ...f});
+	}
+	assert.equal(removedStems.size, 0);
 	const extra = g.heads.slice();
 	for (const h of old.relations.heads) {
-		const i = extra.findIndex(q => JSON.stringify(location(q)) === JSON.stringify(location(h)));
+		if (pending.some(f => f.id === h.id)) continue;
+		const target = prune ? { ...h, stems: h.stems.map(id => newId.get(id)) } : h;
+		const i = extra.findIndex(q => JSON.stringify(location(q)) === JSON.stringify(location(target)));
 		assert(i >= 0, page + ' cap modificat ' + h.id);
 		extra.splice(i, 1);
 	}
@@ -98,6 +140,15 @@ for (const page of read('splits.json').waves.v1.pages) {
 		assert.equal(spaces.length, 6);
 		const positions = out.filter(t => rows.includes(t) || spaces.includes(t)).map(t =>
 			rows.includes(t) ? rows.indexOf(t) - 2 : spaces.indexOf(t) - 2.5);
+		const ledger = out.filter(t => t.cls === 'legerLine');
+		if (prune && !positions.length && ledger.length === 1) {
+			const line = ledger[0];
+			assert(line.left < h.x && h.x < line.left + line.w);
+			assert(g.unexplained.some(u => u.class === 'linie-suplimentară' &&
+				u.box[0] <= h.x && h.x <= u.box[2] && u.box[1] < line.top + line.h && u.box[3] >= line.top));
+			if (line.top > rows[4].top) positions.push(3);
+			else if (line.top < rows[0].top) positions.push(-3);
+		}
 		assert.deepEqual(positions, [h.pos], page + ' poziție ' + n.id);
 		const stem = out.find(t => t.cls === 'stem');
 		if (solo && n.cls === 'noteheadWhole') {
@@ -124,5 +175,19 @@ for (const page of read('splits.json').waves.v1.pages) {
 			beamOptions: solo ? s.alternatives.map(t => t.beamCount) : undefined, annotatedBeams: out.filter(t => t.cls === 'beam').length });
 	}
 }
-console.log(JSON.stringify({ total: census.length, noMass: census.filter(c => !c.mass).length,
-	chords: census.filter(c => c.chord).length, recovered: census.filter(c => c.recovered).length, gained, census }, null, '\t'));
+// Le separăm după relațiile din referință, fără a da detectorului
+// acces la obiectele MuNG. Păstrăm și lista individuală în census.
+const overlapFull = census.filter(c => c.contact === 'suprapunere' && c.cls === 'noteheadFull');
+const groups = {};
+if (prune) for (const c of overlapFull) {
+	const marks = c.context;
+	const duration = marks.includes('beam') ? 'grindă' : marks.some(x => x.startsWith('flag')) ? 'steag' : 'fără grindă sau steag';
+	const pitch = marks.includes('legerLine') ? 'linie suplimentară' : marks.includes('staffLine') ? 'rând' : marks.includes('staffSpace') ? 'spațiu' : 'fără reper';
+	const key = duration + ' / ' + pitch;
+	const group = groups[key] ||= { total: 0, recovered: 0 };
+	group.total++;
+	if (c.recovered) group.recovered++;
+}
+const overlap = prune ? { total: overlapFull.length, recovered: overlapFull.filter(c => c.recovered).length, groups } : undefined;
+console.log(JSON.stringify({ overlap, total: census.length, noMass: census.filter(c => !c.mass).length,
+	chords: census.filter(c => c.chord).length, recovered: census.filter(c => c.recovered).length, gained, removed: prune ? removed : undefined, census }, null, '\t'));

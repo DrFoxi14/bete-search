@@ -1674,23 +1674,50 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					} else clean = false;
 				}
 				if (!clean || !crosses || branch < 0) continue;
-				const auto& q = strokes[branch];
-				if (q.closed || q.ends.size() != 2 || stemOf.count(branch) || dashZ[branch] || C.symStroke[branch] >= 0 || touchesRegion(branch) || !contains(q.ends, s.ends[end])) continue;
+				// Un cot de grad doi poate despărți liniuța în mai
+				// multe trăsături. Urmărim numai continuarea unică.
 				const auto& h = nodes[s.ends[end]];
 				const auto& f = nodes[s.ends[1 - end]];
-				const auto& t = nodes[q.ends[q.ends[0] == h.id ? 1 : 0]];
+				std::vector<int> path, boundary;
+				int tip = h.id, ledger = -1;
+				while (branch >= 0) {
+					const auto& q = strokes[branch];
+					if (q.closed || q.ends.size() != 2 || stemOf.count(branch) || dashZ[branch] || C.symStroke[branch] >= 0 || touchesRegion(branch) || !contains(q.ends, tip) || contains(path, branch)) { clean = false; break; }
+					path.push_back(branch);
+					for (int e : q.edges) boundary.push_back(e);
+					tip = q.ends[q.ends[0] == tip ? 1 : 0];
+					int next = -1;
+					for (int n : q.nodes) for (int z : strokesAt[n]) if (z != branch && z != s.id && !contains(path, z)) {
+						if (n != tip) {
+							// Linie suplimentară prin liniuță. Singura
+							// intersecție este interioară ambelor drumuri.
+							const auto& bar = strokes[z];
+							if (ledger >= 0 || isStaff(z) || bar.closed || bar.ends.size() != 2 || contains(bar.ends, n) || cand[z] || stemOf.count(z) || dashZ[z] || C.symStroke[z] >= 0 || touchesRegion(z)) { clean = false; continue; }
+							const auto& a = nodes[bar.ends.front()];
+							const auto& b = nodes[bar.ends.back()];
+							auto sideOf = [&](const auto& m) { return (m.x - nodes[n].x)*d[0] + (m.y - nodes[n].y)*d[1]; };
+							if (a.degree != 1 || b.degree != 1 || sideOf(a)*sideOf(b) >= 0) clean = false;
+							for (int i : bar.nodes) if (i != n && strokesAt[i].size() != 1) clean = false;
+							ledger = n;
+						}
+						else if (isStaff(z)) { if (rowOfStroke[z].staff != k) clean = false; }
+						else if (nodes[n].degree == 2 && next < 0 && !cand[z]) next = z;
+						else clean = false;
+					}
+					if (!clean) break;
+					branch = next;
+				}
+				if (!clean) continue;
+				const auto& t = nodes[tip];
+				bool onRow = false;
+				for (int z : strokesAt[tip]) if (rowOfStroke[z].staff == k) onRow = true;
+				if (ledger < 0 ? !onRow : onRow || t.degree != 1) continue;
 				const double v = (h.x - f.x) * normal[0] + (h.y - f.y) * normal[1];
 				if (v * ((t.x - h.x) * d[0] + (t.y - h.y) * d[1]) >= 0 || v * ((t.x - h.x) * normal[0] + (t.y - h.y) * normal[1]) <= 0) continue;
-				bool onRow = false;
-				for (int n : q.nodes) for (int z : strokesAt[n]) if (z != branch && z != s.id) {
-					if (n == t.id && rowOfStroke[z].staff == k) onRow = true;
-					else clean = false;
-				}
-				if (!clean || !onRow) continue;
 				// Și centrul ramurii, și vârful ei trebuie să fie pe partea
 				// capului. O întoarcere locală la îmbinare nu schimbă ordinea.
 				double side = 0;
-				for (int e : q.edges) for (const auto& p : edges[e].points)
+				for (int e : boundary) for (const auto& p : edges[e].points)
 					side += (p[0] - h.x) * d[0] + (p[1] - h.y) * d[1];
 				if (v * side >= 0) continue;
 				// O doime tăiată de rânduri poate lăsa două arce distincte
@@ -1705,16 +1732,27 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					inner = rowAt(s.nodes[i]);
 					if (inner >= 0) break;
 				}
-				const int outer = rowAt(t.id);
+				int outer = rowAt(t.id);
+				if (ledger >= 0) {
+					const int border = v > 0 ? 4 : 0;
+					const auto& row = SG->staves[k].rows[border];
+					auto beyond = [&](const auto& m) {
+						const double u = m.x*d[0] + m.y*d[1];
+						return (m.x*normal[0] + m.y*normal[1] - row.a - row.b*u)*v;
+					};
+					const double cross = beyond(nodes[ledger]);
+					if (inner != border || beyond(h) <= 0 || beyond(h) >= cross || cross >= beyond(t)) continue;
+					outer = border + (v > 0 ? 1 : -1);
+				}
 				if (inner < 0 || outer == inner) continue;
 				bool loop = false;
 				for (const auto& face : faces) {
 					bool bounded = false;
-					for (int e : q.edges) if (contains(face.edges, e)) bounded = true;
+					for (int e : boundary) if (contains(face.edges, e)) bounded = true;
 					if (!bounded) continue;
 					std::map<int, std::vector<int>> wall;
 					for (int e : face.edges) {
-						if (staffEdge(e) || strokeOf[e] == s.id || strokeOf[e] == q.id) continue;
+						if (staffEdge(e) || strokeOf[e] == s.id || contains(path, strokeOf[e])) continue;
 						const auto& edge = edges[e];
 						wall[edge.a].push_back(edge.b);
 						wall[edge.b].push_back(edge.a);
@@ -1752,13 +1790,18 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					if (sameSpace && lo <= uf && uf <= hi) conflict = true;
 				}
 				if (conflict) continue;
-				const int rid = dashRegion({branch});
+				// Doar vârful atinge rândul. Corpul din spațiul
+				// adiacent nu traversează rândul la acest contact.
+				if (std::abs(outer - inner) != 1) continue;
+				const int rid = dashRegion(path);
 				if (rid < 0) continue;
+				regions[rid].contactStaff = k;
+				regions[rid].contactStep = ledger >= 0 ? 2 * outer : inner + outer;
 				CoreStem st;
 				st.id = (int)stems.size(); st.stroke = s.id; st.pos = posOf(s); st.free = 1 - end;
 				st.iLo = st.iHi = end ? (int)st.pos.size() - 1 : 0;
 				st.regions.push_back(rid);
-				signals.push_back(jobj({{"kind", jstr("cap-pe-ramură")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("Capăt unic în cot, ramura proprie se încheie pe rândul portativului.")}}));
+				signals.push_back(jobj({{"kind", jstr("cap-pe-ramură")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr(ledger >= 0 ? "Ramură terminală traversată de o linie suplimentară izolată." : "Capăt unic în cot, ramura proprie se încheie pe rândul portativului.")}}));
 				stemOf[s.id] = st.id;
 				stems.push_back(std::move(st));
 			}

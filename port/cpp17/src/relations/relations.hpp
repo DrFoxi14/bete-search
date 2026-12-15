@@ -123,6 +123,7 @@ inline double staffPosProv(const GStaff& St, double U, double V) {
 
 // ------------------------------------------------------------------ 4. nucleul notelor (noteCore, Pașii 2.1–2.3)
 struct Region {
+	int contactStaff = -1, contactStep = 0; // treapta față de primul rând, prin incidență
 	int id = 0;
 	bool ring = false;            // „inel” (ciclu de trăsături) sau „masă”
 	int mass = -1;

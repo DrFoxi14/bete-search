@@ -359,6 +359,55 @@ Out build(const lines::Result& R) {
 				{"note", jstr("tija urcă din singura ei regiune închisă, care stă înaintea ei pe direcția portativului, fără grindă și cu tija curată: forma bemolului; tija nu se păstrează, cerneala rămâne neexplicată")}}));
 		}
 	}
+	// Un cap dincolo de primul spațiu exterior are nevoie de reperul
+	// unei linii suplimentare. Nu excludem o grupă, un acord sau o
+	// tijă care intră în portativ. Orice urmă concurentă între cap
+	// și rândul exterior poate fi reperul, inclusiv un fragment.
+	{
+		std::map<int, int> owners;
+		for (const auto& cs : core.stems) for (int rid : cs.regions) owners[rid]++;
+		for (const auto& cs : core.stems) {
+			if (ledgerArm.count(cs.id) || sameSide.count(cs.id) || cs.free < 0 || cs.regions.size() != 1 || !cs.beams.empty() || !cs.altBeamCounts.empty()) continue;
+			const auto& r = core.regions[cs.regions.front()];
+			if (owners[r.id] != 1 || r.dash) continue;
+			const auto& s = T.strokes[cs.stroke];
+			const auto p = provAt(r.x, r.y);
+			bool anchored = false;
+			for (const auto& staff : staves) {
+				const double side = staffPosProv(staff, p.U, p.V) < 0 ? -1 : 1;
+				auto exterior = [&](double x, double y) {
+					return side * staffPosProv(staff, Ucoord(x, y), x*n0[0] + y*n0[1]) > (staff.rows.size() - 1) / 2.0 + 0.5;
+				};
+				if (!exterior(r.x, r.y)) anchored = true;
+				for (int n : s.nodes) if (!exterior(gN[n].x, gN[n].y)) anchored = true;
+			}
+			if (anchored) continue;
+			const auto& row = p.pv < 0 ? p.St->rows.front() : p.St->rows.back();
+			const double v = row.a + row.b * p.U;
+			const auto& ns = r.mass >= 0 ? T.g->masses[r.mass].nodes : r.nodes;
+			for (int n : ns) for (int z : T.strokesAt[n]) if (z != cs.stroke)
+				for (int e : T.strokes[z].edges) if (!r.edges.has(e) && (gE[e].a == n || gE[e].b == n)) anchored = true;
+			if (anchored) continue;
+			for (const auto& z : T.strokes) {
+				if (z.id == cs.stroke || SG.rowOfStroke[z.id].staff >= 0) continue;
+				for (int e : z.edges) if (!r.edges.has(e)) {
+					double lo = js::INF, hi = -js::INF;
+					for (const auto& q : gE[e].points) {
+						const double b = q[0]*n0[0] + q[1]*n0[1];
+						if ((b - v) * (b - p.V) > 0) continue;
+						const double u = Ucoord(q[0], q[1]);
+						lo = std::min(lo, u); hi = std::max(hi, u);
+					}
+					if (lo <= p.U && p.U <= hi) anchored = true;
+				}
+				if (anchored) break;
+			}
+			if (anchored) continue;
+			sameSide.insert(cs.id);
+			sideSignals.push_back(jobj({{"kind", jstr("fără-reper-exterior")}, {"strokes", jints({cs.stroke})}, {"regions", jints(cs.regions)},
+				{"note", jstr("Semn exterior izolat, fără linie suplimentară observată. Poziția muzicală nu este stabilită.")}}));
+		}
+	}
 	for (const auto& cs : core.stems) {
 		if (ledgerArm.count(cs.id) || sameSide.count(cs.id)) continue;
 		const Stroke& s = T.strokes[cs.stroke];
@@ -1029,6 +1078,7 @@ Out build(const lines::Result& R) {
 		const double proj = js::round(2 * q.v) / 2;
 		const Region& g = core.regions[Hh.region];
 		const GStaff& St = staves[Hh.staff];
+		if (g.contactStaff >= 0 && g.contactStaff == Hh.staff) return sign * (g.contactStep * 0.5 - 2);
 		// (cerneala proprie a masei: fără benzile primitivelor care o ating — rădăcina tijei e a tijei, nu a capului)
 		std::vector<const lines::Line*> touching;
 		if (!g.ring) {
