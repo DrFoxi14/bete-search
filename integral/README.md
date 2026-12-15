@@ -417,3 +417,23 @@ Pe W-27, toate tijele din avertismentul inițial și vecina lui apar acum în ac
 Toate cele 21 de componente admise sunt complete în auditul MuNG. Cele 37 de capete cu umplere nedeterminată sau concurentă rămân condiții explicite. Nicio durată finală nu este afirmată. Nu s-au pierdut componente complete ori relații corecte. Localizările false rămân 399 / 361 / 48, iar relațiile greșite 10 / 21. Primitivele, portativele și rezultatele L4 evaluate sunt neschimbate.
 
 Diagnosticul suplimentar a găsit trei grinzi false pe W-38 și W-45. În fiecare caz cele două tije declarate au aceeași linie suport și același punct liber. Pe W-38 există două capete reale de acord. În cele două cazuri W-45 există câte un cap fals și o grindă reală distinctă de asociat. Simpla ștergere a legăturilor ar lăsa aceste relații nerezolvate.
+
+### Reunirea segmentelor care împart același capăt liber
+
+După etapa de separare a grinzilor, `sh integral/carrier.sh` folosește grafurile din `integral-partition`. Rapoartele sunt `data/int-results/carrier.json` și `data/int-results/rhythm-carrier.json`. Fișierele `integral-carrier/*.changes.json` păstrează segmentele, capetele, legăturile cap–tijă, semnalele și grupurile inițiale implicate. Etapa de recunoaștere citește graful și imaginea V1. Adnotările intră doar în verificare.
+
+O ramură terminală a aceleiași urme fusese interpretată ca grindă între două tije cu capătul liber în același nod. Reunirea cere drumuri până la două regiuni de cerneală, lipsa unui alt proprietar al urmei și confirmarea în imagine a eșantioanelor. Pe W-38 ambele capete rămân pe o singură tijă, care continuă prin regiunea interioară până la o extremitate liberă. Pe W-45, două regiuni considerate capete sunt contacte ale grinzilor cu tijele. O grindă existentă se extinde la trei tije. O altă grindă unește cinci tije, dintre care trei au în comun o grindă secundară. La capătul opus al acestui grup, un cap gol provenea chiar din bucla tijei unui cap plin. Auditul confirmă separat fiecare retragere.
+
+| Indicator pe cele 15 pagini | Înainte | Acum |
+|---|---:|---:|
+| Componente complete cu grinzi din 471 | 197 | 199 |
+| Grinzi acoperite din 703 | 489 | 490 |
+| Relații tijă–grindă corecte | 1.340 | 1.346 |
+| Capete false / grinzi false | 399 / 48 | 396 / 45 |
+| Tije duplicate | 30 | 27 |
+| Numărători exacte / ambigue / greșite | 1.589 / 254 / 329 | 1.594 / 252 / 323 |
+| Grupuri admise pentru calcul ritmic condiționat | 21 / 47 | 23 / 48 |
+
+Numărătorile se raportează pe detecții, deci eliminarea duplicatelor modifică numitorul. Cele 2.165 de capete principale și 2.132 de tije localizate rămân acoperite. Nu s-au pierdut componente complete ori legături corecte. Rămân 361 de tije false și 10 / 21 de relații greșite cap–tijă / tijă–grindă. Cele 23 de grupuri admise cuprind 67 de tije și 75 de capete, dintre care 38 au umplerea încă incertă. Cele două grupuri suplimentare de pe W-45 trec integral auditul. Acordul de pe W-38 nu intră în numărătoarea grupurilor cu grinzi.
+
+Testele inversează muchiile și simulează în memorie trasee întrerupte, lipsa cernelii, contacte concurente și proprietari multipli. Proiecția rămâne condiționată. Câmpul brain și rezultatele L4 vechi sunt verificate pentru egalitate. Acest experiment nu rulează o reconstrucție muzicală finală în aplicație. V1 este și corpusul de dezvoltare.

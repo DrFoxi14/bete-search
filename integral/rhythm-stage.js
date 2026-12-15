@@ -5,9 +5,10 @@ const {closure}=require('./bridge-closure')
 const {index}=require('./cross-index')
 const {decodeGray}=require('../tools/muscima/png')
 const {projection}=require('./rhythm-graph')
+const carrier=process.argv.includes('--carrier')
 const partition=process.argv.includes('--partition')
-const source='data/int-results/integral-'+(partition?'partition':'incidence')
-const suffix=partition?'-partition':''
+const source='data/int-results/integral-'+(carrier?'carrier':partition?'partition':'incidence')
+const suffix=carrier?'-carrier':partition?'-partition':''
 const dir='data/int-results/integral-rhythm'+suffix
 fs.mkdirSync(dir,{recursive:true})
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8'))
