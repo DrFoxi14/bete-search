@@ -1393,13 +1393,16 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
 				return regions.back().id;
 			};
-			auto regionOfComp = [&](int comp, int self) {
+			auto regionOfComp = [&](int comp, int self, bool exclusive = false) {
 				int best = -1;
 				for (const auto& R : regions) {
 					if (R.ring || R.frame || R.mass < 0 || usedReg[R.id] || cornerReg[R.id] || cuspReg[R.id] || symReg[R.id]) continue;
 					long in = 0, all = 0;
 					for (const auto& q : R.runs) for (int x = q[1]; x <= q[2]; x++) { all++; if (AM.compAt(x, q[0]) == comp) in++; }
-					if (!all || 2 * in < all) continue;
+					if (exclusive) {
+						if (!in) continue;
+						if (best >= 0) return -1;
+					} else if (!all || 2 * in < all) continue;
 					if (best < 0 || R.area > regions[best].area) best = R.id;
 				}
 				if (best >= 0) { usedReg[best] = 1; return best; }
@@ -1408,10 +1411,81 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 					if (b.id == self || isStaff(b.id) || stemOf.count(b.id) || dashZ[b.id] || C.symStroke[b.id] >= 0 || touchesRegion(b.id)) continue;
 					long in = 0, all = 0;
 					for (int e : b.edges) for (const auto& q : edges[e].points) { all++; if (AM.compAt(q[0], q[1]) == comp) in++; }
-					if (all && 2 * in >= all) zs.push_back(b.id);
+					if (exclusive) {
+						// Intersecția cu un fragment din corpul tijei nu ajunge.
+						// Capătul propriu al trăsăturii trebuie să fie în componentă.
+						bool tip = false;
+						for (int n : b.ends) if (AM.compAt(nodes[n].x, nodes[n].y) == comp && !contains(strokes[self].nodes, n)) tip = true;
+						if (tip && in) zs.push_back(b.id);
+					} else if (all && 2 * in >= all) zs.push_back(b.id);
 				}
 				return zs.empty() ? -1 : dashRegion(zs);
 			};
+			// Când masa de la capăt e chiar în puntea comună cu altă tijă,
+			// verificăm celălalt capăt înainte de a revendica un cap. Cerem
+			// un contact unic, exclusiv, separat de punte prin ordinea pe tijă.
+			// Evaluăm toate tijele înainte de a schimba vreun sens.
+			// Incidență terminală în ordinea contactelor pe panglică.
+			// Un interval prins simultan la ambele extremități nu decide sensul.
+			auto terminal = [&](const AttRibbon& r, const AttContact& a, int e) {
+				if (a.s0 < 0 || AM.comps[a.comp].inBand) return false;
+				bool beyond = false;
+				for (const auto& b : r.atts) {
+					if (b.s0 < 0 || b.comp == a.comp || AM.comps[b.comp].inBand) continue;
+					if (e ? b.s0 > a.s1 : b.s1 < a.s0) return false;
+					if (e ? b.s1 < a.s0 : b.s0 > a.s1) beyond = true;
+				}
+				return beyond;
+			};
+			std::vector<int> owners(regions.size());
+			for (const auto& st : stems) for (int rid : st.regions) owners[rid]++;
+			std::map<int, std::vector<int>> claims;
+			for (const auto& st : stems) {
+				const int ri = AM.ribOf[st.stroke];
+				if (ri < 0 || st.free < 0 || st.cut || st.regions.empty()) continue;
+				const auto& r = RB[ri];
+				std::vector<int> own, shared;
+				bool conflict = false;
+				for (const auto& a : r.atts) {
+					if (a.s0 < 0 || AM.comps[a.comp].inBand) continue;
+					if (!terminal(r, a, st.free) && !terminal(r, a, 1 - st.free)) { conflict = true; break; }
+					bool other = false;
+					for (int o : AM.comps[a.comp].ribs) {
+						if (o == ri) continue;
+						const auto& q = RB[o];
+						const auto* b = q.with(a.comp);
+						if (!b || b->s0 < 0) { conflict = true; break; }
+						other = true;
+						auto it = stemOf.find(q.stroke);
+						if (it == stemOf.end() || !noDirect(ri, o)) continue;
+						const auto& mate = stems[it->second];
+						if (mate.free >= 0 && !mate.regions.empty() && terminal(q, *b, mate.free)) shared.push_back(a.comp);
+					}
+					if (terminal(r, a, st.free)) {
+						if (other) conflict = true;
+						else own.push_back(a.comp);
+					}
+				}
+				if (conflict || shared.empty() || own.size() != 1) continue;
+				for (int rid : st.regions) if (owners[rid] > 1 || regions[rid].dash || regions[rid].ring) conflict = true;
+				for (int rid : st.regions) {
+					bool in = false;
+					for (const auto& q : regions[rid].runs) for (int x = q[1]; x <= q[2]; x++) if (contains(shared, AM.compAt(x, q[0]))) in = true;
+					if (!in) conflict = true;
+				}
+				if (!conflict) claims[own.front()].push_back(st.id);
+			}
+			for (const auto& pair : claims) {
+				if (pair.second.size() != 1) continue;
+				auto& st = stems[pair.second.front()];
+				const int rid = regionOfComp(pair.first, st.stroke, true);
+				if (rid < 0) continue;
+				regions[rid].privateContact = true;
+				st.regions = {rid};
+				st.free = 1 - st.free;
+				st.iLo = st.iHi = st.free ? 0 : (int)st.pos.size() - 1;
+				signals.push_back(jobj({{"kind", jstr("tijă-din-punte")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"head", jstr("contact-privat")}, {"note", jstr("Regiunea atribuită inițial capului atinge puntea comună. La extremitatea opusă există un contact exclusiv.")}}));
+			}
 			struct HeadEv { int kind = 0, comp = -1, rib = -1, cut = -1; }; // 1 lob · 2 pată · 3 liniuță; cut: pasul de pe panglică unde începe lobul
 			auto headOf = [&](int ri, int oe) {
 				HeadEv hv;
@@ -1811,6 +1885,8 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			ink[a] = std::max(ink[a], n); ink[b] = std::max(ink[b], n);
 		}
 		// legătura: puntea a cărei cerneală e deja a unei grinzi o completează; altfel e o grindă nouă
+		std::unordered_set<int> headRegions;
+		for (const auto& st : stems) for (int rid : st.regions) headRegions.insert(rid);
 		std::unordered_map<int, int> beamOfStroke;
 		for (const auto& B : beams) for (int z : B.strokes) beamOfStroke[z] = B.id;
 		auto share = [&](int a, int b) { for (int x : stems[a].beams) if (contains(stems[b].beams, x)) return true; return false; };
@@ -1823,11 +1899,82 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			if (all) continue;
 			int bid = -1;
 			for (int z : zOfComp[c]) { auto it = beamOfStroke.find(z); if (it != beamOfStroke.end()) { bid = it->second; break; } }
+			auto contactPoint = [&](int k) {
+				const auto& r = RB[AM.ribOf[stems[k].stroke]];
+				const auto& a = *r.with((int)c);
+				const auto& p = r.pts[(a.s0 + a.s1) / 2];
+				return Pair{{(p[0] + 0.5) * fx - 0.5, (p[1] + 0.5) * fy - 0.5}};
+			};
+			// Exclusiv pentru desen. În exteriorul grinzii interioare,
+			// centrul cernelii libere dă axa punții până la tijele de margine.
+			auto outerAxis = [&](CoreBeam& B) {
+				const auto& cc = AM.comps[c];
+				const double left = uOfStem(v[1]), right = uOfStem(v[v.size() - 2]);
+				double su[2]{}, sv[2]{};
+				int count[2]{};
+				for (int u = (int)std::floor(cc.u0); u <= (int)std::ceil(cc.u1); u++) {
+					if (u >= left && u <= right) continue;
+					const int side = u < left ? 0 : 1;
+					for (int w = (int)std::floor(cc.v0); w <= (int)std::ceil(cc.v1); w++) {
+						const long x = std::lround(AM.ux * u - AM.uy * w), y = std::lround(AM.uy * u + AM.ux * w);
+						if (x < 0 || y < 0 || x >= AM.w || y >= AM.h || AM.lab[(size_t)y * AM.w + x] != (int)c) continue;
+						su[side] += u; sv[side] += w; count[side]++;
+					}
+				}
+				if (!count[0] || !count[1]) return;
+				for (int i : {0, 1}) { su[i] /= count[i]; sv[i] /= count[i]; }
+				for (Pair* p : {&B.start, &B.end}) {
+					const double u = AM.ux * (((*p)[0] + 0.5) / fx - 0.5) + AM.uy * (((*p)[1] + 0.5) / fy - 0.5);
+					const double w = sv[0] + (sv[1] - sv[0]) * (u - su[0]) / (su[1] - su[0]);
+					*p = {{(AM.ux * u - AM.uy * w + 0.5) * fx - 0.5, (AM.uy * u + AM.ux * w + 0.5) * fy - 0.5}};
+				}
+			};
+			// Punte cu capete în afara ambelor margini ale unei grinzi.
+			// Păstrează grinda interioară când toate tijele ei sunt incluse,
+			// iar componenta atinge efectiv fiecare vârf și are traseu separat.
+			if (bid >= 0 && !contains(beams[bid].stems, v.front()) && !contains(beams[bid].stems, v.back())) {
+				bool nested = true, separate = false;
+				for (int k : beams[bid].stems) if (!contains(v, k)) nested = false;
+				for (int z : zOfComp[c]) if (!beamOfStroke.count(z) && !dashZ[z]) separate = true;
+				for (int k : v) {
+					const auto& st = stems[k];
+					const auto& r = RB[AM.ribOf[st.stroke]];
+					const auto& a = *r.with((int)c);
+					if (st.free ? a.s1 != r.len : a.s0 != 0) nested = false;
+				}
+				if (nested && separate) {
+					CoreBeam outer;
+					outer.id = (int)beams.size();
+					outer.start = contactPoint(v.front()); outer.end = contactPoint(v.back());
+					outerAxis(outer);
+					bid = outer.id;
+					beams.push_back(std::move(outer));
+					signals.push_back(jobj({{"kind", jstr("grindă-din-punte")}, {"stems", jints(v)}, {"note", jstr("punte exterioară cu ambele tije de margine în afara grinzii interioare")}}));
+				}
+			}
 			if (bid < 0) {
 				CoreBeam B;
 				B.id = (int)beams.size();
 				for (int z : zOfComp[c]) if (!beamOfStroke.count(z) && !dashZ[z] && !touchesRegion(z)) B.strokes.push_back(z);
-				if (B.strokes.empty()) continue; // puntea fără schelet propriu: nicio geometrie de grindă de dat (rămâne neexplicată)
+				if (B.strokes.empty()) {
+					// Trăsături care ating regiuni neatribuite. Cerem contactul aceleiași
+					// cerneli la capetele libere, fără parteneri concurenți.
+					if (zOfComp[c].empty()) continue;
+					bool direct = true;
+					for (int z : zOfComp[c]) {
+						if (dashZ[z] || cand[z] || C.symStroke[z] >= 0) direct = false;
+						for (const auto& ct : contactsOf(strokes[z])) if (ct.region >= 0 && headRegions.count(ct.region)) direct = false;
+					}
+					for (int k : v) {
+						const auto& st = stems[k];
+						const auto& r = RB[AM.ribOf[st.stroke]];
+						const auto* a = r.with((int)c);
+						if (!a || a->s0 < 0 || st.regions.empty() || !st.beams.empty() || (st.free ? a->s1 != r.len : a->s0 != 0)) { direct = false; break; }
+					}
+					if (!direct) continue;
+					B.start = contactPoint(v.front()); B.end = contactPoint(v.back());
+					signals.push_back(jobj({{"kind", jstr("grindă-din-punte")}, {"stems", jints(v)}, {"note", jstr("contacte directe ale aceleiași componente, cu traseu prin regiuni neatribuite")}}));
+				}
 				bid = B.id;
 				for (int z : B.strokes) beamOfStroke[z] = bid;
 				beams.push_back(std::move(B));

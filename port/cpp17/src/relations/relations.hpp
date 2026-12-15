@@ -134,6 +134,7 @@ struct Region {
 	ISet edges;                   // inelul: muchiile lui
 	std::vector<int> nodes;
 	bool frame = false;
+	bool privateContact = false;  // regiune recuperată prin incidența opusă punții
 	bool dash = false;            // capul-liniuță (sprint): o componentă de trăsături ținută ca un inel (points / edges / nodes), plin
 	bool hollow = false;          // fill === 'gol'
 	bool hasFillAlt = false;      // fillAlternatives = [{ fill: 'gol', source, faces: pockets }]
@@ -152,7 +153,7 @@ struct CoreStem {
 	bool cut = false;
 	double cutX = 0, cutY = 0;
 };
-struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
+struct CoreBeam { int id = 0; std::vector<int> strokes, stems; std::array<double, 2> start{}, end{}; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
 struct AttMap; // (attach.hpp) profilul de atașamente pe cerneală
 struct NoteCore { std::shared_ptr<const AttMap> att; /* profilul de atașamente al paginii (gol fără mască / portative): build() citește din el componentele de cerneală liberă (pauza de măsură, rest.hpp) */ std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<int> symStroke, symMass; /* (simboluri) trăsătura / masa → simbolul din imagine (−1) */ std::vector<JV> symbols; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };

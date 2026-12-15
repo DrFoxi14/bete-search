@@ -437,7 +437,7 @@ Out build(const lines::Result& R) {
 		double dm = -1;
 		for (int ia : endIds) for (int ib : endIds) { const auto &na = gN[ia], &nb = gN[ib]; const double d = js::hypot(na.x - nb.x, na.y - nb.y); if (d > dm) { dm = d; p = &na; q = &nb; } }
 		const auto ids = primOf(B.strokes);
-		beams.push_back(IBeam{B.id, ids.empty() ? -1 : ids[0], ids, p ? p->x : 0, p ? p->y : 0, q ? q->x : 0, q ? q->y : 0, widthOf(B.strokes), B.stems, B.strokes});
+		beams.push_back(IBeam{B.id, ids.empty() ? -1 : ids[0], ids, p ? p->x : B.start[0], p ? p->y : B.start[1], q ? q->x : B.end[0], q ? q->y : B.end[1], widthOf(B.strokes), B.stems, B.strokes});
 	}
 	// (barele de măsură; `thick` — felul barei compuse — e al carantinei LEGACY și nu se dă aici)
 	std::vector<OBar> barlines;
@@ -1685,6 +1685,10 @@ Out build(const lines::Result& R) {
 			// (0) arc deschis: o trăsătură deschisă, ori una „închisă” DOAR prin trecerea prin masa unui cap clasificat — muchiile
 			//     ei, singure, nu formează niciun ciclu și fiecare masă atinsă e un cap (linia care intră în cap și iese din el:
 			//     drumul prin masă revine pe ea, dar cerneala din afara capului e un arc). Un inel de muchii nu trece.
+			// Un arc închis prin masa abia recuperată poate fi chiar conturul
+			// capului. Nu folosim această deducție ca probă a unei alte linii.
+			std::unordered_set<int> inferred;
+			for (const auto& r : core.regions) if (r.privateContact && r.mass >= 0) inferred.insert(r.mass);
 			auto openArc = [&](const Stroke& s) {
 				if (!s.closed) return s.ends.size() == 2;
 				std::unordered_map<int, int> par;
@@ -1702,6 +1706,15 @@ Out build(const lines::Result& R) {
 			for (size_t i = 0; i < uz.size(); i++) {
 				const Stroke& s = T.strokes[uz[i].z];
 				if (!openArc(s)) continue;
+				if (uz[i].sc.empty() && !inferred.empty()) {
+					std::set<int> ends;
+					for (int e : s.edges) for (int n : {gE[e].a, gE[e].b}) if (!ends.insert(n).second) ends.erase(n);
+					if (ends.size() == 2) {
+						bool loop = false;
+						for (int m : gN[*ends.begin()].masses) if (inferred.count(m) && contains(gN[*ends.rbegin()].masses, m)) loop = true;
+						if (loop) continue;
+					}
+				}
 				bool ok = true;
 				for (const auto& c : uz[i].sc) if (std::string(c.second) != "corp" && std::string(c.second) != "cap") ok = false;
 				if (!ok) continue;

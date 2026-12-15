@@ -1,0 +1,71 @@
+/* node tools/muscima/diag/verify-v1.js HEAD K
+   Compară afirmațiile cu metru extern și verifică fișierul .idsr pe fiecare pagină V1.
+   Rularea din al doilea argument trebuie să provină de la motorul curent. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('child_process');
+const engine = require('../../../test/parity/engine-cpp.js');
+const { decode } = require('../../../app/web/idsr-decoder.js');
+const { decodeGray } = require('../png.js');
+const root = path.join(__dirname, '../../../data/muscima-pp');
+const [before, after] = process.argv.slice(2);
+if (!before || !after) throw Error('Sunt necesare etichetele de referință și candidat');
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const out = (tag, name) => read(path.join(root, 'out', tag, name + '.json'));
+assert.equal(engine.checkFresh().src, out(after, 'engine').src);
+
+// Metre externe din adnotările paginilor cu un singur metru declarat.
+// Nici identificatorii și nici metrul de referință nu ajung în detector.
+const meters = new Map([
+	['W-04_N-09', '3/4'], ['W-05_N-11', '6/8'], ['W-07_N-08', '3/4'],
+	['W-27_N-03', '3/4'], ['W-37_N-13', '2/4'], ['W-40_N-19', '4/4'], ['W-43_N-10', '4/4']
+]);
+const claim = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
+function claims(relations, meter) {
+	const result = engine.runBrain([{ id: 'check', meter, relations }]).get('check');
+	assert(result.ok && !result.brain.error);
+	const events = new Map(result.brain.events.map(e => [e.id, e]));
+	const heads = new Map(relations.heads.map(h => [h.id, h]));
+	return result.brain.measures.filter(m => claim.has(m.verdict)).map(m => [
+		m.staff, m.index, m.verdict, m.total, m.events.map(id => {
+			const e = events.get(id);
+			return [e.kind, e.value, e.options, e.heads.map(i => {
+				const h = heads.get(i);
+				return [h.x, h.y, h.pos, h.hollow];
+			})];
+		})
+	]);
+}
+
+function roundTrip(page, g) {
+	const im = decodeGray(path.join(root, 'images', page + '.png'));
+	const hdr = { id: page, width: im.width, height: im.height, format: 'gray-f32le' };
+	const gray = Float32Array.from(im.v, v => 1 - v / 255);
+	const run = (arg, input) => execFileSync(engine.BIN, [arg], { input, maxBuffer: 1 << 28 });
+	const buf = run('--encode-idsr', Buffer.concat([Buffer.from(JSON.stringify(hdr) + '\n'), Buffer.from(gray.buffer)]));
+	assert(buf.equals(run('--recode-idsr', buf)), page);
+	const d = decode(new Uint8Array(buf));
+	assert.equal(d.geom.heads.length, g.heads.length, page);
+	assert.deepEqual(d.geom.beams.map(x => [x.id, x.stems]), g.beams.map(x => [x.id, x.stems]), page);
+	assert.deepEqual(d.musc.beamStem.map(x => [x.stem, x.beam]), g.links.beamStem.map(x => [x.stemId, x.beamId]), page);
+	assert.deepEqual(d.musc.headStem.map(x => [x.stem, x.head]), g.links.headStem.map(x => [x.stemId, x.headId]), page);
+}
+
+let checked = 0, unchanged = 0;
+const pages = read(path.join(root, 'splits.json')).waves.v1.pages;
+for (const page of pages) {
+	const g = out(after, page).relations;
+	const meter = meters.get(page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', ''));
+	if (meter) {
+		const now = claims(g, meter);
+		assert.deepEqual(now, claims(out(before, page).relations, meter), page);
+		checked++;
+		unchanged += now.length;
+	}
+	roundTrip(page, g);
+	console.log(page, 'OK');
+}
+assert.equal(checked, meters.size);
+console.log(pages.length, 'fișiere verificate,', checked, 'pagini cu metru extern,', unchanged, 'afirmații neschimbate');
