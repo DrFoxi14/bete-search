@@ -867,3 +867,24 @@ Două mase ajung prin câte o intersecție a aceluiași rând la două noduri un
 Pe cele 15 pagini a trecut un singur grup, pe W-47. Capetele 121–123 au 175/183, 222/241 și 169/181 pixeli ai maselor în măști. Grinzile 426 și 425 au 112/112 și 80/80 eșantioane în măști. Capetele principale cresc de la 2 196 la 2 199, tijele de la 2 143 la 2 146, grinzile de la 528 la 530. Legăturile cap–tijă cresc de la 2 164 la 2 167, cele tijă–grindă de la 1 429 la 1 435. Nicio localizare falsă nouă în aceste clase și nicio relație greșită nouă în cele două categorii. Punctele false scad de la 27 la 26 cu 116 puncte regăsite. Testele inversează traseele, întrerup fiecare segment necesar și introduc revendicări sau mase concurente.
 
 La a patra tijă, 237, ambele măști de grindă se suprapun cu masca tijei, dar există relație adnotată numai cu 426. Grupul rămâne deschis. Sunt tot 249/471 grupuri complete și 49 admise condiționat ritmic cu zero erori observate. Rămân 34 perechi cu ambele localizări absente în grupuri cu grinzi, dintre care una cu cap plin și cerneală comună.
+
+### Capătul tijei ocupat de grindă
+
+După beam-interior rulează `sh integral/beam-turn.sh`. Rezultatele se află în `data/int-results/beam-turn.json`, `pair-ledger-beam-turn.json` și `rhythm-beam-turn.json` în același director. Etapele JavaScript lucrează pe graful existent și pe rasterul original. Nu modifică aplicația.
+
+Pe W-43, tija recunoscută avea o masă la fiecare extremitate. Din cea interpretată inițial drept cap pornește o ramură liberă. A doua ramură pornește din tijă înaintea intersecțiilor de portativ. Ambele se întorc spre o tijă vecină. Aceleași rânduri leagă tijele în aceeași ordine. La celălalt capăt al tijei vecine, o trăsătură continuă până la un alt rând. Testele cer conectivitatea segmentelor în imagine, resping proprietarii concurenți și verifică inversarea traseelor. Poziția veche a capului și înregistrările modificate rămân în istoric.
+
+În măștile capului 158, tijei 438 și grinzilor 468 și 469 intră toate eșantioanele celor patru primitive, respectiv 48, 111, 111 și 25. Centrul masei de la celălalt capăt al tijei 439 cade în capul 470. Grinda principală se întrerupe înaintea tijei 438. Asocierea este o ipoteză detașată. Ramura scurtă are contact observat numai cu 439. Referința o atribuie ambelor tije. Păstrez alternativa ritmică deschisă și raportez doar trei din cele patru relații tijă–grindă.
+
+| Indicator V1 | După beam-interior | După beam-turn |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 199 | 2 201 |
+| Tije distincte regăsite | 2 146 | 2 147 |
+| Grinzi regăsite | 530 | 532 |
+| Relații cap–tijă regăsite | 2 167 | 2 169 |
+| Relații tijă–grindă regăsite | 1 435 | 1 438 |
+| Localizări false cap / tijă / grindă | 378 / 348 / 35 | 377 / 348 / 35 |
+| Linii suplimentare false | 243 | 242 |
+| Număr de grinzi greșit | 292 | 291 |
+
+Toate corespondențele vechi s-au păstrat. Rămân 249/471 grupuri complete și 49 admise condiționat cu zero erori ritmice observate. Există încă 10 legături cap–tijă greșite și 439 neverificabile în evaluare. Toate cele 33 perechi cu ambele localizări absente din grupurile cu grinzi au cap plin și măști disjuncte. În 22 de cazuri există altă tijă identificată în grup. Pentru perechile cu cerneală comună din aceeași categorie lipsesc doar capul în 37 de cazuri, doar tija în 4 și numai legătura într-un caz. Aceste măsurători provin din același set V1 folosit pentru analiză.
