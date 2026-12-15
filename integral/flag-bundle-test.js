@@ -15,6 +15,7 @@ for(const page of pages){
 		e.a=e.b
 		e.b=a
 		e.points.reverse()
+		e.lineIds.reverse()
 	}
 	g.edges.reverse()
 	for(const l of input.res.lines)l.points.reverse()
@@ -52,8 +53,15 @@ for(const page of pages){
 			reject()
 			r.signals.pop()
 		}
-		flag.items=original.filter(a=>a.kind!=='masă')
-		reject()
+		if(c.fused){
+			for(const item of original){
+				flag.items=original.filter(a=>a!==item)
+				reject()
+			}
+		}else{
+			flag.items=original.filter(a=>a.kind!=='masă')
+			reject()
+		}
 		flag.items=original.slice().reverse()
 		assert.deepEqual(bundles(ctx,im),base)
 		flag.items=original

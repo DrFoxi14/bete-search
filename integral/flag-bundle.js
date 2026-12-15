@@ -44,14 +44,92 @@ function bundles(ctx,im){
 		}
 		return found.sort((a,b)=>u(a.center)-u(b.center))
 	}
+	// Two carriers leave opposite contacts of an anchored shaft and
+	// reconverge. A staff row passes through the sequence of rungs.
+	function fused(s,pool,tip,contacts){
+		if(contacts.length!==2||!valid(pool))return
+		const staff=s.staff
+		const starts=contacts.map(e=>other(e,tip))
+		const paths=starts.map(start=>{
+			const out=[]
+			for(const line of unique(incident[start].flatMap(e=>e.lineIds.filter(free)))){
+				const es=pool.filter(e=>e.lineIds.includes(line)&&!contacts.includes(e)&&(ink(line).includes(e)||!e.lineIds.some(i=>free(i)&&ink(i).includes(e))))
+				const path=chain(es)
+				if(!path||!ink(line).some(e=>es.includes(e)))continue
+				if(path.at(-1)===start)path.reverse()
+				if(path[0]===start)out.push({line,path,edges:ids(es)})
+			}
+			return out
+		})
+		if(paths.some(a=>a.length!==1))return
+		const [inner,outer]=paths.flat().sort((a,b)=>a.line-b.line)
+		const end=inner.path.at(-1)
+		if(inner.line===outer.line||outer.path.at(-1)!==end||inner.path.slice(0,-1).some(i=>outer.path.includes(i)))return
+		const rest=pool.filter(e=>!contacts.includes(e)&&!inner.edges.includes(e.id)&&!outer.edges.includes(e.id))
+		const rungs=rest.filter(e=>inner.path.some(i=>ends(e).includes(i))&&outer.path.some(i=>ends(e).includes(i))&&!ends(e).includes(end))
+		if(!rungs.length)return
+		const links=rungs.map(e=>({e,a:inner.path.find(i=>ends(e).includes(i)),b:outer.path.find(i=>ends(e).includes(i))}))
+		links.sort((a,b)=>inner.path.indexOf(a.a)-inner.path.indexOf(b.a))
+		if(links.some((p,i)=>i&&(links[i-1].a===p.a||outer.path.indexOf(links[i-1].b)>=outer.path.indexOf(p.b))))return
+		const leaves=rest.filter(e=>!rungs.includes(e))
+		if(!leaves.every(e=>ends(e).some(leaf)))return
+		const onRow=i=>incident[i].flatMap(e=>e.lineIds.map(l=>rows.get(l)).filter(a=>a?.startsWith(staff+'/')))
+		const sites=links.map(t=>[t.a,t.b].filter(i=>onRow(i).length))
+		if(sites.some(a=>a.length!==1))return
+		const sequence=[...sites.flat(),end]
+		const common=unique(onRow(end)).filter(row=>sequence.every(i=>onRow(i).includes(row)))
+		if(common.length!==1)return
+		const [row]=common,k=Number(row.split('/')[1])
+		const span=[]
+		for(const [i,x] of sequence.entries()){
+			if(!i)continue
+			const es=incident[x].filter(e=>lane(e,row)&&other(e,x)===sequence[i-1]&&!pool.includes(e))
+			if(es.length!==1||!valid(es))return
+			span.push(es[0])
+		}
+		const dir=Math.sign(u(end)-u(tip))
+		const side=Math.sign(V({x:s.headPoint[0],y:s.headPoint[1]})-v(tip))
+		if(!dir||!side)return
+		const limits=incident[end].filter(e=>lane(e,row)&&dir*(u(other(e,end))-u(end))>0&&!pool.includes(e))
+		if(limits.length!==1||!valid(limits))return
+		const bound=other(limits[0],end)
+		const heads=branches(staff,k,side,Math.min(u(tip),u(bound)),Math.max(u(tip),u(bound)))
+		if(heads.length!==sequence.length)return
+		if(dir<0)heads.reverse()
+		const parts=[],used=new Set()
+		for(const [i,x] of sequence.entries()){
+			const prev=i?sequence[i-1]:tip,next=sequence[i+1]??bound
+			if(dir*(u(x)-u(prev))<=0||dir*(u(heads[i].center)-u(prev))<=0||dir*(u(next)-u(heads[i].center))<=0)return
+			const arms=leaves.filter(e=>ends(e).includes(x))
+			const start=arms.filter(e=>lane(e,row)&&side*(v(other(e,x))-v(x))<0)
+			if(start.length!==1)return
+			const shafts=i<links.length?[links[i].e]:arms.filter(e=>side*(v(other(e,x))-v(x))>0&&e.lineIds.some(l=>free(l)&&ink(l).includes(e)))
+			if(shafts.length!==1)return
+			const [shaft]=shafts
+			const lines=shaft.lineIds.filter(l=>free(l)&&l!==inner.line&&l!==outer.line&&ink(l).includes(shaft))
+			if(lines.length!==1||used.has(lines[0]))return
+			used.add(lines[0])
+			const line=lines[0],joint=other(shaft,x)
+			if(side*(v(joint)-v(x))<=0)return
+			if(x===end){
+				// Separate terminal arms on the merged junction. The
+				// non-shaft arm is shared with the carrier continuation.
+				const tail=arms.filter(e=>!start.includes(e)&&e!==shaft)
+				if(tail.length!==1||!tail[0].lineIds.includes(line))return
+			}else if(arms.length!==1)return
+			parts.push({...heads[i],line,start:other(start[0],x),tip:joint,shaft:ids(unique([...arms,shaft]))})
+		}
+		if(leaves.some(e=>!parts.some(p=>p.shaft.includes(e.id))))return
+		return {staff,anchor:s.id,fused:true,inner,outer,parts,row:ids([...span,...limits]),tie:ids(contacts)}
+	}
 	function inspect(flag,s){
 		const staff=s.staff
 		const others=r.signals.filter(t=>t!==flag).flatMap(t=>t.items||[])
 		if(flag.items.some(a=>others.some(b=>a.kind===b.kind&&a.id===b.id)))return
 		const ms=flag.items.filter(t=>t.kind==='masă')
-		if(ms.length!==1)return
-		const mass=g.masses.find(m=>m.id===ms[0].id)
-		if(!mass?.nodes.length||!mass.runs.length)return
+		if(ms.length>1)return
+		const mass=g.masses.find(m=>m.id===ms[0]?.id)
+		if(ms.length&&(!mass?.nodes.length||!mass.runs.length))return
 		const claimed=flag.items.filter(t=>t.kind==='trăsătură').map(t=>r.unexplained.find(q=>q.kind===t.kind&&q.id===t.id))
 		if(claimed.some(t=>!t?.edges?.length))return
 		const pool=unique(claimed.flatMap(t=>t.edges.map(i=>byId.get(i))))
@@ -62,6 +140,7 @@ function bundles(ctx,im){
 		if(end.length!==1)return
 		const tip=end[0]
 		const contacts=anchor.filter(e=>ends(e).includes(tip)&&valid([e]))
+		if(!ms.length)return fused(s,pool,tip,contacts)
 		if(contacts.length!==1)return
 		const back=other(contacts[0],tip)
 		const carriers=unique(pool.flatMap(e=>e.lineIds.filter(free))).map(line=>{

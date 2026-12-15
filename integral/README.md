@@ -1004,3 +1004,23 @@ Pe W-33 o singură ipoteză de steag acoperea două trasee cu aceleași tije în
 Toate cele trei centre noi sunt în măști. Eșantioanele brute din măști sunt 43/43, 33/33 și 32/33 pentru capete, 101/101, 125/125 și 64/69 pentru tije. Pentru 532 și 533, primitivele au 185/185 și 189/198 eșantioane în mască, iar traseele de graf au 142/146 și 155/155. Fiecare nod de pe ambele trasee este în masca proprie. Nu rezultă o segmentare perfectă pixel cu pixel.
 
 În cele 15 pagini, capetele cresc de la 2 217 la 2 220, tijele de la 2 162 la 2 165 și grinzile de la 541 la 543. Relațiile cap–tijă cresc de la 2 186 la 2 189, cele tijă–grindă de la 1 460 la 1 467. Localizările false rămân 376, 348 și 35. Steagurile false scad de la 125 la 124 și numărătorile greșite de grinzi de la 289 la 288. Perechile complet absente în grupuri cu grinzi scad de la 19 la 16. Rămân 257/471 grupuri complete structural și 49 grupuri admise condiționat în proiecția ritmică, fără erori observate. Testele inversează traseele și ordinea intrărilor, întrerup cerneala și introduc revendicări concurente.
+
+#### Joncțiune comună la extremitatea grupului
+
+Aceeași comandă include și cazul în care două trasee independente pleacă de la contactele unei tije cunoscute și se reunesc. Între ele, fiecare tijă interioară trebuie să aibă propriul drum de cerneală. O muchie cu etichete multiple poate avea eșantioane proprii doar pe unul dintre trasee. Ordinea legăturilor trebuie să coincidă pe ambele trasee și pe portativ. La joncțiunea finală rămân brațe distincte. Toate ramurile atribuite vechiului steag trebuie explicate. Eliminarea pe rând a fiecărei trăsături din semnalul inițial invalidează ipoteza pe W-37.
+
+Pe W-37, cele 19 și 26 de eșantioane ale capetelor, câte 8 ale fiecărei primitive de tijă și cele 112 și 113 ale grinzilor sunt în măștile proprii. Traseele de graf ale grinzilor au 92/92 și 96/96 eșantioane în măști. Grupul are toate cele trei legături cap–tijă și toate cele șase legături tijă–grindă. Atribuirea capetelor separate de tije rămâne o ipoteză. Completitudinea structurală măsoară acordul cu adnotările și nu autorizează o durată.
+
+| V1, 15 pagini | Înainte de flag-bundle | După ambele variante |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 217 | 2 222 |
+| Tije distincte regăsite | 2 162 | 2 167 |
+| Grinzi regăsite | 541 | 545 |
+| Relații cap–tijă regăsite | 2 186 | 2 191 |
+| Relații tijă–grindă regăsite | 1 460 | 1 473 |
+| Steaguri false | 125 | 123 |
+| Număr greșit de grinzi | 289 | 287 |
+| Grupuri complete structural | 257 | 258 |
+| Perechi cap–tijă complet absente în grupuri cu grinzi | 19 | 14 |
+
+Localizările false pentru capete, tije și grinzi rămân 376, 348 și 35. Auditul verifică păstrarea asocierilor anterioare pe fiecare pagină. Cele 9 legături cap–tijă greșite și 438 neverificabile rămân în raport. Proiecția ritmică admite aceleași 49 de grupuri condiționate cu zero erori observate. Niciunul dintre cele două grupuri noi nu este folosit pentru a declara o durată. Cele 14 perechi rămase se distribuie pe W-04 (5), W-05 (1), W-33 (2), W-37 (3) și W-47 (3).

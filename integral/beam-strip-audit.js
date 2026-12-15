@@ -147,7 +147,7 @@ for(const page of pages){
 		for(const [i,p] of (c.parts||[]).entries()){
 			if(p.mass===undefined){
 				const complete=record(p.head,refs[i])
-				if(!bundle)assert(complete)
+				if(!bundle||c.fused)assert(complete)
 				else assert(samples.at(-1).hits>0)
 			}
 			else{
@@ -155,7 +155,8 @@ for(const page of pages){
 				const pts=m.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,j)=>[a+j,y]))
 				samples.push({id:refs[i],hits:pts.filter(pt=>inside(byId.get(refs[i]),pt)).length,total:pts.length})
 			}
-			record(p.line,new Map(next.trace.stems).get(stems[i]))
+			const fullStem=record(p.line,new Map(next.trace.stems).get(stems[i]))
+			if(c.fused)assert(fullStem)
 			assert.equal(next.r.links.headStem.find(t=>t.headId===heads[i]).contact,'detached')
 		}
 		const bars=bay?[{line:c.main,members:[0,1],detached:c.detached?0:undefined},{line:c.stub.line,members:[1]}]:c.bars
@@ -185,7 +186,8 @@ for(const page of pages){
 				const rail=[c.inner,c.outer].find(t=>t.line===bar.line)
 				const g=next.input.res.graph
 				assert.deepEqual(b.edges,rail.edges)
-				assert(rail.path.every(i=>inside(byId.get(id),[g.nodes[i].x,g.nodes[i].y])))
+				if(c.fused)assert(allInside)
+				else assert(rail.path.every(i=>inside(byId.get(id),[g.nodes[i].x,g.nodes[i].y])))
 				const pts=g.edges.filter(e=>b.edges.includes(e.id)).flatMap(e=>e.points)
 				const hits=pts.filter(p=>inside(byId.get(id),p)).length
 				assert(pts.length&&(allInside||hits===pts.length))

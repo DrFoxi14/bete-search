@@ -40,13 +40,14 @@ for(const page of pages){
 		for(const [j,{line,members}] of c.bars.entries()){
 			const id=both[j],ss=members.map(i=>stems[i])
 			const {path,edges}=[c.inner,c.outer][j]
-			const {x:x1,y:y1}=g.nodes[path[0]],{x:x2,y:y2}=g.nodes[path.at(-1)]
+			const pts=c.fused?ctx.raw.get(line).points:path.map(i=>[g.nodes[i].x,g.nodes[i].y])
+			const [x1,y1]=pts[0],[x2,y2]=pts.at(-1)
 			r.beams.push({id,lineId:line,lineIds:[line],edges,x1,y1,x2,y2,stems:ss,hypothesis:true,open:ss.length!==stems.length})
 			for(const stemId of ss)r.links.beamStem.push({stemId,beamId:id,contact:'joint',hypothesis:true})
 		}
 		r.beamGroups.push(stems)
 		r.signals.push({kind:'grindă-ambiguă',heads,stems,proof:c,prior,hypothesis:true,
-			note:'Trasee independente în cerneala atribuită unui steag. La contactul terminal rămân posibile ambele numere de grinzi.'})
+			note:c.fused?'Traseele au o joncțiune comună. Capetele sunt separate de tije, iar durata rămâne deschisă.':'Trasee independente în cerneala atribuită unui steag. La contactul terminal rămân posibile ambele numere de grinzi.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
