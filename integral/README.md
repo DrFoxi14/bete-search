@@ -531,3 +531,26 @@ Pe W-27 și W-45, câte o buclă de la intersecția cu portativul genera un cap 
 Pe W-21, o a opta propunere localiza corect capul, însă primitiva atribuită tijei atingea o altă pată, adnotată ca punct de prelungire. Tija nu corespundea adnotării. Etapa lasă neschimbate cazurile cu o astfel de incidență concurentă. Acest exemplu arată de ce corespondența centrului cu o mască este insuficientă.
 
 Auditul verifică păstrarea identităților MuNG, inclusiv după înlocuirea a două propuneri printr-o observație, a grupurilor deja complete, a portativelor, a primitivelor și a ieșirii L4 anterioare. Testele inversează muchiile și simulează lipsa cernelii, drumuri întrerupte, ramuri independente și contacte cu o altă pată. Cele 27 de proiecții admise condiționat conțin 79 de evenimente și 91 de capete, dintre care 42 încă necesită confirmarea umplerii. Auditul proiecțiilor nu găsește erori. Rămân 258 de grupuri incomplete, dintre care 61 au toate obiectele localizate. Aplicația și exportul muzical nu au fost modificate.
+
+## Grinzi secundare cu un capăt liber sau cu două tije
+
+După `sh integral/mass.sh`, rulează `sh integral/hook.sh`. Rapoartele sunt în `data/int-results/{hook,pair,rhythm-hook,rhythm-pair}.json`. Detectorul citește imaginea integrală și graful anterior. Numai auditul citește adnotările celor 15 pagini V1.
+
+| Indicator | mass | hook | pair |
+|---|---:|---:|---:|
+| Grinzi acoperite din 703 | 490 | 504 | 510 |
+| Legături tijă–grindă recuperate în total | 1.350 | 1.364 | 1.376 |
+| Componente complete din 471 | 213 | 224 | 230 |
+| Detecții cu număr exact / ambiguu / greșit de grinzi | 1.591 / 254 / 317 | 1.605 / 254 / 303 | 1.605 / 254 / 303 |
+| Grinzi false / legături tijă–grindă greșite / neverificabile | 43 / 21 / 115 | 43 / 21 / 115 | 43 / 21 / 115 |
+| Grupuri admise condiționat / modificate față de D5 | 27 / 61 | 37 / 75 | 37 / 80 |
+
+În cele 84 de componente unde lipseau doar grinzi, auditul inițial a enumerat 95 de grinzi neacoperite. Dintre cele 20 de grinzi recuperate, 19 provin din aceste componente. Pe W-43, o altă componentă a recuperat grinda, dar încă îi lipsesc capete. Acum 65 de componente au doar grinzi nelocalizate. Din cele 241 de componente incomplete, 63 au toate obiectele localizate.
+
+Pentru fragmentele cu vârf liber, urmărim drumul unic de la cap către extremitatea tijei. Contactul cu portativul precedă bifurcația. Aceasta precedă sau coincide cu primul contact cu grinda principală. Unsprezece fragmente au o ramură pe tija ancorată într-o masă de cerneală. Două au o continuare comună cu portativul la nodul grinzii. Într-un caz, două primitive urmăresc același fragment, iar una continuă pe grinda principală. Porțiunea comună este reprezentată o singură dată. Auditul găsește 481 din 488 de eșantioane brute în măștile fragmentelor.
+
+Trei dintre aceste grupuri rămân incomplete. Pe W-01 apare o tijă suplimentară cu un cap fals. Pe W-43 lipsesc două capete de acord. Pe W-48 un fragment este asociat atât măștii lui, cât și măștii grinzii principale. Auditul numără doar legătura nouă distinctă și respinge proiecția ritmică a grupului. O altă componentă completă structural păstrează o ambiguitate de numărătoare.
+
+Pentru perechi, două tije dintr-un grup mai mare indică fiecare o grindă în plus față de lista obiectelor. Cerem un traseu unic, independent de grinda principală, cu muchii comune exact celor două tije. Cinci dintre cele șase trasee sunt atribuite și portativului. Toate cele șase grupuri devin complete structural. Variantele concurente de numărătoare rămân disponibile. Toate șase rămân blocate ritmic. Din 307 eșantioane, 274 sunt în măștile noilor grinzi. Pe W-47 doar 32 din 65 de eșantioane ale unei primitive se află în masca grinzii 407. Acoperirea validată de evaluator nu dovedește o segmentare exactă.
+
+Testele inversează muchiile, întrerup drumurile și cerneala, elimină contacte și introduc trasee sau proprietari concurenți. Auditul păstrează corespondențele anterioare, toate componentele complete și proiecțiile admise, portativele, graful primitiv și ieșirea L4 anterioară. Capetele și tijele localizate rămân 2.176 și 2.133, cu 387 și respectiv 360 de localizări false. Cele 37 de proiecții admise condiționat au 100 de evenimente și 112 capete, dintre care 43 necesită confirmarea umplerii. Auditul lor raportează zero erori. Duratele anterioare ale capetelor afectate sunt păstrate în jurnal și nu sunt afirmate ca rezultat final. Aplicația nu a fost modificată.
