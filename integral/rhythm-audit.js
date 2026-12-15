@@ -1,0 +1,59 @@
+'use strict'
+const assert=require('assert/strict')
+const fs=require('fs')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {connected,status}=require('./group-audit')
+const dir='data/int-results/integral-incidence'
+const sum={changedGroups:0,conditionalGroups:0,events:0,heads:0,requiresFull:0,values:{},warnings:{},completeBefore:0,completeGroups:0,errors:0,issues:{}}
+const report=[]
+for(const page of pages){
+	const {relations}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
+	const {groups}=require('../data/int-results/integral-rhythm/'+page+'.json')
+	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const base='data/muscima-pp/out/D5'
+	const prior=JSON.parse(fs.readFileSync(base+'/'+page+'.json','utf8')).relations
+	const before={trace:{}}
+	before.e=evalPage(page,base,before.trace)
+	const trace={},e=evalPage(page,dir,trace)
+	const h=new Map(trace.heads),s=new Map(trace.stems),b=new Map(trace.beams)
+	for(const group of groups){
+		sum.changedGroups++
+		for(const issue of group.issues)sum.issues[issue]=(sum.issues[issue]||0)+1
+		if(group.issues.length){assert(!group.events.length);continue}
+		sum.conditionalGroups++
+		for(const warning of group.warnings)sum.warnings[warning]=(sum.warnings[warning]||0)+1
+		const errors=[],targets=[]
+		for(const v of group.events){
+			sum.events++
+			sum.requiresFull+=v.requiresFull.length
+			sum.values[v.baseQuarter]=(sum.values[v.baseQuarter]||0)+1
+			sum.heads+=v.heads.length
+			assert.equal(v.duration,null)
+			const stem=s.get(v.stem),beams=v.beams.flatMap(i=>b.get(i)||[]).sort()
+			if(!trace.stemIds.includes(stem))errors.push('missing stem '+v.stem)
+			for(const head of v.heads){
+				const n=byId.get(h.get(head))
+				if(!n||!n.out.includes(stem)){errors.push('attachment '+head);continue}
+				targets.push({head:n.id,stem})
+				const expected=n.out.filter(i=>byId.get(i).cls==='beam').sort()
+				if(n.cls!=='noteheadFull'||n.out.some(i=>/^flag/.test(byId.get(i).cls)))errors.push('other notation '+head)
+				if(JSON.stringify(expected)!==JSON.stringify(beams))errors.push('beam identity '+head)
+				if(v.baseQuarter!=='1/'+(1n<<BigInt(expected.length)))errors.push('value '+head)
+			}
+		}
+		const components=connected(byId,targets)
+		const complete=components.length===1&&status(components[0],relations,{trace,e}).complete
+		const completeBefore=components.length===1&&status(components[0],prior,before).complete
+		if(completeBefore)sum.completeBefore++
+		if(complete)sum.completeGroups++
+		sum.errors+=errors.length
+		report.push({page,members:group.members,completeBefore,complete,errors})
+	}
+}
+fs.writeFileSync('data/int-results/rhythm.json',JSON.stringify({sum,report},null,'\t'))
+console.log(sum)
+assert(sum.conditionalGroups>0)
+assert.equal(sum.errors,0)
+assert.equal(sum.completeGroups,sum.conditionalGroups)

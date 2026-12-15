@@ -362,3 +362,15 @@ Cele 629 de eșantioane ale acestor cinci grinzi se află în măștile de refer
 | Număr greșit de grinzi pe tijă | 342 | 341 | 331 |
 
 Din cele 34 de perechi cu grinzi, 27 au fost recuperate. Cele șapte rămase se află în șase grupuri. Cazul 337 de pe W-07 rămâne ambiguu la contactul celor două grinzi. Pe celelalte cinci grupuri există cel puțin o legătură cu măști disjuncte. Acest diagnostic nu dovedește absența cernelii. Rezultatele sunt vizuale pe V1, folosit și pentru dezvoltare. Graful inițial, primitivele, portativele, câmpul `brain` și evaluarea L4 sunt verificate pentru fiecare etapă. Integrarea în reconstrucția ritmică și înălțimile muzicale rămâne deschisă.
+
+### Proiecția ritmică condiționată pe grupurile modificate
+
+După `sh integral/incidence.sh`, se rulează `sh integral/rhythm.sh`. Prima etapă citește grafurile D5 și integral-incidence ale celor 15 pagini V1. Selectează grupurile actuale în care s-a schimbat cel puțin o înregistrare de tijă sau grindă. Numai auditul citește adnotările. Rezultatele pe grup sunt în `data/int-results/integral-rhythm/`, comparația în `data/int-results/rhythm.json`.
+
+Din 45 de grupuri modificate, 27 rămân blocate. Cauzele se suprapun. Zece grupuri au numere concurente de grinzi, opt au punți deschise și șapte au grinzi ambigue. Verificarea cere conexitate, muchii reciproce, apartenență unică a capetelor și acord între numărul grinzilor și incidențele distincte. Un cap partajat de două voci rămâne în afara acestei proiecții. Semnalele moștenite pot bloca și grupuri reparate.
+
+În cele 18 grupuri admise, 0 erau complete în D5 și 18 sunt complete după etapele vizuale anterioare. Auditul verifică întreaga componentă MuNG de capete, tije și grinzi, inclusiv granița. Pe 49 de tije cu 57 de capete s-au găsit zero diferențe la legături, tipul așteptat de cap plin și valorile de bază deduse din grinzile adnotate. Acesta este un rezultat pe subsetul admis din V1, folosit și la dezvoltare. Etapa curentă nu adaugă localizări.
+
+În unități de pătrime rezultă condiționat 29 de valori de 1/2, 14 de 1/4 și 6 de 1/8. Acordul contează o dată pe tijă. Calculul presupune un graf complet și capete pline. Pentru 34 de capete, câmpul `requiresFull` expune umplerea lipsă sau concurentă. Se păstrează avertismentele despre puncte, umplere, poziție și portativ. Durata finală rămâne `null` peste tot. Nu se rezolvă aici punctele, diviziunile excepționale, vocile, înălțimea ori măsura. Rezultatul este separat de `brain` și de aplicație.
+
+Testele sintetice acoperă acordul cu grindă secundară, ordinea membrilor, contradicții și muchii rupte. Două rulări au produs fișiere identice octet cu octet pe toate cele 15 pagini și în audit.

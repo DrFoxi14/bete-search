@@ -102,4 +102,4 @@ function beamAudit(byId,base,next,before,after,added){
 	assert(same(groups.flatMap(g=>g.targets),added))
 	return groups
 }
-module.exports={components,status,audit,beamAudit}
+module.exports={components,status,audit,beamAudit,connected}
