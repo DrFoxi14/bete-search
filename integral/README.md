@@ -898,3 +898,28 @@ Pe W-05, cele două trasee între tijele 317 și 318 aveau etichete comune pe gr
 Cele 22 de eșantioane ale capului 103 și 59 ale tijei 315 sunt în măștile respective. Pentru grinzile 466 și 698 sunt 282/282 și 69/70. Numărul de grinzi acoperite rămâne 532, deoarece ambele măști aveau deja eșantioane în obiectul combinat. Acum fiecare grindă are o corespondență distinctă. Auditul integral câștigă trei relații tijă–grindă (1 441), un cap (2 202), o tijă (2 148), o relație cap–tijă (2 170) și un grup complet (250/471). Nu pierde nicio asociere verificată și nu introduce localizări false în cele trei clase. Rămân 32 de perechi cu ambele localizări absente în grupurile cu grinzi.
 
 Testele inversează traseele, subdivid o ramură fără a schimba rasterul, întrerup cerneala și introduc revendicări concurente. Semnalele de ambiguitate se păstrează. Proiecția ritmică admite tot 49 de grupuri condiționate cu zero erori observate.
+
+### Atribuire comună la granița dintre portative
+
+După beam-lanes rulează `sh integral/beam-border.sh`. Rezultatele se află în `data/int-results/beam-border.json`, `pair-ledger-beam-border.json` și `rhythm-beam-border.json` în același director.
+
+Pe W-33 am respins prima variantă. Mutarea ambelor capete de pe traseul grinzii la extremitățile opuse ar fi pierdut capul 756. Deși el aparține portativului vecin, motorul îl legase de tija 557. Cealaltă masă, folosită tot ca ipoteză de cap, aparține grinzii 559.
+
+Trei ramuri distincte intersectează același rând. Între intersecțiile vecine ale rândului de margine, o tijă admite două candidate. Enumerarea asocierilor injective în ordinea portativului lasă o singură atribuire pentru cele trei tije. Cele 24, 30 și 29 de eșantioane ale ramurilor se află integral în măștile capetelor 543, 544 și 548. Două trasee distincte leagă tija din interior de grup. Una dintre grinzi intră în masa de la extremitatea tijei 551. Toate cele șase note și toate cele unsprezece incidențe tijă–grindă din grup corespund adnotării.
+
+Capul 756 își păstrează coordonatele. O linie separată cu ambele capete libere cuprinde în proiecția pe portativ atât masa cât și extremitatea unei tije. Urmează două ramuri care traversează tija înainte de intersecțiile cu rândurile portativului vecin. Traseul de întoarcere al tijei trece prin aceleași rânduri în ordine inversă și se termină liber. Auditul confirmă tija 752 cu 161/161 eșantioane, liniile suplimentare 758–760 și steagul 761, inclusiv apartenența lui la tijă și nivelul. Un fragment de grindă clasificat anterior drept linie suplimentară este retras. Atribuirea liniilor către măsuri rămâne deschisă când vechile limite aparțineau altui portativ.
+
+| Indicator V1 | După beam-lanes | După beam-border |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 202 | 2 205 |
+| Tije distincte regăsite | 2 148 | 2 150 |
+| Relații cap–tijă regăsite | 2 170 | 2 174 |
+| Relații tijă–grindă regăsite | 1 441 | 1 444 |
+| Grupuri complete structural | 250 | 251 |
+| Linii suplimentare regăsite / false | 313 / 242 | 316 / 241 |
+| Steaguri regăsite / ipoteze false | 90 / 126 | 91 / 126 |
+| Capete false | 377 | 376 |
+| Relații cap–tijă greșite / neverificabile | 10 / 439 | 9 / 438 |
+| Număr de grinzi greșit | 291 | 290 |
+
+Auditul păstrează fiecare corespondență veche și verifică individual noile legături. Testele inversează traseele și ordinea listei de contacte cu rândurile, blochează primitive, întrerup cerneala și introduc o legătură concurentă. Întreruperea traseului de întoarcere retrage ipoteza de steag. Reexecutarea finală a produs fișiere identice pe toate cele 15 pagini. Niciuna dintre noile ipoteze nu primește durată. Rămân 49 de grupuri admise condiționat cu zero erori ritmice observate și 31 de perechi cu ambele localizări absente în grupuri cu grinzi.

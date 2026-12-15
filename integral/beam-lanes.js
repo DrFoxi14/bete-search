@@ -103,4 +103,4 @@ function extensions(ctx,w){
 function lanes(ctx,im){
 	return extensions(ctx,evidence(ctx,im))
 }
-module.exports={lanes}
+module.exports={lanes,evidence,chain}
