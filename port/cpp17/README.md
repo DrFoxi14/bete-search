@@ -828,8 +828,9 @@ schimbat); `pentest` — matricea și seria P10 identice cu baseline-ul, seria P
 `--mutate` — 97 de afirmații, 97 corecte, 0 minciuni, toate mutațiile prinse; amprenta diferă de baseline pe 6 măsuri,
 niciuna care afirmă: F1.tipar-curat.0 m1 și F1.tipar-greu.2 m1 `incomplet/a2` → `necitit` (o tijă adevărată în plus, cu
 capul fără masă în Stratul 1), F1.tipar-curat.1 m0 `contradicție` → `incomplet/b8`, F2.tipar-curat.0 m0, F2.mână-îngrijit.0
-m1 și F2.mână-îngrijit.2 m1 `incomplet/a2` cu un eveniment în plus. Baseline-urile (`corpus-l4.baseline.json`, seria P9)
-NU au fost rescrise: rebaseline doar cu autorizare. Paginile de stres: ieșire identică cu cea dinaintea etapei.
+m1 și F2.mână-îngrijit.2 m1 `incomplet/a2` cu un eveniment în plus. Baseline-urile (`corpus-l4.baseline.json` →
+`1ee6249235040825`, secțiunea P9 din `pentest-baseline.json` → `115f60e706858625`) au fost rescrise cu autorizare
+(2026-12-15), pe diferențele de mai sus și numai pe ele. Paginile de stres: ieșire identică cu cea dinaintea etapei.
 
 `test/corpus-l4.js` (garda de onestitate a Stratului 4): generatorul determinist `test/corpus/gen.js` (12 familii de
 simboluri × 4 stiluri — tipar curat / greu, mână îngrijită / rapidă — × 3 variante; adevărul scris în scenă înainte de
