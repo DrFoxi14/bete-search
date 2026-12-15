@@ -5,12 +5,15 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
-const dir='data/int-results/integral-incidence'
+const partition=process.argv.includes('--partition')
+const source='data/int-results/integral-'+(partition?'partition':'incidence')
+const suffix=partition?'-partition':''
+const dir=source
 const sum={changedGroups:0,conditionalGroups:0,events:0,heads:0,requiresFull:0,values:{},warnings:{},completeBefore:0,completeGroups:0,errors:0,issues:{}}
 const report=[]
 for(const page of pages){
 	const {relations}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
-	const {groups}=require('../data/int-results/integral-rhythm/'+page+'.json')
+	const {groups}=require('../data/int-results/integral-rhythm'+suffix+'/'+page+'.json')
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const base='data/muscima-pp/out/D5'
 	const prior=JSON.parse(fs.readFileSync(base+'/'+page+'.json','utf8')).relations
@@ -52,7 +55,7 @@ for(const page of pages){
 		report.push({page,members:group.members,completeBefore,complete,errors})
 	}
 }
-fs.writeFileSync('data/int-results/rhythm.json',JSON.stringify({sum,report},null,'\t'))
+fs.writeFileSync('data/int-results/rhythm'+suffix+'.json',JSON.stringify({sum,report},null,'\t'))
 console.log(sum)
 assert(sum.conditionalGroups>0)
 assert.equal(sum.errors,0)

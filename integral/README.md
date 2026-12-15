@@ -374,3 +374,25 @@ Din 45 de grupuri modificate, 27 rămân blocate. Cauzele se suprapun. Zece grup
 În unități de pătrime rezultă condiționat 29 de valori de 1/2, 14 de 1/4 și 6 de 1/8. Acordul contează o dată pe tijă. Calculul presupune un graf complet și capete pline. Pentru 34 de capete, câmpul `requiresFull` expune umplerea lipsă sau concurentă. Se păstrează avertismentele despre puncte, umplere, poziție și portativ. Durata finală rămâne `null` peste tot. Nu se rezolvă aici punctele, diviziunile excepționale, vocile, înălțimea ori măsura. Rezultatul este separat de `brain` și de aplicație.
 
 Testele sintetice acoperă acordul cu grindă secundară, ordinea membrilor, contradicții și muchii rupte. Două rulări au produs fișiere identice octet cu octet pe toate cele 15 pagini și în audit.
+
+### Separarea grinzilor și verificarea cavităților
+
+După `sh integral/incidence.sh`, se rulează `sh integral/partition.sh`. Rezultatele se păstrează în `data/int-results/partition.json` și `data/int-results/rhythm-partition.json`. Adnotările sunt citite numai în audit.
+
+Am parcurs toate componentele MuNG care pornesc de la un cap legat de o grindă. O componentă completă cere corespondențe individuale pentru toate capetele, tijele, grinzile, relațiile în ambele sensuri și numărătorile principale pe tije. Acest criteriu structural permite încă alternative ritmice, de aceea se raportează separat de proiecția muzicală.
+
+| Indicator pe cele 15 pagini V1 | După incidență | După separare |
+|---|---:|---:|
+| Componente complete din 471 | 192 | 196 |
+| Capete principale localizate | 2.165 | 2.165 |
+| Capete false | 400 | 399 |
+| Grinzi acoperite | 489 | 489 |
+| Număr de grinzi greșit fără alternativă corectă | 331 | 330 |
+| Număr ambiguu cu răspunsul corect printre opțiuni | 253 | 254 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+
+Pe W-01 și W-45, trei obiecte compuse au devenit șase grinzi individuale. Fiecare dintre cele 14 legături cu tije a fost verificată. Evaluatorul de acoperire accepta anterior două identități pentru același obiect. Pe W-48 două numărători principale au devenit corecte, păstrând citirea concurentă. Una avea deja valoarea corectă printre alternative.
+
+Pe W-45, două muchii distincte între aceleași joncțiuni închid între ele o cavitate albă. Niciuna nu o închide singură. Tija are un cap plin separat. Ipoteza suplimentară de cap gol a fost retrasă și păstrată cu legătura și contradicția în fișierul de modificări. Auditul confirmă că aceasta era o localizare falsă pe o grindă. Testele sintetice verifică inversarea muchiilor, deteriorarea cernelii, portativele și legăturile lipsă.
+
+Nu s-a pierdut nicio componentă completă. Datele primitive, portativele, câmpul brain și rezultatele L4 evaluate sunt neschimbate. Proiecția ritmică admite 19 dintre 47 de grupuri modificate față de D5, cu 51 de tije, 59 de capete și zero diferențe în verificările condiționate. Cele 18 grupuri admise anterior sunt păstrate. Noul grup provine din cele două grupuri suplimentare examinate. Cele 27 de grupuri blocate anterior rămân blocate, chiar dacă pentru două dintre ele s-a corectat structura. În total sunt acum 28 blocate. Duratele finale rămân nerezolvate.
