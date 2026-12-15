@@ -146,13 +146,18 @@ struct CoreStem {
 	std::vector<int> beams;
 	int beamCount = 0;
 	std::vector<int> altBeamCounts; // alternatives: [{ beamCount, source: 'grindă pe linie' }]
+	// (tija din punte) capătul dinspre cap al segmentului de ieșire: punctul de pe trăsătură unde începe lobul capului
+	// (capul tras din aceeași mișcare cu tija, fără nod între ele); doar geometria de ieșire
+	bool cut = false;
+	double cutX = 0, cutY = 0;
 };
 struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
 struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<int> symStroke, symMass; /* (simboluri) trăsătura / masa → simbolul din imagine (−1) */ std::vector<JV> symbols; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };
 // SG: cadrul θ și portativele (staffGeometry) pentru candidații de tijă (T, P); fără portative, nicio trăsătură nu e filtrată
 struct SymbolMap; // (symbols.hpp) simbolurile din imagine: cerneala lor iese din piscina capetelor, tijelor și barelor
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY = nullptr);
+// M, fx, fy: masca de cerneală a paginii (R.model) și pasul ei în unitățile grafului — pentru profilul de atașamente (attach.hpp)
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY = nullptr, const lines::InkModel* M = nullptr, double fx = 1, double fy = 1);
 
 // ------------------------------------------------------------------ 5. ieșirea (contractul nucleului, CP3)
 struct OStaff { int id = 0; double S = 0, thickness = 0, U0 = 0, U1 = 0; std::vector<GRow> rows; int system = 0; };

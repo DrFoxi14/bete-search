@@ -11,6 +11,7 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 | L4-A | Stratul 4 NATIV (`src/brain/`, fără geamăn JS): aritmetica exactă (`rat.hpp`), măsurile din G, ecuația obișnuită, verdictele, `--brain`; motorul C++ devine motorul principal al Pen Test-ului (T1–T2) | gata: `test/brain-cpp.js`; matricea Pen Test neschimbată |
 | L4-B | Stratul 4: variabilele Stratului 3 (P2b, D5, contradicție-umplere), căutarea exactă pe componente, metrul pe mulțimi, tupletele (explicit din `G.tuplets`, implicit pe grupe întregi la 0 soluții); coloanele Pen Test `m.masuri`, `m.durate`, `m.onest` + testul de mutație | gata: `test/brain-cpp.js` (cu mutația); coloanele Straturilor 1–3 neschimbate; coloana LEGACY `e.durate` retrasă; matricea rescrisă în baseline din motorul C++ |
 | L4-H | Onestitatea Stratului 4 (etapa D, 2026-12-11): b2 și pe `ambiguu`, b5 (ipoteză neevaluată), D-L3 a revizuită (tupletul implicit nu se mai afirmă: `fără-dovadă-vizuală`, AMBG bitul 5); garda permanentă `test/corpus-l4.js` | gata: corpusul de 144 de scene 2 → 0 minciuni, 0 afirmații corecte pierdute; matricea Pen Test neschimbată (fără rebaseline) |
+| A-INK | Blocul A (ramura `idsr/atasamente-cerneala`, 2026-12-15): profilul de atașamente pe cerneală (`src/relations/attach.cpp`) — tija din punte, grinda din punte (cu numărul de grinzi pe cerneală), puntea deschisă; regula de onestitate b8 a Stratului 4 | gata: V1 tije 1906 → 2038 din 2337 (false 386 → 408), grinzi 349 → 439 din 703, numărul exact de grinzi pe tijă 68,4 % → 79,2 % (≥ 2 grinzi: 29,4 % → 50,6 %), 0 minciuni L4 cu metrul dat, 3 măsuri dovedite noi |
 
 De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`lines.js`, `inspect.js`, `relations.js`,
 `brain.js`, `dialog.js`) e referința înghețată.
@@ -57,7 +58,7 @@ Cheile, în ordinea lor din JS: `frame` (orientarea implicită: fără voturi), 
 `confidence`; `duration` = gol ? 2 : 2^−grinzi), `beams`, `beamGroups`, `links {headStem, beamStem}`, `signals`
 (semnalele nucleului: `sens-tijă-nedecis`, `umplere-ambiguă`, `grindă-ambiguă`, `contradicție-umplere`,
 `poziție-contradictorie` — în JS stau pe măsura primei tije numite; măsurile sunt LEGACY; doar în C++: `scară-alterație`,
-`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, `simbol`, mai jos), `staffSignals`, `residual`,
+`vârf-comun`, `inel-traversat`, `inel-cu-bară`, `tijă-din-grindă`, `tijă-curată-gol`, `cap-prin-gol`, `cap-prin-gol-sens`, `cap-lipit`, `cap-lipit-sens`, `cap-în-afara-portativului`, `sens-din-mărime`, `sens-din-grindă`, `cap-fără-talie`, `tije-pe-aceeași-parte`, `simbol`, `tijă-din-punte`, `grindă-din-punte`, `punte-deschisă`, mai jos), `staffSignals`, `residual`,
 `disagree`, `unexplained`, `symbols` (doar în C++, sprint MUSCIMA: cheile, diezii și becarii recunoscuți în imagine, mai jos), `stats`.
 Lipsesc, fiind ale carantinei: măsurile, notele întregi, pauzele, punctele, alterațiile, legato-urile, liniile
 suplimentare și legăturile lor (liniile suplimentare apar doar ca etichetă `class` pe `relations.unexplained[]`, mai
@@ -559,6 +560,54 @@ ne-finite → `null`, ca la `JSON.stringify`); o întrebare care aruncă dă `{"
 | `{"q":"end","line":id,"end":0\|1}` · `{"q":"end","line":"*"}` | `P.inspectEnd(id, end)` · `[[end0, end1]…]` pe `res.lines` |
 | `{"q":"along","line":id}` · `{"q":"along","line":"*"}` | `P.inspectAlong(id)` · `[…]` pe `res.lines` |
 
+**Atașamentele pe cerneală** (Blocul A, ramura `idsr/atasamente-cerneala`; mandatul CLAUDE.md §7; `src/relations/attach.cpp`,
+apelat din `noteCore` după regulile de tijă și înaintea grinzilor). Scheletul de 1 px pierde legătura când tija scrisă în
+grabă nu atinge grinda ori capul (gol de hârtie), când capul nu e o masă a Stratului 1 ori când două grinzi s-au topit;
+aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în cadrul θ al portativelor:
+
+- **Profilul** (`inkAttachments`, nicio interpretare muzicală): (1) liniile pure ies din mască — pe fiecare rând modelat,
+  rularea pe normală care conține linia se șterge dacă nu e mai groasă decât mediana rulărilor acelui rând + un pas; fâșia
+  rândului se ține minte (o componentă aflată toată în ea e rest de linie); (2) fiecare trăsătură transversală care schimbă
+  treapta (candidat, tijă, bară) primește o PANGLICĂ: axa ei îngroșată pe direcția portativului cu jumătate din lățimea ei
+  (mediana rulărilor ei de cerneală — auto-calibrată pe trăsătură); panglicile care se suprapun ies din aceeași cerneală
+  (contact direct); (3) vecinătatea fiecărui capăt: discul de ½ S din fața lui (golul de hârtie îngăduit, ca la regulile prin
+  gol); (4) cerneala liberă = fără linii pure și fără panglici, în componente 8-conexe; pentru fiecare componentă și
+  fiecare panglică atinsă: intervalul lipit de-a lungul panglicii, golul până la ea la fiecare capăt, cât iese lateral din
+  coarda trăsăturii; (5) sonda: ce cerneală întâlnește prelungirea axei fiecărui capăt, în ordine, pe cel mult lungimea
+  trăsăturii.
+- **(tija din punte)** Un candidat (T, P) — ori o trăsătură (T, P) în formă de bară — e tijă dacă (G) un capăt e prins, prin
+  cerneală liberă, de capătul LIBER al unei tije, alături de ea pe portativ (capetele lor despărțite, pe direcția
+  portativului, de mai mult decât lățimile lor) și fără legătură directă cu ea (panglici suprapuse, nod comun, noduri în
+  aceeași masă — altfel e ramura tijei: steagul, prelungirea ei; candidatul care are un nod comun cu orice tijă nu intră
+  deloc), și (H) celălalt capăt arată un cap: `lob` (cerneală
+  care atinge doar candidatul și iese lateral cu mai mult de o lățime a lui), `pată` (prima cerneală de pe prelungirea
+  axei, prin hârtie, neatinsă de altă trăsătură transversală) ori `liniuță` (prima întâlnire pe axă, la ≤ ½ S, e un
+  candidat mai scurt). (G2) Fără (H): cerneala de la (G) e prinsă de capetele libere a cel puțin DOUĂ tije — e grindă prin
+  structură, deci candidatul e tijă chiar fără cap văzut; tija rămâne FĂRĂ regiune (măsura ei e `necitit`, nicio
+  afirmație). Iterativ (tijele deduse devin ancore). Capul: masa din componentă ori trăsăturile ei ca regiune-liniuță;
+  capul fără masă și fără schelet propriu rămâne necitit (tijă fără regiune). `CoreStem.cut`: capătul dinspre cap al
+  segmentului de ieșire e punctul unde începe lobul (capul tras din aceeași mișcare cu tija, fără nod între ele).
+  Semnalul `tijă-din-punte` {stems, regions, head: lob | pată | liniuță | fără, note}.
+- **(grinda din punte)** O PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol) prinsă de
+  partea liberă a cel puțin două tije; cerneala în care stă capul unei tije nu e puntea ei. Puntea trebuie să fie
+  ÎNCHISĂ (se termină la tijele ei): e deschisă — semnalul `punte-deschisă` {stems, near}, nimic afirmat din ea — când
+  iese dincolo de tija din margine cu mai mult decât ține între tijele ei din margine, când o tijă care nu e a ei stă mai
+  aproape de capătul punții decât tija din margine, ori când o tijă străină dintre tijele ei nu e „sub grindă”. Tija
+  dintre tijele punții, cu cap și cu vârful liber de aceeași parte, primește a doua citire (`grindă-ambiguă`, „sub
+  grindă” / „fără grindă”, ca la regula tijei sub grindă din `build()`). NUMĂRUL grinzilor dintre două tije vecine pe
+  punte = mediana, pe normalele duse între ele, a numărului de fâșii de cerneală de punte tăiate (ordine hârtie–cerneală:
+  nicio grosime, nicio distanță); tija ia maximul peste vecinii ei. Unde scheletul n-a văzut grindă, citirea e cea din
+  cerneală (grinda nouă ia trăsăturile din punte; puntea fără schelet propriu nu dă grindă); unde scheletul a numărat
+  altfel (drumurile disjuncte, D-S1-2), citirea dată e cea din cerneală și cea a scheletului se expune în
+  `alternatives[].beamCount` (Stratul 4 nu preferă niciuna). Semnalul `grindă-din-punte` {stems, count, skeleton}.
+- Pe V1 (15 pagini): tije 1906 → 2038 din 2337 (87,2 %; false 386 → 408: +132 / +22; pe felul capului: lob 68 adevărate /
+  4 false, pată 19 / 0, liniuță 18 / 3, fără cap 35 / 15), capete 1941 → 2025 din 2542 (false 435 → 451), grinzi 349 → 439 din 703 (false
+  36 → 49; legături tijă–grindă regăsite 853 → 1210 din 1902, greșite 16 → 20), bare 254 / 309 neschimbat (false 27 → 19: bare false devenite tije), portative 94 / 94; numărul exact de
+  grinzi pe tijele adevărate 68,4 % → 79,2 % (cu ≥ 2 grinzi: 29,4 % → 50,6 %). Stratul 4 cu metrul dat (D-L6, 7 pagini):
+  0 minciuni; `dovedit` 7 → 10 (W-04 p3 m1, W-05 p0 m1, W-27 p2 m5 — toate corecte), `necitit` 30 → 51 (tijele fără cap),
+  `incomplet` 164 → 136 (o dată prin b8). Rămân ipoteze (Blocul B, neportate): perechile de candidați fără ancoră, lobul fără grindă,
+  capătul prins cu celălalt capăt liber.
+
 ## Stratul 4 (`src/brain/`, Checkpoint A + B)
 
     build/idsr --brain    # Stratul 4 singur: o linie JSON pe cerere, {"id":…,"meter":"n/d"|null,"relations":{…G…}}
@@ -631,7 +680,7 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   elementele care ating doar rânduri sau nimic sunt doar listate (c). O măsură blocată nu e martor al metrului dedus și
   nu constrânge variabilele comune; ea nu dă `value`, `solution`, `options`. Ieșirea: `measures[].unexplained`,
   `unexplained` (în afara oricărei măsuri) — `{source, id, kind, class, role, contacts, exempt, heads, stems, beams}`.
-- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5 → b6 → b7:
+- **Onestitatea când lipsește cerneală (2f′, L4-H)** — regulile `incomplet` noi, în ordinea a2 / a3 → b → b3 → b2 → b5 → b6 → b7 → b8:
   (a3, H4′) o trăsătură / masă neexplicată care atinge capetele sau tijele a DOUĂ sau mai multe evenimente (tijele cu
   contactul scutit nu se numără) e o PUNTE: `blochează` în măsurile acelor evenimente (nota pierdută sau legătura
   necitită dintre ele) — se aplică ca a2; (b3, H3) măsură deschisă (o bară lipsă) care afirmă, cu orice element
@@ -644,7 +693,11 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   `candidat-tijă`: tija izolată poate fi a unei note necitite (V1 W-37 p3 m5: o notă doime falsă afirmată, două note
   reale cu capete-liniuță rămase neexplicate, după ce bara geometrică a închis măsura); (b7, sprint MUSCIMA) orice verdict
   care afirmă, într-o măsură acoperită de o masă `cap-posibil`: capul neexplicat poate fi al unei note necitite (V1 W-04
-  p2 m2: două capete omise sub o grindă care nu atinge tijele). Indicele `b4` nu e folosit
+  p2 m2: două capete omise sub o grindă care nu atinge tijele); (b8, Blocul A) `rezolvat-prin-ecuație` / `ambiguu` într-o
+  măsură cu un eveniment a cărui tijă ori grindă e dedusă din atașamentele de cerneală (`tijă-din-punte`,
+  `grindă-din-punte`): deducția poate susține o dovadă directă (Σ = T fără nicio alegere), dar ecuația nu alege între
+  citiri sprijinite pe o deducție (V1 W-07 p3 m4: punctul de prelungire nevăzut pe linia portativului + vocea a doua;
+  trei „soluții”, niciuna adevărată — până atunci oprită doar de candidatul neexplicat, acum tijă). Indicele `b4` nu e folosit
   (regula respinsă în pilotul P-SYM1). Doar `neexplicat` declanșează
   (`scutit` nu: verificat pe minciunile corpusului, nicio minciună nu depinde de el). `dovedit` cu cerneală doar listată
   rămâne `dovedit` (Σ = T fără nicio alegere). Opțiunea B: o măsură cu orice element `neexplicat` / `blochează` nu
@@ -765,6 +818,18 @@ celulă cu celulă:
 plus, în afara suitei: paginile de stres (`stress()` din `test/pentest-scenes.js`: 1×26, 13×2, 26×1 — ieșirea completă,
 fără timpi, identică cu referința dinaintea etapei; `.idsr` cu paritate C++ / JS) și V1 MUSCIMA++ cu metrul dat (D-L6):
 0 minciuni ale Stratului 4, W-27 p0 m1 `dovedit` (uneltele: `data/muscima-pp/eval/`, în afara repo-ului).
+
+Starea gărzilor după Blocul A (`idsr/atasamente-cerneala`, 2026-12-15): `brain-cpp` 961 / 961, `idsr-format` 2251 / 2251,
+`app-e2e` 260 / 260; `relations-cpp` cu aceleași 5 eșecuri cunoscute (pe șaisprezecimile de la 0° numărul de grinzi al
+tijelor e acum 2 pe toate cele patru — `beamCount`, cu citirea scheletului în `alternatives` pe cele două din margine —,
+dar verificarea D-S1-2 numără OBIECTELE-grindă legate de tijă, iar cele două grinzi rămân un singur obiect; la 19° nimic
+schimbat); `pentest` — matricea și seria P10 identice cu baseline-ul, seria P9 cu 3 celule câștigate și 0 regresii
+(P9#P1-1.S6.φ0 `e.grindaTija` și `m.masuri`, P9#SINT-tipar-3m.S6.φ0 `e.grindaTija`: FAIL → PASS); `corpus-l4` și
+`--mutate` — 97 de afirmații, 97 corecte, 0 minciuni, toate mutațiile prinse; amprenta diferă de baseline pe 6 măsuri,
+niciuna care afirmă: F1.tipar-curat.0 m1 și F1.tipar-greu.2 m1 `incomplet/a2` → `necitit` (o tijă adevărată în plus, cu
+capul fără masă în Stratul 1), F1.tipar-curat.1 m0 `contradicție` → `incomplet/b8`, F2.tipar-curat.0 m0, F2.mână-îngrijit.0
+m1 și F2.mână-îngrijit.2 m1 `incomplet/a2` cu un eveniment în plus. Baseline-urile (`corpus-l4.baseline.json`, seria P9)
+NU au fost rescrise: rebaseline doar cu autorizare. Paginile de stres: ieșire identică cu cea dinaintea etapei.
 
 `test/corpus-l4.js` (garda de onestitate a Stratului 4): generatorul determinist `test/corpus/gen.js` (12 familii de
 simboluri × 4 stiluri — tipar curat / greu, mână îngrijită / rapidă — × 3 variante; adevărul scris în scenă înainte de

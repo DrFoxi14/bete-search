@@ -9,12 +9,13 @@
 #include <stdexcept>
 #include <string>
 
+#include "attach.hpp"
 #include "relations.hpp"
 #include "symbols.hpp"
 
 namespace relations {
 
-NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY) {
+NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::vector<lines::LineP>& lines, const std::vector<RowRef>& rowOfStroke, const StaffGeom* SG, const SymbolMap* SY, const lines::InkModel* M, double fx, double fy) {
 	const auto& nodes = T.g->nodes;
 	const auto& edges = T.g->edges;
 	const auto& masses = T.g->masses;
@@ -1332,6 +1333,174 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		}
 	}
 
+	// (tija din punte · Blocul A, profilul de atașamente pe cerneală — attach.hpp; mandatul §7) Grinda e definită de
+	// legătura ei între capetele tijelor (CLAUDE.md §3); aici legătura se citește pe CERNEALĂ, nu pe scheletul de 1 px.
+	// Un candidat (T, P) care nu e încă tijă — ori o trăsătură (T, P) în formă de bară — e tijă dacă:
+	//   (G)  un capăt al lui e prins (lipit în zona capătului, ori prin gol de ≤ ½ S în fața lui) de o componentă de
+	//        cerneală liberă care e prinsă și de capătul LIBER al unei tije — fără ca panglicile celor două să se
+	//        suprapună și fără nod comun între trăsăturile lor (steagul și prelungirea tijei ies din tija însăși; tija
+	//        vecină e despărțită de ea prin grindă); candidatul legat direct de ORICARE tijă prinsă de acea cerneală e
+	//        ramura ei și nu se deduce nimic din ea;
+	//   (H)  celălalt capăt arată un cap: (lob) cerneală liberă care atinge doar candidatul și iese lateral din coarda
+	//        lui cu mai mult de o lățime a lui; (pată) prima cerneală întâlnită pe prelungirea axei, prin hârtie, la cel
+	//        mult lungimea candidatului, care nu atinge nicio altă trăsătură transversală; (liniuță) prima întâlnire pe
+	//        axă, la ≤ ½ S, e un candidat mai scurt decât el;
+	//   (G2) fără (H): componenta de la (G) e prinsă de capetele libere a cel puțin DOUĂ tije — e grindă prin structură
+	//        (un steag nu leagă două tije), deci candidatul atârnat de ea e tijă chiar fără cap văzut; tija rămâne fără
+	//        regiune (Stratul 4 vede o tijă fără cap: nicio afirmație).
+	// Iterativ: tijele deduse devin ancore. Capul: masa din componentă (nefolosită, nu colț / vârf comun / simbol), ori
+	// trăsăturile din componentă ca regiune-liniuță (Region.dash); fără niciuna, tija rămâne fără regiune.
+	// Invariantul: incidența cernelii de-a lungul trăsăturii și ordinea pe axa ei (un capăt la grindă, celălalt la cap).
+	// Pen Test: nota scrisă în grabă își păstrează tija prinsă de grindă și capul la celălalt capăt, oricât de mic, subțire
+	// ori desprins; nicio grosime de cap, lungime de tijă, parte a capului, unghi sau pixel. Mărimi auto-calibrate: lățimea
+	// trăsăturii înseși (mediana rulărilor ei), grosimea liniei rândului, S al portativului. Semnalul `tijă-din-punte`
+	// {stems, regions, head, note}.
+	AttMap AM;
+	if (haveFrame && M) {
+		std::vector<int> order, rest;
+		auto zLen = [&](int z) { double l = 0; for (int e : strokes[z].edges) l += edges[e].length; return l; };
+		for (const auto& st : stems) order.push_back(st.stroke);
+		for (const auto& s : strokes) if (!isStaff(s.id) && !s.closed && s.ends.size() == 2 && !stemOf.count(s.id) && isTr[s.id] && isStep[s.id]) rest.push_back(s.id);
+		std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return zLen(a) > zLen(b); });
+		std::stable_sort(rest.begin(), rest.end(), [&](int a, int b) { return zLen(a) > zLen(b); });
+		order.insert(order.end(), rest.begin(), rest.end());
+		AM = inkAttachments(*M, fx, fy, *SG, T, order);
+		if (AM.ok) {
+			const auto& RB = AM.ribs;
+			std::vector<char> barLike(strokes.size(), 0); // (T, P) în formă de bară: nu e candidat, dar poate atârna de o grindă
+			for (int z : rest) if (!cand[z]) barLike[z] = 1;
+			std::vector<char> usedReg(regions.size(), 0);
+			for (const auto& st : stems) for (int r : st.regions) usedReg[r] = 1;
+			// (fără legătură directă) panglicile nu se suprapun și trăsăturile nu au niciun nod comun, nici noduri în aceeași masă
+			// (pata joncțiunii): ce pleacă din nodul tijei e ramura ei (steagul, prelungirea ei dincolo de steag), nu tija
+			// vecină de pe aceeași grindă
+			auto noDirect = [&](int a, int b) {
+				if (contains(RB[a].direct, b) || contains(RB[b].direct, a)) return false;
+				for (int n : strokes[RB[a].stroke].nodes) if (contains(strokes[RB[b].stroke].nodes, n)) return false;
+				for (int n : strokes[RB[a].stroke].nodes) for (int m : nodes[n].masses) for (int n2 : strokes[RB[b].stroke].nodes) if (contains(nodes[n2].masses, m)) return false;
+				return true;
+			};
+			auto dashRegion = [&](const std::vector<int>& zs) {
+				Region R;
+				R.id = (int)regions.size(); R.ring = true; R.dash = true; R.holes = 0; R.area = 0;
+				double sx = 0, sy = 0; int np = 0;
+				ISet ns;
+				for (int z : zs) { for (int e : strokes[z].edges) { R.edges.add(e); for (const auto& q : edges[e].points) { R.points.push_back(Pair{{q[0], q[1]}}); sx += q[0]; sy += q[1]; np++; } } for (int n : strokes[z].nodes) ns.add(n); }
+				if (!np) return -1;
+				for (int z : zs) dashZ[z] = 1;
+				R.x = sx / np; R.y = sy / np; R.nodes = ns.v;
+				regions.push_back(std::move(R));
+				cornerReg.push_back(0); cuspReg.push_back(0); symReg.push_back(0); directByCand.push_back(0); usedReg.push_back(1);
+				return regions.back().id;
+			};
+			auto regionOfComp = [&](int comp, int self) {
+				int best = -1;
+				for (const auto& R : regions) {
+					if (R.ring || R.frame || R.mass < 0 || usedReg[R.id] || cornerReg[R.id] || cuspReg[R.id] || symReg[R.id]) continue;
+					long in = 0, all = 0;
+					for (const auto& q : R.runs) for (int x = q[1]; x <= q[2]; x++) { all++; if (AM.compAt(x, q[0]) == comp) in++; }
+					if (!all || 2 * in < all) continue;
+					if (best < 0 || R.area > regions[best].area) best = R.id;
+				}
+				if (best >= 0) { usedReg[best] = 1; return best; }
+				std::vector<int> zs;
+				for (const auto& b : strokes) {
+					if (b.id == self || isStaff(b.id) || stemOf.count(b.id) || dashZ[b.id] || C.symStroke[b.id] >= 0 || touchesRegion(b.id)) continue;
+					long in = 0, all = 0;
+					for (int e : b.edges) for (const auto& q : edges[e].points) { all++; if (AM.compAt(q[0], q[1]) == comp) in++; }
+					if (all && 2 * in >= all) zs.push_back(b.id);
+				}
+				return zs.empty() ? -1 : dashRegion(zs);
+			};
+			struct HeadEv { int kind = 0, comp = -1, rib = -1, cut = -1; }; // 1 lob · 2 pată · 3 liniuță; cut: pasul de pe panglică unde începe lobul
+			auto headOf = [&](int ri, int oe) {
+				HeadEv hv;
+				const AttRibbon& r = RB[ri];
+				double best = 0;
+				for (const auto& a : r.atts) {
+					if (!r.at(a, oe) || AM.comps[a.comp].inBand) continue;
+					bool other = false;
+					for (int o : AM.comps[a.comp].ribs) if (o != ri && !barLike[RB[o].stroke]) other = true;
+					if (other || !(a.lat > r.w / 2 + 1 + r.w)) continue;
+					if (!hv.kind || a.lat > best) { hv.kind = 1; hv.comp = a.comp; best = a.lat; hv.cut = a.s0 < 0 ? -1 : oe == 0 ? a.s1 : a.s0; }
+				}
+				if (hv.kind) return hv;
+				for (const auto& p : r.probe[oe]) {
+					if (p.rib >= 0) {
+						const int z = RB[p.rib].stroke;
+						if (!stemOf.count(z) && !barLike[z] && !dashZ[z] && RB[p.rib].len < r.len && p.g <= r.S / 2) { hv.kind = 3; hv.rib = p.rib; }
+						return hv;
+					}
+					const AttComp& c = AM.comps[p.comp];
+					if (c.inBand) continue;
+					bool other = false;
+					for (int o : c.ribs) if (o != ri) other = true;
+					const AttContact* mine = r.with(p.comp);
+					if (mine && mine->s0 >= 0 && !other) continue; // capacul propriu al trăsăturii (fără ieșire laterală)
+					if (!other) { hv.kind = 2; hv.comp = p.comp; }
+					return hv;
+				}
+				return hv;
+			};
+			std::vector<int> pool;
+			for (const auto& s : strokes) if (AM.ribOf[s.id] >= 0 && !stemOf.count(s.id) && (cand[s.id] || barLike[s.id]) && !ladder[s.id] && !cuspZ[s.id] && !dashZ[s.id] && C.symStroke[s.id] < 0) pool.push_back(s.id);
+			bool changed = true;
+			for (int pass = 0; changed && pass < 8; pass++) {
+				changed = false;
+				for (int z : pool) {
+					if (stemOf.count(z) || dashZ[z]) continue;
+					// (ramura unei tije) candidatul care are un nod comun cu o tijă e continuarea ori ramura ei (regula lanțului de la
+					// grinzi îl ține pe partea ei liberă), nu o tijă nouă
+					bool ofStem = false;
+					for (int n : strokes[z].nodes) for (int z2 : strokesAt[n]) if (z2 != z && stemOf.count(z2)) ofStem = true;
+					if (ofStem) continue;
+					const int ri = AM.ribOf[z];
+					const AttRibbon& r = RB[ri];
+					for (int e = 0; e < 2; e++) {
+						int nAnch = 0;
+						for (const auto& a : r.atts) {
+							if (!r.at(a, e) || AM.comps[a.comp].inBand) continue;
+							int k = 0; bool branch = false; // branch: candidatul e ramura uneia dintre tijele prinse de această cerneală
+							for (int o : AM.comps[a.comp].ribs) {
+								if (o == ri) continue;
+								auto it = stemOf.find(RB[o].stroke);
+								if (it == stemOf.end()) continue;
+								const int f = stems[it->second].free;
+								if (f < 0) continue;
+								const AttContact* b = RB[o].with(a.comp);
+								if (!b || !RB[o].at(*b, f)) continue;
+								// (alături pe portativ) capătul prins al candidatului și capătul liber al tijei stau în locuri diferite ale
+								// grinzii: pe direcția portativului îi desparte mai mult decât lățimile lor; altfel candidatul pleacă din
+								// vârful tijei (steagul, prelungirea ei printr-o bucată de joncțiune) — e ramura ei
+								const auto &pe = e ? r.pts.back() : r.pts.front(), &pf = f ? RB[o].pts.back() : RB[o].pts.front();
+								const bool apart = js::abs((pe[0] - pf[0]) * AM.ux + (pe[1] - pf[1]) * AM.uy) > r.hw + RB[o].hw;
+								if (apart && noDirect(ri, o)) k++; else branch = true;
+							}
+							if (!branch) nAnch = std::max(nAnch, k);
+						}
+						if (!nAnch) continue;
+						const HeadEv hv = headOf(ri, 1 - e);
+						if (!hv.kind && nAnch < 2) continue;
+						int rid = -1;
+						if (hv.kind == 1 || hv.kind == 2) rid = regionOfComp(hv.comp, z);
+						else if (hv.kind == 3) rid = dashRegion({RB[hv.rib].stroke});
+						CoreStem st;
+						st.id = (int)stems.size(); st.stroke = z; st.pos = posOf(strokes[z]); st.free = e;
+						st.iLo = st.iHi = st.free == 1 ? 0 : (int)st.pos.size() - 1;
+						if (rid >= 0) st.regions.push_back(rid);
+						if (hv.cut > 0 && hv.cut < r.len) { st.cut = true; st.cutX = (r.pts[hv.cut][0] + 0.5) * fx - 0.5; st.cutY = (r.pts[hv.cut][1] + 0.5) * fy - 0.5; }
+						signals.push_back(jobj({{"kind", jstr("tijă-din-punte")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"head", jstr(hv.kind == 1 ? "lob" : hv.kind == 2 ? "pată" : hv.kind == 3 ? "liniuță" : "fără")}, {"note", jstr("candidat prins prin cerneală de capătul liber al unei tije (grinda), fără suprapunere cu ea; celălalt capăt: capul (lob lateral, pată izolată pe axă ori liniuță) — sau, fără cap văzut, grinda leagă cel puțin două tije")}}));
+						stemOf[z] = st.id;
+						stems.push_back(std::move(st));
+						changed = true;
+						break;
+					}
+				}
+			}
+			resetContacts();
+		}
+	}
+
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
 	// (fața închisă de cap · sprint MUSCIMA) O față de hârtie mărginită de O SINGURĂ masă și, în rest, doar de rânduri și de
 	//  cerneala legată de masă (muchiile ne-rând ale feței, cu nodurile masei contopite, formează o singură bucată), pe care
@@ -1538,6 +1707,162 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 		int c = 0;
 		for (int b : st.beams) { const auto f = levelOf.find({b, st.id}); c += (f == levelOf.end() || f->second < 1) ? 1 : f->second; }
 		st.beamCount = c;
+	}
+
+	// 5b. (grinda din punte · Blocul A, attach.hpp; mandatul §7) Grinda e legătura dintre capetele libere ale tijelor
+	//     (CLAUDE.md §3); scheletul de 1 px o pierde când tija scrisă în grabă nu atinge grinda (gol de hârtie), când
+	//     bucata ei a rămas candidat ori când două grinzi s-au topit într-o singură trăsătură. Aici aceeași legătură se
+	//     citește pe cerneală: o PUNTE e o componentă de cerneală liberă (nu rest de linie, fără cerneală de simbol)
+	//     prinsă de partea liberă a cel puțin două tije (lipită dincolo de zona capătului dinspre cap, ori la ≤ ½ S pe
+	//     prelungirea capătului liber); cerneala în care stă capul unei tije nu e puntea ei.
+	//     NUMĂRUL grinzilor dintre două tije vecine pe punte = mediana, pe normalele duse între ele (pas cu pas pe
+	//     direcția portativului), a numărului de fâșii de cerneală de punte tăiate: două grinzi sunt două fâșii despărțite
+	//     de hârtie pe cea mai mare parte a deschiderii, oricât de groase, apropiate ori înclinate. Tija ia maximul peste
+	//     vecinii ei. Unde scheletul n-a văzut nicio grindă, citirea e cea din cerneală; unde scheletul a numărat altfel
+	//     (drumuri disjuncte, D-S1-2), AMBELE citiri se expun (alternatives[].beamCount; Stratul 4 nu preferă niciuna) și
+	//     citirea dată e cea din cerneală. Invariantul: incidența cernelii la capetele libere + numărul de traversări
+	//     hârtie–cerneală pe normală (ordine, nu distanțe). Pen Test: grinzile unei note scrise în grabă rămân atâtea fâșii
+	//     între aceleași două tije; nicio grosime, lungime, pantă ori pixel (S și lățimea trăsăturii, măsurate pe pagină).
+	//     Semnalul `grindă-din-punte` {stems, count, skeleton, beam}.
+	if (AM.ok) {
+		const auto& RB = AM.ribs;
+		auto onFree = [&](const CoreStem& st, const AttRibbon& r, const AttContact& a) {
+			if (a.s0 < 0) return a.gap[st.free] >= 0;
+			return st.free == 1 ? a.s1 > r.zone : a.s0 < r.len - r.zone;
+		};
+		std::vector<std::vector<int>> stemsOfComp(AM.comps.size());
+		for (const auto& st : stems) {
+			if (st.free < 0 || AM.ribOf[st.stroke] < 0) continue;
+			const AttRibbon& r = RB[AM.ribOf[st.stroke]];
+			std::vector<int> headComps;
+			for (int rid : st.regions) headComps.push_back(AM.compAt(regions[rid].x, regions[rid].y));
+			for (const auto& a : r.atts) if (!AM.comps[a.comp].inBand && onFree(st, r, a) && !contains(headComps, a.comp)) stemsOfComp[a.comp].push_back(st.id);
+		}
+		// trăsăturile din fiecare componentă (majoritatea punctelor lor de schelet): cerneala de simbol scoate componenta
+		std::vector<std::vector<int>> zOfComp(AM.comps.size());
+		std::vector<char> symComp(AM.comps.size(), 0);
+		for (const auto& b : strokes) {
+			if (isStaff(b.id) || stemOf.count(b.id)) continue;
+			std::map<int, long> in; long all = 0;
+			for (int e : b.edges) for (const auto& q : edges[e].points) { all++; const int c = AM.compAt(q[0], q[1]); if (c >= 0) in[c]++; }
+			for (const auto& kv : in) if (2 * kv.second >= all) { zOfComp[kv.first].push_back(b.id); if (C.symStroke[b.id] >= 0) symComp[kv.first] = 1; }
+		}
+		auto uOfStem = [&](int k) { return AM.uOf(RB[AM.ribOf[stems[k].stroke]]); };
+		// (puntea ÎNCHISĂ) o grindă se termină la tijele ei. Puntea e DESCHISĂ — și atunci nu se afirmă nimic din ea, cerneala
+		// ei rămâne cum era (neexplicată, dacă scheletul n-a citit-o) — când: (i) iese dincolo de tija ei din margine cu mai
+		// mult decât deschiderea dintre tijele ei din margine (o grindă stă între tijele ei; ce iese mai mult decât ține e
+		// altceva ori duce la o tijă necitită); (ii) o tijă care nu e a ei, aflată la înălțimea tijelor ei, stă mai aproape
+		// de capătul punții decât tija din margine (grinda poate fi și a acelei tije); (iii) o tijă care nu e a ei stă între
+		// tijele ei din margine și nu e „sub grindă” (mai jos). Tija dintre tijele punții, cu cap și cu vârful liber de
+		// aceeași parte ca ele, e TIJA SUB GRINDĂ (regula din build, maratonul #2: tija oprită înainte de grinda ei): puntea
+		// rămâne închisă, iar tija primește a doua citire (`grindă-ambiguă`, „sub grindă” / „fără grindă”).
+		// Doar ordine și comparații de lungimi măsurate pe aceeași punte (fără S, fără pixeli); semnalul `punte-deschisă`.
+		std::vector<std::array<double, 3>> uv(stems.size(), {{0, 0, 0}}); // tijă → (U la mijloc, V minim, V maxim) pe panglica ei
+		std::vector<char> hasUV(stems.size(), 0);
+		std::vector<int> sideOf(stems.size(), 0); // de ce parte a capului e vârful liber, pe normală (0 = nedecis)
+		for (const auto& st : stems) {
+			if (AM.ribOf[st.stroke] < 0) continue;
+			const AttRibbon& r = RB[AM.ribOf[st.stroke]];
+			double lo = 0, hi = 0; bool first = true;
+			for (const auto& q : r.pts) { const double V = -q[0] * AM.uy + q[1] * AM.ux; if (first) { lo = hi = V; first = false; } else { lo = std::min(lo, V); hi = std::max(hi, V); } }
+			uv[st.id] = {{AM.uOf(r), lo, hi}}; hasUV[st.id] = 1;
+			if (st.free >= 0) { const auto &f = st.free == 1 ? r.pts.back() : r.pts.front(), &hd = st.free == 1 ? r.pts.front() : r.pts.back(); const double d = (-f[0] * AM.uy + f[1] * AM.ux) - (-hd[0] * AM.uy + hd[1] * AM.ux); sideOf[st.id] = d > 0 ? 1 : d < 0 ? -1 : 0; }
+		}
+		std::map<std::pair<int, int>, std::vector<int>> bridge; // (tijă, tijă) vecine pe o punte → componentele-punte
+		std::vector<std::vector<int>> underOf(AM.comps.size()); // puntea → tijele de sub ea
+		for (size_t c = 0; c < stemsOfComp.size(); c++) {
+			auto& v = stemsOfComp[c];
+			if (v.size() < 2 || symComp[c]) { v.clear(); continue; }
+			std::stable_sort(v.begin(), v.end(), [&](int a, int b) { return uOfStem(a) < uOfStem(b); });
+			const AttComp& cc = AM.comps[c];
+			const double uA = uv[v.front()][0], uB = uv[v.back()][0], span = uB - uA, pL = uA - cc.u0, pR = cc.u1 - uB;
+			double vLo = uv[v.front()][1], vHi = uv[v.front()][2];
+			int side = sideOf[v.front()];
+			for (int k : v) { vLo = std::min(vLo, uv[k][1]); vHi = std::max(vHi, uv[k][2]); if (sideOf[k] != side) side = 0; }
+			bool open = pL > span || pR > span;
+			std::vector<int> foreign, under;
+			for (const auto& st : stems) {
+				if (!hasUV[st.id] || contains(v, st.id) || uv[st.id][2] < vLo || uv[st.id][1] > vHi) continue;
+				const double u = uv[st.id][0];
+				if (u > uA && u < uB) {
+					if (side != 0 && st.free >= 0 && !st.regions.empty() && sideOf[st.id] == side) under.push_back(st.id);
+					else { foreign.push_back(st.id); open = true; }
+				} else if ((u <= uA && u > uA - 2 * pL) || (u >= uB && u < uB + 2 * pR)) { foreign.push_back(st.id); open = true; }
+			}
+			if (open) {
+				signals.push_back(jobj({{"kind", jstr("punte-deschisă")}, {"stems", jints(sortedInts(v))}, {"near", jints(sortedInts(foreign))}, {"note", jstr("cerneala prinsă de capetele libere ale acestor tije nu se termină la ele (iese dincolo de tija din margine mai mult decât ține între ele, ori o tijă care nu e a ei stă în dreptul ei): nicio grindă afirmată din ea")}}));
+				v.clear();
+				continue;
+			}
+			underOf[c] = under;
+			for (size_t i = 1; i < v.size(); i++) bridge[{v[i - 1], v[i]}].push_back((int)c);
+		}
+		std::vector<int> ink(stems.size(), 0);
+		for (const auto& kv : bridge) {
+			const int a = kv.first.first, b = kv.first.second;
+			const AttRibbon &ra = RB[AM.ribOf[stems[a].stroke]], &rb = RB[AM.ribOf[stems[b].stroke]];
+			const int hw = std::max(ra.hw, rb.hw) + 1;
+			double v0 = 0, v1 = 0; bool first = true;
+			for (int c : kv.second) { const AttComp& cc = AM.comps[c]; if (first) { v0 = cc.v0; v1 = cc.v1; first = false; } else { v0 = std::min(v0, cc.v0); v1 = std::max(v1, cc.v1); } }
+			std::vector<int> cnt;
+			for (double U = std::round(uOfStem(a)) + hw; U <= std::round(uOfStem(b)) - hw; U += 1) cnt.push_back(AM.runsAt(U, v0 - 1, v1 + 1, kv.second));
+			std::sort(cnt.begin(), cnt.end());
+			const int n = cnt.empty() ? 1 : std::max(1, cnt[cnt.size() >> 1]);
+			ink[a] = std::max(ink[a], n); ink[b] = std::max(ink[b], n);
+		}
+		// legătura: puntea a cărei cerneală e deja a unei grinzi o completează; altfel e o grindă nouă
+		std::unordered_map<int, int> beamOfStroke;
+		for (const auto& B : beams) for (int z : B.strokes) beamOfStroke[z] = B.id;
+		auto share = [&](int a, int b) { for (int x : stems[a].beams) if (contains(stems[b].beams, x)) return true; return false; };
+		std::vector<char> fromInk(AM.comps.size(), 0); // punțile din care s-a făcut ori s-a completat o grindă
+		for (size_t c = 0; c < stemsOfComp.size(); c++) {
+			const auto& v = stemsOfComp[c];
+			if (v.size() < 2) continue;
+			bool all = true;
+			for (size_t i = 1; i < v.size(); i++) if (!share(v[i - 1], v[i])) all = false;
+			if (all) continue;
+			int bid = -1;
+			for (int z : zOfComp[c]) { auto it = beamOfStroke.find(z); if (it != beamOfStroke.end()) { bid = it->second; break; } }
+			if (bid < 0) {
+				CoreBeam B;
+				B.id = (int)beams.size();
+				for (int z : zOfComp[c]) if (!beamOfStroke.count(z) && !dashZ[z] && !touchesRegion(z)) B.strokes.push_back(z);
+				if (B.strokes.empty()) continue; // puntea fără schelet propriu: nicio geometrie de grindă de dat (rămâne neexplicată)
+				bid = B.id;
+				for (int z : B.strokes) beamOfStroke[z] = bid;
+				beams.push_back(std::move(B));
+			}
+			for (int k : v) {
+				if (!contains(beams[bid].stems, k)) beams[bid].stems.push_back(k);
+				if (!contains(stems[k].beams, bid)) stems[k].beams.push_back(bid);
+			}
+			beams[bid].stems = sortedInts(beams[bid].stems);
+			fromInk[c] = 1;
+		}
+		for (auto& st : stems) {
+			const int I = ink[st.id], E = st.beamCount;
+			if (!I || st.beams.empty() || I == E) continue;
+			if (E > 0 && !contains(st.altBeamCounts, E)) st.altBeamCounts.push_back(E);
+			st.beamCount = I;
+			signals.push_back(jobj({{"kind", jstr("grindă-din-punte")}, {"stems", jints({st.id})}, {"count", jnum(I)}, {"skeleton", jnum(E)}, {"note", jstr(E > 0 ? "numărul de fâșii de cerneală dintre tijă și vecina ei pe punte diferă de numărul de drumuri ale scheletului: ambele citiri expuse" : "grinda citită pe cerneală: puntea prinsă de capetele libere ale tijelor, nevăzută de schelet")}}));
+		}
+		// (tija sub o grindă din punte) a doua citire: în grupa grinzii, cu numărul de grinzi al celei mai mici dintre vecinele ei
+		for (size_t c = 0; c < underOf.size(); c++) {
+			if (!fromInk[c]) continue;
+			for (int k : underOf[c]) {
+				CoreStem& st = stems[k];
+				if (!st.beams.empty() || !st.altBeamCounts.empty()) continue;
+				int cl = -1, cr = -1; double ul = 0, ur = 0;
+				for (int o : stemsOfComp[c]) {
+					const double u = uv[o][0];
+					if (u < uv[k][0] && (cl < 0 || u > ul)) { ul = u; cl = stems[o].beamCount; }
+					if (u > uv[k][0] && (cr < 0 || u < ur)) { ur = u; cr = stems[o].beamCount; }
+				}
+				if (cl < 0 || cr < 0) continue;
+				st.altBeamCounts.push_back(std::max(1, std::min(cl, cr)));
+				signals.push_back(jobj({{"kind", jstr("grindă-ambiguă")}, {"stems", jints({st.id})}, {"readings", jstrs({"sub grindă", "fără grindă"})}, {"note", jstr("vârful liber al tijei stă între tijele unei grinzi citite pe cerneală, de aceeași parte, fără să o atingă")}}));
+			}
+		}
 	}
 
 	// 6. P2b: capetele libere a două tije pe aceeași trăsătură de portativ, care trece de amândouă

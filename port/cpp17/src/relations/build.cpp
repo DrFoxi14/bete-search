@@ -169,7 +169,7 @@ Out build(const lines::Result& R) {
 	// (sprint MUSCIMA, Blocul 2) simbolurile din imagine (cheile): cerneala lor iese din piscina capetelor, tijelor și barelor
 	SymbolMap SY;
 	if (topo && R.model && hasSG) SY = findSymbols(*R.model, R.fx, R.fy, SG);
-	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG, &SY);
+	const NoteCore core = noteCore(T, SG.rowOf, lines, SG.rowOfStroke, &SG, &SY, topo && hasSG ? R.model.get() : nullptr, R.fx, R.fy);
 	G.symbols = core.symbols;
 	const auto& rowOf = SG.rowOf;
 	const auto& gN = T.g->nodes;
@@ -412,6 +412,9 @@ Out build(const lines::Result& R) {
 				if (all) { if (cs.free == 1) pa0 = &gN[s.nodes[c]]; else pb0 = &gN[s.nodes[c]]; }
 			}
 		}
+		// (tija din punte) lobul capului începe între două noduri: capătul dinspre cap e punctul dat de nucleu (cs.cut)
+		lines::GNode cutN;
+		if (cs.cut && cs.free >= 0) { cutN = cs.free == 1 ? *pa0 : *pb0; cutN.x = cs.cutX; cutN.y = cs.cutY; if (cs.free == 1) pa0 = &cutN; else pb0 = &cutN; }
 		const auto &a = *pa0, &b = *pb0;
 		const double mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
 		const Prov pa = provAt(mx, my);

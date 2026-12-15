@@ -49,6 +49,9 @@
 //            citire (nicio variabilă); altfel motivul e „citiri-multiple” (F1); în ambele cazuri se expune lipsa / excesul;
 //       (b5, L4-HONESTY) orice afirmație într-o măsură cu semnalul ipoteză-neevaluată → „incomplet”: Stratul 3 a propus
 //            o a doua citire a unui eveniment al măsurii, iar garda ipotezelor n-a judecat-o (F3 corpus);
+//       (b8, Blocul A) rezolvat-prin-ecuație / ambiguu într-o măsură cu un eveniment a cărui tijă ori grindă e dedusă din
+//            atașamentele de cerneală (semnalele tijă-din-punte, grindă-din-punte) → „incomplet”: deducția poate susține
+//            o dovadă directă (Σ = T), dar ecuația nu alege între citiri sprijinite pe o deducție;
 //       (H5) citire-concurentă — o variabilă comună obiectelor cap + tijă numite de semnal: note (citirea dată) sau
 //            simbolul alternativ (pauză: durata ei; alterație / cheie: niciun eveniment). Niciodată „dovedit” (F5).
 //     O măsură cu cerneală neexplicată (blocată sau nu) nu e martor al metrului dedus și nu constrânge variabilele comune

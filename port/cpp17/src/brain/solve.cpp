@@ -31,7 +31,9 @@
 //                                 ori o lipsă / un exces / o anacruză cu orice element neexplicat în măsură (regula b;
 //                                 tupletul implicit e atunci interzis); (2f′) o alegere a ecuației (b2: rezolvat-prin-ecuație
 //                                 sau ambiguu) ori o măsură deschisă care afirmă (b3), cu un element neexplicat în măsură;
-//                                 (b5) orice afirmație într-o măsură cu o ipoteză de ritm neevaluată (ipoteză-neevaluată).
+//                                 (b5) orice afirmație într-o măsură cu o ipoteză de ritm neevaluată (ipoteză-neevaluată);
+//                                 (b8, Blocul A) o alegere a ecuației într-o măsură cu o tijă ori o grindă dedusă din
+//                                 atașamentele de cerneală (tijă-din-punte, grindă-din-punte).
 //                                 Se dau verdictul împiedicat („blocked”), totalurile și lipsa / excesul citite, elementele;
 //                                 nicio durată reală (values) și nicio soluție nu se afirmă.
 // Marcajul „contradicție-în-cerneală”: o soluție admisă citește un cap gol pe o tijă cu grinzi (D-L4 a); o asemenea
@@ -663,6 +665,17 @@ Out run(const In& in0, const Meter& meter) {
 	//     MUSCIMA) orice afirmație într-o măsură acoperită de o masă neexplicată de mărimea unui cap (clasa „cap-posibil” a
 	//     Stratului 3: raza înscrisă ≥ 0,2 S, nu colț ori vârf comun): poate fi capul unei note necitite. Verdictul împiedicat
 	//     rămâne scris; duratele reale și soluția nu se afirmă.
+	// (b8, Blocul A) o alegere a ecuației (rezolvat-prin-ecuație, ambiguu) într-o măsură cu un eveniment a cărui tijă ori
+	//     grindă e DEDUSĂ din atașamentele de cerneală (semnalele „tijă-din-punte”, „grindă-din-punte” ale Stratului 3):
+	//     deducția poate susține o dovadă directă (Σ = T, fără nicio alegere), dar ecuația nu alege între citiri sprijinite
+	//     pe o deducție — două necunoscute (ce n-a citit Stratul 3 și ce a dedus) se pot compensa în sumă (V1 W-07 p3 m4:
+	//     punctul de prelungire nevăzut pe linia portativului + vocea a doua; trei „soluții”, niciuna adevărată).
+	std::set<int> deducedM;
+	{
+		std::set<int> ded;
+		for (const auto& sg : in0.signals) if (sg.kind == "tijă-din-punte" || sg.kind == "grindă-din-punte") for (int sid : sg.stems) ded.insert(sid);
+		for (const auto& e : o.events) if (ded.count(e.stem)) { if (e.measure >= 0) deducedM.insert(e.measure); if (e.away >= 0) deducedM.insert(e.away); }
+	}
 	for (auto& m : o.measures) {
 		const std::string& v = m.verdict;
 		const bool claims = v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu" || v == "parțială";
@@ -675,6 +688,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (claims && hypOff.count(m.id)) rule = "b5";
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
+		else if ((v == "rezolvat-prin-ecuație" || v == "ambiguu") && deducedM.count(m.id)) rule = "b8";
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }
