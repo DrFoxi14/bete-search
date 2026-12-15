@@ -838,3 +838,22 @@ Pentru un acord urmat de altă tijă pe aceeași grindă, verificăm ordinea cap
 | Grupuri complete din 471 | 247 | 248 |
 
 Nicio asociere corectă anterioară nu s-a pierdut. Cele 49 de grupuri admise condiționat au zero erori observate. Noul grup rămâne exclus din proiecția ritmică. Pe V1 ambele reguli au un singur grup pozitiv. Rămân patru perechi cu cap plin și cerneală suprapusă în grupuri cu grinzi unde lipsesc ambele localizări. Al patrulea cap recuperat pe W-43 nu avea suprapunere cu tija în măștile adnotate.
+
+### Două contacte lipsă în același grup
+
+După `sh integral/bar-chords.sh` rulează `sh integral/open-pair.sh`. Rezultatele se află în `data/int-results/open-pair.json`, `pair-ledger-open-pair.json` și `rhythm-open-pair.json` în același director.
+
+Pe W-04, o tijă are ambele capete libere. Am urmărit primele intersecții de pe fiecare rând, pornind de la bara vecină. În ordine, ele aparțin aceleiași tije, apoi unei singure mase. În continuarea primelor două rânduri am găsit o a doua tijă și masa la care ajunge aceasta. Scheletul se întrerupe la intrarea în masă. Verificarea de conectivitate folosește și traseul primitivei originale, cu fiecare pas confirmat în raster. Grinda întoarsă spre prima tijă se termină fără să o atingă.
+
+Rezultatul păstrează coordonatele traseelor originale. Atât legătura primei tije cu grinda, cât și legătura ei cu masa sunt marcate `detached`. Nu am adăugat cerneală. Pozițiile anterioare, regiunile neexplicate și portativele se păstrează. Testele inversează traseele și ordinea nodurilor din mase, întrerup cerneala, retrag primitiva și introduc mase ori proprietari concurenți. O singură configurație a trecut pe V1.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 194 | 2 196 |
+| Tije distincte regăsite din 2 337 | 2 141 | 2 143 |
+| Grinzi regăsite din 703 | 527 | 528 |
+| Relații cap–tijă regăsite din 2 540 | 2 162 | 2 164 |
+| Relații tijă–grindă regăsite din 1 902 | 1 427 | 1 429 |
+| Grupuri complete din 471 | 248 | 249 |
+
+Toate cele 110 eșantioane ale grinzii 279 sunt în masca ei. Centrele corespund capetelor 45 și 46, cu 452 din 486 și respectiv 244 din 249 de pixeli ai maselor în măști. Grupul este complet în auditul structural și rămâne exclus din proiecția ritmică. Cele 49 de grupuri admise condiționat au zero erori observate. Nu s-au pierdut corespondențe anterioare. Rămân trei perechi cu cap plin și cerneală comună în grupuri cu grinzi unde lipsesc ambele localizări, una pe W-43 și două pe W-47. În toate grupurile cu grinzi, incluzând măștile disjuncte și celelalte tipuri de cap, sunt 37 de perechi cu ambele localizări lipsă.

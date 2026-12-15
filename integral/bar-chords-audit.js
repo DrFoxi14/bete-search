@@ -6,13 +6,15 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const open=process.argv.includes('--open-pair')
+const stages=open?['bar-chords','open-pair']:['through-row','bar-chords']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
 	return u>=0&&u<n.w&&v>=0&&v<n.h&&n.mask[u+v*n.w]
 }
 for(const page of pages){
-	const [old,next]=['through-row','bar-chords'].map(stage=>{
+	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
 		const input=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
 		return {trace,e,input,r:input.relations}
@@ -20,9 +22,10 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.filter(a=>a.kind==='grindă-ambiguă'&&a.proof?.parts&&a.added)
+	const appended=next.r.signals.slice(old.r.signals.length)
+	const changes=appended.filter(a=>a.kind==='grindă-ambiguă'&&(open?a.proof?.open:a.proof?.parts)&&a.added)
 	const n=changes.length
-	const dots=next.r.signals.filter(a=>a.kind==='punct-ambiguu'&&a.proof?.links)
+	const dots=appended.filter(a=>a.kind==='punct-ambiguu'&&a.proof?.links)
 	if(!n&&!dots.length)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)
@@ -53,9 +56,9 @@ for(const page of pages){
 	const added=changes.flatMap(a=>a.added).length
 	assert.equal(y.heads.tpMain,x.heads.tpMain+added)
 	assert.equal(y.stems.found,x.stems.found+new Set(changes.flatMap(a=>a.stems)).size)
-	assert.equal(y.beams.found,x.beams.found+2*n)
+	assert.equal(y.beams.found,x.beams.found+(open?1:2)*n)
 	assert.equal(y.headStem.recalled,x.headStem.recalled+added)
-	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+3*n)
+	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(open?2:3)*n)
 	assert(y.stemBeam.beamCount.wrong<=x.stemBeam.beamCount.wrong)
 	for(const [stage,e] of [['beforeTotals',x],['afterTotals',y]]){
 		const sum=counts[stage]??={}
@@ -64,8 +67,8 @@ for(const page of pages){
 			sum[k]=(sum[k]||0)+v
 		}
 	}
-	const retired=changes.map(a=>a.proof.bar)
-	assert.deepEqual(y.bars,{...x.bars,idsr:x.bars.idsr-n,fp:x.bars.fp.filter(t=>!retired.includes(t.id))})
+	const retired=open?[]:changes.map(a=>a.proof.bar)
+	assert.deepEqual(y.bars,{...x.bars,idsr:x.bars.idsr-retired.length,fp:x.bars.fp.filter(t=>!retired.includes(t.id))})
 	assert.deepEqual(next.r.barlines,old.r.barlines.filter(t=>!retired.includes(t.id)))
 	const ids=new Set(next.r.barlines.map(t=>t.id))
 	for(const k of ['unexplained','residual','disagree'])for(const t of next.r[k]){
@@ -79,12 +82,23 @@ for(const page of pages){
 	}
 	for(const a of changes){
 		const c=a.proof
-		assert.deepEqual(old.r.barlines[a.prior.index],a.prior.bar)
-		assert(x.bars.fp.some(v=>v.id===c.bar&&v.src==='stem'&&v.gt===new Map(next.trace.stems).get(a.stems[0])))
-		for(const {key,i,value} of a.prior.records)assert.deepEqual(old.r[key][i],value)
+		if(open){
+			assert.deepEqual(c.open,['beam','head'])
+			assert.deepEqual(next.r.signals.slice(0,old.r.signals.length),old.r.signals)
+			assert.deepEqual(next.r.unexplained,old.r.unexplained)
+			assert.deepEqual(next.r.groups,old.r.groups)
+			assert.deepEqual(y.coreFP,x.coreFP)
+			const [first]=a.added
+			assert(next.r.links.headStem.some(t=>t.headId===first.head&&t.contact==='detached'&&t.hypothesis))
+			assert(next.r.links.beamStem.some(t=>t.stemId===first.stem&&t.contact==='detached'&&t.hypothesis))
+		}else{
+			assert.deepEqual(old.r.barlines[a.prior.index],a.prior.bar)
+			assert(x.bars.fp.some(v=>v.id===c.bar&&v.src==='stem'&&v.gt===new Map(next.trace.stems).get(a.stems[0])))
+			for(const {key,i,value} of a.prior.records)assert.deepEqual(old.r[key][i],value)
+		}
 		const staff=y.clefTruth.find(t=>t.staff===c.staff)
 		assert(staff?.strict)
-		const heads=[]
+		const heads=[],masks=[]
 		for(const t of a.added){
 			const h=next.r.heads.find(v=>v.id===t.head)
 			const ref=byId.get(new Map(next.trace.heads).get(t.head))
@@ -92,20 +106,27 @@ for(const page of pages){
 			assert(ref.out.includes(new Map(next.trace.stems).get(t.stem)))
 			assert.equal(h.hollow,undefined)
 			assert.equal(h.duration,null)
-			const pts=next.input.res.lines.find(v=>v.id===t.line).points
-			assert(pts.every(p=>inside(ref,p)))
+			if(open){
+				const m=next.input.res.graph.masses.find(m=>m.id===t.mass)
+				const pixels=m.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,x)=>[x+a,y]))
+				masks.push({head:ref.id,inside:pixels.filter(p=>inside(ref,p)).length,total:pixels.length})
+			}else{
+				const pts=next.input.res.lines.find(v=>v.id===t.line).points
+				assert(pts.every(p=>inside(ref,p)))
+			}
 			heads.push(ref.id)
 		}
 		const group=groups.find(g=>heads.every(i=>g.heads.includes(i)))
 		assert(group&&status(group,next.r,next).complete&&!status(group,old.r,old).complete)
-		const samples=[c.beam,c.hook.line].map(i=>{
+		const samples=(open?[c.beam]:[c.beam,c.hook.line]).map(i=>{
 			const b=next.r.beams.find(b=>b.lineId===i)
 			const [id]=new Map(next.trace.beams).get(b.id)
 			const pts=next.input.res.lines.find(v=>v.id===i).points
 			assert(group.beams.includes(id))
+			if(open)assert(pts.every(p=>inside(byId.get(id),p)))
 			return {id,inside:pts.filter(p=>inside(byId.get(id),p)).length,total:pts.length}
 		})
-		report.push({page,heads,group,samples})
+		report.push({page,heads,group,samples,masks})
 	}
 	const gained=[]
 	for(const d of dots)for(const t of d.proof.links){
@@ -125,5 +146,5 @@ for(const page of pages){
 	assert.deepEqual(y.dots,{...x.dots,hyp:x.dots.hyp+dots.length,tp:x.dots.tp+dots.length,
 		found:x.dots.found+gained.length,foundIds:[...x.dots.foundIds,...gained]})
 }
-fs.writeFileSync(root+'bar-chords.json',JSON.stringify({counts,report},null,2))
+fs.writeFileSync(root+stages[1]+'.json',JSON.stringify({counts,report},null,2))
 console.log(counts)
