@@ -1024,3 +1024,25 @@ Pe W-37, cele 19 și 26 de eșantioane ale capetelor, câte 8 ale fiecărei prim
 | Perechi cap–tijă complet absente în grupuri cu grinzi | 19 | 14 |
 
 Localizările false pentru capete, tije și grinzi rămân 376, 348 și 35. Auditul verifică păstrarea asocierilor anterioare pe fiecare pagină. Cele 9 legături cap–tijă greșite și 438 neverificabile rămân în raport. Proiecția ritmică admite aceleași 49 de grupuri condiționate cu zero erori observate. Niciunul dintre cele două grupuri noi nu este folosit pentru a declara o durată. Cele 14 perechi rămase se distribuie pe W-04 (5), W-05 (1), W-33 (2), W-37 (3) și W-47 (3).
+
+### Tijă interioară cu linie suplimentară și grindă deschisă
+
+După flag-bundle rulează `sh integral/flag-cross.sh`. Rapoartele sunt `data/int-results/flag-cross.json`, `pair-ledger-flag-cross.json` și `rhythm-flag-cross.json` în același director.
+
+Pe W-05, un steag candidat includea tija interioară a unui grup. De la rândul exterior al portativului, o ramură duce la o intersecție cu patru brațe. Cele două trasee au eșantioane proprii și numai unul revine la portativ. Atribuim celuilalt rolul posibil de linie suplimentară. La celălalt capăt al tijei, traseul grinzii ajunge prin masa de cerneală la o tijă deja identificată. Verificarea urmărește inclusiv muchia dintre masă și tijă în imaginea cu portative.
+
+Auditul confirmă în măștile corespunzătoare 17/17 eșantioane ale capului 174, 91/91 ale tijei 387, 49/49 ale liniei suplimentare 553 și relația acesteia cu capul. Cele două primitive ale grinzii 490 au 81/81 și 127/137 eșantioane în mască. Traseul efectiv din graf are 151/151. Capul separat de tijă rămâne ipoteză. La extremitatea opusă există două rânduri locale fără cerneală între terminația tijei și grindă, iar tija are deja două capete candidate la extremități opuse. Distanța observată nu este un prag în detector. Adnotările leagă tija 386 de grindă. Motorul lasă această relație deschisă și nu deduce durata.
+
+| V1, 15 pagini | flag-bundle | flag-cross |
+| --- | ---: | ---: |
+| Capete principale localizate | 2 222 | 2 223 |
+| Tije distincte regăsite | 2 167 | 2 168 |
+| Grinzi regăsite | 545 | 546 |
+| Linii suplimentare regăsite | 321 | 322 |
+| Relații cap–tijă regăsite | 2 191 | 2 192 |
+| Relații tijă–grindă regăsite | 1 473 | 1 475 |
+| Steaguri false | 123 | 122 |
+| Număr greșit de grinzi | 287 | 286 |
+| Perechi complet absente în grupuri cu grinzi | 14 | 13 |
+
+Localizările false rămân 376 pentru capete, 348 pentru tije, 35 pentru grinzi și 241 pentru linii suplimentare. Rămân 258/471 grupuri complete structural. Aceleași 49 de grupuri condiționate trec auditul ritmic fără erori. Testele inversează traseele, întrerup cerneala și revendică muchiile prin identificatori concurenți. Am verificat prin SHA-256 că toate cele 15 fișiere ale etapei flag-bundle au rămas identice după modificarea codului comun.

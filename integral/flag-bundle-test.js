@@ -3,10 +3,12 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {bundles}=require('./flag-bundle')
+const cross=process.argv.includes('--flag-cross')
+const bundles=cross?require('./flag-cross').crosses:require('./flag-bundle').bundles
+const source=cross?'flag-bundle':'ledger-pair'
 let tested=0
 for(const page of pages){
-	const input=require('../data/int-results/integral-ledger-pair/'+page+'.json')
+	const input=JSON.parse(require('fs').readFileSync('data/int-results/integral-'+source+'/'+page+'.json','utf8'))
 	const {res:{graph:g},relations:r}=input
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const base=bundles(index(input),im)
@@ -31,11 +33,11 @@ for(const page of pages){
 			reject()
 			im.v[k]=saved
 		}
-		for(const id of [...c.row,...c.tie,...c.parts.flatMap(p=>[...p.shaft,...p.branch]),...c.inner.edges,...c.outer.edges]){
+		for(const id of [...c.row,...c.tie,...c.parts.flatMap(p=>[...p.shaft,...p.branch]),...c.inner.edges,...(c.outer||c.extension).edges]){
 			const pts=g.edges.find(e=>e.id===id).points
 			interrupt(pts[Math.floor(pts.length/2)])
 		}
-		for(const i of [c.inner.line,c.outer.line,...c.parts.flatMap(p=>[p.line,p.head])]){
+		for(const i of [c.inner.line,(c.outer||c.extension).line,...c.parts.flatMap(p=>cross?[p.line,p.head,p.ledgerLine]:[p.line,p.head])]){
 			ctx.used.add(i)
 			reject()
 			ctx.used.delete(i)
@@ -52,6 +54,16 @@ for(const page of pages){
 			r.signals.push({kind:'occupied',items:[item]})
 			reject()
 			r.signals.pop()
+		}
+		if(cross){
+			const id=1+Math.max(...r.unexplained.map(t=>t.id))
+			for(const edge of [...c.parts[0].branch,...c.parts[0].shaft,...c.inner.edges,...c.extension.edges,...c.tie]){
+				r.unexplained.push({kind:'trăsătură',id,edges:[edge]})
+				r.signals.push({kind:'occupied',items:[{kind:'trăsătură',id}]})
+				reject()
+				r.signals.pop()
+				r.unexplained.pop()
+			}
 		}
 		if(c.fused){
 			for(const item of original){

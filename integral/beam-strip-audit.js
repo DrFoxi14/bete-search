@@ -6,11 +6,12 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const cross=process.argv.includes('--flag-cross')
 const bundle=process.argv.includes('--flag-bundle')
 const ledger=process.argv.includes('--ledger-pair')
 const returning=process.argv.includes('--beam-return')
 const bay=returning||process.argv.includes('--beam-bay')
-const stages=bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
+const stages=cross?['flag-bundle','flag-cross']:bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -25,7 +26,7 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=bundle?next.r.signals.filter(a=>a.proof?.inner?.path&&a.proof?.outer?.path&&a.prior?.flag):bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
+	const changes=cross?next.r.signals.filter(a=>a.proof?.extension?.edges&&a.prior?.flag&&a.proof.parts?.some(p=>p.ledgerLine!==undefined)):bundle?next.r.signals.filter(a=>a.proof?.inner?.path&&a.proof?.outer?.path&&a.prior?.flag):bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
 	const flags=changes.filter(t=>t.prior?.flag).map(t=>t.prior.flag)
 	const n=changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
 	if(!n)assert.deepEqual(next.input,old.input)
@@ -78,8 +79,20 @@ for(const page of pages){
 	assert.equal(y.dots.fp,x.dots.fp)
 	assert.deepEqual(x.bars,y.bars)
 	const added=next.r.unexplained.slice(old.r.unexplained.length)
-	assert.deepEqual(next.r.unexplained.slice(0,old.r.unexplained.length),old.r.unexplained)
-	if(ledger){
+	const expected=old.r.unexplained.slice()
+	if(cross)for(const {proof:c,heads} of changes){
+		const [p]=c.parts
+		const i=expected.findIndex(t=>t.kind==='trăsătură'&&t.id===p.ledger)
+		assert(i>=0&&!expected[i].class)
+		expected[i]={...expected[i],class:'linie-suplimentară',ledgerHeads:[heads[0]],staves:[c.staff],hypothesis:true}
+	}
+	assert.deepEqual(next.r.unexplained.slice(0,expected.length),expected)
+	if(cross){
+		assert.equal(added.length,0)
+		assert.equal(y.ledgers.tp,x.ledgers.tp+n)
+		assert.equal(y.ledgers.found,x.ledgers.found+n)
+		assert.deepEqual(y.ledgers.fp,x.ledgers.fp)
+	}else if(ledger){
 		assert.equal(added.length,changes.flatMap(a=>a.proof.ledgers.flat()).length)
 		assert.equal(y.ledgers.tp,x.ledgers.tp+added.length)
 		assert.equal(y.ledgers.found,x.ledgers.found+added.length)
@@ -156,7 +169,14 @@ for(const page of pages){
 				samples.push({id:refs[i],hits:pts.filter(pt=>inside(byId.get(refs[i]),pt)).length,total:pts.length})
 			}
 			const fullStem=record(p.line,new Map(next.trace.stems).get(stems[i]))
-			if(c.fused)assert(fullStem)
+			if(c.fused||cross)assert(fullStem)
+			if(cross){
+				const pts=next.input.res.lines.find(v=>v.id===p.ledgerLine).points
+				const matches=nodes.filter(t=>t.cls==='legerLine'&&pts.every(pt=>inside(t,pt)))
+				assert.equal(matches.length,1)
+				assert(byId.get(refs[i]).out.includes(matches[0].id)&&matches[0].in.includes(refs[i]))
+				record(p.ledgerLine,matches[0].id)
+			}
 			assert.equal(next.r.links.headStem.find(t=>t.headId===heads[i]).contact,'detached')
 		}
 		const bars=bay?[{line:c.main,members:[0,1],detached:c.detached?0:undefined},{line:c.stub.line,members:[1]}]:c.bars
@@ -164,8 +184,15 @@ for(const page of pages){
 			const group=groups.find(g=>bar.members.every(i=>g.heads.includes(refs[i])))
 			assert(group&&!status(group,old.r,old).complete)
 			const after=status(group,next.r,next)
-			for(const k of ['heads','stems','beams','hs','sb'])assert.equal(after[k].length,group[k].length)
-			if(bundle){
+			if(cross){
+				assert(!after.complete)
+				assert.equal(after.beams.length,group.beams.length)
+				assert.equal(after.hs.length,group.hs.length)
+				assert.equal(after.sb.length,group.sb.length-1)
+			}else for(const k of ['heads','stems','beams','hs','sb'])assert.equal(after[k].length,group[k].length)
+			if(cross){
+				assert.equal(bar.members.length,2)
+			}else if(bundle){
 				assert.equal(after.complete,!c.parts.some(p=>p.open))
 				for(const [i,p] of c.parts.entries())if(p.open){
 					const s=next.r.stems.find(t=>t.id===stems[i])
@@ -178,7 +205,14 @@ for(const page of pages){
 			const [id]=new Map(next.trace.beams).get(b.id)
 			assert(group.beams.includes(id))
 			const allInside=record(bar.line,id)
-			if(returning&&bar.line===c.main){
+			if(cross){
+				assert(allInside&&b.open)
+				assert.deepEqual(b.lineIds,[bar.line,c.extension.line])
+				const pts=next.input.res.graph.edges.filter(e=>b.edges.includes(e.id)).flatMap(e=>e.points)
+				assert(pts.length&&pts.every(p=>inside(byId.get(id),p)))
+				samples.at(-1).jointSamples=pts.length
+				record(c.extension.line,id)
+			}else if(returning&&bar.line===c.main){
 				const pts=next.input.res.graph.edges.find(e=>e.id===c.mainEdge).points
 				assert(pts.length&&pts.every(p=>inside(byId.get(id),p)))
 				samples.at(-1).jointSamples=pts.length
