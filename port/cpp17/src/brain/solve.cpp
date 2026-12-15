@@ -393,7 +393,7 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<i
 
 Out run(const In& in0, const Meter& meter) {
 	Out o;
-	detail::buildMeasures(in0, o);
+	detail::buildMeasures(in0, o, meter);
 	detail::attachUnexplained(in0, o);
 	// 0. (Valul 1 · garda 2f′ a ipotezelor de ritm) o ipoteză steag-ambiguu / punct-ambiguu se modelează ca variabilă DOAR
 	//    într-o măsură pe care ecuația o poate valida: evenimentul ei are o măsură, măsura e închisă (Σ = T, nu inegalitatea
@@ -423,7 +423,7 @@ Out run(const In& in0, const Meter& meter) {
 		inA = in0;
 		for (const auto& kv : off) inA.signals[kv.first].inactive = true;
 		o = Out();
-		detail::buildMeasures(inA, o);
+		detail::buildMeasures(inA, o, meter);
 		detail::attachUnexplained(inA, o);
 	}
 	std::set<int> hypOff; // (b5) măsurile cu o ipoteză de ritm neevaluată

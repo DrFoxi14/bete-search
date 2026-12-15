@@ -13,6 +13,7 @@
 #include <set>
 
 #include "relations.hpp"
+#include "rest.hpp"
 #include "symbols.hpp"
 
 namespace relations {
@@ -1915,6 +1916,59 @@ Out build(const lines::Result& R) {
 			if (m < core.headInk.size() && core.headInk[m]) jset(o, "class", jstr("cap-posibil"));
 			um.push_back(UM{(int)m, std::move(o)});
 		}
+		// (PAUZA DE MĂSURĂ · rest.cpp) Blocul singur din zona unei măsuri închise: toată cerneala zonei, afară de rânduri și de
+		// cele două bare, e o componentă lipită de un rând, de o parte a lui (regula și declarația §5: rest.cpp). Aici doar
+		// legătura cu graful: trăsăturile și masele din componentă trebuie să fie TOATE neclasificate (niciun cap, nicio tijă,
+		// nicio grindă, niciun simbol, niciun candidat de tijă — altfel nucleul a citit deja altceva din aceeași cerneală și
+		// nu se afirmă nimic); ele primesc clasa `pauză-de-măsură` (explicate), iar faptul iese ca SEMNAL `pauză-de-măsură`
+		// {staff, bars, shape, row, u, items}: shape = „bloc-agățat” (spre pozițiile mari ale portativului, sub rând) ori
+		// „bloc-așezat” — partea e un fapt de cerneală raportat, nu durata. Între barele aceleiași granițe compuse nu e nicio
+		// măsură (M3): acolo nu se emite. Nicio durată, niciun verdict (Stratul 4: blocul singur umple măsura, T).
+		if (core.att && core.att->ok && R.model) {
+			const AttMap& AM = *core.att;
+			std::vector<RestBar> rb;
+			for (const auto& b : G.barlines) rb.push_back(RestBar{b.id, b.stroke, b.staves});
+			const std::vector<MeasureRest> MR = measureRests(*R.model, AM, SG, rb);
+			if (!MR.empty()) {
+				std::unordered_map<int, size_t> restOfComp, uzAt, umAt;
+				for (size_t i = 0; i < MR.size(); i++) restOfComp[MR[i].comp] = i;
+				for (size_t i = 0; i < uz.size(); i++) uzAt[uz[i].z] = i;
+				for (size_t i = 0; i < um.size(); i++) umAt[um[i].m] = i;
+				struct Own { std::vector<size_t> zs, ms; bool foreign = false; };
+				std::vector<Own> own(MR.size());
+				for (size_t z = 0; z < T.strokes.size(); z++) {
+					std::vector<int> hit;
+					for (int e : T.strokes[z].edges) for (const auto& q : gE[e].points) { const auto f = restOfComp.find(AM.compAt(q[0], q[1])); if (f != restOfComp.end()) addU(hit, (int)f->second); }
+					if (hit.empty() || rowOfZ.count((int)z)) continue; // (rândul trece prin bloc: cerneala lui e a liniei)
+					const auto f = uzAt.find((int)z);
+					for (int i : hit) { if (f == uzAt.end() || uz[f->second].o.get("class")) own[(size_t)i].foreign = true; else own[(size_t)i].zs.push_back(f->second); }
+				}
+				for (size_t m = 0; m < T.g->masses.size(); m++) {
+					std::vector<int> hit;
+					for (const auto& r : T.g->masses[m].runs) for (double x : {(double)r[1], (r[1] + r[2]) / 2.0, (double)r[2]}) { const auto f = restOfComp.find(AM.compAt(x, r[0])); if (f != restOfComp.end()) addU(hit, (int)f->second); }
+					if (hit.empty()) continue;
+					const auto f = umAt.find((int)m);
+					const JV* cl = f == umAt.end() ? nullptr : um[f->second].o.get("class");
+					for (int i : hit) { if (f == umAt.end() || (cl && cl->s != "cap-posibil")) own[(size_t)i].foreign = true; else own[(size_t)i].ms.push_back(f->second); }
+				}
+				for (size_t i = 0; i < MR.size(); i++) {
+					const MeasureRest& r = MR[i];
+					if (own[i].foreign || (own[i].zs.empty() && own[i].ms.empty())) continue;
+					bool inUnit = false;
+					for (const auto& c : G.compound) if (const JV* cb = c.get("bars")) { const std::vector<int> bs = jintsOf(*cb); if (contains(bs, r.barL) && contains(bs, r.barR)) inUnit = true; }
+					if (inUnit) continue;
+					std::vector<JV> its;
+					for (size_t k : own[i].zs) { jset(uz[k].o, "class", jstr("pauză-de-măsură")); its.push_back(jobj({{"kind", jstr("trăsătură")}, {"id", jnum(uz[k].z)}})); }
+					for (size_t k : own[i].ms) { jset(um[k].o, "class", jstr("pauză-de-măsură")); its.push_back(jobj({{"kind", jstr("masă")}, {"id", jnum(um[k].m)}})); }
+					const Proj q = project(r.x, r.y, r.staff);
+					const auto r2 = [](double x) { return js::round(x * 100) / 100; };
+					G.signals.push_back(jobj({{"kind", jstr("pauză-de-măsură")}, {"staff", jnum(r.staff)}, {"bars", jints({r.barL, r.barR})}, {"shape", jstr(r.side * sign > 0 ? "bloc-agățat" : "bloc-așezat")},
+						{"row", jnum(r.row)}, {"u", jnum(q.u)}, {"x", jnum(r2(r.x))}, {"y", jnum(r2(r.y))}, {"box", jarr({jnum(r.box[0]), jnum(r.box[1]), jnum(r.box[2]), jnum(r.box[3])})}, {"contact", jnum(r2(r.contact))},
+						{"items", jarr(its)},
+						{"note", jstr("singura cerneală din zona măsurii, afară de rânduri și de bare: un bloc lipit de un rând, de o parte a lui — pauză-bloc singură în măsură (durata ei o dă Stratul 4)")}}));
+				}
+			}
+		}
 		// (Valul 1 de simboluri ritmice · steaguri + puncte de prelungire; decizia §3 din 2026-12-10) IPOTEZE de ritm din
 		// cerneala neexplicată. Niciuna nu e sigură: o bavură de schelet e topologic identică cu un steag, iar o pată cu un
 		// punct — ce le deosebește e o mărime (relativă la S). De aceea Stratul 3 nu clasifică: propune, ca SEMNAL, o variabilă
@@ -1951,7 +2005,7 @@ Out build(const lines::Result& R) {
 			std::vector<It> items;
 			static const std::vector<int> none;
 			for (size_t i = 0; i < uz.size(); i++) if (!uz[i].o.get("class") || uz[i].o.get("class")->s == "candidat-tijă") items.push_back(It{0, i, uz[i].z, &T.strokes[uz[i].z].nodes, &T.strokes[uz[i].z].edges, -1, &uz[i].o});
-			for (size_t i = 0; i < um.size(); i++) items.push_back(It{1, i, um[i].m, &T.g->masses[um[i].m].nodes, &none, um[i].m, &um[i].o});
+			for (size_t i = 0; i < um.size(); i++) if (!um[i].o.get("class") || um[i].o.get("class")->s != "pauză-de-măsură") items.push_back(It{1, i, um[i].m, &T.g->masses[um[i].m].nodes, &none, um[i].m, &um[i].o});
 			const int N = (int)items.size();
 			std::vector<int> par(N);
 			for (int i = 0; i < N; i++) par[i] = i;

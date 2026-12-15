@@ -106,7 +106,17 @@ for (const scn of scenes) {
 		for (let a = -R; a <= R; a += 0.5) for (let b = -R; b <= R; b += 0.5) if (a * a + b * b <= R * R) P.push([h.x + a, h.y + b]);
 		return best(vote(P), (k) => { const x = noteOf.get(k); return !!x && (x.n.head === k || x.n.whole === k || x.n.rest === k); })[0];
 	};
-	const evNote = (e) => { let t = e.stem != null ? stemTag(e.stem) : null; if (!t) for (const h of e.heads || []) { t = headTag(h); if (t) break; } return t ? noteOf.get(t) : null; };
+	// (pauza de măsură) evenimentul-pauză fără tijă și fără capete numește semnalul `pauză-de-măsură` al Stratului 3: nota lui
+	// adevărată e PAUZA adevărată (n.rest — niciodată un cap sau o notă întreagă) cu cele mai multe puncte în discul de ½ S
+	// din jurul centrului blocului; durata se judecă apoi ca la orice notă (M3), față de durata muzicală scrisă în scenă
+	const restTag = (e) => {
+		const sg = e.kind === 'pauză' && e.stem == null && !(e.heads || []).length && e.symbol != null ? (G.signals || [])[e.symbol] : null;
+		if (!sg || sg.kind !== 'pauză-de-măsură') return null;
+		const R = 0.5 * T.S, P = [];
+		for (let a = -R; a <= R; a += 0.5) for (let b = -R; b <= R; b += 0.5) if (a * a + b * b <= R * R) P.push([sg.x + a, sg.y + b]);
+		return best(vote(P), (k) => { const x = noteOf.get(k); return !!x && x.n.rest === k; })[0];
+	};
+	const evNote = (e) => { let t = e.stem != null ? stemTag(e.stem) : null; if (!t) for (const h of e.heads || []) { t = headTag(h); if (t) break; } if (!t) t = restTag(e); return t ? noteOf.get(t) : null; };
 	const evById = new Map((B.events || []).map((e) => [e.id, e]));
 
 	// judecata unei afirmații: motivele pentru care e falsă (listă goală = corectă); evMap poate fi o copie mutată (--mutate)

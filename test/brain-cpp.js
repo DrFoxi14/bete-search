@@ -164,6 +164,15 @@ class GB {
 	}
 	// (2f′ H5) citire-concurentă: tijele numite (cu exact capetele lor) sunt note sau, împreună, simbolul alternativ (clasă + formă)
 	conc(stems, alternative, heads) { this.G.signals.push({ kind: 'citire-concurentă', stems, heads: heads || stems.flatMap((s) => this.G.stems[s].heads), alternative }); return this.G.signals.length - 1; }
+	// (pauza de măsură) blocul singur din zona unei măsuri închise: semnalul pauză-de-măsură + cerneala lui (o masă cu clasa
+	// `pauză-de-măsură`); bars = barele măsurii numite de Stratul 3. Întoarce indicele semnalului.
+	rest(u, o = {}) {
+		const bars = o.bars || [0, 1], staff = o.staff || 0;
+		const id = this.ux({ kind: 'masă', staff, bars });
+		this.G.unexplained[id].class = 'pauză-de-măsură';
+		this.G.signals.push({ kind: 'pauză-de-măsură', staff, bars, shape: o.shape || 'bloc-agățat', row: 1, u, items: [{ kind: 'masă', id }] });
+		return this.G.signals.length - 1;
+	}
 	// (Valul 1) ipotezele de ritm ale Stratului 3 — steag-ambiguu: tija își declară citirea „steag” (beamCount + k), cerneala
 	// steagului e o trăsătură pe partea liberă a tijei (ink: false = cârligul desenat în tijă, fără cerneală separată);
 	// punct-ambiguu: cerneala e o masă izolată (nu atinge nimic). Întorc indicele semnalului.
@@ -420,6 +429,24 @@ const CASES = [
 		check: (B) => [[M(B).verdict === 'dovedit' && !M(B).rule && neeval(B).length === 0, `${M(B).verdict}/${M(B).rule} · ${JSON.stringify(neeval(B))}`]] },
 	{ name: '2f′ · (H6) grupă cu o tijă numită de grindă-ambiguă → tupletul nu se combină cu variabila: interzis (citiri-multiple)', meter: '2/4', make: () => { const g = base(); g.q(2); const a = g.e(4), b = g.e(5), c = g.e(6, { altBeams: 2 }); g.group([a, b, c]); g.p2b([c]); return g; },
 		check: (B) => [[M(B).verdict !== 'rezolvat-prin-tuplet-implicit' && (M(B).verdict !== 'contradicție' || M(B).tupletForbiddenWhy === 'citiri-multiple'), `${M(B).verdict} (${M(B).tupletForbiddenWhy})`]] },
+	// ---- PAUZA DE MĂSURĂ (Stratul 3 → Stratul 4): blocul singur în măsură umple măsura — T, în orice metru cerut
+	{ name: 'PM · bloc-agățat singur în măsură, 4/4 → dovedit, total 4; eveniment „pauză” fără tijă și fără capete; cerneala e explicată', meter: '4/4', make: () => { const g = base(); g.rest(5); return g; },
+		check: (B) => { const e = B.events[0]; return [[M(B).verdict === 'dovedit' && M(B).total === '4', `${M(B).verdict}, total ${M(B).total}`], [B.events.length === 1 && e.kind === 'pauză' && e.stem === null && e.heads.length === 0 && e.symbol === 0 && e.duration === '4', JSON.stringify(e)], [roles(B) === 'masă:explicat', roles(B)]]; } },
+	{ name: 'PM · bloc-agățat, 3/4 → dovedit, total 3 (nu 4: pauza de măsură nu e o „pauză întreagă” de 4 pătrimi)', meter: '3/4', make: () => { const g = base(); g.rest(5); return g; }, check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '3' && B.events[0].duration === '3', `${M(B).verdict}, total ${M(B).total}`]] },
+	{ name: 'PM · bloc-agățat, 6/8 → dovedit, total 3', meter: '6/8', make: () => { const g = base(); g.rest(5); return g; }, check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '3', `${M(B).verdict}, total ${M(B).total}`]] },
+	{ name: 'PM · bloc-agățat, 5/4 → dovedit, total 5', meter: '5/4', make: () => { const g = base(); g.rest(5); return g; }, check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '5', `${M(B).verdict}, total ${M(B).total}`]] },
+	{ name: 'PM · bloc-agățat, 7/8 → dovedit, total 7/2', meter: '7/8', make: () => { const g = base(); g.rest(5); return g; }, check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '7/2', `${M(B).verdict}, total ${M(B).total}`]] },
+	{ name: 'PM · fără metru cerut: pauza de măsură nu e martor al metrului → evenimentul n-are citire, măsura necitit', make: () => { const g = base(); g.rest(5); return g; },
+		check: (B) => [[M(B).verdict === 'necitit', M(B).verdict], [B.events[0].kind === 'pauză' && B.events[0].duration === null && B.events[0].why.join() === 'pauză-de-măsură-fără-metru-cerut', JSON.stringify(B.events[0])]] },
+	{ name: 'PM · bloc-așezat, 4/4: două citiri (2 = doimea-pauză, 4 = pauza de măsură scrisă așezat) → ecuația alege 4, rezolvat-prin-ecuație (niciodată dovedit)', meter: '4/4', make: () => { const g = base(); g.rest(5, { shape: 'bloc-așezat' }); return g; },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație', M(B).verdict], [B.events[0].kind === 'pauză' && B.events[0].value === '4' && (B.events[0].readings || []).map((r) => r.duration).join() === '2,4' && B.events[0].sources.includes('bloc-așezat'), JSON.stringify(B.events[0])]] },
+	{ name: 'PM · bloc-așezat, 3/4: {2, 3} → ecuația alege 3', meter: '3/4', make: () => { const g = base(); g.rest(5, { shape: 'bloc-așezat' }); return g; }, check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && B.events[0].value === '3', `${M(B).verdict}, valoarea ${B.events[0].value}`]] },
+	{ name: 'PM · bloc-așezat, 2/4: doimea-pauză și pauza de măsură sunt aceeași citire → dovedit, total 2', meter: '2/4', make: () => { const g = base(); g.rest(5, { shape: 'bloc-așezat' }); return g; }, check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '2', `${M(B).verdict}, total ${M(B).total}`]] },
+	{ name: 'PM · Stratul 4 găsește și o notă în măsura pauzei (contractul se contrazice) → pauza n-are citire, măsura necitit', meter: '4/4', make: () => { const g = base(); g.q(2); g.rest(5); return g; },
+		check: (B) => { const e = B.events.find((x) => x.kind === 'pauză'); return [[M(B).verdict === 'necitit', M(B).verdict], [!!e && e.duration === null && e.why.join() === 'pauză-de-măsură-cu-alte-evenimente', JSON.stringify(e)]]; } },
+	{ name: 'PM · barele numite de Stratul 3 nu sunt ale măsurii în care Stratul 4 găsește blocul → necitit', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.rest(15); return g; },
+		check: (B) => { const e = B.events.find((x) => x.kind === 'pauză'); return [[B.measures[e.measure].verdict === 'necitit', B.measures[e.measure].verdict], [e.duration === null && e.why.join() === 'pauză-de-măsură-în-altă-măsură', JSON.stringify(e)], [B.measures.every((m) => m.verdict !== 'dovedit'), verdicts(B)]]; } },
+	{ name: 'PM · o masă cât un cap (cap-posibil) atribuită aceleiași măsuri: b7 oprește afirmația', meter: '4/4', make: () => { const g = base(); g.rest(5); const u = g.ux({ kind: 'masă' }); g.G.unexplained[u].class = 'cap-posibil'; return g; }, check: (B) => incomplete(B, 0, 'dovedit', 'b7') },
 	// ---- 2f′ · H5 citire-concurentă (Stratul 3 → Stratul 4): variabilă comună, niciodată dovedit
 	{ name: 'H5 · F5: pauză de doime citită ca cap + tijă (bloc-așezat) + o pătrime cu umplere-ambiguă → două soluții → ambiguu, felul „nedecis”', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.note({ u: 5, heads: [{ altFill: true }] }); g.q(7); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); return g; },
 		check: (B) => { const v = B.variables.find((x) => x.kind === 'citire-concurentă'); return [[M(B).verdict === 'ambiguu' && M(B).solutions === '2', `${M(B).verdict}, soluții ${M(B).solutions}`], [!!v && v.value === null && v.options.join() === '0,1' && v.readings.join('|') === 'notă (cap + tijă: citirea dată)|pauză bloc-așezat: 2 pătrimi' && v.signal === 0, JSON.stringify(v)],
@@ -527,6 +554,16 @@ const BAD = [
 	{ name: 'linie suplimentară · capetele servite goale', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { class: 'linie-suplimentară', ledgerHeads: [] }); return g; }, want: /servește cel puțin un cap/ },
 	{ name: 'linie suplimentară · un cap servit inexistent', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { class: 'linie-suplimentară', ledgerHeads: [9] }); return g; }, want: /capul 9 nu există/ },
 	{ name: 'linie suplimentară · ledgerHeads fără clasă', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux(); Object.assign(g.G.unexplained[u], { ledgerHeads: [0] }); return g; }, want: /ledgerHeads fără class/ },
+	{ name: 'PM · formă necunoscută', meter: '4/4', make: () => { const g = base(); g.rest(5, { shape: 'zigzag' }); return g; }, want: /\.shape trebuie să fie "bloc-agățat" sau "bloc-așezat"/ },
+	{ name: 'PM · aceeași bară de două ori', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals[0].bars = [0, 0]; return g; }, want: /exact două bare diferite/ },
+	{ name: 'PM · bară inexistentă', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals[0].bars = [0, 9]; return g; }, want: /bara 9 nu există/ },
+	{ name: 'PM · portativ inexistent', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals[0].staff = 7; return g; }, want: /portativul 7 nu există/ },
+	{ name: 'PM · fără cerneală (items gol)', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals[0].items = []; return g; }, want: /pauză-de-măsură fără cerneală/ },
+	{ name: 'PM · cerneala blocului lipsește din G.unexplained', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals[0].items = [{ kind: 'masă', id: 99 }]; return g; }, want: /masa 99 nu e în G\.unexplained/ },
+	{ name: 'PM · cerneala blocului fără clasa pauză-de-măsură', meter: '4/4', make: () => { const g = base(); g.rest(5); delete g.G.unexplained[0].class; return g; }, want: /nu are clasa "pauză-de-măsură"/ },
+	{ name: 'PM · clasa pauză-de-măsură fără semnal', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals = []; return g; }, want: /clasa "pauză-de-măsură" fără semnalul ei/ },
+	{ name: 'PM · aceeași cerneală în două pauze de măsură', meter: '4/4', make: () => { const g = base(); g.rest(5); g.G.signals.push(JSON.parse(JSON.stringify(g.G.signals[0]))); return g; }, want: /numită de două pauze de măsură/ },
+	{ name: 'PM · shape pe un semnal care nu e pauză-de-măsură', meter: '4/4', make: () => { const g = base(); const a = g.q(2, { altBeams: 1 }); g.p2b([a]); g.G.signals[0].shape = 'bloc-agățat'; return g; }, want: /shape are sens doar la pauză-de-măsură/ },
 	{ name: 'H5 · citire-concurentă fără alternative', meter: '4/4', make: () => { const g = base(); g.q(2); g.G.signals.push({ kind: 'citire-concurentă', stems: [0], heads: [0] }); return g; }, want: /lipsește signals\[0\]\.alternative/ },
 	{ name: 'pinten · doar pe o trăsătură (nu pe o masă)', meter: '4/4', make: () => { const g = base(); g.q(2); const u = g.ux({ kind: 'masă', contacts: [[0, 'liber']] }); Object.assign(g.G.unexplained[u], { class: 'pinten' }); return g; }, want: /doar o trăsătură poate fi pinten de tijă/ },
 	{ name: 'H5 · clasă necunoscută', meter: '4/4', make: () => { const g = base(); g.q(2); g.conc([0], { class: 'punct' }); return g; }, want: /class trebuie să fie "pauză", "alterație" sau "cheie"/ },
@@ -606,7 +643,7 @@ BAD.forEach((c, i) => {
 
 // ------------------------------------------------------------------ 3. invarianțe
 section('3. invarianțe (u servește doar ordinii)');
-const mapU = (G, f) => { for (const s of G.stems) s.u = f(s.u); for (const h of G.heads) h.u = f(h.u); for (const b of G.barlines) for (const k of Object.keys(b.u)) if (b.u[k] !== null) b.u[k] = f(b.u[k]); return G; };
+const mapU = (G, f) => { for (const s of G.stems) s.u = f(s.u); for (const h of G.heads) h.u = f(h.u); for (const b of G.barlines) for (const k of Object.keys(b.u)) if (b.u[k] !== null) b.u[k] = f(b.u[k]); for (const x of G.signals) if (x.kind === 'pauză-de-măsură') x.u = f(x.u); return G; };
 const permute = (G) => { G.stems.reverse(); G.heads.reverse(); G.barlines.reverse(); G.staves.reverse(); return G; };
 // rezumatul unei ieșiri, independent de sensul parcurgerii: măsurile după mulțimea tijelor și barelor lor
 const evKey = (e) => (e.stem !== null ? 't' + e.stem : 'c' + e.heads.join('.'));

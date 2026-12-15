@@ -96,7 +96,10 @@ struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză |
 // (Valul 1) steag-ambiguu / punct-ambiguu: ipotezele de ritm ale Stratului 3 — k steaguri (flags) / d puncte (dots) pe o
 // tijă, cu cerneala care le-ar fi (items: indici în In::unexplained)
 // inactive: ipoteza nu se evaluează (solve.cpp: măsura evenimentului lipsește, e deschisă sau are altă cerneală neexplicată)
-struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; int flags = 0, dots = 0; std::vector<int> items; bool inactive = false; };
+// (pauza de măsură) pauză-de-măsură: blocul singur din zona unei măsuri închise (Stratul 3, rest.cpp) — portativul, cele
+// două bare ale măsurii, locul u și forma („bloc-agățat” · „bloc-așezat”); NICIO durată (o dă Stratul 4: measures.cpp)
+struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; int flags = 0, dots = 0; std::vector<int> items; bool inactive = false;
+	int restStaff = -1, restBarL = -1, restBarR = -1; double restU = 0; std::string restShape; };
 // (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
 //   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
 //   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
@@ -181,7 +184,7 @@ struct Var {
 };
 
 struct Event {
-	int id = 0, stem = -1;               // stem −1 = cap fără tijă
+	int id = 0, stem = -1;               // stem −1 = cap fără tijă; (pauza de măsură) fără tijă și fără capete: kind „pauză”, symbol = semnalul pauză-de-măsură
 	std::vector<int> heads;
 	int staff = 0; double u = 0; int dir = 0;
 	int measure = -1;
@@ -295,7 +298,7 @@ void write(io::JW& j, const Out& o);
 namespace detail {
 // (measures.cpp) evenimentele, citirile lor, variabilele comune, măsurile și semnalele lor structurale;
 // (solve.cpp) ecuația, metrul și verdictele; (tuplet.cpp) regula tupletului implicit
-void buildMeasures(const In& in, Out& o);
+void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
 // regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă

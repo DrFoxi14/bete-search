@@ -173,7 +173,7 @@ Span spanOf(const std::vector<int>& stems, const std::map<int, int>& eventOfStem
 
 } // namespace
 
-void buildMeasures(const In& in, Out& o) {
+void buildMeasures(const In& in, Out& o, const Meter& meter) {
 	std::map<int, const IHead*> headById;
 	for (const auto& h : in.heads) headById[h.id] = &h;
 	std::vector<const IStem*> stems;
@@ -304,6 +304,26 @@ void buildMeasures(const In& in, Out& o) {
 		o.events.push_back(std::move(e));
 	}
 
+	// 1c. (PAUZA DE MĂSURĂ) semnalul pauză-de-măsură al Stratului 3 → un eveniment fără tijă și fără capete, de felul
+	//     „pauză”, cu simbolul = semnalul. §5 · invariantul: CONȚINEREA și ORDINEA — blocul e SINGURA cerneală a măsurii lui
+	//     (contractul Stratului 3) și stă între barele ei; nicio mărime. Durata (dată mai jos, după ce măsurile există):
+	//     blocul singur umple măsura — T, în orice metru —, deci cere metrul CERUT (fapt extern, D-L6); cu metrul dedus ori
+	//     necunoscut evenimentul n-are citire (o pauză de măsură nu poate fi martor al metrului: e compatibilă cu orice T).
+	//     Forma: „bloc-agățat” e semnul pauzei de măsură — o singură citire, T. „bloc-așezat” e semnul doimii-pauză (2
+	//     pătrimi): dacă T = 2 e aceeași citire; altfel două citiri, {2, T} — pauza de măsură scrisă așezat (pe V1, W-43
+	//     scrie întreaga așezată) —, iar ecuația măsurii alege (rezolvat-prin-ecuație, niciodată „dovedit”). Pen Test: partea
+	//     blocului față de linie e o convenție de scriere pe care un autor o poate inversa fără ca pauza să-și piardă
+	//     identitatea când e singură în măsură; de aceea partea nu hotărăște singură. Strat: 4.
+	std::vector<int> restEvents;
+	for (size_t si = 0; si < in.signals.size(); si++) {
+		const ISignal& sg = in.signals[si];
+		if (sg.kind != "pauză-de-măsură") continue;
+		Event e;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		restEvents.push_back(e.id);
+		o.events.push_back(std::move(e));
+	}
+
 	// 2. măsurile fiecărui portativ: intervalele dintre barele incidente, în ordinea lui u. (M3) Între barele aceleiași
 	//    granițe compuse nu e nicio măsură: contractul spune că între ele nu stă cerneală; dacă totuși un eveniment cade
 	//    acolo, contractul se contrazice — intervalul rămâne măsură și contradicția se expune (conținut-în-graniță-compusă)
@@ -378,6 +398,29 @@ void buildMeasures(const In& in, Out& o) {
 			for (int id : m.events) o.events[id].measure = m.id;
 			o.measures.push_back(std::move(m));
 		}
+	}
+
+	// 2a. (PAUZA DE MĂSURĂ) citirile evenimentului (1c): doar dacă Stratul 4 îl găsește în măsura numită de contract (aceleași
+	//     două bare — perechea e neordonată), singur în ea, și metrul e cerut; altfel n-are nicio citire, cu motivul scris
+	//     (măsura lui e „necitit”: nu se afirmă nimic).
+	for (int id : restEvents) {
+		Event& e = o.events[(size_t)id];
+		const ISignal& sg = in.signals[(size_t)e.symbol];
+		const Measure* m = e.measure >= 0 ? &o.measures[(size_t)e.measure] : nullptr;
+		const bool same = m && ((m->barL == sg.restBarL && m->barR == sg.restBarR) || (m->barL == sg.restBarR && m->barR == sg.restBarL));
+		if (!e.why.empty()) continue; // (eveniment-pe-bară)
+		if (!same) { addWhy(e, "pauză-de-măsură-în-altă-măsură"); continue; }
+		if (m->events.size() != 1) { addWhy(e, "pauză-de-măsură-cu-alte-evenimente"); continue; }
+		if (!meter.known) { addWhy(e, "pauză-de-măsură-fără-metru-cerut"); continue; }
+		const Rat half(2);
+		std::vector<Reading> rs;
+		if (sg.restShape == "bloc-așezat" && !(meter.T == half)) {
+			rs.push_back(Reading{half, false}); rs.push_back(Reading{meter.T, false});
+			std::sort(rs.begin(), rs.end(), [](const Reading& a, const Reading& b) { return a.dur < b.dur; });
+			addSrc(e, "bloc-așezat");
+		} else { rs.push_back(Reading{meter.T, false}); e.single = true; e.dur = meter.T; }
+		e.byBeta.push_back(std::move(rs));
+		e.readable = true;
 	}
 
 	// 2b. (M3) coloanele contractului: măsura fiecărui portativ, prin id-urile barelor (aceeași pereche — ultima bară a

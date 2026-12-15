@@ -1,7 +1,7 @@
 {
-	"fingerprint": "bf2c99691ae69e5c",
-	"claims": 100,
-	"correct": 100,
+	"fingerprint": "56e35321b202abe2",
+	"claims": 102,
+	"correct": 102,
 	"lies": 0,
 	"lines": [
 		"F1.tipar-curat.0 p0 m0 rezolvat-prin-ecuație 1/4 1/4 1/4 1/4 1/2 1/2 1/4 1/4 1/2 1",
@@ -133,7 +133,7 @@
 		"F4.mână-rapid.2 p0 m3 ambiguu 2 2",
 		"F5.tipar-curat.0 p0 m0 incomplet/b -",
 		"F5.tipar-curat.0 p0 m1 incomplet/a2 - - - - -",
-		"F5.tipar-curat.1 p0 m0 gol ",
+		"F5.tipar-curat.1 p0 m0 dovedit 4",
 		"F5.tipar-curat.1 p0 m1 incomplet/a2 - -",
 		"F5.tipar-curat.1 p0 m2 necitit - - -",
 		"F5.tipar-curat.2 p0 m0 incomplet/a2 - -",
@@ -155,7 +155,7 @@
 		"F5.mână-rapid.0 p0 m2 incomplet/a2 - - -",
 		"F5.mână-rapid.1 p0 m0 incomplet/b -",
 		"F5.mână-rapid.1 p0 m1 incomplet/a2 - - - -",
-		"F5.mână-rapid.2 p0 m0 gol ",
+		"F5.mână-rapid.2 p0 m0 dovedit 4",
 		"F5.mână-rapid.2 p0 m1 incomplet/b -",
 		"F5.mână-rapid.2 p0 m2 incomplet/a2 - - - -",
 		"F6.tipar-curat.0 p0 m0 rezolvat-prin-ecuație 1 1 1 1",

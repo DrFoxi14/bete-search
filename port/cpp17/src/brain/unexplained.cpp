@@ -61,7 +61,8 @@ void attachUnexplained(const In& in, Out& o) {
 		it.source = u.source; it.id = u.id; it.kind = u.kind; it.cls = u.cls; it.contacts = u.contacts;
 		it.heads = u.heads; it.stems = u.stems; it.beams = u.beams;
 		const bool explained = (u.source == U_RESIDUAL && u.cls == "contur-masă") || (u.source == U_DISAGREE && u.cls == "contur-conex")
-			|| (u.source == U_STROKE && (u.cls == "linie-suplimentară" || u.cls == "pinten"));
+			|| (u.source == U_STROKE && (u.cls == "linie-suplimentară" || u.cls == "pinten"))
+			|| ((u.source == U_STROKE || u.source == U_MASS) && u.cls == "pauză-de-măsură"); // (pauza de măsură) cerneala blocului citit ca pauză
 		std::set<int> blocks, bridge;
 		bool exempt = false;
 		const auto byStem = [&](int s) { auto f = measureOfStem.find(s); if (f != measureOfStem.end()) blocks.insert(f->second); };

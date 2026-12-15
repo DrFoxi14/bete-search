@@ -2028,6 +2028,7 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	for (auto& sg : ladderSignals) C.signals.push_back(std::move(sg)); // după semnalele de mai sus: indicii lor nu se mută
 	for (auto& sg : cuspSignals) C.signals.push_back(std::move(sg));   // (vârful comun) după scară
 	for (auto& sg : symSignals) C.signals.push_back(std::move(sg));    // (simbolurile din imagine) la sfârșit
+	if (AM.ok) C.att = std::make_shared<const AttMap>(std::move(AM)); // (pauza de măsură: build() citește componentele libere)
 	return C;
 }
 

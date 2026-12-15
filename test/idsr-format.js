@@ -519,6 +519,34 @@ function eventAt(buf, e) {
 	negative('SYST.barOrBracket: bară inexistentă', refit(set(d4, (b) => b.writeInt32LE(9999, p0.bar))), 'referință');
 }
 
+// ------------------------------------------------------------------ 7c. pauza de măsură (Stratul 3 → 4 → .idsr)
+// O scenă a corpusului sintetic (test/corpus/gen.js) cu o pauză-bloc singură în măsură: Stratul 3 emite semnalul
+// `pauză-de-măsură`, Stratul 4 un eveniment `pauză` fără tijă și fără capete (durata T), iar formatul îl poartă fără
+// niciun octet nou: MUSC.event (kind 1, stem −1, symbol → semnalul din AMBG.layer3Signals), PERF îl redă ca liniște.
+{
+	const GEN = require('./corpus/gen.js');
+	const item = GEN.list().find((x) => x.id === 'F5.tipar-curat.1'), sc = item && item.make();
+	check(!!sc, 'pauza de măsură: scena F5.tipar-curat.1 există în corpus');
+	if (sc) {
+		const a = encode(sc, sc.truth.meter || '4/4'), C = cppDecode(a), J = jsDecode(a), re = cppRecode(a);
+		check(C.ok && J.ok && cj(C) === cj(J), `pauza de măsură: ambele decodere acceptă, paritate C++ ↔ JS (${C.error || ''}${J.error || ''})`);
+		check(re && Buffer.compare(re, a) === 0, 'pauza de măsură: dus-întors C++ identic octet cu octet');
+		if (J.ok) {
+			const e = J.musc.events.find((x) => x.kind === 'pauză' && x.stem === null), sg = e && J.ambg.layer3Signals[e.symbol];
+			check(!!e && e.heads.length === 0 && !!sg && sg.kind === 'pauză-de-măsură' && e.value === '4', `pauza de măsură: MUSC.event fără tijă și fără capete, simbolul → ${sg && sg.kind}, valoarea ${e && e.value}`);
+			if (e && sg) {
+				const M = J.ambg.measures.find((x) => x.measure === e.measure), sp = J.perf.spans.find((x) => x.measure === e.measure);
+				check(M && M.verdict === 'dovedit', `pauza de măsură: verdictul ${M && M.verdict}`);
+				check(sp && sp.played === true, `pauza de măsură: PERF redă măsura (${sp ? sp.reason || 'redată' : 'lipsă'})`);
+				const at = eventAt(a, e), other = J.ambg.layer3Signals.findIndex((x) => x.kind !== 'pauză-de-măsură' && x.kind !== 'citire-concurentă');
+				negative('pauza de măsură · eveniment „notă” care numește semnalul', refit(set(a, (b) => b.writeUInt8(0, at.kind))), 'valoare');
+				negative('pauza de măsură · simbol în afara semnalelor', refit(set(a, (b) => b.writeInt32LE(J.ambg.layer3Signals.length, at.symbol))), 'referință');
+				if (other >= 0) negative('pauza de măsură · simbolul numește un semnal de alt fel', refit(set(a, (b) => b.writeInt32LE(other, at.symbol))), 'valoare');
+			}
+		}
+	}
+}
+
 // ------------------------------------------------------------------ 8. dimensiuni
 sizes.sort((x, y) => x.total - y.total);
 const tot = sizes.map((x) => x.total), sum = tot.reduce((x, y) => x + y, 0);

@@ -665,8 +665,9 @@
 			]);
 			html += '<h3>Evenimente (MUSC)</h3><table class="t"><tr><th>ev.</th><th>note</th><th>nominal</th><th>real</th><th>opțiuni</th></tr>' + m.events.map((eid) => {
 				const e = S.idx.event.get(eid);
-				const notes = e.kind !== 'notă' ? e.kind : e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join('+');
-				return `<tr class="click" data-sel="${e.stem !== null ? 'stem:' + e.stem : 'head:' + e.heads[0]}"><td class="num">${e.id}</td><td>${esc(notes)}</td><td class="mono">${esc(e.duration || '–')}</td><td class="mono">${esc(e.value || '–')}</td><td class="mono">${esc(e.options.join(' · ') || (e.why.length ? e.why.join(', ') : ''))}</td></tr>`;
+				// (pauza de măsură) evenimentul fără tijă și fără capete: blocul singur al măsurii — rândul selectează măsura
+				const notes = e.kind !== 'notă' ? (e.kind === 'pauză' && e.stem === null && !e.heads.length ? 'pauză de măsură' : e.kind) : e.heads.map((h) => { const n = S.idx.note.get(h); return n && n.step !== null ? pitchOf(n.step).name : '?'; }).join('+');
+				return `<tr class="click" data-sel="${e.stem !== null ? 'stem:' + e.stem : e.heads.length ? 'head:' + e.heads[0] : 'measure:' + m.id}"><td class="num">${e.id}</td><td>${esc(notes)}</td><td class="mono">${esc(e.duration || '–')}</td><td class="mono">${esc(e.value || '–')}</td><td class="mono">${esc(e.options.join(' · ') || (e.why.length ? e.why.join(', ') : ''))}</td></tr>`;
 			}).join('') + '</table>';
 			if (v && v.detail && Object.keys(v.detail).length) html += '<h3>Detaliul Stratului 4</h3>' + jsonBlock(v.detail);
 			if (v && v.signals.length) html += '<h3>Semnale</h3>' + jsonBlock(v.signals);

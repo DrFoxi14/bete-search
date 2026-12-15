@@ -6,6 +6,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include <array>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -153,7 +154,8 @@ struct CoreStem {
 };
 struct CoreBeam { int id = 0; std::vector<int> strokes, stems; };
 struct CoreBar { int id = 0, stroke = 0; std::vector<int> staves; };
-struct NoteCore { std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<int> symStroke, symMass; /* (simboluri) trăsătura / masa → simbolul din imagine (−1) */ std::vector<JV> symbols; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };
+struct AttMap; // (attach.hpp) profilul de atașamente pe cerneală
+struct NoteCore { std::shared_ptr<const AttMap> att; /* profilul de atașamente al paginii (gol fără mască / portative): build() citește din el componentele de cerneală liberă (pauza de măsură, rest.hpp) */ std::vector<Region> regions; std::vector<CoreStem> stems; std::vector<CoreBeam> beams; std::vector<CoreBar> bars; std::vector<JV> signals; std::vector<int> symStroke, symMass; /* (simboluri) trăsătura / masa → simbolul din imagine (−1) */ std::vector<JV> symbols; std::vector<char> stemInk; /* (b6) trăsătura e candidat de tijă (T, P, ne-bară), nu scară și nu vârf comun */ std::vector<char> headInk; /* (b7) masa are mărimea unui cap (raza înscrisă ≥ 0,2 S), nu e colț ori vârf comun */ };
 // SG: cadrul θ și portativele (staffGeometry) pentru candidații de tijă (T, P); fără portative, nicio trăsătură nu e filtrată
 struct SymbolMap; // (symbols.hpp) simbolurile din imagine: cerneala lor iese din piscina capetelor, tijelor și barelor
 // M, fx, fy: masca de cerneală a paginii (R.model) și pasul ei în unitățile grafului — pentru profilul de atașamente (attach.hpp)

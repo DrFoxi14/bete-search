@@ -174,6 +174,7 @@ In fromJSON(const JV& G) {
 	std::set<int> concurrentStems; // (H5) o tijă e numită de cel mult un semnal citire-concurentă
 	std::set<int> p2bStems, flagStems, dotStems; // (Valul 1) o tijă: cel mult un steag-ambiguu și un punct-ambiguu; steagul nu stă pe o tijă cu grindă-ambiguă
 	std::vector<std::pair<size_t, std::vector<std::pair<int, int>>>> hypItems; // (semnal, [(sursă, id)]) — verificate după G.unexplained
+	std::vector<std::pair<size_t, std::vector<std::pair<int, int>>>> restItems; // (pauza de măsură) la fel: cerneala blocului
 	for (size_t i = 0; i < sg.a.size(); i++) {
 		const JV& s = sg.a[i];
 		const std::string w = at("signals", i);
@@ -290,6 +291,31 @@ In fromJSON(const JV& G) {
 				} else if (al.get("hooks")) bad(wa + ".hooks are sens doar la \"cârlig\"");
 			} else if (al.get("shape") || al.get("hooks")) bad(wa + ": shape / hooks au sens doar la o pauză");
 		}
+		// (pauza de măsură) pauză-de-măsură: un FAPT al Stratului 3 — blocul e singura cerneală din zona măsurii dintre barele
+		// numite, pe portativul numit; forma lui (agățat / așezat) e raportată, durata o dă Stratul 4. Cerneala lui (items) e
+		// în G.unexplained cu clasa `pauză-de-măsură` (verificat după citirea lui G.unexplained).
+		if (o.kind == "pauză-de-măsură") {
+			o.restStaff = intOf(s, "staff", w);
+			knownStaff(o.restStaff, w);
+			const std::vector<int> bs = intsOf(s, "bars", w);
+			if (bs.size() != 2 || bs[0] == bs[1]) bad(w + ".bars: o pauză de măsură numește exact două bare diferite");
+			for (int b : bs) if (!barIds.count(b)) bad(w + ": bara " + std::to_string(b) + " nu există");
+			o.restBarL = bs[0]; o.restBarR = bs[1];
+			const JV& sh = need(s, "shape", w);
+			if (sh.kind != JV::Str || (sh.s != "bloc-agățat" && sh.s != "bloc-așezat")) bad(w + ".shape trebuie să fie \"bloc-agățat\" sau \"bloc-așezat\"");
+			o.restShape = sh.s;
+			o.restU = numOf(s, "u", w);
+			const JV& its = arrOf(s, "items", w);
+			std::vector<std::pair<int, int>> L;
+			for (size_t k = 0; k < its.a.size(); k++) {
+				const std::string wi = w + ".items[" + std::to_string(k) + "]";
+				const JV& kk = need(its.a[k], "kind", wi);
+				if (kk.kind != JV::Str || (kk.s != "trăsătură" && kk.s != "masă")) bad(wi + ".kind trebuie să fie \"trăsătură\" sau \"masă\"");
+				L.emplace_back(kk.s == "trăsătură" ? U_STROKE : U_MASS, intOf(its.a[k], "id", wi));
+			}
+			if (L.empty()) bad(w + ": pauză-de-măsură fără cerneală (items)");
+			restItems.emplace_back(in.signals.size(), std::move(L));
+		} else if (s.get("shape")) bad(w + ": shape are sens doar la pauză-de-măsură");
 		in.signals.push_back(std::move(o));
 	}
 	// tupletele EXPLICITE (cheie opțională: Stratul 3 nu le dă încă; când apar, sunt fapte de cerneală — cifră, paranteză)
@@ -353,8 +379,9 @@ In fromJSON(const JV& G) {
 			// (b7 · sprint MUSCIMA) „cap-posibil”: o masă de mărimea unui cap rămasă neexplicată (fără câmpuri; doar pe o masă)
 			// (maratonul #2) „pinten”: urma scheletului la vârful liber al unei tije (fără câmpuri; doar pe o trăsătură) — explicată
 			if (const JV* c = ux.a[i].get("class")) {
-				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă" && c->s != "cap-posibil" && c->s != "pinten")) bad(w + ".class trebuie să fie \"linie-suplimentară\", \"candidat-tijă\", \"cap-posibil\" sau \"pinten\"");
-				if (c->s == "cap-posibil" ? u.source != U_MASS : u.source != U_STROKE) bad(w + ": doar " + (c->s == "cap-posibil" ? "o masă poate fi cap posibil" : std::string("o trăsătură poate fi ") + (c->s == "candidat-tijă" ? "candidat de tijă" : c->s == "pinten" ? "pinten de tijă" : "linie suplimentară")));
+				// (pauza de măsură) „pauză-de-măsură”: cerneala blocului numit de semnalul cu același nume (trăsătură ori masă) — explicată
+				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă" && c->s != "cap-posibil" && c->s != "pinten" && c->s != "pauză-de-măsură")) bad(w + ".class trebuie să fie \"linie-suplimentară\", \"candidat-tijă\", \"cap-posibil\", \"pinten\" sau \"pauză-de-măsură\"");
+				if (c->s != "pauză-de-măsură" && (c->s == "cap-posibil" ? u.source != U_MASS : u.source != U_STROKE)) bad(w + ": doar " + (c->s == "cap-posibil" ? "o masă poate fi cap posibil" : std::string("o trăsătură poate fi ") + (c->s == "candidat-tijă" ? "candidat de tijă" : c->s == "pinten" ? "pinten de tijă" : "linie suplimentară")));
 				u.cls = c->s;
 				if (c->s == "linie-suplimentară") {
 					const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);
@@ -410,6 +437,19 @@ In fromJSON(const JV& G) {
 			const IUnexplained& u = in.unexplained[i];
 			if (u.source != U_STROKE && u.source != U_MASS) continue;
 			if (!idx.emplace(std::make_pair(u.source, u.id), i).second) bad(std::string("G.unexplained: ") + (u.source == U_STROKE ? "trăsătura " : "masa ") + std::to_string(u.id) + " apare de două ori");
+		}
+		// (pauza de măsură) cerneala fiecărui bloc: în G.unexplained, cu clasa `pauză-de-măsură`, numită de un singur semnal;
+		// și invers — un element cu clasa aceasta fără semnal e un contract care se contrazice
+		{
+			std::set<size_t> named;
+			for (const auto& h : restItems) for (const auto& it : h.second) {
+				const std::string w = "G.signals[" + std::to_string(h.first) + "]", what = std::string(it.first == U_STROKE ? "trăsătura " : "masa ") + std::to_string(it.second);
+				const auto f = idx.find(it);
+				if (f == idx.end()) bad(w + ": " + what + " nu e în G.unexplained");
+				if (in.unexplained[f->second].cls != "pauză-de-măsură") bad(w + ": " + what + " nu are clasa \"pauză-de-măsură\"");
+				if (!named.insert(f->second).second) bad(w + ": " + what + " e numită de două pauze de măsură");
+			}
+			for (size_t i = 0; i < in.unexplained.size(); i++) if (in.unexplained[i].cls == "pauză-de-măsură" && !named.count(i)) bad("G.unexplained[" + std::to_string(i) + "]: clasa \"pauză-de-măsură\" fără semnalul ei");
 		}
 		std::set<size_t> claimed;
 		for (const auto& h : hypItems) {

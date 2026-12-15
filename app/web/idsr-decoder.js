@@ -363,7 +363,10 @@
 			else {
 				if (e.symbol === null || e.symbol < 0 || e.symbol >= d.ambg.layer3Signals.length) fail(`MUSC.event.symbol: indice în afara semnalelor Stratului 3: ${e.symbol === null ? -1 : e.symbol}`);
 				const k = d.ambg.layer3Signals[e.symbol] && d.ambg.layer3Signals[e.symbol].kind;
-				if (k !== 'citire-concurentă') throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} (evenimentul ${e.id}) nu e o citire-concurentă`, at);
+				// (pauza de măsură) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură
+				const rest = k === 'pauză-de-măsură';
+				if (rest && (e.kind !== 'pauză' || e.stem !== null || e.heads.length)) throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} e o pauză-de-măsură, dar evenimentul ${e.id} nu e o pauză fără tijă și fără capete`, at);
+				if (!rest && k !== 'citire-concurentă') throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} (evenimentul ${e.id}) nu e o citire-concurentă`, at);
 			}
 		}
 		for (const m of d.musc.measures) { inn(staves, m.staff, 'MUSC.measure.staff'); inn(bars, m.bars[0], 'MUSC.measure.barL', true); inn(bars, m.bars[1], 'MUSC.measure.barR', true); all(events, m.events, 'MUSC.measure.events'); }

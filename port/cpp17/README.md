@@ -13,6 +13,7 @@ Doar STL, `clang++ -std=c++17 -O3 -ffp-contract=off`, indentare cu tab.
 | L4-H | Onestitatea Stratului 4 (etapa D, 2026-12-11): b2 și pe `ambiguu`, b5 (ipoteză neevaluată), D-L3 a revizuită (tupletul implicit nu se mai afirmă: `fără-dovadă-vizuală`, AMBG bitul 5); garda permanentă `test/corpus-l4.js` | gata: corpusul de 144 de scene 2 → 0 minciuni, 0 afirmații corecte pierdute; matricea Pen Test neschimbată (fără rebaseline) |
 | A-INK | Blocul A (ramura `idsr/atasamente-cerneala`, 2026-12-15): profilul de atașamente pe cerneală (`src/relations/attach.cpp`) — tija din punte, grinda din punte (cu numărul de grinzi pe cerneală), puntea deschisă; regula de onestitate b8 a Stratului 4 | gata: V1 tije 1906 → 2038 din 2337 (false 386 → 408), grinzi 349 → 439 din 703, numărul exact de grinzi pe tijă 68,4 % → 79,2 % (≥ 2 grinzi: 29,4 % → 50,6 %), 0 minciuni L4 cu metrul dat, 3 măsuri dovedite noi |
 | C-URMĂ | Blocul C (ramura `idsr/atasamente-cerneala`, 2026-12-15): urma proprie — cerneala scheletului rămasă în corpul unei tije / grinzi deja identificate se citește ca urmă (`pinten`), nu ca element neexplicat (`src/relations/build.cpp`) | gata: V1 356 de urme numite (290 pe tijă / cap / grindă adevărate), 0 obiecte și 0 semnale schimbate, 0 minciuni L4 cu metrul dat, `dovedit` 10 → 11 (W-27 p5 m4); corpus 97 → 100 afirmații, toate corecte |
+| PM | Pauza de măsură (ramura `idsr/atasamente-cerneala`, 2026-12-15): blocul singur din zona unei măsuri închise — semnalul `pauză-de-măsură` al Stratului 3 (`src/relations/rest.cpp`), evenimentul `pauză` fără tijă al Stratului 4 (durata T a metrului cerut, în orice metru), `.idsr` fără niciun octet nou | gata: V1 4 pauze de măsură emise, 4 adevărate, 0 false (din 7 măsuri cu o pauză-bloc singură; 3 rămân neafirmate: 2 blocuri care traversează linia, 1 cu un legato în zonă); 0 obiecte și 0 alte semnale schimbate; L4 cu metrul dat: afirmații 12 → 15, 0 minciuni; corpusul sintetic: 100 → 102 afirmații, 102 corecte |
 
 De la CP3, motorul C++ e motorul principal: se dezvoltă aici; motorul JS (`lines.js`, `inspect.js`, `relations.js`,
 `brain.js`, `dialog.js`) e referința înghețată.
@@ -609,6 +610,29 @@ aceeași legătură se citește atunci pe masca de cerneală (`InkModel`), în c
   `incomplet` 164 → 136 (o dată prin b8). Rămân ipoteze (Blocul B, neportate): perechile de candidați fără ancoră, lobul fără grindă,
   capătul prins cu celălalt capăt liber.
 
+**Pauza de măsură** (`src/relations/rest.cpp` + legătura cu graful în `build.cpp`, înaintea ipotezelor de ritm).
+Stratul 3 spune un singur lucru: „în zona acestei măsuri închise, toată cerneala afară de rânduri și de cele două bare e
+UN bloc lipit de un rând, de o singură parte a lui”. Nicio durată. Zona unei măsuri a portativului k = punctele dintre
+două bare vecine pe k care sunt mai aproape de k decât de oricare alt portativ (regula „al cui e punctul” din
+`attach.cpp`). Pe masca de cerneală liberă a profilului de atașamente (`AttMap`): (1) nicio panglică în zonă afară de
+barele măsurii (niciun băț-candidat, nicio tijă, nicio trăsătură transversală); (2) exact o componentă liberă, toată în
+zonă, neprinsă de nicio panglică — nu se numără cerneala liniei (în fâșia unui rând) și pata de la capătul barei (prinsă
+numai de bare, la cel mult o lățime a barei de axa ei); (3) atinge fâșia unui singur rând și e de o singură parte a lui
+(de cealaltă parte cel mult un strat de grosimea liniei); (4) lipită de rând pe majoritatea lungimii și mai întinsă
+de-a lungul lui decât de-a curmezișul; (5) fără gaură proprie (nota întreagă și doimea au). Trăsăturile și masele
+grafului din componentă trebuie să fie toate neclasificate (altfel nucleul a citit deja altceva din aceeași cerneală);
+ele primesc clasa `pauză-de-măsură`, iar faptul iese ca semnal `{kind: "pauză-de-măsură", staff, bars, shape, row, u, x,
+y, box, contact, items}`; `shape` = `bloc-agățat` / `bloc-așezat` e un fapt de cerneală RAPORTAT, nu identitatea (pe V1,
+W-43 scrie întreaga așezată și doimea agățată). §5: invariantul e conținerea (singura cerneală a zonei), incidența
+(lipită de-a lungul unui rând) și ordinea (între două bare vecine, de o parte a rândului); mărimile sunt grosimea liniei
+portativului și lățimea barei, măsurate pe pagină — niciun pixel fix, nicio lungime, niciun unghi. Ce NU se emite: un bloc
+care traversează linia (nu se desparte sigur de un oval plin pe linie), o măsură cu orice altă cerneală în zonă (și un
+legato care intră 2 px în zonă o oprește), un bloc cu gaură, o măsură nedelimitată de două bare. Blocul ca fapt de sine
+stătător, după formă, fără excluderea pe măsură, e un drum închis: 6–7 false din ~30 pe V1 (capete cu tija ratată).
+Pe V1: 4 semnale, toate pauze întregi adevărate (W-27: portativul 2 o măsură, portativul 6 trei măsuri), 0 false; din
+cele 7 măsuri închise cu o pauză-bloc singură, 3 rămân neafirmate (portativul 5 ×2: blocul traversează linia;
+portativul 2: legato în zonă). Restul contractului Stratului 3 e identic octet cu octet cu cel dinainte.
+
 **Urma proprie** (Blocul C, ramura `idsr/atasamente-cerneala`; `src/relations/build.cpp`, după regula pintenului).
 Cercetarea de după Blocul A: din 52 de verdicte oprite de regulile de onestitate pe V1, 12 aveau conținutul citit corect,
 iar ce le oprea era cerneală a obiectelor deja identificate — furca scheletului la capătul bont al tijei (două trăsături
@@ -737,6 +761,21 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   implicit: `tupletForbidden` cu `tupletForbiddenWhy: "citiri-multiple"` și semnalul măsurii `tuplet-implicit-interzis`
   (`reason`, `stems`, `events`); altfel motivul e `fără-dovadă-vizuală` (D-L3 a revizuită). În ambele cazuri excesul
   rămâne expus (`contradicție`), nu absorbit de un 3:2.
+- **Pauza de măsură (contractul Stratului 3 → Stratul 4)**: semnalul `pauză-de-măsură` devine un eveniment fără tijă și
+  fără capete, `kind: "pauză"`, `symbol` = semnalul (`measures.cpp`, pașii 1c și 2a). Blocul singur umple măsura: durata
+  e T a metrului CERUT (D-L6), în orice metru — 3/4 → 3, 6/8 → 3, 5/4 → 5, 7/8 → 7/2 — nu „4 pătrimi”. `bloc-agățat`:
+  o singură citire, T → `dovedit`. `bloc-așezat` cu T ≠ 2: două citiri, {2 (doimea-pauză), T (pauza de măsură scrisă
+  așezat)}, ecuația alege → `rezolvat-prin-ecuație`, niciodată `dovedit`; cu T = 2 e aceeași citire. Evenimentul n-are
+  nicio citire (măsura `necitit`, motivul în `why`) dacă: metrul nu e cerut (`pauză-de-măsură-fără-metru-cerut` — o pauză
+  de măsură e compatibilă cu orice T, deci nu poate fi martor al metrului), Stratul 4 mai găsește un eveniment în măsură
+  (`pauză-de-măsură-cu-alte-evenimente` — pe V1: W-27 p2 m1, unde o tijă a portativului 3 e atribuită portativului 2) ori
+  barele numite de Stratul 3 nu sunt ale măsurii în care cade blocul (`pauză-de-măsură-în-altă-măsură`). Cerneala blocului
+  (clasa `pauză-de-măsură`) are rolul `explicat`; regulile de onestitate rămân neatinse (b6 / b7 opresc și aici afirmația
+  dacă măsurii i se atribuie un băț-candidat ori o masă cât un cap). Refuzuri stricte în `input.cpp`: formă necunoscută,
+  bare inexistente / identice, portativ inexistent, `items` gol / în afara `G.unexplained` / fără clasă / numite de două
+  semnale, clasa fără semnalul ei. Limită cunoscută: într-o măsură închisă incompletă (complementul unei anacruze) o
+  pauză-bloc singură e simbolic o pauză de măsură, dar numeric măsura are mai puțin de T; și un autor care scrie doimea
+  agățată (W-43), cu o doime-pauză singură într-o astfel de măsură, ar fi citit T. Pe V1 și în corpus nu există cazul.
 - **Citirea concurentă (2f′ H5, contractul Stratului 3 → Stratul 4)**: semnalul `{kind: "citire-concurentă", stems,
   heads, alternative: {class, shape?, hooks?}}` spune că tijele numite (cu exact capetele lor) sunt fie note, fie,
   împreună, simbolul alternativ. Stratul 3 numește doar obiectele și clasa / forma, fără nicio durată; Stratul 4 dă
@@ -872,6 +911,19 @@ m1: `incomplet/b2` → `rezolvat-prin-ecuație`), două își arată contradicț
 `incomplet/a2` → `contradicție`, F4.tipar-greu.1 m1 `incomplet/b` → `contradicție`), două rămân oprite pe altă regulă
 (F7.tipar-greu.0 m0 a3 → b, F7.tipar-greu.1 m1 a2 → b2). Baseline-urile (`corpus-l4.baseline.json` → `bf2c99691ae69e5c`,
 matricea din `pentest-baseline.json`) rescrise pe aceste diferențe și numai pe ele. Paginile de stres: ieșire identică.
+
+Starea gărzilor după pauza de măsură (2026-12-15, surse `0c201c94a2a6b9ba`): `brain-cpp` 1039 / 1039 (78 noi: 12 cazuri
+izolate, 10 refuzuri ale contractului, invarianța lor la scalarea / oglindirea / permutarea lui u), `idsr-format`
+2269 / 2269 (secțiunea 7c: scena F5.tipar-curat.1 — paritate C++ ↔ JS, dus-întors identic, trei negative), `app-e2e`
+260 / 260; `relations-cpp` cu aceleași 5 eșecuri cunoscute; `pentest` — matricea și seriile P9, P10 identice cu
+baseline-ul (`0c92e375c2a8c9f7`); `corpus-l4` și `--mutate` — 102 afirmații, 102 corecte, 0 minciuni, toate mutațiile
+prinse (102 / 102, 102 / 102, 71 / 71, 102 / 102); amprenta diferă de baseline pe 2 măsuri, ambele pauze întregi singure
+în măsură, acum afirmate corect (F5.tipar-curat.1 m0 și F5.mână-rapid.2 m0: `gol` → `dovedit` 4). Judecătorul
+`test/corpus-l4.js` a învățat să lege evenimentul-pauză fără tijă de PAUZA adevărată (`n.rest`), prin votul cernelii în
+discul de ½ S din jurul centrului blocului — niciodată de un cap; durata se judecă la fel ca la orice notă. Baseline-ul
+`corpus-l4.baseline.json` → `56e35321b202abe2`, rescris pe aceste două diferențe și numai pe ele. Paginile de stres:
+ieșire identică octet cu octet. V1 cu metrul dat (D-L6, 7 pagini): afirmații 12 → 15, 0 minciuni (cele 3 noi: W-27
+portativul 6, măsurile 1–3, pauze întregi în 3/4 citite 3 pătrimi).
 
 `test/corpus-l4.js` (garda de onestitate a Stratului 4): generatorul determinist `test/corpus/gen.js` (12 familii de
 simboluri × 4 stiluri — tipar curat / greu, mână îngrijită / rapidă — × 3 variante; adevărul scris în scenă înainte de

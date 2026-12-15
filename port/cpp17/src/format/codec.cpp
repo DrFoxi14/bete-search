@@ -551,12 +551,15 @@ void checkRefs(const Doc& d, uint64_t at) {
 			const int k = f == 0 ? e.hypFlags : e.hypDots;
 			if ((k > 0) != (n == 1) || n > 1) R.fail(std::string(f == 0 ? "MUSC.event.hypFlags" : "MUSC.event.hypDots") + ": evenimentul " + std::to_string(e.id) + " are " + std::to_string(k) + " în ipoteză și " + std::to_string(n) + " variabile " + kind);
 		}
-		// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3
+		// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3; (pauza de
+		// măsură) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură
 		if (e.kind == 0) { if (e.symbol != -1) throw Error("valoare", "MUSC.event.symbol: evenimentul " + std::to_string(e.id) + " e o notă, dar numește simbolul " + std::to_string(e.symbol), (long long)at); }
 		else {
 			if (e.symbol < 0 || (size_t)e.symbol >= d.ambg.layer3Signals.size()) R.fail("MUSC.event.symbol: indice în afara semnalelor Stratului 3: " + std::to_string(e.symbol));
 			const Val* k = d.ambg.layer3Signals[(size_t)e.symbol].get("kind");
-			if (!k || k->kind != Val::Str || k->s != "citire-concurentă") throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " (evenimentul " + std::to_string(e.id) + ") nu e o citire-concurentă", (long long)at);
+			const bool rest = k && k->kind == Val::Str && k->s == "pauză-de-măsură";
+			if (rest && (e.kind != 1 || e.stem != -1 || !e.heads.empty())) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " e o pauză-de-măsură, dar evenimentul " + std::to_string(e.id) + " nu e o pauză fără tijă și fără capete", (long long)at);
+			if (!rest && (!k || k->kind != Val::Str || k->s != "citire-concurentă")) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " (evenimentul " + std::to_string(e.id) + ") nu e o citire-concurentă", (long long)at);
 		}
 	}
 	for (const auto& m : d.musc.measures) { R.in(staves, m.staff, "MUSC.measure.staff"); R.in(bars, m.barL, "MUSC.measure.barL", true); R.in(bars, m.barR, "MUSC.measure.barR", true); R.all(events, m.events, "MUSC.measure.events"); }

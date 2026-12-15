@@ -130,7 +130,7 @@ Toate coordonatele sunt în unitățile paginii (`f64`, biții exacți ai motoru
 | listă | element |
 |---|---|
 | notes | o notă = un cap: `i32 head`, `i32 staff`, `ids events` (evenimentele care îl conțin), `ids stems`, `f64 pos` (poziția pe portativ: 0 = linia din mijloc, ±2 = liniile de margine, pozitiv în jos; întreg = pe linie, jumătate = în spațiu), `i32 step` + `u8 stepValid` (pasul diatonic față de linia din mijloc, în sus = −2·pos, dacă pos e un multiplu exact de ½; altfel step = 0, stepValid = 0), `rat alter` (alterația în semitonuri, fracție — pregătită pentru microtonii), `u8 alterSource` (0 neobservată: nucleul nu dă încă alterații · 1 observată), `u8 fill` (0 plin · 1 gol), `u8 flags` (bit 0 split · bit 1 umplere-ambiguă) |
-| events | `i32 id`, `i32 stem` (−1 = cap fără tijă), `i32 staff`, `i32 measure` (−1 = nedelimitat), `f64 u`, `u8 dir`, `u8 fill` (0 plin · 1 gol · 2 mixt · 3 nedat), `u8 flags` (bit 0 readable · bit 1 hasDuration · bit 2 hasValue), `u8 kind` (2f′ H5: 0 `notă` · 1 `pauză` · 2 `nimic` — simbolul alternativ nu e un eveniment, ex. alterație / cheie · 3 `nedecis` — citirea concurentă nehotărâtă), `i32 symbol` (semnalul `citire-concurentă` al Stratului 3 care descrie simbolul, indice în `AMBG.layer3Signals`; −1 la o notă — și numai la ea), `i32 beamCount`, `u8 hypFlags` (Valul 1: k ≤ 62 steaguri ale ipotezei `steag-ambiguu` pe tija evenimentului, 0 = niciuna; JSON `flags`), `u8 hypDots` (Valul 1: d ≤ 62 puncte de augmentare ale ipotezei `punct-ambiguu`, 0 = niciuna; JSON `dots`) — fiecare > 0 exact când `vars` conține o variabilă de felul ei, care o decide, `rat duration` (nominală, dacă e una singură), `rat value` (durata REALĂ din soluțiile Stratului 4, dacă e aceeași în toate), `rat factor` (produsul tupletelor explicite), `ids heads` (acordul), `ids tuplets`, `ids vars`, `list<rat> options` (duratele rămase în soluții, la evenimentele cu mai multe citiri), `list readings` (fiecare: `rat duration`, `u8 ink` = contradicție-în-cerneală, `list<(i32 var, u8 value)> when`), `list<str> sources`, `list<str> why` |
+| events | `i32 id`, `i32 stem` (−1 = cap fără tijă; și pauza de măsură, care n-are nici capete), `i32 staff`, `i32 measure` (−1 = nedelimitat), `f64 u`, `u8 dir`, `u8 fill` (0 plin · 1 gol · 2 mixt · 3 nedat), `u8 flags` (bit 0 readable · bit 1 hasDuration · bit 2 hasValue), `u8 kind` (2f′ H5: 0 `notă` · 1 `pauză` · 2 `nimic` — simbolul alternativ nu e un eveniment, ex. alterație / cheie · 3 `nedecis` — citirea concurentă nehotărâtă), `i32 symbol` (semnalul `citire-concurentă` al Stratului 3 care descrie simbolul, indice în `AMBG.layer3Signals`; la o pauză de măsură — `kind` 1, `stem` −1, niciun cap — semnalul ei `pauză-de-măsură`; −1 la o notă — și numai la ea), `i32 beamCount`, `u8 hypFlags` (Valul 1: k ≤ 62 steaguri ale ipotezei `steag-ambiguu` pe tija evenimentului, 0 = niciuna; JSON `flags`), `u8 hypDots` (Valul 1: d ≤ 62 puncte de augmentare ale ipotezei `punct-ambiguu`, 0 = niciuna; JSON `dots`) — fiecare > 0 exact când `vars` conține o variabilă de felul ei, care o decide, `rat duration` (nominală, dacă e una singură), `rat value` (durata REALĂ din soluțiile Stratului 4, dacă e aceeași în toate), `rat factor` (produsul tupletelor explicite), `ids heads` (acordul), `ids tuplets`, `ids vars`, `list<rat> options` (duratele rămase în soluții, la evenimentele cu mai multe citiri), `list readings` (fiecare: `rat duration`, `u8 ink` = contradicție-în-cerneală, `list<(i32 var, u8 value)> when`), `list<str> sources`, `list<str> why` |
 | measures | delimitarea, nu o cutie: `i32 id`, `i32 staff`, `i32 index`, `i32 barL`, `i32 barR` (−1 = marginea portativului), `u8 bounds` (0 închisă · 1 deschisă-la-început · 2 deschisă-la-sfârșit · 3 deschisă), `ids events` (în ordinea u) |
 | headStem | `i32 stem`, `i32 head`, `u8 side` (0 stânga · 1 dreapta), `u8 end` (0 nedecis · 1 sus · 2 jos) |
 | beamStem | `i32 beam`, `i32 stem` |
@@ -250,6 +250,15 @@ fi dat); o citire greșită a grinzilor dă același exces. Verdictul `rezolvat-
 au mai multe citiri l-ar fi dat: bitul 4 și semnalul cu `reason` `citiri-multiple` (tijele grupei, evenimentele cu mai
 multe citiri).
 
+(pauza de măsură) `pauză-de-măsură` — semnal al Stratului 3 (`staff`, `bars` = cele două bare ale măsurii, `shape`
+`bloc-agățat` · `bloc-așezat`, `row`, `u`, `x`, `y`, `box`, `contact`, `items` = cerneala blocului, cu clasa
+`pauză-de-măsură` în `uelems`; nicio durată): blocul e singura cerneală din zona unei măsuri închise, afară de rânduri și
+de bare. Stratul 4 îl face un eveniment `pauză` fără tijă și fără capete (`stem` −1, `symbol` = semnalul), singurul al
+măsurii lui, cu durata T a metrului cerut — în orice metru (3/4 → 3 pătrimi, 6/8 → 3, 5/4 → 5); fără metru cerut,
+evenimentul n-are durată (măsura e `necitit`). `bloc-agățat`: o singură citire, T. `bloc-așezat` cu T ≠ 2: două citiri
+(2 = doimea-pauză, T = pauza de măsură scrisă așezat), ecuația măsurii alege (`rezolvat-prin-ecuație`). Formatul nu
+adaugă niciun octet: e același `event` (§MUSC), iar redarea (`PERF`) îl tratează ca pe orice pauză — liniște, durata ei.
+
 (2f′ H5) `citire-concurentă` — semnal al Stratului 3 (`stems`, `heads` = exact capetele tijelor, `alternative`: `class`
 `pauză` · `alterație` · `cheie`; la o pauză și `shape` `bloc-așezat` · `zigzag` · `cârlig` (+ `hooks` ≥ 1), o singură
 tijă; nicio durată). Stratul 4 îl face o variabilă comună obiectelor numite: 0 = note (citirea dată), 1 = simbolul
@@ -357,7 +366,8 @@ Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de ero
    ei, un semnal `SYST` în afara `AMBG.layer3Signals`, o cheie `PERF` lipsă / dublă pe un portativ → `referință`;
    o coloană a cărei `alignment` nu se potrivește cu `proof` (proveniența re-etichetată) sau un `staffAmbiguous` cu
    A = B → `valoare`; (2f′) un eveniment `notă` cu `symbol` ≠ −1, ori unul `pauză` / `nimic` / `nedecis` al cărui
-   `symbol` nu e un semnal `citire-concurentă` → `valoare` (în afara `AMBG.layer3Signals` → `referință`); doi sau trei
+   `symbol` nu e un semnal `citire-concurentă` ori `pauză-de-măsură` → `valoare` (în afara `AMBG.layer3Signals` → `referință`);
+   un eveniment care numește un semnal `pauză-de-măsură` fără să fie o `pauză` cu `stem` −1 și fără capete → `valoare`; doi sau trei
    dintre biții 3, 4, 5 ai flag-urilor unei măsuri `AMBG` împreună → `valoare` (la citire; bitul 6 sau 7 → `enum`); (Valul 1) un eveniment cu `hypFlags` > 0 fără
    exact o variabilă `steag-ambiguu` în `vars` (sau invers; la fel `hypDots` / `punct-ambiguu`), ori un `uelem.var` ≠ −1
    care nu e o variabilă `steag-ambiguu` / `punct-ambiguu` → `referință`; `hypFlags` / `hypDots` > 62 → `enum`.
