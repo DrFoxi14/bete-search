@@ -40,3 +40,27 @@ Pe V1, 1.405.039 din 1.439.895 de intervale distincte selectate sunt obligatorii
 ## Limite
 
 Următoarea problemă este atribuirea intersecțiilor comune, în special pe W‑38. Rămân de construit identificarea notelor, grinzilor, alterațiilor și pauzelor, rezolvarea muzicală și exportul. Pen Test al aplicației originale a rămas identic cu referința, inclusiv P9 și P10. Acesta nu validează motorul experimental.
+
+## Cerneala comună · comparație cu D5
+
+Experimentul este un strat opțional de analiză vizuală. Folosește traseele Integral și predicțiile D5 înghețate pentru aceleași 15 pagini. D5 furnizează ipotezele de tije, grupuri de grinzi și trăsături brute. Nu este o măsurare a unui detector autonom pornit exclusiv din pixeli.
+
+După `sh integral/run.sh`, rulează `sh integral/shared.sh` cu ieșirile D5 disponibile în `data/muscima-pp/out/D5` și evaluările în `data/muscima-pp/eval/D5/v1`. Fișierele produse sunt locale. Deschide `data/int-results/shared.html` pentru exemplele recuperate, `shared.json` pentru identificatori și `shared-eval.log` pentru rezultatul evaluatorului proiectului.
+
+### Ipoteze și limite
+
+- Pentru o tijă fără cap, caut o singură trăsătură secundară pe care n-o revendică altă tijă, grinda, bara sau portativul D5. Verific legătura pe graful cernelii între punctul din mijlocul listei de eșantioane și extremitatea propusă, apoi între cele două extremități ale tijei. Punctul reprezintă localizarea de evaluat. Ipoteza poate lipsi dacă eșantionul cade pe hârtie sau dacă traseul nu este monoton în baleierea testată. Pe W-04, o zonă albă întrerupe legătura la tija 113. Cazul a rămas deschis.
+- O trăsătură neatribuită poate completa un grup de grinzi dacă atinge două tije cu capete, toate tijele incidente observate aparțin grupului, iar între contacte există un drum printr-un interval distinct de portativul Integral și de trăsăturile cunoscute ale grinzii. Nu se șterg intersecțiile, chiar dacă intervalul este comun. Se verifică un drum de cerneală. Identitatea tuturor pixelilor de pe drum și existența unei grinzi ritmice suplimentare rămân nedemonstrate.
+- `project.js` construiește o copie pentru evaluator. Localizările au dimensiune declarată zero și umplere nerezolvată. Tija este evaluată pe segmentul primitivei principale. Grupul primește o trăsătură de sprijin, fără a incrementa numărul de grinzi. Două măști noi de grinzi sunt acoperite, deși numărul obiectelor de tip grindă emise rămâne 470. Copia este destinată exclusiv evaluării vizuale. Concluziile muzicale sunt înghețate, deci această rulare nu testează reconstrucția muzicală după reintegrare.
+- `score-shared.js` verifică apartenența punctelor la măștile exacte ale capetelor omise, vechile și noile erori pe pagină, păstrarea identificatorilor pentru grinzi și relații, precum și egalitatea stratului muzical. Referințele sunt citite numai în etapa de evaluare și vizualizare. Testul C++ acoperă drumurile alternative, un drum unic și întreruperea prin hârtie în ambele baleieri.
+
+| Indicator V1 | D5 | D5 + Integral |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.056 | 2.066 |
+| Tije găsite din 2.337 | 2.048 | 2.054 |
+| Grinzi acoperite din 703 | 449 | 451 |
+| Relații cap–tijă recuperate | 2.021 | 2.031 |
+| Relații tijă–grindă recuperate | 1.234 | 1.244 |
+| Localizări false de capete / tije / grinzi | 411 / 375 / 49 | 411 / 369 / 49 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijele potrivite | 359 | 359 |
