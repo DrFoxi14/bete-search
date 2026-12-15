@@ -47,9 +47,13 @@ for (const page of read(path.join(root, 'splits.json')).waves.v1.pages) {
 		const why = a.heads.fn.find(f => f.id === id)?.why;
 		const match = gained && label === 'Cap' && gains.find(d => d.page === page && d.id === id);
 		let detail = '';
-		if (match) {
+		if (match && match.stem === null) {
+			detail = `<p style="color:#865400">Inel fără tijă · Poziția ${match.pos} · <strong>Durată necitită</strong></p>`;
+		} else if (match) {
 			const conflict = match.beamCount !== match.annotatedBeams;
-			detail = `<p style="color:${conflict ? '#962f1c' : '#006d65'}">Tija ${match.stem} · Poziția ${match.pos} · Grinzi pe tijă în motor ${match.beamCount} · În adnotare ${match.annotatedBeams}${conflict ? ' · <strong>Durată de verificat</strong>' : ''}</p>`;
+			const uncertain = match.beamOptions?.length;
+			const extra = uncertain ? ' · Număr alternativ de grinzi ' + match.beamOptions.join(', ') : '';
+			detail = `<p style="color:${conflict ? '#962f1c' : uncertain ? '#865400' : '#006d65'}">Tija ${match.stem} · Poziția ${match.pos} · Grinzi pe tijă în motor ${match.beamCount} · În adnotare ${match.annotatedBeams}${extra}${conflict || uncertain ? ' · <strong>Durată de verificat</strong>' : ''}</p>`;
 		}
 		items.push(`<article><h2>${label} ${id} <small>${short} · ${gained ? 'recuperat' + (label === 'Grindă' ? 'ă' : '') : 'pierdere'}${why ? ' · ' + why : ''}</small></h2><section>${panel('Manuscris')}${panel('Înainte', graphs[0], '#b44329')}${panel('După', graphs[1], '#006d65')}</section>${detail}</article>`);
 	}

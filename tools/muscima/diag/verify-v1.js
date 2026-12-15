@@ -75,6 +75,14 @@ function roundTrip(page, g) {
 	const d = decode(new Uint8Array(buf));
 	if (process.argv.includes('--clefs')) checkClefs(page, d);
 	assert.equal(d.geom.heads.length, g.heads.length, page);
+	for (const h of g.heads) {
+		if (h.stems.length) continue;
+		const events = d.musc.events.filter(e => e.heads.includes(h.id));
+		assert.equal(events.length, 1, page + ' cap fără tijă ' + h.id);
+		assert.equal(events[0].readable, false, page);
+		assert.equal(events[0].duration, null, page);
+		assert.equal(events[0].value, null, page);
+	}
 	assert.deepEqual(d.geom.beams.map(x => [x.id, x.stems]), g.beams.map(x => [x.id, x.stems]), page);
 	assert.deepEqual(d.musc.beamStem.map(x => [x.stem, x.beam]), g.links.beamStem.map(x => [x.stemId, x.beamId]), page);
 	assert.deepEqual(d.musc.headStem.map(x => [x.stem, x.head]), g.links.headStem.map(x => [x.stemId, x.headId]), page);

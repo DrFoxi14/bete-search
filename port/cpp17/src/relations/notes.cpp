@@ -1653,10 +1653,197 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 				signals.push_back(jobj({{"kind", jstr("ramură-acord")}, {"stems", jints({b.stem})}, {"regions", jints({rid})},
 					{"note", jstr(b.row ? "Ramură între traversări, cu contact pe rând. Acord de verificat." : "Ramură între traversări, cu martor pe puntea comună. Acord de verificat.")}}));
 			}
+			// Liniuță din cot. După eliminarea rândurilor rămâne un singur
+			// drum, de la vârful tijei până la capătul liniuței. Cotul este
+			// în spațiu, vârful liniuței pe rând, de partea capului.
+			for (const auto& s : strokes) {
+				if (!cand[s.id] || s.closed || s.ends.size() != 2 || stemOf.count(s.id) || ladder[s.id] || cuspZ[s.id] || dashZ[s.id] || C.symStroke[s.id] >= 0 || !contactsOf(s).empty()) continue;
+				const auto& d = SG->d0;
+				const auto& normal = SG->n0;
+				const auto& start = nodes[s.ends.front()];
+				const int k = provK(start.x, start.y);
+				if (k < 0) continue;
+				int branch = -1, end = -1;
+				bool clean = true, crosses = false;
+				for (int n : s.nodes) for (int z : strokesAt[n]) if (z != s.id) {
+					if (isStaff(z)) {
+						if (rowOfStroke[z].staff != k) clean = false;
+						else if (!contains(s.ends, n)) crosses = true;
+					} else if (contains(s.ends, n) && branch < 0) {
+						branch = z; end = s.ends[1] == n ? 1 : 0;
+					} else clean = false;
+				}
+				if (!clean || !crosses || branch < 0) continue;
+				const auto& q = strokes[branch];
+				if (q.closed || q.ends.size() != 2 || stemOf.count(branch) || dashZ[branch] || C.symStroke[branch] >= 0 || touchesRegion(branch) || !contains(q.ends, s.ends[end])) continue;
+				const auto& h = nodes[s.ends[end]];
+				const auto& f = nodes[s.ends[1 - end]];
+				const auto& t = nodes[q.ends[q.ends[0] == h.id ? 1 : 0]];
+				const double v = (h.x - f.x) * normal[0] + (h.y - f.y) * normal[1];
+				if (v * ((t.x - h.x) * d[0] + (t.y - h.y) * d[1]) >= 0 || v * ((t.x - h.x) * normal[0] + (t.y - h.y) * normal[1]) <= 0) continue;
+				bool onRow = false;
+				for (int n : q.nodes) for (int z : strokesAt[n]) if (z != branch && z != s.id) {
+					if (n == t.id && rowOfStroke[z].staff == k) onRow = true;
+					else clean = false;
+				}
+				if (!clean || !onRow) continue;
+				// Și centrul ramurii, și vârful ei trebuie să fie pe partea
+				// capului. O întoarcere locală la îmbinare nu schimbă ordinea.
+				double side = 0;
+				for (int e : q.edges) for (const auto& p : edges[e].points)
+					side += (p[0] - h.x) * d[0] + (p[1] - h.y) * d[1];
+				if (v * side >= 0) continue;
+				// O doime tăiată de rânduri poate lăsa două arce distincte
+				// între aceleași rânduri. Dacă o față a ramurii are ca
+				// perete opus un drum fără alte ieșiri, nu o umplem.
+				auto rowAt = [&](int n) {
+					for (int z : strokesAt[n]) if (rowOfStroke[z].staff == k) return rowOfStroke[z].row;
+					return -1;
+				};
+				int inner = -1;
+				for (int i = end ? (int)s.nodes.size() - 2 : 1; i >= 0 && i < (int)s.nodes.size(); i += end ? -1 : 1) {
+					inner = rowAt(s.nodes[i]);
+					if (inner >= 0) break;
+				}
+				const int outer = rowAt(t.id);
+				if (inner < 0 || outer == inner) continue;
+				bool loop = false;
+				for (const auto& face : faces) {
+					bool bounded = false;
+					for (int e : q.edges) if (contains(face.edges, e)) bounded = true;
+					if (!bounded) continue;
+					std::map<int, std::vector<int>> wall;
+					for (int e : face.edges) {
+						if (staffEdge(e) || strokeOf[e] == s.id || strokeOf[e] == q.id) continue;
+						const auto& edge = edges[e];
+						wall[edge.a].push_back(edge.b);
+						wall[edge.b].push_back(edge.a);
+					}
+					for (const auto& part : wall) {
+						if (rowAt(part.first) != outer || nodes[part.first].degree != 3) continue;
+						std::vector<int> todo{part.first};
+						std::unordered_set<int> seen{part.first};
+						for (size_t j = 0; j < todo.size(); j++) for (int n : wall.at(todo[j])) {
+							if (!seen.insert(n).second) continue;
+							if (rowAt(n) == inner && nodes[n].degree == 3) loop = true;
+							if (rowAt(n) < 0 && nodes[n].degree == 2) todo.push_back(n);
+						}
+					}
+				}
+				if (loop) continue;
+				// Un cap deja atribuit pe prelungirea vârfului liber,
+				// înaintea următorului rând, dă o citire concurentă
+				// (întoarcerea unui steag). Nu adăugăm un eveniment.
+				const double uf = f.x * d[0] + f.y * d[1];
+				const double vf = f.x * normal[0] + f.y * normal[1];
+				bool conflict = false;
+				for (const auto& owner : stems) for (int id : owner.regions) {
+					const auto& r = regions[id];
+					if (r.mass < 0 || (r.x * normal[0] + r.y * normal[1] - vf) * v >= 0) continue;
+					double lo = js::INF, hi = -js::INF;
+					bool sameSpace = false;
+					for (const auto& run : r.runs) for (double x : {run[1], run[2]}) {
+						const double a = x * d[0] + run[0] * d[1], b = x * normal[0] + run[0] * normal[1];
+						lo = std::min(lo, a); hi = std::max(hi, a);
+						bool across = false;
+						for (const auto& row : SG->staves[k].rows) if ((vf - row.a - row.b * uf) * (b - row.a - row.b * a) < 0) across = true;
+						if (!across) sameSpace = true;
+					}
+					if (sameSpace && lo <= uf && uf <= hi) conflict = true;
+				}
+				if (conflict) continue;
+				const int rid = dashRegion({branch});
+				if (rid < 0) continue;
+				CoreStem st;
+				st.id = (int)stems.size(); st.stroke = s.id; st.pos = posOf(s); st.free = 1 - end;
+				st.iLo = st.iHi = end ? (int)st.pos.size() - 1 : 0;
+				st.regions.push_back(rid);
+				signals.push_back(jobj({{"kind", jstr("cap-pe-ramură")}, {"stems", jints({st.id})}, {"regions", jints({rid})}, {"note", jstr("Capăt unic în cot, ramura proprie se încheie pe rândul portativului.")}}));
+				stemOf[s.id] = st.id;
+				stems.push_back(std::move(st));
+			}
 			resetContacts();
 		}
 	}
 
+	// Inel prin gol. Tija curată traversează un rând, proiecția
+	// ei pe portativ se intersectează cu cea a inelului izolat.
+	// Dincolo de vârf trebuie să existe contur accesibil fără
+	// a traversa un alt rând. Nicio alegere între doi parteneri.
+	if (haveFrame) {
+		const auto& d = SG->d0;
+		const auto& normal = SG->n0;
+		auto U = [&](double x, double y) { return x * d[0] + y * d[1]; };
+		auto V = [&](double x, double y) { return x * normal[0] + y * normal[1]; };
+		std::unordered_set<int> taken;
+		for (const auto& st : stems) for (int id : st.regions) taken.insert(id);
+		struct Match { int z, end, rid; };
+		std::vector<Match> matches;
+		std::map<int, int> perZ, perR;
+		for (const auto& r : regions) {
+			if (!r.ring || r.frame || r.dash || taken.count(r.id)) continue;
+			const int k = provK(r.x, r.y);
+			if (k < 0) continue;
+			bool alone = true;
+			for (int n : r.nodes) {
+				if (!nodes[n].masses.empty()) alone = false;
+				for (int z : strokesAt[n]) if (!isStaff(z)) {
+					if (C.symStroke[z] >= 0) alone = false;
+					for (int e : strokes[z].edges) if (!r.edges.has(e) && (edges[e].a == n || edges[e].b == n)) alone = false;
+				}
+			}
+			if (!alone) continue;
+			double lo = js::INF, hi = -js::INF;
+			for (const auto& p : r.points) {
+				const double u = U(p[0], p[1]);
+				lo = std::min(lo, u); hi = std::max(hi, u);
+			}
+			for (const auto& s : strokes) {
+				if (!cand[s.id] || s.closed || s.ends.size() != 2 || stemOf.count(s.id) || ladder[s.id] || cuspZ[s.id] || dashZ[s.id] || C.symStroke[s.id] >= 0 || !contactsOf(s).empty()) continue;
+				for (int e = 0; e < 2; e++) {
+					const auto& h = nodes[s.ends[e]];
+					const auto& o = nodes[s.ends[1 - e]];
+					const double u = U(h.x, h.y), v = V(h.x, h.y);
+					if (provK(h.x, h.y) != k) continue;
+					double a0 = u, a1 = u;
+					for (int n : s.nodes) {
+						const double x = U(nodes[n].x, nodes[n].y);
+						a0 = std::min(a0, x); a1 = std::max(a1, x);
+					}
+					if (a1 < lo || a0 > hi) continue;
+					bool clean = true, crosses = false;
+					for (int n : s.nodes) for (int z : strokesAt[n]) if (z != s.id) {
+						if (!isStaff(z) || rowOfStroke[z].staff != k) clean = false;
+						else if (!contains(s.ends, n)) crosses = true;
+					}
+					if (!clean || !crosses) continue;
+					const double dir = v - V(o.x, o.y);
+					if (dir * (V(r.x, r.y) - v) <= 0 || dir * (U(r.x, r.y) - u) >= 0) continue;
+					bool touch = false;
+					for (const auto& p : r.points) {
+						const double a = U(p[0], p[1]), b = V(p[0], p[1]);
+						if ((b - v) * dir < 0) continue;
+						bool gap = true;
+						for (const auto& row : SG->staves[k].rows) if ((v - row.a - row.b * u) * (b - row.a - row.b * a) < 0) gap = false;
+						if (gap) { touch = true; break; }
+					}
+					if (!touch) continue;
+					matches.push_back({s.id, e, r.id});
+					perZ[s.id]++; perR[r.id]++;
+				}
+			}
+		}
+		for (const auto& m : matches) {
+			if (perZ[m.z] != 1 || perR[m.rid] != 1) continue;
+			CoreStem st;
+			st.id = (int)stems.size(); st.stroke = m.z; st.pos = posOf(strokes[m.z]); st.free = 1 - m.end;
+			st.iLo = st.iHi = m.end ? (int)st.pos.size() - 1 : 0;
+			st.regions.push_back(m.rid);
+			signals.push_back(jobj({{"kind", jstr("inel-prin-gol")}, {"stems", jints({st.id})}, {"regions", jints(st.regions)}, {"note", jstr("Inel izolat și capăt de tijă peste un gol de hârtie, asociere unică în ambele sensuri.")}}));
+			stemOf[m.z] = st.id;
+			stems.push_back(std::move(st));
+		}
+	}
 	// 4b. umplerea capetelor — doar din ce MĂRGINEȘTE hârtia închisă (Pasul 2.3), fără mărimi; D5 → ambele citiri expuse
 	// (fața închisă de cap · sprint MUSCIMA) O față de hârtie mărginită de O SINGURĂ masă și, în rest, doar de rânduri și de
 	//  cerneala legată de masă (muchiile ne-rând ale feței, cu nodurile masei contopite, formează o singură bucată), pe care

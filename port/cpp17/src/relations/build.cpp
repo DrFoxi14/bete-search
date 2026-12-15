@@ -926,6 +926,82 @@ Out build(const lines::Result& R) {
 	std::unordered_set<int> usedHead;
 	for (const auto& st : finalStems) for (int k : st.heads) usedHead.insert(k);
 
+	// Inel fără tijă. Unicul rând incident trece prin deschidere
+	// doar dacă sunt fețe interioare de ambele părți. În prezența
+	// altor tije între bare cerem traversare și contur fără ramuri.
+	std::map<int, double> soloPos;
+	if (!staves.empty()) for (const auto& r : core.regions) {
+		if (!r.ring || r.frame || r.dash || headOfRegion.count(r.id) || r.nodes.empty()) continue;
+		const int k = provAt(r.x, r.y).k;
+		if (k < 0) continue;
+		double lo = staves[k].U0, hi = staves[k].U1;
+		const double u = Ucoord(r.x, r.y);
+		int left = -1, right = -1;
+		for (const auto& b : barlines) if (contains(b.staves, k)) {
+			if (b.U < u && b.U >= lo) { lo = b.U; left = b.id; }
+			if (b.U > u && b.U <= hi) { hi = b.U; right = b.id; }
+		}
+		if (!(lo < u && u < hi) || (left < 0 && right < 0)) continue;
+		bool busy = false;
+		for (const auto& st : finalStems) if (st.staff == k && lo < st.U && st.U < hi) busy = true;
+		ISet rows, other;
+		bool mass = false, foreign = false;
+		for (int n : r.nodes) {
+			if (!gN[n].masses.empty()) mass = true;
+			for (int z : T.strokesAt[n]) {
+				const auto& row = SG.rowOfStroke[z];
+				if (row.staff >= 0) {
+					if (row.staff != k) foreign = true;
+					else rows.add(row.row);
+					continue;
+				}
+				if (core.symStroke[z] >= 0) foreign = true;
+				for (int e : T.strokes[z].edges) if (!r.edges.has(e) && (gE[e].a == n || gE[e].b == n)) other.add(z);
+			}
+		}
+		if (foreign || mass || rows.size() != 1 || other.size() > 1 || r.nodes.size() != r.edges.v.size()) continue;
+		const int row = rows.v.front();
+		const auto& rule = staves[k].rows[row];
+		// Paritatea traversărilor până la centrul feței. Muchiile pot
+		// fi enumerate în orice ordine. Închidem capetele la noduri.
+		auto inside = [&](double x, double y) {
+			bool in = false;
+			auto cross = [&](double ax, double ay, double bx, double by) {
+				if ((ay > y) != (by > y) && ax + (y - ay) * (bx - ax) / (by - ay) > x) in = !in;
+			};
+			for (int id : r.edges.v) {
+				const auto& e = gE[id];
+				if (e.points.empty()) return false;
+				const auto& a = gN[e.a]; const auto& b = gN[e.b];
+				const auto& p = e.points.front(); const auto& q = e.points.back();
+				const bool forward = std::hypot(a.x - p[0], a.y - p[1]) <= std::hypot(a.x - q[0], a.y - q[1]);
+				const auto& start = forward ? a : b;
+				const auto& finish = forward ? b : a;
+				cross(start.x, start.y, p[0], p[1]);
+				for (size_t j = 1; j < e.points.size(); j++) cross(e.points[j-1][0], e.points[j-1][1], e.points[j][0], e.points[j][1]);
+				cross(q[0], q[1], finish.x, finish.y);
+			}
+			return in;
+		};
+		bool above = false, below = false;
+		for (const auto& face : T.g->faces) {
+			const double a = Ucoord(face.x, face.y), b = face.x * n0[0] + face.y * n0[1];
+			bool shared = false;
+			for (int e : face.edges) if (r.edges.has(e)) shared = true;
+			if (!shared || !inside(face.x, face.y)) continue;
+			if (b < rule.a + rule.b * a) above = true;
+			else below = true;
+		}
+		if (!above && !below) continue;
+		if (busy && (other.size() || !above || !below)) continue;
+		for (int z : other.v) if (core.stemInk[z] || core.symStroke[z] >= 0) foreign = true;
+		if (foreign) continue;
+		auto& h = headFor(r.id);
+		h.staff = k;
+		usedHead.insert(h.id);
+		soloPos[r.id] = row - 2 + (above && below ? 0 : above ? -0.5 : 0.5);
+		sideSignals.push_back(jobj({{"kind", jstr("inel-liber")}, {"regions", jints({r.id})}, {"note", jstr("Contur închis pe un rând, fără tijă atribuită. Durată necitită.")}}));
+	}
 	// --- sistemul final și proiecția ---
 	G.theta = th / DEG;
 	G.thetaStaff = js::mod(js::mod((sign > 0 ? th : th + js::PI) / DEG, 360) + 360, 360);
@@ -1015,7 +1091,7 @@ Out build(const lines::Result& R) {
 		if (Hh.parts.empty()) {
 			const Proj q = project(Hh.x, Hh.y, Hh.staff);
 			OHead h;
-			h.id = (int)G.heads.size(); h.x = Hh.x; h.y = Hh.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.pos = posOf(Hh, q); h.hollow = Hh.hollow;
+			h.id = (int)G.heads.size(); h.x = Hh.x; h.y = Hh.y; h.staff = Hh.staff; h.u = q.u; h.v = q.v; h.pos = soloPos.count(Hh.region) ? sign * soloPos.at(Hh.region) : posOf(Hh, q); h.hollow = Hh.hollow;
 			if (inGap) gapAltPos[h.id] = altPosOf(Hh, Hh.x, Hh.y, nullptr);
 			h.area = js::orv(Hh.area, 0) / (S * S); h.size0 = 2 * Hh.a / S; h.size1 = 2 * Hh.b / S; h.axis = Hh.axis; h.split = false;
 			h.hasFillAlt = g.hasFillAlt; h.altFaces = g.pockets;
@@ -1099,7 +1175,7 @@ Out build(const lines::Result& R) {
 		const OStem* s = h.stems.empty() ? nullptr : stemById[h.stems[0]];
 		const int k = s ? s->beamCount : 0;
 		if (k > 0 && h.hollow) fillSignals.push_back(jobj({{"kind", jstr("contradicție-umplere")}, {"heads", jints({h.id})}, {"stems", jints({s->id})}, {"fill", jstr("gol")}, {"beamCount", jnum(s->beamCount)}, {"flagCount", jnum(0)}, {"note", jstr("cap gol pe o tijă cu grinzi sau steaguri")}}));
-		h.duration = h.hollow ? 2 : 1 / std::ldexp(1.0, k);
+		if (s) h.duration = h.hollow ? 2 : 1 / std::ldexp(1.0, k);
 	}
 
 	// --- 11. SISTEMELE: o bară care trece prin mai multe portative consecutive le pune în același sistem ---
@@ -2361,7 +2437,7 @@ void write(io::JW& j, const Out& G) {
 		j.beginObj();
 		j.ki("id", h.id); kn(j, "x", h.x); kn(j, "y", h.y); j.ki("staff", h.staff); kn(j, "u", h.u); kn(j, "v", h.v); kn(j, "pos", h.pos); j.kb("hollow", h.hollow);
 		kn(j, "area", h.area); j.key("size"); pair(j, {{h.size0, h.size1}}); kn(j, "axis", h.axis); j.kb("split", h.split);
-		j.key("stems"); ints(j, h.stems); kn(j, "duration", h.duration);
+		j.key("stems"); ints(j, h.stems); if (h.stems.empty()) { j.key("duration"); j.null(); } else kn(j, "duration", h.duration);
 		j.key("alternatives"); j.beginArr();
 		if (h.hasFillAlt) { j.beginObj(); j.kn("p", 0.5); j.ks("fill", "gol"); j.ks("source", "buzunar închis cu ajutorul altui simbol (D5)"); j.key("faces"); ints(j, h.altFaces); j.endObj(); }
 		j.endArr();
