@@ -1,7 +1,8 @@
 'use strict'
 const fs=require('fs')
-const pairs=process.argv.includes('--pairs')
-const stage=pairs?'pairs':'continuity'
+const loops=process.argv.includes('--loops')
+const pairs=loops||process.argv.includes('--pairs')
+const stage=loops?'loops':pairs?'pairs':'continuity'
 const {report,sum:[a,b]}=require('../data/int-results/'+stage+'.json')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
@@ -18,11 +19,11 @@ nav{position:sticky;top:0;padding:13px 0;background:#141a21;z-index:1;display:fl
 a{color:#addbff}input{accent-color:#7edbc2}
 body:has(#marks:not(:checked)) .overlay,body:has(#mask:not(:checked)) .truth{display:none}
 h2{scroll-margin-top:100px}
-</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL</small><h1>${pairs?'Legături în cerneala comună':'Continuitatea cernelii'}</h1>
-<p>Față de ${pairs?'c83fdc2':'a38b1b4'}, sunt ${delta('heads')} capete, ${delta('stems')} tije și ${delta('beams')} grinzi recuperate. Verificarea muzicală nu a fost reluată. Marcajele arată localizări și trasee, nu durate sau înălțimi muzicale.</p>
+</style><body><small>MUSCIMA++ V1 · IDSR INTEGRAL</small><h1>${loops?'Capete și tije recuperate împreună':pairs?'Legături în cerneala comună':'Continuitatea cernelii'}</h1>
+<p>Față de ${loops?'83cbcb2':pairs?'c83fdc2':'a38b1b4'}, sunt ${delta('heads')} capete, ${delta('stems')} tije și ${delta('beams')===1?'o grindă':delta('beams')+' grinzi'} recuperate. Verificarea muzicală nu a fost reluată. Marcajele arată localizări și trasee, nu durate sau înălțimi muzicale.</p>
 <nav><label><input id="marks" type="checkbox" checked> <span style="color:#67e7c2">Propunerea</span></label>
 <label><input id="mask" type="checkbox"> <span style="color:#ffb668">Masca MuNG</span></label>
-<a href="#heads">Capete</a><a href="#stems">Tije</a><a href="#beams">Grinzi</a><a href="#other">Alte prelungiri</a></nav>`
+<a href="#heads">Capete</a><a href="#stems">Tije</a><a href="#beams">Grinzi</a>${loops?'':'<a href="#other">Alte prelungiri</a>'}</nav>`
 const cards={heads:[],stems:[],beams:[],other:[]}
 for(const row of report){
 	const {page:p}=row
@@ -47,7 +48,8 @@ for(const row of report){
 	}
 	for(const z of row.heads){
 		const [x,y]=z.mid
-		card('heads',z.truth,`<circle cx="${x}" cy="${y}" r="${pad/2}"/><circle cx="${x}" cy="${y}" r="1"/>`,`Tija #${z.id} · ${pairs?pairLabel(z):z.mass===undefined?'contact dublu':z.anchors.length?'grup pe aceeași tijă':'patru ramuri'}`)
+		const contour=(z.ring||[]).map(id=>`<polyline points="${res.graph.edges[id].points.join(' ')}"/>`).join('')
+		card('heads',z.truth,`${contour}<circle cx="${x}" cy="${y}" r="${pad/2}"/><circle cx="${x}" cy="${y}" r="1"/>`,`Tija #${z.id} · ${pairs?pairLabel(z):z.mass===undefined?'contact dublu':z.anchors.length?'grup pe aceeași tijă':'patru ramuri'}`)
 	}
 	for(const z of row.extensions){
 		const [x,y]=z.from,[u,v]=z.to
@@ -61,11 +63,13 @@ for(const row of report){
 	}
 }
 for(const [key,title] of Object.entries({heads:'Capete recuperate',stems:'Tije recuperate',beams:'Grinzi recuperate',other:'Prelungiri pe tije deja găsite'})){
+	if(loops&&!cards[key].length)continue
 	html+=`<h2 id="${key}">${title} · ${cards[key].length}</h2><section>${cards[key].join('')}</section>`
 }
 fs.writeFileSync('data/int-results/'+stage+'.html',html+'</body></html>')
 
 function pairLabel(z){
+	if(z.ring)return z.chord?'buclă din acord':'buclă cu o singură tijă'
 	if(z.direct)return 'contact direct și indirect'
 	if(z.connector)return 'drum indirect'
 	if(z.fragment!==undefined)return 'trăsătură comună'

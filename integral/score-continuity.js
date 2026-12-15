@@ -4,8 +4,9 @@ const assert=require('assert/strict')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const pairs=process.argv.includes('--pairs')
-const root='data/int-results',dirs=(pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
+const loops=process.argv.includes('--loops')
+const pairs=loops||process.argv.includes('--pairs')
+const root='data/int-results',dirs=(loops?['integral-pairs','integral-loops']:pairs?['integral-continuity','integral-pairs']:['integral-shared','integral-continuity']).map(t=>root+'/'+t)
 const diff=(a,b)=>a.filter(id=>!b.includes(id))
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 const sum=[{},{}],report=[],profile={missingBoth:0,missingStemOnly:0,chord:0,beamWithAnchors:0,singleBeam:0}
@@ -80,6 +81,10 @@ for(const page of pages){
 			assert(hs.includes(truth+':'+new Map(y.stems).get(z.id)))
 			heads.push({...z,truth})
 		}
+		if(loops&&z.head!==undefined){
+			assert(stems.includes(new Map(y.stems).get(z.id)))
+			if(extensions.some(t=>t.id===z.id))continue
+		}
 		if(pairs&&(z.to||(z.head!==undefined&&z.line!==undefined))){
 			const {x1,y1,x2,y2}=next.relations.stems.find(s=>s.id===z.id)
 			z={...z,previous:z.from,from:[x1,y1],to:[x2,y2]}
@@ -100,7 +105,19 @@ for(const page of pages){
 		const pts=next.res.lines.find(l=>l.id===t.line).points
 		return {...t,samples:pts.length,masks:beams.map(id=>[id,pts.filter(q=>inside(byId.get(id),...q)).length])}
 	})
+	if(loops){
+		assert.equal(extensions.length,stems.length)
+		for(const id of stems){
+			const notes=byId.get(id).in.filter(i=>byId.get(i).cls.startsWith('notehead'))
+			assert(notes.length&&!notes.some(i=>oldHeads.has(i)),page+' not jointly missing')
+			assert(notes.every(i=>hs.includes(i+':'+id)),page+' incomplete chord')
+		}
+		for(const z of beamEvidence){
+			const linked=z.masks.filter(([id,hits])=>hits&&z.stems.every(i=>sb.includes(new Map(y.stems).get(i)+':'+id)))
+			assert.equal(linked.length,1,page+' beam not confirmed')
+		}
+	}
 	report.push({page,heads,stems,extensions,beams,beamEvidence,hs,sb,pending:pairs?changes.filter(z=>z.pending):undefined})
 }
 console.log({sum,profile})
-fs.writeFileSync(root+(pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))
+fs.writeFileSync(root+(loops?'/loops.json':pairs?'/pairs.json':'/continuity.json'),JSON.stringify({sum,profile,report},null,'\t'))

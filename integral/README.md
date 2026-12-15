@@ -122,3 +122,33 @@ La referința `c83fdc2`, 228 dintre cele 275 de tije lipsă nu aveau niciun cap 
 - Pentru grinzi se verifică incidența prin intervale de cerneală cu două tije distincte. Un grup existent poate primi o primitivă suplimentară. Pentru un grup nou se cer două extremități. Pe W-38 și W-45, măștile noi conțin 165/171 și 53/53 puncte. Primitiva 112 de pe W-45 acoperă o grindă deja găsită și nu contribuie la câștig.
 - Testele compară potrivirile vechi individual, inclusiv numărul de grinzi pe tijă. Toate cele 15 centre noi sunt în măștile capetelor și legăturile cu tijele sunt confirmate. Evaluarea anterioară și formula de potrivire sunt păstrate.
 - Aceste propuneri vizuale depind de primitivele și etichetele de candidați D5. Portativele rămân în imagine. V1 a fost folosit și la dezvoltare. Câmpul `brain` a fost verificat pentru egalitate. Nu s-au recalculat durate, înălțimi sau evenimente pentru aplicație.
+
+## Bucle și tije lipsă împreună
+
+După etapa de perechi, rulează `sh integral/loops.sh`. Rezultatele locale sunt `data/int-results/loops.json` și `data/int-results/loops.html`. Raportul permite suprapunerea separată a traseelor și a măștilor MuNG pe imaginea originală.
+
+| Indicator V1 | 83cbcb2 | Bucle |
+|---|---:|---:|
+| Capete principale localizate din 2.542 | 2.103 | 2.116 |
+| Tije găsite din 2.337 | 2.074 | 2.086 |
+| Grinzi acoperite din 703 | 455 | 456 |
+| Tije omise fără niciun cap asociat găsit | 226 | 214 |
+| Tije omise cu cel puțin un cap găsit | 37 | 37 |
+| Legături cap–tijă / tijă–grindă recuperate | 2.068 / 1.256 | 2.081 / 1.258 |
+| Localizări false de capete / tije / grinzi | 411 / 369 / 48 | 411 / 369 / 48 |
+| Relații greșite cap–tijă / tijă–grindă | 10 / 21 | 10 / 21 |
+| Număr greșit de grinzi pe tijă | 358 | 358 |
+
+### Observații
+
+Dintre cele 226 de tije fără cap găsit, 150 aveau câte un singur cap plin principal, 35 câte un cap gol de tip `noteheadHalf`, 14 câte un cap mic și 27 mai multe capete. În 176 de cazuri niciun centru al regiunilor D5 nu cădea în masca vreunui cap asociat. Am căutat direct cicluri în graful trăsăturilor rămase. Portativele rămân intacte și participă la verificarea incidențelor.
+
+- O buclă cu o ramură care trece peste un spațiu complet poate apărea și pe bare sau pauze. Prima încercare includea trei bare și o pauză de optime. Verificarea suplimentară reține doar o singură ramură atribuită primitivei care iese din ciclu. Traversarea ambelor margini ale portativului rămâne ambiguă. Pentru un ciclu fără contact cu liniile se cere o traversare confirmată la marginea portativului.
+- Separarea în blocuri biconexe a produs și propuneri pe două chei Sol. Pentru un acord cer ca toate ciclurile să fie simple, disjuncte și legate de aceeași primitivă, cu un singur capăt liber. Pe W-46 s-au recuperat capetele MuNG 97 și 98 și tija 351.
+- Pentru grinda suplimentară, grupul trebuie să existe deja, tijele să indice același număr de grinzi peste numărul primitivelor atribuite, iar trăsătura liberă să aibă o muchie comună cu toate tijele participante, fără alt proprietar. Pe W-45, 124/124 de eșantioane cad în masca grinzii 325. Grinda 324 și legăturile existente se păstrează.
+
+### Audit
+
+Toate cele 12 tije noi erau omise împreună cu toate capetele asociate. Fiecare dintre cele 13 puncte reprezentative este în masca exactă a unui cap de tip `noteheadHalf`. Au fost confirmate toate cele 13 legături cap–tijă și două legături tijă–grindă. Pe segmentele tijelor, 920 din 1.105 eșantioane cad în măștile exacte. Geometria rămâne aproximativă.
+
+Rezultatele sunt ipoteze vizuale pe V1, folosit și la dezvoltare. Etapa folosește primitivele D5 și păstrează `brain` identic. Clasificarea umplerii, înălțimea și durata nu se deduc din corespondența cu adnotările. Testele acoperă cicluri, muchii multiple, acorduri, ambiguități, păstrarea potrivirilor și absența unor noi erori de numărare pe tijele potrivite.
