@@ -720,3 +720,27 @@ Pe V1 sunt 67 de armuri cu 130 de semne, dintre care 60 de diezi. Din cele 12 co
 Auditul cere portativ cu identificare strictă, o singură mască de alterație atinsă de fiecare simbol, contact cu masca pe fiecare muchie a circuitului și legături reciproce cu armura. Numai două din zece simboluri au toate eșantioanele în mască. Testele inversează traseele și introduc separat o întrerupere, o notă, o bară și un proprietar local. Toate proiecțiile ritmice și corespondențele evaluatorului sunt identice cu etapa anterioară pe cele 15 pagini. Cele 49 de grupuri admise condiționat au zero erori observate.
 
 Repetarea unui desen nu exclude coincidența a două alterații locale. Câmpul `relations.keyFragments` păstrează ipoteze cu `complete` și `key` necunoscute. Nicio ipoteză nu modifică înălțimi, MIDI sau exportul. Lipsesc încă bemolii, schimbările interioare și verificarea completitudinii independent de adnotări.
+
+### Capăt inversat într-un grup cu două grinzi
+
+După `sh integral/key.sh`, rulează `sh integral/pocket.sh`. Verificările produc `pocket.json`, `pair-ledger-key.json`, `pair-ledger-pocket.json` și `rhythm-pocket.json` în `data/int-results/`.
+
+În W-07, capul detectat era o masă comună la capătul grinzilor. O parte din capul real intrase în traseul tijei. În prima încercare am inversat tija fără să reconstruiesc grinzile. A apărut o eroare nouă de numărare, așa că am respins schimbarea izolată.
+
+Etapa cere două trasee de pe conturul aceleiași cavități între un capăt liber și masa comună. Verifică traseul unic al tijei până la o ramură terminală distinctă și cere ca ambele trasee să întâlnească întregul grup deschis prin contacte directe sau prin muchii împărțite cu tijele. Verificarea raster include pixelii masei originale. Numai unul dintre trasee are și o muchie în interiorul masei, așa că propunem legătura cu ultima tijă doar pentru acesta. Celălalt contact rămâne ambiguu. Interpretarea anterioară se păstrează în semnal, iar înregistrările originale ale cernelii neexplicate rămân disponibile. Nicio durată a grupului nu este afirmată.
+
+| Indicator V1 | Înainte | După |
+| --- | ---: | ---: |
+| Capete principale localizate din 2 542 | 2 180 | 2 181 |
+| Localizări false de capete | 381 | 380 |
+| Tije distincte regăsite din 2 337 | 2 134 | 2 135 |
+| Tije false | 349 | 348 |
+| Grinzi regăsite din 703 | 518 | 520 |
+| Grinzi false | 36 | 36 |
+| Relații cap–tijă regăsite din 2 540 | 2 148 | 2 149 |
+| Relații tijă–grindă regăsite din 1 902 | 1 407 | 1 414 |
+| Grupuri complete din 471 | 243 | 244 |
+
+Pe W-07, capul 113 și tija 337 completează grupul cu patru note. Toate cele 232 și 235 de eșantioane ale celor două primitive sunt în măștile grinzilor 447 și 448. Toate corespondențele vechi și grupurile complete au fost păstrate. Au rămas 10 relații cap–tijă greșite și 442 neverificabile, respectiv 16 relații tijă–grindă greșite și 97 neverificabile. Grupul nou rămâne exclus din proiecția ritmică. Cele 49 de grupuri admise condiționat au zero erori observate. Regula are un singur exemplu pozitiv în V1. Testele inversează traseele și contestă separat continuitatea, capătul liber și proprietatea cernelii.
+
+Inventarul folosește atribuirea tijei din auditul relațiilor. În șase perechi lipsă, aceasta diferă de acoperirea independentă a măștii tijei. Dintre cele 391 de relații lipsă, în 188 lipsesc ambele localizări, în 163 lipsește doar capul, în 27 doar tija, iar în 13 lipsește doar legătura. În grupurile cu grinzi mai sunt 11 perechi cu ambele localizări lipsă, cap plin și măști suprapuse, dintre care șapte au o altă tijă atribuită în grup. Aceste numere se referă la perechi, iar mai multe capete pot împărți o singură tijă.
