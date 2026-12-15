@@ -634,3 +634,21 @@ După `sh integral/levels.sh`, rulează `sh integral/mass-cut.sh`. Rezultatele s
 Pe cele 15 pagini a fost eligibil un singur grup, pe W-45. Scheletul traseului 81 este întrerupt la masa 240, iar rasterul confirmă legătura. Traseul 49 include un segment de portativ între grupuri și rămâne discontinuu chiar incluzând masele de contact. Cele două grupuri rezultate au câte cinci tije și câte trei legături cu grinda secundară. Auditul confirmă toate cele 16 legături și toate cele 597 de eșantioane din primitivele grinzilor 363–366. Această verificare nu măsoară completitudinea contururilor. Interpretarea anterioară este arhivată, iar contactele maselor sunt actualizate. Numărătorile concurente ale tijelor 142 și 146 mențin unul dintre grupuri în afara proiecției ritmice.
 
 Testele acoperă partiții concurente, inversarea muchiilor, pierderea de cerneală în mase și trasee, proprietari concurenți și capete de tijă indisponibile. După extragerea funcțiilor comune, cele 90 de fișiere ale etapelor span și levels au fost reproduse identic. Auditul păstrează localizările capetelor și tijelor, toate legăturile recuperate anterior, graful primitiv, portativele și ieșirea L4. Cele 47 de proiecții admise condiționat au 128 de evenimente și 140 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Dintre cele 232 de grupuri incomplete, 63 au toate obiectele localizate și trebuie verificate la nivelul relațiilor. Etapa rămâne experimentală.
+
+### Tije izolate care împart cerneală cu o grindă
+
+După `sh integral/mass-cut.sh`, rulează `sh integral/attachment.sh`. Rezultatele pe V1 sunt în `data/int-results/attachment.json` și `data/int-results/rhythm-attachment.json`.
+
+O coincidență de identificatori poate ascunde fragmente deconectate. Pentru o tijă izolată cu cap, etapa caută un drum unic de la nodul capului la primul contact cu traseul grinzii. Muchiile comune trebuie să fie conexe și cel puțin una să fie independentă de liniile portativului. Verificăm suportul raster al drumului și al grinzii. Respingem grinzile care includ primitive întregi ale tijelor, drumurile concurente și candidații cu mai multe grinzi eligibile. Testele inversează muchiile, întrerup cerneala, dublează traseul sau grinda și suprapun nodul capului cu joncțiunea.
+
+| Indicator V1 | mass-cut | attachment |
+|---|---:|---:|
+| Componente complete structural din 471 | 239 | 241 |
+| Legături tijă–grindă recuperate | 1.405 | 1.407 |
+| Legături greșite / neverificabile | 16 / 97 | 16 / 97 |
+| Număr de grinzi exact / ambiguu / greșit | 1.605 / 255 / 302 | 1.606 / 255 / 301 |
+| Proiecții condiționate admise / grupuri modificate față de D5 | 47 / 99 | 48 / 101 |
+
+Pe W-04, legătura 240–295 completează grupul de șase tije. Alternativa fără grindă rămâne explicită și blochează proiecția ritmică. Pe W-27, legătura 259–324 completează grupul de patru tije. Două tije au în continuare o atribuire ambiguă la portativ. Cele 48 de proiecții admise condiționat au 132 de evenimente și 144 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Duratele grupurilor modificate rămân nedecise. Localizările, graful primitiv, portativele și ieșirea L4 sunt neschimbate.
+
+Dintre cele 61 de grupuri incomplete cu toate obiectele localizate, 54 au liste de legături tijă–grindă diferite de referință, 30 au numărători greșite, 28 au limite de grup diferite și 27 au legături tijă–grindă lipsă. În 21, grinzile detectate și adnotate nu corespund unu la unu. Categoriile se suprapun. Auditul verifică separat relația cap–tijă în ambele sensuri. Pe W-45 și W-46, un cap din grup este atribuit și unei tije exterioare. Trebuie verificată cerneala ambelor tije înainte de a schimba interpretarea.
