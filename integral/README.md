@@ -670,3 +670,20 @@ O notă poate avea două tije valide. Etapa verifică două conflicte locale de 
 Adnotările asociază obiectele false retrase cu doi becari pe W-37 și W-45, un diez și o porțiune din capul gol 88 pe W-46. Cele trei alterații sunt acum parțial neexplicate. Motorul nu le-a identificat muzical. Capul 88 și tija sa 342 lipsesc în continuare. Pe W-45, grupul de trei capete intră în proiecția condiționată cu avertisment de atribuire. Pe W-46, grupul de două capete este complet structural, dar rămâne exclus din proiecție.
 
 Testele inversează muchiile și verifică respingerea după pierderea suportului raster, a ipotezei de contur sau a disponibilității primitivei comune și după introducerea unei grinzi. Auditul verifică exact identificatorii retrași, toate corespondențele anterioare, legăturile rămase, portativele, graful primitiv și ieșirea L4. Cele 49 de proiecții admise condiționat au 135 de evenimente și 147 de capete, dintre care 48 necesită confirmarea umplerii. Auditul lor are zero erori. Rezultatele se referă la motorul experimental.
+
+### Fragmente de diezi și recuperarea unui contur de notă
+
+După `sh integral/ownership.sh`, rulează `sh integral/fork.sh` și `sh integral/return.sh`. Rapoartele sunt `data/int-results/fork.json`, `return.json`, `rhythm-fork.json` și `rhythm-return.json` în același director. Ambele etape sunt experimentale.
+
+**Primitivă întreruptă.** Două tije izolate au același cap și aceeași primitivă, dar aparțin unor componente distincte ale primitivei. Una se ramifică la contactul cu masa de cerneală și are o terminație liberă în aceeași masă. Cerem ca și cealaltă componentă să atingă masa și verificăm conectivitatea în raster folosind doar traseele și pixelii masei. Dacă una dintre tije are alt cap sau o grindă, regula se abține. Interpretarea retrasă se păstrează în `ownershipConflicts`. O a patra propunere pe W-33 a eșuat la verificarea continuității. Cele trei acceptate corespund unor diezi pe W-07, W-33 și W-38. Identitatea vine din audit. Motorul încă raportează cerneala ca parțial neexplicată.
+
+**Contur cu ramură liberă.** Prima ipoteză a produs patru candidați. Doi erau becari, unul era un diez și unul era o notă. Am respins identificarea pe baza conturului singur. Etapa acceptată redeschide numai un traseu contestat anterior între mase. Acesta trebuie să închidă o cale unică pe conturul aceleiași regiuni, iar din circuit trebuie să plece un drum unic spre o terminație liberă, cu un contact de portativ distinct de contur. Verificarea raster folosește cerneala originală. Unicul rezultat pe W-46 este capul 88, legat de tija 342. Toate cele 20 de eșantioane ale primitivei folosite pentru localizarea capului sunt în mască. Dintre cele 105 eșantioane ale primitivei tijei, 95 sunt în masca ei. Segmentarea completă nu este demonstrată. Referința indică un cap gol. Umplerea și durata în motor rămân nedecise.
+
+| Indicator pe 15 pagini | ownership | fork | return |
+|---|---:|---:|---:|
+| Capete principale localizate / false | 2.179 / 384 | 2.179 / 381 | 2.180 / 381 |
+| Tije localizate / false | 2.133 / 355 | 2.133 / 349 | 2.134 / 349 |
+| Legături cap–tijă corecte / greșite / neverificabile | 2.147 / 10 / 449 | 2.147 / 10 / 443 | 2.148 / 10 / 443 |
+| Grupuri cu grinzi complete structural | 243 | 243 | 243 |
+
+Testele inversează ordinea și orientarea muchiilor, introduc o legătură între componente, schimbă gradul terminației, adaugă proprietari concurenți și întrerup cerneala în copii de test. Auditul verifică toate corespondențele anterioare, inclusiv capetele cu mai multe tije valide, semnalele arhivate, portativele, graful primitiv și ieșirea L4. Rapoartele ritmice ale ambelor etape sunt identice cu cel din ownership. Cele 49 de grupuri admise condiționat au zero erori observate. Nota recuperată nu face parte dintr-un grup cu grinzi.

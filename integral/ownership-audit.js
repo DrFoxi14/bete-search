@@ -39,7 +39,10 @@ function verify(old,next,changes){
 			symbols.push({id:t.id,cls:t.cls})
 		}
 	}
-	const records=r.ownershipConflicts||[]
+	const previous=old.relations.ownershipConflicts||[]
+	const all=r.ownershipConflicts||[]
+	assert.deepEqual(all.slice(0,previous.length),previous)
+	const records=all.slice(previous.length)
 	assert.equal(records.length,changes.length)
 	const links=old.relations.links.headStem.filter(t=>stems.includes(t.stemId))
 	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr-links.length,unverifiable:x.headStem.unverifiable-links.length})

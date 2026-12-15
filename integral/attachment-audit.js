@@ -7,8 +7,10 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
-const ownership=process.argv.includes('--ownership')
-const stage=ownership?'ownership':'attachment'
+const ring=process.argv.includes('--return')
+const fork=process.argv.includes('--fork')
+const ownership=fork||process.argv.includes('--ownership')
+const stage=ring?'return':fork?'fork':ownership?'ownership':'attachment'
 const totals=[{},{}],report=[]
 const ids=a=>[...a].sort((a,b)=>a-b)
 function same(a,b){
@@ -42,7 +44,7 @@ function diagnose(c,a,{relations:r,trace}){
 	return {heads:c.heads,issues,stems:local.map(v=>v.id),beams:bars.map(v=>v.id)}
 }
 for(const page of pages){
-	const [old,next]=[ownership?'attachment':'mass-cut',stage].map(name=>{
+	const [old,next]=[ring?'fork':fork?'ownership':ownership?'attachment':'mass-cut',stage].map(name=>{
 		const dir=root+'integral-'+name,trace={},e=evalPage(page,dir,trace)
 		return {...read(dir+'/'+page),trace,e}
 	})
@@ -74,7 +76,13 @@ for(const page of pages){
 			exact:e.stemBeam.beamCount.exact,ambiguous:e.stemBeam.beamCount.ambiguousWithTruth,wrong:e.stemBeam.beamCount.wrong,...issues}
 		for(const [k,v] of Object.entries(counts))totals[i][k]=(totals[i][k]||0)+v
 	}
-	for(const k of ['brain','res','trace'])assert.deepEqual(next[k],old[k])
+	for(const k of ['brain','res'])assert.deepEqual(next[k],old[k])
+	if(ring){
+		const details=require('./return-audit').verify(old,next,changes,byId)
+		report.push({page,improved,remaining,diagnostics,changes,...details})
+		continue
+	}
+	assert.deepEqual(next.trace,old.trace)
 	if(ownership){
 		const details=require('./ownership-audit').verify(old,next,changes)
 		report.push({page,improved,remaining,diagnostics,changes,...details})

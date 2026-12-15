@@ -4,11 +4,12 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {release}=require('./beam-record')
-const {conflicts}=require('./ownership')
-const dir='data/int-results/integral-ownership'
+const fork=process.argv.includes('--fork')
+const conflicts=fork?require('./ownership-fork').forks:require('./ownership').conflicts
+const dir='data/int-results/integral-'+(fork?'fork':'ownership')
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
-	const base='data/int-results/integral-attachment/'+page
+	const base='data/int-results/integral-'+(fork?'ownership':'attachment')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
 	const changes=conflicts(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
 	for(const c of changes){
@@ -47,7 +48,7 @@ for(const page of pages){
 		release(ctx,[releaseRecord])
 		c.released=record.released=releaseRecord.released
 		r.signals.push({kind:'atribuire-ambiguă',heads:c.retained,stems:affected.flatMap(h=>h.stems),
-			faces:[c.proof.face],conflict:r.ownershipConflicts.length-1,hypothesis:true})
+			faces:c.proof.face===undefined?[]:[c.proof.face],conflict:r.ownershipConflicts.length-1,hypothesis:true})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
