@@ -1,5 +1,5 @@
 'use strict'
-const {supported}=require('./anchor-cycle')
+const {supported,sampled}=require('./anchor-cycle')
 const {isolated}=require('./chord-dots')
 const {detachedEdge}=require('./node-ink')
 const {evidence}=require('./beam-lanes')
@@ -26,14 +26,28 @@ function repeats(ctx,im){
 		const bars=r.barlines.filter(q=>q!==a&&q!==b&&q.staves.some(i=>all.includes(i)))
 		const between=u=>u>=Math.min(a.U,b.U)&&u<=Math.max(a.U,b.U)
 		if(hs.some(h=>between(U(h)))||bars.some(q=>between(q.U)))continue
+		const system=r.systems.find(s=>all.every(i=>s.staves.includes(i)))
+		const extra=shared||!system?[]:system.staves.filter(s=>!all.includes(s))
 		for(const side of ['before','after']){
 			const pairs=[]
 			if(shared&&[...hs.map(U),...bars.map(t=>t.U)].some(u=>side==='before'?u>a.U:u<a.U))continue
-			for(const staff of all){
+			for(const staff of sorted([...all,...extra])){
 				const {rows}=r.staves.find(t=>t.id===staff)
 				const band=p=>rows.filter(l=>V(p)>l.a+l.b*U(p)).length
 				const center=(rows.length-1)/2
-				const stops=[...hs.filter(h=>h.staff===staff).map(U),...bars.filter(t=>t.staves.includes(staff)).map(t=>t.U)]
+				const stops=[...r.heads.filter(h=>h.staff===staff).map(U),...r.barlines.filter(t=>t!==a&&t!==b&&t.staves.includes(staff)).map(t=>t.U)]
+				const extended=extra.includes(staff)
+				if(extended){
+					if(stops.some(between))continue
+					const crosses=bar=>{
+						const line=ctx.raw.get(bar.lineId)
+						if(!line||line.gaps||!supported([{a:0,b:0,points:line.points}],[{pixels:[]}],im))return false
+						const bands=sampled(line).points.map(([x,y])=>band({x,y}))
+						const lo=Math.min(bands[0],bands.at(-1)),hi=Math.max(bands[0],bands.at(-1))
+						return lo<center&&hi>center+1&&bands.includes(center)&&bands.includes(center+1)
+					}
+					if(!crosses(a)||!crosses(b))continue
+				}
 				const first=shared&&!a.staves.includes(staff)?b.U:a.U
 				const last=shared?first:b.U
 				const left=side==='before'?Math.max(...stops.filter(u=>u<first)):last
@@ -67,9 +81,9 @@ function repeats(ctx,im){
 				})
 				if(marks.some(m=>!m||r.symbols.some(t=>m.kind==='masă'?t.masses?.includes(m.id):t.edges?.includes(m.edge))))continue
 				const claims=r.signals.filter(t=>t.items?.some(i=>marks.some(m=>i.kind===m.kind&&i.id===m.id)))
-				if(shared&&claims.length)continue
+				if((extended||shared)&&claims.length)continue
 				if(claims.some(t=>t.kind!=='punct-ambiguu'||t.items.length!==1))continue
-				pairs.push({staff,marks,outside:sorted(outside.map(m=>m.id))})
+				pairs.push({staff,extended,marks,outside:sorted(outside.map(m=>m.id))})
 			}
 			if((shared?all:common).every(i=>pairs.some(p=>p.staff===i)))out.push({bars:[a.id,b.id],shared,side,pairs})
 		}

@@ -36,6 +36,16 @@ for(const page of pages){
 			b.staves=[]
 			assert(!present())
 			b.staves=old
+			if(t.pairs.some(q=>q.extended)){
+				const line=input.res.lines.find(q=>q.id===b.lineId)
+				const [x,y]=line.points.at(-1).map(Math.round),k=y*im.width+x,v=im.v[k]
+				assert(v)
+				im.v[k]=0
+				const reduced=present()
+				assert(reduced&&!reduced.pairs.some(q=>q.extended))
+				assert.deepEqual(reduced.pairs,t.pairs.filter(q=>!q.extended))
+				im.v[k]=v
+			}
 		}
 		for(const p of t.pairs)for(const id of p.outside){
 			const old=r.signals
