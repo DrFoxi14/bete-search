@@ -1,6 +1,6 @@
 'use strict'
 // A single sequence for materialisation, mutation tests and reference audits.
-const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain']
+const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite']
 const detectors={
 	'beam-carriers':'carriers',
 	'beam-continuation':'continuations',
@@ -11,7 +11,8 @@ const detectors={
 	'beam-nested':'nested',
 	'beam-inner':'inner',
 	'beam-extra-contacts':'incidence',
-	'beam-open-chain':'openChains'
+	'beam-open-chain':'openChains',
+	'beam-opposite':'opposite'
 }
 function select(fallback='beam-carriers'){
 	const flags=stages.slice(1).filter(t=>process.argv.includes('--'+t))

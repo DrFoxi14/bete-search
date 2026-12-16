@@ -1388,3 +1388,14 @@ Pe W‑46, șase capete au fiecare câte două tije și două grinzi. Evaluatoru
 `sh integral/beam-open-chain.sh` pornește de la etapa contactelor suplimentare. Motorul verifică un lanț continuu de cerneală cu terminații în ordine și treceri confirmate la nodurile interioare. O singură tijă disputată poate explica nodul rămas, fie prin capătul atribuit anterior unui cap, fie printr-o masă comună la extremitate. Nu se inventează o direcție sau o durată. Numărătoarea anterioară rămâne alternativă.
 
 Pe W‑05 și W‑46 se recuperează două grinzi cu toate cele 397 de eșantioane brute în măștile corespunzătoare. Pe V1, acoperirea crește de la 551 la 553 din 703 și relațiile tijă–grindă de la 1 506 la 1 513 din 1 902. Cele șapte numărători trec din categoria greșită în categoria ambiguă cu adevărul printre opțiuni. Rămân 273 numărători greșite, 35 de grinzi false, 16 relații greșite și 93 neverificabile. Grupurile rămân la 275/471 deoarece lipsesc două capete. Cele 15 întreruperi retrag propunerile. Raportul ritmic condiționat rămâne identic.
+
+### Capătul opus grinzii
+
+`sh integral/beam-opposite.sh` pornește după etapa traseelor deschise. Detectorul citește imaginea integrală și graful. Nu folosește adnotările sau identificatorii de pagină. Proba de asociere rămâne în semnal, împreună cu starea anterioară.
+
+* Pe W‑46, tija nedecisă are două mase terminale. Prima se leagă de grindă. Cealaltă are o singură ramură în afara trecerii confirmate a rândului de portativ. Centrul acestei mase localizează capul 174 pe tija 404.
+* Pe W‑05, grinda și portativul delimitează un contur comun la un cap propus ca gol. La capătul opus, o ramură de la intersecția tijei cu portativul are aceeași primitivă ca o trăsătură izolată. Graful marchează o întrerupere. Motorul păstrează golul, localizează ipotetic capul 11 pe tija 221 și păstrează interpretarea inițială în istoric. Atribuirea nu dovedește o continuitate fizică prin hârtia albă.
+
+În ambele cazuri, auditul confirmă că centrul este în masca de referință, că tija corespunde și că întreaga componentă este completă structural. Umplerea, sensul și durata rămân neafirmate. Numărul de grupuri complete trece de la 275 la 277/471. Cele 14 întreruperi de cerneală retrag propunerile. Testele verifică inversarea traseelor, revendicarea muchiilor de un alt simbol, retragerea continuității prin masă și eliminarea dovezilor despre gol sau contur.
+
+Față de etapa contactelor suplimentare, pe cele 15 pagini V1, capetele principale localizate cresc de la 2 231 la 2 233/2 542, localizările false scad de la 354 la 353, iar legăturile cap–tijă cresc de la 2 201 la 2 203/2 540. Rămân nouă legături cap–tijă greșite. Ambele etape păstrează raportul ritmic al celor 49 de grupuri condiționale, cu zero erori observate. Numărul de grupuri complete structural nu măsoară identitatea partiturii digitale.
