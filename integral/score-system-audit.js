@@ -5,19 +5,40 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {subsystem}=require('./score-equations')
-const {compile}=require('./score-system')
+const {compile,models}=require('./score-system')
 const dir='data/int-results/score-system/',source='data/int-results/integral-ledger-fragments'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
 const report=[]
-for(const allowUnlinked of [false,true]){
-	const stats={allowUnlinked,pages:0,stems:0,rests:0,beams:0,spans:0,active:0,syncComponents:0,syncSolutions:0,individualMatches:0,individualMismatch:0,priorExclusions:0,
+for(const {suffix,allowUnlinked,reviewFill} of models){
+	const stats={allowUnlinked,reviewFill,pages:0,stems:0,rests:0,beams:0,spans:0,active:0,syncComponents:0,syncSolutions:0,individualMatches:0,individualMismatch:0,priorExclusions:0,
 		conflicts:0,empty:0,cores:0,witnesses:0,narrowed:0,checked:0,excludedTruth:0,priorMismatch:0,priorAbsent:0}
 	const conflicts=[],errors=[],intervals=[]
 	for(const page of pages){
 		const input=read(source+'/'+page),r=input.relations,b=input.brain
-		const data=read(dir+page+(allowUnlinked?'.open':''))
-		const model=compile(input,allowUnlinked),{vars,rows}=model
-		const {components,status,reconstructed,...stored}=data
+		const data=read(dir+page+suffix)
+		const model=compile(input,allowUnlinked,reviewFill),{vars,rows}=model
+		const {components,status,reconstructed,independent,...stored}=data
+		if(reviewFill){
+			assert.deepEqual(independent.flatMap(c=>c.ids).sort((a,b)=>a-b),vars.map((_,i)=>i))
+			assert.deepEqual(independent.flatMap(c=>c.rows).sort((a,b)=>a-b),rows.flatMap((t,i)=>t.kind==='incidence'?[i]:[]))
+			for(const c of independent){
+				for(const w of c.witnesses){
+					assert.equal(w.length,c.ids.length)
+					assert(w.every((v,k)=>Number.isInteger(v)&&v>=0&&v<vars[c.ids[k]].choices.length))
+					for(const j of c.rows)assert.equal(rows[j].terms.reduce((s,t)=>s+t.values[w[c.ids.indexOf(t.id)]],0n),rows[j].target)
+				}
+				for(const [k,id] of c.ids.entries()){
+					const v=stored.vars[id],full=components.find(q=>q.ids.includes(id))
+					const projected=full.support[full.ids.indexOf(id)]
+					assert.deepEqual(v.retained,[...new Set(c.witnesses.map(w=>w[k]))].sort((a,b)=>a-b))
+					assert.deepEqual(v.retained,c.support[k])
+					assert(projected.every(a=>v.retained.includes(a)))
+					assert.deepEqual(v.excludedOnlyBySynchrony,v.retained.filter(a=>!projected.includes(a)))
+					delete v.retained
+					delete v.excludedOnlyBySynchrony
+				}
+			}
+		}
 		assert.equal(status,'conditional')
 		assert.equal(reconstructed,false)
 		assert.deepEqual(stored,JSON.parse(JSON.stringify(model,(_,v)=>typeof v==='bigint'?String(v):v)))

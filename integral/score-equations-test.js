@@ -71,3 +71,31 @@ relations.stems[1].beamCount=1
 const linked=run()
 assert.deepEqual(linked.components[0].support,[[1],[1],[0]])
 assert(linked.vars.every(v=>v.kind==='beam'||v.duration===null))
+relations.heads[1].hollow=true
+const before=structuredClone(relations)
+assert(!run().components[0].witnesses.length)
+const revise=resolve({relations,res:{graph:{edges:[]}}},true,true)
+assert.deepEqual(revise.components[0].support,[[1],[1],[0]])
+assert.deepEqual(revise.vars[2].choices[0].revise,[1])
+assert.deepEqual(relations,before)
+relations.heads[1].stems.push(2)
+assert(!resolve({relations,res:{graph:{edges:[]}}},true,true).components[0].witnesses.length)
+relations.heads[1].stems.pop()
+relations.heads.push({id:2,x:5,y:1,staff:1,stems:[1],hollow:false})
+relations.stems[1].heads.push(2)
+relations.stems[1].beamCount=0
+relations.stems[1].beams=[]
+relations.stems[0].beams=[]
+relations.beams=[]
+const mixed=resolve({relations,res:{graph:{edges:[]}}},true,true)
+assert.deepEqual(mixed.vars[1].choices.map(t=>t.revise),[[1],[2]])
+relations.heads.pop()
+relations.stems[1].heads.pop()
+relations.heads[1].hollow=false
+relations.stems[0].alternatives=[]
+relations.barlines=[0,1].map(id=>({id,U:id*10,staves:[0,1]}))
+relations.signals=[{kind:'punct-ambiguu',heads:[0],stems:[0],dots:1}]
+const guarded=resolve({relations,res:{graph:{edges:[]}}},true,true)
+assert.deepEqual(guarded.components[0].support,[[0],[0]])
+assert.deepEqual(guarded.vars[0].retained,[0,1])
+assert.deepEqual(guarded.vars[0].excludedOnlyBySynchrony,[1])

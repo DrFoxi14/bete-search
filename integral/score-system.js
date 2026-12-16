@@ -3,7 +3,7 @@ const {solve,conflict}=require('./score-equations')
 const restCounts=new Map([['pauză-pătrime',0],['pauză-optime',1],['pauză-șaisprezecime',2]])
 const dotKinds=new Set(['punct-ambiguu','punct-pe-contur-ambiguu','punct-pe-ramură-ambiguu'])
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
-function compile({relations:r,res},allowUnlinked=false){
+function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
 	const vars=[],rows=[],open=[],spans=[]
 	const push=t=>{vars.push(t);return vars.length-1}
@@ -33,9 +33,20 @@ function compile({relations:r,res},allowUnlinked=false){
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
-		for(const [count,flag] of options)for(const d of sorted([0,...dots.map(t=>t.dots).filter(n=>Number.isSafeInteger(n)&&n>0)])){
-			if(hs.every(h=>fill(h)||!h.hollow))choices.push({count,flag,d,hollow:false})
-			if(!count&&!flag&&hs.every(h=>fill(h)||h.hollow))choices.push({count,flag,d,hollow:true})
+		const marks=sorted([0,...dots.map(t=>t.dots).filter(n=>Number.isSafeInteger(n)&&n>0)])
+		// In an ordinary chord all attached heads share the duration.
+		// Keep contrary ink observations on the branch that would revise them.
+		const alternativesForFill=[]
+		for(const [count,flag] of options)for(const d of marks){
+			for(const hollow of count||flag?[false]:[false,true]){
+				const revise=hs.filter(h=>!fill(h)&&h.hollow!==hollow).map(h=>h.id)
+				const value={count,flag,d,hollow}
+				if(!revise.length)choices.push(value)
+				else alternativesForFill.push({...value,revise})
+			}
+		}
+		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
+			choices.push(...alternativesForFill)
 		}
 		const id=event('stem',s.id,s.staff,hs.filter(Boolean).map(U),choices,{heads:s.heads})
 		notes.set(s.id,id)
@@ -80,13 +91,34 @@ function compile({relations:r,res},allowUnlinked=false){
 			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
 		}
 	}
-	return {allowUnlinked,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times']}
+	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times']}
 }
-function resolve(input,allowUnlinked=false){
-	const model=compile(input,allowUnlinked)
+function resolve(input,allowUnlinked=false,reviewFill=false){
+	const model=compile(input,allowUnlinked,reviewFill)
 	const sizes=model.vars.map(v=>v.choices.length)
 	const components=solve(sizes,model.rows)
 	for(const c of components)if(!c.witnesses.length)c.conflict=conflict(sizes,model.rows,c)
+	// Equal elapsed time does not imply equal sums of durations in
+	// polyphony. Keep witnesses independent of the single-voice premise.
+	if(reviewFill){
+		const incidence=model.rows.flatMap((row,i)=>row.kind==='incidence'?[i]:[])
+		const independent=solve(sizes,incidence.map(i=>model.rows[i]))
+		for(const part of independent){
+			part.rows=part.rows.map(i=>incidence[i])
+			for(const [k,id] of part.ids.entries()){
+				const v=model.vars[id],full=components.find(c=>c.ids.includes(id))
+				const projected=full.support[full.ids.indexOf(id)]
+				v.retained=part.support[k]
+				v.excludedOnlyBySynchrony=v.retained.filter(a=>!projected.includes(a))
+			}
+		}
+		model.independent=independent
+	}
 	return {...model,components,status:'conditional',reconstructed:false}
 }
-module.exports={compile,resolve}
+const models=[
+	{suffix:'',allowUnlinked:false,reviewFill:false},
+	{suffix:'.open',allowUnlinked:true,reviewFill:false},
+	{suffix:'.fill',allowUnlinked:true,reviewFill:true}
+]
+module.exports={compile,resolve,models}
