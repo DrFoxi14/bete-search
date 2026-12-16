@@ -36,7 +36,22 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
-		const [y,x]=g.faces.find(f=>f.id===c.face).runs[0]
+		const face=g.faces.find(f=>f.id===c.face)
+		for(const id of c.rim){
+			const edge=g.edges.find(e=>e.id===id)
+			const duplicate={...edge,id:1+Math.max(...g.edges.map(e=>e.id))}
+			g.edges.push(duplicate)
+			face.boundary.edges.push(duplicate.id)
+			reject()
+			face.boundary.edges.pop()
+			g.edges.pop()
+		}
+		if(c.conflict!=null){
+			r.signals.push({kind:'unresolved',stems:[c.retired]})
+			reject()
+			r.signals.pop()
+		}
+		const [y,x]=face.runs[0]
 		const k=y*im.width+x
 		assert(!im.v[k])
 		im.v[k]=255

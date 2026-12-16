@@ -39,6 +39,10 @@ for(const page of pages){
 			if(old(t.headId))return {headId:head,stemId:stem,hypothesis:true,contact:name}
 		})
 		edit('signals',t=>t.stems?.includes(retired)||t.heads?.some(old),t=>{
+			// A possible beam on the staff belongs to the old junction,
+			// never to the external shaft at the opposite side of the head.
+			if(c.conflict!=null&&t.kind==='grindă-ambiguă')return {...t,stems:t.stems.filter(i=>i!==retired),
+				rimAlternative:{head,node:c.conflict,arc:c.arc},hypothesis:true}
 			if(!t.heads?.some(old))return {...t,stems:[...new Set(t.stems.map(i=>i===retired?stem:i))]}
 		})
 		for(const field of ['unexplained','residual']){

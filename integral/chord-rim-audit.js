@@ -17,7 +17,7 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.filter(t=>t.kind==='contur-de-cap'&&t.proof?.rim)
+	const changes=next.r.signals.filter(t=>t.kind==='contur-de-cap'&&t.proof?.rim&&!old.r.signals.some(z=>z.kind===t.kind&&z.proof?.retired===t.proof.retired))
 	const n=changes.length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
@@ -53,6 +53,13 @@ for(const page of pages){
 		assert.equal(x.stems.fp.find(t=>t.id===c.retired).gt,head)
 		assert.equal(a.foundIds.includes(head+':'+stem),c.detached==null)
 		assert(b.foundIds.includes(head+':'+stem))
+		if(c.conflict!=null){
+			const warning=restored.signals.find(t=>t.rimAlternative?.node===c.conflict)
+			assert.equal(warning.kind,'grindă-ambiguă')
+			assert.equal(warning.rimAlternative.head,c.head)
+			assert(!warning.stems.includes(c.stem))
+			assert.deepEqual(warning.stems,before.signals.find(([,t])=>t.kind===warning.kind)[1].stems.filter(i=>i!==c.retired))
+		}
 		const h=restored.heads.find(t=>t.id===c.head)
 		assert.equal(h.duration,null)
 		assert.deepEqual(h.stems,[c.stem])
