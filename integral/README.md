@@ -3584,3 +3584,11 @@ Dintre cele cinci steaguri legate fără lectura corectă, două nu au opțiunea
 După etapa precedentă, `sh integral/pen-flag-pocket.sh` verifică dacă fiecare regiune albă din pata capului este conexă prin laturi și înconjurată de aceeași cerneală. Dacă există și o ipoteză de steag pe aceeași tijă, solverul poate revizui umplerea doar pe ramura în care acceptă steagul. Opțiunea revizuită indică explicit capul în câmpul `revise`. Lectura veche se păstrează, iar durata rămâne neafirmată.
 
 Pe toate cele 15 pagini, trei cazuri (W-21 și W-48) au acum lectura de optime corectă între opțiuni. Din 159 de optimi cu steag, 87 au structura legată și 85 au lectura corectă disponibilă, față de 82. Niciuna nu este încă unică. Auditul general de 1.886 citiri disponibile exclude prin definiție notele cu steag. Auditul separat verifică identitatea steagului, a capului și a tijei, numărul punctelor și dispariția ipotezei la umplerea unui pixel al golului. Se păstrează toate opțiunile anterioare, rezultatele de localizare și conflictul temporal preexistent. Trec 18 teste de buzunare de hârtie și 364 de scene.
+
+### Punct traversat de portativ
+
+După etapa precedentă, `sh integral/pen-row-dot.sh` urmărește linia care separă un cap de capătul desprins al tijei unei note cu steag propus. Linia intră și iese din pata următoare, iar muchia de intrare acoperă în ordinea portativului poziția capătului tijei. În lipsa acestei ultime verificări, pe W-21 motorul atribuia greșit capul unei note ulterioare drept punct. Varianta a fost respinsă.
+
+Rezultatul pe V1 este un punct suplimentar verificat în masca adnotată și la proprietarul corect, 163 în loc de 162, cu aceleași 17 false. Dintre cele 87 optimi cu steag legate corect, 86 au lectura corectă disponibilă. Niciuna nu are o lectură unică. Testele acoperă 12 transformări cu martori negativi și 364 de scene. Opțiunile anterioare se păstrează. Rezultatul temporal rămâne la 73 de vectori, 14.521 de combinații și un conflict.
+
+În ultimul caz legat fără lectura corectă pe W-21, punctul adnotat traversează linia portativului, dar graful oferă doar o muchie continuă între două contacte. Nu există nod de punct sau pată distinctă acolo. Geometria originală este încă disponibilă. Adnotarea nu intră în detector.

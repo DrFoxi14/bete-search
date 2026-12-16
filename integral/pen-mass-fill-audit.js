@@ -4,14 +4,16 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
+const rowDot=process.argv.includes('--pen-row-dot')
+const flagged=rowDot||process.argv.includes('--pen-flag-pocket')
 const pocket=process.argv.includes('--pen-flag-pocket')
 const ringDot=process.argv.includes('--pen-ring-dot')
 const twin=process.argv.includes('--pen-twin-face')
 const rim=process.argv.includes('--pen-rim-shaft')
-const {candidates,apply}=require(pocket?'./pen-flag-pocket':ringDot?'./pen-ring-dot':twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
+const {candidates,apply}=require(rowDot?'./pen-row-dot':pocket?'./pen-flag-pocket':ringDot?'./pen-ring-dot':twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=pocket?['pen-ring-dot','pen-flag-pocket']:ringDot?['pen-twin-face','pen-ring-dot']:twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
+const stages=rowDot?['pen-flag-pocket','pen-row-dot']:pocket?['pen-ring-dot','pen-flag-pocket']:ringDot?['pen-twin-face','pen-ring-dot']:twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
@@ -34,7 +36,7 @@ for(const page of pages){
 	for(const k of ['bars','beams','ledgers','flags'])assert.deepEqual(a.e[k],b.e[k])
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const proofs=candidates(a.d,im)
-	const isolated=ringDot?proofs.filter(p=>p.kind==='masă').length:0
+	const isolated=rowDot?proofs.length:ringDot?proofs.filter(p=>p.kind==='masă').length:0
 	for(const k of ['hyp','tp','found'])assert.equal(a.e.dots[k]+isolated,b.e.dots[k])
 	assert.equal(a.e.dots.fp,b.e.dots.fp)
 	assert.deepEqual(a.e.dots.fpSrc,b.e.dots.fpSrc)
@@ -63,7 +65,7 @@ for(const page of pages){
 			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head&&(q.contour||q.edges).includes(id)))
 		}
 		const head=byId.get(new Map(b.trace.heads).get(p.head)),stem=new Map(b.trace.stems).get(p.keep??p.stem)
-		assert.equal(head.cls,pocket?'noteheadFull':'noteheadHalf')
+		assert.equal(head.cls,flagged?'noteheadFull':'noteheadHalf')
 		if(pocket){
 			assert(b.trace.flagLinks.some(([id,f,k])=>id===p.stem&&head.out.includes(f)&&k===p.flags))
 			for(const face of p.faces){
@@ -74,7 +76,8 @@ for(const page of pages){
 		}
 		assert(head.out.includes(stem))
 		const dots=head.out.filter(i=>byId.get(i).cls==='augmentationDot').length
-		if(ringDot){
+		if(rowDot)assert(b.trace.flagLinks.some(([id,f,k])=>id===p.stem&&head.out.includes(f)&&k===1))
+		if(ringDot||rowDot){
 			const {maskAt}=require('../tools/muscima/mung')
 			assert.equal(dots,1)
 			const target=head.out.map(i=>byId.get(i)).find(t=>t.cls==='augmentationDot')
@@ -83,7 +86,7 @@ for(const page of pages){
 			v[Math.round(p.x)+im.width*Math.round(p.y)]=0
 			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head))
 		}
-		const fits=o=>o.hollow===!pocket&&o.d===dots&&o.flag===(pocket?p.flags:0)&&!o.count&&o.reading!=='unassigned'
+		const fits=o=>o.hollow===!flagged&&o.d===dots&&o.flag===(rowDot?1:pocket?p.flags:0)&&!o.count&&o.reading!=='unassigned'
 		assert(!a.ev.find(t=>t.stem===(p.keep??p.stem)).options.some(fits))
 		const event=b.ev.find(t=>t.stem===(p.keep??p.stem))
 		assert(event.options.some(fits))
