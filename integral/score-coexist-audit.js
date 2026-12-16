@@ -8,7 +8,7 @@ const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {source:dir,dir:input}=require('./score-source')
 const out=input+'coexist/'
-const reports=[],seen=new Set()
+const uniformTrials=[],reports=[],seen=new Set()
 const compareInk=process.argv.includes('--compare-ink')
 const duplicates=[],discrepancies=[],rawSeen=new Set()
 let appearances=0,pending=0
@@ -36,6 +36,34 @@ for(const page of pages){
 			assert.deepEqual(missing,[q.index])
 		}
 		assert(c.witnesses.length)
+		if(c.uniform){
+			const {ticks,order,previous,priorWitnesses}=c.uniform
+			assert(!c.pending.length&&previous.length&&priorWitnesses.length)
+			assert.equal(order.length,c.ids.length)
+			assert(order.every(([a],j)=>!j||order[j-1][1]===a))
+			assert.deepEqual(order.map(t=>t.join()).sort(),c.ids.map(i=>v.systems[i].bars.join()).sort())
+			const domains=c.ids.flatMap(i=>v.systems[i].sides.map(j=>new Set(o.sides[j].readings
+				.filter(t=>t.events?.length===v.sides[j].events.length&&t.events.length)
+				.map(t=>v.sides[j].options[t.option].ticks))))
+			assert.deepEqual([...domains[0]].filter(t=>domains.every(d=>d.has(t))),[ticks])
+			assert(c.readings.every(t=>t.result.witnesses[0].ticks===ticks))
+			for(const prior of previous){
+				const old=prior.result.witnesses[0]
+				const current=c.readings.find(t=>t.id===prior.id)
+				assert.equal(current.source,'uniform')
+				assert(current.assumptions.includes('constant-meter'))
+				assert.notEqual(old.ticks,ticks)
+				const changed=[]
+				for(const part of old.parts){
+					const next=current.result.witnesses[0].parts.find(p=>p.index===part.index).readings[0]
+					for(const e of part.readings[0].events){
+						const q=next.events.find(t=>t.id===e.id)
+						if(q?.ticks!==e.ticks)changed.push({staff:part.staff,ref:e.ref,from:e.ticks,to:q?.ticks})
+					}
+				}
+				uniformTrials.push({page,bars:prior.result.bars,ticks,previous:old.ticks,changed})
+			}
+		}
 		const groups=new Map(),eventIds=new Map()
 		for(const {id,result,source,review,control,flagProof,assumptions} of c.readings){
 			const checks=compare(d,trace,gt,m,v,o,{chords:true,revision:review?.event})
@@ -147,6 +175,7 @@ for(const page of pages){
 	}
 }
 const result={pages:pages.length,intervals:reports.length,pending,appearances,distinct:seen.size,reports}
+if(uniformTrials.length)result.uniformTrials=uniformTrials
 if(compareInk){
 	result.raw={intervals:reports.filter(t=>t.rawMatch).length,distinct:rawSeen.size,discrepancies}
 	result.duplicates=duplicates

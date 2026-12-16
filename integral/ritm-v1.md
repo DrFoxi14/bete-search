@@ -341,3 +341,13 @@ Pe W-01, în această ramură, semnul din spațiul dintre portative pierde o loc
 | Măști duplicate cu aceleași legături reunite | 17 | 299 |
 
 În sistemele analizate, trei intervale nu au încă o ordine monofonică completă, W-01 între 8 și 11, W-07 între 17 și 14 și W-43 între 2 și 27. Aceste intervale sunt doar o parte din pagini. Niciun rezultat condiționat nu este exportat ca partitură definitivă.
+
+### Continuitatea metrului și semne izolate cu ramuri
+
+Reproducere cu `sh integral/pen-radial-mark.sh`, după etapa semnelor dintre portative. Într-o componentă izolată, două ramuri ale aceleiași mase au fost citite ca tijă, iar alte ramuri și trasee interne ca linii suplimentare. Nu există contact cu alt cap sau cu o grindă. Interpretarea alternativă păstrează semnul fără identitate muzicală și arhivează citirea inițială. Pe W-01, referința conține în acea zonă un semn specific instrumentului, ID 530. Motorul nu îi atribuie automat o funcție de pedală.
+
+Pe toate cele 15 pagini, localizările false scad de la 224 la 223 pentru capete, de la 205 la 204 pentru tije și de la 207 la 202 pentru liniile suplimentare. Corespondențele anterioare se păstrează, inclusiv 378 de linii suplimentare. Auditul verifică retragerea propunerii la întreruperea fiecărei muchii. Cele 24 de scene sintetice includ rotații, înclinări, ramuri prelungite spre alte joncțiuni și linii revendicate de un al doilea cap.
+
+**Ipoteză infirmată.** Între barele 8 și 11, acceptarea tuturor nivelurilor propuse produce 88 de unități pe ambele portative. Auditul brut respinge lectura. Egalitatea totalurilor între portative nu este suficientă. Sub ipoteza măsurilor complete, monofonice și cu metru constant, domeniile ordonate pentru 7–10, 10–8 și 8–11 sunt {96}, {96} și {88,96}. Intersecția este {96}. Duratele tijelor 79 și 77 trec de la 4 la 8 unități, iar cea a tijei 117 de la 8 la 16 unități. Citirea de 88 și martorul ei comun rămân în fișierul de diagnostic. O anacruză sau o schimbare de metru ar necesita o analiză separată.
+
+Cu opțiunea `--uniform`, cele trei măsuri consecutive au 47 de evenimente conforme cu adnotările brute, inclusiv 17 noi. În V1 sunt acum 17 intervale conforme cu datele brute și 305 evenimente distincte. După reunirea măștilor duplicate sunt 18 intervale și 316 evenimente distincte. Două intervale din sistemele analizate sunt în așteptare, W-07 și W-43. Verificarea fără steaguri a păstrat toate cele 1910 alternative verificabile. Acoperirea este parțială, iar lectura de 96 este condiționată. Testele resping alegerea unui total în caz de egalitate între variante, portative schimbate, măsuri incomplete și succesiuni de bare incompatibile.

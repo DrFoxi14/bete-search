@@ -35,6 +35,13 @@ for(const page of pages){
 			else if(tracks?.results.find(same)?.unique)readings.push({id,source:'tracks',assumptions:tracks.assumptions,result:tracks.results.find(same)})
 			else pending.push(id)
 		}
+		const alternate=process.argv.includes('--uniform')&&require('./score-uniform').uniform(m,v,o,chain,readings)
+		if(alternate){
+			const {previous,ticks,order,witnesses}=alternate
+			console.log(page,'constant-meter',order,ticks)
+			return {ids:chain.ids,readings:alternate.readings,pending,witnesses,diagnostics:[],
+				uniform:{previous,ticks,order,priorWitnesses:coexist(v,chain,readings)}}
+		}
 		const witnesses=coexist(v,chain,readings)
 		console.log(page,readings.map(t=>t.id+'-'+t.source),pending,witnesses.length,witnesses[0]?.events.length)
 		return {ids:chain.ids,readings,pending,witnesses,diagnostics:pending.map(id=>diagnose(v,o,id))}
