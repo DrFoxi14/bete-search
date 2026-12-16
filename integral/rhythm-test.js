@@ -47,6 +47,8 @@ reject('disconnected',r=>{
 for(const kind of ['punte-deschisă','grindă-ambiguă','cap-sau-acord','contradicție-umplere','steag-ambiguu']){
 	reject(kind,r=>r.signals.push({kind,stems:[5]}))
 }
+reject('head-beam-conflict',r=>r.signals.push({kind:'ramură-de-acord',stems:[4],competingBeams:[99]}))
+reject('head-beam-conflict',r=>r.signals.push({kind:'ramură-de-acord',stems:[99],competingBeams:[6]}))
 reject('detached-head',r=>r.links.headStem[0].contact='detached')
 for(const stage of ['detached-ring','paired-dots','detached-fork']){
 	reject('detached-head',r=>{

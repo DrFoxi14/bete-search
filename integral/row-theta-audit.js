@@ -7,6 +7,7 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {stages,name}=require('./beam-stages').select('row-theta')
+const full=name==='chord-row-forks'
 const paired=name==='paired-dots',detached=name==='detached-fork'||name==='detached-ring'||paired
 const counts={groups:0,before:0,after:0},report=[]
 for(const page of pages){
@@ -19,7 +20,7 @@ for(const page of pages){
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
 	const appended=next.r.signals.slice(old.r.signals.length)
-	const changes=appended.filter(t=>t.kind===(['rim-carrier','rim-outside','rim-relay'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat'))
+	const changes=appended.filter(t=>t.kind===(full?'ramură-de-acord':['rim-carrier','rim-outside','rim-relay'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat'))
 	assert.equal(appended.length,changes.length*(paired?3:1))
 	const n=changes.length,x=old.e,y=next.e
 	for(const g of groups){
@@ -52,7 +53,7 @@ for(const page of pages){
 		const {proof:c,before,heads:[id]}=signal
 		const [stem]=signal.stems,shaft=mapped.get(stem),ref=byId.get(after.get(id))
 		assert.equal(byId.get(shaft).cls,'stem')
-		assert.equal(ref.cls,'noteheadHalf')
+		assert.equal(ref.cls,full?'noteheadFull':'noteheadHalf')
 		assert(ref.out.includes(shaft))
 		assert(x.heads.fn.some(t=>t.id===ref.id))
 		recovered.push(ref.id)
@@ -75,8 +76,26 @@ for(const page of pages){
 		const link=restored.links.headStem.pop()
 		assert(link.hypothesis&&link.stemId===stem&&link.headId===id)
 		const h=restored.heads.pop()
-		assert(h.id===id&&h.hypothesis&&h.hollow&&h.duration===null)
+		assert(h.id===id&&h.hypothesis&&h.hollow===!full&&h.duration===null)
 		assert.deepEqual(h.stems,[stem])
+		if(full){
+			const g=next.input.res.graph
+			const inside=([x,y])=>{
+				const u=Math.round(x)-ref.left,v=Math.round(y)-ref.top
+				return u>=0&&v>=0&&u<ref.w&&v<ref.h&&ref.mask[u+v*ref.w]
+			}
+			assert(inside([h.x,h.y]))
+			assert.deepEqual(signal.competingBeams,old.r.beams.filter(t=>t.lineIds.includes(c.proof.branchLine)).map(t=>t.id).sort((a,b)=>a-b))
+			assert.equal(changes.filter(t=>t.stems.includes(stem)).length,2)
+			for(const i of c.proof.edges){
+				const e=g.edges.find(t=>t.id===i),points=e.points.slice()
+				for(const v of c.proof.tips)if(e.a===v||e.b===v){
+					assert.equal(g.nodes[v].pixels.length,1)
+					points[e.a===v?0:points.length-1]=g.nodes[v].pixels[0]
+				}
+				assert(points.every(inside))
+			}
+		}
 		assert.deepEqual(restored.signals.pop(),signal)
 		const dotLinks=[]
 		if(paired){
@@ -109,7 +128,8 @@ for(const page of pages){
 	expected.tpMain+=n
 	expected.idsr+=n
 	expected.fn=expected.fn.filter(t=>!recovered.includes(t.id))
-	expected.fillConf.noteheadHalf.gol+=n
+	if(full)expected.fillConf.noteheadFull.plin+=n
+	else expected.fillConf.noteheadHalf.gol+=n
 	assert.deepEqual(y.heads,expected)
 	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr+n,ok:x.headStem.ok+n,recalled:x.headStem.recalled+n,
 		bothFound:x.headStem.bothFound+n,foundIds:[...x.headStem.foundIds,...links.reverse()]})

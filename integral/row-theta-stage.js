@@ -14,6 +14,25 @@ for(const page of pages){
 		const {proof:p,staff}=c
 		const id=1+Math.max(...r.heads.map(q=>q.id))
 		const stem=c.stem??1+Math.max(...r.stems.map(q=>q.id))
+		if(name==='chord-row-forks'){
+			const s=r.stems.find(t=>t.id===stem),before=structuredClone(s)
+			const root=g.nodes[p.root],far=g.nodes[p.far]
+			const x=(root.x+far.x)/2,y=(root.y+far.y)/2
+			const points=g.edges.filter(e=>p.edges.includes(e.id)).flatMap(e=>e.points)
+			const size=[0,1].map(k=>{
+				const a=points.map(pt=>pt[k])
+				return (Math.max(...a)-Math.min(...a)+1)/r.frame.S
+			})
+			r.heads.push({id,x,y,staff,size,hollow:false,stems:[stem],hypothesis:true,alternatives:[],duration:null})
+			s.heads.push(id)
+			s.hypothesis=true
+			s.branchContacts=[...(s.branchContacts||[]),{head:id,node:p.root}]
+			r.links.headStem.push({stemId:stem,headId:id,hypothesis:true,contact:name})
+			r.signals.push({kind:'ramură-de-acord',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
+				competingBeams:p.competingBeams,
+				note:p.competingBeams.length?'Aceeași primitivă aparține și unei ipoteze de grindă. Durata rămâne deschisă.':'Două ramuri ale aceleiași tije între continuările rândurilor. Durata și conflictele existente rămân deschise.'})
+			continue
+		}
 		const fs=p.faces.map(i=>g.faces[i]),runs=fs.flatMap(f=>f.runs)
 		const xs=runs.flatMap(([,a,b])=>[a,b]),ys=runs.map(([y])=>y)
 		const extent=a=>(Math.max(...a)-Math.min(...a)+1)/r.frame.S

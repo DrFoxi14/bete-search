@@ -31,6 +31,8 @@ function projection(old,r,closures=new Map()){
 			if(!equal(b.stems,r.links.beamStem.filter(t=>t.beamId===b.id).map(t=>t.stemId)))issues.add('beam-links')
 		}
 		for(const signal of r.signals||[]){
+			if(signal.kind==='ramură-de-acord'&&signal.competingBeams?.length&&
+				(signal.stems.some(id=>members.includes(id))||bars.some(b=>signal.competingBeams.includes(b.id))))issues.add('head-beam-conflict')
 			if(!signal.stems?.some(id=>members.includes(id)))continue
 			if(signal.kind==='punte-deschisă'&&closures.has(signal)){
 				bridges.push({signal,proof:closures.get(signal)})

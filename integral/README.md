@@ -1865,3 +1865,15 @@ V1 confirmă capul gol 0, tija 141 și legătura lor pe W-47. Cu punctele calcul
 Se ajunge la 2277/2542 capete principale, 2201/2337 tije și 2249/2540 legături cap–tijă. Localizările false rămân 320 de capete și 293 de tije, cu opt legături greșite și 369 neverificabile. Se păstrează toate potrivirile anterioare, 292/471 grupuri complete structural și raportul ritmic, cu 49 de grupuri condiționale și zero erori observate.
 
 Celelalte patru cazuri rămân deschise. Pe W-43, capetele 47 și 119 aparțin fiecare unui acord de trei note cu o tijă deja localizată. Pe W-37, capul 1 și tija 54 sunt separate. La grinda 272 pe W-04, rotunjirea afectează o ramură terminală, iar două dintre cele trei note legate de grindă încă lipsesc. Niciuna dintre aceste patru referințe nu este contabilizată ca recuperată.
+
+### Două ramuri de acord pe rânduri consecutive
+
+După detached-fork se rulează `sh integral/chord-row-forks.sh`. Pe același traseu de tijă, două ramuri distincte leagă continuările rândurilor consecutive ale portativului. Fiecare are o bifurcație terminală cu cerneală verificată pe imagine. Etapa cere legătura ambelor joncțiuni cu capul deja localizat și respinge perechea dacă o altă tijă revendică aceleași muchii. Dimensiunile raportate provin din punctele ramurilor după detecție.
+
+Pe W-43, adnotările confirmă capetele pline 47 și 48 pe tija 337, alături de capul 49 deja localizat. Centrele și cele 33, respectiv 35 de eșantioane ale ramurilor cu pixeli terminali reali sunt în măștile corespunzătoare. Sunt două capete dintr-un singur acord. Cele 19 întreruperi simulate ale cernelii și introducerea unei tije concurente resping perechea. Transpunerea cadrului și a imaginii păstrează rezultatul pe cele 15 pagini.
+
+Acordul nu este rezolvat muzical. Capul 49 este încă interpretat drept gol, deși referința îl marchează plin. Primitiva 540 a ramurii capului 48 este revendicată și de ipoteza de grindă 0. Motorul păstrează această contradicție ca head-beam-conflict și nu emite evenimente ritmice pentru grup. Testele acoperă atât tija, cât și grinda concurentă. Avertismentul privind portativul se păstrează.
+
+Pe V1 se ajunge la 2279/2542 capete principale și 2251/2540 legături cap–tijă. Rămân 320 de capete false, 293 de tije false, opt relații cap–tijă greșite și 369 neverificabile. Nicio potrivire anterioară nu se pierde. Cele 49 de grupuri ritmice condiționale rămân identice, cu zero erori observate. Se păstrează 292/471 grupuri complete structural.
+
+În al doilea acord de pe W-43, motorul asociază două fragmente distincte aceleiași tije de referință 436. O ipoteză de steag revendică inclusiv traseul capului 119 și porțiuni din linia suplimentară. Capul 119 rămâne nerezolvat.
