@@ -4,8 +4,8 @@ const {supported}=require('./anchor-cycle')
 // boundary through that region, including a possible one-edge loop.
 function ring(g,m,f,im){
 	if(f.boundary.masses.length!==1||f.boundary.masses[0]!==m)return false
-	const degree=new Map(),edges=f.boundary.edges.map(i=>g.edges[i]),links=[]
-	if(!edges.length)return false
+	const degree=new Map(),edges=f.boundary.edges.map(i=>g.edges[i]?.id===i?g.edges[i]:g.edges.find(e=>e.id===i)),links=[]
+	if(!edges.length||edges.includes(undefined))return false
 	for(const e of edges){
 		const ends=[]
 		for(const i of [e.a,e.b]){
