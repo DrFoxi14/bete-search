@@ -2705,3 +2705,11 @@ Capetele false scad de la 286 la 284 și tijele false de la 261 la 259. Legătur
 Cu `sh integral/shaft-boundaries.sh` după `boundary-loops`, fiecare rând interior are două ramuri distincte, exterioare drumului tijei. Un rând lipsă la extremitate impune două vârfuri libere și capetele propuse între ele în ordinea portativului. Prima variantă admitea și o tijă de pe W-21 care se oprește pe rând, cu capul situat dincolo de extremitate. Am respins-o. Păstrăm nota ca interpretare concurentă și suspendăm durata numerică în patru cazuri. Limita nu închide automat măsura.
 
 Pe 15 pagini recuperăm barele 161 pe W-33, 89 pe W-37, 538 pe W-45 și 52 pe W-48. Din 675 de eșantioane, 674 se află în măștile corespunzătoare. Acoperirea crește de la 270 la 274/309, cu cinci false în ambele variante. Celelalte localizări, legăturile și proiecțiile ritmice se păstrează. Verificări cu 19 întreruperi, 17 retrageri de martori, transpunere pe fiecare pagină și restaurare exactă. Raport în `data/int-results/shaft-boundaries.json`.
+
+### Trasee cu bifurcație terminală, buclă sau contact la extremitate
+
+Rulare cu `sh integral/fork-boundaries.sh` după `shaft-boundaries`. Pentru o primitivă liberă, separăm în memorie frunzele unei bifurcații terminale și buclele locale de drumul prin rândurile interioare. Păstrăm muchiile în dovadă, inclusiv ambele frunze. Nu alegem o continuare. Un contact cu o altă trăsătură este permis numai la o extremitate fără ramuri de rând. Trei continuări neterminale la aceeași joncțiune lasă rândul ambiguu, cum s-a întâmplat pe W-07. Ipotezele păstrează lista contactelor exterioare absente.
+
+Pe W-37 recuperăm bara 113, pe W-40 bara 490, iar pe W-48 barele 49 și 58. Toate cele 587 de eșantioane se află în măștile corespunzătoare. V1 trece de la 274 la 278/309 bare, cu aceleași cinci false. Testele acoperă 16 variante de graf, 15 transpuneri, 22 de întreruperi, 14 retrageri de martori și restaurarea. Raport în `data/int-results/fork-boundaries.json`.
+
+Față de `boundary-loops`, cele două etape au recuperat opt localizări de bare. Recensământul ritmic este identic pe V1. Rămân 316/471 grupuri complete structural, 180 verificate ritmic și zero valori greșite în audit. Localizarea barelor nu stabilește automat limitele muzicale ale măsurilor.
