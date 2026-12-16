@@ -3,7 +3,7 @@ const {evidence,chain}=require('./beam-lanes')
 const {cycle}=require('./accidental-cycle')
 const ends=e=>[e.a,e.b]
 const ids=a=>[...new Set(a.map(e=>e.id))].sort((a,b)=>a-b)
-function detachedRings(ctx,im){
+function detachedRings(ctx,im,partner){
 	const {g,r,rows,free}=ctx
 	const {byId,incident,valid,ink,strokes}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
@@ -29,7 +29,7 @@ function detachedRings(ctx,im){
 			cross.push(common[0])
 			support.push(...sides)
 		}
-		if(conflict||cross.length<2||support.some(e=>occupied.has(e.id))||!valid([...support,...shaft]))continue
+		if(conflict||cross.length<(partner?1:2)||support.some(e=>occupied.has(e.id))||!valid([...support,...shaft]))continue
 		const hs=r.heads.filter(h=>h.staff===staff),bars=r.barlines.filter(t=>t.staves.includes(staff))
 		const band=p=>st.rows.filter(l=>V(p)>l.a+l.b*U(p)).length
 		const blocks=(a,b)=>hs.some(h=>a<=U(h)&&U(h)<=b)||bars.some(t=>a<=t.U&&t.U<=b)
@@ -37,7 +37,9 @@ function detachedRings(ctx,im){
 		if(blocks(Math.min(...zone),Math.max(...zone)))continue
 		for(const f of g.faces){
 			if(f.boundary.masses.length||!f.runs.length)continue
-			if(blocks(Math.min(...zone,U(f)),Math.max(...zone,U(f))))continue
+			const left=Math.min(...zone,U(f)),right=Math.max(...zone,U(f))
+			if(!partner&&blocks(left,right))continue
+			if(partner&&bars.some(t=>left<=t.U&&t.U<=right))continue
 			const tips=[path[0],path.at(-1)]
 			const roots=tips.filter(i=>incident[i].length===1&&(V(f)-V(g.nodes[i]))*(V(g.nodes[tips.find(j=>j!==i)])-V(g.nodes[i]))<0)
 			if(roots.length!==1)continue
@@ -59,7 +61,9 @@ function detachedRings(ctx,im){
 			if(!rim.some(e=>e.lineIds.some(i=>free(i)&&ink(i).includes(e))))continue
 			const startBand=band(g.nodes[root])
 			if(startBand!==band(f)&&!vertices.some(i=>band(g.nodes[i])===startBand)&&!levels.some(l=>[startBand-1,startBand].includes(Number(l.split('/')[1]))))continue
-			options.push({staff,stem:null,proof:{faces:[f.id],stroke:u.id,root,tip,line:lines[0],shaft:ids(shaft),rim:ids(rim),support:ids([...support,...sides])}})
+			const peer=partner?.({ctx,im,staff,hs,bars,left,right,band,U,V,f,root,tip,incident,byId,valid,ink,occupied})
+			if(partner&&!peer)continue
+			options.push({staff,stem:null,proof:{peer,faces:[f.id],stroke:u.id,root,tip,line:lines[0],shaft:ids(shaft),rim:ids(rim),support:ids([...support,...sides])}})
 		}
 	}
 	return options.filter(c=>!options.some(t=>t!==c&&(t.proof.stroke===c.proof.stroke||t.proof.faces[0]===c.proof.faces[0]||t.proof.rim.some(i=>c.proof.rim.includes(i))))).sort((a,b)=>a.proof.stroke-b.proof.stroke)

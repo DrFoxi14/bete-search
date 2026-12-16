@@ -39,6 +39,19 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
+		if(p.peer){
+			for(const i of [p.peer.single,p.peer.mass]){
+				const [y,x]=g.masses[i].runs[0]
+				change(x,y,true)
+				r.symbols.push({masses:[i]})
+				reject()
+				r.symbols.pop()
+			}
+			for(const i of p.peer.edges){
+				const e=g.edges.find(t=>t.id===i)
+				change(...e.points[Math.floor(e.points.length/2)],true)
+			}
+		}
 		const f=g.faces[p.faces[0]]
 		const [y,x]=f.runs[0]
 		change(x,y,false)

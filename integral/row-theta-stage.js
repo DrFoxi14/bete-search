@@ -17,7 +17,7 @@ for(const page of pages){
 		const fs=p.faces.map(i=>g.faces[i]),runs=fs.flatMap(f=>f.runs)
 		const xs=runs.flatMap(([,a,b])=>[a,b]),ys=runs.map(([y])=>y)
 		const extent=a=>(Math.max(...a)-Math.min(...a)+1)/r.frame.S
-		const detached=name==='detached-ring'
+		const detached=name==='detached-ring'||name==='paired-dots'
 		const x=fs.reduce((v,f)=>v+f.x,0)/fs.length,y=fs.reduce((v,f)=>v+f.y,0)/fs.length
 		r.heads.push({id,x,y,faces:p.faces,staff,size:[extent(xs),extent(ys)],hollow:true,stems:[stem],
 			hypothesis:true,alternatives:[],duration:null})
@@ -49,6 +49,12 @@ for(const page of pages){
 			for(const key of ['u','vTop','vBottom','length'])delete s[key]
 		}
 		r.links.headStem.push({stemId:stem,headId:id,hypothesis:true,contact:name})
+		if(p.peer){
+			for(const [q,b,m] of [[id,stem,p.peer.single],[p.peer.head,p.peer.stem,p.peer.mass]]){
+				r.signals.push({kind:'punct-ambiguu',heads:[q],stems:[b],dots:1,items:[{kind:'masă',id:m}],
+					hypothesis:true,readings:['fără punct','1 punct'],note:'Două mase în ordinea capetelor. Durata rămâne deschisă.'})
+			}
+		}
 		r.signals.push({kind:detached?'contur-detașat':'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
 			note:detached?'Tija și conturul nu au contact în graf. Asociere condiționată de ordinea evenimentelor, fără durată.':'Două goluri separate de un rând comun. Durată nedeterminată.'})
 	}
