@@ -544,6 +544,7 @@ function evalPage(page, outDir, trace = null, { useInkPaths = false } = {}) {
 	if (trace) {
 		trace.heads = [...h2g].map(([id, n]) => [id, n.id]);
 		trace.stems = [...s2g].map(([id, n]) => [id, n.id]);
+		if (trace.ledgerIds) trace.ledgerIds.push(...[...ledFound].map(n => n.id));
 		trace.stemIds = [...stemFound].map(n => n.id);
 		trace.beams = [...b2g].map(([id, ns]) => [id, ns.map(n => n.id)]);
 	}

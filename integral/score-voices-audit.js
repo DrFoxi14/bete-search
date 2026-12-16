@@ -14,6 +14,7 @@ const sorted=a=>[...a].sort((a,b)=>a-b)
 for(const page of pages){
 	counts.pages++
 	const m=read(page+'.fill'),v=read(page+'.voices')
+	let relations
 	const trace={}
 	evalPage(page,source,trace)
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
@@ -69,7 +70,17 @@ for(const page of pages){
 				const choice=m.vars[id].choices[picks.get(id)]
 				if(choice.reading!=='unassigned')return true
 				assert.equal(choice.ticks,'0')
-				assert(m.vars[id].kind==='rest'||m.vars[id].kind==='stem'&&choice.header)
+				if(m.vars[id].kind!=='rest'){
+					assert.equal(m.vars[id].kind,'stem')
+					if(!choice.header){
+						relations??=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8')).relations
+						const witnesses=relations.signals.filter(t=>t.source==='pen-ledger-ring'&&t.stems.includes(m.vars[id].ref))
+						assert.equal(witnesses.length,1)
+						assert.deepEqual(witnesses[0].heads,m.vars[id].heads)
+						assert.equal(witnesses[0].proof.ledgers.length,2)
+						assert.equal(witnesses[0].proof.faces.length,2)
+					}
+				}
 				return false
 			})
 			assert.deepEqual(sorted(o.voices.flat()),sorted(present))
