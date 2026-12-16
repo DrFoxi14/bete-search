@@ -3027,3 +3027,26 @@ O ramură de grindă poate continua până la a doua tijă pe o muchie atribuit�
 Pe cele 15 pagini V1, auditul compară traseele fiecărei propuneri și identitățile acoperite pe pagină. O singură propunere cap–tijă fără potrivire unică dispare, de la 6027 la 6026. Nicio propunere nouă. Acoperirea detectorului experimental rămâne la 1154 legături cap–tijă, 18 grinzi și 7 steaguri distincte. Nicio modificare în reconstrucția muzicală activă.
 
 Toate cele 84 de scene de bază trec exact. În stres, 156/168 sunt exacte față de 145/168 anterior. Alte nouă conțin configurația cerută împreună cu propuneri suplimentare. Trei o ratează, un cap gol cu tijă și două perechi cu grindă înclinată. Comparația verifică separat fiecare scenă pentru pierderea unei configurații sau a unei potriviri exacte.
+
+### Transferul traseelor de pix în graful V1
+
+Rulare cu `sh integral/pen-transfer.sh` după `ledger-fragments`. Etapa citește imaginea și grafurile, iar evaluatorul citește adnotările separat. Fișierele noi sunt în `data/int-results/integral-pen-transfer` și `data/int-results/integral-rhythm-pen-transfer`. Intrările anterioare rămân intacte.
+
+La o punte deschisă cer două ancore pline deja legate de tije distincte, o primitivă comună pe traseul grinzii și incidență la capetele libere. Când un cap gol concurent se află în interiorul unui circuit format de grindă și portativ, arhivez interpretarea veche împreună cu legăturile ei. Contactul unei tije interioare cere un traseu continuu pe imagine. Absența unui asemenea martor lasă contactul deschis. În grupul modificat, tija 48 de pe pagina W-47 are o întrerupere vizibilă. Cele trei contacte susținute sunt confirmate în V1. Grupul nu produce evenimente ritmice.
+
+Pentru steaguri cer acordul celor două grafuri asupra capului plin și capătului liber al tijei, o traversare a portativului, o ramură cu cerneală proprie și trăsături neexplicate compatibile. Pe W-21 și W-27 apar câte o ipoteză nouă cu tija și nivelul confirmate de adnotări. Lectura fără steag rămâne posibilă.
+
+| Indicator V1 | ledger-fragments | pen-transfer |
+|---|---:|---:|
+| Capete principale găsite | 2336 | 2336 |
+| Capete false | 268 | 267 |
+| Tije găsite | 2220 | 2220 |
+| Tije false | 243 | 243 |
+| Grinzi găsite | 626 | 627 |
+| Grinzi false | 24 | 24 |
+| Legături tijă–grindă regăsite | 1660 | 1663 |
+| Legături tijă–grindă greșite | 15 | 15 |
+| Steaguri regăsite | 97 | 99 |
+| Ipoteze false de steag | 107 | 107 |
+
+Pe paginile schimbate, rezultatul muzical vechi este păstrat în `priorBrain`. Duratele afectate rămân nule. Etapa produce o proiecție ritmică separată, fără regenerarea întregii partituri sau modificarea executabilului C++. Auditul verifică păstrarea identităților găsite, rezultatele pe fiecare pagină, absența evenimentelor pentru grupul deschis și retragerea propunerilor dacă se întrerupe cerneala ori se dublează traseele concurente.
