@@ -18,7 +18,7 @@ for(const page of pages){
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
 	const changes=next.r.signals.slice(old.r.signals.length)
-	assert(changes.every(t=>t.kind==='contur-traversat'))
+	assert(changes.every(t=>t.kind===(name==='detached-ring'?'contur-detașat':'contur-traversat')))
 	const n=changes.length,x=old.e,y=next.e
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)
@@ -59,7 +59,9 @@ for(const page of pages){
 		assert.deepEqual(restored.stems[index].heads,[...(before.heads||[]),id])
 		if(c.stem==null){
 			assert(!old.trace.stemIds.includes(shaft))
-			assert.equal(restored.stems.pop().id,stem)
+			const addedStem=restored.stems.pop()
+			assert.equal(addedStem.id,stem)
+			if(name==='detached-ring')assert(addedStem.headPoint===null&&addedStem.detachedEnd&&addedStem.hypothesis)
 			const k=restored.unexplained.findIndex(t=>t.kind==='trăsătură'&&t.id===c.proof.stroke)
 			assert.equal(restored.unexplained[k].assignedStem,stem)
 			restored.unexplained[k]=before

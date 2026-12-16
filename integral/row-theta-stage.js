@@ -17,7 +17,8 @@ for(const page of pages){
 		const fs=p.faces.map(i=>g.faces[i]),runs=fs.flatMap(f=>f.runs)
 		const xs=runs.flatMap(([,a,b])=>[a,b]),ys=runs.map(([y])=>y)
 		const extent=a=>(Math.max(...a)-Math.min(...a)+1)/r.frame.S
-		const x=(fs[0].x+fs[1].x)/2,y=(fs[0].y+fs[1].y)/2
+		const detached=name==='detached-ring'
+		const x=fs.reduce((v,f)=>v+f.x,0)/fs.length,y=fs.reduce((v,f)=>v+f.y,0)/fs.length
 		r.heads.push({id,x,y,faces:p.faces,staff,size:[extent(xs),extent(ys)],hollow:true,stems:[stem],
 			hypothesis:true,alternatives:[],duration:null})
 		const a=g.nodes[p.root],b=g.nodes[p.tip],contact=[a.x,a.y]
@@ -27,7 +28,7 @@ for(const page of pages){
 			before=structuredClone(u)
 			u.assignedStem=stem
 			r.stems.push({id:stem,lineId:p.line,lineIds:[p.line],staff,heads:[id],beams:[],beamCount:0,
-				headPoint:contact,freePoint:[b.x,b.y],x1:a.x,y1:a.y,x2:b.x,y2:b.y,hypothesis:true,alternatives:[]})
+				headPoint:detached?null:contact,...(detached?{detachedEnd:contact}:{}),freePoint:[b.x,b.y],x1:a.x,y1:a.y,x2:b.x,y2:b.y,hypothesis:true,alternatives:[]})
 		}else if(p.mass!=null){
 			const s=r.stems.find(t=>t.id===stem)
 			before=structuredClone(s)
@@ -48,8 +49,8 @@ for(const page of pages){
 			for(const key of ['u','vTop','vBottom','length'])delete s[key]
 		}
 		r.links.headStem.push({stemId:stem,headId:id,hypothesis:true,contact:name})
-		r.signals.push({kind:'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
-			note:'Două goluri separate de un rând comun. Durată nedeterminată.'})
+		r.signals.push({kind:detached?'contur-detașat':'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
+			note:detached?'Tija și conturul nu au contact în graf. Asociere condiționată de ordinea evenimentelor, fără durată.':'Două goluri separate de un rând comun. Durată nedeterminată.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
