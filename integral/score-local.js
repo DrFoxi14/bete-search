@@ -1,0 +1,102 @@
+'use strict'
+const {sequence}=require('./score-ordered')
+const {side}=require('./score-voices')
+const intersect=domains=>domains[0].filter(t=>domains.every(d=>d.includes(t)))
+const times=s=>[...new Set(s.options.map(o=>o.ticks))].sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0)
+
+// Consecutive physical boundaries on each staff. No inferred page edges,
+// pickups, missing bars or bar membership from a neighbouring staff.
+function local(r,m){
+	const sides=[],blocked=[],links=[]
+	for(const {id:staff} of r.staves){
+		const bars=r.barlines.filter(t=>t.staves.includes(staff)).sort((a,b)=>a.U-b.U||a.id-b.id)
+		const uncertain=bars.some(b=>!Number.isFinite(b.U))
+		let previous
+		for(let i=1;i<bars.length;i++){
+			const a=bars[i-1],b=bars[i],pair=[a.id,b.id],reasons=[]
+			if(uncertain||a.U>=b.U||bars[i-2]?.U===a.U||bars[i+1]?.U===b.U)reasons.push('unordered-bars')
+			const open=m.open.filter(t=>(t.staff===staff||t.staff==null)&&(!t.range||t.range[1]>=a.U&&t.range[0]<=b.U))
+			if(open.length)reasons.push('open-ownership')
+			const events=m.vars.flatMap((t,j)=>t.kind!=='beam'&&t.staff===staff&&!(t.hi<a.U||t.lo>b.U)?[j]:[])
+				.sort((x,y)=>m.vars[x].lo-m.vars[y].lo||x-y)
+			if(!events.length)reasons.push('empty')
+			if(events.some(j=>!(m.vars[j].lo>a.U&&m.vars[j].hi<b.U)))reasons.push('boundary-contact')
+			if(events.some((j,k)=>k&&m.vars[j].lo<=m.vars[events[k-1]].hi))reasons.push('overlap')
+			// Only join independent intervals. A spanning beam requires
+			// a shared assignment, not a second copy of its variable.
+			if(m.independent.some(c=>c.ids.some(j=>events.includes(j))&&c.ids.some(j=>m.vars[j].kind!=='beam'&&!events.includes(j))))reasons.push('external-contact')
+			const s=reasons.length?null:side(m,staff,events,true)
+			if(s&&!s.options.length)reasons.push('no-complete-reading')
+			if(reasons.length){
+				blocked.push({staff,bars:pair,reasons,events,open})
+				previous=undefined
+				continue
+			}
+			const readings=s.options.map((o,option)=>({option,events:sequence(m,s,o)}))
+			if(readings.some(t=>!t.events))throw Error('Missing local order')
+			const index=sides.length
+			if(previous!==undefined)links.push([previous,index])
+			previous=index
+			sides.push({...s,bars:pair,readings,shared:a.staves.some(i=>i!==staff&&b.staves.includes(i))})
+		}
+	}
+	const sync=synchronize(sides,links)
+	// A duration excess can also be simultaneous ink. Keep a separate
+	// witness per feasible partition size and assignment, never infer a
+	// particular voice identity from equality of durations.
+	const trials=[]
+	for(const {ids,requests} of sync.uniform)for(const {id,target} of requests){
+		const s=sides[id]
+		if(!s.options.some(t=>BigInt(t.ticks)>BigInt(target)))continue
+		const alt=side(m,s.staff,s.events),witnesses=[]
+		for(const t of alt.options){
+			if(t.voices.length<2||t.ticks!==target||t.voices.flat().length!==s.events.length)continue
+			const option=s.options.findIndex(q=>q.picks.every((k,j)=>k===t.picks[j]))
+			if(option<0)throw Error('Missing local assignment')
+			const voices=t.voices.map(voice=>sequence(m,s,{...t,voices:[voice]}))
+			witnesses.push({option,voices})
+		}
+		if(witnesses.length)trials.push({id,target,ids,witnesses})
+	}
+	return {unit:m.unit,conditional:true,reconstructed:false,assumptions:['local-monophony','complete-listed-inventory','no-tuplets','fixed-chords'],
+		sides,blocked,links,...sync,polyphony:{assumptions:['replace-local-monophony','complete-voices','active-beam-in-one-voice','constant-duration-across-adjacent-complete-bars'],trials}}
+}
+function synchronize(sides,links){
+	const intervals=new Map(),components=sides.map((_,i)=>new Set([i]))
+	function join(a,b){
+		const group=components[a]
+		for(const j of components[b]){
+			group.add(j)
+			components[j]=group
+		}
+	}
+	const owners=new Set()
+	for(const [i,s] of sides.entries()){
+		for(const id of s.ids){
+			if(owners.has(id))throw Error('Shared incidence outside local interval')
+			owners.add(id)
+		}
+		const key=s.bars.join()
+		if(!intervals.has(key))intervals.set(key,[])
+		intervals.get(key).push(i)
+	}
+	const domains=sides.map(times)
+	const parallel=[...intervals.values()].map(ids=>{
+		for(const j of ids)join(ids[0],j)
+		return {ids,ticks:intersect(ids.map(i=>domains[i]))}
+	})
+	for(const [a,b] of links)join(a,b)
+	const uniform=[...new Set(components)].map(group=>{
+		const ids=[...group].sort((a,b)=>a-b)
+		const ticks=intersect(ids.map(i=>domains[i]))
+		const requests=[]
+		if(!ticks.length)for(const id of ids){
+			const others=ids.filter(i=>i!==id)
+			for(const target of intersect(others.map(i=>domains[i])))requests.push({id,target,
+				deltas:domains[id].map(t=>String(BigInt(target)-BigInt(t)))})
+		}
+		return {ids,ticks,requests}
+	})
+	return {parallel,uniform,uniformAssumption:'constant-duration-across-adjacent-complete-bars'}
+}
+module.exports={local,synchronize}

@@ -16,7 +16,7 @@ flag-review row-events beam-end flag-pair group-review quarter-fork port-path fl
 flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
 row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
 interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
-row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components
 `.trim().split(/\s+/)
 const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint'.split(' '))
 const pen=k=>require('./pen-'+k)
@@ -135,7 +135,7 @@ function processPage(graph,im,onStage){
 	const results=chains.chains.flatMap((c,k)=>c.pending.map(id=>partial(m,v,o,v.timeline.chains[k],c,id,omitted)))
 	const gap=v.systems.map((_,id)=>trial(r,m,v,id)).filter(Boolean)
 	for(const q of gap)q.continuation=continuation(v,chains.chains,q)
-	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,voices:v,ordered:o,evidence:result,retired,
+	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
 		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
 		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
 		partial:{results,unit:m.unit,conditional:true,reconstructed:false,

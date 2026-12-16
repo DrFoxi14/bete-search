@@ -605,3 +605,35 @@ Pe W21, traseul propus inițial continuă pe tijă până la o intersecție cu r
 În total sunt 261 de propuneri. Toate cele 185 de potriviri au nivelul și tija confirmate prin traseu. Rămân 77 de steaguri lipsă. La 26 dintre ele perechea cap–tijă este deja găsită, la 11 numai tija, la 4 numai capul, la 35 niciunul, iar la unul lipsește perechea de referință. Rămân 17 intervale verificate condiționat pe adnotările brute și 18 după reunirea măștilor identice.
 
 Testele sintetice acoperă 48 de configurații pentru fiecare etapă, inclusiv rotații, deformări, inversări ale ordinii și eliminarea cernelii. Rularea se reproduce cu `sh integral/pen-flag-recovery.sh` pornind de la rezultatele etapei pen-flag-joint. Verificarea directă din PNG este descrisă în [rularea pe pagină](page-engine.md).
+
+## Etapa 110 · Bare din trăsături incidente și intervale locale
+
+[Analiza locală](score-local.js) pornește de la fiecare pereche de bare consecutive pe un portativ. Un interval deschis, un eveniment care intersectează limita, un acord suprapus altui eveniment sau o componentă de incidență care iese din interval împiedică această analiză monofonică. Fiecare lectură păstrează alegerile comune ale tijelor și grinzilor și însumează duratele ca numere întregi. Duratele locale rămân disponibile când se testează separat sincronizarea între portative și durata constantă între măsuri consecutive. Intervalele blocate întrerup legătura locală. Nu se deduce o semnătură de metru.
+
+În prima rulare, 168 din 366 de intervale aveau o ordine completă. Auditul a identificat intervale care cuprindeau bare interioare adnotate. [Detectorul](pen-bar-components.js) reunește trăsături libere prin vârfuri comune, cere un drum continuu între rândurile exterioare și verifică traversarea în ordine a tuturor rândurilor. Ramurile laterale trebuie să se termine liber. Nu primește adnotările sau durata căutată.
+
+Pe W48 se recuperează barele 67, 59, 51 și 45. Din eșantioanele drumurilor, 118/126, 131/133, 122/123 și 120/122 cad în măștile respective. Toate patru au separatorul și portativul confirmate. Pe V1, barele regăsite cresc de la 284 la 288 din 309, cu aceleași 5 detecții false. Auditul verifică prin segment și traseu că legăturile anterioare se păstrează. Dovezile ritmice ale tijelor rămân identice.
+
+### Ce confirmă verificarea independentă
+
+După adăugarea barelor, 170 dintre cele 370 de intervale pe portativ admit cel puțin o secvență monofonică completă în model. Acestea cuprind 898 de evenimente. Alte 200 au motive de blocare explicite. Cele 170 includ 93 de intervale pentru care niciun alt portativ nu are aceleași două bare. Un interval pe un portativ și o măsură analizată simultan pe mai multe portative sunt unități de evaluare diferite. Rezultatele se suprapun și nu se adună.
+
+| Ipoteză | Cu o variantă conformă | Cu variantă unică | Unice și conforme |
+|---|---:|---:|---:|
+| Ordine locală | 79 | 45 | 27 |
+| Durată comună între portative disponibile | 75 | 50 | 30 |
+| Durată constantă și între vecini | 40 | 31 | 15 |
+
+Auditul folosește adnotările brute. Cere identificarea portativului, intersecția ambelor bare cu măștile unor separatori consecutivi, inventarul complet în ordine, legăturile cap–tijă, tipul, grinzile, steagurile, punctele și durata. Nu verifică înălțimea muzicală și toate semnele de expresie. Unicitatea în acest tabel se referă la alegerile evenimentelor, sub ipotezele modelului. Cele 18 lecturi locale unice neconfirmate împiedică folosirea unicității ca dovadă de fidelitate.
+
+În 20 din 50 de grupuri, ipoteza de durată constantă e incompatibilă cu inventarul. Cele 36 de cereri de reverificare indică intervalul, durata comună restului grupului și diferențele cu semn. În cinci încercări există și partiții în voci de durată egală, cu grinzile active păstrate în aceeași voce. Niciuna nu trece verificarea strictă a inventarului și duratelor. Fiecare partiție este un exemplu de posibilitate aritmetică, fără identitate de voce afirmată. Câmpul `score.local` rămâne condițional și nu schimbă evenimentele exportate.
+
+Reproducere după generarea etapei pen-bar-components cu `sh integral/pen-flag-recovery.sh`
+
+```sh
+node integral/pen-bar-components-test.js
+node integral/pen-bar-components-audit.js
+node integral/score-local-test.js
+node integral/score-local-stage.js --pen-bar-components
+node integral/score-local-audit.js --pen-bar-components
+```

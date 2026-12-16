@@ -1,0 +1,100 @@
+'use strict'
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse,maskAt}=require('../tools/muscima/mung')
+const {source,dir}=require('./score-source')
+const {compare}=require('./score-sequence-reference')
+const {duration}=require('./score-duration-reference')
+const {local}=require('./score-local')
+const counts={bounds:0,blocked:0,ordered:0,events:0,groups:0,conflicts:0,requests:0}
+const reports=[],results={},trials=[]
+assert.equal(pages.length,15)
+for(const page of pages){
+	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
+	const m=read('fill'),v=read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
+	const r=data.relations,trace={}
+	assert.deepEqual(local(r,m),v)
+	const bounds=r.staves.reduce((n,t)=>n+Math.max(0,r.barlines.filter(b=>b.staves.includes(t.id)).length-1),0)
+	assert.equal(v.sides.length+v.blocked.length,bounds)
+	counts.bounds+=bounds
+	counts.blocked+=v.blocked.length
+	counts.ordered+=v.sides.length
+	counts.groups+=v.uniform.length
+	counts.conflicts+=v.uniform.filter(t=>!t.ticks.length).length
+	counts.requests+=v.uniform.flatMap(t=>t.requests).length
+	const evaluation=evalPage(page,source,trace,{useInkPaths:true})
+	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const check=compare(data,trace,gt,m,v,v,{chords:true})
+	const U=n=>(n.left+n.w/2)*r.frame.d[0]+(n.top+n.h/2)*r.frame.d[1]
+	const separators=gt.nodes.filter(n=>n.cls==='measureSeparator')
+	const marks=gt.nodes.filter(n=>/^(notehead|rest)/.test(n.cls))
+	function boundaries(s,q){
+		if(!evaluation.clefTruth.some(t=>t.staff===s.staff&&t.strict&&t.gt===q.staff))return false
+		const all=separators.filter(n=>n.out.includes(q.staff)).sort((a,b)=>U(a)-U(b))
+		const ids=s.bars.map(id=>{
+			const b=r.barlines.find(t=>t.id===id)
+			const n=Math.ceil(Math.max(Math.abs(b.x2-b.x1),Math.abs(b.y2-b.y1)))
+			const hits=all.filter(t=>t.out.some(j=>{
+				const bar=gt.byId.get(j)
+				if(!/^barline/.test(bar.cls))return false
+				for(let k=0;k<=n;k++)if(maskAt(bar,Math.round(b.x1+(b.x2-b.x1)*k/n),Math.round(b.y1+(b.y2-b.y1)*k/n)))return true
+				return false
+			}))
+			return hits.length===1?all.indexOf(hits[0]):-1
+		})
+		if(ids[0]<0||ids[1]!==ids[0]+1)return false
+		const [lo,hi]=ids.map(i=>U(all[i]))
+		const expected=marks.filter(t=>t.out.includes(q.staff)&&lo<U(t)&&U(t)<hi)
+		const actual=q.ids.flat()
+		return expected.length===actual.length&&expected.every(t=>actual.includes(t.id))
+	}
+	for(const [i,s] of v.sides.entries()){
+		counts.events+=s.events.length
+		const matches=check[i].matches.filter(q=>boundaries(s,q)&&q.ids.every((group,k)=>group.every(id=>
+			String(duration(gt,id,m.unit))===s.readings[q.option].events[k].ticks)))
+		const parallel=v.parallel.find(t=>t.ids.includes(i)),uniform=v.uniform.find(t=>t.ids.includes(i))
+		const separate=!s.shared
+		const report={page,staff:s.staff,bars:s.bars,separate,events:s.events.length}
+		for(const [key,times] of [['local',null],['parallel',parallel.ticks],['uniform',uniform.ticks]]){
+			const options=s.readings.filter(t=>!times||times.includes(s.options[t.option].ticks))
+			const signatures=new Set(options.map(t=>JSON.stringify(t.events.map(e=>e.pick))))
+			const hit=matches.some(q=>options.some(t=>t.option===q.option))
+			report[key]={readings:signatures.size,hit}
+			for(const group of separate?['all','single']:['all']){
+				const z=results[group+'-'+key]??={checked:0,available:0,unique:0,uniqueCorrect:0,uniqueEvents:0}
+				z.checked++
+				if(hit)z.available++
+				if(signatures.size===1){
+					z.unique++
+					if(hit){
+						z.uniqueCorrect++
+						z.uniqueEvents+=s.events.length
+					}
+				}
+			}
+		}
+		for(const trial of v.polyphony.trials.filter(t=>t.id===i)){
+			const compatible=[]
+			for(const w of trial.witnesses){
+				const ids=w.voices.flat().map(e=>e.id)
+				assert.deepEqual(ids.sort(),[...s.events].sort())
+				for(const voice of w.voices){
+					let end=0n
+					for(const e of voice){
+						assert.equal(e.onset,String(end))
+						assert.equal(e.pick,s.options[w.option].picks[s.ids.indexOf(e.id)])
+						end+=BigInt(e.ticks)
+					}
+					assert.equal(String(end),trial.target)
+				}
+				if(matches.some(q=>q.option===w.option))compatible.push(w.option)
+			}
+			trials.push({page,staff:s.staff,bars:s.bars,target:trial.target,compatible})
+		}
+		reports.push(report)
+	}
+}
+console.log({counts,results},trials)
+fs.writeFileSync(dir+'local-audit.json',JSON.stringify({counts,results,reports,trials}))

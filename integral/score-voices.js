@@ -32,7 +32,7 @@ function partitions(blocks){
 	return out
 }
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
-function side(m,staff,events){
+function side(m,staff,events,completeMono=false){
 	const parts=m.independent.filter(c=>c.ids.some(i=>events.includes(i)))
 	const ids=sorted(parts.flatMap(c=>c.ids)),rows=parts.flatMap(c=>c.rows.map(i=>m.rows[i]))
 	const selected=new Map(),options=[]
@@ -70,7 +70,11 @@ function side(m,staff,events){
 		}
 		if(!blocks.size)return
 		const picks=ids.map(i=>selected.get(i))
-		for(const p of partitions([...blocks.values()]))options.push({...p,picks})
+		if(completeMono){
+			const all=[...blocks.values()]
+			if(all.flatMap(b=>b.ids).length===events.length)
+				options.push({ticks:String(all.reduce((sum,b)=>sum+b.ticks,0n)),voices:[events],picks})
+		}else for(const p of partitions([...blocks.values()]))options.push({...p,picks})
 	}
 	walk(0)
 	return {staff,events,ids,options}
