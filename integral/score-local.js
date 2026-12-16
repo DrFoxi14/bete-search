@@ -58,7 +58,7 @@ function local(r,m){
 		}
 		if(witnesses.length)trials.push({id,target,ids,witnesses})
 	}
-	return {unit:m.unit,conditional:true,reconstructed:false,assumptions:['local-monophony','complete-listed-inventory','no-tuplets','fixed-chords'],
+	return {unit:m.unit,conditional:true,reconstructed:false,assumptions:['local-monophony','complete-listed-inventory','no-tuplets','fixed-chords',...(m.assumptions?.includes('exterior-signs-as-non-events')?['exterior-signs-as-non-events']:[])],
 		sides,blocked,links,...sync,polyphony:{assumptions:['replace-local-monophony','complete-voices','active-beam-in-one-voice','constant-duration-across-adjacent-complete-bars'],trials}}
 }
 function synchronize(sides,links){

@@ -737,3 +737,19 @@ node integral/pen-rest-junction-test.js
 node integral/pen-rest-junction-audit.js
 node integral/score-local-audit.js --pen-rest-junction --system-bars
 ```
+
+### Semne exterioare confundate cu note
+
+Un cap și o tijă pot fi propuse și pentru cerneala unui bemol sau a unei litere. În `pen-exterior-sign` se examinează componente întregi, inclusiv pixelii maselor, păstrând portativele și toate muchiile. O componentă izolată aflată în afara portativului poate fi o notă autentică. Ipoteza de text folosește un ciclu unic cu terminații libere la două noduri distincte, sub portativ. Dacă tija și capul au portative diferite, componenta trebuie să rămână între cele două portative vecine. Ipoteza de bemol folosește o masă cu două ramuri, înaintea următorului cap pe aceeași treaptă, fără bară intermediară.
+
+În ambele cazuri, modelul ritmic curent este condiționat de lectura semnului ca eveniment nemuzical în sensul duratei. Ipoteza de notă rămâne în istoricul semnalului și în `score.retired`, cu opțiunile ritmice anterioare. Textul și natura indicației dinamice nu sunt transcrise. Legătura propusă pentru bemol păstrează alternativa neatribuită. Nu se modifică automat înălțimea.
+
+Pe V1, un bemol de pe W05 și patru componente de text de pe W45 și W48 explică cinci perechi false. Evaluarea prin segment trece de la 206 la 201 capete false și de la 192 la 187 tije false. Evaluarea prin traseu trece de la 187 la 182 tije false. Identitățile tuturor capetelor și tijelor potrivite rămân aceleași în cele două comparații. Cele 48 de scene sintetice verifică și cazuri negative. 23 de întreruperi ale muchiilor blochează propunerile corespunzătoare.
+
+În varianta cu bare extinse, 91 din 183 de intervale ordonabile au lectura adnotată printre opțiuni. Dintre cele 45 de intervale cu lectură locală unică, 33 sunt conforme, cu 172 de evenimente. Intervalul recuperat pe W45 cuprinde nouă evenimente. Nicio potrivire anterioară nu dispare sub cele trei ipoteze de durată, cu ambele delimitări. Pe W05 asocierea dintre bemolul 530 și capul 156 este corectă. Un alt cap, 171 în adnotare, apare gol în interpretarea vizuală și plin în propunerea ritmică. Auditul continuă să respingă intervalul.
+
+```sh
+node integral/pen-exterior-sign-test.js
+node integral/pen-exterior-sign-audit.js
+node integral/score-local-audit.js --pen-exterior-sign --system-bars
+```

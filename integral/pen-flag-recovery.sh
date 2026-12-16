@@ -37,8 +37,9 @@ node integral/pen-flag-ownership-test.js
 node integral/pen-bar-components-test.js
 node integral/pen-beam-fringe-test.js
 node integral/pen-rest-junction-test.js
+node integral/pen-exterior-sign-test.js
 node integral/score-local-test.js
-for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction; do
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction pen-exterior-sign; do
 	node integral/pen-flag-recovery-stage.js "$stage"
 	sh integral/score-incidence.sh "--$stage"
 	node integral/score-shared-voices-stage.js "--$stage"
@@ -48,7 +49,7 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		node integral/pen-bar-components-audit.js "$stage"
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
-	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ]; then
+	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ] || [ "$stage" = pen-exterior-sign ]; then
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
 		if [ "$stage" = pen-beam-fringe ]; then node integral/pen-beam-fringe-audit.js; fi
@@ -58,6 +59,7 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		node integral/score-local-audit.js "--$stage" --system-bars
 		node integral/score-system-bars-audit.js "--$stage"
 		if [ "$stage" = pen-rest-junction ]; then node integral/pen-rest-junction-audit.js; fi
+		if [ "$stage" = pen-exterior-sign ]; then node integral/pen-exterior-sign-audit.js; fi
 	elif [ "$stage" = pen-flag-ownership ]; then
 		node integral/pen-flag-ownership-audit.js
 	elif [ "$stage" = pen-flag-bundle ]; then

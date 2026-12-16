@@ -30,6 +30,11 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 					retired.push({symbol:t.symbol,event})
 				}
 			}
+			for(const t of r.signals.filter(t=>t.source==='pen-exterior-sign')){
+				const event=history('pen-rest-junction').find(e=>e.stem===t.proof.stem)
+				if(!event)throw Error('Missing exterior note alternative')
+				retired.push({symbol:t.symbol,event})
+			}
 			for(const t of r.signals.filter(t=>t.source==='pen-bar-choice')){
 				const baseline=history('pen-flag-incidence')
 				const event=baseline.find(e=>e.stem===t.proof.stem)
