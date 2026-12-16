@@ -89,7 +89,11 @@ for(const page of pages){
 				assert(current.alternatives.some(q=>q.beamCount===1))
 				continue
 			}
-			if(p.shared){
+			if(p.shared||name==='row-fork-hooks'){
+				if(!p.shared){
+					assert(t.before.stem.alternatives.some(q=>q.beamCount===2))
+					assert(r.signals.some(q=>q.kind==='grindă-ambiguă'&&q.stems.includes(p.stem)))
+				}
 				assert.equal(d,undefined)
 				const group=result.groups.find(q=>q.members.includes(p.stem))
 				assert.deepEqual(group.issues,['competing-count','grindă-ambiguă'])
@@ -133,7 +137,7 @@ for(const page of pages){
 		report.push({page,ink,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		assert.equal(r.signals.pop(),t)
 		assert.equal(r.beams.pop().id,t.beams[0])
-		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks','shaft-end-hooks'].includes(name)?'joint':'mass'})
+		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':p.mass!=null&&name!=='circuit-hooks'?'mass':'joint'})
 		r.stems[r.stems.findIndex(s=>s.id===p.stem)]=t.before.stem
 		for(const h of t.before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
 		for(const u of t.before.records)r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
@@ -141,8 +145,9 @@ for(const page of pages){
 	assert.deepEqual(next.input,old.input)
 	assert.equal(b.stemBeam.recalled-a.stemBeam.recalled,added.length)
 	assert.equal(b.stemBeam.beamCount.exact,a.stemBeam.beamCount.exact)
-	assert.equal(b.stemBeam.beamCount.ambiguousWithTruth-a.stemBeam.beamCount.ambiguousWithTruth,added.length)
-	assert.equal(a.stemBeam.beamCount.wrong-b.stemBeam.beamCount.wrong,added.length)
+	const recovered=signals.filter(t=>!t.before.stem.alternatives?.some(a=>a.beamCount===2)).length
+	assert.equal(b.stemBeam.beamCount.ambiguousWithTruth-a.stemBeam.beamCount.ambiguousWithTruth,recovered)
+	assert.equal(a.stemBeam.beamCount.wrong-b.stemBeam.beamCount.wrong,recovered)
 	assert.equal(b.beams.found-a.beams.found,added.length)
 }
 assert(report.length)

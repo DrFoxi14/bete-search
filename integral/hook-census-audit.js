@@ -3,7 +3,7 @@ const assert=require('assert/strict')
 const root='../data/int-results/'
 const read=s=>require(root+s+'.json')
 const prior=read('rhythm-census-flank-dots')
-const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks']
+const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks','row-fork-hooks']
 const last=chain.find(s=>process.argv.includes('--'+s))||chain[0]
 const stages=['port-hooks',...chain.slice(0,chain.indexOf(last)+1)]
 const next=read('rhythm-census-'+stages.at(-1))

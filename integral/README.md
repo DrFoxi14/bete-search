@@ -2502,3 +2502,9 @@ Rulare cu `sh integral/shaft-end-hooks.sh` după `sh integral/rim-hooks.sh`. Ram
 Față de etapa `circuit-hooks`, cele patru etape au adăugat șase grinzi cu 156/158 eșantioane în măști. Pe V1 rezultatul este 587/703 cu 28 false, 1587 incidențe tijă–grindă cu 16 greșite și 79 neverificabile. Numărătorile exacte rămân 1696, cele ambigue care includ varianta corectă ajung la 305 și cele greșite scad la 220. Componentele complete cresc de la 300 la 305 din 471 fără pierderi. Cazul W-45 cu proprietate contradictorie rămâne incomplet. Mai sunt opt grupuri existente în care lipsesc numai grinzi parțiale și incidențele aferente.
 
 Testele etapei includ 11 întreruperi, 15 transpuneri, 1000 de comparații exhaustive ale solverului, controlul celor 157 de evenimente condiționale și auditul pe toate cele 471 de componente. Detalii în `data/int-results/shaft-end-hooks.json` și `data/int-results/rhythm-census-shaft-end-hooks.json`.
+
+### Bifurcație pe rând între tije
+
+Rulare cu `sh integral/row-fork-hooks.sh` după `shaft-end-hooks`. Ramura întâlnește rândul care continuă la tija vecină. La bifurcație, traseul fie revine la masa grinzii comune, fie se termină liber. Am păstrat ambele citiri ritmice și semnalul de ambiguitate. Pe W-38 grinda 362 are 33/34 eșantioane în mască, pe W-48 grinda 289 are 35/35.
+
+Pe 15 pagini sunt 307/471 componente complete structural, 589/703 grinzi cu 28 false și 1589 incidențe cu 16 greșite și 79 neverificabile. Numărătorile rămân 1696 exacte, 305 ambigue cu adevărul prezent și 220 greșite. Am verificat 14 întreruperi, 15 transpuneri, reversibilitatea și conservarea componentelor. Cele 180 de grupuri verificate ritmic rămân aceleași. Rapoartele sunt în `data/int-results/row-fork-hooks.json` și `data/int-results/rhythm-census-row-fork-hooks.json`.
