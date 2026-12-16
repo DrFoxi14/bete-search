@@ -2771,3 +2771,15 @@ Pe W-37 referința confirmă tripletele cap–tijă–steag 170–196–202 și 
 | Relații tijă–grindă | 1625 | 1633 | 16 → 16 |
 
 Din 471 de grupuri cu grinzi, 323 sunt complete structural, față de 316 inițial. Din 214 proiectate ritmic, 181 sunt verificate și 33 rămân neverificate. Auditul înregistrează 488 de evenimente și zero valori greșite. Ultimele două etape cu steaguri păstrează rezultatul ritmic identic pe fiecare pagină.
+
+### Fragmente de grindă cu suport comun
+
+Rulare cu `sh integral/beam-union.sh` după `flag-shaft-circuit`. Evaluatorul proiectează toate fragmentele cu aceeași linie pe aceleași eșantioane. Astfel poate raporta toate relațiile cerute chiar dacă grupul este rupt în două sau conține copii ale unei incidențe. Dintre cele 148 de componente incomplete, 26 aveau deja toate simbolurile și relațiile cerute.
+
+În stratul relațiilor, identificatorul comun al liniei deschide verificarea. Cerem un singur martor comun la capetele libere, contact cu fiecare tijă și conexitate prin muchiile liniei sau prin porturile unei mase verificate în raster. Un drum care ocolește prin alte regiuni ale paginii nu ajunge. Comprimăm reprezentarea într-o ipoteză comună și păstrăm fragmentele, proprietarul și legăturile anterioare în semnal. Deformarea, rotirea și schimbarea grosimii nu schimbă criteriul de incidență. Segmentarea inițială poate rata contacte, iar cerneala comună nu demonstrează singură câte grinzi muzicale există. Semnalul de ambiguitate blochează proiecția ritmică în ambele cazuri.
+
+Pe W-27 două perechi de tije sunt legate prin aceeași trăsătură. Grupul de patru corespunde grinzii 325. Două numărători greșite devin ambigue cu valoarea corectă între opțiuni. Pe W-40 trei înregistrări ale aceleiași linii au aceleași două tije și aceeași masă. Pentru grinda 242 dispar patru incidențe duplicate. Numărul relațiilor distincte recuperate rămâne 1633/1902.
+
+Pe 15 pagini trecem de la 323 la 325/471 grupuri complete structural. Dintre cele 214 proiectate rămân 181 verificate, 33 neverificate, 488 evenimente și zero valori greșite în audit. Testele acoperă 20 de întreruperi, concurență, contacte lipsă, legături duplicate, inversare, 15 transpuneri și restaurare exactă. Raport în `data/int-results/beam-union.json`.
+
+Diagnosticul separat `data/int-results/surplus-beam-union.json` descrie cele 24 de grupuri rămase cu acoperire integrală și structură divergentă. În 12 există tije în afara componentei de referință, în 11 numărul declarat lipsește sau diferă de numărul legăturilor, în opt o singură înregistrare se proiectează pe mai multe grinzi și în două apare o grindă fără corespondent în componentă. Categoriile se suprapun. Cinci grupuri prezintă doar dezacordul de număr în acest diagnostic. O asociere în afara referinței cere verificare în cerneală înainte de orice modificare.
