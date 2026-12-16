@@ -31,6 +31,12 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const points=[...t.prior.heads,...group.flatMap(s=>s.heads.map(i=>heads.get(i)))].map(U)
 		block(t.proof.staff,'note-or-flag',t.proof.other,points)
 	}
+	const splices=new Map()
+	if(allowUnlinked)for(const t of r.signals.filter(t=>t.source==='pen-beam-splice')){
+		const id=t.proof.stem
+		if(splices.has(id)||!t.family.includes(t.proof.beam)||r.beams.some(b=>b.stems.includes(id)))throw Error('Invalid alternative contact')
+		splices.set(id,t.family)
+	}
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
@@ -44,6 +50,9 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				gaps.set(stem,b.id)
 				for(const opt of choices.slice(1))choices.push({take:1,acrossPaper:[...(opt.acrossPaper||[]),stem]})
 			}
+		}
+		for(const [id,family] of splices)if(family.includes(b.id)){
+			for(const opt of choices.slice(1))choices.push({...opt,splice:[...(opt.splice||[]),id]})
 		}
 		beams.set(b.id,push({kind:'beam',ref:b.id,choices}))
 	}
@@ -99,7 +108,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
-		const counts=sorted([s.beamCount,...(gaps.has(s.id)||runs.has(s.id)||islands.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
+		const counts=sorted([s.beamCount,...(splices.has(s.id)||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.flatMap(t=>[t.flags,t.priorLevel]).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
@@ -159,6 +168,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		// In the counterfactual model expose that debt on the choice itself.
 		const capacity=r.beams.filter(b=>bars.includes(b.id)).reduce((n,b)=>n+Math.max(...(b.multiplicity||[1])),0)
 		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-capacity):0
+		const family=splices.get(s.id)
 		const optional=gaps.get(s.id)
 		const run=runs.get(s.id)
 		if(run){
@@ -167,14 +177,19 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		}
 		const island=islands.get(s.id)
 		if(island!==undefined)for(const t of choices)if(t.count)t.detachedRun=island
-		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined&&!run&&island===undefined?t.count-t.unlinked:t.count))}]
+		const terms=[{id,values:choices.map(t=>BigInt(!family&&optional===undefined&&!run&&island===undefined?t.count-t.unlinked:t.count))}]
+		if(family){
+			if(optional!==undefined||run||island!==undefined||bars.length)throw Error('Competing alternative contact')
+			for(const t of choices)if(t.count)t.spliceFamily=family
+			bars.push(...family)
+		}
 		if(optional!==undefined){
 			for(const t of choices)if(t.count)t.acrossPaper=optional
 			bars.push(optional)
 		}
 		for(const i of bars){
 			const beam=beams.get(i)
-			const values=vars[beam].choices.map(t=>t.omitStem===s.id?0n:i===optional?(t.acrossPaper?.includes(s.id)?-1n:0n):-BigInt(t.take))
+			const values=vars[beam].choices.map(t=>family?(t.splice?.includes(s.id)?-1n:0n):t.omitStem===s.id?0n:i===optional?(t.acrossPaper?.includes(s.id)?-1n:0n):-BigInt(t.take))
 			terms.push({id:beam,values})
 		}
 		rows.push({kind:'incidence',stem:s.id,target:0n,terms})

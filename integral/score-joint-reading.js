@@ -16,7 +16,7 @@ function covers(t,pick,omit=false){
 function singleTracks(m,s,option){
 	return s.ids.every((id,j)=>{
 		const t=m.vars[id],q=t.choices[s.options[option].picks[j]]
-		if(t.kind==='beam')return q.take===1&&q.omitStem==null&&!q.acrossPaper
+		if(t.kind==='beam')return q.take===1&&q.omitStem==null&&!q.acrossPaper&&!q.splice
 		return !q.unlinked&&q.flagRun==null&&q.detachedRun==null
 	})
 }

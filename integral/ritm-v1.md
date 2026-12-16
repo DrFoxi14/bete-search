@@ -784,3 +784,19 @@ Nu se modifică localizările, cele 360 de grupuri complete structural din 471 s
 node integral/score-beam-witness-test.js
 node integral/score-group-fill-audit.js
 ```
+
+### Continuarea unei grinzi până la o tijă neatribuită
+
+Etapa `pen-beam-splice` urmărește o muchie a grinzii de la tija ancoră până la o altă tijă. Acceptă și o continuare printr-o trăsătură comună cu grinda la un capăt și cu tija la celălalt. Verifică cerneala pe întregul traseu și respinge propunerile concurente. Contactul geometric poate aparține altei trăsături. Graful strict rămâne identic. În modelul deschis, o singură continuare propusă poate activa cel mult una dintre grinzile cu același ansamblu de tije. Ecuația tijei păstrează alternativa fără contact și marchează datoria de verificare prin `unlinked`.
+
+Pe W45, continuarea trece prin patru muchii și duce la o lectură de 24 în loc de 28 de unități interne. Pe W47, traseul direct indică grinda 49, însă referința atribuie nota grinzii 48. Atribuirile alternative dau ambele durata totală 34. Rămâne posibil și totalul 38 fără contact. Atribuirea fizică și durata sunt probleme distincte.
+
+Cu delimitarea extinsă, lectura de referință apare în 94 din 183 de intervale ordonabile, față de 92. Cele două intervale cu șase și respectiv douăsprezece evenimente ies din categoria lecturilor unice eronate, care scade de la 11 la 9. Dintre cele 43 de lecturi unice rămase, 34 sunt confirmate. Modelul paralel trece de la 84 la 86 de potriviri și cel uniform de la 45 la 46. Auditul compară individual potrivirile înainte și după etapă, pentru ambele delimitări. Inventarul fizic este neschimbat. Dintre cele 1930 de observații de control disponibile fără steag, zero sunt excluse.
+
+Auditul delimitărilor a detectat o schimbare a identificatorului barei pe W47. Traseele 3 și 4 sunt cele două trăsături ale separatorului adnotat 653. Diferența brută rămâne în raport. O substituție cere o corespondență unică între intervale pe același portativ, același separator de referință pentru fiecare bară schimbată și egalitate exactă a evenimentelor, variabilelor, tuturor opțiunilor și lecturilor ordonate. Identitatea separatorului este verificată exclusiv în audit.
+
+```sh
+node integral/pen-beam-splice-test.js
+node integral/pen-beam-splice-audit.js
+node integral/score-system-bars-audit.js --pen-beam-splice
+```

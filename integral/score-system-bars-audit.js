@@ -68,7 +68,31 @@ for(const k of ['local','parallel','uniform']){
 	const hits=a=>new Set(a.reports.filter(t=>t[k].hit).map(key))
 	const prior=hits(old),now=hits(current)
 	const lost=[...prior].filter(t=>!now.has(t)),added=[...now].filter(t=>!prior.has(t))
-	if(k==='local')assert.deepEqual(lost,[])
+	const replacements=new Set()
+	if(k==='local')for(const id of lost){
+		// If a different stroke of the same annotated separator bounds
+		// this interval, require a one-to-one replacement and identical
+		// event IDs, choices, order and durations in every reading.
+		const t=old.reports.find(t=>key(t)===id)
+		const separator=bar=>{
+			const hits=before.reports.filter(q=>q.page===t.page&&q.expected.includes(t.staff)&&q.bars.includes(bar))
+			assert.equal(hits.length,1)
+			return hits[0].separator
+		}
+		const same=current.reports.filter(q=>added.includes(key(q))&&q.page===t.page&&q.staff===t.staff&&
+			q.bars.every((bar,i)=>bar===t.bars[i]||separator(bar)===separator(t.bars[i])))
+		assert.equal(same.length,1,id)
+		const [q]=same
+		assert(!replacements.has(key(q)))
+		replacements.add(key(q))
+		const find=(model,z)=>model.sides.find(s=>s.staff===z.staff&&s.bars.join()===z.bars.join())
+		const a=find(read(t.page+'.local'),t),b=find(read(t.page+'.systemBars').model,q)
+		assert.deepEqual(a.events,b.events)
+		assert.deepEqual(a.ids,b.ids)
+		assert.deepEqual(a.options,b.options)
+		assert.deepEqual(a.readings,b.readings)
+		console.log({sameSeparator:[id,key(q)]})
+	}
 	console.log({k,added,lost})
 }
 console.log(stats)
