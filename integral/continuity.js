@@ -1,14 +1,7 @@
 'use strict'
-const fs=require('fs')
-const {decodeGray}=require('../tools/muscima/png')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const dir='data/int-results/integral-continuity'
-fs.mkdirSync(dir,{recursive:true})
-for(const p of pages){
-	const {flip,lines,groups}=require('../data/int-results/'+p+'.json')
-	const input=require('../data/int-results/integral-shared/'+p+'.json')
+function advance(input,im,step,sweep){
+	const {flip,lines,groups}=sweep
 	const {relations:r,res}=input
-	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
 	const byId=new Map(res.lines.map(l=>[l.id,l]))
 	const U=pt=>Math.round(pt[flip]),V=pt=>Math.round(pt[1-flip])
 	const width=flip?im.height:im.width,height=flip?im.width:im.height
@@ -102,7 +95,7 @@ for(const p of pages){
 		b.lineIds.push(z.line)
 		changes.push({beamId,...z})
 	}
-	fs.writeFileSync(dir+'/'+p+'.changes.json',JSON.stringify(changes))
-	fs.writeFileSync(dir+'/'+p+'.json',JSON.stringify(input))
-	fs.copyFileSync('data/int-results/integral-shared/'+p+'.meta.json',dir+'/'+p+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('continuity',advance)

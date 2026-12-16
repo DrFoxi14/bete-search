@@ -1,16 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {repairs}=require('./term-graph')
-const dir='data/int-results/integral-term'
-fs.mkdirSync(dir,{recursive:true})
 const nextId=items=>1+Math.max(-1,...items.map(t=>t.id))
-for(const page of pages){
-	const base='data/int-results/integral-anchors/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8'))
+function advance(input,im){
 	const {relations:r,res}=input,changes=[]
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const raw=new Map(res.lines.map(l=>[l.id,l]))
 	for(const change of repairs(input,im)){
 		const {id,xy,from,to,beam,kind,hook,anchor}=change
@@ -64,7 +56,7 @@ for(const page of pages){
 			r.links.beamStem.push({stemId,beamId,hypothesis:true})
 		}
 	}
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('term',advance)

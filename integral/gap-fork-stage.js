@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('gap-fork')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
 	for(const p of detect(ctx,im)){
 		const s=r.stems.find(s=>s.id===p.stem),id=p.head
 		const pts=p.mass!=null?require('./gap-mass').pixels(g.masses[p.mass]):p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
@@ -41,6 +34,6 @@ for(const page of pages){
 		r.signals[si]={kind,heads:[id],stems:[s.id],before,proof:p,hypothesis:true,
 			reservedLines:p.lines||[],note:note+' Candidatul separat se păstrează în istoric.'}
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('gap-fork',advance)

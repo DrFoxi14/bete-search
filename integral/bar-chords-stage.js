@@ -1,18 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {chords}=require('./bar-chords')
 const {dots}=require('./chord-dots')
-const dir='data/int-results/integral-bar-chords'
-fs.mkdirSync(dir,{recursive:true})
 
 const {withdraw}=require('./withdraw-bar')
-for(const page of pages){
-	const base='data/int-results/integral-through-row/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
 	const changes=chords(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
@@ -59,6 +52,6 @@ for(const page of pages){
 			readings:['fără punct','un punct per cap'],proof:d,prior,hypothesis:true,
 			note:'Câte o masă izolată în dreptul fiecărui cap al acordului. Funcția ritmică rămâne deschisă.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('bar-chords',advance)

@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {rings}=require('./return-ring')
-const dir='data/int-results/integral-return'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-fork/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g,raw}=ctx
-	const changes=rings(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im){
+	const ctx=index(input),{r,g,raw}=ctx
+	const changes=rings(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts
 		c.head=1+Math.max(...r.heads.map(h=>h.id),...conflicts.map(t=>t.head))
@@ -32,7 +26,7 @@ for(const page of pages){
 		}
 		r.unexplained=r.unexplained.filter(u=>!c.prior.some(t=>t.id===u.id&&t.kind===u.kind)||u.edges.length)
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('return',advance)

@@ -1,16 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
-const {prior,name,detect}=require('./beam-stages').select('beam-dot-hooks')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
+	for(const c of detect(ctx,im)){
 		const id=1+Math.max(-1,...r.beams.map(b=>b.id))
 		const s=r.stems.find(s=>s.id===c.stem)
 		const i=r.unexplained.findIndex(t=>t.id===c.stroke&&t.kind==='trăsătură'),t=r.unexplained[i]
@@ -26,6 +20,6 @@ for(const page of pages){
 		if(!c.existing)r.signals.push({kind:'punct-ambiguu',heads:[c.head],stems:[c.previous],dots:1,
 			items:[{kind:'masă',id:c.dot}],readings:['fără punct','1 punct'],hypothesis:true})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-dot-hooks',advance)

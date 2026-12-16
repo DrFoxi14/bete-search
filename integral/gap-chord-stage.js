@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('gap-chord')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const p of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
+	for(const p of detect(ctx,im)){
 		const {keep,drop,heads,line}=p,before={}
 		const owns=i=>i===keep||i===drop
 		const save=(field,test)=>{
@@ -38,6 +32,6 @@ for(const page of pages){
 		r.signals.push({kind:'acord-pe-traseu',stems:[keep],heads,staves:[merged.staff],hypothesis:true,proof:p,before,
 			note:'Traseu unic prin masele capetelor. Durata rămâne deschisă pentru tot acordul.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('gap-chord',advance)

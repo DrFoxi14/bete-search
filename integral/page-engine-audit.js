@@ -4,6 +4,9 @@ const {isDeepStrictEqual:same}=require('node:util')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {processPage}=require('./page-engine')
+const {fromInk}=require('./page-ink')
+const direct=process.argv.includes('--png')
+const trace=process.argv.includes('--trace')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 function check(a,b,path){
@@ -13,15 +16,33 @@ function check(a,b,path){
 	}
 	throw Error(path+' '+String(a).slice(0,100)+' vs '+String(b).slice(0,100))
 }
-for(const page of pages){
-	const input=read('integral-ledger-fragments/'+page)
+function reference(k,page){
+	const g=k==='D5'?JSON.parse(fs.readFileSync('data/muscima-pp/out/D5/'+page+'.json')):read('integral-'+k+'/'+page)
+	if(direct){
+		delete g.res.stats.msDetect
+		delete g.res.stats.msGroup
+		delete g.relations.stats.ms
+	}
+	return g
+}
+const shard=process.argv.find(t=>t.startsWith('--shard='))
+const [part,total]=shard?shard.slice(8).split('/').map(Number):[1,1]
+if(!Number.isInteger(part)||!Number.isInteger(total)||part<1||part>total||total>pages.length)throw Error('Invalid shard')
+for(const [i,page] of pages.entries()){
+	if(i%total!==part-1)continue
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	let count=0
+	const original=im.v.slice()
+	const input=direct?fromInk(im,(k,g)=>{
+		if(k!=='D5')count++
+		if(trace||k==='D5'||k==='ledger-fragments')check(JSON.parse(JSON.stringify(g)),reference(k,page),page+'/'+k)
+	},page):reference('ledger-fragments',page)
 	const out=processPage(input,im,(k,g)=>{
 		count++
-		if(process.argv.includes('--trace'))check(g,read('integral-pen-'+k+'/'+page),page+'/'+k)
+		if(trace)check(g,reference('pen-'+k,page),page+'/'+k)
 	})
-	check(out.graph,read('integral-pen-head-junction/'+page),page)
+	check(im.v,original,page+'/ink')
+	check(out.graph,reference('pen-head-junction',page),page)
 	const base='score-pen-head-junction/'
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)

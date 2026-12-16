@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {carriers}=require('./beam-carriers')
-const dir='data/int-results/integral-beam-carriers'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-beam-cycles/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	for(const c of carriers(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im){
+	const ctx=index(input),{r}=ctx
+	for(const c of carriers(ctx,im)){
 		const beam=r.beams.find(b=>b.id===c.beam),beams=[c.beam,1+Math.max(...r.beams.map(b=>b.id))]
 		const stems=r.stems.filter(s=>c.stems.includes(s.id))
 		const prior=structuredClone({beam,stems,links:r.links.beamStem.filter(t=>t.beamId===beam.id)})
@@ -31,6 +25,6 @@ for(const page of pages){
 		if(c.conflicts.length)r.signals.push({kind:'portativ-ambiguu',stems:c.conflicts,heads:stems.filter(s=>c.conflicts.includes(s.id)).flatMap(s=>s.heads),
 			hypothesis:true,note:'Tija și capul au portative diferite. Contactele cu grinzile nu rezolvă contradicția.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-carriers',advance)

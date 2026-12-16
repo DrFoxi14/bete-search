@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('terminal-shaft')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
 	for(const c of detect(ctx,im)){
 		const id=c.members.at(-1),retired=c.members.slice(0,-1),owns=i=>c.members.includes(i)
 		const before={}
@@ -54,6 +47,6 @@ for(const page of pages){
 		r.signals.push({kind:'tijă-prin-joncțiuni',stems:[id],heads:[c.terminal,...c.internal],proof:c,before,hypothesis:true,
 			note:'Traseu unic până la circuitul terminal. Contactele intermediare și duratele rămân nedecise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('terminal-shaft',advance)

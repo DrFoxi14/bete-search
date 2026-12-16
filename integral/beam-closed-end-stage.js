@@ -1,16 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
-const {prior,name,detect}=require('./beam-stages').select('beam-closed-end')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
+	for(const c of detect(ctx,im)){
 		const stems=c.members.map(i=>r.stems.find(s=>s.id===i)),s=stems[0]
 		const heads=r.heads.filter(h=>h.stems.some(i=>c.members.includes(i)))
 		const links=r.links.headStem.filter(t=>c.members.includes(t.stemId))
@@ -57,6 +51,6 @@ for(const page of pages){
 			reservedLines:c.lines,items:[{kind:'masă',id:c.mass},...records.map(t=>({kind:t.kind,id:t.id}))],
 			note:'Contur comun celor două grinzi. O extremitate rămâne separată de tijă. Capul opus este o ipoteză fără durată atribuită.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-closed-end',advance)

@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('paired-chord-arms')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
 	for(const p of detect(ctx,im)){
 		const stems=p.parts.map(q=>q.stem),heads=[]
 		const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&(p.records.includes(u.id)||p.ledger.includes(u.id)))
@@ -48,6 +41,6 @@ for(const page of pages){
 		else r.signals.push({kind:'ramuri-pereche',heads,stems,before,proof:p,hypothesis:true,
 			note:'Ramuri între portativ și extremitățile celor două tije. Apartenența muzicală și durata rămân condiționate.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('paired-chord-arms',advance)

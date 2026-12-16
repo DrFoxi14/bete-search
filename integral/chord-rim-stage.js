@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('chord-rim')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{g,r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{g,r}=ctx
 	for(const c of detect(ctx,im)){
 		const {stem,head,retired,detached}=c,before={}
 		const old=i=>detached!=null&&i===detached
@@ -59,6 +52,6 @@ for(const page of pages){
 		r.signals.push({kind:'contur-de-cap',heads:[head],stems:[stem],proof:c,before,hypothesis:true,
 			note:'Fragment inclus în conturul închis al capului. Atribuirile concurente sunt arhivate. Umplerea și durata rămân deschise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('chord-rim',advance)

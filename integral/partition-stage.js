@@ -1,19 +1,12 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {partition,nested}=require('./beam-partition')
 const {pockets}=require('./beam-pocket')
 const {index}=require('./cross-index')
-const circuit=process.argv.includes('--circuit')
-const loop=process.argv.includes('--staff-loop')
-const dir='data/int-results/integral-'+(loop?'staff-loop':circuit?'circuit':'partition')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+(loop?'rejoin':circuit?'shaft':'incidence')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
+function advance(input,im,step){
+	const circuit=step==='circuit'
+	const loop=step==='staff-loop'
+	const ctx=index(input)
 	const {r,raw}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const changes=loop?[]:circuit?require('./beam-circuit').separate(ctx,im):[...partition(ctx,im),...nested(ctx,im)]
 	for(const c of changes){
 		if(c.parts){
@@ -35,7 +28,6 @@ for(const page of pages){
 			}
 		}
 	}
-	fs.copyFileSync(base+".meta.json",dir+"/"+page+".meta.json")
 	const proposals=loop?require('./staff-loop').loops(ctx,im):circuit?[]:pockets(ctx,im,changes)
 	for(const pocket of proposals){
 		const {head:h,stem}=pocket
@@ -55,7 +47,7 @@ for(const page of pages){
 		}
 		changes.push({pocket,signals,links})
 	}
-	if(changes.length)console.log(page,JSON.stringify(changes))
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('partition',advance)

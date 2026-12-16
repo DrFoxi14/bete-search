@@ -1,26 +1,19 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {proposals}=require('./cross-proposals')
-const staffCycle=process.argv.includes('--staff-cycle')
-const dir='data/int-results/integral-'+(staffCycle?'staff-cycle':'cross')
-function detect(input,im){
+function detect(input,im,staffCycle){
 	if(!staffCycle)return proposals(input,im)
 	const found=require('./staff-cycle').staffCycles(require('./cross-index').index(input),im)
 	const support=p=>[p.line,p.extension,...p.beams]
 	return found.filter(p=>!found.some(q=>q!==p&&(p.anchor===q.anchor||support(p).some(i=>support(q).includes(i)))))
 }
-fs.mkdirSync(dir,{recursive:true})
 const nextId=items=>1+Math.max(-1,...items.map(t=>t.id))
-for(const page of pages){
-	const base='data/int-results/integral-'+(staffCycle?'cross':'term')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8'))
+function advance(input,im,step){
+	const staffCycle=step==='staff-cycle'
+
 	const {relations:r,res}=input,changes=[]
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const raw=new Map(res.lines.map(l=>[l.id,l]))
 	const longGroups=[]
-	for(const p of detect(input,im)){
+	for(const p of detect(input,im,staffCycle)){
 		if(p.merge){
 			const [id,retired]=p.merge,main=r.beams.find(b=>b.id===id)
 			main.stems=[...p.members]
@@ -191,7 +184,7 @@ for(const page of pages){
 			changes.push({beamId,line,stems})
 		}
 	}
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('cross',advance)

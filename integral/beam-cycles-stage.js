@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {cycles}=require('./beam-cycles')
-const dir='data/int-results/integral-beam-cycles'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-ledger-shift/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const c of cycles(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	for(const c of cycles(ctx,im)){
 		const beam=r.beams.find(b=>b.id===c.beam),beams=[c.beam,1+Math.max(...r.beams.map(b=>b.id))]
 		const stems=r.stems.filter(s=>c.stems.includes(s.id)||s.id===c.retire)
 		const head=r.heads.find(h=>h.id===c.head)
@@ -43,6 +37,6 @@ for(const page of pages){
 		r.signals.push({reservedLines,kind:'grindă-ambiguă',heads:[head.id],stems:c.stems,beams,proof:c,prior,hypothesis:true,
 			note:'Două căi independente între tijele terminale. Capul cu buclă rămâne separat printr-un gol. Umplerea și durata sunt nedeterminate.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-cycles',advance)

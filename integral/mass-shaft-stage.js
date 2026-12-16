@@ -1,17 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam,release}=require('./beam-record')
-const {prior,name,detect}=require('./beam-stages').select('mass-shaft-path')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
 	const changes=[]
-	for(const proof of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+	for(const proof of detect(ctx,im)){
 		const {id,line,body,mass}=proof
 		const slot=r.beams.findIndex(b=>b.id===id),previous=r.beams[slot]
 		const contacts=[]
@@ -29,6 +23,6 @@ for(const page of pages){
 	release(ctx,changes)
 	for(const change of changes)r.signals.push({kind:'traseu-prin-masă',hypothesis:true,beamId:change.beam,...change,
 		note:'Traseul comun ajunge la o tijă prin masă și la cealaltă printr-o ramură. Durata rămâne neschimbată.'})
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('mass-shaft',advance)

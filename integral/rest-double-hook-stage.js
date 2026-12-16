@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('rest-double-hook')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
 	for(const c of detect(ctx,im)){
 		const {stem,heads,proof}=c,before={}
 		const stems=c.stems||[stem],owns=i=>stems.includes(i)
@@ -46,6 +39,6 @@ for(const page of pages){
 		r.signals.splice(slot,0,{...alternative,symbol:id,before,proof:c,hypothesis:true,
 			note:name==='rest-terminal'?'Bifurcație la ieșirea din masă, cu pixel terminal verificat. Pauză posibilă, fără durată. Lectura ca notă rămâne în istoric.':name==='rest-branch'?'Braț ramificat sau legat printr-un rând comun. Pauză posibilă, fără durată. Lectura ca notă rămâne în istoric.':name==='rest-inner-hook'?'Braț și nod izolat conectate prin masa de cerneală. Pauză posibilă, fără durată. Lectura ca notă rămâne în istoric.':name==='rest-row-hook'?'Braț liber sau întors pe rând și coadă cu traversări succesive. Pauză posibilă, fără durată. Lectura ca notă rămâne în istoric.':name==='rest-mass-fork'?'Două brațe terminale unite prin masa de cerneală. Pauză posibilă, fără durată. Lectura ca notă și incertitudinile inițiale sunt păstrate.':name==='natural-arms'?'Brațe opuse pe același nucleu. Lectura pe două voci rămâne în istoric.':fork?'Bifurcație deschisă. Lectura ca notă rămâne în istoric. Durată nedeterminată.':'Două atașări pe o coadă comună. Lectura ca acord rămâne în istoric. Durată nedeterminată.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('rest-double-hook',advance)

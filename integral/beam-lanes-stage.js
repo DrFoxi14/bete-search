@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {lanes}=require('./beam-lanes')
-const dir='data/int-results/integral-beam-lanes'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-beam-turn/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=lanes(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	const changes=lanes(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
@@ -34,6 +28,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:[head],stems:[stem,...members],proof:c,prior:bar,hypothesis:true,
 			note:'Trasee independente la capetele tijelor. Continuitatea prin rândul comun și legătura cu noul cap rămân ipoteze.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-lanes',advance)

@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('beam-opposite')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
+	for(const c of detect(ctx,im)){
 		const s=r.stems.find(t=>t.id===c.stem),h=r.heads.find(t=>t.id===c.head)
 		const link=r.links.headStem.find(t=>t.stemId===s.id)
 		const before=structuredClone({stem:s,head:h,link})
@@ -33,6 +27,6 @@ for(const page of pages){
 			reservedLines:h?[c.line]:[],items:h?[{kind:'trăsătură',id:c.stroke}]:[{kind:'masă',id:c.mass}],
 			note:h?'Trăsătură separată de tijă printr-un gol. Citirea veche a conturului comun rămâne alternativă.':'Masa opusă grinzii are un singur braț în afara trecerii portativului. Umplerea și durata rămân deschise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-opposite',advance)

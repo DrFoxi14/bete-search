@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('ledger-bridge')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
 	for(const c of detect(ctx,im)){
 		const {g}=ctx,conflicts=r.ownershipConflicts||[]
 		const head=1+Math.max(...r.heads.map(h=>h.id),...conflicts.map(t=>t.head))
@@ -67,6 +60,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads,stems,items,proof:c,before,hypothesis:true,
 			note:'Punte comună cu continuări la ambele contacte. Legăturile peste hârtie și duratele rămân deschise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('ledger-bridge',advance)

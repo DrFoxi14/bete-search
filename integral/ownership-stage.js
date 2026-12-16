@@ -1,20 +1,13 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {release}=require('./beam-record')
-const turn=process.argv.includes('--rest-turn')
-const rest=turn||process.argv.includes('--rest-hook')
-const grid=process.argv.includes('--grid-cycle')
-const fork=process.argv.includes('--fork')
-const conflicts=turn?require('./rest-turn').turns:rest?require('./rest-hook').hooks:grid?require('./grid-cycle').grids:fork?require('./ownership-fork').forks:require('./ownership').conflicts
-const dir='data/int-results/integral-'+(turn?'rest-turn':rest?'rest-hook':grid?'grid-cycle':fork?'fork':'ownership')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+(turn?'rest-hook':rest?'grid-cycle':grid?'beam-junction':fork?'ownership':'attachment')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const turn=step==='rest-turn'
+	const rest=turn||step==='rest-hook'
+	const grid=step==='grid-cycle'
+	const fork=step==='fork'
+	const conflicts=turn?require('./rest-turn').turns:rest?require('./rest-hook').hooks:grid?require('./grid-cycle').grids:fork?require('./ownership-fork').forks:require('./ownership').conflicts
+	const ctx=index(input),{r}=ctx
 	const changes=conflicts(ctx,im)
 	const first=r.symbols.length
 	for(const c of changes){
@@ -81,7 +74,7 @@ for(const page of pages){
 		const additions=fragments(openings).filter(f=>!r.keyFragments.some(t=>t.staff===f.staff))
 		r.keyFragments.push(...additions)
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('ownership',advance)

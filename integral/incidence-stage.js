@@ -1,16 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {incidence}=require('./beam-incidence')
 const {index}=require('./cross-index')
-const dir='data/int-results/integral-incidence'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-staff-cycle/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
+function advance(input,im){
+	const ctx=index(input)
 	const {r,raw}=ctx,changes=[]
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const stem=i=>r.stems.find(s=>s.id===i)
 	const order=i=>{
 		const h=r.heads.find(h=>h.id===stem(i).heads[0])
@@ -30,7 +23,7 @@ for(const page of pages){
 			changes.push({beamId,...part})
 		}
 	}
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('incidence',advance)

@@ -1,16 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
-const {prior,name,detect}=require('./beam-stages').select('beam-chord-axis')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
 	for(const proof of detect(ctx,im)){
 		const {stems,tail,line,shared,edges,records}=proof
 		const sites=stems.map(i=>r.stems.find(s=>s.id===i))
@@ -53,6 +46,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',source:name,stems,heads:active.map(h=>h.id),beams:[id],proof,before,hypothesis:true,
 			note:'Drum prin masele acordului până la puntea comună. Lectura cu două tije rămâne în arhivă.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-chord-axis',advance)

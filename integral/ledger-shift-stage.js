@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {shifts}=require('./ledger-shift')
-const dir='data/int-results/integral-ledger-shift'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-ledger-stack/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const c of shifts(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	for(const c of shifts(ctx,im)){
 		const {head,stem,staff}=c,heads=[head],stems=[stem]
 		const h=r.heads.findIndex(t=>t.id===head)
 		const j=r.links.headStem.findIndex(t=>t.headId===head&&t.stemId===stem)
@@ -30,6 +24,6 @@ for(const page of pages){
 		r.signals.push({kind:'cap-detașat',heads,stems,prior,proof:c,hypothesis:true,
 			note:'Trăsătura izolată rămâne linie suplimentară. Masa cu ramuri opuse propune un cap separat. Durata rămâne deschisă.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('ledger-shift',advance)

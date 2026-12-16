@@ -1,16 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior:previous,name,detect,terminal,rung,span,rowEnd}=require('./beam-stages').select('beam-continuation')
-const dir='data/int-results/integral-'+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+previous+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
+function advance(input,im,step){
+	const {name,detect,terminal,rung,span,rowEnd}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
 	const byId=new Map(g.edges.map(e=>[e.id,e]))
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+	for(const c of detect(ctx,im)){
 		const beam=r.beams.find(b=>b.id===c.beam),last=Math.max(...r.beams.map(b=>b.id))
 		const beams=c.members.map((_,i)=>i?last+i:c.beam)
 		const stems=r.stems.filter(s=>c.stems.includes(s.id))
@@ -44,6 +38,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:stems.flatMap(s=>s.heads),stems:c.stems,beams,proof:c,prior,
 			reservedLines:c.shared,hypothesis:true,note:c.gates&&c.members.length===3?'Două trasee complete și o ramură pe tije consecutive. Duratele rămân deschise.':rowEnd?'Un traseu continuă pe rând până la tijă. Portativul și durata rămân deschise.':span?'Două trasee trec prin noduri comune. Ramura de pe portativ rămâne ipotetică.':rung?'Cele două trasee au legături distincte în ordinea tijelor. Durata rămâne deschisă.':terminal?'Terminațiile celor două grinzi și ale tijei aparțin aceleiași mase. Duratele rămân ipoteze.':c.partial?'Ramura liberă ajunge la o singură tijă. Durata rămâne deschisă.':'Al doilea traseu întâlnește tijele prin prelungiri. Ritmul rămâne deschis.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-continuation',advance)

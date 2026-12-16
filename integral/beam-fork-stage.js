@@ -1,16 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const stack=process.argv.includes('--ledger-stack')
-const detect=stack?require('./ledger-stack').stacks:require('./beam-fork').forks
-const dir='data/int-results/integral-'+(stack?'ledger-stack':'beam-fork')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+(stack?'beam-lens':'rest-turn')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const stack=step==='ledger-stack'
+	const detect=stack?require('./ledger-stack').stacks:require('./beam-fork').forks
+	const ctx=index(input),{r,g}=ctx
+	for(const c of detect(ctx,im)){
 		const conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
 		const head=1+Math.max(0,...r.heads.map(h=>h.id),...conflicts.map(t=>t.head))
@@ -39,6 +33,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:[head],stems:[stem],beamId,proof:c,hypothesis:true,
 			note:stack?'Contacte cu cerneală comună la extremitatea grupului. Numărul de grinzi este ipotetic.':'Traseul dintre bifurcație și grindă traversează rândurile portativului. Umplerea și durata rămân deschise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-fork',advance)

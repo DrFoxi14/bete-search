@@ -1,17 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {strips}=require('./beam-strip')
-const ledger=process.argv.includes('--ledger-pair')
-const detect=ledger?require('./ledger-pair').pairs:strips
-const dir='data/int-results/integral-'+(ledger?'ledger-pair':'beam-strip')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+(ledger?'beam-return':'beam-border')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im,step){
+	const ledger=step==='ledger-pair'
+	const detect=ledger?require('./ledger-pair').pairs:strips
+	const ctx=index(input),{r,g}=ctx
+	const changes=detect(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
@@ -49,6 +43,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads,stems,proof:c,hypothesis:true,
 			note:ledger?'Traseele dintre tije și ordinea liniilor suplimentare susțin două capete detașate. Duratele rămân deschise.':'Asociere prin ordinea ramurilor între aceleași limite. Capetele sunt separate de tije. Incidențele întrerupte se păstrează explicit.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-strip',advance)

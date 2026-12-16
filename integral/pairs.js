@@ -1,14 +1,7 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
-const dir='data/int-results/integral-pairs'
-fs.mkdirSync(dir,{recursive:true})
-for(const p of pages){
-	const input=require('../data/int-results/integral-continuity/'+p+'.json')
+function advance(input,im,step,sweep){
 	const {relations:r,res}=input
-	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
-	const changes=require('./terminals').apply(input,im,require('../data/int-results/'+p+'.json'))
+	const changes=require('./terminals').apply(input,im,sweep)
 	for(const z of require('./span')(input,im)){
 		const s=r.stems.find(t=>t.id===z.id)
 		const [[x1,y1],[x2,y2]]=z.to
@@ -37,7 +30,7 @@ for(const p of pages){
 		r.stems.push({id,lineId:l.id,lineIds:[l.id],staff:z.staff,heads:[head],beams:[],beamCount:0,alternatives:[],hypothesis:true,...l.seg})
 		changes.push({...z,id,head})
 	}
-	fs.writeFileSync(dir+'/'+p+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+p+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync('data/int-results/integral-continuity/'+p+'.meta.json',dir+'/'+p+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('pairs',advance)

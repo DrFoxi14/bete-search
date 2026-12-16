@@ -1,17 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {spans,embedded}=require('./beam-span')
-const split=process.argv.includes('--levels')
-const dir='data/int-results/integral-'+(split?'levels':'span')
-fs.mkdirSync(dir,{recursive:true})
 const {beam,release}=require('./beam-record')
-for(const page of pages){
-	const base='data/int-results/integral-'+(split?'terminal':'pair')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,raw}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const split=step==='levels'
+	const ctx=index(input),{r,raw}=ctx
 	const changes=split?require('./beam-levels').levels(ctx,im):[...spans(ctx,im),...embedded(ctx,im)]
 	for(const c of changes){
 		const b=r.beams.find(t=>t.id===c.beam)
@@ -59,7 +52,7 @@ for(const page of pages){
 		for(const h of heads)h.duration=null
 	}
 	release(ctx,changes)
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('span',advance)

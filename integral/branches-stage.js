@@ -1,18 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const terminal=process.argv.includes('--terminal')
-const shaft=process.argv.includes('--shaft')
-const {branches}=require(terminal?'./terminal':shaft?'./shaft-branches':'./chord-branches')
-const dir='data/int-results/integral-'+(terminal?'terminal':shaft?'shaft':'branches')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+(terminal?'span':shaft?'branches':'chord-path')+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
+function advance(input,im,step){
+	const terminal=step==='terminal'
+	const shaft=step==='shaft'
+	const {branches}=require(terminal?'./terminal':shaft?'./shaft-branches':'./chord-branches')
+	const ctx=index(input)
 	const {r,g,raw}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const changes=branches(ctx,im)
 	for(const c of changes){
 		const s=r.stems.find(t=>t.id===c.stem),fork=!terminal&&g.nodes[c.proof.fork]
@@ -45,7 +38,7 @@ for(const page of pages){
 		}
 		r.signals.push({kind:terminal?'ramură-terminală':'ramuri-acord',stems,heads:c.additions.map(a=>a.head),hypothesis:true})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('branches',advance)

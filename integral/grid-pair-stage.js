@@ -1,13 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {signs}=require('./accidental-cycle')
 const {associate}=require('./accidental-order')
 const {adjacentHeads}=require('./grid-pair')
-const {prior,name,detect}=require('./beam-stages').select('grid-pair')
-const root='data/int-results/integral-',dir=root+name
 function project(ctx,im,changes){
 	const r=structuredClone(ctx.r),updated={...ctx,r},added=[]
 	for(const c of changes){
@@ -29,11 +24,14 @@ function project(ctx,im,changes){
 		const depends=t=>touches(t.stems,stems)||touches(t.heads,heads)
 		save('signals',t=>depends(t)||touches(t.near,stems),false)
 		before.signals.remove=true
-		before.signals.kept=[]
+		// Crossing records explicitly account for surviving neighbours.
+		// The earlier closed group format omits an empty list.
+		if(c.internal)before.signals.kept=[]
 		for(const [i,t] of before.signals.entries.slice().reverse()){
 			const near=t.near?.filter(id=>!stems.includes(id))
 			if(!depends(t)&&(t.stems?.length||near?.length)){
 				r.signals[i].near=near
+				before.signals.kept??=[]
 				before.signals.kept.push(i)
 			}else r.signals.splice(i,1)
 		}
@@ -70,15 +68,10 @@ function project(ctx,im,changes){
 	r.links.accidentalHead.push(...adjacentHeads(updated,im,added))
 	return r
 }
-if(require.main===module){
-	fs.mkdirSync(dir,{recursive:true})
-	for(const page of pages){
-		const base=root+prior+'/'+page
-		const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
-		const im=decodeGray('data/muscima-pp/images/'+page+'.png'),changes=detect(ctx,im)
-		if(changes.length)input.relations=project(ctx,im,changes)
-		fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-		fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	}
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),changes=detect(ctx,im)
+	if(changes.length)input.relations=project(ctx,im,changes)
 }
-module.exports={project}
+module.exports={advance,project}
+if(require.main===module)require('./page-stage-cli').run('grid-pair',advance)

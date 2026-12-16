@@ -1,11 +1,6 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {chords}=require('./chord-path')
-const dir='data/int-results/integral-chord-path'
-fs.mkdirSync(dir,{recursive:true})
 function join({r,g,raw},c){
 	const {keep,drop,heads,line,retire}=c
 	const touched=i=>i===keep||i===drop
@@ -59,13 +54,11 @@ function join({r,g,raw},c){
 	r.signals.push({kind:'acord-pe-traseu',stems:[keep],heads,staves,hypothesis:true})
 	if(staves.length>1)r.signals.push({kind:'portativ-ambiguu',stems:[keep],heads,staves})
 }
-for(const page of pages){
-	const base='data/int-results/integral-carrier/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input)
 	const changes=chords(ctx,im)
 	for(const c of changes)join(ctx,c)
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('chord-path',advance)

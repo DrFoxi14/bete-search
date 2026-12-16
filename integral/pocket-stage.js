@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {bridges}=require('./pocket-contact')
-const dir='data/int-results/integral-pocket'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-key/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=bridges(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	const changes=bridges(ctx,im)
 	for(const c of changes){
 		const i=r.heads.findIndex(h=>h.id===c.head),j=r.stems.findIndex(s=>s.id===c.stem)
 		const k=r.links.headStem.findIndex(a=>a.headId===c.head&&a.stemId===c.stem)
@@ -58,6 +52,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:[c.head],stems:members,proof:c,prior,hypothesis:true,
 			note:'Contactul de margine rămâne neatribuit. Numărul de grinzi este condiționat de segmentare.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('pocket',advance)

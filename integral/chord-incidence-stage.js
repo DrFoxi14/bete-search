@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('chord-incidence')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{g,r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{g,r}=ctx
 	for(const c of detect(ctx,im)){
 		const stems=[c.source,c.target].map(i=>r.stems.find(s=>s.id===i))
 		const h=r.heads.find(t=>t.id===c.head),link=r.links.headStem.findIndex(t=>t.headId===h.id)
@@ -23,6 +16,6 @@ for(const page of pages){
 		r.signals[k]={kind:'cap-sau-acord',heads:[h.id],stems:[c.source,c.target],before,proof:c,hypothesis:true,
 			note:'Ramură incidentă direct pe tija vecină. Legătura anterioară urmează portativul. Tija rămasă fără cap și durata sunt deschise.'}
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('chord-incidence',advance)

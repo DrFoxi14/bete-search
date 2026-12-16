@@ -1,12 +1,7 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {repairs}=require('./shared-carrier')
 const {includeStem}=require('./group-members')
-const dir='data/int-results/integral-carrier'
-fs.mkdirSync(dir,{recursive:true})
 const unique=a=>[...new Set(a)]
 function apply(ctx,c){
 	const {r,g,raw,edges}=ctx
@@ -90,13 +85,11 @@ function apply(ctx,c){
 		if(a.beams)a.beams=a.beams.filter(i=>i!==c.beam)
 	}
 }
-for(const page of pages){
-	const base='data/int-results/integral-partition/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input)
 	const changes=repairs(ctx,im)
 	for(const c of changes)apply(ctx,c)
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('carrier',advance)

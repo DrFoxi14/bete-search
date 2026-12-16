@@ -1,18 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {beamSets}=require('./beam-sets')
-const anchored=process.argv.includes('--anchors')
-const detect=anchored?require('./anchors').anchors:beamSets
-const dir=anchored?'data/int-results/integral-anchors':'data/int-results/integral-groups'
-fs.mkdirSync(dir,{recursive:true})
 const firstId=items=>1+Math.max(-1,...items.map(t=>t.id))
-for(const p of pages){
-	const base='data/int-results/integral-'+(anchored?'groups':'junctions')+'/'+p
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8'))
+function advance(input,im,step){
+	const anchored=step==='anchors'
+	const detect=anchored?require('./anchors').anchors:beamSets
+
 	const {relations:r,res}=input
-	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
 	const changes=[]
 	const raw=new Map(res.lines.map(l=>[l.id,l]))
 	for(const group of detect(input,im)){
@@ -67,7 +60,7 @@ for(const p of pages){
 			}
 		}else r.beamGroups.push(ids)
 	}
-	fs.writeFileSync(dir+'/'+p+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+p+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync(base+'.meta.json',dir+'/'+p+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('group',advance)

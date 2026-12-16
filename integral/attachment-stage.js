@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {index}=require('./cross-index')
-const {decodeGray}=require('../tools/muscima/png')
 const {attachments}=require('./beam-attachment')
-const dir='data/int-results/integral-attachment'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-mass-cut/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input),{r}=ctx
 	const changes=attachments(ctx,im)
 	for(const c of changes){
 		const s=r.stems.find(t=>t.id===c.stem),b=r.beams.find(t=>t.id===c.beam)
@@ -29,7 +22,7 @@ for(const page of pages){
 		r.links.beamStem.push({stemId:s.id,beamId:b.id,hypothesis:true})
 		for(const h of heads)h.duration=null
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('attachment',advance)

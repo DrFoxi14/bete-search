@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {turns}=require('./beam-turn')
-const dir='data/int-results/integral-beam-turn'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-beam-interior/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=turns(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	const changes=turns(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
 		let stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
@@ -46,6 +40,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',stems,heads,proof:c,prior,hypothesis:true,
 			note:'Traseul principal se întrerupe înaintea tijei vecine. Ramura scurtă are o singură incidență observată. Numărul de grinzi la tija vecină rămâne deschis.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-turn',advance)

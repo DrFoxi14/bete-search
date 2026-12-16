@@ -1,16 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {withdraw}=require('./withdraw-bar')
-const {prior,name,detect}=require('./beam-stages').select('shaft-chord-branches')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
 	const conflicts=r.ownershipConflicts||[]
 	let stem=Math.max(-1,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
 	let head=Math.max(-1,...r.heads.map(h=>h.id),...conflicts.map(t=>t.head))
@@ -56,6 +49,6 @@ for(const page of pages){
 			proof,before,reservedLines:proof.heads.flatMap(h=>h.relay==null?[h.line]:[h.line,h.relay]),
 			note:'Ramuri cu vârfuri libere pe o posibilă tijă comună. Lectura de bară este păstrată. Măsurile și duratele sunt deschise.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('shaft-chord',advance)

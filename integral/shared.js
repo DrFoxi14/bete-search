@@ -2,13 +2,9 @@
 const fs=require('fs')
 const {execFileSync}=require('child_process')
 const {decodeGray}=require('../tools/muscima/png')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-for(const p of pages){
-	const {flip,lines}=require('../data/int-results/'+p+'.json')
-	if(flip===null)throw new Error('Unresolved sweep axis for '+p)
-	const frozen=require('../data/muscima-pp/out/D5/'+p+'.json')
+function shared(frozen,im,{flip,lines}){
+	if(flip===null)throw Error('Unresolved sweep axis')
 	const {relations:{stems,beams,barlines,staves},res}=frozen
-	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
 	const points=[]
 	for(const l of lines)for(let i=1,x=l[0];i<l.length;i+=2,x++)points.push(flip?[l[i],x]:[x,l[i]])
 	const bridges=require('./cycles')({flip,lines},frozen,im)
@@ -32,12 +28,17 @@ for(const p of pages){
 		const [,i,along,across,stemPath,staff]=l.split(' ').map(Number)
 		return {...seeds.get(i),along,across,stemPath,staff}
 	})
-	fs.writeFileSync('data/int-results/'+p+'.candidates.json',JSON.stringify(candidates))
 	const cycles=new Map()
 	for(const l of rows.filter(l=>l.startsWith('B '))){
 		const [,i,mid]=l.split(' ').map(Number)
 		const {via,...candidate}=bridges[i]
 		if(!cycles.has(i))cycles.set(i,{...candidate,witness:mid})
 	}
-	fs.writeFileSync('data/int-results/'+p+'.cycles.json',JSON.stringify([...cycles.values()]))
+	return {candidates,cycles:[...cycles.values()]}
+}
+module.exports={shared}
+if(require.main===module)for(const p of require('../data/muscima-pp/splits.json').waves.v1.pages){
+	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
+	const {candidates,cycles}=shared(require('../data/muscima-pp/out/D5/'+p+'.json'),im,require('../data/int-results/'+p+'.json'))
+	for(const [k,v] of Object.entries({candidates,cycles}))fs.writeFileSync('data/int-results/'+p+'.'+k+'.json',JSON.stringify(v))
 }

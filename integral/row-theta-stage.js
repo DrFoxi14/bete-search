@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,name,detect}=require('./beam-stages').select('row-theta')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r,g}=ctx
 	for(const c of detect(ctx,im)){
 		const {proof:p,staff}=c
 		const id=1+Math.max(...r.heads.map(q=>q.id))
@@ -77,6 +70,6 @@ for(const page of pages){
 		r.signals.push({kind:['rim-carrier','rim-outside','rim-relay'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
 			note:['rim-carrier','rim-outside','rim-relay'].includes(name)?'Trăsătura urmează conturul înainte de a ieși din el. Durata rămâne deschisă.':detached?'Tija și conturul nu au contact în graf. Asociere condiționată de ordinea evenimentelor, fără durată.':'Două goluri separate de un rând comun. Durată nedeterminată.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('row-theta',advance)

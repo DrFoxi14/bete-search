@@ -1,17 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const cross=process.argv.includes('--flag-cross')
-const bundles=cross?require('./flag-cross').crosses:require('./flag-bundle').bundles
-const source=cross?'flag-bundle':'ledger-pair'
-const dir='data/int-results/integral-'+(cross?'flag-cross':'flag-bundle')
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-'+source+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=bundles(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im,step){
+	const cross=step==='flag-cross'
+	const bundles=cross?require('./flag-cross').crosses:require('./flag-bundle').bundles
+	const ctx=index(input),{r,g}=ctx
+	const changes=bundles(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
@@ -57,6 +50,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads,stems,proof:c,prior,hypothesis:true,
 			note:cross?'Traseul continuă dincolo de tija interioară. Proprietarul capătului opus rămâne deschis.':c.fused?'Traseele au o joncțiune comună. Capetele sunt separate de tije, iar durata rămâne deschisă.':'Trasee independente în cerneala atribuită unui steag. La contactul terminal rămân posibile ambele numere de grinzi.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('flag-bundle',advance)

@@ -1,20 +1,11 @@
 'use strict'
-const fs=require('fs')
 const {index}=require('./cross-index')
 const {terminals}=require('./bridge-closure')
 const {includeStem}=require('./group-members')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
-const junctions=process.argv.includes('--junctions')
-const detached=junctions||process.argv.includes('--detached')
-const stage=junctions?'junctions':detached?'detached':'loops'
-const previous=junctions?'detached':detached?'loops':'pairs'
-const dir='data/int-results/integral-'+stage
-fs.mkdirSync(dir,{recursive:true})
-for(const p of pages){
-	const input=require('../data/int-results/integral-'+previous+'/'+p+'.json')
+function advance(input,im,step){
+	const junctions=step==='junctions'
+	const detached=junctions||step==='detached'
 	const {relations:r,res}=input
-	const im=decodeGray('data/muscima-pp/images/'+p+'.png')
 	const changes=detached?[]:require('./common-edge')(input)
 	for(const z of changes)r.beams.find(b=>b.id===z.beamId).lineIds.push(z.line)
 	const {candidates,resolve}=require('./detached')
@@ -49,7 +40,7 @@ for(const p of pages){
 		}
 		if(z.group!==undefined)includeStem(r,r.beams.find(b=>b.id===z.group),id)
 	}
-	if(stage==='detached')for(const terminal of terminals(index(input),im)){
+	if(step==='detached')for(const terminal of terminals(index(input),im)){
 		const s=r.stems.find(t=>t.id===terminal.stem),b=r.beams.find(t=>t.id===terminal.beam)
 		b.stems.push(s.id)
 		s.beams.push(b.id)
@@ -58,7 +49,7 @@ for(const p of pages){
 		includeStem(r,b,s.id)
 		changes.push({terminal})
 	}
-	fs.writeFileSync(dir+'/'+p+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+p+'.changes.json',JSON.stringify(changes))
-	fs.copyFileSync('data/int-results/integral-'+previous+'/'+p+'.meta.json',dir+'/'+p+'.meta.json')
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('loop',advance)

@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {groups,ledger}=require('./row-bridge')
-const dir='data/int-results/integral-row-bridge'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-row-return/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const changes=groups(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	const changes=groups(ctx,im)
 	for(const c of changes){
 		const conflicts=r.ownershipConflicts||[]
 		const prior={heads:[],stems:[],ink:[]}
@@ -68,6 +62,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:added.map(t=>t.head),stems:members,proof:c,prior,added,beamId,
 			hypothesis:true,note:'Cerneală comună cu portativul. Limitele grinzii rămân condiționate de traseul ales.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('row-bridge',advance)

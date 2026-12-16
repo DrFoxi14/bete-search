@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {chords,ledgerArms,boundaries}=require('./through-row')
-const dir='data/int-results/integral-through-row'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-row-bridge/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
 	const changes=chords(ctx,im)
 	let nextBeam=1+Math.max(0,...r.beams.map(b=>b.id))
 	for(const c of changes){
@@ -114,6 +107,6 @@ for(const page of pages){
 		if(systems.length>1)r.staffSignals.push({kind:'sisteme-ambigue',staves:b.staves,barline:id,
 			systems:systems.map(s=>s.id),note:'Bara propusă traversează două sisteme detectate separat. Delimitarea măsurilor rămâne deschisă.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('through-row',advance)

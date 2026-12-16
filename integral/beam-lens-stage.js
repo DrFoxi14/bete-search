@@ -1,15 +1,9 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {lenses}=require('./beam-lens')
-const dir='data/int-results/integral-beam-lens'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-beam-fork/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	for(const c of lenses(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
+	for(const c of lenses(ctx,im)){
 		const conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(0,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
 		const first=1+Math.max(0,...r.heads.map(h=>h.id),...conflicts.map(t=>t.head))
@@ -54,6 +48,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads,stems,prior,proof:c,hypothesis:true,
 			note:'Două trasee distincte între aceleași joncțiuni. Atribuirea ramurilor terminale și duratele rămân ipoteze.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-lens',advance)

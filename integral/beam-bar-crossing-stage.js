@@ -1,17 +1,11 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
 const {withdraw}=require('./withdraw-bar')
-const {prior,name,detect}=require('./beam-stages').select('beam-bar-crossing')
-const root='data/int-results/integral-',dir=root+name
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base=root+prior+'/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
-	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+function advance(input,im,step){
+	const {name,detect}=require('./beam-stages').describe(step)
+	const ctx=index(input),{r}=ctx
+	for(const c of detect(ctx,im)){
 		const {g}=ctx,conflicts=r.ownershipConflicts||[]
 		const stem=1+Math.max(-1,...r.stems.map(s=>s.id),...conflicts.flatMap(t=>t.stems))
 		const id=1+Math.max(-1,...r.beams.map(b=>b.id))
@@ -78,6 +72,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:owners,stems:members,beams:[id],proof:c,before,items,
 			reservedLines:[c.headLine],hypothesis:true,note:'Traseu comun cu portativul. Limita de măsură rămâne o alternativă în istoric.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('beam-bar-crossing',advance)

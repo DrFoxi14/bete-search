@@ -1,15 +1,8 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {returns,detached}=require('./row-return')
-const dir='data/int-results/integral-row-return'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-pocket/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
-	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+function advance(input,im){
+	const ctx=index(input),{r,g}=ctx
 	const changes=returns(ctx,im)
 	for(const c of changes){
 		const s=r.stems.find(s=>s.id===c.peer)
@@ -73,6 +66,6 @@ for(const page of pages){
 		r.signals.push({kind:'grindă-ambiguă',heads:[head],stems:members,proof:c,prior,hypothesis:true,
 			note:'Traseul de întoarcere coincide cu un rând al portativului. Grinda parțială rămâne ipotetică.'})
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('row-return',advance)

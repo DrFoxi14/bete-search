@@ -1,16 +1,10 @@
 'use strict'
-const fs=require('fs')
-const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {rejoin}=require('./beam-rejoin')
-const dir='data/int-results/integral-rejoin'
-fs.mkdirSync(dir,{recursive:true})
-for(const page of pages){
-	const base='data/int-results/integral-circuit/'+page
-	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input)
+function advance(input,im){
+	const ctx=index(input)
 	const {r}=ctx
-	const changes=rejoin(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))
+	const changes=rejoin(ctx,im)
 	for(const c of changes){
 		const b=r.beams.find(t=>t.id===c.beam)
 		const group=r.beamGroups.find(ids=>ids.includes(b.stems[0]))
@@ -39,7 +33,7 @@ for(const page of pages){
 		}
 		for(const h of heads)h.duration=null
 	}
-	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
-	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
-	fs.writeFileSync(dir+'/'+page+'.changes.json',JSON.stringify(changes))
+	return changes
 }
+module.exports={advance}
+if(require.main===module)require('./page-stage-cli').run('rejoin',advance)

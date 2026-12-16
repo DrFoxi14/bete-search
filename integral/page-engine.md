@@ -16,23 +16,40 @@ Legăturile recuperate cap–tijă cresc de la 1997 la 2384, iar tijă–grindă
 
 ## Utilizare
 
-Din rădăcina proiectului, cu imaginea binară și graful corespunzător de la finalul etapei ledger-fragments, se poate rula o pagină fără adnotări sau fișiere intermediare suplimentare.
+Din rădăcina proiectului, pregătește cele trei executabile C++17 o singură dată. Repetă după modificarea surselor lor.
 
 ```sh
-node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json
+sh port/cpp17/build.sh
+mkdir -p data
+c++ -std=c++17 -Wall -Wextra -O3 integral/graph.cpp -o data/integral
+c++ -std=c++17 -Wall -Wextra -O3 integral/shared.cpp -o data/int-shared
 ```
 
-Fișierul de ieșire trebuie să fie nou. Funcția processPage din page-engine.js copiază graful, prelucrează cele 107 etape în memorie și returnează graful și 12 rezultate de analiză. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. Niciun eveniment nou nu este exportat în .idsr. Intrarea necesită încă prelucrarea anterioară derivată din D5.
+Intrarea este un PNG binar în tonuri de gri, cu portativele intacte, în convenția V1 cu cerneală 255 și hârtie 0. Un fișier care conține valori intermediare este respins. Polaritatea trebuie cunoscută. Fotografiile și conversia automată a polarității rămân în afara acestei verificări.
+
+```sh
+node integral/page-cli.js pagina.png rezultat.json
+```
+
+Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
+
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 107 etape și returnează graful și 12 rezultate de analiză. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Cu rezultatele etapelor separate disponibile până la pen-head-junction, se rulează
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-head-junction.
 
 ```sh
-node integral/page-engine-audit.js
+sh integral/page-verify.sh
 node integral/page-compare.js
 node integral/score-evidence-audit.js --pen-head-junction
 node integral/score-flag-domain-audit.js --pen-head-junction
 ```
 
-Primul test compară integral graful final și cele 12 rezultate cu fișierele produse anterior. Opțiunea --trace verifică și fiecare graf intermediar. Al doilea reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments și pen-head-junction și cele 12 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A doua comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+
+## Verificarea intrării directe
+
+Pe cele 15 pagini V1, toate cele trei grafuri de control și cele 180 de rezultate de analiză coincid cu rularea pe fișiere după eliminarea timpilor de execuție. Pixelii de intrare sunt identici înainte și după analiză. Pe W40, prima încercare de unificare modifica retroactiv o listă de capete dintr-o observație anterioară. Separarea listelor la trecerea dintre etape a eliminat diferența. Verificarea compară și explicațiile și istoricul avertismentelor. Nu s-au modificat fișierele de referință.
+
+În verificarea ritmică, 1922 de observații de control fără steag rămân disponibile. Dintre cele 221 de tije de referință cu steag, 154 au lectura adnotată printre opțiuni și toate cele 154 o păstrează după rezolvare. Prezența între opțiuni nu implică o soluție unică.
