@@ -463,7 +463,12 @@ function evalPage(page, outDir, trace = null, { useInkPaths = false } = {}) {
 			const ownerHeads = gt.nodes.filter((n) => NH_ALL.has(n.cls) && n.out.includes(fn[0][0].id));
 			if (s && ownerHeads.some((h) => h.out.includes(s.id))) flagStemOk++;
 			if (flagLevels(fn[0][0].cls) === sg.flags) flagLvOk++;
-		} else { flagFP++; const src = srcOf(t); flagFPsrc[src] = (flagFPsrc[src] || 0) + 1; }
+		} else {
+			flagFP++;
+			const src = srcOf(t);
+			flagFPsrc[src] = (flagFPsrc[src] || 0) + 1;
+			if (trace && trace.flagMisses) trace.flagMisses.push({ index: flagSig.indexOf(sg), src, id: t.prim?.id });
+		}
 	}
 	let dotTP = 0, dotFP = 0; const dotFPsrc = {};
 	for (const sg of dotSig) {
