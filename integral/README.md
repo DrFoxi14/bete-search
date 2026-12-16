@@ -2823,3 +2823,17 @@ Rulare cu `sh integral/row-sprout.sh` după `beam-open-cell`. O trăsătură cu 
 Pe toate cele 15 pagini apare o singură propunere, pe W-38 la capul 174. Cele patru eșantioane ale ramurii 3594 apar în ambele măști identice 401 și 500. Evaluatorul de puncte bazat pe mase rămâne identic. Auditul separat al măștilor distincte trece de la 87 la 88 grupuri acoperite din cele 90 eligibile. Scorul brut rămâne 86. Se schimbă numai acoperirea grupului cu tijele 182 și 187 în diagnosticul cu măști distincte. Pe W-38 punctul 760 de la capul 761 se află în masa comună cu capul și rămâne nedetectat.
 
 Verificări cu trei întreruperi, retragerea rândului, revendicări concurente, inversare, 15 transpuneri, restaurare exactă și recapitularea structurală și ritmică pe toate paginile. Rapoarte în `data/int-results/row-sprout.json` și `data/int-results/joint-audit-row-sprout.json`.
+
+### Punct de prelungire în masa capului
+
+Rulare cu `sh integral/row-lobe.sh` după `row-sprout`. În stratul relațiilor, centrul capului trebuie să aparțină măștii masei. Egalitatea exactă a două centroide eșua la rotunjire. Masa trebuie să aibă două contacte cu același rând și o ramură de tijă cu proprietar unic. Dincolo de ieșirea rândului căutăm un lob terminal legat printr-o singură șa. Se păstrează portativul. Nu comparăm razele lobilor.
+
+În prima încercare, hârtia dintre lob și rând permitea și două capete obișnuite pe W-01 și W-45. Acum explorăm secțiunile conturului în reperul portativului. Cerem două componente cu proiecții separate, una peste cap și una peste lob, cu hârtie între ele în raster. O prelungire a scrisului poate produce același contur. Un punct lipit poate să nu producă separarea. Ambele lecturi rămân deschise, iar absența candidatului nu demonstrează absența punctului.
+
+Pe V1 apare o singură propunere. Pe W-38 centrul lobului este în masca punctului 760 atașat capului 761. Această verificare localizează centrul, fără a revendica o segmentare pixel cu pixel. Evaluatorul de mase rămâne identic, iar verificarea separată păstrează legătura cu proprietarul. Testele acoperă patru întreruperi, umplerea golurilor din contur și de lângă rând, eliminarea șeii, atribuiri concurente, inversare, 15 transpuneri și restaurare exactă.
+
+În calculul condițional creștem de la 86 la 87/90 grupuri eligibile cu referința brută și de la 88 la 89/90 dacă numărăm separat doar măștile distincte. Grupul nou adaugă două evenimente la cele acoperite, în total 274. Verificăm că opțiunile fără punct rămân disponibile. Nicio durată nouă nu devine certă. Rămân 329/471 grupuri complete structural, 181 verificate ritmic strict, 488 evenimente și zero valori greșite în auditul strict. Rapoarte în `data/int-results/row-lobe.json` și `data/int-results/joint-audit-row-lobe.json`.
+
+### Acorduri cu legături divergente în referință
+
+Auditul `node integral/chord-reference-audit.js` compară adnotările capetelor de pe aceeași tijă, independent de predicții. Din 199 de tije comune, 76 au măcar un cap cu grindă. Numărul grinzilor diferă între capete la trei tije, 339 pe W-38, 184 pe W-40 și 566 pe W-43. Numărul punctelor este constant în fiecare acord. Trei alte tije comune au un cap asociat mai multor tije. Aceste observații nu justifică modificarea adnotărilor. Pentru tija 566, modelul unei singure valori pe tijă nu poate satisface simultan cele două numărători. Raport în `data/int-results/chord-reference-v1.json`.
