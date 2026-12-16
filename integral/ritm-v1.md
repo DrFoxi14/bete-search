@@ -1008,3 +1008,25 @@ node integral/score-duplicate-marks-audit.js
 node integral/score-flag-trial-audit.js --pen-dot-exterior
 node integral/score-event-gaps-audit.js --pen-dot-exterior
 ```
+
+### Două extensii ale acordurilor dincolo de portativ
+
+Etapele 131 și 132 pleacă de la o tijă care are deja un cap. Prima urmărește două cicluri consecutive cu ramuri distincte și o bifurcație terminală. A doua pornește din masa capului, traversează două linii cu capete libere și urmărește ramurile de pe aceeași parte a traseului. Ambele păstrează imaginea, lectura anterioară și ipoteza concurentă de acord. Înălțimea, umplerea și durata noilor capete rămân nedeterminate.
+
+Pe W43 prima variantă recuperează capetele 139 și 140 ale tijei 481, a doua capetele 81 și 82 ale tijei 384. Numerele provin exclusiv din verificarea ulterioară. În ambele evaluări ale tijelor, punctele propuse se află în măștile corecte, cu aceleași legături ca în adnotări. Celelalte 14 grafuri rămân identice la fiecare etapă. Întreruperea pe rând a celor 18 trasee testate retrage propunerile corespunzătoare. Cele 48 de scene sintetice verifică rotații, deformări și inversări ale ordinii punctelor.
+
+Bilanțul strict pe V1 este 2410/2542 capete principale și 2396/2540 legături cap–tijă prin segment. Rămân 181 detecții false de cap. Cele nouă comparații ritmice pe fiecare etapă nu pierd și nu câștigă intervale cu lectura adnotată disponibilă. Rămân 36 de lecturi locale unice verificate în modelul cu bare de sistem.
+
+### Cauzele celor 132 de omisiuni rămase
+
+În evaluarea prin segment, 56 de capete au tija de referință fără corespondent, iar 11 nu au legătură cu o tijă în referință, inclusiv 10 note întregi. Alte 33 au o tijă cu cel puțin un alt cap potrivit corect. Dintre cele 32 rămase, opt au tije detectate fără cap atașat, iar 24 au numai capete fără corespondent. Două omisiuni pot avea aceeași tijă și același cap fals.
+
+În cinci din ultimele 24 de cazuri, capătul numit liber de motor cade în masca notei lipsă. Toate cinci au o ipoteză de steag. În referință trei au grinzi, iar celelalte două prezintă linii suplimentare sau alte semne învecinate. Acest diagnostic nu permite inversarea automată a tijei. Trebuie verificate separat ambele extremități și relațiile cu grupul.
+
+```sh
+node integral/pen-chord-loops-test.js
+node integral/pen-chord-arms-test.js
+node integral/pen-chord-extension-audit.js pen-chord-loops
+node integral/pen-chord-extension-audit.js pen-chord-arms
+node integral/pen-chord-gaps-audit.js
+```
