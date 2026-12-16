@@ -1350,3 +1350,21 @@ Auditul de apartenență inventariază acum toate grinzile din componenta de ref
 După etapa de revenire pe portativ se rulează `sh integral/beam-nested.sh`. În grupul 18 de pe W‑47, două trasee leagă toate cele șase tije. Două primitive ale celui de-al doilea traseu au muchii comune. Al treilea traseu atinge patru tije consecutive. Motorul verifică ordinea, legăturile unice pe tijă și continuitatea în cerneală. La bifurcație, ramura lăsată în afara traseului trebuie explicată printr-o legătură cu tija.
 
 Grupuri complete structural 273 → 274 din 471. Relații tijă–grindă 1 495 → 1 499 din 1 902. Acoperirea celor 551 de grinzi rămâne identică. Cele patru numărători principale trec de la două la trei. Evaluatorul le considera deja ambigue cu răspunsul corect printre alternative. Cele 280 de numărători greșite din clasificarea evaluatorului rămân neschimbate. Duratele afectate sunt retrase explicit, iar raportul ritmic condiționat rămâne identic. Pe graf, 762/769 eșantioane cad în măștile respective. Toate cele 31 de întreruperi testate retrag propunerea.
+
+### Ramura interioară și contactele în imaginea originală
+
+Rulare după etapa precedentă cu `sh integral/beam-inner.sh`, apoi `node integral/beam-contact-audit.js --beam-inner`.
+
+În grupul 7, ramura are contacte în ordine cu trei tije și intră într-o masă cu o singură terminație liberă de tijă. Motorul extrage ramura separat, păstrează predicția comună a celor două grinzi exterioare și nu schimbă numărătorile. Sunt recuperate toate cele patru relații ale grinzii 403. Toate cele 117 eșantioane ale primitivei apar în masca ei. Cele zece întreruperi retrag propunerea. Grupul rămâne incomplet. Verificarea ritmică semnalează acum explicit diferența dintre numărul de obiecte și numărul grinzilor din grup. Niciun eveniment ritmic nou nu este afirmat, iar raportul celor 49 de grupuri admise condiționat este identic.
+
+După ambele etape, relațiile tijă–grindă cresc de la 1 495 la 1 503 din 1 902. Rămân 16 relații greșite și 93 neverificabile. Acoperirea este 551/703 grinzi cu 35 de detecții false și 274/471 grupuri complete structural. Opt predicții reunesc încă mai multe grinzi.
+
+Auditul exclusiv de referință intersectează măștile adnotate cu imaginea originală și compară perechile derivate din capetele comune, o singură dată pe pereche.
+
+| Contact în măștile perechii | Recuperate | Lipsă |
+|---|---:|---:|
+| Cel puțin un pixel comun | 1 229 | 250 |
+| Vecinătate inclusiv diagonală, fără suprapunere | 98 | 21 |
+| Fără contact direct | 176 | 128 |
+
+La grinda 405 există un pixel comun cu tija 171, în ciuda întreruperii din schelet la prima tijă. În schimb, cu tijele 175 și 177 nu există nici contact direct în măști. Această constatare nu exclude o conexiune prin cerneală atribuită unui alt semn. Detectorul nu citește măștile.

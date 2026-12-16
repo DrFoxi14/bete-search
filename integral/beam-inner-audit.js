@@ -1,0 +1,84 @@
+'use strict'
+const assert=require('assert/strict')
+const fs=require('fs')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {connected,status}=require('./group-audit')
+const {stages}=require('./beam-stages').select('beam-inner')
+const root='data/int-results/'
+const counts={groups:0,before:0,after:0,found:0,wrong:0,unverifiable:0,beams:0,falseBeams:0,merged:0},report=[]
+for(const page of pages){
+	const [old,next]=stages.map(stage=>{
+		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
+		const input=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
+		return {trace,e,input,r:input.relations}
+	})
+	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
+	for(const group of connected(byId,targets.map(n=>({head:n.id})))){
+		const a=status(group,old.r,old),b=status(group,next.r,next)
+		counts.groups++
+		if(a.complete){counts.before++;assert(b.complete)}
+		if(b.complete)counts.after++
+		for(const k of ['heads','stems','beams','hs','sb'])for(const pair of a[k])assert(b[k].includes(pair))
+	}
+	const {r,e:y,trace}=next,x=old.e
+	counts.found+=y.stemBeam.foundIds.length
+	counts.wrong+=y.stemBeam.wrong
+	counts.unverifiable+=y.stemBeam.unverifiable
+	counts.beams+=y.beams.foundIds.length
+	counts.falseBeams+=y.beams.fp.length
+	counts.merged+=trace.beams.filter(([,a])=>a.length>1).length
+	const changes=r.signals.slice(old.r.signals.length),extra=[]
+	if(!changes.length){
+		assert.deepEqual(old.input,next.input)
+		assert.deepEqual(x,y)
+		continue
+	}
+	const beams=new Map(trace.beams),stems=new Map(trace.stems)
+	for(const [id,refs] of old.trace.beams)assert.deepEqual(beams.get(id),refs)
+	const expected=structuredClone(old.r)
+	for(const signal of changes){
+		const {proof:c,beams:[bundle,id],before}=signal
+		assert.equal(signal.kind,'grindă-ambiguă')
+		const original=expected.beams.find(b=>b.id===bundle)
+		assert.deepEqual(original,before.bundle)
+		original.lineIds=original.lineIds.filter(i=>i!==c.line)
+		original.hypothesis=true
+		const bar=r.beams.find(b=>b.id===id)
+		assert(bar.hypothesis)
+		assert.deepEqual(bar.lineIds,[c.line])
+		assert.deepEqual(bar.stems,c.subset)
+		expected.beams.push(bar)
+		const refs=beams.get(id)
+		assert.equal(refs.length,1)
+		const m=byId.get(refs[0])
+		const actual=c.subset.map(i=>stems.get(i))
+		const truth=new Set(m.in.flatMap(i=>byId.get(i).out.filter(j=>byId.get(j).cls==='stem')))
+		assert.deepEqual(actual.slice().sort(),[...truth].sort())
+		const points=next.input.res.lines.find(l=>l.id===c.line).points
+		const covered=points.filter(([x,y])=>{
+			const u=Math.round(x)-m.left,v=Math.round(y)-m.top
+			return u>=0&&u<m.w&&v>=0&&v<m.h&&m.mask[u+m.w*v]
+		}).length
+		assert.equal(covered,points.length)
+		const affected=expected.stems.filter(s=>c.subset.includes(s.id))
+		assert.deepEqual(affected,before.stems)
+		for(const s of affected){
+			s.beams.push(id)
+			s.hypothesis=true
+			expected.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:s.id===c.terminal?'mass':'joint'})
+			extra.push(stems.get(s.id)+':'+m.id)
+		}
+		expected.signals.push(signal)
+		report.push({page,bundle,refs:beams.get(bundle),added:m.id,actual,covered})
+	}
+	assert.deepEqual(next.input,{...old.input,relations:expected})
+	const beamsExpected={...x.beams,idsr:x.beams.idsr+changes.length,tp:x.beams.tp+changes.length}
+	const sb={...x.stemBeam,foundIds:[...x.stemBeam.foundIds,...extra].sort(),recalled:x.stemBeam.recalled+extra.length,ok:x.stemBeam.ok+extra.length}
+	assert.deepEqual({...y,stemBeam:{...y.stemBeam,foundIds:y.stemBeam.foundIds.slice().sort()},cond:x.cond},{...x,beams:beamsExpected,stemBeam:sb})
+}
+assert(report.length)
+fs.writeFileSync(root+'beam-inner.json',JSON.stringify({counts,report},null,2))
+console.log(counts,report)

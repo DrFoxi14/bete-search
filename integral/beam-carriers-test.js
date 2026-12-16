@@ -65,6 +65,20 @@ for(const page of pages){
 			im.v[k]=saved
 			cuts++
 		}
+		if(c.subset){
+			const mass=g.masses[c.mass],nodes=mass.nodes
+			for(const v of [c.tip,c.leaf]){
+				mass.nodes=nodes.filter(i=>i!==v)
+				reject()
+				mass.nodes=nodes
+			}
+			const [y,x]=mass.runs[0],k=y*im.width+x,saved=im.v[k]
+			assert(saved)
+			im.v[k]=0
+			reject()
+			im.v[k]=saved
+			cuts++
+		}
 		if(rowEnd){
 			for(const id of c.rowPath.slice(1,-1)){
 				const index=g.edges.findIndex(e=>e.id===id),edge=g.edges[index]
