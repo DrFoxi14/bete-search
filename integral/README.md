@@ -2753,3 +2753,21 @@ Rulare cu `sh integral/flag-shaft-gap.sh` după `beam-head-forks`. Înaintea eta
 O extremitate a unui drum unic trece într-o masă de cerneală cu o a doua trăsătură independentă. La extremitatea opusă, masa candidată a capului încadrează vârful în ordinea portativului. Se acceptă un gol de hârtie sau un gol traversat de un rând continuu. O a doua componentă interpusă invalidează lectura. Verificăm suportul ambelor mase și al trăsăturii steagului. Prima încercare folosea doar masa pentru steag și producea două localizări false. Evaluatorul original cere eșantioane ale trăsăturii. Durata, umplerea și interpretarea fără steag rămân deschise.
 
 Pe W-21 recuperăm capul 34, tija 226 și steagul 322. Pe W-37 recuperăm capul 301, tija 150 și steagul 73. Măștile acoperă 96/96 eșantioane de tijă și 41/41 de steag. Pe cele 15 pagini trecem la 2332/2542 capete, 2216/2337 tije, 94 steaguri și 2309 legături cap–tijă. Numerele de localizări false rămân 282, 259 și 107. Recensământul grupurilor cu grinzi este identic. Auditul include proprietarul și nivelul ambelor steaguri, 18 întreruperi, revendicări concurente, retragerea rândului interpus, inversarea grafului, 15 transpuneri și restaurare exactă. Raport în `data/int-results/flag-shaft-gap.json`.
+
+### Circuit între tijă, steag și portativ
+
+Rulare cu `sh integral/flag-shaft-circuit.sh` după `flag-shaft-gap`. Două trasee intră prin contacte diferite în aceeași masă și se reunesc pe un rând al portativului. La extremitatea opusă a tijei, un alt rând traversează golul până la o bifurcație. Ramura terminală a bifurcației furnizează cerneala capului. Ordinea contactelor restrânge propunerile. Refuzăm concurența pentru aceeași tijă, masă sau muchie de cap. Un scris deformat poate schimba această ordine și poate pierde propunerea. Circuitul singur nu demonstrează identitatea simbolului. Capul, tija și steagul rămân ipoteze reversibile, cu alternativa fără steag, umplerea și durata deschise.
+
+Pe W-37 referința confirmă tripletele cap–tijă–steag 170–196–202 și 176–186–199. Măștile acoperă 43/44 eșantioane de cap, 82/82 de tijă și 53/54 de steag. Verificarea include 20 de întreruperi, proprietari concurenți, inversarea traseelor, 15 transpuneri și restaurarea exactă. Raport în `data/int-results/flag-shaft-circuit.json`.
+
+| V1 | detached-ledger | flag-shaft-circuit | False înainte → după |
+| --- | ---: | ---: | ---: |
+| Capete principale | 2324 | 2334 | 286 → 282 |
+| Tije acoperite | 2214 | 2218 | 261 → 259 |
+| Grinzi | 616 | 618 | 27 → 27 |
+| Bare | 270 | 278 | 5 → 5 |
+| Steaguri | 92 | 96 | 107 → 107 |
+| Relații cap–tijă | 2301 | 2311 | 1 → 1 |
+| Relații tijă–grindă | 1625 | 1633 | 16 → 16 |
+
+Din 471 de grupuri cu grinzi, 323 sunt complete structural, față de 316 inițial. Din 214 proiectate ritmic, 181 sunt verificate și 33 rămân neverificate. Auditul înregistrează 488 de evenimente și zero valori greșite. Ultimele două etape cu steaguri păstrează rezultatul ritmic identic pe fiecare pagină.

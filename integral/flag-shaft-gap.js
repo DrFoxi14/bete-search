@@ -4,7 +4,7 @@ const {portSupport}=require('./ink-ports')
 const {pixels}=require('./gap-mass')
 const {sampled}=require('./anchor-cycle')
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
-function hooks(ctx,im){
+function proposals(ctx,im,terminal){
 	const {g,r,raw,free,rows}=ctx,{ink,incident,valid,strokes,byId}=evidence(ctx,im)
 	const U=([x,y])=>x*r.frame.d[0]+y*r.frame.d[1]
 	const V=([x,y])=>x*r.frame.n[0]+y*r.frame.n[1]
@@ -45,6 +45,14 @@ function hooks(ctx,im){
 		const arms=strokes.filter(t=>!t.class&&t.assignedStem==null&&t.touches.masses.length===1&&t.touches.masses[0]===flag&&
 			!t.touches.stems.length&&!t.touches.heads.length&&!t.touches.beams.length&&!t.touches.barlines.length&&
 			t.lineIds.some(i=>i!==line&&free(i))&&!t.edges.some(i=>edges.includes(i)))
+		if(terminal){
+			if(!arms.length)continue
+			support??=portSupport(g,im)
+			if(!support(g.masses[flag]))continue
+			const base={line,staff,tip,root,flag,edges,branches:sorted(sides.map(e=>e.id)),records:sorted(records.map(t=>t.id)),labels:labels.sort()}
+			out.push(...terminal(base,arms,path,{incident,ink,valid,strokes,byId}))
+			continue
+		}
 		if(arms.length!==1)continue
 		const [arm]=arms,body=arm.edges.map(i=>byId.get(i))
 		const walk=chain(body)
@@ -54,40 +62,49 @@ function hooks(ctx,im){
 		for(const [head,{m,u,pts}] of masses){
 			if(head===flag||u.staves.some(i=>i!==staff)||!pts.every(p=>dir*(V(p)-V(a))>0))continue
 			if(!pts.some(p=>U(p)<U(a))||!pts.some(p=>U(p)>U(a)))continue
-			const ptsToHead=sampled({points:[a,[m.x,m.y]]}).points
-			const ray=ptsToHead.map(pixel)
-			if(!ray[0]||!ray.at(-1)||!ray.includes(false))continue
-			// A gap can contain a staff row. Account for the entire
-			// intervening ink run, keeping the original raster intact.
-			const start=ray.indexOf(false),end=ray.lastIndexOf(false)
-			const inner=ray.slice(start,end+1)
-			let crossing=null
-			if(inner.includes(true)){
-				const i=start+inner.indexOf(true),j=start+inner.lastIndexOf(true)
-				if(!ray.slice(i,j+1).every(Boolean))continue
-				const key=p=>p.map(Math.round).join()
-				const seen=new Set(ptsToHead.slice(i,j+1).map(key))
-				const names=new Set()
-				for(const [id,label] of rows){
-					if(!label.startsWith(staff+'/'))continue
-					const row=sampled(raw.get(id)).points
-					for(const [k,q] of row.entries()){
-						if(!seen.has(key(q)))continue
-						let l=k,h=k
-						while(l&&pixel(row[l-1])&&U(row[l-1])===U(q))l--
-						while(h+1<row.length&&pixel(row[h+1])&&U(row[h+1])===U(q))h++
-						if(!l||h+1>=row.length||!pixel(row[l-1])||!pixel(row[h+1]))continue
-						if((U(row[l-1])-U(q))*(U(row[h+1])-U(q))<0)names.add(label)
-					}
-				}
-				if(names.size!==1)continue
-				crossing=[...names][0]
-			}
+			const crossing=gap(ctx,im,staff,a,[m.x,m.y])
+			if(crossing===undefined)continue
 			support??=portSupport(g,im)
 			if(!support(m)||!support(g.masses[flag]))continue
 			out.push({line,staff,tip,root,flag,head,arm:arm.id,body:sorted(arm.edges),edges,branches:sorted(sides.map(e=>e.id)),records:sorted(records.map(t=>t.id)),labels:labels.sort(),crossing})
 		}
 	}
+	if(terminal)return out
 	return out.filter(t=>!out.some(v=>v!==t&&(v.line===t.line||[v.head,v.flag].some(i=>i===t.head||i===t.flag)))).sort((a,b)=>a.line-b.line)
 }
-module.exports={hooks}
+function gap({r,rows,raw},im,staff,a,b){
+	const U=([x,y])=>x*r.frame.d[0]+y*r.frame.d[1]
+	const pixel=([x,y])=>!!im.v[Math.round(x)+im.width*Math.round(y)]
+	const ptsToHead=sampled({points:[a,b]}).points
+	const ray=ptsToHead.map(pixel)
+	if(!ray[0]||!ray.at(-1)||!ray.includes(false))return
+	// A gap can contain a staff row. Account for the entire
+	// intervening ink run, keeping the original raster intact.
+	const start=ray.indexOf(false),end=ray.lastIndexOf(false)
+	const inner=ray.slice(start,end+1)
+	let crossing=null
+	if(inner.includes(true)){
+		const i=start+inner.indexOf(true),j=start+inner.lastIndexOf(true)
+		if(!ray.slice(i,j+1).every(Boolean))return
+		const key=p=>p.map(Math.round).join()
+		const seen=new Set(ptsToHead.slice(i,j+1).map(key))
+		const names=new Set()
+		for(const [id,label] of rows){
+			if(!label.startsWith(staff+'/'))continue
+			const row=sampled(raw.get(id)).points
+			for(const [k,q] of row.entries()){
+				if(!seen.has(key(q)))continue
+				let l=k,h=k
+				while(l&&pixel(row[l-1])&&U(row[l-1])===U(q))l--
+				while(h+1<row.length&&pixel(row[h+1])&&U(row[h+1])===U(q))h++
+				if(!l||h+1>=row.length||!pixel(row[l-1])||!pixel(row[h+1]))continue
+				if((U(row[l-1])-U(q))*(U(row[h+1])-U(q))<0)names.add(label)
+			}
+		}
+		if(names.size!==1)return
+		crossing=[...names][0]
+	}
+	return crossing
+}
+const hooks=(ctx,im)=>proposals(ctx,im)
+module.exports={hooks,proposals,gap}

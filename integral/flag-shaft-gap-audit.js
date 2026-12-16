@@ -52,7 +52,7 @@ for(const page of pages){
 			return {hits,total:pts.length}
 		}
 		const samples=ids=>ids.flatMap(i=>g.edges.find(e=>e.id===i).points)
-		report.push({page,head,stem,flag,shaft:overlap(samples(p.edges),stem),arm:overlap(samples(p.body),flag),crossing:p.crossing})
+		report.push({page,head,stem,flag,terminal:p.headEdge==null?undefined:overlap(samples([p.headEdge]),head),shaft:overlap(samples(p.edges),stem),arm:overlap(samples(p.body),flag),crossing:p.crossing})
 		const miss=x.heads.fn.find(t=>t.id===head)
 		assert(miss)
 		x.heads.fn.splice(x.heads.fn.indexOf(miss),1)

@@ -21,11 +21,11 @@ for(const page of pages){
 			im.v[k]=value
 			cuts++
 		}
-		for(const id of [...p.edges,...p.branches,...p.body]){
+		for(const id of new Set([...p.edges,...p.branches,...p.body,...(p.sides||[]),p.bridge,p.headEdge].filter(i=>i!=null))){
 			const points=g.edges.find(t=>t.id===id).points
 			cut(points[Math.floor(points.length/2)])
 		}
-		for(const id of [p.head,p.flag]){
+		for(const id of [p.head,p.flag].filter(i=>i!=null)){
 			const [y,x]=g.masses[id].runs[0]
 			cut([x,y])
 			r.symbols.push({masses:[id]})
@@ -35,6 +35,11 @@ for(const page of pages){
 		r.symbols.push({edges:p.body})
 		reject()
 		r.symbols.pop()
+		if(p.headEdge!=null){
+			r.symbols.push({edges:[p.headEdge]})
+			reject()
+			r.symbols.pop()
+		}
 		if(p.crossing){
 			const rows=ctx.rows
 			ctx.rows=new Map([...rows].filter(([,label])=>label!==p.crossing))
