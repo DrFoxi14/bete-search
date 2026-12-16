@@ -13,3 +13,6 @@ node integral/pen-single-audit.js --pen-beam-profile
 node integral/pen-eighth-audit.js --pen-beam-profile
 node integral/pen-beam-profile-audit.js --pen-beam-profile
 node integral/score-time-support-audit.js --pen-beam-profile
+node integral/pen-note-context-test.js
+node integral/score-note-context-stage.js --pen-beam-profile
+node integral/score-note-context-audit.js --pen-beam-profile
