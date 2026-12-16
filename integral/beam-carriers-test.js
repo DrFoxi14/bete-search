@@ -3,12 +3,7 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const span=process.argv.includes('--beam-shared-span')
-const rung=process.argv.includes('--beam-rungs')
-const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=span||rung||terminal||process.argv.includes('--beam-continuation')
-const detect=span?require('./beam-shared-span').spans:rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
-const stage=span?'beam-rungs':rung?'beam-terminal-mass':terminal?'beam-continuation':continuation?'beam-carriers':'beam-cycles'
+const {prior:stage,detect,terminal,span,continuation,rowEnd}=require('./beam-stages').select()
 let tested=0,cuts=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+stage+'/'+page+'.json')
@@ -69,6 +64,43 @@ for(const page of pages){
 			reject()
 			im.v[k]=saved
 			cuts++
+		}
+		if(rowEnd){
+			for(const id of c.rowPath.slice(1,-1)){
+				const index=g.edges.findIndex(e=>e.id===id),edge=g.edges[index]
+				const at=Math.floor(edge.points.length/2),point=edge.points[at]
+				const v=g.nodes.length
+				g.nodes.push({id:v,x:point[0],y:point[1],pixels:[point],through:[],masses:[]})
+				const left={...edge,b:v,points:edge.points.slice(0,at+1)}
+				const right={...edge,id:-1,a:v,points:edge.points.slice(at)}
+				const pairs=g.nodes[edge.b].through
+				g.nodes[edge.b].through=pairs.map(p=>p.map(i=>i===id?-1:i))
+				g.edges.splice(index,1,left,right)
+				const split=run().find(t=>t.beam===c.beam)
+				assert(split)
+				assert.deepEqual(split.members,c.members)
+				assert.deepEqual(split.contacts,c.contacts)
+				assert.deepEqual(split.lines,c.lines)
+				assert(split.rowPath.includes(-1))
+				g.edges.splice(index,2,edge)
+				g.nodes[edge.b].through=pairs
+				g.nodes.pop()
+			}
+			const entry=g.nodes[c.entry],through=entry.through
+			entry.through=[]
+			reject()
+			entry.through=through
+			const tail=g.edges.find(e=>e.id===c.sharedRows[0].edge),lines=tail.lineIds
+			tail.lineIds=lines.filter(i=>i!==c.row)
+			reject()
+			tail.lineIds=lines
+			for(const id of c.conflicts){
+				const signal=r.signals.find(t=>t.kind==='portativ-ambiguu'&&t.stems.includes(id))
+				const before=signal.staves
+				signal.staves=before.filter(i=>i!==c.staff)
+				reject()
+				signal.staves=before
+			}
 		}
 		if(span){
 			for(const v of c.common){

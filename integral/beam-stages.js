@@ -1,0 +1,21 @@
+'use strict'
+// A single sequence for materialisation, mutation tests and reference audits.
+const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end']
+const detectors={
+	'beam-carriers':'carriers',
+	'beam-continuation':'continuations',
+	'beam-terminal-mass':'terminalMass',
+	'beam-rungs':'rungs',
+	'beam-shared-span':'spans',
+	'beam-row-end':'rowEnds'
+}
+function select(fallback='beam-carriers'){
+	const flags=stages.slice(1).filter(t=>process.argv.includes('--'+t))
+	if(flags.length>1)throw Error('Multiple beam stages requested')
+	const name=flags[0]||fallback,prior=stages[stages.indexOf(name)-1]
+	if(!prior)throw Error('Unknown beam stage '+name)
+	return {name,prior,stages:[prior,name],continuation:name!=='beam-carriers',
+		detect:(...args)=>require('./'+name)[detectors[name]](...args),
+		terminal:name==='beam-terminal-mass',rung:name==='beam-rungs',span:name==='beam-shared-span',rowEnd:name==='beam-row-end'}
+}
+module.exports={select}

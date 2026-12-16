@@ -3,8 +3,15 @@
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-beam-'+(process.argv.includes('--beam-shared-span')?'shared-span':process.argv.includes('--beam-rungs')?'rungs':'terminal-mass')
+const dir='data/int-results/integral-'+require('./beam-stages').select('beam-terminal-mass').name
+const {connected}=require('./group-audit')
 const report=[]
+function coverage(m,points){
+	return points.filter(([x,y])=>{
+		const u=Math.round(x)-m.left,v=Math.round(y)-m.top
+		return u>=0&&u<m.w&&v>=0&&v<m.h&&m.mask[u+m.w*v]
+	}).length
+}
 function compare(expected,actual){
 	const rest=expected.slice(),extra=[]
 	for(const id of actual){
@@ -16,9 +23,9 @@ function compare(expected,actual){
 }
 for(const page of pages){
 	const trace={}
-	evalPage(page,dir,trace)
+	const e=evalPage(page,dir,trace)
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const r=require('../'+dir+'/'+page+'.json').relations
+	const {relations:r,res}=require('../'+dir+'/'+page+'.json')
 	const heads=new Map(trace.heads),stems=new Map(trace.stems)
 	for(const [id,refs] of trace.beams){
 		if(refs.length<2)continue
@@ -32,7 +39,20 @@ for(const page of pages){
 				pairs:compare(expected.map(a=>a.join('/')),actual),withoutStem:notes.filter(i=>!expected.some(a=>a[0]===i))}
 		})
 		const result=checks.every(c=>c.stems.exact)?checks.every(c=>c.pairs.exact&&!c.withoutStem.length)?'exact':'heads':'stems'
-		report.push({page,id,checks,result})
+		const targets=checks.flatMap(({ref})=>byId.get(ref).in.filter(i=>byId.get(i).cls.startsWith('notehead')).map(head=>({head})))
+		const lines=r.beams.find(b=>b.id===id).lineIds.map(i=>res.lines.find(l=>l.id===i))
+		const components=connected(byId,targets).map(g=>{
+			const additional=g.beams.filter(j=>!refs.includes(j)).map(ref=>{
+				const contacts=g.sb.filter(a=>a[1]===ref).map(a=>a[0])
+				const missing=contacts.filter(s=>!e.stemBeam.foundIds.includes(s+':'+ref))
+				const samples=lines.map(l=>({line:l.id,hits:coverage(byId.get(ref),l.points),total:l.points.length}))
+				return {ref,contacts,missing,covered:e.beams.foundIds.includes(ref),samples}
+			})
+			const counts=g.stems.map(stem=>({stem,expected:g.sb.filter(a=>a[0]===stem).length,
+				actual:r.stems.filter(s=>stems.get(s.id)===stem).map(s=>s.beamCount)}))
+			return {beams:g.beams,additional,counts}
+		})
+		report.push({page,id,checks,result,components})
 	}
 }
 console.log(JSON.stringify(report,null,2))

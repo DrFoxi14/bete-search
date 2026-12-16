@@ -1334,3 +1334,13 @@ Cele două tije vecine cu un conflict între numărătoarea din cerneală și sc
 Pe V1, grupurile complete structural cresc de la 271 la 272 din 471, grinzile acoperite de la 550 la 551 din 703, iar relațiile tijă–grindă de la 1 493 la 1 495 din 1 902. Cele 35 de grinzi false, 16 relații greșite, 93 neverificabile și 280 de numărători greșite rămân neschimbate. Rămân 10 predicții multiple. Raportul ritmic condiționat rămâne identic, cu zero erori observate.
 
 Toate cele 550 de eșantioane brute ale primitivelor sunt în măștile corespunzătoare. Pe muchiile grafului acoperirea este 233/235, 233/234 și 50/69. Cele 22 de eșantioane din afara măștilor rămân delimitate ca diferență între traseu și adnotare. Nu s-a demonstrat o segmentare identică pixel cu pixel. Testul retrage pe rând cerneala în 19 locuri, continuitatea nodurilor comune, apartenența la masă și numărătorile suplimentare. Propunerea trebuie să dispară în fiecare caz.
+
+### Revenire pe portativ la ultima tijă
+
+După etapa precedentă se rulează `sh integral/beam-row-end.sh` și `node integral/beam-membership-audit.js --beam-row-end`. Lista din `beam-stages.js` stabilește aceeași succesiune de directoare pentru detector, teste și audit.
+
+Pe W‑47, o primitivă ajunge la toate terminațiile în ordine. A doua se continuă pe un rând al portativului și se întoarce la tija extremă. Două perechi de muchii au aceleași extremități. Dovada păstrează alternativele, fără a revendica exclusiv cerneala rândului. Atribuirea tijei 96 la portativul 5 sau 6 rămâne deschisă. Auditul verifică păstrarea stării inițiale, inclusiv alternativa de portativ. O subdivizare a muchiei de pe rând nu schimbă contactele. Cele 15 întreruperi, eliminarea continuității, a etichetei de rând sau a alternativei de portativ retrag propunerea.
+
+Pe 15 pagini V1, grupurile complete structural cresc de la 272 la 273 din 471. Rămân nouă predicții multiple. Acoperirea grinzilor și relațiilor, detecțiile false și raportul ritmic sunt neschimbate. Eșantioanele din măștile corespunzătoare sunt 157/157 și 166/180 pe graf, respectiv 164/174 și 189/189 pe primitive. Zece eșantioane ale celui de-al doilea traseu ating și masca primei grinzi.
+
+Auditul de apartenență inventariază acum toate grinzile din componenta de referință. În grupurile 7 și 18 pe W‑47, cele două referințe principale au contacte corecte, dar fiecare grup conține și o grindă acoperită vizual fără niciuna dintre cele patru relații așteptate. Primitivele 215 și 157 au 117/117 și 187/187 eșantioane în acele măști. În grupul 18 sunt greșite și patru numărători. Acoperirea măștii nu demonstrează apartenența la tije.

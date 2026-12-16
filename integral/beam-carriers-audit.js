@@ -6,11 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
-const span=process.argv.includes('--beam-shared-span')
-const rung=process.argv.includes('--beam-rungs')
-const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=span||rung||terminal||process.argv.includes('--beam-continuation')
-const stages=span?['beam-rungs','beam-shared-span']:rung?['beam-terminal-mass','beam-rungs']:terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
+const {stages,terminal,span,continuation,rowEnd}=require('./beam-stages').select()
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -87,6 +83,11 @@ for(const page of pages){
 		const staff=y.clefTruth.find(t=>t.staff===c.staff)
 		assert(staff?.strict&&group.heads.every(i=>byId.get(i).out.includes(staff.gt)))
 		for(const id of c.conflicts||[])assert(r.signals.some(t=>t.kind==='portativ-ambiguu'&&t.stems.includes(id)))
+		if(rowEnd){
+			assert.deepEqual(r.staves,old.r.staves)
+			for(const s of prior.stems)assert.equal(r.stems.find(t=>t.id===s.id).staff,s.staff)
+			for(const t of c.sharedRows)assert(r.links.beamStem.some(a=>a.stemId===t.stem&&a.beamId===beams[1]&&a.contact==='shared-row'&&a.hypothesis))
+		}
 		const paths=c.tracks.map((lane,j)=>{
 			const bar=r.beams.find(b=>b.id===beams[j])
 			assert.deepEqual(bar.edges,lane)
