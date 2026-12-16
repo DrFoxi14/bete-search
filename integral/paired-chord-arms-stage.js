@@ -43,7 +43,9 @@ for(const page of pages){
 				delete u.ledgerHeads
 			}
 		}
-		r.signals.push({kind:'ramuri-pereche',heads,stems,before,proof:p,hypothesis:true,
+		if(p.loop!=null)r.signals.push({kind:'ramură-de-acord',heads,stems,before,proof:p,hypothesis:true,
+			reservedLines:[p.line],note:'Ramură liberă la o buclă pe portativ. Poate aparține unui acord sau unei grinzi. Umplerea și durata rămân deschise.'})
+		else r.signals.push({kind:'ramuri-pereche',heads,stems,before,proof:p,hypothesis:true,
 			note:'Ramuri între portativ și extremitățile celor două tije. Apartenența muzicală și durata rămân condiționate.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')

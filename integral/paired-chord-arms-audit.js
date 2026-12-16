@@ -64,6 +64,13 @@ for(const page of pages){
 			targets.push({head:ref.id,stem})
 			report.push({page,id,ref:ref.id,stem,...overlap(t.proof.parts[k].body,ref)})
 		}
+		if(t.proof.loop!=null){
+			assert.equal(t.kind,'ramură-de-acord')
+			assert.equal(t.heads.length,1)
+			const group=next.reading.groups.find(g=>g.members.includes(t.stems[0]))
+			assert(group.issues.includes('grindă-ambiguă')&&!group.events.length)
+			continue
+		}
 		const [head]=t.heads,n=byId.get(H.get(head))
 		const refs=n.out.map(i=>byId.get(i)).filter(q=>q.cls==='legerLine')
 		assert.equal(refs.length,1)

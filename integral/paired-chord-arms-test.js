@@ -25,8 +25,16 @@ for(const page of pages){
 			const e=g.edges.find(t=>t.id===id)
 			cut(e.points[Math.floor(e.points.length/2)])
 		}
-		const [y,x]=g.masses[p.mass].runs[0]
-		cut([x,y])
+		if(p.loop!=null){
+			const loop=g.edges.find(e=>e.id===p.loop)
+			const original=loop.lineIds
+			loop.lineIds=original.filter(i=>i!==p.level)
+			reject()
+			loop.lineIds=original
+		}else{
+			const [y,x]=g.masses[p.mass].runs[0]
+			cut([x,y])
+		}
 		for(const id of p.continuations){
 			const u=r.unexplained.find(t=>t.kind==='trăsătură'&&t.edges.includes(id))
 			const owners=u.ledgerHeads
