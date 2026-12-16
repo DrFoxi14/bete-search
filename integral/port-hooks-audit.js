@@ -79,6 +79,16 @@ for(const page of pages){
 		}
 		for(const domains of [result.beamDomains,result.inkDomains]){
 			const d=domains.find(d=>d.members.includes(p.stem))
+			const previous=prior.groups.find(q=>q.members.includes(p.stem))
+			if(previous?.issues.includes('hollow-with-beam')){
+				assert.equal(d,undefined)
+				const group=result.groups.find(q=>q.members.includes(p.stem))
+				assert.deepEqual(group.issues,[...new Set([...previous.issues,'competing-count'])].sort())
+				assert.deepEqual(group.events,[])
+				assert.deepEqual(group.warnings,previous.warnings)
+				assert(current.alternatives.some(q=>q.beamCount===1))
+				continue
+			}
 			if(p.shared){
 				assert.equal(d,undefined)
 				const group=result.groups.find(q=>q.members.includes(p.stem))
@@ -123,7 +133,7 @@ for(const page of pages){
 		report.push({page,ink,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		assert.equal(r.signals.pop(),t)
 		assert.equal(r.beams.pop().id,t.beams[0])
-		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks'].includes(name)?'joint':'mass'})
+		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks','shaft-end-hooks'].includes(name)?'joint':'mass'})
 		r.stems[r.stems.findIndex(s=>s.id===p.stem)]=t.before.stem
 		for(const h of t.before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
 		for(const u of t.before.records)r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u

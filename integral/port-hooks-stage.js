@@ -6,6 +6,7 @@ const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
 const {prior,name,detect}=require('./beam-stages').select('port-hooks')
 const notes={
+	'shaft-end-hooks':'Ramură terminală pe tijă înaintea grinzii comune. Umplerea se verifică separat.',
 	'rim-hooks':'Două contacte independente pe marginile rândului ajung la aceeași tijă.',
 	'port-hooks':'Ramură terminală pe masa comună tijei, grinzii și rândului.',
 	'circuit-hooks':'Ramură terminală pe un rând cu traseu independent între tije.',
@@ -23,7 +24,7 @@ for(const page of pages){
 		const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&p.records.includes(u.id))
 		const before=structuredClone({stem:s,heads,records})
 		r.beams.push({...beam(ctx.raw,id,p.line,[s.id]),edges:p.body,strokes:p.records})
-		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks'].includes(name)?'joint':'mass'})
+		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks','shaft-end-hooks'].includes(name)?'joint':'mass'})
 		s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams]}]
 		s.beams.push(id)
 		s.beamCount=s.beams.length
