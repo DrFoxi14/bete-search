@@ -1606,3 +1606,11 @@ Pe W-37, capul 458 trece de la tija 443 la 444. Capul recuperat 457 revine tijei
 | Ipoteze false de punct | 26 | 25 |
 
 Rămân 287 de grupuri complete structural din 471. Pe W-37, două fragmente distincte corespund tijei 443. Legătura cu a doua grindă în zona comună cu portativul rămâne nerezolvată. În grupurile cu grinzi mai lipsesc 78 de capete, 9 tije și 8 legături dintre simboluri localizate. Raportul ritmic este identic pentru cele 49 de grupuri condiționale, cu zero erori observate. Nu s-au verificat pagini din afara V1.
+
+### Îmbinarea fragmentelor unei tije
+
+Se rulează `sh integral/beam-splice.sh` după `beam-ledger-pair`. O tijă cu capete atribuite univoc și fără grindă poate continua printr-un fragment cu grindă și fără cap. Îmbinarea cere un drum unic de muchii comune ambelor primitive, numai noduri de grad doi fără mase și continuitate pe imagine inclusiv pe ramurile de intrare și ieșire. Un pinten etichetat anterior este revizuit numai dacă face parte integral din acel drum. Auditul inversează toate actualizările, inclusiv referințele grupurilor, semnalele și contactele din cerneala reziduală.
+
+Pe W-05 și W-37, cele două fragmente din fiecare pereche corespund aceleiași tije de referință. Pe W-37, altă pereche împarte o muchie de portativ, dar are o bifurcație și este respinsă. Pe W-46, atribuirea multiplă a capetelor împiedică preluarea unei grinzi neverificate. Inversarea muchiilor păstrează soluțiile. Șapte tăieturi simulate, ramurile concurente și atribuirea multiplă introdusă în test retrag îmbinările.
+
+Pe cele 15 pagini, duplicatele de tijă scad de la 20 la 18. Rămân localizate aceleași 2 182 tije distincte din 2 337. Două înregistrări cu număr greșit de grinzi dispar prin îmbinare. Grupurile complete structural cresc de la 287 la 288 din 471. Pe W-05, semnalul anterior specifică un gol între cap și tijă. Propagarea explicită a acestui gol în legătură împiedică admiterea grupului în proiecția ritmică. Cele 49 de grupuri condiționale rămân identice.
