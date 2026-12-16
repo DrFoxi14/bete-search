@@ -23,9 +23,9 @@ for(const page of pages){
 		s.hypothesis=true
 		for(const h of heads)Object.assign(h,{duration:null,hypothesis:true})
 		for(const u of records)u.touches.beams.push(id)
-		r.signals.push({kind:'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
+		r.signals.push({kind:p.shared?'grindă-ambiguă':'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
 			hypothesis:true,proof:p,before,reservedLines:[p.line],
-			note:name==='circuit-hooks'?'Ramură terminală pe un rând cu traseu independent între tije. Durata rămâne deschisă.':'Ramură terminală pe masa comună tijei, grinzii și rândului. Numărul de grinzi și durata rămân condiționate de lectura grupului.'})
+			note:p.shared?'Rândul și grinda principală ating aceeași joncțiune a tijei vecine. Incidența rămâne deschisă.':name==='return-hooks'?'Ramură care întâlnește rândul între două tije. Durata rămâne deschisă.':name==='circuit-hooks'?'Ramură terminală pe un rând cu traseu independent între tije. Durata rămâne deschisă.':'Ramură terminală pe masa comună tijei, grinzii și rândului. Numărul de grinzi și durata rămân condiționate de lectura grupului.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

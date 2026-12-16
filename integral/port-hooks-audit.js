@@ -3,7 +3,7 @@ const fs=require('fs')
 const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
-const {parse}=require('../tools/muscima/mung')
+const {parse,maskAt}=require('../tools/muscima/mung')
 const {stages,name}=require('./beam-stages').select('port-hooks')
 const root='data/int-results/'
 const counts=stages.map(()=>({beams:0,total:0,fp:0,links:0,wrong:0,unverified:0,exact:0,ambiguous:0,wrongCount:0}))
@@ -79,6 +79,14 @@ for(const page of pages){
 		}
 		for(const domains of [result.beamDomains,result.inkDomains]){
 			const d=domains.find(d=>d.members.includes(p.stem))
+			if(p.shared){
+				assert.equal(d,undefined)
+				const group=result.groups.find(q=>q.members.includes(p.stem))
+				assert.deepEqual(group.issues,['competing-count','grindă-ambiguă'])
+				assert.deepEqual(group.events,[])
+				assert(current.alternatives.some(q=>q.beamCount===1))
+				continue
+			}
 			assert(d)
 			assert.deepEqual(d.members,sorted([p.stem,p.peer]))
 			assert.equal(d.solutions.length,2)
@@ -99,7 +107,20 @@ for(const page of pages){
 		}
 		for(const n of refs)assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),
 			sorted([p.primary,...t.beams].flatMap(i=>B.get(i))))
-		report.push({page,ink,stem:stem.id,unmatched,expectedHeads:refs.map(n=>n.id)})
+		let conflict
+		if(p.shared){
+			const peer=byId.get(S.get(p.peer)),[primary]=B.get(p.primary),bar=byId.get(primary)
+			const otherHeads=peer.in.map(i=>byId.get(i)).filter(n=>n.cls.startsWith('notehead'))
+			assert(otherHeads.length&&otherHeads.every(n=>!n.out.includes(primary)))
+			assert(refs.every(n=>n.out.includes(primary)))
+			let overlap=0
+			for(let y=peer.top;y<peer.top+peer.h;y++)for(let x=peer.left;x<peer.left+peer.w;x++){
+				if(maskAt(peer,x,y)&&maskAt(bar,x,y))overlap++
+			}
+			assert(overlap)
+			conflict={peer:peer.id,primary,overlap}
+		}
+		report.push({page,ink,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		assert.equal(r.signals.pop(),t)
 		assert.equal(r.beams.pop().id,t.beams[0])
 		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:name==='circuit-hooks'?'joint':'mass'})
