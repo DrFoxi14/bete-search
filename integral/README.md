@@ -2201,3 +2201,11 @@ Testele întrerup traseele în imaginea de lucru, introduc o revendicare concure
 | Semne cu toate barele prezente și punctele localizate individual | 6/9 | 8/9 |
 
 Inventarul `data/int-results/repeat-coverage.json` nu mai are obiecte de referință fără suport. Această verificare acceptă și suportul colectiv de pe W-04. Segmentarea celor două puncte unite, apartenența tuturor barelor din context și traseul de redare rămân probleme separate.
+
+### Diagnostic al capetelor pline și goale pe aceeași tijă
+
+`node integral/mixed-fill-audit.js --repeat-pairs` compară lista capetelor fiecărei tije cu perechile de referință de pe toate cele 15 pagini. În sens invers, verifică și toate tijele de referință cu capete principale. Această analiză nu modifică detectorul și nu furnizează adnotări motorului.
+
+Din 19 tije cu valori principale diferite pentru umplere, cinci nu au tijă asociată în evaluare, șase au cel puțin un cap neasociat și opt au proprietarii corecți cu cel puțin o umplere greșită. La aceste opt tije apar zece diferențe de umplere. Pentru șase dintre ele există deja alternativa corectă de cap gol. Patru capete etichetate drept goale au în referință cap plin și nicio alternativă explicită în lista capului. În referința V1 nu apare nicio tijă cu umpleri mixte între capetele principale. Acest rezultat pe corpus nu justifică o regulă de uniformizare și nu rezolvă apartenența vocilor.
+
+Verificările independente ale motorului C++ existent au păstrat 86/86 la `m.onest` în `node test/pentest.js`. Pe cele 144 de scene din `node test/corpus-l4.js --mutate` sunt 103/103 afirmații corecte, zero afirmații false, toate mutațiile prinse și 95/300 măsuri corecte după criteriul strict. Șapte afirmații au limite de măsură greșite. Comanda se termină cu codul 2 din cauza diferențelor față de referința salvată. Referințele au rămas intacte. Aceste comenzi nu rulează extensia experimentală de repetiții. Pentru aceasta, `sh integral/repeat-pairs.sh` trece pe toate cele 15 pagini cu raportul ritmic identic etapei anterioare, 135 de evenimente condiționale și zero erori în audit.
