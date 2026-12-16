@@ -7,7 +7,7 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {stages,name}=require('./beam-stages').select('row-theta')
-const paired=name==='paired-dots',detached=name==='detached-ring'||paired
+const paired=name==='paired-dots',detached=name==='detached-fork'||name==='detached-ring'||paired
 const counts={groups:0,before:0,after:0},report=[]
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{

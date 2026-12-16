@@ -3,8 +3,8 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,detect}=require('./beam-stages').select('detached-ring')
-let tested=0,cuts=0
+const {name,prior,detect}=require('./beam-stages').select('detached-ring')
+let tested=0,cuts=0,needsRaster=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
 	const {res:{graph:g},relations:r}=input
@@ -39,6 +39,26 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
+		if(name==='detached-fork'){
+			const arms=g.edges.filter(e=>p.support.includes(e.id)&&(e.a===p.root||e.b===p.root))
+			assert.equal(arms.length,2)
+			const {supported}=require('./anchor-cycle')
+			if(!supported(arms,g.nodes,im))needsRaster++
+			for(const arm of arms){
+				const end=g.nodes[arm.a===p.root?arm.b:arm.a]
+				assert.equal(end.pixels.length,1)
+				change(...end.pixels[0],true)
+				const saved=arm.lineIds
+				arm.lineIds=[]
+				reject()
+				arm.lineIds=saved
+			}
+			const twin=structuredClone(g.faces[p.faces[0]])
+			twin.id=g.faces.length
+			g.faces.push(twin)
+			reject()
+			g.faces.pop()
+		}
 		if(p.peer){
 			for(const i of [p.peer.single,p.peer.mass]){
 				const [y,x]=g.masses[i].runs[0]
@@ -71,4 +91,5 @@ for(const page of pages){
 	}
 }
 assert(tested)
-console.log({tested,cuts})
+if(name==='detached-fork')assert(needsRaster>0)
+console.log({tested,cuts,needsRaster})

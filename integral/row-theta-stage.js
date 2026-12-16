@@ -17,7 +17,7 @@ for(const page of pages){
 		const fs=p.faces.map(i=>g.faces[i]),runs=fs.flatMap(f=>f.runs)
 		const xs=runs.flatMap(([,a,b])=>[a,b]),ys=runs.map(([y])=>y)
 		const extent=a=>(Math.max(...a)-Math.min(...a)+1)/r.frame.S
-		const detached=name==='detached-ring'||name==='paired-dots'
+		const detached=name==='detached-fork'||name==='detached-ring'||name==='paired-dots'
 		const x=fs.reduce((v,f)=>v+f.x,0)/fs.length,y=fs.reduce((v,f)=>v+f.y,0)/fs.length
 		r.heads.push({id,x,y,faces:p.faces,staff,size:[extent(xs),extent(ys)],hollow:true,stems:[stem],
 			hypothesis:true,alternatives:[],duration:null})

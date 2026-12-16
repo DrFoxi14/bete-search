@@ -48,4 +48,11 @@ for(const kind of ['punte-deschisă','grindă-ambiguă','cap-sau-acord','contrad
 	reject(kind,r=>r.signals.push({kind,stems:[5]}))
 }
 reject('detached-head',r=>r.links.headStem[0].contact='detached')
+for(const stage of ['detached-ring','paired-dots','detached-fork']){
+	reject('detached-head',r=>{
+		r.stems[0].headPoint=null
+		r.stems[0].detachedEnd=[0,0]
+		r.links.headStem[0].contact=stage
+	})
+}
 console.log('rhythm-test OK')
