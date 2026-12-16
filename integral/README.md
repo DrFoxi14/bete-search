@@ -1199,3 +1199,22 @@ O tijă liberă traversează cel puțin un rând cu continuități distincte și
 Pe W-33 se confirmă capul 578, tija 595 (110/116 eșantioane), grinzile 598 și 599 și liniile suplimentare 587 și 589. Din muchia comună cu portativul doar 2/93 eșantioane cad în masca 599. Capul 575 lipsește încă, iar predicția asociată tijei 593 cade pe linia suplimentară 584. Pe W-37 se confirmă capul 459, tija 439 (82/82 eșantioane), grinzile 569 și 570 și liniile 474 și 475. Pentru cele două căi măștile grinzilor acoperă 39/42 respectiv 46/59 eșantioane. Mai lipsește relația 500–442, iar cele două grinzi rămân reprezentate împreună.
 
 Niciun grup nou complet structural. Rămân 261/471. Ipotezele păstrează umplerea și durata deschise. Raportul ritmic al celor 49 de grupuri admise condiționat este identic, cu zero erori observate. Numerele de detecții false pentru capete, tije, grinzi și linii suplimentare rămân 355, 323, 35 și 241. Cele 21 de întreruperi ale cernelii retrag ipotezele aferente. Testele simulează și dublarea masei, pierderea continuității la traversare, revendicări concurente și inversarea traseelor.
+
+### Cap atribuit unei linii suplimentare
+
+După ledger-stack rulează `sh integral/ledger-shift.sh`. Rezultatele se află în `data/int-results/ledger-shift.json`, `pair-ledger-ledger-shift.json` și `rhythm-ledger-shift.json`.
+
+Pe W-33, coordonatele capului candidat 159 provin exact din media punctelor trăsăturii izolate 1727. Egalitatea identifică sursa predicției anterioare. Nu clasificăm simbolul după această medie. În stratul de relații verificăm calea unică dintre extremitățile tijei, poziția ei între alte două tije legate de aceleași grinzi și ordinea capătului liber al notei, a trăsăturii izolate și a unei singure mase candidate. Trăsătura cuprinde atât terminația tijei cât și centrul masei în ordinea portativului. Două brațe opuse ale masei susțin o a doua linie suplimentară, cu două ramuri independente de o parte și de alta. Configurația propune o interpretare alternativă. Absența ei nu exclude alte forme de scriere.
+
+Auditul pe 15 pagini confirmă capul 575 pe tija 593. Cele 26 de eșantioane ale liniei 584 și cele 10 eșantioane ale brațelor liniei 583 sunt în măștile respective. Pentru linia 583 raportăm brațele observate, fără să umplem artificial intervalul comun cu masa. Grupul devine complet structural. Masca grinzii 599 rămâne parțială la contactul descris în etapa anterioară.
+
+| Indicator V1 | ledger-stack | ledger-shift |
+|---|---:|---:|
+| Capete principale găsite | 2 230 | 2 231 |
+| Capete false | 355 | 354 |
+| Relații cap–tijă corecte | 2 199 | 2 200 |
+| Relații cap–tijă neverificabile | 412 | 411 |
+| Linii suplimentare găsite | 326 | 328 |
+| Grupuri complete structural din 471 | 261 | 262 |
+
+Păstrăm în istoricul ipotezei obiectul și relația inițială, inclusiv poziția și durata vechiului cap. Noua interpretare lasă deschise poziția muzicală, umplerea și durata. Auditul verifică restaurarea exactă a intrării, păstrarea asocierilor anterioare corecte și raportul identic al celor 49 de grupuri ritmice admise condiționat, cu zero erori observate. Se păstrează cele 9 legături cap–tijă greșite și 241 de linii suplimentare false. Testele acoperă 11 întreruperi ale cernelii, pierderea sursei predicției, un traseu suplimentar al tijei, dublarea masei și o alterație concurentă. Pe V1 regula are o singură potrivire.
