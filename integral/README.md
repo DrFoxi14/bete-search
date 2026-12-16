@@ -1071,3 +1071,24 @@ Evaluarea identifică vechiul cap fals pe grinda 287. Grupul are capetele 74, 75
 Auditul păstrează toate asocierile corecte anterioare. Rămân 348 de tije false, 35 de grinzi false, 9 relații cap–tijă greșite și 437 neverificabile. Raportul celor 49 de grupuri admise condiționat în auditul ritmic este identic cu etapa anterioară, cu zero erori observate.
 
 Inventarul de evaluare atribuie fiecărui cap fals sursa indicată de evaluator. Din 375 de localizări, 72 cad pe alterații, 69 pe pauze și 22 pe grinzi. Dintre cele de pe grinzi, numai 4 împart o tijă cu un cap corect localizat. Suprapunerea cu o adnotare este un diagnostic și nu determină interpretarea cernelii în motor.
+
+### Diezi interpretați anterior drept capete și tije
+
+După beam-junction rulează `sh integral/grid-cycle.sh`. Rezultatele se află în `data/int-results/grid-cycle.json`, `head-confusions-grid-cycle.json`, `pair-ledger-grid-cycle.json` și `rhythm-grid-cycle.json`. Detectorul primește graful și imaginea cu portative. Adnotările sunt citite numai în evaluare.
+
+Numărarea ramurilor unei componente a fost insuficientă. Pe W-40 aceeași componentă conține un diez și o notă reală. Verificăm dacă tija propusă ocupă o latură a unui circuit cu patru colțuri, cu ramuri exterioare și o atribuire injectivă a laturilor către primitive. Dacă două tije candidate ocupă laturi opuse, verificăm și închiderea printr-o masă de cerneală, inclusiv traseul distinct de revenire la contactul cu portativul. Păstrăm variantele de atribuire și ipotezele anterioare în istoricul conflictelor. O trăsătură de pe margine poate fi comună cu simbolul vecin.
+
+Cele trei ipoteze noi de diez au circuitele complet în măștile de referință, cu 52/52, 81/81 și 65/65 eșantioane. Aceste măsurători privesc cele patru laturi, nu toate ramurile sau întreaga suprafață a simbolurilor. Niciun simbol anterior nu avea eșantioane de muchie în aceleași măști. Adnotările confirmă ordinea 461, 462 din armura 476 și legătura dintre diezul 473 și capul 280 dintr-un acord. Motorul păstrează armura ca fragment cu `complete:null` și `key:null`. Asocierea locală rămâne ipoteză și nu modifică înălțimea ori durata unei note.
+
+| V1, 15 pagini | beam-junction | grid-cycle |
+| --- | ---: | ---: |
+| Capete false | 375 | 371 |
+| Tije false | 348 | 344 |
+| Legături cap–tijă neverificabile | 437 | 433 |
+| Capete false pe alterații | 72 | 68 |
+| Capete false pe pauze | 69 | 69 |
+| Fragmente de armură | 9 | 10 |
+| Semne în fragmente | 10 | 12 |
+| Asocieri locale alterație–cap | 12 | 13 |
+
+Auditul compară asocierile înainte și după pe fiecare pagină. Rămân 2 224 de capete principale, 2 169 de tije, 548 de grinzi, 259/471 grupuri complete structural și 12 perechi complet absente în grupurile cu grinzi. Proiecția ritmică are același raport pentru toate cele 49 de grupuri condiționate, cu zero erori observate. Numărul de relații cap–tijă greșite rămâne 9. Pentru fiecare dintre cele 32 de muchii testate, întreruperea cernelii sau revendicarea de către un simbol concurent retrage ipoteza. Am testat și inversarea traseelor, o masă întreruptă, o bară interpusă, dublarea capului țintă și existența unei alte alterații pe același cap.

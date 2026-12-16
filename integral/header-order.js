@@ -4,6 +4,21 @@ const {supported}=require('./anchor-cycle')
 
 // Relations only. Keep the order and staff-row incidences independent
 // of pitch, tuning, and the number of expected signs.
+// A path may close through a connected mass. Only accept the two
+// distinct terminals of that path and verify the actual ink between them.
+function perimeter(g,t,es){
+	if(!t.conflicts?.length||t.masses?.length!==1)return {core:cycle(es),support:es}
+	const mass=g.masses.find(m=>m.id===t.masses[0])
+	if(!mass?.runs.length)return {}
+	const sites=[...new Set(es.flatMap(e=>[e.a,e.b]))]
+	const ends=sites.filter(i=>es.filter(e=>e.a===i||e.b===i).length===1)
+	if(ends.length!==2||!ends.every(i=>mass.nodes.includes(i)))return {}
+	const closure={a:ends[0],b:ends[1]}
+	const ring=cycle([...es,closure])
+	if(!ring||ring.rim.length!==es.length+1)return {}
+	const runs=mass.runs.map(([y,x,z])=>({...closure,points:[[x,y],[z,y]]}))
+	return {core:{rim:es},support:[...es,...runs]}
+}
 function headers({g,r,rows},im){
 	const byId=new Map(g.edges.map(e=>[e.id,e]))
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
@@ -17,8 +32,8 @@ function headers({g,r,rows},im){
 		if(!hs.length)continue
 		const limit=Math.min(...hs.map(U),...r.barlines.filter(b=>b.staves.includes(staff.id)&&b.U>staff.U0).map(b=>b.U))
 		const prefix=symbols.map(t=>{
-			const es=edges(t),core=cycle(es),vs=nodes(core?.rim||es)
-			return {t,es,core,vs,left:Math.min(...vs.map(U)),right:Math.max(...vs.map(U))}
+			const es=edges(t),{core,support}=perimeter(g,t,es),vs=nodes(core?.rim||es)
+			return {t,es:support,core,vs,left:Math.min(...vs.map(U)),right:Math.max(...vs.map(U))}
 		}).filter(a=>a.left<limit).sort((a,b)=>a.left-b.left)
 		const marks=[]
 		let clef
