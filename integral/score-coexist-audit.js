@@ -8,7 +8,7 @@ const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {source:dir,dir:input}=require('./score-source')
 const out=input+'coexist/'
-const uniformTrials=[],reports=[],seen=new Set()
+const unsynchronized=[],uniformTrials=[],reports=[],seen=new Set()
 const compareInk=process.argv.includes('--compare-ink')
 const duplicates=[],discrepancies=[],rawSeen=new Set()
 let appearances=0,pending=0
@@ -25,6 +25,13 @@ for(const page of pages){
 	const data=JSON.parse(fs.readFileSync(out+page+'.json'))
 	assert(data.conditional&&!data.reconstructed)
 	assert.equal(data.chains.length,v.timeline.chains.length)
+	const covered=[...v.timeline.unresolved,...data.chains.flatMap(t=>t.ids)]
+	assert.deepEqual(covered.sort((a,b)=>a-b),v.systems.map((_,i)=>i))
+	for(const id of v.timeline.unresolved){
+		const system=v.systems[id]
+		assert.equal(system.common.length,0)
+		unsynchronized.push({page,id,bars:system.bars,staves:system.sides.map(i=>v.sides[i].staff)})
+	}
 	for(const [k,c] of data.chains.entries()){
 		const chain=v.timeline.chains[k]
 		assert.deepEqual(c.ids,chain.ids)
@@ -174,7 +181,7 @@ for(const page of pages){
 		}
 	}
 }
-const result={pages:pages.length,intervals:reports.length,pending,appearances,distinct:seen.size,reports}
+const result={pages:pages.length,intervals:reports.length,pending,unsynchronized,appearances,distinct:seen.size,reports}
 if(uniformTrials.length)result.uniformTrials=uniformTrials
 if(compareInk){
 	result.raw={intervals:reports.filter(t=>t.rawMatch).length,distinct:rawSeen.size,discrepancies}
