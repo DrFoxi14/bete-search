@@ -67,6 +67,21 @@ for(const page of pages){
 					}))})
 				}
 				const side=v.sides[part.index],option=side.options[r.option]
+				if(source==='tracks'){
+					assert(assumptions.includes('one-level-per-observed-beam'))
+					for(const [j,id] of side.ids.entries()){
+						const t=m.vars[id],q=t.choices[option.picks[j]]
+						if(t.kind==='beam'){
+							assert.equal(q.take,1)
+							assert(q.omitStem==null&&!q.acrossPaper)
+						}
+						if(t.kind!=='stem')continue
+						assert(!q.unlinked&&q.flagRun==null&&q.detachedRun==null)
+						const beams=d.relations.beams.filter(b=>b.stems.includes(t.ref))
+						assert.equal(q.count,beams.length)
+						for(const b of beams)assert(side.ids.some(i=>m.vars[i].kind==='beam'&&m.vars[i].ref===b.id))
+					}
+				}
 				for(const event of side.events){
 					if(r.events.some(e=>e.id===event))continue
 					const t=m.vars[event],q=t.choices[option.picks[side.ids.indexOf(event)]]

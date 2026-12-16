@@ -20,6 +20,7 @@ for(const page of pages){
 		trials.push({review,result,assumptions:trial.assumptions})
 	}
 	const header=joint(m,v,o,base.across,null,true)
+	const tracks=process.argv.includes('--single-tracks')?joint(m,v,o,[],null,false,true):null
 	const chains=v.timeline.chains.map(chain=>{
 		const readings=[],pending=[]
 		for(const id of chain.ids){
@@ -31,6 +32,7 @@ for(const page of pages){
 			else if(reviews.length===1&&reviews[0].result.unique)readings.push({id,source:'review',...reviews[0]})
 			else if(flag)readings.push({id,source:'flag',...flag})
 			else if(alt.unique)readings.push({id,source:'header',assumptions:header.assumptions,result:alt})
+			else if(tracks?.results.find(same)?.unique)readings.push({id,source:'tracks',assumptions:tracks.assumptions,result:tracks.results.find(same)})
 			else pending.push(id)
 		}
 		const witnesses=coexist(v,chain,readings)

@@ -48,6 +48,9 @@ function apply({res,relations:r},p){
 	const a=res.graph.nodes[p.nodes[0]],b=res.graph.nodes[p.nodes.at(-1)]
 	const stems=p.stems.map(i=>r.stems.find(s=>s.id===i))
 	const prior=structuredClone(stems)
+	const groups=r.beamGroups.filter(group=>group.some(i=>p.stems.includes(i)))
+	r.beamGroups=r.beamGroups.filter(group=>!groups.includes(group))
+	r.beamGroups.push([...new Set([...groups.flat(),...p.stems])].sort((a,b)=>a-b))
 	r.beams.push({id,lineIds:[p.line],massIds:[],x1:a.x,y1:a.y,x2:b.x,y2:b.y,
 		stems:p.stems,kind:'linie',strokes:[],source,hypothesis:true})
 	for(const s of stems){
@@ -57,6 +60,6 @@ function apply({res,relations:r},p){
 		if(!levels.has(s.beams.length))s.alternatives.push({beamCount:s.beams.length,source})
 		r.links.beamStem.push({beamId:id,stemId:s.id,contact:'junction',hypothesis:true})
 	}
-	r.signals.push({source,kind:'grindă-pe-rând',stems:p.stems,beam:id,proof:p,prior,hypothesis:true})
+	r.signals.push({source,kind:'grindă-pe-rând',stems:p.stems,beam:id,proof:p,prior,groups,hypothesis:true})
 }
 module.exports={candidates,apply}

@@ -65,3 +65,13 @@ assert(test([optional,[[quarter]]]).unique)
 assert(test([optional,[[half],[quarter]]]).unique)
 assert(!test([optional,[[quarter],[half,silent]]]).unique)
 assert(!test([[[quarter],[half,{...silent,interstaff:false}]],[[quarter]]]).unique)
+{
+	const {singleTracks}=require('./score-joint-reading')
+	const tracks=[{take:1},{take:0},{take:2},{take:1,omitStem:0},{take:1,acrossPaper:[0]}]
+	const stems=[{count:1},{count:2,unlinked:1},{flagRun:0},{detachedRun:0}]
+	const m={vars:[{kind:'beam',choices:tracks},{kind:'stem',choices:stems}]}
+	for(const i of tracks.keys())for(const j of stems.keys()){
+		const s={ids:[1,0],options:[{picks:[j,i]}]}
+		assert.equal(singleTracks(m,s,0),i===0&&j===0)
+	}
+}

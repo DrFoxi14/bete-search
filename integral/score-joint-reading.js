@@ -11,7 +11,16 @@ function covers(t,pick,omit=false){
 	return t.choices.every(q=>omit&&q.unlinked||q.reading==='unassigned'||q.revise?.length||
 		(q.flag<=choice.flag&&q.count<=choice.count&&q.d<=choice.d))
 }
-function joint(m,v,ordered,across=[],reviewOption=null,header=false){
+// Conditional alternative to maximal levels. Each beam variable in the
+// side contributes once. The existing incidence equations bind every stem.
+function singleTracks(m,s,option){
+	return s.ids.every((id,j)=>{
+		const t=m.vars[id],q=t.choices[s.options[option].picks[j]]
+		if(t.kind==='beam')return q.take===1&&q.omitStem==null&&!q.acrossPaper
+		return !q.unlinked&&q.flagRun==null&&q.detachedRun==null
+	})
+}
+function joint(m,v,ordered,across=[],reviewOption=null,header=false,tracks=false){
 	const omitted=new Set(across.map(t=>t.stem))
 	const results=[]
 	for(const chain of v.timeline.chains)for(const id of chain.ids){
@@ -28,7 +37,15 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 					return c.reading!=='unassigned'||!c.interstaff&&!(header&&c.header)
 				}))return []
 				if(header&&events.some(e=>m.vars[e.id].choices.some(c=>c.header)))return []
-				const failed=events.filter(e=>!covers(m.vars[e.id],e.pick,omitted.has(m.vars[e.id].ref)))
+				if(tracks&&!singleTracks(m,s,option))return []
+				const failed=events.filter(e=>{
+					const t=m.vars[e.id]
+					if(tracks&&t.kind==='stem'&&t.choices[e.pick].count){
+						const c=t.choices[e.pick]
+						return c.revise?.length||c.reading==='unassigned'||t.choices.some(q=>q.flag||q.d>c.d)
+					}
+					return !covers(t,e.pick,omitted.has(t.ref))
+				})
 				if(failed.length&&!(failed.length===1&&reviewOption?.index===i&&reviewOption.option===option)){
 					if(failed.length===1)rejected.push({index:i,option,event:failed[0]})
 					return []
@@ -77,9 +94,10 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 	const assumptions=[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony']
 	if(optional)assumptions.push('isolated-interstaff-loops-optional')
 	assumptions.push(header?'header-candidates-inactive':optional?'all-other-listed-events':'all-listed-events')
-	if(across.length)assumptions.push('local-row-beams-only','all-remaining-rhythmic-levels')
+	if(tracks)assumptions.push('one-level-per-observed-beam','no-unlinked-levels','all-proposed-dots-and-flags')
+	else if(across.length)assumptions.push('local-row-beams-only','all-remaining-rhythmic-levels')
 	else assumptions.push('all-proposed-rhythmic-levels')
 	return {unit:m.unit,assumptions,
 		conditional:true,reconstructed:false,across,results}
 }
-module.exports={joint,covers}
+module.exports={joint,covers,singleTracks}

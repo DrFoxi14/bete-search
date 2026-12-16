@@ -39,7 +39,7 @@ for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn
 	})
 	const lines=[0,1,2,3,4,5].map(id=>({id,points:edges.filter(e=>e.lineIds.includes(id)).flatMap(e=>e.points)}))
 	const res={graph:{nodes,edges},lines}
-	const relations={stems,beams:[{id:0,lineIds:[2],stems:pair}],barlines:[],signals:[],links:{beamStem:[]},
+	const relations={stems,beamGroups:[pair],beams:[{id:0,lineIds:[2],stems:pair}],barlines:[],signals:[],links:{beamStem:[]},
 		staves:[{id:0,rows:[{lineIds:[0,1]}]}]}
 	const input={res,relations},get=()=>candidates(input,im)
 	const [proof]=get()
@@ -52,6 +52,7 @@ for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn
 	assert.deepEqual(get(),[])
 	nodes[ends[1]].through=prev
 	apply(input,proof)
+	assert.deepEqual(relations.beamGroups,[[0,1,2]])
 	assert.deepEqual(get(),[])
 	assert.deepEqual(stems.map(s=>s.alternatives[0].beamCount),reverse?[2,2,1]:[1,2,2])
 	cases++

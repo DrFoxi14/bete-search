@@ -326,3 +326,18 @@ Reproducere cu `sh integral/pen-row-circuit.sh`. Trei tije au contact cu o porț
 Pe W-01, referința confirmă grinzile 323 și 325 și toate cele șase contacte cu tijele 235–237 și 240–242. Pe 15 pagini, grinzile găsite cresc de la 651 la 653 din 703, cu 16 localizări false. Contactele confirmate cresc de la 1720 la 1726, cu 15 erori și 37 neverificabile. Numărul de tije pentru care lipsește nivelul corect din domeniu scade de la 121 la 117. Verificarea fără steaguri păstrează cele 1910 alternative disponibile, inclusiv 31 protejate de excluderea condiționată.
 
 În scenariul monofonic cu inventarul propus, între barele 7 și 10 sunt acum 15 evenimente conforme cu adnotările brute, pe două portative. În total sunt 15 intervale conforme cu datele brute și 273 evenimente distincte. Cu masca duplicată tratată separat sunt 16 intervale și 284 evenimente distincte. Patru intervale rămân în așteptare. Interpretările sunt condiționate de inventar și de ipotezele de voce.
+
+### Semn separat și inventarul grinzilor
+
+Reproducere cu `sh integral/pen-interstaff-mark.sh`, după etapa circuitelor. Când un cap gol este în contradicție cu o grindă deja sprijinită de cel puțin două tije de pe alt portativ, verificăm dacă presupusa tijă aparține unei componente separate cu mai multe cicluri. În această ramură semnul rămâne neatribuit. Graful original și interpretarea retrasă sunt păstrate. Un acord între portative sau un semn scris cu întreruperi ar putea rămâne ambiguu. Cele 24 de teste sintetice verifică și cazurile în care există contactul cu grinda sau tijele sunt pe același portativ.
+
+Pe W-01, în această ramură, semnul din spațiul dintre portative pierde o localizare falsă de cap și una de tijă. Referința indică literele e și d din text. Pe V1 rămân 224 localizări false de capete și 205 de tije, cu toate corespondențele anterioare păstrate. Numărul de grupuri din lista de incidență se actualizează și când o grindă de pe rând unește tije anterior separate. Toate cele 1910 alternative verificabile fără steaguri rămân disponibile.
+
+Între barele 10 și 8, pentru 96 de unități rămân cinci variante pe portativul 2 și una pe portativul 3. Scenariul opțional `--single-tracks` cere ca fiecare grindă din inventarul comun să contribuie o singură dată, fără niveluri suplimentare fără contact. O singură variantă satisface condiția. Auditul verifică numărul de contacte al fiecărei tije direct în graf și ordinea, durata și proprietățile tuturor celor 15 evenimente în adnotările brute. Lecturile celor două intervale consecutive 7–10 și 10–8 coexistă, cu 30 de evenimente. Alternativa unei grinzi duble contopite rămâne în modelul inițial.
+
+| Verificare condiționată pe toate cele 15 pagini | Intervale conforme | Evenimente distincte |
+|---|---:|---:|
+| Adnotări brute | 16 | 288 |
+| Măști duplicate cu aceleași legături reunite | 17 | 299 |
+
+În sistemele analizate, trei intervale nu au încă o ordine monofonică completă, W-01 între 8 și 11, W-07 între 17 și 14 și W-43 între 2 și 27. Aceste intervale sunt doar o parte din pagini. Niciun rezultat condiționat nu este exportat ca partitură definitivă.
