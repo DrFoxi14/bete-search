@@ -26,6 +26,7 @@ for(const page of pages){
 	}
 	for(const m of [...g.masses,...g.faces]){
 		point(m)
+		for(const p of [...m.lobes||[],...m.saddles||[]])point(p)
 		m.runs=m.runs.flatMap(([y,l,h])=>Array.from({length:h-l+1},(_,i)=>[l+i,y,y]))
 	}
 	for(const h of r.heads)point(h)

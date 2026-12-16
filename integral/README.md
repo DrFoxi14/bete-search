@@ -1981,3 +1981,13 @@ După etapa `chord-signs`, rulează `sh integral/sign-branches.sh`. Rezultatele 
 Pe 15 pagini V1, dintre 42 de semne ambigue, 9 primesc ipoteza de becar și 3 de diez. Cele 12 corespund fiecare unei singure măști de alterație, distincte pe pagină, cu clasa corectă. Suprapunerea verifică identificarea, fără a garanta conturul complet. Cinci aveau deja o legătură cu un cap, patru becari și un diez. Rămân 30 de semne ambigue, dintre care 7 legate de capete. Acoperirea legăturilor rămâne 46/317. Etapa păstrează citirile anterioare în `branchProof.before` și nu decide înălțimea muzicală.
 
 Verificări pe V1 cu inversarea ordinii și a sensului muchiilor, transpunere, 38 de întreruperi individuale ale contururilor și 5 retrageri ale dovezilor de trăsătură. Restaurarea reproduce integral intrarea. Raportul ritmic rămâne identic, cu 135 de evenimente în 49 de grupuri condiționale și zero erori observate. Se păstrează inclusiv cele 8 asocieri cap–tijă greșite și 351 neverificabile.
+
+### Contactele directe dintr-o masă cu doi lobi
+
+După `sign-branches`, rulează `sh integral/lobe-ports.sh`. Rezultatul se află în `data/int-results/lobe-ports.json`.
+
+O masă comună a produs toate cele patru legături între două capete și două tije. Pentru a separa contactele, etapa caută câte un cap, un lob, un punct de intrare al tijei și o traversare a portativului de fiecare parte a șeii, în ordinea dată de cadrul portativului. Cele două traversări trebuie să aparțină unor linii distincte. Fiecare traseu local trebuie să fie conex pe imagine folosind numai partea sa din masă și muchiile aferente. Portativul și imaginea rămân intacte. Etapa folosește lobii deja extrași fără comparații de raze sau lungimi.
+
+Pe W-46 rămân contactele directe 49–307 și 50–312 în numerotarea adnotărilor. Contactele încrucișate rămân ipoteze explicite în semnalul `contact-prin-alt-lob`. Acesta blochează emiterea de evenimente ritmice într-un eventual grup cu grinzi afectat. Atribuirea vocilor rămâne deschisă. Pe cele 15 pagini V1 se păstrează exact aceleași 2256/2540 de legături corecte și 351 neverificabile. Legăturile greșite scad de la 8 la 6. Raportul ritmic este identic, cu 135 de evenimente condiționale în 49 de grupuri și zero erori observate.
+
+Un singur grup V1 satisface condițiile. Generalizarea la alte manuscrise rămâne de verificat. Testele acoperă inversarea muchiilor, transpunerea inclusiv a lobilor și șeii, întreruperea fiecăreia dintre cele șase muchii martor, schimbarea fiecărui capăt de tijă, retragerea șeii, restaurarea integrală a intrării și blocarea ritmului într-un grup sintetic cu atribuiri concurente. Pe W-05, cele două capete asociate aceleiași tije sunt în mase separate, deci această explicație nu se aplică.
