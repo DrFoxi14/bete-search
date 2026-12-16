@@ -3,7 +3,7 @@ const {evidence,chain}=require('./beam-lanes')
 const {cycle}=require('./accidental-cycle')
 const ends=e=>[e.a,e.b]
 const ids=a=>a.map(e=>e.id).sort((a,b)=>a-b)
-function carriers(ctx,im,contact=false){
+function carriers(ctx,im,contact=false,outside=null){
 	const {g,r,rows,free}=ctx
 	const {byId,incident,valid,ink,strokes}=evidence(ctx,im)
 	const owned=new Set(r.symbols.flatMap(t=>t.edges||[]))
@@ -19,8 +19,9 @@ function carriers(ctx,im,contact=false){
 		}
 	}
 	for(const u of strokes){
-		if(u.assignedStem!=null||u.staves.length!==1||(u.stemContacts?.length||0)!==Number(contact)||u.touches.heads.length||u.touches.beams.length||u.touches.barlines.length)continue
-		const [staff]=u.staves,es=u.edges.map(i=>byId.get(i))
+		if(u.assignedStem!=null||u.staves.length!==(outside?0:1)||(u.stemContacts?.length||0)!==Number(contact)||u.touches.heads.length||u.touches.beams.length||u.touches.barlines.length)continue
+		let [staff]=u.staves
+		const es=u.edges.map(i=>byId.get(i))
 		if(!chain(es)||!valid(es)||es.some(e=>owned.has(e.id)))continue
 		const adjacent=new Set(es.flatMap(ends).flatMap(v=>incident[v]))
 		for(const f of new Set([...adjacent].flatMap(e=>[...(faces.get(e.id)||[])]))){
@@ -39,14 +40,20 @@ function carriers(ctx,im,contact=false){
 			if(lines.length!==1)continue
 			if(!f.runs.length||f.runs.some(([y,l,z])=>im.v.subarray(y*im.width+l,y*im.width+z+1).some(Boolean)))continue
 			if(r.heads.some(h=>h.face===f.id||h.faces?.includes(f.id)||f.runs.some(([y,l,z])=>Math.round(h.y)===y&&l<=Math.round(h.x)&&Math.round(h.x)<=z)))continue
-			const support=[]
+			const support=[],detached=[]
 			let conflict=false
 			const labels=e=>e.lineIds.filter(i=>rows.get(i)?.startsWith(staff+'/')).map(i=>rows.get(i))
 			const other=(e,v)=>g.nodes[e.a===v?e.b:e.a]
 			const external=[...new Set([...vertices].flatMap(v=>incident[v]))].filter(e=>!c.rim.includes(e)&&!shaft.includes(e))
 			const sides=external.filter(e=>labels(e).length&&!ends(e).every(i=>vertices.has(i)))
 			const levels=[...new Set(sides.flatMap(labels))]
-			if(!levels.length)continue
+			if(outside){
+				const match=outside(ctx,incident,ink,U,V,f,vertices,external)
+				if(!match)continue
+				staff=match.staff
+				detached.push(...match.between)
+				sides.push(...external)
+			}else if(!levels.length)continue
 			for(const l of levels){
 				const arms=sides.filter(e=>labels(e).includes(l))
 				const reach=arms.map(e=>U(other(e,ends(e).find(i=>vertices.has(i))))-U(f))
@@ -84,8 +91,9 @@ function carriers(ctx,im,contact=false){
 				support.push(...sides)
 			}
 			if(incident[tip].length!==1&&!crossing)continue
+			if(detached.some(e=>owned.has(e.id)||!valid([e])))continue
 			if(conflict||support.some(e=>owned.has(e.id))||!valid([...shaft,...support,...c.rim]))continue
-			options.push({staff,stem:null,proof:{split,stroke:u.id,faces:[f.id],line:lines[0],root,tip,rim:ids(c.rim),shaft:ids(shaft),support:ids(support)}})
+			options.push({staff,stem:null,proof:{split,stroke:u.id,faces:[f.id],line:lines[0],root,tip,rim:ids(c.rim),shaft:ids(shaft),support:ids([...support,...detached])}})
 		}
 	}
 	return options.filter(c=>!options.some(t=>t!==c&&(t.proof.stroke===c.proof.stroke||t.proof.rim.some(i=>c.proof.rim.includes(i))))).sort((a,b)=>a.proof.stroke-b.proof.stroke)

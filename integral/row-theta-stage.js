@@ -55,8 +55,8 @@ for(const page of pages){
 					hypothesis:true,readings:['fără punct','1 punct'],note:'Două mase în ordinea capetelor. Durata rămâne deschisă.'})
 			}
 		}
-		r.signals.push({kind:name==='rim-carrier'?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
-			note:name==='rim-carrier'?'Trăsătura urmează conturul înainte de a ieși din el. Durata rămâne deschisă.':detached?'Tija și conturul nu au contact în graf. Asociere condiționată de ordinea evenimentelor, fără durată.':'Două goluri separate de un rând comun. Durată nedeterminată.'})
+		r.signals.push({kind:['rim-carrier','rim-outside'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
+			note:['rim-carrier','rim-outside'].includes(name)?'Trăsătura urmează conturul înainte de a ieși din el. Durata rămâne deschisă.':detached?'Tija și conturul nu au contact în graf. Asociere condiționată de ordinea evenimentelor, fără durată.':'Două goluri separate de un rând comun. Durată nedeterminată.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
