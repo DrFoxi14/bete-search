@@ -2389,3 +2389,11 @@ Enumerarea independentă verifică fiecare grup V1 și 500 de sisteme sintetice,
 Pe 15 pagini V1, patru trasee au trecut verificarea. Eșantioanele proprii în măștile adnotate sunt 21/21 pe W-45, 66/74 și 65/65 pe W-47, 17/18 pe W-48. Toți proprietarii sunt confirmați. Dintre cele 11 grupuri cu 37 de tije, șase au acum vector unic în loc de trei. Valorile de bază unanime cresc de la 20 la 27, toate corecte față de referință. Zece rămân ambigue. Rezultatele rămân separate de cele 157 de evenimente și nu impun durate finale.
 
 `data/int-results/beam-port-audit.json` conține comparația. Enumerarea independentă verifică ambele modele pe cele 11 grupuri și 500 de sisteme sintetice cu și fără grinzi obligatorii. Testele acoperă 33 de întreruperi, atribuiri concurente, eliminarea fiecărei incidențe, inversări și transpunerea celor 15 pagini.
+
+### Două acorduri pe același circuit exterior
+
+Rulare cu `sh integral/paired-chord-arms.sh` după `sh integral/flag-conflicts.sh`. Într-un circuit prin grindă, două tije și rândul exterior, o tijă întâlnește o masă cu un cap existent, iar cealaltă o bifurcație la traversarea rândului. Ramurile terminale de pe cele două tije au cerneală proprie. Linia suplimentară de pe masă are continuări distincte la două contacte. Conexitatea se reverifică pe original cu muchiile interne ale masei. Se păstrează alternativele de portativ, iar ambele acorduri rămân fără durată.
+
+Pe W-43, perechea completează componenta cu capetele 73–76, tijele 378 și 379, grinzile 387 și 388. Capetele 74 și 75 au 23/23 și 32/32 eșantioane în măști. O trăsătură clasificată anterior drept linie suplimentară aparține capului 75. Cele două continuări independente ale liniei 395 au 43/43 eșantioane în mască. Cele trei fragmente ale liniei sunt reatribuite condiționat capului 75.
+
+Pe toate cele 15 pagini, capetele principale cresc de la 2293 la 2295 din 2542, cu 291 localizări false. Legăturile cap–tijă cresc de la 2270 la 2272 din 2540, cu una greșită și 327 neverificabile. Ipotezele false de linie suplimentară scad de la 238 la 237. Auditul `data/int-results/paired-chord-arms.json` verifică păstrarea potrivirilor, identitatea proiecției ritmice, întreaga componentă și restaurarea intrării. Sunt verificate 22 de întreruperi, atribuiri concurente, eliminări de contacte și 15 transpuneri. Un singur circuit recuperat pe V1.
