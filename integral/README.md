@@ -3135,3 +3135,11 @@ Pe W-46 al doilea cap confirmat este 114, lângă 113 pe tija 360. Pe 15 pagini 
 #### Discrepanță de referință pe W-40
 
 Auditul separat `pen-chord-reference.js` compară măștile, cerneala originală și relațiile adnotate. Dintre capetele principale cu grindă din V1, numai capul 308 de pe W-40 are grindă fără tijă adnotată. Masca lui și cea a tijei 176 au 141 de pixeli comuni, toți cu cerneală. Numai această tijă îi intersectează masca. Celelalte două capete de pe tijă, 309 și 310, au aceeași grindă 249. Este o posibilă omisiune de adnotare. Suprapunerea nu demonstrează singură identitatea muzicală. Păstrăm rezultatul oficial de o legătură cap–tijă greșită și 299 neverificabile. Niciun rezultat al acestui audit nu intră în detector.
+
+### Pauze de pătrime confundate cu note
+
+După pen-chord, rulează `sh integral/pen-turn.sh`. Verificăm brațele opuse atașate aceleiași mase, contactele cu rânduri distincte, întoarcerea brațului inferior și continuitatea pe cerneala originală. Un segment inițial poate urma un rând până la prima ramură independentă. Fără o propunere anterioară de steag, cerem un drum separat între aceleași noduri ca rândul, în continuarea tijei aparente. Nu eliminăm portativele. Înregistrăm simbolul ca ipoteză, cu durata nulă, și blocăm sincronizarea care ar depinde de el. Lectura veche se păstrează în semnal, iar opțiunile notei în fișierul de pagină `.retired.json`.
+
+Pe V1 apar cinci pauze de pătrime suplimentare, una pe W-01 și patru pe W-48. Toate cinci au clasa și portativul confirmate de adnotări. Din 576 de eșantioane de traseu, 563 cad pe măștile pauzelor, iar celelalte 13 pe linii de portativ. Fiecare muchie conține cerneală adnotată ca pauză. Auditul include inversarea muchiilor și întreruperea fiecăreia pe copii. Testele sintetice acoperă patru rotații, inclusiv cerneală întreruptă și lipsa întoarcerii.
+
+Localizările false de capete scad de la 264 la 259, tijele false de la 243 la 238 și steagurile false de la 98 la 94. Legăturile cap–tijă neverificabile scad de la 299 la 294. Se păstrează toate identificările corecte și cele 1830 de variante ritmice corecte disponibile din 1998 de evenimente evaluabile. Cele cinci note retrase sunt contabilizate ca diferențe față de inventarul vechi al motorului, de la 264 la 269. Niciuna nu era o notă confirmată.

@@ -74,6 +74,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
 	for(const t of r.symbols)if(restCounts.has(t.kind)){
 		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
+		if(t.source==='pen-turn')block(t.staff,'open-rest',t.id,points)
 		event('rest',t.id,t.staff,points,[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}])
 	}
 	const scale=Math.max(0,...vars.flatMap(t=>t.kind==='beam'?[]:t.choices.map(c=>c.count+c.flag+c.d)))
