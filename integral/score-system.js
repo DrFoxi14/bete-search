@@ -167,7 +167,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				{id:beam,values:vars[beam].choices.map(q=>q.omitStem===s.id?0n:-BigInt(q.take))}
 			]})
 		}
-		for(const t of signals.filter(t=>t.source==='pen-inner-arm')){
+		for(const t of signals.filter(t=>t.source==='pen-inner-arm'||t.source==='pen-group-review'&&t.proof.kind==='branch')){
 			const child=r.beams.filter(b=>b.parent===t.proof.parent&&b.stems.includes(s.id))
 			if(child.length!==1||bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(child[0].id)||
 				choices.some(q=>q.count<1||q.count>2||q.flag||q.unlinked))throw Error('Invalid secondary beam domain')
@@ -190,7 +190,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'){
+		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -252,7 +252,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
 		}
 	}
-	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[])]}
+	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[]),...(r.signals.some(t=>t.source==='pen-group-review')?['alternative-group-review']:[])]}
 }
 function resolve(input,allowUnlinked=false,reviewFill=false){
 	const model=compile(input,allowUnlinked,reviewFill)
