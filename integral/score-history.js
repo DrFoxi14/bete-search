@@ -1,0 +1,88 @@
+'use strict'
+const {evidence}=require('./score-evidence')
+function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
+	const result=evidence(strict,fill),retired=[]
+	if(keepPrevious){
+		if(hasTurns){
+			const previous=history('pen-chord')
+			retired.push(...r.signals.filter(t=>t.source==='pen-turn').map(t=>({
+				symbol:t.symbol,event:previous.find(e=>e.stem===t.proof.stem)
+			})))
+			if(r.signals.some(t=>t.source==='pen-common')){
+				const baseline=history('pen-lenses')
+				for(const t of r.signals.filter(q=>q.source==='pen-common')){
+					const event=baseline.find(e=>e.stem===t.prior.stem.id)
+					if(!event)throw Error('Missing competing event')
+					const second=result.find(e=>e.stem===t.prior.second.id)
+					const unassigned=baseline.find(e=>e.stem===t.prior.second.id)
+					if(!second||!unassigned||unassigned.heads.length)throw Error('Missing unassigned shaft')
+					second.priorAnchor={symbol:t.symbol,event:unassigned}
+					retired.push({symbol:t.symbol,event})
+				}
+			}
+			for(const [source,base] of [['pen-return-cell','pen-common'],['pen-prefix','pen-return-cell'],['pen-prefix-chain','pen-prefix'],['pen-rest-ports','pen-prefix-chain']]){
+				const changed=r.signals.filter(t=>t.source===source)
+				if(!changed.length)continue
+				const baseline=history(base)
+				for(const t of changed)for(const stem of t.prior.stems){
+					const event=baseline.find(e=>e.stem===stem.id)
+					if(!event)throw Error('Missing competing note')
+					retired.push({symbol:t.symbol,event})
+				}
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-bar-choice')){
+				const baseline=history('pen-flag-incidence')
+				const event=baseline.find(e=>e.stem===t.proof.stem)
+				if(!event)throw Error('Missing competing barline event')
+				retired.push({bar:t.bar,event})
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-rim-shaft')){
+				const baseline=history('pen-mass-fill')
+				const event=baseline.find(e=>e.stem===t.proof.stem)
+				if(!event)throw Error('Missing competing contour event')
+				retired.push({head:t.proof.head,event})
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-beam-end-history')){
+				const prior=history('pen-row-events')
+				const ids=t.before.stems.map(s=>s.id)
+				const events=prior.filter(e=>ids.includes(e.stem))
+				if(events.length!==ids.length)throw Error('Missing competing beam events')
+				retired.push({beam:t.proof.parent,events,source:'pen-row-events'})
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-flag-pair'&&t.before)){
+				const prior=history('pen-beam-end')
+				const event=prior.find(e=>e.stem===t.before.stem.id)
+				if(!event)throw Error('Missing competing flag event')
+				retired.push({source:'pen-beam-end',event})
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-quarter-fork'&&t.prior)){
+				const prior=history('pen-group-review')
+				const event=prior.find(e=>e.stem===t.prior.stem.id)
+				if(!event)throw Error('Missing competing rest event')
+				retired.push({source:'pen-group-review',symbol:t.symbol,event})
+			}
+		}
+		for(const t of r.signals.filter(t=>t.source==='pen-double-track')){
+			const prior=history('pen-shared-voices')
+			for(const id of t.stems){
+				const event=result.find(e=>e.stem===id)
+				event.priorGroup={stems:t.stems,event:prior.find(e=>e.stem===id)}
+			}
+		}
+		for(const t of r.signals.filter(t=>t.source==='pen-mass-pivot')){
+			const prior=history('pen-open-cell')
+			const event=result.find(e=>e.stem===t.priorAnchor.stem.id)
+			event.priorAnchor={head:t.priorAnchor.head,event:prior.find(e=>e.stem===event.stem)}
+		}
+		const changed=r.signals.filter(t=>t.source==='pen-reversal')
+		if(changed.length){
+			const prior=history('pen-anchor')
+			for(const t of changed){
+				const event=result.find(e=>e.stem===t.proof.stem)
+				event.priorAnchor={head:t.prior.head,event:prior.find(e=>e.stem===event.stem)}
+			}
+		}
+	}
+	return {result,retired}
+}
+module.exports={explain}

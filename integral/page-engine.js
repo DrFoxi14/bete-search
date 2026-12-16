@@ -1,0 +1,144 @@
+'use strict'
+const {index}=require('./cross-index')
+const {resolve,models}=require('./score-system')
+const {explain}=require('./score-history')
+const {pageChains}=require('./score-page-chains')
+const {trial,continuation}=require('./score-gap-voices')
+const {partial}=require('./score-partial')
+const stages=`
+transfer ledgers staff incidence bridge open anchor reversal chord turn span crossing overhang
+shared-tip flag-run island chord-corner fragment lenses common return-cell prefix prefix-chain
+rest-ports rest-walk flag-return flag-fork tip-carrier shaft-path open-cell mass-pivot beam-ring
+shared-voices double-track inner-arm beam-rungs flag-tail flag-eye flag-incidence bar-choice
+space-ring ledger-ring mass-ring mass-fill rim-shaft twin-face ring-dot flag-pocket row-dot
+flag-chain flag-cell flag-shared-row flag-row-loop bar-reach rest-row page-profile beam-profile
+flag-review row-events beam-end flag-pair group-review quarter-fork port-path flag-triangle
+flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
+row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
+interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor
+`.trim().split(/\s+/)
+const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell'.split(' '))
+const pen=k=>require('./pen-'+k)
+const wire=x=>JSON.parse(JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v))
+function voices(m,r){
+	const v=require('./score-voices').analyze(m)
+	v.timeline=require('./score-time').timeline(v,r)
+	return wire(v)
+}
+function advance(k,input,im,motifs){
+	const r=input.relations
+	const run=(list,apply)=>{
+		for(const p of list)apply(p)
+		return list.length
+	}
+	if(k==='shaft-path'||k==='port-path'){
+		for(const p of pen('shaft-path').paths(input,im,k==='port-path'))r.stems.find(t=>t.id===p.stem).inkPath=p
+		return false
+	}
+	const mod=pen(k)
+	switch(k){
+	case 'transfer':{
+		const n=r.signals.length
+		run(mod.proposals(input,motifs.continuity,im),p=>mod.apply(r,p))
+		const flags=pen('transfer-flags')
+		run(flags.candidates(input,motifs.continuity,im),p=>flags.attach(r,p))
+		return r.signals.length!==n
+	}
+	case 'ledgers':{
+		const ctx=index(input)
+		return mod.transfer(ctx,im,motifs.continuity).length+pen('enclosed').defer(ctx).length
+	}
+	case 'staff':return run(mod.candidates(index(input),im),p=>mod.project(r,p))
+	case 'incidence':return run(mod.options(r),p=>mod.project(r,p))
+	case 'bridge':{
+		const ctx=index(input)
+		return run(mod.carriers(ctx,im),p=>mod.project(ctx,p))
+	}
+	case 'open':return run(mod.candidates(index(input)),p=>mod.defer(r,p))
+	case 'anchor':{
+		const proofs=mod.anchors(input,motifs.route,im),group=pen('anchor-group')
+		run(proofs,p=>mod.apply(r,p))
+		for(const p of proofs){
+			const g=group.groups(input,p,im)
+			if(g)group.projectGroup(r,g)
+		}
+		return proofs.length
+	}
+	case 'reversal':case 'chord':return run(mod.candidates(input,motifs.route,im),p=>mod.apply(r,p))
+	case 'turn':{
+		const n=run(mod.candidates(input,im),p=>mod.apply(r,p))
+		run(pen('hook').candidates(input,im),p=>mod.apply(r,p,'pauză-optime'))
+		return n
+	}
+	case 'span':return run(mod.spans(input,motifs.junction,im),p=>mod.apply(r,p,input.res))
+	case 'crossing':return run(mod.candidates(input,motifs.junction,im),p=>mod.apply(r,p,input.res))
+	case 'shared-tip':return run(mod.candidates(input,im),p=>mod.apply(r,p,input.res))
+	case 'overhang':{
+		const gaps=mod.gaps(input,im)
+		if(gaps.length)r.openBeamContacts=gaps
+		return gaps.length
+	}
+	case 'row-rest-domain':case 'row-bridge-rest':{
+		const m=wire(resolve(input,true,true)),domain=require('./score-row-rest-domain')
+		const report=domain.requests(m,voices(m,r),mod.candidates(input,im))
+		const owner=k==='row-rest-domain'?domain:mod
+		return run(report.filter(t=>t.proposed),p=>owner.apply(input,p))
+	}
+	}
+	const project=(module,ps)=>run(ps,p=>module.apply(input,p))
+	const proofs=k==='page-profile'?mod.candidates(input,im,wire(resolve(input,true,true))):mod.candidates(input,im)
+	if(k==='rest-walk'){
+		const headers=pen('staff-opening')
+		return project(headers,headers.openings(input))+project(mod,proofs)
+	}
+	if(k==='beam-profile'||k==='beam-end'){
+		const other=pen(k==='beam-profile'?'row-branch':'rest-three-rows')
+		const next=other.candidates(input,im)
+		return project(mod,proofs)+project(other,next)
+	}
+	const n=project(mod,proofs)
+	if(k==='fragment'||k==='quarter-fork'){
+		const other=pen(k==='fragment'?'row-exit':'row-void')
+		return n+project(other,other.candidates(input,im))
+	}
+	return n
+}
+function processPage(graph,im,onStage){
+	const input=structuredClone(graph),motifs={},history=new Map()
+	for(const k of ['continuity','route','junction']){
+		const found=pen(k).detect(input.res,input.relations.staves,im)
+		motifs[k]=wire({...found,readings:pen('motifs').readings(found)})
+	}
+	const previous=k=>history.get(k)
+	for(const k of stages){
+		if(advance(k,input,im,motifs)){
+			if(input.brain){
+				input.priorBrain=input.brain
+				delete input.brain
+			}
+			input.relations=wire(input.relations)
+		}
+		if(checkpoints.has(k)){
+			const strict=wire(resolve(input,false,false)),fill=wire(resolve(input,true,true))
+			const {result}=explain(input.relations,strict,fill,previous,k!=='anchor',!['anchor','chord'].includes(k))
+			history.set('pen-'+k,wire(result))
+		}
+		onStage?.(k,input)
+	}
+	const r=input.relations,score={}
+	for(const model of models)score[model.suffix.slice(1)||'strict']=wire(resolve(input,model.allowUnlinked,model.reviewFill))
+	const m=score.fill,v=voices(m,r),o=wire(require('./score-ordered').ordered(m,v))
+	const {result,retired}=explain(r,score.strict,m,previous)
+	const chains=wire(pageChains(r,m,v,o))
+	const omitted=require('./score-bar-branch').across(r)
+	const results=chains.chains.flatMap((c,k)=>c.pending.map(id=>partial(m,v,o,v.timeline.chains[k],c,id,omitted)))
+	const gap=v.systems.map((_,id)=>trial(r,m,v,id)).filter(Boolean)
+	for(const q of gap)q.continuation=continuation(v,chains.chains,q)
+	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,voices:v,ordered:o,evidence:result,retired,
+		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
+		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
+		partial:{results,unit:m.unit,conditional:true,reconstructed:false,
+			assumptions:[...v.assumptions,'local-monophony','all-listed-events','all-levels-on-individually-supported-sides']}})}
+}
+module.exports={processPage}

@@ -1,5 +1,7 @@
 # IDSR integral · experiment V1
 
+[Comparație cu originalul și rulare unificată pe o pagină](page-engine.md)
+
 Motor C++17 separat de aplicație și de motorul din `5bf36cb`. Intrarea este imaginea binară integrală. Fiecare ieșire descrie **ipoteze**, inclusiv atunci când o asociere cu referința este unică. Nucleul nu scrie evenimente muzicale în .idsr.
 
 ## Reproducere
