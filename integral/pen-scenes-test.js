@@ -2,8 +2,9 @@
 const assert=require('node:assert/strict')
 const {draw,extract}=require('./pen-scenes')
 const {motifs:raw,readings}=require('./pen-motifs')
-const selection=process.argv.includes('--ownership')
-const motifs=selection?require('./pen-ownership').detect:raw
+const continuity=process.argv.includes('--continuity')
+const selection=continuity||process.argv.includes('--ownership')
+const motifs=continuity?require('./pen-continuity').detect:selection?require('./pen-ownership').detect:raw
 const cases=[['single',true,0],['single',false,0],['pair',false,0],['pair',false,-30],['pair',false,15],['flag',false,0],['split',false,0]]
 const stress=process.argv.includes('--stress')
 const stats=[]
@@ -14,21 +15,31 @@ for(const [kind,open,slope] of cases){
 		const scene=draw(kind,{open,slope,width,turn,shift,lean}),{res,relations}=extract(scene)
 		const {size,v,layers}=scene,original=v.slice()
 		const m=motifs(res,relations.staves,{width:size,height:size,v})
-		const {notes,pairs,flags}=m
-		assert.deepEqual(v,original)
-		const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
-		const hit=(p,name)=>{
-			const points=p.edges.flatMap(i=>edges.get(i).points)
-			return points.filter(([x,y])=>layers[name].has(Math.round(y)*size+Math.round(x))).length*2>=points.length
+		function evaluate(m){
+			const {notes,pairs,flags}=m
+			assert.deepEqual(v,original)
+			const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
+			const hit=(p,name)=>{
+				const points=p.edges.flatMap(i=>edges.get(i).points)
+				return points.filter(([x,y])=>layers[name].has(Math.round(y)*size+Math.round(x))).length*2>=points.length
+			}
+			const owners=notes.map(n=>scene.heads.findIndex(([x,y],j)=>n.type===(open?'loop':'mass')&&
+				Math.hypot(n.x-x,n.y-y)<=13&&hit(n,'stem'+(j+1))))
+			const valid=scene.heads.every((_,i)=>owners.includes(i))
+			let ok=valid
+			if(kind==='pair')ok=valid&&pairs.some(p=>new Set(p.notes.map(i=>owners[i])).size===2&&p.notes.every(i=>owners[i]>=0)&&hit(p,'beam'))
+			else if(kind==='flag')ok=valid&&flags.some(p=>owners[p.note]===0&&hit(p,'flag'))
+			else ok=valid&&!pairs.length&&!flags.length
+			const exact=ok&&notes.length===scene.heads.length&&pairs.length===Number(kind==='pair')&&flags.length===Number(kind==='flag')
+			return {exact,ok,owners}
 		}
-		const owners=notes.map(n=>scene.heads.findIndex(([x,y],j)=>n.type===(open?'loop':'mass')&&
-			Math.hypot(n.x-x,n.y-y)<=13&&hit(n,'stem'+(j+1))))
-		const valid=scene.heads.every((_,i)=>owners.includes(i))
-		let ok=valid
-		if(kind==='pair')ok=valid&&pairs.some(p=>new Set(p.notes.map(i=>owners[i])).size===2&&p.notes.every(i=>owners[i]>=0)&&hit(p,'beam'))
-		else if(kind==='flag')ok=valid&&flags.some(p=>owners[p.note]===0&&hit(p,'flag'))
-		else ok=valid&&!pairs.length&&!flags.length
-		const exact=ok&&notes.length===scene.heads.length&&pairs.length===Number(kind==='pair')&&flags.length===Number(kind==='flag')
+		const {exact,ok,owners}=evaluate(m)
+		const {pairs,flags}=m
+		if(continuity){
+			const old=evaluate(require('./pen-ownership').detect(res,relations.staves,{width:size,height:size,v}))
+			assert.ok(!old.exact||exact)
+			assert.ok(!old.ok||ok)
+		}
 		if(exact)row.exact++
 		row.tests++
 		if(ok)row.hits++

@@ -3017,3 +3017,13 @@ Când două segmentări leagă aceleași capete, un contact numai la extremitate
 Controlul strict verifică centrele și traseele pe straturile desenului, plus numărul exact de propuneri cap–tijă, grindă și steag. Pe cele 84 de scene inițiale se obțin 84/84. Testul separat de stres mută capetele pe rânduri sau între rânduri și înclină tijele în ambele sensuri. Din 168 de scene, 145 sunt exacte, șapte au și alte propuneri, iar 16 nu conțin configurația cerută. Pe un exemplu de cap plin pe rând cu tijă înclinată, după rotație, primitiva ajunge în masa capului, dar muchia grafului se oprește înaintea acesteia.
 
 Pe cele 15 pagini V1, propunerile cap–tijă scad de la 6095 la 6027 și cele de steag de la 421 la 267. Se păstrează exact aceleași identități confirmate pe fiecare pagină, inclusiv 1154 legături cap–tijă, 18 grinzi și șapte steaguri distincte. Din 6027, doar 1378 de propuneri cap–tijă au potrivire unică în audit. Din 267, doar opt propuneri de steag au potrivire. Nu se modifică rezultatul muzical activ. Auditul verifică și inversarea sensului muchiilor și al primitivelor la selecția din aceleași propuneri brute.
+
+### Continuitatea dintre cap, tijă și grindă
+
+Rulare cu `sh integral/pen-continuity.sh` după `ledger-fragments`. Graful inițial și imaginea rămân intacte. La un capăt liber, urmăresc primitiva până la masa de cerneală. Verific ordinea contactelor, continuitatea pe raster și unicitatea masei. Când extremitatea doar atinge masa în vecinătatea de opt pixeli, cer un al doilea fragment al aceleiași primitive ancorat în masă și participarea la o pereche. Contactele indirecte izolate apar în `unresolved`. Fără ultima condiție, auditul V1 a găsit o propunere cap–tijă nouă neconfirmată.
+
+O ramură de grindă poate continua până la a doua tijă pe o muchie atribuită portativului. La intersecție cer ca ambele ramuri rămase să aparțină aceleiași linii de portativ. Păstrez eticheta `sharedRow` pe propunerea condiționată. Incidența susține această lectură, dar nu stabilește singură durata.
+
+Pe cele 15 pagini V1, auditul compară traseele fiecărei propuneri și identitățile acoperite pe pagină. O singură propunere cap–tijă fără potrivire unică dispare, de la 6027 la 6026. Nicio propunere nouă. Acoperirea detectorului experimental rămâne la 1154 legături cap–tijă, 18 grinzi și 7 steaguri distincte. Nicio modificare în reconstrucția muzicală activă.
+
+Toate cele 84 de scene de bază trec exact. În stres, 156/168 sunt exacte față de 145/168 anterior. Alte nouă conțin configurația cerută împreună cu propuneri suplimentare. Trei o ratează, un cap gol cu tijă și două perechi cu grindă înclinată. Comparația verifică separat fiecare scenă pentru pierderea unei configurații sau a unei potriviri exacte.
