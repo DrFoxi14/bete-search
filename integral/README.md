@@ -1238,3 +1238,22 @@ La extremitatea opusă, tija aparentă 53 aparține unei componente separate for
 Cele două grinzi 569 și 570 figurau deja în acoperirea celor 550 de grinzi, printr-o singură predicție. Acum fiecare are propria predicție și propriul traseu. Suprapunerea muchiilor cu măștile corespunzătoare este de 115/128 și 131/140 eșantioane. Patru eșantioane ale primului traseu ating și referința celeilalte grinzi. Primitivele 104, 876, 882 și 889 rămân rezervate în dovada comună. Nu am demonstrat o separare pixel cu pixel. Poziția muzicală, umplerea și durata capului reatribuit rămân deschise.
 
 Auditul păstrează cele 1 493 de relații tijă–grindă corecte, 16 greșite și 9 legături cap–tijă greșite. Raportul ritmic al celor 49 de grupuri admise condiționat este identic, cu zero erori observate. Testele acoperă 19 întreruperi ale cernelii, revendicări concurente, inversarea traseelor și circuite sintetice rotite sau deformate. O a treia cale independentă blochează separarea. Regula completă a avut o singură potrivire pe V1.
+
+### Separarea grinzilor cu trasee proprii între tije
+
+După beam-cycles rulează `sh integral/beam-carriers.sh`. Rezultatele se află în `data/int-results/beam-carriers.json`, `pair-ledger-beam-carriers.json` și `rhythm-beam-carriers.json`.
+
+După etapa precedentă, pe V1 existau 19 predicții de grindă asociate fiecare la două grinzi de referință. Am extins verificarea circuitelor la grupurile cu capete deja asociate. Fiecare pereche de tije consecutive trebuie să aibă eșantioane proprii din aceeași primitivă pe traseul respectiv. Dacă o muchie aparține și portativului, ea trebuie să aibă eșantioane ale primitivei grinzii. Nu eliminăm portativul. Prelungirile libere și legăturile dintre tije și grinzi rămân separate în dovadă.
+
+Prima verificare a respins muchia 2015 pe W-48. Aceasta duce până la grinda 297, dar niciunul dintre cele 14 eșantioane ale ei nu cade în masca grinzii. Delimităm acum traseul între prima și ultima muchie cu eșantioane ale primitivei proprii. O porțiune terminală fără astfel de eșantioane trebuie să atingă direct o terminație de tijă. Auditul include aceste porțiuni în câmpul `connectors`, separat de muchiile atribuite grinzii. Fiecare muchie atribuită a fost verificată în masca proprie.
+
+| Pagină | Grindă | Eșantioane ale traseului în mască | Eșantioane ale primitivei în mască |
+|---|---:|---:|---:|
+| W-07 | 420 | 186/186 | 253/253 |
+| W-07 | 421 | 180/180 | 231/231 |
+| W-48 | 296 | 31/31 | 50/50 |
+| W-48 | 297 | 26/29 | 29/30 |
+
+Niciunul dintre cele 426 de eșantioane ale traseelor delimitate nu cade în masca celeilalte grinzi. Proporția măsoară localizarea eșantioanelor selectate, nu acoperirea întregii măști. Pe W-48, tija internă 151 este atribuită portativului 4, iar capul său portativului 5. Referința confirmă portativul 5 pentru ambele capete din grup. Păstrăm semnalul de contradicție. Testul structural verifică nodurile și relațiile dintre capete, tije și grinzi. El nu validează înălțimea sau ritmul.
+
+Auditul pe toate cele 15 pagini trece de la 263 la 265 de grupuri complete structural din 471. Acoperirea rămâne la 550 de grinzi și 1 493 de legături tijă–grindă. Cele patru grinzi erau deja incluse în aceste numere. Numărul de predicții asociate fiecare la două referințe scade de la 19 la 17. Nu apar detecții false noi. Raportul ritmic al celor 49 de grupuri admise condiționat rămâne identic, cu zero erori observate. Testele acoperă 16 întreruperi ale cernelii, revendicări concurente, pierderea eșantioanelor proprii, o terminație absentă, o cale suplimentară și inversarea traseelor.
