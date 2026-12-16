@@ -1,0 +1,119 @@
+'use strict'
+const fs=require('fs')
+const assert=require('assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {stages,name}=require('./beam-stages').select('port-hooks')
+const root='data/int-results/'
+const counts=stages.map(()=>({beams:0,total:0,fp:0,links:0,wrong:0,unverified:0,exact:0,ambiguous:0,wrongCount:0}))
+const report=[]
+const sorted=a=>[...a].sort((a,b)=>a-b)
+for(const page of pages){
+	const [old,next]=stages.map((stage,k)=>{
+		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
+		const c=counts[k],{beams:b,stemBeam:s}=e
+		c.beams+=b.found
+		c.total+=b.gt
+		c.fp+=b.fp.length
+		c.links+=s.recalled
+		c.wrong+=s.wrong
+		c.unverified+=s.unverifiable
+		c.exact+=s.beamCount.exact
+		c.ambiguous+=s.beamCount.ambiguousWithTruth
+		c.wrongCount+=s.beamCount.wrong
+		return {trace,e,input:JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))}
+	})
+	const prior=require('../'+root+'integral-rhythm-flank-dots/'+page+'.json')
+	const result=require('../'+root+'integral-rhythm-'+name+'/'+page+'.json')
+	assert.deepEqual(result.chords,prior.chords)
+	assert.deepEqual(result.augmentation,prior.augmentation)
+	for(const key of ['beamDomains','inkDomains'])for(const d of prior[key]){
+		assert.deepEqual(result[key].find(q=>q.members.join()===d.members.join()),d)
+	}
+	const accepted=t=>t.groups.filter(g=>g.events.length)
+	assert.deepEqual(accepted(result),accepted(prior))
+	const signals=next.input.relations.signals.slice(old.input.relations.signals.length)
+	assert.deepEqual(result.exterior,prior.exterior)
+	if(!signals.length){
+		assert.deepEqual(next.input,old.input)
+		assert.deepEqual(next.e,old.e)
+		continue
+	}
+	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const {relations:r,res:{lines}}=next.input
+	const H=new Map(next.trace.heads),S=new Map(next.trace.stems),B=new Map(next.trace.beams)
+	assert.deepEqual(next.trace,{...old.trace,beams:next.trace.beams})
+	for(const [id,refs] of old.trace.beams)assert.deepEqual(B.get(id),refs)
+	const a=old.e,b=next.e
+	for(const k of ['beams','stemBeam'])for(const i of a[k].foundIds)assert(b[k].foundIds.includes(i))
+	for(const fp of b.beams.fp)assert(a.beams.fp.some(q=>q.id===fp.id&&q.src===fp.src))
+	assert(b.stemBeam.wrong<=a.stemBeam.wrong&&b.stemBeam.unverifiable<=a.stemBeam.unverifiable)
+	assert(b.stemBeam.beamCount.wrong<=a.stemBeam.beamCount.wrong)
+	assert.deepEqual(b,{...a,cond:{...a.cond,beams:b.cond.beams,stemBeam:b.cond.stemBeam},
+		beams:b.beams,stemBeam:b.stemBeam})
+	const added=[]
+	for(const t of signals.reverse()){
+		const ink=[],p=t.proof
+		for(const id of t.beams){
+			assert.equal(B.get(id)?.length,1)
+			const [ref]=B.get(id),n=byId.get(ref)
+			assert(!a.beams.foundIds.includes(ref)&&!added.includes(ref))
+			added.push(ref)
+			const beam=r.beams.find(b=>b.id===id)
+			for(const line of beam.lineIds){
+				const points=lines.find(l=>l.id===line).points.map(p=>p.map(Math.round))
+				const hits=points.filter(([x,y])=>n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]).length
+				assert(hits)
+				ink.push({ref,line,hits,total:points.length})
+			}
+			const owners=new Set(n.in.flatMap(i=>byId.get(i).out.filter(j=>byId.get(j).cls==='stem')))
+			assert.deepEqual(sorted(owners),sorted(beam.stems.map(i=>S.get(i))))
+		}
+		const current=r.stems.find(s=>s.id===p.stem)
+		assert.deepEqual(current.beams,[p.primary,...t.beams])
+		assert.equal(current.beamCount,current.beams.length)
+		for(const record of t.before.records){
+			const u=r.unexplained.find(q=>q.id===record.id&&q.kind===record.kind)
+			assert.deepEqual(u,{...record,touches:{...record.touches,beams:[...record.touches.beams,...t.beams]}})
+		}
+		for(const domains of [result.beamDomains,result.inkDomains]){
+			const d=domains.find(d=>d.members.includes(p.stem))
+			assert(d)
+			assert.deepEqual(d.members,sorted([p.stem,p.peer]))
+			assert.equal(d.solutions.length,2)
+			const event=d.events.find(e=>e.stem===p.stem)
+			assert.deepEqual(event.counts,[1,2])
+			assert.equal(event.baseQuarter,null)
+			assert(d.events.every(e=>e.duration===null))
+			assert(d.solutions.every(q=>q.required.includes(p.primary)))
+		}
+		const stem=byId.get(S.get(p.stem))
+		const refs=stem.in.map(i=>byId.get(i)).filter(n=>n.cls.startsWith('notehead'))
+		assert(refs.length)
+		const unmatched=t.heads.filter(i=>!H.has(i))
+		for(const i of t.heads){
+			if(H.has(i))assert(refs.some(n=>n.id===H.get(i)))
+			const h=r.heads.find(q=>q.id===i)
+			assert(h.hypothesis&&h.duration===null)
+		}
+		for(const n of refs)assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),
+			sorted([p.primary,...t.beams].flatMap(i=>B.get(i))))
+		report.push({page,ink,stem:stem.id,unmatched,expectedHeads:refs.map(n=>n.id)})
+		assert.equal(r.signals.pop(),t)
+		assert.equal(r.beams.pop().id,t.beams[0])
+		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:'mass'})
+		r.stems[r.stems.findIndex(s=>s.id===p.stem)]=t.before.stem
+		for(const h of t.before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
+		for(const u of t.before.records)r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
+	}
+	assert.deepEqual(next.input,old.input)
+	assert.equal(b.stemBeam.recalled-a.stemBeam.recalled,added.length)
+	assert.equal(b.stemBeam.beamCount.exact,a.stemBeam.beamCount.exact)
+	assert.equal(b.stemBeam.beamCount.ambiguousWithTruth-a.stemBeam.beamCount.ambiguousWithTruth,added.length)
+	assert.equal(a.stemBeam.beamCount.wrong-b.stemBeam.beamCount.wrong,added.length)
+	assert.equal(b.beams.found-a.beams.found,added.length)
+}
+assert(report.length)
+fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))
+console.log(counts,report.flatMap(t=>t.ink))
