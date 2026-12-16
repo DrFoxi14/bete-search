@@ -2338,3 +2338,18 @@ Rulare cu `sh integral/gap-chord.sh` după `sh integral/gap-interval.sh`. Reloca
 Pe W-38 fragmentele 12 și 204 se reunesc pe tija adnotată 291 care poartă exact capetele 34 și 33. Se suspendă durata ambelor capete. Referința arată două steaguri, iar semnalul anterior cu un singur steag rămâne o ipoteză insuficientă la această etapă.
 
 V1 are 8 tije de referință cu potriviri duplicate față de 9, cu 2204 tije distincte și 261 false, neschimbate. Numărătorile exacte ale grinzilor scad de la 1697 la 1696 deoarece evaluatorul număra de două ori aceeași tijă fără grinzi. Cele 229 greșite rămân identice. Auditul `data/int-results/gap-chord.json` verifică păstrarea tuturor celorlalte potriviri, identitatea proiecției ritmice și restaurarea intrării. Sunt verificate 14 întreruperi, atribuiri contradictorii, inversări și 15 transpuneri.
+
+### Două brațe de steag legate printr-un rând
+
+Rulare cu `sh integral/flag-row-cycle.sh` după `sh integral/gap-chord.sh`. Prima ipoteză, două drumuri între vârful tijei și două extremități libere, a dat 23 de candidați cu doar trei perechi de steaguri în referință. Regula păstrată cere o legătură între interioarele celor două brațe, cu continuare verificată pe același rând. Un singur braț continuă traseul tijei. Fiecare trăsătură sursă trebuie să aparțină integral unui singur braț. Cele două niveluri sunt ipoteze dependente, cu al doilea condiționat de primul. Citirile fără steag și cu un singur steag rămân posibile.
+
+Pe W-38 ambele steaguri sunt legate în referință de capetele 34 și 33 ale tijei 291. Suprapunerea cu masca 348 este 55/78 eșantioane, iar cu 346 este 47/47. Traseul exterior include cerneală comună cu tija, segmentarea rămâne parțială. Nicio durată nouă. Un singur caz admis pe V1.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Steaguri localizate din 262 | 91 | 92 |
+| Ipoteze false de steag | 112 | 112 |
+| Atribuiri corecte de tijă | 90 | 91 |
+| Niveluri corecte | 80 | 81 |
+
+Auditul `data/int-results/flag-row-cycle.json` verifică păstrarea tuturor potrivirilor, identitatea proiecției ritmice și restaurarea intrării. Sunt verificate nouă întreruperi, revendicări concurente, pierderea rândului și a bifurcației, inversări și 15 transpuneri. Cele 149 de evenimente condiționale rămân fără erori observate. Evaluarea acestor ipoteze pe V1 nu demonstrează generalizarea.
