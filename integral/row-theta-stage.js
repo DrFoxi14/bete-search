@@ -1,0 +1,50 @@
+'use strict'
+const fs=require('fs')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {decodeGray}=require('../tools/muscima/png')
+const {index}=require('./cross-index')
+const {prior,name,detect}=require('./beam-stages').select('row-theta')
+const root='data/int-results/integral-',dir=root+name
+fs.mkdirSync(dir,{recursive:true})
+for(const page of pages){
+	const base=root+prior+'/'+page
+	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
+	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	for(const c of detect(ctx,im)){
+		const {proof:p,staff}=c
+		const id=1+Math.max(...r.heads.map(q=>q.id))
+		const stem=c.stem??1+Math.max(...r.stems.map(q=>q.id))
+		const fs=p.faces.map(i=>g.faces[i]),runs=fs.flatMap(f=>f.runs)
+		const xs=runs.flatMap(([,a,b])=>[a,b]),ys=runs.map(([y])=>y)
+		const extent=a=>(Math.max(...a)-Math.min(...a)+1)/r.frame.S
+		const x=(fs[0].x+fs[1].x)/2,y=(fs[0].y+fs[1].y)/2
+		r.heads.push({id,x,y,faces:p.faces,staff,size:[extent(xs),extent(ys)],hollow:true,stems:[stem],
+			hypothesis:true,alternatives:[],duration:null})
+		const a=g.nodes[p.root],b=g.nodes[p.tip],contact=[a.x,a.y]
+		let before
+		if(c.stem==null){
+			const u=r.unexplained.find(t=>t.kind==='trăsătură'&&t.id===p.stroke)
+			before=structuredClone(u)
+			u.assignedStem=stem
+			r.stems.push({id:stem,lineId:p.line,lineIds:[p.line],staff,heads:[id],beams:[],beamCount:0,
+				headPoint:contact,freePoint:[b.x,b.y],x1:a.x,y1:a.y,x2:b.x,y2:b.y,hypothesis:true,alternatives:[]})
+		}else{
+			const s=r.stems.find(t=>t.id===stem)
+			before=structuredClone(s)
+			s.heads.push(id)
+			s.hypothesis=true
+			s.headContacts=[...(s.headContacts||[s.headPoint]),contact]
+			s.headPoint=contact
+			s.x1=s.freePoint[0]
+			s.y1=s.freePoint[1]
+			s.x2=a.x
+			s.y2=a.y
+			for(const key of ['u','vTop','vBottom','length'])delete s[key]
+		}
+		r.links.headStem.push({stemId:stem,headId:id,hypothesis:true,contact:name})
+		r.signals.push({kind:'contur-traversat',heads:[id],stems:[stem],before,proof:c,hypothesis:true,
+			note:'Două goluri separate de un rând comun. Durată nedeterminată.'})
+	}
+	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
+}

@@ -1753,3 +1753,9 @@ Pe W-40 se adaugă nota 111 la 109 și 110. Toate sunt capete goale legate de ti
 Verificarea finală a celor trei etape păstrează raportul ritmic identic cu natural-arms, cu zero erori observate în 49 de grupuri condiționale. Separat, `node test/pentest.js` pentru nucleul C++ a reprodus referințele originale, inclusiv 39 + 34 + 13 verificări m.onest reușite. Acest test nu execută etapele experimentale JavaScript.
 
 Din cele 285 de capete principale lipsă, 234 sunt pline, 41 sunt de doime și 10 sunt de notă întreagă. În dreptunghiurile de referință ale tuturor celor 41 de doimi se află cel puțin un centru de gol din graf. La 13 dintre ele tija este deja potrivită. Suprapunerea cu dreptunghiul servește doar diagnosticului și nu demonstrează apartenența golului.
+
+### Două goluri în același cap traversat de portativ
+
+După shaft-ring se rulează `sh integral/row-theta.sh`. Trei trasee între aceleași două noduri delimitează două goluri. Se verifică ambele continuări ale rândului și singura ramură rămasă, cu cerneală continuă până la o tijă existentă sau până la capătul liber al unei trăsături neatribuite. O a doua ramură concurentă, cerneala întreruptă sau un cap deja prezent blochează adăugarea.
+
+Pe W-46, nota 240 se leagă de tija 473 și se păstrează și nota 239 pe aceeași tijă. Nota 144 recuperează și tija 376. În total pe V1 se obțin 2259/2542 capete principale, 2184/2337 tije și 2231/2540 legături cap–tijă. Numărul localizărilor false rămâne 331 pentru capete și 304 pentru tije. Cele 16 modificări simulate ale cernelii resping ipotezele. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic. Ambele exemple provin de la același autor, iar duratele sunt deschise.
