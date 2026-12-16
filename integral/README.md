@@ -2084,3 +2084,9 @@ Fiecare componentă are o ramificație și o incintă delimitată de propriile m
 Pe 15 pagini V1, cele două fragmente de pe W-40 corespund armurilor 474 și 475. Patru diezi distincți, 502 din 511 eșantioane de muchie în măști. Un cap fals și o tijă falsă retrase, totaluri 302 și 266. Legăturile neverificabile scad la 339. Potrivirile anterioare și raportul ritmic sunt identice. Rămâne dezacordul cap 308 – tijă 176 pe W-40. Testele includ transpunerea, inversarea traseelor, eliminarea incintelor, 26 de întreruperi la capete, patru revendicări concurente și restaurarea integrală.
 
 Pe W-33, la portativele 1 și 4, traseele individuale trec verificarea după folosirea capetelor originale. Reunirea lor cu masele încă nu dă un suport conex. Aceste cazuri rămân deschise.
+
+### Contactele maselor în deschiderea după cheia Sol
+
+Rulare cu `sh integral/sharp-ports.sh` după `sharp-pair`. Masca unei mase poate exclude chiar nodurile ei de contact. Verificarea cere un nucleu conex și acces la toți pixelii nodurilor declarate prin cerneală originală. Sunt excluse celelalte mase, nodurile străine și eșantioanele celorlalte trasee, inclusiv interpolarea între puncte. Procedura verifică existența conexiunii, fără a revendica pixelii intermediari sau a completa porțiuni lipsă. Probele sintetice includ o barieră între două eșantioane, o altă masă, un gol real și un nucleu deconectat.
+
+Pe W-33, la portativele 1 și 4, două tije estimate aparțin unei singure trăsături în semnul de după cheie. Există ramificare la masa de pe primul rând și capete libere de ambele părți. Repetarea susține o ipoteză Fa♯. Pe V1 cele două semne corespund unor armuri distincte, cu 290/291 de eșantioane de muchie și 948/961 de pixeli ai maselor în măști. Capetele false scad de la 302 la 299, tijele false de la 266 la 262 și legăturile neverificabile de la 339 la 335. Sunt retrase două steaguri false. Potrivirile anterioare și raportul ritmic sunt identice.

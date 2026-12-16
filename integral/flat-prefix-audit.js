@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {stages,name}=require('./beam-stages').select('flat-prefix')
 const root='data/int-results/',report=[]
-const totals={pages:pages.length,fragments:0,[name==='sharp-pair'?'sharps':'flats']:0,heads:0,stems:0,links:0,flags:0,falseHeads:0,falseStems:0}
+const totals={pages:pages.length,fragments:0,[name.startsWith('sharp-')?'sharps':'flats']:0,heads:0,stems:0,links:0,flags:0,falseHeads:0,falseStems:0}
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -30,21 +30,29 @@ for(const page of pages){
 		const matches=[]
 		for(const {symbol} of key.members.slice().reverse()){
 			const mark=r.symbols.pop()
-			assert(mark.hypothesis&&mark.kind===(name==='sharp-pair'?'diez':'bemol')&&mark.id===symbol)
+			assert(mark.hypothesis&&mark.kind===(name.startsWith('sharp-')?'diez':'bemol')&&mark.id===symbol)
 			const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
-			const overlap=n=>samples.filter(([x,y])=>{
+			const overlap=(n,points=samples)=>points.filter(([x,y])=>{
 				const u=Math.round(x)-n.left,v=Math.round(y)-n.top
 				return u>=0&&u<n.w&&v>=0&&v<n.h&&n.mask[u+v*n.w]
 			}).length
 			const options=refs.filter(n=>overlap(n)>0)
 			assert.equal(options.length,1)
 			const [ref]=options
-			assert.equal(ref.cls,name==='sharp-pair'?'accidentalSharp':'accidentalFlat')
+			assert.equal(ref.cls,name.startsWith('sharp-')?'accidentalSharp':'accidentalFlat')
 			assert(!seen.has(ref.id))
 			seen.add(ref.id)
 			const signatures=ref.in.filter(i=>byId.get(i).cls==='keySignature'&&byId.get(i).out.includes(ref.id))
 			assert.equal(signatures.length,1)
-			matches.unshift({ref:ref.id,key:signatures[0],hits:overlap(ref),samples:samples.length})
+			const match={ref:ref.id,key:signatures[0],hits:overlap(ref),samples:samples.length}
+			if(name==='sharp-ports'){
+				match.cores=mark.masses.map(i=>{
+					const pixels=g.masses[i].runs.flatMap(([y,x,z])=>Array.from({length:z-x+1},(_,j)=>[x+j,y]))
+					assert.deepEqual(refs.filter(n=>overlap(n,pixels)).map(t=>t.id),[ref.id])
+					return {id:i,hits:overlap(ref,pixels),samples:pixels.length}
+				})
+			}
+			matches.unshift(match)
 		}
 		assert.equal(new Set(matches.map(m=>m.key)).size,1)
 		for(const i of c.heads)assert(a.heads.fp.some(q=>q.id===i&&matches.some(m=>m.ref===q.gt)))
@@ -69,7 +77,7 @@ for(const page of pages){
 	assert(b.flags.fp<=a.flags.fp&&b.flags.tp===a.flags.tp)
 	for(const k of Object.keys(a))if(!['heads','stems','headStem','flags','cond','coreFP','cannib'].includes(k))assert.deepEqual(a[k],b[k])
 	totals.fragments+=changes.length
-	totals[name==='sharp-pair'?'sharps':'flats']+=seen.size
+	totals[name.startsWith('sharp-')?'sharps':'flats']+=seen.size
 	totals.heads+=heads.length
 	totals.stems+=stems.length
 	totals.links+=links

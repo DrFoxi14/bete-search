@@ -3,19 +3,20 @@ const {continuous}=require('./beam-sets')
 
 // Restore raster samples between subpixel vertices only where the
 // original image confirms every step. No changes to the underlying graph.
-function supported(edges,nodes,im){
-	return continuous(edges.map(e=>{
-		const points=[]
-		for(const p of e.points){
-			const q=points.at(-1)
-			if(q){
-				const dx=p[0]-q[0],dy=p[1]-q[1],n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)))
-				for(let i=1;i<n;i++)points.push([q[0]+dx*i/n,q[1]+dy*i/n])
-			}
-			points.push(p)
+function sampled(e){
+	const points=[]
+	for(const p of e.points){
+		const q=points.at(-1)
+		if(q){
+			const dx=p[0]-q[0],dy=p[1]-q[1],n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)))
+			for(let i=1;i<n;i++)points.push([q[0]+dx*i/n,q[1]+dy*i/n])
 		}
-		return {...e,points}
-	}),nodes,im)
+		points.push(p)
+	}
+	return {...e,points}
+}
+function supported(edges,nodes,im){
+	return continuous(edges.map(sampled),nodes,im)
 }
 function cycles(g,edges,free,rows,im){
 	const out=[],pairs=new Map()
@@ -65,4 +66,4 @@ function cycles(g,edges,free,rows,im){
 	}
 	return out
 }
-module.exports={cycles,supported}
+module.exports={cycles,supported,sampled}

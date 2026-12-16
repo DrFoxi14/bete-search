@@ -17,7 +17,7 @@ function branches(es,nodes){
 }
 // Staff contacts are ports. Follow branches at each port without
 // walking along the row into the next symbol. Keep the original graph.
-function openings(ctx,im,view){
+function openings(ctx,im,view,support){
 	const {g,r,rows}=ctx,{byId,incident,ink,valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
 	const position=i=>U(g.nodes[i])
@@ -60,7 +60,10 @@ function openings(ctx,im,view){
 				return m.runs.map(([y,x,z])=>({a,b:a,points:[[x,y],[z,y]]}))
 			})
 			const paths=view?[...p.es].map(e=>view(e,g.nodes)):p.es
-			if(!valid([...paths,...runs])||[...p.contacts].some(e=>!valid([e])))break
+			if([...p.contacts].some(e=>!valid([e])))break
+			if(support){
+				if(!masses.every(i=>support(g.masses[i]))||!paths.every(e=>valid([e])))break
+			}else if(!valid([...paths,...runs]))break
 			const stems=r.stems.filter(s=>s.lineIds.some(k=>ink(k).some(e=>p.es.has(e))))
 			if(stems.some(s=>s.staff!==staff||s.beams.length||s.beamCount||!s.heads.length||r.beamGroups.some(a=>a.includes(s.id))))break
 			const heads=sorted(stems.flatMap(t=>t.heads)),ss=ids(stems)
