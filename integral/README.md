@@ -1422,3 +1422,9 @@ Două ramuri libere se termină în intervalul dintre tije, una la o joncțiune 
 Au rămas 9 relații cap–tijă greșite, 16 relații tijă–grindă greșite, 35 de grinzi false și 26 de puncte false. Cele patru corecții ale numărului de grinzi sunt alternative compatibile cu referința. Raportul ritmic anterior rămâne identic pentru cele 49 de grupuri condiționale, cu zero erori observate.
 
 La acceptarea grinzii primare, presupunând capete pline, o singură voce și subdiviziuni obișnuite fără alți modificatori, fiecare pereche admite sumele 3, 4, 4 și 5 în șaisprezecimi. Chiar și o sumă impusă de patru ar permite două lecturi. Fișierul generat `data/int-results/readings-beam-dot-hooks.json` păstrează variantele separat. Grupul nu emite evenimente ritmice.
+
+### Contact într-un nod și traversare
+
+`node integral/ink-route-audit.js` verifică un index experimental al cernelii după etapa de mai sus. Când ramurile asociate unei primitive nu formează un drum simplu, indexul păstrează separat contactele susținute exclusiv de eșantioane dintr-un singur nod. Acceptă un traseu candidat numai dacă ramurile rămase formează un drum continuu pe imagine, care include fiecare nod de contact. Graful inițial rămâne intact.
+
+Pe V1 rezultă 1 068 de trasee de cerneală identice la inversarea reprezentării. Dintre cele opt perechi lipsă în grupuri cu grinzi, trei au trasee care se suprapun măștilor de tijă cu 82/82, 95/95 și 115/116 eșantioane. Două trasee se suprapun grinzilor cu 167/168 și 191/191. Există și contacte de numai 1/95 la două alte grinzi. De aceea `touchingMasks` numără numai intersecții brute. Niciunul dintre aceste trasee nu adaugă automat simboluri sau relații la scor.
