@@ -24,7 +24,7 @@ for(const page of pages){
 		if(t.kind!=='stem'||!t.heads.length)return null
 		const owners=t.heads.map(i=>byId.get(heads.get(i)))
 		if(owners.some(n=>!n||!['noteheadFull','noteheadHalf'].includes(n.cls)||!n.out.includes(stems.get(t.ref))))return null
-		return t.choices.flatMap((o,i)=>owners.every(n=>{
+		return t.choices.flatMap((o,i)=>o.reading!=='unassigned'&&owners.every(n=>{
 			const marks=n.out.map(j=>byId.get(j))
 			const flags=marks.filter(q=>q.cls.startsWith('flag'))
 			const flag=flags.length?flags[0].cls.startsWith('flag16th')?2:1:0
@@ -64,8 +64,15 @@ for(const page of pages){
 		const rows=m.independent.filter(c=>c.ids.some(i=>side.events.includes(i))).flatMap(c=>c.rows)
 		for(const o of side.options){
 			counts.options++
-			assert.deepEqual(sorted(o.voices.flat()),sorted(side.events))
 			const picks=new Map(side.ids.map((i,k)=>[i,o.picks[k]]))
+			const present=side.events.filter(id=>{
+				const choice=m.vars[id].choices[picks.get(id)]
+				if(choice.reading!=='unassigned')return true
+				assert.equal(choice.ticks,'0')
+				assert(m.vars[id].kind==='rest'||m.vars[id].kind==='stem'&&choice.header)
+				return false
+			})
+			assert.deepEqual(sorted(o.voices.flat()),sorted(present))
 			for(const [id,a] of picks)assert(m.vars[id].retained.includes(a))
 			for(const j of rows){
 				const r=m.rows[j]

@@ -18,7 +18,8 @@ for(const [kind,open,slope] of cases){
 		const {size,v,layers}=scene,original=v.slice()
 		if(process.argv.includes('--competing')){
 			const input={res,relations},im={width:size,height:size,v}
-			for(const name of ['pen-common','pen-return-cell','pen-rest-ports']){
+			assert.deepEqual(require('./pen-staff-opening').openings(input),[])
+			for(const name of ['pen-common','pen-return-cell','pen-rest-ports','pen-rest-walk']){
 				assert.deepEqual(require('./'+name).candidates(input,im),[],name+' changed '+kind)
 				assert.deepEqual(v,original)
 			}

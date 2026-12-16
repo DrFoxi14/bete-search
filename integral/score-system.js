@@ -98,6 +98,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
 			choices.push(...alternativesForFill)
 		}
+		if(signals.some(t=>t.source==='pen-staff-opening'&&t.stems.includes(s.id))){
+			if(s.beams.length||s.beamCount||runs.has(s.id)||islands.has(s.id)||gaps.has(s.id))throw Error('Opening conflicts with beam')
+			choices.push({reading:'unassigned',header:true,count:0,flag:0,d:0,hollow:false})
+		}
 		const id=event('stem',s.id,s.staff,hs.filter(Boolean).map(U),choices,{heads:s.heads})
 		notes.set(s.id,id)
 		const bars=r.beams.filter(b=>b.stems.includes(s.id)).map(b=>b.id)
@@ -131,6 +135,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	for(const t of r.symbols)if(restCounts.has(t.kind)){
 		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
 		const choices=[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}]
+		if(t.source==='pen-rest-walk'){
+			choices[0].reading='rest'
+			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
+		}
 		if(t.source==='pen-turn'||t.source==='pen-rest-ports'){
 			const saved=r.signals.find(q=>q.source===t.source&&q.symbol===t.id)?.prior
 			const prior=t.source==='pen-rest-ports'&&saved?{head:saved.heads[0],stem:saved.stems[0],signals:saved.signals}:saved
@@ -165,7 +173,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const scale=Math.max(0,...vars.flatMap(t=>t.kind==='beam'?[]:t.choices.map(c=>c.count+c.flag+c.d)))
 	const unit=1n<<BigInt(scale)
 	for(const t of vars)if(t.kind!=='beam')for(const c of t.choices){
-		c.ticks=((2n<<BigInt(c.d))-1n)<<BigInt(scale-c.d-c.count-c.flag+Number(c.hollow))
+		c.ticks=c.reading==='unassigned'?0n:((2n<<BigInt(c.d))-1n)<<BigInt(scale-c.d-c.count-c.flag+Number(c.hollow))
 	}
 	// A shared physical bar is one time boundary even when the staves
 	// have different internal subdivisions. Never infer a time signature.
@@ -182,7 +190,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 					if(t.lo<=l.U||t.hi>=h.U){reasons.push('boundary-contact');continue}
 					terms.push({id,values:t.choices.map(c=>staff===a.id?c.ticks:-c.ticks)})
 				}
-				if(before===terms.length)reasons.push('empty-side')
+				if(!terms.slice(before).some(term=>vars[term.id].choices.every(c=>c.reading!=='unassigned')))reasons.push('empty-side')
 			}
 			const span={staves,bars:[l.id,h.id],reasons:[...new Set(reasons)],events:terms.map(t=>t.id)}
 			spans.push(span)

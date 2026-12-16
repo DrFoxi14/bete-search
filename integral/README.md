@@ -3356,3 +3356,43 @@ vocilor după identitatea evenimentelor și verifică fiecare ramură
 prin întreruperea cernelii în memorie. Cele 84 de scene simple rămân
 intacte. Într-un interval W-27 sincronizarea strictă nu admite niciuna
 dintre cele două lecturi. Modelul de dovezi conservă ambele alternative.
+
+### Trasee libere, antet și sincronizarea pauzelor
+
+După pen-rest-ports, rulați `sh integral/pen-rest-walk.sh`. Ramurile
+neatribuite sunt urmărite prin joncțiunile portativului. Două întoarceri
+în ordinea de citire și contacte succesive propun o pauză de pătrime.
+Un capăt masiv cere și contact direct pe un rând comun cu o altă
+propunere. O cheie Fa și o tijă au invalidat prima versiune bazată
+numai pe întoarceri. Cele trei porțiuni trebuie să poată fi atribuite
+unor primitive distincte, iar prima întoarcere urmează contactului
+cu rândul. Sunt condiții pentru o ipoteză, fără clasificare definitivă.
+
+Pe W-27, cele cinci propuneri suplimentare se află în cinci măști
+distincte de pauză. Patru sunt în primul interval analizat și una în
+următorul. Numai adăugarea pauzelor a introdus o excludere greșită
+în modelul sincronizat. Antetul era citit parțial drept note. Motorul
+păstrează acum și posibilitatea de a lăsa neatribuite semnele de început
+din coloana comună a cheilor și din grupul suprapus de după ea.
+Referința identifică o cheie Do și patru cifre. Motorul nu deduce
+valorile cifrelor. Toate cele cinci localizări rămân în inventarul
+vizual inițial și sunt încă penalizate acolo. Opțiunile neatribuite
+nu intră în voci și nu consumă timp.
+
+Pe toate cele 15 pagini, perechile active cu soluție monofonică cresc
+de la 50 la 54 din 78. Excluderile de referință din cele trei modele
+rămân 23, 0 și 4. Modelul de dovezi păstrează cele 1855 de lecturi
+disponibile. Auditul istoric limitat la intervale cu tije comparabile
+trece de la 18 la 17 cazuri deoarece o pauză nouă scoate o pereche
+din domeniul său. Rezultatele respective nu sunt direct comparabile.
+
+Auditul separat `score-quarter-audit.js` compară inventarul în ambele
+sensuri, pe aceleași intervale de pătrimi cu portative identificabile.
+Soluțiile compatibile cresc de la 4 la 9 din 14 perechi și de la 0 la
+2 din 4 grupuri. Grupurile includ numai portativele cu intervale active.
+Pe W-27, câte trei portative între barele 0–7 și 7–1 admit împreună
+cele 18 evenimente de referință, în două intervale de câte trei pătrimi.
+Martorii și ceasul comun sunt salvați în
+`data/int-results/integral-pen-rest-walk/audit.json`. Referința filtrează
+soluțiile numai în audit. Nu sunt demonstrate unicitatea, înălțimile,
+ordinea atacurilor sau reconstrucția întregului sistem.

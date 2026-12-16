@@ -28,7 +28,7 @@ for(const page of pages){
 		const owners=t.heads.map(i=>byId.get(heads.get(i)))
 		if(!owners.length||!owners.every(h=>h&&['noteheadFull','noteheadHalf'].includes(h.cls)&&h.out.includes(stems.get(t.stem))))continue
 		if(owners.some(h=>h.out.some(i=>byId.get(i).cls.startsWith('flag'))))continue
-		const fits=q=>owners.every(h=>{
+		const fits=q=>q.reading!=='unassigned'&&owners.every(h=>{
 			const marks=h.out.map(i=>byId.get(i))
 			return !q.flag&&q.hollow===(h.cls==='noteheadHalf')&&q.count===marks.filter(n=>n.cls==='beam').length&&
 				q.d===marks.filter(n=>n.cls==='augmentationDot'&&n.in.includes(h.id)).length

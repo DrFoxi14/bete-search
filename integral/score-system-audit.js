@@ -105,7 +105,7 @@ for(const {suffix,allowUnlinked,reviewFill} of models){
 				stats.narrowed++
 				const owners=t.heads.map(i=>byId.get(heads.get(i)))
 				if(!owners.length||!owners.every(h=>h&&['noteheadFull','noteheadHalf'].includes(h.cls)&&h.out.includes(stems.get(t.ref))))continue
-				const fits=o=>owners.every(h=>{
+				const fits=o=>o.reading!=='unassigned'&&owners.every(h=>{
 					const marks=h.out.map(i=>byId.get(i))
 					if(marks.some(n=>n.cls.startsWith('flag')))return false
 					return o.hollow===(h.cls==='noteheadHalf')&&o.count===marks.filter(n=>n.cls==='beam').length&&!o.flag&&

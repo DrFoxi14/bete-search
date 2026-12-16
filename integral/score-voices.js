@@ -61,12 +61,14 @@ function side(m,staff,events){
 		}
 		const blocks=new Map()
 		for(const id of events){
+			if(m.vars[id].choices[selected.get(id)].reading==='unassigned')continue
 			const key=root(id)
 			if(!blocks.has(key))blocks.set(key,{ids:[],ticks:0n})
 			const b=blocks.get(key)
 			b.ids.push(id)
 			b.ticks+=BigInt(m.vars[id].choices[selected.get(id)].ticks)
 		}
+		if(!blocks.size)return
 		const picks=ids.map(i=>selected.get(i))
 		for(const p of partitions([...blocks.values()]))options.push({...p,picks})
 	}
