@@ -18,10 +18,10 @@ for(const [kind,open,slope] of cases){
 		const {size,v,layers}=scene,original=v.slice()
 		if(process.argv.includes('--terminal')){
 			const input={res,relations},im={width:size,height:size,v}
-			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier']){
+			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier','pen-open-cell','pen-mass-pivot']){
 				const proposals=require('./'+name).candidates(input,im)
 				for(const p of proposals){
-					const target=name==='pen-tip-carrier'?'beam':'flag'
+					const target=name.startsWith('pen-flag')?'flag':'beam'
 					assert.equal(kind,target==='beam'?'pair':'flag',name+' changed '+kind)
 					const pts=(p.edges||[p.edge]).flatMap(i=>res.graph.edges[i].points)
 					assert(pts.some(([x,y])=>layers[target].has(Math.round(y)*size+Math.round(x))))

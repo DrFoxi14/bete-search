@@ -4,9 +4,10 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
+const pivot=process.argv.includes('--pen-mass-pivot')
 const openCell=process.argv.includes('--pen-open-cell')
-const useInkPaths=process.argv.includes('--pen-shaft-path')||openCell&&!process.argv.includes('--chord')
-const dir='data/int-results/integral-'+(openCell?'pen-open-cell':useInkPaths?'pen-shaft-path':process.argv.includes('--pen-tip-carrier')?'pen-tip-carrier':process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
+const useInkPaths=process.argv.includes('--pen-shaft-path')||(pivot||openCell)&&!process.argv.includes('--chord')
+const dir='data/int-results/integral-'+(pivot?'pen-mass-pivot':openCell?'pen-open-cell':useInkPaths?'pen-shaft-path':process.argv.includes('--pen-tip-carrier')?'pen-tip-carrier':process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
 const rows=[],totals={}
 assert.equal(pages.length,15)
 for(const page of pages){

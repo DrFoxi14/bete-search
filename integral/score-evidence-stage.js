@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {dir,source}=require('./score-source')
 const {evidence}=require('./score-evidence')
-const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-open-cell','--pen-tip-carrier','--pen-flag-fork','--pen-flag-return','--pen-rest-walk','--pen-rest-ports','--pen-prefix-chain','--pen-prefix','--pen-return-cell','--pen-common','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
+const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-mass-pivot','--pen-open-cell','--pen-tip-carrier','--pen-flag-fork','--pen-flag-return','--pen-rest-walk','--pen-rest-ports','--pen-prefix-chain','--pen-prefix','--pen-return-cell','--pen-common','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
@@ -37,6 +37,11 @@ for(const page of pages){
 				}
 			}
 			fs.writeFileSync(dir+page+'.retired.json',JSON.stringify(retired))
+		}
+		for(const t of r.signals.filter(t=>t.source==='pen-mass-pivot')){
+			const prior=JSON.parse(fs.readFileSync('data/int-results/score-pen-open-cell/'+page+'.evidence.json','utf8'))
+			const event=result.find(e=>e.stem===t.priorAnchor.stem.id)
+			event.priorAnchor={head:t.priorAnchor.head,event:prior.find(e=>e.stem===event.stem)}
 		}
 		const changed=r.signals.filter(t=>t.source==='pen-reversal')
 		if(changed.length){

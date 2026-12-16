@@ -3449,3 +3449,13 @@ Nicio asociere de tijă verificată anterior nu își schimbă referința. Câș
 După etapa precedentă, `sh integral/pen-open-cell.sh` caută două tije care traversează aceeași linie de portativ la intersecții consecutive. O ramură pornește de la una dintre tije, iar celălalt vârf se află între extremitățile ramurii în ordinea portativului. Între capetele separate trebuie să existe o singură întrerupere pe segmentul de probă. Fără condiția de ordine au apărut și două asocieri false. Nicio cerneală nu se adaugă în gol. Ambele durate rămân deschise, iar contactul este marcat explicit ca detașat.
 
 Pe W-04 se recuperează o grindă și două legături. Pe V1 rezultă 640/703 grinzi cu 17 false și 104/106 perechi în evaluarea pe trasee, 103/106 pe segmente drepte. În cele 2.002 evenimente evaluabile fără steag, variantele disponibile includ acum 1.857 citiri de referință, fără excluderi suplimentare în modelul de dovezi.
+
+### Sensul tijelor la o îmbinare cu grinda
+
+După etapa precedentă, `sh integral/pen-mass-pivot.sh` caută un drum de la pata considerată cap până la vârful unei alte tije. La capătul opus al primei tije caută fie o bifurcație terminală, fie o pată separată pe următoarea linie în ordinea portativului. Se păstrează orientarea anterioară și semnele dependente într-o lectură alternativă. Pe W-01 apare prima structură, pe W-04 a doua. Ambele puncte noi sunt în măștile adnotate. Auditul verifică separat întreruperea fiecărei muchii a ramurii și eliminarea petei comune dintr-o copie.
+
+Pe V1, capete principale 2.344 → 2.346, localizări false 245 → 243. Grinzi 640 → 642, cu 17 false. Steaguri 108 cu 92 de ipoteze false, una mai puțin. Auditul ritmic pe segment drept găsește 1.861 de variante corecte disponibile, zero pierdute prin filtrarea din modelul de dovezi.
+
+Toate cele 106 perechi simple de referință au ambele lanțuri cap–tijă–grindă în ipotezele vizuale pe trasee, 105 pe segmente drepte. Acoperirea permite muchii suplimentare. La verificarea inversă, exact două tije cu un singur cap fiecare și o singură grindă apar în 144 de grupuri propuse. Dintre ele, 127 au legăturile cu grinda confirmate și 104 corespund exact inventarului simplu de referință. Celelalte pot include grupuri mai mari fragmentate. Vezi `data/int-results/integral-pen-mass-pivot/inverse.json`.
+
+Pe W-45, grinda 341 atinge fizic și tija 210, iar adnotarea o leagă numai de tijele 211 și 212. Toate cele trei capete trimit la aceeași grupare tupletă. Păstrăm diferența în audit. Pe W-46, un arc adnotat ca legato este numărat ca a doua grindă. Identitatea ritmică a perechilor nu rezultă din acoperirea vizuală.

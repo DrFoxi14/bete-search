@@ -74,7 +74,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		}
 		if(signals.some(t=>t.source==='pen-chord'))block(s.staff,'open-chord',s.id,points)
 		if(signals.some(t=>t.source==='pen-anchor'))block(s.staff,'open-anchor',s.id)
-		if(signals.some(t=>t.source==='pen-bridge'||t.source==='pen-open-cell'||t.source==='pen-open'))block(s.staff,'open-bridge',s.id,points)
+		if(signals.some(t=>t.source==='pen-mass-pivot'||t.source==='pen-bridge'||t.source==='pen-open-cell'||t.source==='pen-open'))block(s.staff,'open-bridge',s.id,points)
 		const flags=signals.filter(t=>t.kind==='steag-ambiguu')
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
