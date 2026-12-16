@@ -8,6 +8,7 @@ const {beamAudit}=require('./group-audit')
 const {stages,name}=require('./beam-stages').select('beam-through-tip')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
+const newGroups=name==='beam-chord-ports'
 const report=[],counts=stages.map(()=>({beams:0,fp:0,recalled:0,wrong:0,unverifiable:0}))
 const [old,next]=stages.map(s=>read('rhythm-census-'+s))
 for(const page of pages){
@@ -37,6 +38,11 @@ for(const page of pages){
 		assert.equal(t.kind,'grindă-ambiguă')
 		const group=next.report.find(q=>q.page===page&&q.members.includes(p.stems[0]))
 		assert(group.complete&&group.issues.includes(t.kind))
+		if(newGroups){
+			assert.deepEqual(r.beamGroups.pop(),p.stems)
+			assert(before.sites.every(s=>s.heads.length>1&&!s.beams.length))
+			assert.equal(t.beams.length,1)
+		}
 		for(const id of t.beams.slice().reverse()){
 			const bar=r.beams.find(q=>q.id===id)
 			const refs=new Map(b.trace.beams).get(id)
@@ -93,6 +99,8 @@ for(const page of pages){
 	assert.deepEqual(a,b)
 }
 assert(report.length)
-assert.deepEqual(next.sum,{...old.sum,complete:old.sum.complete+counts[1].beams-counts[0].beams})
+const recovered=counts[1].beams-counts[0].beams
+const created=newGroups?recovered:0
+assert.deepEqual(next.sum,{...old.sum,complete:old.sum.complete+recovered,groups:old.sum.groups+created,blocked:old.sum.blocked+created})
 fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,'\t'))
 console.log(counts,report)
