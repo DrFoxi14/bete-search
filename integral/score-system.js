@@ -129,6 +129,18 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			terms.push({id:beam,values})
 		}
 		rows.push({kind:'incidence',stem:s.id,target:0n,terms})
+		// In a one-stem secondary branch the main beam is required.
+		// The second incidence prevents the branch replacing its parent.
+		for(const t of signals.filter(t=>t.source==='pen-inner-arm')){
+			const child=r.beams.filter(b=>b.parent===t.proof.parent&&b.stems.includes(s.id))
+			if(child.length!==1||bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(child[0].id)||
+				choices.some(q=>q.count<1||q.count>2||q.flag||q.unlinked))throw Error('Invalid secondary beam domain')
+			const arm=beams.get(child[0].id)
+			rows.push({kind:'incidence',stem:s.id,target:0n,terms:[
+				{id,values:choices.map(q=>BigInt(q.count-1))},
+				{id:arm,values:vars[arm].choices.map(q=>-BigInt(q.take))}
+			]})
+		}
 	}
 	for(const b of r.beams)if(b.stems.some(i=>!notes.has(i)))open.push({reason:'missing-stem',ref:b.id})
 	const edges=new Map(res.graph.edges.map(e=>[e.id,e]))

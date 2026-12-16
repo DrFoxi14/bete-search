@@ -2,7 +2,7 @@
 const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {solve}=require('./score-shared-voices')
-const stage=process.argv.includes('--pen-double-track')?'pen-double-track':'pen-shared-voices'
+const stage=['pen-inner-arm','pen-double-track'].find(t=>process.argv.includes('--'+t))||'pen-shared-voices'
 const root='data/int-results/',dir=root+'score-'+stage+'/'
 for(const page of pages){
 	const input=JSON.parse(fs.readFileSync(root+'integral-'+stage+'/'+page+'.json'))
