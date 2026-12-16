@@ -3,6 +3,16 @@
 // Any competing primitive or enclosed background invalidates this view.
 function component(g,n,im){
 	if(n.degree||n.masses.length||!n.pixels.length)return
+	return island(g,[n],im)
+}
+function detachedEdge(g,e,im){
+	if(e.a===e.b)return
+	const ends=[g.nodes[e.a],g.nodes[e.b]]
+	if(ends.some(n=>n.degree!==1||n.masses.length||!n.pixels.length))return
+	return island(g,ends,im,e)
+}
+function island(g,ends,im,edge){
+	const [n]=ends
 	const w=im.width,key=([x,y])=>Math.round(x)+w*Math.round(y)
 	const seen=new Set([key(n.pixels[0])])
 	for(const k of seen){
@@ -13,8 +23,8 @@ function component(g,n,im){
 		}
 	}
 	const touches=p=>seen.has(key(p))
-	if(!n.pixels.every(touches)||g.nodes.some(t=>t!==n&&t.pixels.some(touches))||
-		g.edges.some(e=>e.a===n.id||e.b===n.id||e.points.some(touches)))return
+	if(!ends.every(t=>t.pixels.every(touches))||g.nodes.some(t=>!ends.includes(t)&&t.pixels.some(touches))||
+		g.edges.some(e=>e!==edge&&(ends.some(t=>e.a===t.id||e.b===t.id)||e.points.some(touches))))return
 	for(const m of g.masses)for(const [y,l,z] of m.runs)for(let x=l;x<=z;x++)if(seen.has(y*w+x))return
 	const runs=[]
 	let sx=0,sy=0,left=w,right=0
@@ -36,6 +46,6 @@ function component(g,n,im){
 		if(Math.abs(k%W-j%W)<=1&&mask[j]===0)exterior.add(j)
 	}
 	if(exterior.size+seen.size!==mask.length)return
-	return {sourceNode:n.id,x:sx/seen.size,y:sy/seen.size,area:seen.size,runs,nodes:[],holes:0,faces:[],through:[],lobes:[],saddles:[]}
+	return {...(edge?{sourceEdge:edge.id}:{sourceNode:n.id}),x:sx/seen.size,y:sy/seen.size,area:seen.size,runs,nodes:[],holes:0,faces:[],through:[],lobes:[],saddles:[]}
 }
-module.exports={component}
+module.exports={component,detachedEdge}
