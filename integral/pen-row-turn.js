@@ -100,12 +100,12 @@ function candidates({res,relations:r},im){
 	return out.filter(p=>out.every(t=>p===t||p.mass!==t.mass&&!p.edges.some(i=>t.edges.includes(i))))
 }
 module.exports={candidates}
-function apply({res,relations:r},p){
-	const g=res.graph,source='pen-row-turn',next=a=>1+Math.max(-1,...a.map(t=>t.id))
+function apply({res,relations:r},p,source='pen-row-turn'){
+	const g=res.graph,next=a=>1+Math.max(-1,...a.map(t=>t.id))
 	const head=p.prior?.head??next(r.heads),stem=p.prior?.stem??next(r.stems)
 	const m=g.masses[p.mass],base=g.nodes[p.base],tip=g.nodes[p.tip]
 	const shared={source,staff:p.staff,hypothesis:true}
-	const lineIds=g.edges[p.shaft[0]].lineIds.filter(k=>p.shaft.every(i=>g.edges[i].lineIds.includes(k)))
+	const lineIds=p.lines??g.edges[p.shaft[0]].lineIds.filter(k=>p.shaft.every(i=>g.edges[i].lineIds.includes(k)))
 	const h={...shared,id:head,mass:m.id,x:m.x,y:m.y,stems:[stem],size:[0,0],hollow:false,pos:null,duration:null,alternatives:[]}
 	const s={...shared,id:stem,heads:[head],lineIds,beams:[],beamCount:0,alternatives:[],
 		x1:base.x,y1:base.y,x2:tip.x,y2:tip.y,headPoint:[base.x,base.y],freePoint:[tip.x,tip.y]}

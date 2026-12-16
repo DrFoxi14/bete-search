@@ -200,3 +200,21 @@ Cele două pauze corespund unor măști distincte. Ștergerea pe copii a fiecăr
 În graful final, 33 de tije solicită cap și 168 au mai multe capete candidate. Pentru semnele anterioare noi, ordinea singură dă 72 de asocieri compatibile, 75 incompatibile și 13 neconcludente. Subsetul prioritar are 41 compatibile și una neconcludentă. Pentru liniile izolate cu proprietar unic sunt 28 compatibile și 20 neconcludente. Pentru punctele posterioare sunt 145 compatibile și 19 neconcludente.
 
 Pe W-21, între barele interne 0 și 2, totalurile comune sunt 64 și 72 la 16 unități pe pătrime. Dacă repetăm ipotetic 64, portativele cu indicii 0 și 4 corespund fiecare în toate cele șapte evenimente. Indicii 3, 5 și 6 dau secvențe unice greșite în acest scenariu, iar pentru indicele 2 rămân alternative. Întregul interval rămâne deschis. Auditul comun păstrează 11 intervale condiționate cu 198 de evenimente distincte și 7 intervale în așteptare. Acesta este un subset al paginilor.
+
+## Tije desprinse și steaguri care revin pe rând
+
+După etapa `pen-rest-fork` rulează `sh integral/pen-row-span.sh`, apoi `sh integral/pen-row-hook.sh`. Rezultatele sunt în `data/int-results/score-pen-row-hook`. Ambele etape păstrează portativul. Prima propune un cap separat prin succesiunea rândurilor traversate de tijă și de masă, un alt cap la o tijă cu buclă și arc separat și o pauză cu ramuri care ating același rând din părți opuse. A doua urmărește arcul unei posibile continuări la capătul liber al unei tije existente. Fiecare pereche nouă rămâne opțională, iar fiecare propunere de steag păstrează alternativa fără steag.
+
+| Pe cele 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale / false | 2361 / 228 | 2363 / 228 |
+| Tije / false | 2240 / 206 | 2242 / 206 |
+| Legături cap–tijă distincte corecte / greșite | 2348 / 1 | 2350 / 1 |
+| Steaguri / false | 141 / 84 | 145 / 84 |
+| Steaguri cu nivel corect | 134 | 138 |
+| Grinzi / false | 650 / 16 | 650 / 16 |
+| Secvențe cu cel puțin o potrivire | 40 | 41 |
+
+Câștigurile provin de pe W-21. Pauza nouă are suport în masca unei optimi. Verificarea fiecărei muchii prin eliminare pe copii și scenele sintetice au trecut. Rămân 15 contacte tijă–grindă greșite. Auditul final fără steaguri păstrează cele 1902 variante disponibile, inclusiv 29 expuse excluderii intermediare. Lipsesc 117. Inventarul anterior omite 146 de tije candidate. Cele 126 de cereri matematice includ 78 cu deficit posibil.
+
+Între barele interne 0 și 2, după adăugarea perechilor și a pauzei, singura sumă comună era 72 în proba cu inventar integral. Ambele steaguri desprinse readuc suma de 64 alături de 72. În scenariul de 64, portativele cu indicii 0, 4 și 5 corespund în 7, 7 și 6 evenimente. Indicii 3 și 6 au încă lecturi unice greșite în acest scenariu. Indicele 2 păstrează mai multe lecturi. De investigat capul confundat cu un steag la indicele 6 și interferența cu alterația la indicele 2. Intervalul rămâne deschis. Cele 11 intervale condiționate însumează în continuare 198 de evenimente distincte și rămân 7 intervale în așteptare.
