@@ -3,7 +3,7 @@ const {primitives,motifs}=require('./pen-motifs')
 const {select}=require('./pen-ownership')
 const {supported}=require('./anchor-cycle')
 const key=p=>p.map(Math.round).join()
-function recover(res,staff,im){
+function recover(res,staff,im,allowGaps=false){
 	const g=res.graph,{edges,at}=primitives(res)
 	const rows=new Set(staff.flatMap(t=>t.rows.flatMap(row=>row.lineIds)))
 	const lines=new Map(res.lines.map(l=>[l.id,l])),runs=new Map()
@@ -42,7 +42,7 @@ function recover(res,staff,im){
 		const options=[]
 		for(const id of edges.get(e.id)){
 			const line=lines.get(id)
-			if(rows.has(id)||line.gaps||line.closed)continue
+			if(rows.has(id)||(!allowGaps&&line.gaps)||line.closed)continue
 			for(const points of [line.points,[...line.points].reverse()]){
 				const owners=terminal(points[0],id,e)
 				if(owners.length!==1)continue

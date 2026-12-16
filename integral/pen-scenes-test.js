@@ -3,8 +3,9 @@ const assert=require('node:assert/strict')
 const {draw,extract}=require('./pen-scenes')
 const {motifs:raw,readings}=require('./pen-motifs')
 const continuity=process.argv.includes('--continuity')
-const selection=continuity||process.argv.includes('--ownership')
-const motifs=continuity?require('./pen-continuity').detect:selection?require('./pen-ownership').detect:raw
+const route=process.argv.includes('--route')
+const selection=route||continuity||process.argv.includes('--ownership')
+const motifs=route?require('./pen-route').detect:continuity?require('./pen-continuity').detect:selection?require('./pen-ownership').detect:raw
 const cases=[['single',true,0],['single',false,0],['pair',false,0],['pair',false,-30],['pair',false,15],['flag',false,0],['split',false,0]]
 const stress=process.argv.includes('--stress')
 const stats=[]
@@ -54,7 +55,7 @@ for(const [kind,open,slope] of cases){
 	stats.push(row)
 }
 console.table(stats)
-if(!stress)for(const row of stats){
+if(!stress||route)for(const row of stats){
 	assert.equal(row.hits,row.tests)
 	if(selection)assert.equal(row.exact,row.tests)
 }

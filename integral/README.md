@@ -3101,3 +3101,13 @@ După etapa pen-bridge, rulează `sh integral/pen-open.sh`. Pentru o grupă izol
 Pe 15 pagini V1 rămân 628 grinzi corecte și 1665 incidențe corecte. Grinzile false scad de la 24 la 20, incidențele greșite rămân 15, iar cele neverificabile scad de la 66 la 50. În 1824 din 1995 cazuri evaluabile există opțiunea ritmică de referință, față de 1817 anterior. Nicio opțiune anterioară pierdută, nicio excludere în rezultatul conservator. Numărul tijelor cu opțiuni fără contact fizic demonstrat crește de la 243 la 256. Opțiunile nu certifică durate.
 
 Am respins retragerea pe baza incluziunii stricte a contactelor. Ar fi eliminat încă două grinzi false, dar modelul strict ar fi exclus soluția corectă la șase tije suplimentare. Am respins și regula bazată doar pe lipsa unei ancore, care afecta o grindă corectă.
+
+### Traseul de la un cap la celălalt
+
+După pen-continuity, `sh integral/pen-route.sh` testează separat detectorul de motive. Un presupus steag poate continua, prin fragmente cu cerneală verificată, până la un al doilea cap. Segmentările aceleiași plimbări prin graf sunt păstrate ca alternative. La capete goale verificăm dacă o față este închisă de traversarea tijei prin portativ și are o buclă vecină independentă.
+
+Pe scenele sintetice de bază rezultatul rămâne 84/84. Cu tije înclinate și capete deplasate, rezultatul exact crește de la 156/168 la 168/168. În 12 controale, eliminarea exclusivă a cernelii grinzii pe o copie invalidează perechea chiar cu graful inițial păstrat. Criteriul de test verifică ancorarea și apartenența traseelor la măștile desenate, fără a certifica durata sau înălțimea muzicală.
+
+Pe V1 propunerile cap–tijă scad de la 6026 la 5936, cu aceleași 1154 legături distincte corecte. Propunerile de grindă scad de la 43 la 42 cu aceleași 18 grinzi distincte corecte. Rămân 7 steaguri distincte corecte din 267 propuneri, inclusiv duplicate și propuneri neverificate. Acest detector experimental are acoperire parțială și nu alimentează direct graful principal. Auditul cere păstrarea fiecărei identificări anterioare și respinge propunerile noi până la verificare.
+
+Am respins comasarea tuturor traseelor cu aceeași ancoră și primitivă, care pierdea două legături pe W-38. Am respins și mutarea unei ancore pe un contur care conținea chiar tija pe W-33.

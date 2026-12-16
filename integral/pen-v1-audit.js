@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const root='data/int-results/',dir=root+(process.argv.includes('--continuity')?'pen-continuity/':process.argv.includes('--ownership')?'pen-ownership/':'pen-motifs/'),prior=root+'integral-ledger-fragments'
+const root='data/int-results/',dir=root+(process.argv.includes('--route')?'pen-route/':process.argv.includes('--continuity')?'pen-continuity/':process.argv.includes('--ownership')?'pen-ownership/':'pen-motifs/'),prior=root+'integral-ledger-fragments'
 const stats={},extra=[],coverage={}
 for(const page of pages){
 	const {res}=JSON.parse(fs.readFileSync(prior+'/'+page+'.json','utf8'))
