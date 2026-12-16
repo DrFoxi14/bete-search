@@ -1155,3 +1155,28 @@ Prima reprezentare a tijei prin coarda dintre nodurile de joncțiune a eșuat. N
 Pe W-47, centrul capului se află în masca 91 și toate cele 82 de eșantioane ale primitivei sunt în masca tijei 263. Ambele legături sunt confirmate, inclusiv cea cu grinda 431. Unicul caz recuperat nu stabilește generalizarea la alte manuscrise. Rămân 355 de capete false, 323 de tije false, 35 de grinzi false, 9 relații cap–tijă greșite și 16 relații tijă–grindă greșite.
 
 Testele inversează ordinea muchiilor și a eșantioanelor, întrerup cerneala în zece locuri, retrag continuitatea la traversări, introduc revendicări concurente și retrag suportul grinzii. Raportul ritmic al celor 49 de grupuri admise condiționat este identic cu cel din rest-turn, cu zero erori observate. Grupul recuperat nu primește automat o interpretare ritmică.
+
+### Două grinzi cu joncțiuni interioare comune
+
+După beam-fork rulează `sh integral/beam-lens.sh`. Rezultatele se află în `data/int-results/beam-lens.json`, `pair-ledger-beam-lens.json` și `rhythm-beam-lens.json`.
+
+Pe W-47, trei tije erau deja recunoscute. Două nu aveau cap atribuit, iar cea de-a patra tijă și capul ei apăreau ca o singură trăsătură liberă. Două trasee distincte între aceleași joncțiuni interioare continuă separat în ambele direcții. La o extremitate, cele două trasee sunt legate printr-o ramură de la capătul unei tije. La cealaltă, o legătură comună ajunge la tija exterioară. Rețeaua celor patru tije și a celor două grinzi trebuie să fie conexă în cerneală fără a folosi rândul portativului. Separat, un rând continuu trebuie să întâlnească cele patru tije în aceeași ordine. Niciun pixel al portativului nu se elimină.
+
+În stratul de relații atribuim maselor terminale cele două capete exterioare. Pentru noua pereche interioară urmărim capătul liber și ordinea eșantioanelor pe trăsătura comună. Păstrăm interpretarea anterioară în istoricul ipotezei. Durata inițială a notei deja prezente devine nedeterminată odată cu schimbarea numărului de grinzi. Ipoteza nu produce evenimente ritmice.
+
+| Indicator pe 15 pagini V1 | beam-fork | beam-lens |
+|---|---:|---:|
+| Capete principale găsite | 2 225 | 2 228 |
+| Tije găsite | 2 170 | 2 171 |
+| Grinzi găsite | 548 | 550 |
+| Relații cap–tijă corecte | 2 194 | 2 197 |
+| Relații tijă–grindă corecte | 1 481 | 1 489 |
+| Număr de grinzi greșit | 284 | 281 |
+| Grupuri complete structural din 471 | 260 | 261 |
+| Perechi cu ambele componente absente în grupuri cu grinzi | 11 | 10 |
+
+Referința confirmă cele patru capete 10–13, tijele 148–151, grinzile 390 și 391, cele patru relații cap–tijă și toate cele opt relații tijă–grindă. Se păstrează 355 de capete false, 323 de tije false, 35 de grinzi false, 9 relații cap–tijă greșite și 16 relații tijă–grindă greșite. Raportul ritmic al celor 49 de grupuri admise condiționat rămâne identic, cu zero erori observate.
+
+**Limita dovezii.** Structura grupului este confirmată, dar delimitarea pixelilor este parțială. Măștile acoperă 59/59 de eșantioane ale primitivei tijei noi, 25/35 ale primitivei capului și 50/124 respectiv 84/135 ale primitivelor grinzilor. În auditul separat al grafului, muchia 241 este conectată în imagine, dar niciunul dintre cele 59 de eșantioane nu cade în masca grinzii 390. Raportul listează muchiile fără suport în masca proprie sau cu suprapunere în masca celeilalte grinzi în câmpul `unresolved`. Nu putem deduce din această diferență dacă limita provine din adnotare sau din reprezentarea traseului.
+
+Testele inversează traseele și ordinea obiectelor, întrerup cerneala în 26 de locuri, retrag continuitatea la ambele joncțiuni interioare și simulează revendicări concurente asupra maselor, muchiilor și tijelor. Regula a avut o singură potrivire pe V1.
