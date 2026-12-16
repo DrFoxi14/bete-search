@@ -3610,3 +3610,9 @@ Pe W-37 și W-45 apar două steaguri suplimentare, verificate inclusiv prin leg�
 După etapa precedentă, `sh integral/pen-flag-shared-row.sh` urmărește o bifurcație de pe aceeași linie cu extremitatea tijei. Ramura trebuie să se termine liber și să fie susținută de trasee de cerneală neatribuite. O altă tijă interpusă în ordinea scrisului exclude legătura. Prima variantă localiza două steaguri pe tije greșite. Am respins-o și am verificat explicit proprietarii.
 
 Pe W-21 și W-48 sunt două legături noi. Pe toate cele 15 pagini se localizează 116 steaguri cu aceleași 86 false. 107 au nivelul corect. Din 159 de optimi cu steag, 93 au structura corectă și 92 au citirea corectă disponibilă. Niciuna nu are o lectură unică. Se păstrează domeniile anterioare și conflictul temporal. Trec 364 de scene și 24 de transformări cu martori negativi.
+
+### Două traversări ale aceluiași rând
+
+După etapa precedentă, `sh integral/pen-flag-row-loop.sh` urmărește două trăsături neatribuite de la capătul tijei până la o extremitate liberă. Ele trebuie să formeze o cale simplă care traversează aceeași linie de portativ de două ori. Arcul dintre traversări și linia de portativ trebuie să delimiteze hârtie. Ștergerea fiecărui segment pe rând într-o copie a imaginii invalidează propunerea.
+
+Pe W-48 apare încă o legătură verificată. Pe V1 sunt 117 steaguri localizate și 86 false. 108 au nivelul corect. Din 159 de optimi cu steag, 94 au structura corectă, 93 au citirea corectă disponibilă și zero au citirea unică. Auditul `onlyFlagChoice` identifică 59 de note la care singura diferență muzicală locală este acceptarea steagului. Acest număr descrie opțiunile din model, fără a impune o lectură. Trec 364 de scene și 12 transformări cu martori negativi. Se păstrează opțiunile ritmice și de voci și un conflict temporal.

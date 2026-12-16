@@ -34,7 +34,9 @@ for(const page of pages){
 			const correct=o=>o.reading!=='unassigned'&&o.hollow===false&&o.d===dots&&o.flag===Number(!pair)&&o.count===Number(pair)
 			const solo=h.stems.length===1&&s.heads.length===1&&s.beams.length===Number(pair)&&
 				r.links.headStem.filter(q=>q.headId===h.id||q.stemId===s.id).length===1
-			return {head:h.id,stem:s.id,dots,solo,available:options.some(correct),unique:!!options.length&&options.every(correct)}
+			const onlyFlagChoice=!pair&&options.some(correct)&&options.some(o=>!o.flag)&&options.every(o=>
+				o.reading!=='unassigned'&&o.hollow===false&&o.d===dots&&!o.count&&[0,1].includes(o.flag))
+			return {head:h.id,stem:s.id,dots,solo,onlyFlagChoice,available:options.some(correct),unique:!!options.length&&options.every(correct)}
 		})
 		record.structure=exact&&marks.length===Number(!pair)&&marks.every(t=>t.stems.length===1)&&record.events.every(e=>e.solo)
 		record.available=record.events.every(e=>e.available)
@@ -45,6 +47,7 @@ for(const kind of ['pair','flag']){
 	const group=results.filter(t=>t.kind===kind)
 	const counts={kind,total:group.length}
 	for(const k of ['linked','structure','available','unique'])counts[k]=group.filter(t=>t[k]).length
+	if(kind==='flag')counts.onlyFlagChoice=group.filter(t=>t.structure&&t.events[0].onlyFlagChoice).length
 	console.log(counts)
 }
 fs.writeFileSync(dir+'eighth-audit.json',JSON.stringify(results,null,'\t'))
