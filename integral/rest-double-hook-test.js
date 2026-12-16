@@ -22,7 +22,7 @@ for(const page of pages){
 	r.stems.reverse()
 	assert.deepEqual(run(),base)
 	for(const c of base){
-		const reject=()=>assert(!run().some(t=>t.stem===c.stem))
+		const reject=()=>assert(!run().some(t=>t.heads[0]===c.heads[0]))
 		function cut(x,y){
 			const k=Math.round(y)*im.width+Math.round(x),saved=im.v[k]
 			assert(saved)
@@ -45,9 +45,22 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
-		for(const id of c.proof.support){
+		for(const id of c.proof.support||[]){
 			const e=g.edges.find(t=>t.id===id)
 			cut(...e.points[Math.floor(e.points.length/2)])
+		}
+		if(c.target!=null){
+			const h=r.heads.find(q=>q.id===c.target)
+			const noLink=()=>assert.equal(run().find(t=>t.heads[0]===c.heads[0]).target,null)
+			r.heads.push({...h,id:1+Math.max(...r.heads.map(q=>q.id))})
+			noLink()
+			r.heads.pop()
+			r.barlines.push({U:h.x*r.frame.d[0]+h.y*r.frame.d[1],staves:[h.staff]})
+			noLink()
+			r.barlines.pop()
+			r.links.accidentalHead.push({head:h.id})
+			noLink()
+			r.links.accidentalHead.pop()
 		}
 		assert.deepEqual(run(),base)
 		tested++

@@ -1721,3 +1721,11 @@ Ipotezele sunt reversibile și nu emit durate. Raportul celor 49 de grupuri ritm
 După etapa precedentă se rulează `sh integral/rest-fork-open.sh`. Două ramuri terminale care preced o coadă comună pot fi confundate cu un cap lipit de tijă. Se verifică traseul fără mase, ordinea ramurilor în cadrul portativului și ambele continuări ale fiecărei linii întâlnite. Brațele aceluiași rând se pot desprinde în noduri diferite. O altă interpretare rămâne posibilă, deci semnul este o ipoteză fără durată.
 
 Pe W-01, W-07 și W-21, cele 191/191 eșantioane ale traseelor sunt în măștile a trei pauze de optime. Auditul include 19 întreruperi simulate, inversarea traseelor și transpunerea axelor la nivelul relațiilor. Pe V1 rămân 335 de capete false, dintre care 45 pe pauze și 66 pe alterații, și 314 tije false. Corespondențele corecte rămân la 2254/2542 capete principale, 2182/2337 tije și 572/703 grinzi. Niciun grup nou nu este declarat complet. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic.
+
+### Becari confundați cu note pe două voci
+
+După rest-fork-open se rulează `sh integral/natural-arms.sh`. Ordinea brațelor a selectat inițial opt cazuri, inclusiv trei note reale și un diez. Regula finală cere ca ambele contacte să încadreze centrul în cadrul portativului și să fie unite prin cerneala originală din intervalul comun. Cele două trasee trebuie să fie independente. Lectura pe două voci rămâne în istoricul reversibil. Asocierea caută un singur cap între nivelurile contactelor în acordul următor și refuză legătura la conflicte sau bare intermediare.
+
+În V1 cele patru ipoteze corespund unor becari, cu 216/217 eșantioane ale brațelor în măști. Trei legături propuse se confirmă, inclusiv cea cu al doilea cap al unui acord. Pentru becarul 552 de pe W-46, nota 143 nu are corespondent. Capul 127 al motorului, atribuit notei 142, reunește două buzunare de cerneală. Rămâne de separat perechea înainte de asociere.
+
+Capetele false scad de la 335 la 331 și tijele false de la 314 la 306. Corespondențele vechi și raportul celor 49 de grupuri ritmice condiționale sunt identice. Testele acoperă 13 întreruperi de cerneală, conflicte de atribuire, dublarea țintei, bare intermediare și transpunerea axelor. Nicio ipoteză de becar nu modifică sunetul emis.

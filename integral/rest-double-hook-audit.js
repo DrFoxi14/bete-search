@@ -7,6 +7,8 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {stages,name}=require('./beam-stages').select('rest-double-hook')
+const natural=name==='natural-arms'
+const stems=c=>c.stems||[c.stem]
 const counts={groups:0,before:0,after:0},report=[]
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
@@ -38,19 +40,28 @@ for(const page of pages){
 		continue
 	}
 	const restored=structuredClone(next.r)
+	const added=restored.links.accidentalHead.splice(old.r.links.accidentalHead.length)
 	assert.deepEqual(restored.links.accidentalHead,old.r.links.accidentalHead)
-	let removed=0
+	assert.equal(added.length,changes.filter(t=>t.proof.target!=null).length)
+	let removed=0,removedStems=0,removedLinks=0
 	const accepted=new Set()
 	for(const signal of changes.reverse()){
 		const {proof:c,before}=signal
 		const mark=restored.symbols.pop()
-		assert(mark.hypothesis&&mark.kind===(name==='rest-fork-open'?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
+		assert(mark.hypothesis&&mark.kind===(natural?'becar':name==='rest-fork-open'?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,name==='rest-fork-open'?'rest8th':'rest16th')
+		assert.equal(ref.cls,natural?'accidentalNatural':name==='rest-fork-open'?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
+		const links=added.filter(t=>t.symbol===mark.id)
+		assert.equal(links.length,c.target==null?0:1)
+		for(const t of links){
+			assert(natural&&t.hypothesis&&t.head===c.target&&t.staff===c.staff)
+			assert(ref.in.includes(new Map(next.trace.heads).get(t.head)))
+			assert(!ref.in.some(i=>byId.get(i).cls==='keySignature'))
+		}
 		const g=next.input.res.graph
 		const inside=([x,y])=>{
 			const u=Math.round(x)-ref.left,v=Math.round(y)-ref.top
@@ -62,18 +73,23 @@ for(const page of pages){
 			const m=g.masses[id]
 			assert(inside([m.x,m.y]))
 		}
-		assert(x.stems.fp.some(t=>t.id===c.stem))
-		assert(x.coreFP.some(t=>t.kind==='stem'&&t.id===c.stem&&t.gt===ref.id))
-		assert.deepEqual(x.cannib.find(t=>t.id===ref.id).eaten,{head:c.heads.length,stem:1})
+		const drop=stems(c)
+		assert.deepEqual(x.cannib.find(t=>t.id===ref.id).eaten,{head:c.heads.length,stem:drop.length})
 		assert.equal(y.cannib.find(t=>t.id===ref.id).eaten,null)
-		assert(!restored.stems.some(s=>s.id===c.stem))
-		assert(!restored.beamGroups.flat().includes(c.stem))
-		assert(!restored.links.beamStem.some(t=>t.stemId===c.stem))
-		assert(!restored.beams.some(t=>t.stems.includes(c.stem)))
-		for(const t of [...restored.unexplained,...restored.residual]){
-			assert(!t.touches?.heads?.some(i=>c.heads.includes(i))&&!t.touches?.stems?.includes(c.stem))
-			assert(!t.stemContacts?.some(z=>z.stem===c.stem))
+		for(const stem of drop){
+			assert(x.stems.fp.some(t=>t.id===stem))
+			assert(x.coreFP.some(t=>t.kind==='stem'&&t.id===stem&&t.gt===ref.id))
+			assert(!restored.stems.some(s=>s.id===stem))
+			assert(!restored.beamGroups.flat().includes(stem))
+			assert(!restored.links.beamStem.some(t=>t.stemId===stem))
+			assert(!restored.beams.some(t=>t.stems.includes(stem)))
+			for(const t of [...restored.unexplained,...restored.residual]){
+				assert(!t.touches?.heads?.some(i=>c.heads.includes(i))&&!t.touches?.stems?.includes(stem))
+				assert(!t.stemContacts?.some(z=>z.stem===stem))
+			}
 		}
+		removedStems+=drop.length
+		removedLinks+=before.headStem.entries.length
 		removed+=c.heads.length
 		assert.deepEqual(restored.signals.pop(),signal)
 		for(const [key,{entries,remove}] of Object.entries(before)){
@@ -81,23 +97,23 @@ for(const page of pages){
 			for(const [i,t] of entries)if(remove)list.splice(i,0,t)
 			else list[i]=t
 		}
-		report.push({page,ref:ref.id,heads:c.heads,stem:c.stem,hits:samples.filter(inside).length,samples:samples.length})
+		report.push({page,ref:ref.id,heads:c.heads,stem:c.stem,stems:c.stems,target:c.target,hits:samples.filter(inside).length,samples:samples.length})
 	}
 	assert.deepEqual({...next.input,relations:restored},old.input)
 	for(const k of ['heads','stems']){
-		const drop=changes.flatMap(q=>k==='heads'?q.proof.heads:[q.proof.stem])
+		const drop=changes.flatMap(q=>k==='heads'?q.proof.heads:stems(q.proof))
 		assert.deepEqual(y[k],{...x[k],idsr:x[k].idsr-drop.length,fp:x[k].fp.filter(t=>!drop.includes(t.id))})
 	}
-	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr-removed,unverifiable:x.headStem.unverifiable-removed})
+	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr-removedLinks,unverifiable:x.headStem.unverifiable-removedLinks})
 	assert.deepEqual(y.stemBeam,x.stemBeam)
-	assert.deepEqual(y.coreFP,x.coreFP.filter(t=>t.kind!=='stem'||!changes.some(q=>q.proof.stem===t.id)))
+	assert.deepEqual(y.coreFP,x.coreFP.filter(t=>t.kind!=='stem'||!changes.some(q=>stems(q.proof).includes(t.id))))
 	assert.deepEqual(y.cannib.filter(t=>!accepted.has(t.id)),x.cannib.filter(t=>!accepted.has(t.id)))
 	const expected=structuredClone(x.cond)
 	expected.heads.fp=expected.heads.fp.filter(t=>!changes.some(q=>q.proof.heads.includes(t.id)))
 	expected.heads.idsr-=removed
-	expected.stems.idsr-=n
+	expected.stems.idsr-=removedStems
 	// Conditional stem errors are reported by source class only.
-	for(const id of accepted){
+	for(const id of accepted)for(let j=0;j<(natural?2:1);j++){
 		const i=expected.stems.fp.indexOf(byId.get(id).cls)
 		assert(i>=0)
 		expected.stems.fp.splice(i,1)
@@ -105,7 +121,7 @@ for(const page of pages){
 	expected.stems.fp.sort()
 	const actual=structuredClone(y.cond)
 	actual.stems.fp.sort()
-	expected.cannib.pauze.eaten-=n
+	expected.cannib[natural?'alterații':'pauze'].eaten-=n
 	assert.deepEqual(actual,expected)
 }
 assert(report.length)
