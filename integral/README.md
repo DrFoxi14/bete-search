@@ -1779,3 +1779,9 @@ După detached-ring se rulează `sh integral/paired-dots.sh`. În prezența unui
 Pe W-04 se recuperează nota 84 cu tija 213. Auditul verifică atât centrul fiecărei mase în masca de referință, cât și relațiile notă–punct 84–301 și 85–302. Cele 14 perturbări de cerneală resping propunerea. Acesta este un singur exemplu de dezvoltare pe V1.
 
 Împreună cu detached-ring se recuperează cinci capete de doime, cinci tije, cinci relații și două puncte, pe trei pagini. Pe V1 rezultă 2265/2542 capete principale, 2189/2337 tije, 2237/2540 legături cap–tijă și 122/212 puncte. Localizările false rămân 331 de capete, 304 tije și 25 de puncte. Cele 49 de grupuri ritmice condiționale rămân identice, cu zero erori observate. Rămân 33 de doimi lipsă, dintre care 22 fără tijă potrivită.
+
+### Traseu comun între tijă și conturul gol
+
+După paired-dots se rulează `sh integral/rim-carrier.sh`. Se separă porțiunea de pe circuit de segmentul exterior prin nodul lor unic de contact. Când graful le-a despărțit deja, aceeași primitivă trebuie să aibă eșantioane pe ambele porțiuni. Se verifică traseele pe imagine, continuările rândurilor și ordinea ieșirii în cadrul portativului. O terminație ramificată cere o traversare independentă. Circuitul singur a confundat inclusiv bemoli și chei. Ordinea ieșirii este folosită pentru această ipoteză locală, iar alte scrieri rămân nerezolvate.
+
+Varianta cu o singură trăsătură a recuperat șase perechi. Extinderea la fragmente cu primitivă comună a recuperat încă două. Pe W-01, W-07 și W-48 se adaugă opt capete goale, opt tije și opt legături cap–tijă. Pe V1 rezultă 2273/2542 capete principale, 2197/2337 tije și 2245/2540 legături. Localizările false rămân 331 și 304. Cele 121 de perturbări simulate ale cernelii au respins ipotezele afectate. Nicio durată nouă nu se emite.
