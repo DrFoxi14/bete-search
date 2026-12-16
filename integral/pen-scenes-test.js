@@ -19,6 +19,7 @@ for(const [kind,open,slope] of cases){
 		if(process.argv.includes('--terminal')){
 			const input={res,relations},im={width:size,height:size,v}
 			assert.deepEqual(require('./pen-flag-incidence').candidates(input,im),[])
+			assert.deepEqual(require('./pen-mass-ring').candidates(input,im),[])
 			assert.deepEqual(require('./pen-ledger-ring').candidates(input,im),[])
 			assert.deepEqual(require('./pen-space-ring').candidates(input,im),[])
 			assert.deepEqual(require('./pen-bar-choice').candidates(input,im),[])
