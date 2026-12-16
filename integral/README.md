@@ -2871,3 +2871,13 @@ Se rulează `sh integral/beam-face-owner.sh` după `beam-chord-ports`. Un contur
 Pe W-38 grinda 380 unește tijele 235 și 236, cu 79/80 eșantioane în mască. Centrul capului retras era în cerneala tijei 236. Pe cele 15 pagini V1 rămân 2334/2542 capete corecte, iar localizările false scad de la 282 la 281. Dispare o legătură cap–tijă neverificabilă. Grinzile cresc de la 624 la 625/703, cu 27 false. Incidențele tijă–grindă cresc de la 1650 la 1652/1902, cu 16 greșite și 77 neverificabile. Grupurile complete structural cresc de la 334 la 335/471. Din 214 grupuri cu proiecție ritmică, 181 sunt verificate și 33 rămân neverificabile. Auditul raportează 488 de evenimente și zero valori greșite pe partea verificată.
 
 Testele includ opt întreruperi ale circuitului, 15 transpuneri și restaurarea exactă. Auditul identifică propunerile după sursă deoarece înlocuirea unui avertisment păstrează numărul total de semnale. Raport în `data/int-results/beam-face-owner.json`.
+
+### Tijă segmentată de capetele unui acord
+
+Se rulează `sh integral/beam-chord-axis.sh` după `beam-face-owner`. Căutăm punți deschise în care un cap apare în două segmente ale aceleiași primitive. În graful relațiilor contractăm temporar masele capetelor, după verificarea conexiunilor în imagine. Cerem un drum unic prin toate masele până la extremitatea liberă, apoi un traseu de cerneală univoc până la tija vecină. Incidențele, ordinea și unicitatea drumului nu depind de forma sau grosimea trăsăturii. Un cap comun poate aparține și unor voci distincte. Arhivăm ambele segmente, avertismentul și relațiile originale, iar durata rămâne neafirmată.
+
+Pe cele 15 pagini, trei perechi împart o primitivă și un cap. Numai una satisface condițiile. Pe W-38 ambele segmente corespund tijei 322. Grinda 390 unește tijele 322 și 323 la patru capete. Din 97 de eșantioane ale traseului, 70 sunt în masca grinzii. Localizarea este confirmată, delimitarea exactă a cernelii rămâne deschisă.
+
+Grinzile trec de la 625 la 626/703, cu 27 false. Incidențele tijă–grindă cresc de la 1652 la 1654/1902, cu 16 greșite și 77 neverificabile. Se elimină o tijă duplicată și o legătură duplicată cap–tijă fără pierdere de acoperire. Grupurile complete structural cresc de la 335 la 336/471. Calculul condițional acoperă 93/96 grupuri eligibile. Verificarea strictă rămâne la 181 grupuri, 488 evenimente și zero valori greșite în partea verificată.
+
+Testele includ zece întreruperi ale cernelii, port schimbat, revendicări concurente, inversarea muchiilor, 15 transpuneri și restaurarea exactă. Auditul compară și toate identificările și legăturile recuperate înainte și după unire. Rapoarte în `data/int-results/beam-chord-axis.json` și `data/int-results/joint-audit-beam-chord-axis.json`.
