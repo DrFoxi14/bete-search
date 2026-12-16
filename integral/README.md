@@ -1807,3 +1807,13 @@ Pe W-46, una dintre ramurile traseului se oprește fără să ajungă la un rân
 Totalul ajunge la 2276/2542 capete principale, 2200/2337 tije și 2248/2540 legături cap–tijă. Rămân 330 de capete false, 303 tije false, opt relații cap–tijă greșite și 379 neverificabile. Raportul ritmic este identic cu rim-outside, cu zero erori observate în 49 de grupuri condiționale. Din 471 de grupuri, 292 sunt complete structural.
 
 Auditul suprapunerilor cu adnotările atribuie 62 de localizări false de capete zonei alterațiilor și 45 zonei pauzelor. Dintre ele, 30 se suprapun cu diezi, 25 cu bemoli, 23 cu pauze de pătrime și 20 cu pauze de optime. Suprapunerea este un indiciu pentru investigație. Aceste etichete nu intră în detector.
+
+### Pauze de optime cu bifurcație în masa de cerneală
+
+După rim-relay se rulează `sh integral/rest-mass-fork.sh`. Cele 20 de localizări false suprapuse cu pauze de optime aveau fiecare câte o tijă izolată. Acest fapt singur nu exclude o notă. Etapa caută două brațe terminale care ies din aceeași masă de o parte și de alta a ei, cu o coadă care întâlnește rânduri verificabile prin continuările lor. Se verifică legătura brațelor cu coada folosind pixelii masei și eventualele segmente de rând dintre nodurile ei. Rândurile rămân intacte și nu sunt atribuite pauzei. Lectura de notă poate fi restaurată. Durata rămâne nulă.
+
+Pe W-07, ipoteza întâlnește rândul exterior al unuia dintre cele două portative posibile. Pe W-48, verificarea fără segmentul de rând din interiorul masei ar respinge cazul. Avertismentul de grindă ambiguă pentru tija vecină se păstrează. Auditul confirmă pauzele 518 și 166 cu portativele lor, 47/47 și respectiv 57/57 eșantioane de muchie în măștile adnotate și centrele ambelor mase. Acestea sunt două exemple de dezvoltare. Cele 15 perturbări de cerneală resping propunerile afectate. Transpunerea cadrului grafului și imaginii păstrează rezultatele pe toate cele 15 pagini.
+
+Scad localizările false de la 330 la 328 pentru capete și de la 303 la 301 pentru tije. Legăturile cap–tijă neverificabile scad de la 379 la 377. Corespondențele existente se păstrează, inclusiv 2276/2542 capete principale, 2200/2337 tije și 2248/2540 legături cap–tijă. Raportul ritmic este identic cu rim-relay, cu zero erori observate în 49 de grupuri condiționale.
+
+Mai sunt 43 de capete false suprapuse cu pauze și 62 cu alterații. Pentru investigație, cele 18 referințe de pauză de optime încă afectate sunt W-21 (533, 535), W-33 (124, 130, 131, 133, 134, 376), W-38 (509, 510, 512, 513, 516, 517, 518), W-40 (446), W-43 (416) și W-48 (168). La W-40 apare un singur braț exterior, fără traversare confirmată. Aceste identificatoare provin exclusiv din audit.

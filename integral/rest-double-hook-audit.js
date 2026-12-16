@@ -48,11 +48,22 @@ for(const page of pages){
 	for(const signal of changes.reverse()){
 		const {proof:c,before}=signal
 		const mark=restored.symbols.pop()
-		assert(mark.hypothesis&&mark.kind===(natural?'becar':name==='rest-fork-open'?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
+		if(name==='rest-mass-fork'){
+			const original=before.signals.entries[0]?.[1]
+			if(original){
+				assert.equal(signal.kind,original.kind)
+				assert.deepEqual(signal.stems,original.stems.filter(i=>i!==c.stem))
+				assert.deepEqual(signal.readings,original.readings)
+				assert.deepEqual(signal.staves,original.staves)
+				assert.equal(signal.stroke,original.stroke)
+			}
+			assert(c.proof.levels.every(l=>l.startsWith(mark.staff+'/')))
+		}
+		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,natural?'accidentalNatural':name==='rest-fork-open'?'rest8th':'rest16th')
+		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork'].includes(name)?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
 		const links=added.filter(t=>t.symbol===mark.id)
@@ -68,6 +79,14 @@ for(const page of pages){
 			return u>=0&&v>=0&&u<ref.w&&v<ref.h&&ref.mask[u+v*ref.w]
 		}
 		const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
+		if(name==='rest-mass-fork'){
+			const staff=y.clefTruth.find(a=>a.staff===mark.staff)
+			assert(staff?.strict&&ref.out.includes(staff.gt))
+			assert(samples.length&&samples.every(inside))
+			assert.equal(mark.masses.length,1)
+			assert.deepEqual(mark.edges,c.proof.edges)
+			assert(mark.edges.every(i=>!c.proof.support.includes(i)))
+		}
 		for(const id of mark.edges)assert(g.edges.find(e=>e.id===id).points.some(inside))
 		for(const id of mark.masses){
 			const m=g.masses[id]
