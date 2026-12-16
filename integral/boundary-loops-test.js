@@ -1,0 +1,16 @@
+'use strict'
+const assert=require('node:assert/strict')
+const {circuit}=require('./boundary-loops')
+const edge=(a,b)=>({a,b})
+const loop=edge(0,0),spur=edge(0,1),arm=edge(1,2),back=edge(2,0)
+const ring=[spur,arm,back]
+assert.equal(circuit([]),undefined)
+assert.equal(circuit([spur,arm]),undefined)
+assert.deepEqual(circuit([spur,loop,arm]),[loop])
+assert.deepEqual(circuit([...ring,edge(1,3),edge(3,4)]),ring)
+assert.deepEqual(circuit([spur,edge(1,0)]),[spur,edge(1,0)])
+assert.equal(circuit([...ring,loop]),undefined)
+assert.equal(circuit([...ring,edge(3,3)]),undefined)
+assert.equal(circuit([...ring,edge(1,0)]),undefined)
+assert.deepEqual(circuit(ring.map(e=>edge(e.b,e.a))),ring.map(e=>edge(e.b,e.a)))
+console.log('boundary-loops: 9 circuit checks')
