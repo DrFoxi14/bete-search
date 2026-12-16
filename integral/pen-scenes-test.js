@@ -46,6 +46,7 @@ for(const [kind,open,slope] of cases){
 			assert.deepEqual(require('./pen-flag-window').candidates(input,im),[])
 			assert.deepEqual(require('./pen-paired-leaves').candidates(input,im),[])
 			assert.deepEqual(require('./pen-flag-return-mass').candidates(input,im),[])
+			assert.deepEqual(require('./pen-flat-neighbor').candidates(input,im),[])
 			assert.deepEqual(require('./pen-beam-profile').candidates(input,im),[])
 			assert.deepEqual(require('./pen-flag-review').candidates(input,im),[])
 			assert.deepEqual(require('./pen-row-events').candidates(input,im),[])

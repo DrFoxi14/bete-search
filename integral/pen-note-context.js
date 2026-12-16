@@ -29,7 +29,9 @@ function context({relations:r,res:{graph:g}}){
 		const next=heads.filter(h=>h.staff===t.staff&&h.u>right&&!bars(t.staff).some(b=>right<=b.U&&b.U<=h.u))
 		const first=Math.min(...next.map(h=>h.u))
 		const carriers=next.filter(h=>h.u===first).flatMap(h=>h.stems.filter(s=>s.reciprocal).map(s=>s.id))
-		const targets=next.filter(h=>h.u===first||h.stems.some(s=>s.reciprocal&&carriers.includes(s.id)))
+		const direct=r.links.accidentalHead.filter(l=>l.symbol===t.id&&l.contact==='shared-row')
+		const targets=direct.length?next.filter(h=>direct.some(l=>l.head===h.id)&&h.stems.some(s=>s.reciprocal)):
+			next.filter(h=>h.u===first||h.stems.some(s=>s.reciprocal&&carriers.includes(s.id)))
 		const st=r.staves.find(s=>s.id===t.staff)
 		const band=p=>st.rows.filter(row=>V(p)>row.a+row.b*U(p)).length
 		const rim=r.accidentalEvidence?.find(a=>a.symbol===t.id)?.rim
