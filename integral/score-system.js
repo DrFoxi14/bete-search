@@ -193,11 +193,16 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	}
 	for(const b of r.beams)if(b.stems.some(i=>!notes.has(i)))open.push({reason:'missing-stem',ref:b.id})
 	const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
-	for(const t of r.symbols)if(restCounts.has(t.kind)){
+	for(const t of r.symbols)if(restCounts.has(t.kind)||t.source==='pen-row-rest-domain'){
 		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
 		const choices=[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}]
-		if(t.kind==='pauză-doime'){
-			choices[0].restUnits=2
+		if(t.source==='pen-row-rest-domain'){
+			choices.length=0
+			for(const restUnits of [2,4])choices.push({reading:'rest',count:0,flag:0,d:0,hollow:false,restUnits})
+			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
+		}
+		if(t.kind==='pauză-doime'||t.source==='pen-row-rest-domain'){
+			if(t.kind==='pauză-doime')choices[0].restUnits=2
 			for(const id of t.masses||[]){
 				const m=res.graph.masses[id]
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))

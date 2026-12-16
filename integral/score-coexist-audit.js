@@ -9,13 +9,18 @@ const {duration}=require('./score-duration-reference')
 const {source:dir,dir:input}=require('./score-source')
 const out=input+'coexist/'
 const reports=[],seen=new Set()
+const compareInk=process.argv.includes('--compare-ink')
+const duplicates=[],discrepancies=[],rawSeen=new Set()
 let appearances=0,pending=0
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(input+page+'.'+k+'.json'))
 	const d=JSON.parse(fs.readFileSync(dir+'/'+page+'.json')),trace={flagLinks:[]}
 	evalPage(page,dir,trace,{useInkPaths:true})
-	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const raw=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const view=compareInk?require('./score-ink-reference').distinctDots(raw):null
+	const gt=view?.reference||raw
+	if(view)for(const t of view.duplicates)duplicates.push({page,...t})
 	const m=read('fill'),v=read('voices'),o=read('ordered')
 	const data=JSON.parse(fs.readFileSync(out+page+'.json'))
 	assert(data.conditional&&!data.reconstructed)
@@ -34,6 +39,9 @@ for(const page of pages){
 		const groups=new Map(),eventIds=new Map()
 		for(const {id,result,source,review,control,flagProof,assumptions} of c.readings){
 			const checks=compare(d,trace,gt,m,v,o,{chords:true,revision:review?.event})
+			const original=view?.duplicates.length?compare(d,trace,raw,m,v,o,{chords:true,revision:review?.event}):checks
+			let rawMatch=true
+			const keys=[]
 			if(source==='flag'){
 				const t=m.vars[review.event.id]
 				const levels=trace.flagLinks.filter(([stem])=>stem===flagProof.stem)
@@ -50,6 +58,14 @@ for(const page of pages){
 			for(const part of w.parts){
 				const r=part.readings[0],match=checks[part.index].matches.find(t=>t.option===r.option)
 				assert(match,page+' '+id+' '+part.index)
+				if(!original[part.index].matches.some(q=>q.option===r.option)){
+					rawMatch=false
+					const differences=match.ids.flat().filter(ref=>duration(raw,ref,data.unit)!==duration(gt,ref,data.unit))
+					assert(differences.length&&differences.every(ref=>view.duplicates.some(q=>q.owners.includes(ref))))
+					discrepancies.push({page,id,side:part.index,durations:differences.map(ref=>({
+						ref,raw:String(duration(raw,ref,data.unit)),distinct:String(duration(gt,ref,data.unit))
+					}))})
+				}
 				const side=v.sides[part.index],option=side.options[r.option]
 				for(const event of side.events){
 					if(r.events.some(e=>e.id===event))continue
@@ -75,13 +91,15 @@ for(const page of pages){
 					if(eventIds.has(e.id))assert.equal(eventIds.get(e.id),key)
 					groups.set(key,e.id)
 					eventIds.set(e.id,key)
+					keys.push(page+'/'+key)
 					seen.add(page+'/'+key)
 					events++
 				}
 				assert.equal(String(time),w.ticks)
 			}
 			appearances+=events
-			reports.push({page,id,source,bars:result.bars,parts:w.parts.length,events})
+			if(rawMatch)for(const key of keys)rawSeen.add(key)
+			reports.push({page,id,source,bars:result.bars,parts:w.parts.length,events,...(compareInk?{rawMatch}:{})})
 		}
 		for(const w of c.witnesses){
 			const times=new Map(w.proof.time.map(([i,t])=>[i,BigInt(t)])),scale=BigInt(w.proof.scale)
@@ -114,5 +132,9 @@ for(const page of pages){
 	}
 }
 const result={pages:pages.length,intervals:reports.length,pending,appearances,distinct:seen.size,reports}
+if(compareInk){
+	result.raw={intervals:reports.filter(t=>t.rawMatch).length,distinct:rawSeen.size,discrepancies}
+	result.duplicates=duplicates
+}
 console.log(JSON.stringify(result))
-fs.writeFileSync(out+'audit.json',JSON.stringify(result))
+fs.writeFileSync(out+(compareInk?'ink-comparison.json':'audit.json'),JSON.stringify(result))

@@ -277,3 +277,18 @@ Prima etapă urmărește tija prin rânduri și întoarcerea arcului pe portativ
 Câștigurile provin de pe W-21. Între barele interne 4 și 3 se verifică două secvențe de 6 și 7 evenimente. Scenariul revizuiește tija 36 la începutul intervalului, cu durata 12. Cele patru intervale analizate pe pagină au 40, 43, 39 și 13 evenimente, câte 64 de unități pe interval. Există o singură combinație comună după fixarea lecturilor condiționate. Acest rezultat nu certifică toate măsurile paginii, înălțimile sau metrul. Pe V1, toate cele 250 de apariții verificate anterior își păstrează identitatea evenimentului, capetele, poziția temporală, durata, punctele, grinzile și steagurile. Rămân deschise intervale pe W-01, W-07, W-38 și W-43.
 
 Solverul intersectează totalurile disponibile după restrângerea variantelor fiecărui portativ, înainte de enumerarea combinațiilor. Pe etapa intermediară au coincis toate cele 4261 de rezultate cu versiunea anterioară, inclusiv variantele permise și primul martor. Auditul exhaustiv final verifică 4849 de vectori de durate. Auditul separat pentru evenimente fără steaguri păstrează 1906 alternative disponibile, inclusiv 30 expuse excluderii intermediare. Lipsesc 115. Au trecut testele sintetice și cele de retragere a dovezilor pe copii ale imaginilor.
+
+## W-38, pauză condiționată și puncte duplicate
+
+După etapa `pen-curl-levels`, rulează `sh integral/pen-row-rest-domain.sh`. Rezultatele se află în `data/int-results/score-pen-row-rest-domain`. Comparația separată este în `coexist/ink-comparison.json`. Comanda strictă `node integral/score-coexist-audit.js --pen-row-rest-domain` eșuează la W-38, intervalul 2, secvența 11. Referințele originale sunt intacte.
+
+Stratul de relații găsește trei mase cu două ieșiri pe același rând și cerneală în spațiul imediat următor. Auditul identifică un cap pe W-04 și două pauze pe W-38. Fără un interval comun activ nu există cerere de reexaminare. Astfel au rămas neatribuite capul și o pauză de întreagă. A doua pauză se află pe portativul cu indicele 2 între barele 6 și 2. Celelalte două portative pot susține simultan 64 de unități. Aici există o secvență de 32, dar lipsește una de 64. Verificarea păstrează acordul pe toate variabilele comune. Motorul deschide trei alternative pentru masa de cerneală, cu durate de 32, 64 și zero. Nu atribuie durata definitiv.
+
+În scenariul comun, se revizuiește tija 181 la momentul 32 cu durata 16. Cele trei portative au 4, 2 și 5 evenimente. Primul conține trei acorduri și pauza de doime. Ultimul conține o optime cu punct pentru care adnotările 401 și 500 au aceeași mască, poziție, dimensiuni și legături cu nota 174. Numărarea ambelor adnotări dă 14 unități pentru notă și 66 pentru portativ. O singură urmă dă 12 și respectiv 64. Această diferență aparține verificării. Motorul nu citește adnotările. Au mai fost găsite două perechi identice în afara intervalelor verificate, W-38 400/498 și W-48 524/557.
+
+| Verificare condiționată pe V1 | Intervale conforme | Evenimente distincte în intervalele conforme |
+|---|---:|---:|
+| Adnotări brute | 14 | 258 |
+| O singură legătură pentru punctele cu mască și relații identice | 15 | 269 |
+
+Toate cele 263 de apariții din intervalele anterioare păstrează identitatea evenimentului, capetele, poziția temporală, durata, punctele, grinzile și steagurile. Alte trei intervale rămân fără lectură comună pe W-01, W-07 și W-43. Auditul exhaustiv a verificat 4857 de vectori de durate. Auditul separat fără steaguri a păstrat toate cele 1906 alternative disponibile, inclusiv 30 expuse excluderii intermediare. Au trecut testele pentru variante incompatibile între portative, retragerea dovezii de cerneală, scenele sintetice și verificarea că punctele diferite rămân separate.
