@@ -1,10 +1,21 @@
 'use strict'
 const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {dir}=require('./score-source')
+const {dir,source}=require('./score-source')
 const {evidence}=require('./score-evidence')
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
+	if(process.argv.includes('--pen-reversal')){
+		const {relations:r}=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8'))
+		const changed=r.signals.filter(t=>t.source==='pen-reversal')
+		if(changed.length){
+			const prior=JSON.parse(fs.readFileSync('data/int-results/score-pen-anchor/'+page+'.evidence.json','utf8'))
+			for(const t of changed){
+				const event=result.find(e=>e.stem===t.proof.stem)
+				event.priorAnchor={head:t.prior.head,event:prior.find(e=>e.stem===event.stem)}
+			}
+		}
+	}
 	fs.writeFileSync(dir+page+'.evidence.json',JSON.stringify(result))
 }
