@@ -13,7 +13,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
 		open.push({staff,reason,ref,range})
 	}
-	for(const t of r.signals)if(t.source==='pen-common'||t.source==='pen-return-cell'){
+	for(const t of r.signals)if(['pen-common','pen-return-cell','pen-prefix','pen-prefix-chain'].includes(t.source)){
 		const points=(t.prior.heads||[t.prior.head]).map(U)
 		for(const staff of t.staves)block(staff,'unresolved-mark',t.symbol,points)
 	}

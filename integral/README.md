@@ -3309,3 +3309,31 @@ Pe V1, capetele false scad de la 252 la 250 și tijele false de la
 de voci anterioare. Auditul inversează muchiile și testează separat
 întreruperea unei căi și modificarea regiunii albe în memorie.
 Cele două etape lasă intacte cele 84 de scene din pen-scenes-test.
+
+### Repetarea contactelor unei armuri după aceeași cheie
+
+După pen-return-cell, rulați în ordine `sh integral/pen-prefix.sh`
+și `sh integral/pen-prefix-chain.sh`. Prima etapă urmărește contactele
+directe cu cheia și cu semnul următor. Dacă acel semn este compus,
+păstrează numai ipoteza primului bemol. A doua etapă folosește
+atribuirea muchiilor din mostrele primitivelor. Un nod poate aparține
+mai multor mase. Contactele cu portativul sunt păstrate, iar semnul
+care concurează cu o notă trebuie să închidă hârtia prin cerneală proprie.
+În ambele cazuri există un fragment anterior pe alt portativ cu aceeași
+cheie, iar ordinea contactelor susține ipoteza muzicală. Repetarea nu
+dovedește identitatea armurilor. Nicio tonalitate sau durată nu e fixată.
+
+În auditul V1, semnul de pe W-43 și cele trei semne de pe W-01
+corespund unor bemoli distincți din armurile de referință. Pe W-01,
+vechiul cap și vechea tijă aparțineau unor bemoli diferiți. Se retrage
+și o ipoteză falsă de steag. În total, capetele false scad de la 250
+la 248 și tijele false de la 231 la 228. Rămân 2344 capete, 2222 tije,
+638 grinzi creditate și 2323 legături cap–tijă corecte. Rămân disponibile
+1855 din 2002 lecturi ritmice evaluabile în modelul de dovezi.
+
+Auditul cere ca fiecare semn să aibă majoritatea mostrelor într-o
+singură mască de bemol, ca măștile să fie distincte și să aparțină
+aceleiași armuri. Acest criteriu folosește adnotările exclusiv în audit.
+Verificările retrag separat contactul cu cheia și dovada de pe celălalt
+portativ. Alternativele de note sunt arhivate împreună cu semnalele
+și evenimentele lor ritmice.

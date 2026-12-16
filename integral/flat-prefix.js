@@ -17,11 +17,12 @@ function branches(es,nodes){
 }
 // Staff contacts are ports. Follow branches at each port without
 // walking along the row into the next symbol. Keep the original graph.
-function openings(ctx,im,view,support,byContact=false){
+function openings(ctx,im,view,support,byContact=false,owners=null){
 	const {g,r,rows}=ctx,{byId,incident,ink,valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
 	const position=i=>U(g.nodes[i])
-	const labels=e=>e.lineIds.filter(i=>rows.has(i)&&ink(i).includes(e)).map(i=>rows.get(i))
+	const labels=e=>owners?owners.get(e.id).filter(i=>rows.has(i)).map(i=>rows.get(i)):
+		e.lineIds.filter(i=>rows.has(i)&&ink(i).includes(e)).map(i=>rows.get(i))
 	const seen=new Set(),parts=[],result=[]
 	for(const n of g.nodes){
 		if(seen.has(n.id))continue
@@ -62,7 +63,8 @@ function openings(ctx,im,view,support,byContact=false){
 			const edges=ids([...p.es]),masses=sorted(p.ms)
 			if(edges.some(id=>occupied.has(id))||r.symbols.some(t=>t.masses?.some(m=>p.ms.has(m))))break
 			const forks=branches(p.es,g.nodes)
-			if(!forks.length)break
+			const joints=owners?sorted([...p.vs].filter(i=>g.nodes[i].masses.length>1)):[]
+			if(!forks.length&&!joints.length)break
 			const runs=masses.flatMap(i=>{
 				const m=g.masses[i],[a]=m.nodes
 				return m.runs.map(([y,x,z])=>({a,b:a,points:[[x,y],[z,y]]}))
@@ -81,7 +83,7 @@ function openings(ctx,im,view,support,byContact=false){
 				((t.stems?.some(i=>ss.includes(i))||t.heads?.some(i=>heads.includes(i)))&&
 				(t.stems?.some(i=>!ss.includes(i))||t.heads?.some(i=>!heads.includes(i))))))break
 			if(r.links.accidentalHead.some(t=>heads.includes(t.head)||t.prior?.some(i=>ss.includes(i))||ss.includes(t.chord)))break
-			marks.push({...(byContact?{direct:direct(p)}:{}),edges,masses,forks,tips:p.tips,contacts:ids([...p.contacts]),rows:sorted(p.labels.map(k=>+k.split('/')[1])),
+			marks.push({...(owners?{joints}:{}),...(byContact?{direct:direct(p)}:{}),edges,masses,forks,tips:p.tips,contacts:ids([...p.contacts]),rows:sorted(p.labels.map(k=>+k.split('/')[1])),
 				stems:ss,heads,left:p.left,right:p.right})
 		}
 		result.push({staff,clef:clef.id,kind:clef.kind,marks})

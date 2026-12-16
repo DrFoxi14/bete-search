@@ -4,8 +4,10 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const cell=process.argv.includes('--pen-return-cell')
-const [base,stage]=cell?['pen-common','pen-return-cell']:['pen-lenses','pen-common']
+const chain=process.argv.includes('--pen-prefix-chain')
+const prefix=chain||process.argv.includes('--pen-prefix')
+const cell=prefix||process.argv.includes('--pen-return-cell')
+const [base,stage]=chain?['pen-prefix','pen-prefix-chain']:prefix?['pen-return-cell','pen-prefix']:cell?['pen-common','pen-return-cell']:['pen-lenses','pen-common']
 const {candidates}=require('./'+stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
@@ -54,7 +56,9 @@ for(const page of pages){
 	assert.deepEqual(old.staves,r.staves)
 	assert.deepEqual(a.trace.stems,b.trace.stems)
 	for(const [id,gt] of a.trace.heads)assert.equal(new Map(b.trace.heads).get(id),gt)
-	for(const k of ['bars','flags','ledgers'])assert.deepEqual(a.e[k],b.e[k],k)
+	for(const k of ['foundIds','gt','tp','found','stemOk','levelOk'])assert.deepEqual(a.e.flags[k],b.e.flags[k])
+	assert(b.e.flags.fp<=a.e.flags.fp)
+	for(const k of ['bars','ledgers'])assert.deepEqual(a.e[k],b.e[k],k)
 	assert.deepEqual(a.e.beams.fp,b.e.beams.fp)
 	for(const fp of b.e.heads.fp)assert(a.e.heads.fp.some(q=>equal(fp,q)))
 	for(const k of ['headStem','stemBeam','beams']){
@@ -72,12 +76,41 @@ for(const page of pages){
 	const model=read('score-'+stage+'/'+page+'.fill')
 	for(const t of signals){
 		assert(t.hypothesis)
-		assert.equal(r.symbols.find(q=>q.id===t.symbol).kind,'semn-nedecis')
+		assert.equal(r.symbols.find(q=>q.id===t.symbol).kind,prefix?'bemol':'semn-nedecis')
 		for(const staff of t.staves)assert(model.open.some(o=>o.reason==='unresolved-mark'&&o.staff===staff&&o.ref===t.symbol))
 		if(cell){
 			for(const h of t.prior.heads)assert.deepEqual(old.heads.find(q=>q.id===h.id),h)
 			for(const stem of t.prior.stems)assert.deepEqual(old.stems.find(q=>q.id===stem.id),stem)
-			for(const f of t.proof.faces){
+			if(prefix){
+				const first=r.keyFragments.find(q=>q.members.some(m=>m.symbol===t.symbol))
+				assert.equal(first.key,null)
+				assert.equal(first.complete,null)
+				assert.equal(first.members.length,chain?3:1)
+				const {parse,maskAt}=require('../tools/muscima/mung')
+				const {nodes,byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+				const matches=first.members.map(({symbol})=>{
+					const sign=r.symbols.find(q=>q.id===symbol)
+					assert.equal(sign.kind,'bemol')
+					const samples=sign.edges.flatMap(k=>b.data.res.graph.edges[k].points)
+					const hits=nodes.filter(n=>n.cls==='accidentalFlat'&&samples.filter(([x,y])=>maskAt(n,Math.round(x),Math.round(y))).length*2>samples.length)
+					assert.equal(hits.length,1)
+					return hits[0]
+				})
+				const ids=matches.map(n=>n.id)
+				assert.equal(new Set(ids).size,first.members.length)
+				assert(matches[0].in.some(i=>byId.get(i).cls==='keySignature'&&matches.every(n=>n.in.includes(i))))
+				const fp=a.e.heads.fp.filter(h=>t.proof.heads.includes(h.id))
+				assert.equal(fp.length,t.proof.heads.length)
+				assert(fp.every(h=>h.src==='accidentalFlat'&&h.parent==='keySignature'&&ids.includes(h.gt)))
+				const shafts=a.e.stems.fp.filter(s=>t.proof.stems.includes(s.id))
+				assert.equal(shafts.length,t.proof.stems.length)
+				assert(shafts.every(s=>ids.includes(s.gt)))
+				const previous=old.keyFragments
+				old.keyFragments=previous.filter(q=>!t.proof.peers.includes(q.staff))
+				assert(!candidates(a.data,im).some(q=>q.staff===t.staff))
+				old.keyFragments=previous
+			}
+			for(const f of t.proof.faces||[]){
 				const [y,x]=a.data.res.graph.faces.find(q=>q.id===f).runs[0]
 				const offset=y*im.width+x
 				assert.equal(im.v[offset],0)
@@ -106,7 +139,7 @@ for(const page of pages){
 	}
 	assert.deepEqual(candidates(a.data,im),signals.map(t=>t.proof))
 	for(const t of signals){
-		const e=a.data.res.graph.edges[(t.proof.paths||t.proof.routes)[1][0]]
+		const e=a.data.res.graph.edges[prefix?t.proof.direct[0]:(t.proof.paths||t.proof.routes)[1][0]]
 		for(const [x,y] of e.points)im.v[Math.round(x)+Math.round(y)*im.width]=0
 	}
 	assert.deepEqual(candidates(a.data,im),[])
