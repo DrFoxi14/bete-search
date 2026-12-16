@@ -2232,3 +2232,20 @@ Pe W-40 și W-46, patru acorduri au zece capete. Toate cele zece sunt adnotate c
 | Erori în grupurile acceptate | 0 | 0 |
 
 Cele șapte grupuri nou verificate erau deja în graful D5. Câștigul privește acoperirea proiecției ritmice. Nu s-au adăugat localizări. Auditul compară toate componentele cu referința, inclusiv proprietarii externi, și păstrează grupurile anterioare identic. Testele modifică pe rând 16 regiuni de hârtie, 10 legături și 24 de elemente de cerneală. Verifică și introducerea unei ramuri concurente, inversarea traseelor și transpunerea simultană a grafului și imaginii pe 15 pagini. Niciunul dintre aceste rezultate nu reprezintă încă o măsură completă sau o instrucțiune de redare.
+
+### Grinzi exterioare și ramuri secundare
+
+Rulare cu `sh integral/exterior-beams.sh` după `fill-chords.sh`. Pornind de la graful vizual `repeat-pairs`, verificăm două tije care traversează în aceeași ordine rândul exterior și rândul următor al aceluiași portativ. Ramurile laterale identifică rândurile. Muchia care intră în tijă trebuie susținută de eșantioane proprii, pentru a elimina etichetele de linie împrumutate de la intersecții. Traseul comun dintre joncțiuni este continuu și fără ramificații interioare. O ramură separată din aceeași joncțiune se poate termina într-o bifurcație liberă sau poate forma un ciclu cu rândul exterior.
+
+Pe W-43, grinda propusă anterior între tijele 11 și 12 nu unea joncțiunile. Asocierea anterioară rămâne în `before`. Sunt localizate grinzile 346, 347, 527 și 528 cu 300/308 eșantioane de traseu în măștile corespunzătoare. Cele șase legături capăt de tijă–grindă sunt confirmate. Auditul pe 15 pagini verifică păstrarea potrivirilor anterioare. Testele modifică 16 muchii ale traseelor și tijelor și șase muchii implicate în ramurile secundare. Se verifică și revendicările concurente, inversarea traseelor și transpunerea grafului cu imaginea.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Grinzi localizate din 703 | 572 | 576 |
+| Localizări false de grindă | 29 | 28 |
+| Legături tijă–grindă corecte | 1570 | 1576 |
+| Legături greșite | 16 | 16 |
+| Legături neverificabile | 81 | 79 |
+| Tije cu numărul corect de grinzi | 1692 | 1695 |
+
+În lectura cu grinzi, capetele 8 și 15 sunt pline, în acord cu adnotările 49 și 145. Observația vizuală de cap gol rămâne în graf. În grupuri lipsesc capetele 50, 51, 144, 146 și 148. Persistă conflictul de portativ, ipoteza concurentă de steag și dezacordul de umplere. Nu se atribuie durată. Cele 56 de grupuri cu 149 de evenimente condiționale și cele patru lecturi de acord anterioare sunt păstrate identic.
