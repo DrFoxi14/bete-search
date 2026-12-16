@@ -89,7 +89,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
 		const counts=sorted([s.beamCount,...(gaps.has(s.id)||runs.has(s.id)||islands.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
-		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
+		const options=[...counts.map(n=>[n,0]),...sorted(flags.flatMap(t=>[t.flags,t.priorLevel]).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
 		const marks=sorted([0,...dots.map(t=>t.dots).filter(n=>Number.isSafeInteger(n)&&n>0)])

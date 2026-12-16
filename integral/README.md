@@ -3592,3 +3592,9 @@ După etapa precedentă, `sh integral/pen-row-dot.sh` urmărește linia care sep
 Rezultatul pe V1 este un punct suplimentar verificat în masca adnotată și la proprietarul corect, 163 în loc de 162, cu aceleași 17 false. Dintre cele 87 optimi cu steag legate corect, 86 au lectura corectă disponibilă. Niciuna nu are o lectură unică. Testele acoperă 12 transformări cu martori negativi și 364 de scene. Opțiunile anterioare se păstrează. Rezultatul temporal rămâne la 73 de vectori, 14.521 de combinații și un conflict.
 
 În ultimul caz legat fără lectura corectă pe W-21, punctul adnotat traversează linia portativului, dar graful oferă doar o muchie continuă între două contacte. Nu există nod de punct sau pată distinctă acolo. Geometria originală este încă disponibilă. Adnotarea nu intră în detector.
+
+### O singură ramură prin portativ
+
+După etapa precedentă, `sh integral/pen-flag-chain.sh` urmărește toate muchiile atribuite steagului din pata de la extremitatea tijei până la un capăt liber. La intersecție, celelalte două muchii trebuie să continue aceeași linie de portativ. Se verifică traseul în imaginea originală. Un singur traseu susține o citire cu un steag. Nivelul precedent rămâne în domeniul solverului.
+
+Pe W-21 și W-38 apar două corecții de nivel. Pe V1 cresc de la 101 la 103 steagurile cu nivel corect, cu 112 localizări și 86 false ca înainte. Dintre 159 de optimi cu steag, 89 au structura corectă și 88 au citirea corectă disponibilă. Niciuna nu este încă unică. Se păstrează opțiunile ritmice și de voci anterioare, cu același conflict temporal. Trec 364 de scene și 12 transformări cu martori negativi.
