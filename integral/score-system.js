@@ -31,6 +31,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		for(const t of signals.filter(t=>t.kind==='lectură-incidență')){
 			for(const id of t.staves)block(id,'staff-choice',s.id,points)
 		}
+		if(signals.some(t=>t.source==='pen-anchor'))block(s.staff,'open-anchor',s.id)
 		if(signals.some(t=>t.source==='pen-bridge'||t.source==='pen-open'))block(s.staff,'open-bridge',s.id,points)
 		const flags=signals.filter(t=>t.kind==='steag-ambiguu')
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
