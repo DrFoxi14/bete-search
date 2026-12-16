@@ -3,7 +3,7 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,detect}=require('./beam-stages').select('rim-carrier')
+const {name,prior,detect}=require('./beam-stages').select('rim-carrier')
 let tested=0,cuts=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
@@ -24,6 +24,31 @@ for(const page of pages){
 	for(const c of base){
 		const reject=()=>assert(!run().some(t=>t.proof.stroke===c.proof.stroke))
 		const {proof:p}=c
+		if(name==='rim-relay'){
+			const {rows}=index(input)
+			const core=new Set(g.edges.filter(e=>p.shaft.includes(e.id)||p.rim.includes(e.id)).flatMap(e=>[e.a,e.b]))
+			const anchors=g.edges.filter(e=>p.support.includes(e.id)&&!core.has(e.a)&&!core.has(e.b)&&e.lineIds.some(i=>rows.has(i)))
+			assert(anchors.length)
+			for(const edge of anchors){
+				// A second route to the same staff row destroys uniqueness.
+				g.edges.push({...edge,id:1+Math.max(...g.edges.map(e=>e.id))})
+				reject()
+				g.edges.pop()
+				const original=edge.lineIds
+				edge.lineIds=original.filter(i=>!rows.has(i))
+				reject()
+				edge.lineIds=original
+				const staff=r.staves.find(s=>s.id===c.staff)
+				const row=staff.rows.find(l=>l.lineIds.some(i=>original.includes(i)))
+				const other=staff.rows.find(l=>l!==row)
+				const saved=row.lineIds
+				row.lineIds=other.lineIds
+				other.lineIds=saved
+				reject()
+				other.lineIds=row.lineIds
+				row.lineIds=saved
+			}
+		}
 		const change=(x,y,old)=>{
 			const k=Math.round(y)*im.width+Math.round(x),saved=im.v[k]
 			assert.equal(Boolean(saved),old)

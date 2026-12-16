@@ -19,7 +19,7 @@ for(const page of pages){
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
 	const appended=next.r.signals.slice(old.r.signals.length)
-	const changes=appended.filter(t=>t.kind===(['rim-carrier','rim-outside'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat'))
+	const changes=appended.filter(t=>t.kind===(['rim-carrier','rim-outside','rim-relay'].includes(name)?'tijă-pe-contur':detached?'contur-detașat':'contur-traversat'))
 	assert.equal(appended.length,changes.length*(paired?3:1))
 	const n=changes.length,x=old.e,y=next.e
 	for(const g of groups){

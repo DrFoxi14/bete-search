@@ -3,7 +3,7 @@ const {evidence,chain}=require('./beam-lanes')
 const {cycle}=require('./accidental-cycle')
 const ends=e=>[e.a,e.b]
 const ids=a=>a.map(e=>e.id).sort((a,b)=>a-b)
-function carriers(ctx,im,contact=false,outside=null){
+function carriers(ctx,im,contact=false,outside=null,relay=null){
 	const {g,r,rows,free}=ctx
 	const {byId,incident,valid,ink,strokes}=evidence(ctx,im)
 	const owned=new Set(r.symbols.flatMap(t=>t.edges||[]))
@@ -60,14 +60,18 @@ function carriers(ctx,im,contact=false,outside=null){
 				if(arms.length!==2||!reach.some(d=>d<0)||!reach.some(d=>d>0))conflict=true
 			}
 			const extra=external.filter(e=>!sides.includes(e))
-			if(extra.some(e=>!ends(e).every(i=>vertices.has(i))&&!ends(e).some(i=>(incident[i].length===1&&ends(e).includes(root))||sides.some(t=>!vertices.has(i)&&ends(t).includes(i)))))continue
+			if(relay){
+				const linked=relay(ctx,incident,ink,U,c,vertices,extra,b,root,shaft,levels,staff)
+				if(!linked)continue
+				support.push(...linked)
+			}else if(extra.some(e=>!ends(e).every(i=>vertices.has(i))&&!ends(e).some(i=>(incident[i].length===1&&ends(e).includes(root))||sides.some(t=>!vertices.has(i)&&ends(t).includes(i)))))continue
 			if((V(f)-V(g.nodes[root]))*(V(g.nodes[tip])-V(g.nodes[root]))>=0)continue
 			// The two ordinary stem readings place the upward exit after
 			// the hollow and the downward exit before it in staff order.
 			if((V(f)-V(g.nodes[root]))*(U(f)-U(g.nodes[root]))>=0)continue
 			support.push(...external)
 			let crossing=false
-			for(const v of b.filter(i=>i!==root)){
+			if(!relay)for(const v of b.filter(i=>i!==root)){
 				let sides=incident[v].filter(e=>!shaft.includes(e))
 				if(!sides.length)continue
 				if(v===tip){
