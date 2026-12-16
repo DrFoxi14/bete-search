@@ -3232,3 +3232,20 @@ După pen-island rulează `sh integral/pen-chord-corner.sh`. Prima porțiune de 
 Pe W-46, o tijă deja localizată, dar prea puțin acoperită, se prelungește până la contactul cu grinda. Pe cele 15 pagini trecem de la 2.221 la 2.222 din 2.337 tije acoperite, de la 634 la 635 din 703 grinzi și de la 1.680 la 1.682 legături tijă–grindă. Rămân 234 localizări false de tije, 18 de grinzi, 15 legături greșite și 43 neverificabile. Inventarul capetelor rămâne identic. După recuperare, 5 dintre cele 68 de grinzi lipsă mai au mai multe tije libere, fiecare cu cel puțin un cap asociat corect.
 
 Lectura cu grindă adaugă două opțiuni corecte, până la 1.849 din 1.998 evenimente evaluabile. Persistă lectura cu steag și ambiguitatea acordului. Nu se exportă durate. Auditul verifică păstrarea potrivirilor, soluțiilor de voci și opțiunilor anterioare. Retrage separat fiecare muchie, fiecare masă și continuarea din nodul comun pe copii. Testul geometriei verifică extremitățile pentru 1.020 de reprezentări ale drumului și respinge drumurile vide, întrerupte sau cu noduri repetate.
+
+### Cap detașat și grindă suprapusă portativului
+
+După pen-chord-corner, rulați `sh integral/pen-fragment.sh`. Etapa folosește
+atribuirea fragmentelor la primitive ca ipoteză. Pe W-04, traseul propus
+între masă și tijă trece prin alb. Păstrăm coordonatele golului și starea
+anterioară fără cap. Grinda condițională urmează o muchie a portativului,
+o muchie cu atribuire comună și o continuare distinctă între capetele
+libere. Toate trei au suport continuu în imagine. Atribuirea anterioară
+de steag rămâne posibilă. Duratele celor două capete sunt deschise.
+
+Pe 15 pagini V1, capete principale 2341 → 2342, grinzi 635 → 636,
+legături cap–tijă 2319 → 2320, tijă–grindă 1682 → 1684. Localizările
+false rămân 255 la capete și 18 la grinzi. Varianta ritmică de referință
+e disponibilă pentru 1850 din 1999 de tije evaluabile și nu e exclusă
+în niciunul dintre aceste 1850 de cazuri în modelul de dovezi.
+Acoperirea alternativelor nu demonstrează unicitatea reconstrucției.

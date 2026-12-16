@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {dir,source}=require('./score-source')
 const {evidence}=require('./score-evidence')
-const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-chord-corner'].some(t=>process.argv.includes(t))
+const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
