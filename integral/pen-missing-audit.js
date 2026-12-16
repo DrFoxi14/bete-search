@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-pen-island'
+const dir='data/int-results/integral-'+(process.argv.includes('--pen-chord-corner')?'pen-chord-corner':'pen-island')
 const counts={},records=[]
 assert.equal(pages.length,15)
 for(const page of pages){

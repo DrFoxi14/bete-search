@@ -5,8 +5,8 @@ function beamPath(res,id,stems,edges,lineIds){
 	const {nodes,edges:graph}=res.graph
 	const path=edges.map(i=>graph[i])
 	const first=path[0],second=path[1]
-	if(!second)throw Error('Expected a composite path')
-	const start=[second.a,second.b].includes(first.a)?first.b:first.a
+	if(!first)throw Error('Expected a nonempty path')
+	const start=second&&[second.a,second.b].includes(first.a)?first.b:first.a
 	const seen=new Set([start])
 	let v=start
 	for(const e of path){
