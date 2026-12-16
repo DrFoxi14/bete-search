@@ -67,6 +67,20 @@ for(const page of pages){
 			const [y,x]=g.masses[p.mass].runs[0]
 			change(x,y,true)
 		}
+		if(p.old!=null&&p.head!=null){
+			r.symbols.push({edges:[p.head]})
+			reject()
+			r.symbols.pop()
+			const u=r.unexplained.find(q=>q.kind==='trăsătură'&&q.edges.includes(p.head))
+			r.signals.push({kind:'test',items:[{kind:u.kind,id:u.id}]})
+			reject()
+			r.signals.pop()
+			for(const record of r.unexplained.filter(q=>q.ledgerHeads?.includes(p.old))){
+				record.ledgerHeads.push(-1)
+				reject()
+				record.ledgerHeads.pop()
+			}
+		}
 		const slots=p.slots||[p.slot]
 		const original=r.signals
 		r.signals=original.filter((_,i)=>!slots.includes(i))
