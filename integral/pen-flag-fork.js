@@ -97,4 +97,4 @@ function apply(input,p){
 	require('./pen-flag-return').apply(input,p)
 	input.relations.signals.at(-1).source='pen-flag-fork'
 }
-module.exports={candidates,apply}
+module.exports={candidates,apply,separates}
