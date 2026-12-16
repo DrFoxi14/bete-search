@@ -753,3 +753,19 @@ node integral/pen-exterior-sign-test.js
 node integral/pen-exterior-sign-audit.js
 node integral/score-local-audit.js --pen-exterior-sign --system-bars
 ```
+
+### Umplerea capului impusă de o altă tijă
+
+Etapa `pen-beam-witness` urmărește câte un drum continuu prin tija disputată, grinda comună și o altă tijă cu capete pline. Fiecare segment are suport în imagine, iar muchiile celor trei porțiuni sunt distincte. Un capăt liber care depășește intersecția sau o legătură peste hârtie albă pot împiedica demonstrația.
+
+În `score-beam-witness`, ecuația tijei vecine este rezolvată separat. Ecuația tijei disputate, umplerea ei și sincronizarea măsurilor nu participă la această demonstrație. Se verifică existența unei soluții și faptul că toate alegerile admise de ecuația vecină impun grinda și nu omit tija disputată. Condiția trebuie îndeplinită atât în modelul strict cât și în modelul cu legături deschise. Se verifică și existența unei soluții comune de incidență fără deficit de legături la tija analizată. Interpretarea rămâne condiționată de identitatea grupului și de convenția de notație pentru note cu grindă. Forma observată inițial se păstrează în istoric. Durata rămâne neatribuită în graf.
+
+Dintre 31 de capete goale cu o singură tijă asociată cu grinzi și cu punctul de atașare disponibil, 12 au un drum candidat și 11 trec testul matematic. Pe W05 sunt 8 corecții, pe W40 sunt 2 și pe W45 una. Toate 11 corespund unor capete pline. Cele 16 drumuri folosite au fost verificate prin relațiile de referință cap–tijă și grindă comună și prin suprapunerea fiecărei muchii a punții cu masca grinzii. Cele 113 probe cu câte o muchie întreruptă invalidează fiecare dovada respectivă.
+
+În inventarul mai larg al capetelor pline potrivite, numărul celor citite greșit ca goale scade de la 35 la 24. Alte 367 păstrează ambele interpretări. Pe W05, între barele 25 și 23 ale portativului 4, cele șase evenimente trec acum verificarea locală. Cu barele extinse, 92 din 183 de intervale ordonabile au lectura adnotată printre opțiuni. Dintre cele 45 de intervale cu lectură locală unică, 34 sunt conforme, cu 178 de evenimente. Nicio potrivire anterioară nu dispare sub cele trei ipoteze de durată și cele două delimitări. Evaluarea locală nu certifică înălțimea și toate semnele partiturii.
+
+```sh
+node integral/score-beam-witness-test.js
+node integral/score-beam-witness-audit.js
+node integral/score-local-audit.js --pen-beam-witness --system-bars
+```
