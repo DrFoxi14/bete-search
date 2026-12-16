@@ -2277,3 +2277,19 @@ Rulare cu `sh integral/row-beam-hooks.sh` după `sh integral/exterior-arms.sh`. 
 Pe cele 15 pagini, grinzile localizate trec de la 576 la 578 din 703, cu 28 false. Legăturile corecte tijă–grindă cresc de la 1576 la 1578, cu 16 greșite și 79 neverificabile. Numărătorile exacte cresc de la 1695 la 1697, cele greșite scad de la 231 la 229. Cele 56 de grupuri cu 149 de evenimente condiționale, acordurile și lecturile exterioare rămân identice.
 
 Auditul din `data/int-results/row-beam-hooks.json` confirmă proprietarii unici și ambele grinzi ale fiecărei tije. W-07 are 38/38 eșantioane în masca 391, W-21 are 31/31 în masca 440. Pe W-07 capul 62 asociat anterior printr-un gol rămâne fals. Nu rezultă o notă completă. Testele acoperă 14 întreruperi, proprietari concurenți, inversarea traseelor, transpunerea celor 15 imagini și refacerea exactă a intrării.
+
+### Capăt bifurcat pe linie suplimentară
+
+Rulare cu `sh integral/gap-fork.sh` după `sh integral/row-beam-hooks.sh`. Verificăm ipotezele de cap separat de tijă printr-un gol. La capătul opus grinzilor, o linie suplimentară atribuită aceluiași cap traversează două bifurcații și se termină liber de ambele părți. De la a doua bifurcație pornește o singură ramură independentă. Centrul propus provine din eșantioanele ramurii. Identitatea liniei suplimentare se păstrează, iar ipoteza veche rămâne în istoricul semnalului.
+
+Pe W-07 capul 62 era proiectat pe ornamentul 616. Ramura are 26/26 eșantioane în masca adnotării 3, aferentă tijei 181. Ornamentului îi lipsește încă o interpretare. Umplerea, poziția muzicală și durata capului rămân deschise.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale localizate din 2542 | 2288 | 2289 |
+| Localizări false | 297 | 296 |
+| Legături cap–tijă corecte din 2540 | 2265 | 2266 |
+| Legături greșite | 1 | 1 |
+| Legături neverificabile | 333 | 332 |
+
+Auditul `data/int-results/gap-fork.json` verifică păstrarea potrivirilor și restaurarea exactă a intrării. Un singur caz pe V1. Testele acoperă 11 întreruperi, atribuiri concurente, pierderea legăturii cu linia suplimentară, inversarea traseelor și transpunerea tuturor paginilor. Aceleași 149 de evenimente condiționale în 56 de grupuri, fără erori în auditul ritmic.
