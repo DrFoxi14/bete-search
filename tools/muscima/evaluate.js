@@ -68,7 +68,7 @@ function polySamples(pts) {
 	return out;
 }
 
-function evalPage(page, outDir, trace = null) {
+function evalPage(page, outDir, trace = null, { useInkPaths = false } = {}) {
 	const gt = M.parse(path.join(ANN, page + '.xml'));
 	const raw = fs.readFileSync(path.join(outDir, page + '.json'), 'utf8');
 	const R = JSON.parse(raw);
@@ -359,7 +359,8 @@ function evalPage(page, outDir, trace = null) {
 		}
 		return outp;
 	}
-	const stemJ = judgeSegs(G.stems, (s) => segSamples(s.x1, s.y1, s.x2, s.y2), new Set(['stem']));
+	// Separate diagnostic only. The official evaluation keeps the straight chord.
+	const stemJ = judgeSegs(G.stems, (s) => useInkPaths && s.inkPath ? s.inkPath.pixels : segSamples(s.x1, s.y1, s.x2, s.y2), new Set(['stem']));
 	// grinda: polilinile primitivelor ei (lineIds), nu segmentul x1..x2 dintre tijele de capăt (o grindă dublă topită are
 	// două primitive, iar segmentul de capăt le traversează în diagonală)
 	const beamSamples = (b) => { const pl = (b.lineIds || []).map(lineOf).filter(Boolean); return pl.length ? pl.flatMap((L) => polySamples(L.points)) : segSamples(b.x1, b.y1, b.x2, b.y2); };

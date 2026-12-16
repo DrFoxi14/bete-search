@@ -3425,3 +3425,21 @@ Pe W-05, W-07, W-37 și W-38 apar patru asocieri suplimentare, 83/159 în catego
 După etapa precedentă, `sh integral/pen-tip-carrier.sh` verifică grinzile care reutilizează o primitivă de tijă fără a atinge ambele vârfuri. Dacă o singură muchie distinctă le unește direct, păstrăm traseul ei și arhivăm citirea anterioară. Pe W-33 acest traseu aparține și portativului. Ambele lecturi ale grinzii rămân posibile, iar ecuațiile impun aceeași alegere la ambele tije.
 
 Perechi simple 101 → 102 din 106. Grinzi regăsite 638 → 639 din 703, ipoteze false 18 → 17, asocieri tijă–grindă regăsite 1.692 → 1.694. Cele 15 asocieri greșite persistă, iar cele neverificabile scad de la 43 la 41. Auditul verifică toate alegerile locale anterioare și toate combinațiile de număr de grinzi pentru perechea schimbată.
+
+### Traseele reale ale tijelor
+
+După etapa precedentă, `sh integral/pen-shaft-path.sh` adaugă un martor de cerneală la tijele al căror segment drept traversează hârtie. Se folosesc extremitățile întregului obiect. Traseul urmează primitivele existente prin continuări univoce. În interiorul fiecărei joncțiuni, parcurgerea în lățime conectează mostrele incidente exclusiv în pata ei de cerneală. Alegerea unui drum în pată dovedește conectivitatea. Nu determină ordinea mișcărilor stiloului.
+
+Prima încercare, care pornea de la contactul cu capul, a câștigat patru localizări și a pierdut șase. Contactul poate fi interior. Varianta păstrată verifică pe toate cele 15 pagini că fiecare traseu se termină la extremitățile obiectului, că fiecare pixel aparține cernelii și că restul rezultatului rămâne identic. Sunt 541 de trasee suplimentare, fiecare între pixeli vecini în opt direcții, fără repetiții. Testele acoperă patru rotații, ambele sensuri, întreruperile și bifurcațiile ambigue.
+
+Evaluatorul implicit folosește în continuare segmentul drept. Opțiunea explicită `useInkPaths` evaluează separat pixelii traseului când acesta există, cu aceleași măști și aceleași criterii de acoperire. Pentru celelalte obiecte folosește segmentul inițial. Cele două coloane compară reprezentări ale acelorași tije.
+
+| Indicator V1 | Segment drept | Cu traseele de cerneală |
+|---|---:|---:|
+| Tije localizate din 2.337 | 2.222 | 2.226 |
+| Tije false | 225 | 221 |
+| Legături cap–tijă regăsite | 2.323 | 2.325 |
+| Legături tijă–grindă regăsite | 1.694 | 1.696 |
+| Perechi simple din 106 | 102 | 103 |
+
+Nicio asociere de tijă verificată anterior nu își schimbă referința. Câștigurile de localizare apar pe W-05, W-07 și W-40. Pe W-40, tija care lipsea în evaluarea perechii are deja ambele legături în graf. Nicio decizie ritmică nu rezultă din schimbarea reprezentării.

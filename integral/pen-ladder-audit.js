@@ -4,11 +4,12 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-'+(process.argv.includes('--pen-tip-carrier')?'pen-tip-carrier':process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
+const useInkPaths=process.argv.includes('--pen-shaft-path')
+const dir='data/int-results/integral-'+(useInkPaths?'pen-shaft-path':process.argv.includes('--pen-tip-carrier')?'pen-tip-carrier':process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
 const rows=[],totals={}
 assert.equal(pages.length,15)
 for(const page of pages){
-	const trace={flagLinks:[]},e=evalPage(page,dir,trace)
+	const trace={flagLinks:[]},e=evalPage(page,dir,trace,{useInkPaths})
 	const r=JSON.parse(fs.readFileSync(dir+'/'+page+'.json')).relations
 	const {nodes,byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const heads=new Map(trace.heads),stems=new Map(trace.stems),beams=new Map(trace.beams)
