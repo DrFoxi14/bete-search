@@ -58,7 +58,7 @@ function local(r,m){
 		}
 		if(witnesses.length)trials.push({id,target,ids,witnesses})
 	}
-	return {unit:m.unit,conditional:true,reconstructed:false,assumptions:['local-monophony','complete-listed-inventory','no-tuplets','fixed-chords',...(m.assumptions?.includes('shared-ports-as-flat')?['shared-ports-as-flat']:[]),...(m.assumptions?.includes('row-loop-as-accidental')?['row-loop-as-accidental']:[]),...(m.assumptions?.includes('peer-beam-fill')?['peer-beam-fill']:[]),...(m.assumptions?.includes('exterior-signs-as-non-events')?['exterior-signs-as-non-events']:[])],
+	return {unit:m.unit,conditional:true,reconstructed:false,assumptions:['local-monophony','complete-listed-inventory','no-tuplets','fixed-chords',...(m.assumptions?.includes('outer-mark-as-non-event')?['outer-mark-as-non-event']:[]),...(m.assumptions?.includes('shared-ports-as-flat')?['shared-ports-as-flat']:[]),...(m.assumptions?.includes('row-loop-as-accidental')?['row-loop-as-accidental']:[]),...(m.assumptions?.includes('peer-beam-fill')?['peer-beam-fill']:[]),...(m.assumptions?.includes('exterior-signs-as-non-events')?['exterior-signs-as-non-events']:[])],
 		sides,blocked,links,...sync,polyphony:{assumptions:['replace-local-monophony','complete-voices','active-beam-in-one-voice','constant-duration-across-adjacent-complete-bars'],trials}}
 }
 function synchronize(sides,links){

@@ -7,6 +7,9 @@ const {parse}=require('../tools/muscima/mung')
 const {source,dir}=require('./score-source')
 const read=k=>JSON.parse(fs.readFileSync(dir+k+'.json'))
 const base=read('system-bars-local-audit'),trial=read('flag-trial-local-audit')
+const stage=require('node:path').basename(source).slice('integral-'.length)
+const previous=stage==='pen-flat-ports'?null:require('./pen-flag-stages').pair(stage)[0]
+const earlier=previous&&JSON.parse(fs.readFileSync('data/int-results/score-'+previous+'/flag-trial-local-audit.json'))
 const key=t=>[t.page,t.staff,...t.bars].join('/')
 let owners=0
 assert.equal(pages.length,15)
@@ -37,5 +40,10 @@ for(const k of ['local','parallel','uniform']){
 	const prior=hits(base),now=hits(trial)
 	for(const id of prior)assert(now.has(id),id)
 	console.log(k,[...now].filter(t=>!prior.has(t)))
+	if(earlier){
+		const before=hits(earlier)
+		for(const id of before)assert(now.has(id),id)
+		console.log(previous,k,[...now].filter(t=>!before.has(t)))
+	}
 }
 console.log({owners,additional:trial.reports.filter(t=>!base.reports.some(b=>key(t)===key(b))).map(t=>[key(t),t.local])})

@@ -5,13 +5,13 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const stage=process.argv.includes('--ports')?'pen-flat-ports':process.argv.includes('--twins')?'pen-rest-twins':process.argv.includes('--loop')?'pen-row-loop':process.argv.includes('--echo')?'pen-row-echo':'pen-row-voices'
+const stage=process.argv.includes('--split-tip')?'pen-rest-split-tip':process.argv.includes('--ports')?'pen-flat-ports':process.argv.includes('--twins')?'pen-rest-twins':process.argv.includes('--loop')?'pen-row-loop':process.argv.includes('--echo')?'pen-row-echo':'pen-row-voices'
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
-const counts={notes:0,flags:0,rests:0,naturals:0,flats:0,interruptions:0}
+const counts={notes:0,flags:0,rests:0,naturals:0,flats:0,marks:0,interruptions:0}
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map(k=>read('integral-'+k+'/'+page))
@@ -25,9 +25,9 @@ for(const page of pages){
 	const g=a.res.graph,model=scores(page+'.fill')[1]
 	const hits=(n,i)=>g.edges[i].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))
 	const [old,current]=scores(page+'.evidence')
-	const prefixes=proofs.filter(p=>['natural','flat'].includes(p.form))
+	const removed=proofs.filter(p=>['natural','flat','mark'].includes(p.form))
 	for(const t of old){
-		const sign=prefixes.find(p=>p.stem===t.stem)
+		const sign=removed.find(p=>p.stem===t.stem)
 		if(sign){
 			const sym=b.relations.signals.find(q=>q.source===stage&&q.proof.stem===sign.stem).symbol
 			assert.deepEqual(scores(page+'.retired')[1].find(q=>q.symbol===sym)?.event,t)
@@ -47,7 +47,7 @@ for(const page of pages){
 		assert.deepEqual(after.stemBeam,expected)
 		for(const k of ['heads','stems']){
 			for(const [id,n] of traces[0][k])assert.equal(new Map(traces[1][k]).get(id),n)
-			assert.equal(after[k].fp.length,before[k].fp.length-prefixes.reduce((n,p)=>n+(k==='heads'&&p.form==='flat'?2:1),0))
+			assert.equal(after[k].fp.length,before[k].fp.length-removed.reduce((n,p)=>n+(k==='heads'&&p.form==='flat'?2:1),0))
 		}
 		for(const t of traces[0].flagLinks)assert(traces[1].flagLinks.some(q=>q.join()===t.join()))
 		assert.equal(before.headStem.wrong,after.headStem.wrong)
@@ -70,8 +70,15 @@ for(const page of pages){
 			const opts=current.find(q=>q.stem===p.stem).options
 			assert(opts.some(t=>t.flag===1)&&opts.some(t=>t.flag===0))
 		}
-		for(const p of prefixes){
+		for(const p of removed){
 			assert((p.heads||[p.head]).every(i=>!H.has(i))&&!S.has(p.stem))
+			if(p.form==='mark'){
+				const labels=nodes.filter(n=>p.edges.every(i=>hits(n,i)))
+				assert(labels.some(n=>/^(dynamicLetter|dynamicsText|otherText)/.test(n.cls)))
+				assert(!labels.some(n=>/^(notehead|stem|rest)/.test(n.cls)))
+				assert(model.assumptions.includes('outer-mark-as-non-event'))
+				continue
+			}
 			const signs=nodes.filter(n=>n.cls===(p.form==='flat'?'accidentalFlat':'accidentalNatural')&&p.edges.every(i=>hits(n,i)))
 			assert.equal(signs.length,1)
 			assert(byId.get(H.get(p.target)).out.includes(signs[0].id))
@@ -97,10 +104,10 @@ for(const page of pages){
 		}
 	}
 	for(const p of proofs){
-		for(const i of p.bridge==null?p.edges:[...p.edges,p.bridge]){
+		for(const i of [...p.edges,...(p.rowEdges||[]),...(p.bridge==null?[]:[p.bridge])]){
 			const v=im.v.slice()
 			for(const [x,y] of g.edges[i].points)v[Math.round(y)*im.width+Math.round(x)]=0
-			assert(!candidates(a,{...im,v}).some(t=>t.edges.includes(i)||t.bridge===i))
+			assert(!candidates(a,{...im,v}).some(t=>t.edges.includes(i)||t.bridge===i||t.rowEdges?.includes(i)))
 			counts.interruptions++
 		}
 		apply(a,p)
@@ -114,6 +121,7 @@ for(const page of pages){
 			counts.rests++
 		}else if(p.form==='natural')counts.naturals++
 		else if(p.form==='flat')counts.flats++
+		else if(p.form==='mark')counts.marks++
 		else if(p.form==='flag')counts.flags++
 		else counts.notes++
 	}

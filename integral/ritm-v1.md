@@ -952,3 +952,22 @@ node integral/score-flag-trial-test.js
 node integral/score-local-audit.js --pen-flat-ports --system-bars --flag-trial
 node integral/score-flag-trial-audit.js --pen-flat-ports
 ```
+
+## Etapa 128 · Pauză cu extremitate bifurcată și semn exterior pe W45
+
+În `pen-rest-split-tip`, o trăsătură continuă traversează un rând între două bifurcații. La prima, brațul lateral aparține unui traseu diferit. La cealaltă, ambele extremități libere continuă pe același traseu. Propunerea de pauză păstrează alternativa neatribuită. Într-un alt grup, rândul exterior traversează o masă printr-o pereche de porturi distinctă de continuarea presupusei tije. Celelalte ramuri se termină liber în exteriorul portativului. Motorul păstrează aici ipotezele de dinamică, text, notă și urmă neatribuită. Nu atribuie o intensitate de redare.
+
+Pe W45, adnotările confirmă pauza de optime 443 și indicația dinamică 870. Pe cele 15 pagini dispar un cap fals și o tijă falsă. Ambele evaluări ale tijelor păstrează toate potrivirile anterioare. Testul sintetic acoperă 24 de rotații, înclinări și inversări de muchii. Cele 13 probe de întrerupere a cernelii retrag propunerea corespunzătoare. Cele 1931 de observații de control fără steag și 167 de lecturi disponibile cu steag rămân accesibile.
+
+- Cu bare extinse, intervalul 2–0 de pe portativul 0 intră între cele cu lectură locală corectă disponibilă. Totalul trece de la 101 la 102 din 183 ordonabile.
+- În analiza condiționată de ipoteza de steag se adaugă și 3–4. Totalul crește de la 102 la 104 din 185. Față de etapa 127, toate potrivirile locale, paralele și uniforme se păstrează. Cele 35 de lecturi unice confirmate din 42 rămân neschimbate.
+- Pe W45, 2–0 admite opt lecturi locale, iar 3–4 admite douăsprezece. Duratele de referință însumate în ordinea adnotată sunt 28 și 32 de unități. Condiția unei durate uniforme între toate intervalele exclude aceste lecturi. Datele nu demonstrează singure cauza diferenței sau metrul.
+
+În 1–2 pe același portativ, două capete suplimentare se suprapun peste tije. O probă pe V1 a găsit șapte grupuri în care unul dintre capete folosește exclusiv trasee de tijă sau rând și celălalt conține o muchie internă independentă. Patru dintre grupuri au ambele capete confirmate. Această proprietate singură ar elimina acorduri reale și nu este folosită pentru retrageri.
+
+```sh
+node integral/pen-rest-split-tip-test.js
+node integral/pen-row-voices-audit.js --split-tip
+node integral/score-local-audit.js --pen-rest-split-tip --system-bars --flag-trial
+node integral/score-flag-trial-audit.js --pen-rest-split-tip
+```
