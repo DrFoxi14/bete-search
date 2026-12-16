@@ -1539,3 +1539,28 @@ Cele două capete noi sunt separate de tije. Nicio legătură peste un gol nu ad
 | Număr de grinzi incompatibil cu referința | 259 | 256 |
 
 Localizările false rămân 349 la capete, 321 la tije și 35 la grinzi. Relațiile greșite rămân 9 cap–tijă și 16 tijă–grindă. Cele trei numărători recuperate sunt alternative compatibile. Ambele grupuri noi au lista de evenimente ritmice goală. Raportul celor 49 de grupuri condiționale rămâne identic, fără erori observate.
+
+### Tija interpretată ca bară de măsură
+
+Se rulează `sh integral/beam-bar-crossing.sh` după `beam-flag-end`. La o extremitate a presupusei bare, trei ramuri au capetele libere. Cele exterioare încadrează ramura capului. La cealaltă extremitate, un traseu continuă pe ambele părți prin aceeași joncțiune. Detectorul urmărește fiecare ieșire până la o tijă și cere o singură rută admisibilă pe fiecare parte. Bucle locale se păstrează în graf. Eliminarea lor doar în test lasă rezultatul neschimbat. Introducerea unei a doua rute echivalente retrage grupul.
+
+Pe W‑47, bara falsă se suprapunea tijei 324, iar un cap fals cădea pe grinda 458. Cele patru tije 322, 323, 324 și 325 corespund capetelor 379, 382, 381 și 619. Grinda are 518/521 de eșantioane în mască. Linia suplimentară 483 are 23/23, iar centrul capului nou intră în masca 381. Interpretarea anterioară și referințele la limita de măsură sunt recuperabile din istoric. Auditul reface exact starea precedentă pe fiecare pagină. Cele 28 de întreruperi ale dovezilor retrag ipoteza. Funcția comună de retragere a unei bare păstrează identice cele 30 de fișiere ale etapei `bar-chords`.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 284 | 285 |
+| Perechi lipsă integral în grupuri cu grinzi | 1 | 0 |
+| Capete principale din 2 542 | 2 244 | 2 245 |
+| Localizări false ale capetelor | 349 | 348 |
+| Tije din 2 337 | 2 181 | 2 182 |
+| Grinzi din 703 | 565 | 566 |
+| Linii suplimentare din 717 | 332 | 333 |
+| Bare false | 18 | 17 |
+| Steaguri false | 117 | 116 |
+| Relații cap–tijă din 2 540 | 2 215 | 2 216 |
+| Relații tijă–grindă din 1 902 | 1 548 | 1 552 |
+| Număr de grinzi incompatibil cu referința | 256 | 253 |
+
+Zero perechi lipsă integral înseamnă că pentru fiecare relație cap–tijă adnotată într-un grup cu grinzi este localizat cel puțin unul dintre cele două simboluri. Rămân 85 de capete lipsă, 9 tije lipsă și 9 legături lipsă între simboluri deja localizate în aceste grupuri. Toate cele 85 de capete sunt pline. La 33 măștile capului și tijei se suprapun, iar la 52 nu au pixeli comuni. În afara grupurilor cu grinzi lipsesc încă integral 140 de perechi.
+
+Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate. Pentru grupul nou nu se emit durate. Auditul structural nu certifică metrul, alterările sau reconstituirea completă a paginii.
