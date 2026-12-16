@@ -3249,3 +3249,29 @@ false rămân 255 la capete și 18 la grinzi. Varianta ritmică de referință
 e disponibilă pentru 1850 din 1999 de tije evaluabile și nu e exclusă
 în niciunul dintre aceste 1850 de cazuri în modelul de dovezi.
 Acoperirea alternativelor nu demonstrează unicitatea reconstrucției.
+
+### Două bucle pe traseul comun al unui grup
+
+După pen-fragment, rulați `sh integral/pen-lenses.sh`. În stratul de
+relații, patru tije consecutive au două bucle interioare unite prin
+cerneală. Două trasee distincte ajung la extremitatea grupului. Masele
+libere se intercalează cu tijele interioare în ordinea portativului.
+Ordinea propune asocierea peste alb, fără a proba contactul. Ipoteza
+păstrează lectura anterioară și graful original. Testul verifică
+independența de semnalul anterior de punte și de sensul de parcurgere,
+apoi retrage separat o masă, suportul tijei și cerneala punții.
+
+Pe W-47, cele două capete atribuite inițial buclelor au fost mutate.
+Pe V1, capetele corecte cresc de la 2342 la 2344, iar localizările false
+scad de la 255 la 253. Legăturile cap–tijă cresc de la 2320 la 2322.
+Evaluatorul acordă unui singur traseu comun ambele grinzi de referință
+(636 → 638) și cele opt incidențe (1684 → 1692). Cele 18 grinzi false
+și cele 15 legături tijă–grindă greșite rămân. Această potrivire nu
+demonstrează separarea fizică a grinzilor.
+
+În stratul muzical, o singură variabilă impune aceeași multiplicitate
+pe întregul grup. Toate cele trei variante 0, 1, 2 rămân admisibile.
+Pe intervalul afectat, opțiunile de voci cresc de la 4 la 34, inclusiv
+toate cele anterioare. În modelul de dovezi, 1854 din 2001 de tije
+evaluabile admit lectura de referință, față de 1850 din 1999. Cele
+147 de lecturi absente și ambiguitățile rămân deschise.

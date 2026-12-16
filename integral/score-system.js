@@ -15,7 +15,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	}
 	const gaps=new Map()
 	for(const b of r.beams){
-		const choices=[{take:0},{take:1}]
+		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
 		if(allowUnlinked)for(const p of r.openBeamContacts||[])if(p.beam===b.id){
 			for(const {stem} of p.contacts){
 				if(gaps.has(stem)||r.beams.some(t=>t.stems.includes(stem)))throw Error('Conflicting optional beam contact')
@@ -100,7 +100,8 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if(sorted(s.beams).join()!==sorted(bars).join())block(s.staff,'beam-contact',s.id,points)
 		// A listed count can depend on a contact absent from this graph.
 		// In the counterfactual model expose that debt on the choice itself.
-		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-bars.length):0
+		const capacity=r.beams.filter(b=>bars.includes(b.id)).reduce((n,b)=>n+Math.max(...(b.multiplicity||[1])),0)
+		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-capacity):0
 		const optional=gaps.get(s.id)
 		const run=runs.get(s.id)
 		if(run){
