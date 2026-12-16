@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict')
 const {sampled}=require('./anchor-cycle')
 const {candidates,apply,forced}=require('./score-beam-witness')
+const group=require('./score-group-fill')
 let cases=0
 for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn<4;turn++){
 	const im={width:80,height:80,v:new Uint8Array(6400)},nodes=[],edges=[]
@@ -29,6 +30,28 @@ for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn
 	const links={beamStem:stems.map(s=>({beamId:0,stemId:s.id})),headStem:stems.map(s=>({stemId:s.id,headId:s.id,hollow:!s.id}))}
 	const r={frame:{d:[[1,0],[0,1],[-1,0],[0,-1]][turn]},staves:[],barlines:[],symbols:[],signals:[],links,heads,stems,beams:[{id:0,stems:[0,1],lineIds:[2]}]}
 	const input={res:{lines:[],graph:{nodes,edges}},relations:r}
+	const trial=structuredClone(input)
+	for(const h of trial.relations.heads){
+		h.hollow=null
+		h.alternatives=[{fill:'unresolved'},{source:'preserved'}]
+	}
+	const proposed=group.candidates(trial,im)
+	assert.equal(proposed.length,2)
+	for(const p of proposed)assert.equal(p.proofs[0].witnesses.length,4)
+	const optional=structuredClone(trial)
+	for(const s of optional.relations.stems)s.alternatives=[{beamCount:0}]
+	assert.deepEqual(group.candidates(optional,im),[])
+	const broken=structuredClone(trial)
+	broken.relations.links.beamStem.pop()
+	assert.deepEqual(group.candidates(broken,im),[])
+	const projected=structuredClone(trial)
+	for(const p of proposed)group.apply(projected,p)
+	for(const h of projected.relations.heads){
+		assert.equal(h.hollow,false)
+		assert.equal(h.duration,null)
+		assert.deepEqual(h.alternatives,[{source:'preserved'}])
+	}
+	assert.deepEqual(group.candidates(projected,im),[])
 	const result=candidates(input,im)
 	assert.equal(result.length,1)
 	stems[1].alternatives=[{beamCount:0}]
@@ -39,6 +62,7 @@ for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn
 	delete r.beams[0].optionalRung
 	const [x,y]=xy(e)
 	im.v[y*80+x]=0
+	assert.deepEqual(group.candidates(trial,im),[])
 	assert.deepEqual(candidates(input,im),[])
 	im.v[y*80+x]=255
 	const prior=structuredClone(heads[0])

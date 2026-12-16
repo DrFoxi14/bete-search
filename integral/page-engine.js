@@ -16,7 +16,7 @@ flag-review row-events beam-end flag-pair group-review quarter-fork port-path fl
 flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
 row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
 interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
-row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill
 `.trim().split(/\s+/)
 const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint rest-junction'.split(' '))
 const pen=k=>require('./pen-'+k)
@@ -36,7 +36,7 @@ function advance(k,input,im,motifs){
 		for(const p of pen('shaft-path').paths(input,im,k==='port-path'))r.stems.find(t=>t.id===p.stem).inkPath=p
 		return false
 	}
-	const mod=k==='beam-witness'?require('./score-beam-witness'):pen(k)
+	const mod=['beam-witness','group-fill'].includes(k)?require('./score-'+k):pen(k)
 	switch(k){
 	case 'transfer':{
 		const n=r.signals.length

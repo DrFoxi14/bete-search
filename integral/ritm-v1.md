@@ -769,3 +769,18 @@ node integral/score-beam-witness-test.js
 node integral/score-beam-witness-audit.js
 node integral/score-local-audit.js --pen-beam-witness --system-bars
 ```
+
+### Capete ambigue în același grup cu grindă
+
+În `pen-group-fill`, ambele tije pot avea capete cu umplere ambiguă. Verificarea cere un drum continuu prin grindă și legături reciproce. Se rezolvă ecuațiile de incidență în variantele strictă și relaxată, apoi se repetă fără observațiile de umplere ale întregii pagini. În toate patru, tija vecină trebuie să impună grinda prin propria ecuație. Toate propunerile se calculează înainte de aplicare. Se păstrează starea anterioară și durata rămâne deschisă.
+
+Pe V1, 52 de capete de pe 50 de tije trec condiționat la plin. Toate cele 52 au umplerea și legătura cu tija confirmate. Dintre capetele adnotate pline deja localizate, 315 rămân ambigue față de 367 anterior. Cele 24 citite ca goale constituie o problemă separată.
+
+Dintre 77 de trasee, 72 au confirmarea tuturor legăturilor cu tijele și a unei grinzi comune a cărei mască intersectează fiecare muchie a punții. Aceste trasee acoperă 47 dintre cele 52 de capete. Pe W04 lipsește confirmarea unui proprietar, pe W43 două trasee nu au o grindă de referință comună tuturor capetelor, iar pe W47 două trasee nu trec verificarea printr-o singură mască. Adnotările sunt utilizate exclusiv în audit.
+
+Nu se modifică localizările, cele 360 de grupuri complete structural din 471 sau cele 34 de intervale cu lectură locală unică verificată. Toate potrivirile anterioare se păstrează pentru ambele delimitări și cele trei modele de durată.
+
+```sh
+node integral/score-beam-witness-test.js
+node integral/score-group-fill-audit.js
+```
