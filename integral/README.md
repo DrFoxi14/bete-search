@@ -3559,3 +3559,11 @@ Pe W-46 și W-48 dispar două tije false, de la 215 la 213 pe V1. Cele 2.232 tij
 După etapa precedentă, `sh integral/pen-twin-face.sh` urmărește trei căi între două joncțiuni. Două regiuni adiacente susțin împreună lectura de cap gol. Se verifică separat capătul tijei și traseul care continuă în afara conturului. Interpretările de umplere rămân condiționale.
 
 Pe W-40 și W-46 apar trei lecturi suplimentare. Pe V1, 2.233 de tije sunt localizate, cu 212 false. Se păstrează relațiile corecte precedente. Din 114 capete goale simple, 111 au lectura ritmică corectă între opțiuni. Auditul general găsește 1.884 de citiri disponibile, 128 absente și zero excluderi dintre cele disponibile. Rămâne un conflict temporal. Trec 364 de scene și 12 variante sintetice.
+
+### Punct separat sau prins în contur
+
+După etapa precedentă, `sh integral/pen-ring-dot.sh` verifică trei suporturi posibile pentru un punct de prelungire. O ramură bifurcată continuă marginea capului, o pată comună are un lob exterior sau o pată izolată urmează conturul împărțit de o linie suplimentară. Ordinea se verifică în raport cu portativul. Fiecare suport admite și citirea fără punct.
+
+Pe cele 15 pagini apar trei propuneri pe W-46. Fiecare punct cade în masca exactă a punctului adnotat la capul corespunzător. Eliminarea martorilor din copia imaginii anulează propunerea. Evaluatorul standard numără doar pete separate și crește de la 161 la 162, cu aceleași 17 false. Auditul general de dovezi trece de la 1.884 la 1.886 citiri disponibile, 126 absente și zero excluderi dintre cele disponibile. Rămâne un conflict temporal. Trec 364 de scene și 12 variante sintetice.
+
+Citirea corectă apare pentru toate cele 114 note simple cu cap gol. Doar 51 au o singură lectură și structură simplă. Dintre cele 63 cu alternative, 34 diferă numai prin umplere, 20 numai prin punct, 6 prin ambele, una implică și o grindă iar două permit neatribuirea. Trei structuri au încă legături suplimentare. Acoperirea domeniilor locale nu demonstrează o soluție globală.

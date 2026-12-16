@@ -4,12 +4,13 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
+const ringDot=process.argv.includes('--pen-ring-dot')
 const twin=process.argv.includes('--pen-twin-face')
 const rim=process.argv.includes('--pen-rim-shaft')
-const {candidates,apply}=require(twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
+const {candidates,apply}=require(ringDot?'./pen-ring-dot':twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
+const stages=ringDot?['pen-twin-face','pen-ring-dot']:twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
@@ -29,9 +30,13 @@ for(const page of pages){
 		for(const [id,ref] of a.trace.stems)assert.equal(new Map(b.trace.stems).get(id),ref)
 		for(const key of ['heads','beams','flagLinks','ledgerIds'])assert.deepEqual(a.trace[key],b.trace[key])
 	}else assert.deepEqual(a.trace,b.trace)
-	for(const k of ['bars','beams','ledgers','dots','flags'])assert.deepEqual(a.e[k],b.e[k])
+	for(const k of ['bars','beams','ledgers','flags'])assert.deepEqual(a.e[k],b.e[k])
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const proofs=candidates(a.d,im)
+	const isolated=ringDot?proofs.filter(p=>p.kind==='masă').length:0
+	for(const k of ['hyp','tp','found'])assert.equal(a.e.dots[k]+isolated,b.e.dots[k])
+	assert.equal(a.e.dots.fp,b.e.dots.fp)
+	assert.deepEqual(a.e.dots.fpSrc,b.e.dots.fpSrc)
 	const added=proofs.filter(p=>p.replacement).length
 	const expected=structuredClone(a.e.stemBeam)
 	expected.beamCount.n+=added
@@ -60,6 +65,15 @@ for(const page of pages){
 		assert.equal(head.cls,'noteheadHalf')
 		assert(head.out.includes(stem))
 		const dots=head.out.filter(i=>byId.get(i).cls==='augmentationDot').length
+		if(ringDot){
+			const {maskAt}=require('../tools/muscima/mung')
+			assert.equal(dots,1)
+			const target=head.out.map(i=>byId.get(i)).find(t=>t.cls==='augmentationDot')
+			assert(maskAt(target,Math.round(p.x),Math.round(p.y)))
+			const v=im.v.slice()
+			v[Math.round(p.x)+im.width*Math.round(p.y)]=0
+			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head))
+		}
 		const fits=o=>o.hollow&&o.d===dots&&!o.flag&&!o.count&&o.reading!=='unassigned'
 		assert(!a.ev.find(t=>t.stem===(p.keep??p.stem)).options.some(fits))
 		const event=b.ev.find(t=>t.stem===(p.keep??p.stem))
