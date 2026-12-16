@@ -3,7 +3,7 @@ const assert=require('assert/strict')
 const root='../data/int-results/'
 const read=s=>require(root+s+'.json')
 const prior=read('rhythm-census-flank-dots')
-const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks','row-fork-hooks','split-tip-hooks']
+const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks','row-fork-hooks','split-tip-hooks','open-fork-hooks']
 const last=chain.find(s=>process.argv.includes('--'+s))||chain[0]
 const stages=['port-hooks',...chain.slice(0,chain.indexOf(last)+1)]
 const next=read('rhythm-census-'+stages.at(-1))
@@ -18,6 +18,16 @@ for(const [i,t] of prior.reference.entries()){
 		continue
 	}
 	assert(!t.complete)
+	if(match.openBridge){
+		const refs=match.ink.map(a=>a.ref)
+		assert(!q.complete&&q.absent.beams.length)
+		assert.deepEqual(q,{...t,issues:['competing-count','grindă-ambiguă'],absent:{...t.absent,
+			beams:t.absent.beams.filter(i=>!refs.includes(i)),
+			sb:t.absent.sb.filter(([s,i])=>s!==match.stem||!refs.includes(i))}})
+		assert.equal(t.absent.sb.length-q.absent.sb.length,refs.length)
+		assert.equal(t.absent.beams.length-q.absent.beams.length,refs.length)
+		continue
+	}
 	assert.equal(q.complete,!match.conflict)
 	for(const key of ['heads','stems','beams','matches'])assert.deepEqual(q[key],t[key])
 	assert.deepEqual(t.absent.beams,match.ink.map(a=>a.ref))
@@ -34,7 +44,7 @@ for(const [i,t] of prior.reference.entries()){
 	}else assert.deepEqual(q.issues,[...new Set([...t.issues,'competing-count'])].sort())
 	gained.push({page:q.page,stems:q.stems,beams:q.beams})
 }
-assert.equal(gained.length,changes.filter(c=>!c.conflict).length)
+assert.equal(gained.length,changes.filter(c=>!c.conflict&&!c.openBridge).length)
 assert.equal(next.sum.complete,prior.sum.complete+gained.length)
 for(const key of ['verified','events','missing','ambiguous','wrongValue','conflicts'])assert.equal(next.sum[key],prior.sum[key])
 assert.deepEqual(prior.report.filter(g=>g.complete),next.report.filter(g=>g.complete&&!gained.some(t=>t.page===g.page&&t.beams.join()===g.components[0].join())))

@@ -89,8 +89,8 @@ for(const page of pages){
 				assert(current.alternatives.some(q=>q.beamCount===1))
 				continue
 			}
-			if(p.shared||name==='row-fork-hooks'){
-				if(!p.shared){
+			if(p.openBridge||p.shared||name==='row-fork-hooks'){
+				if(!p.shared&&!p.openBridge){
 					assert(t.before.stem.alternatives.some(q=>q.beamCount===2))
 					assert(r.signals.some(q=>q.kind==='grindă-ambiguă'&&q.stems.includes(p.stem)))
 				}
@@ -141,7 +141,7 @@ for(const page of pages){
 			assert(overlap)
 			conflict={peer:peer.id,primary,overlap}
 		}
-		report.push({page,ink,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
+		report.push({page,ink,openBridge:p.openBridge,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		if(p.normalizePeer){
 			const i=r.stems.findIndex(s=>s.id===p.peer)
 			assert.equal(r.stems[i].beamCount,1)

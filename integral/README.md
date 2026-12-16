@@ -2514,3 +2514,24 @@ Pe 15 pagini sunt 307/471 componente complete structural, 589/703 grinzi cu 28 f
 Rulare cu `sh integral/split-tip-hooks.sh` după `row-fork-hooks`. Ramura independentă pleacă din masa tijei, întâlnește un rând și se termină în două vârfuri libere. Rândul închide circuitul prin tija vecină și grinda principală. Pe ambele tije existau deja citirile 1 și 2. Câmpul de numărare urmează acum incidențele explicite. Am păstrat citirile alternative și starea anterioară. Pe tija vecină, varianta 2 nu are suport în acest graf. Ambele durate rămân deschise.
 
 Pe W-01, grinda 511 are 56/56 eșantioane în mască. Pe V1 sunt 308/471 componente complete structural, 590/703 grinzi cu 28 false, 1590 legături cu 16 greșite și 79 neverificabile. Numărătorile și cele 180 de grupuri verificate ritmic nu se schimbă. Cele opt întreruperi și 15 transpuneri au trecut. Rapoarte în `data/int-results/split-tip-hooks.json` și `data/int-results/rhythm-census-split-tip-hooks.json`.
+
+### Ramură bifurcată pe o tijă cu punte deschisă
+
+Rulare cu `sh integral/open-fork-hooks.sh` după `split-tip-hooks`. La ultima joncțiune înaintea capătului liber al tijei, o ramură se desparte în două vârfuri libere. Recunoașterea precedentă raportează grinda comună pe imagine, fără drum prin schelet. Semnalul de ambiguitate blochează proiecția ritmică a întregului grup. Numărul grupurilor proiectate fără verificare scade de la 41 la 40. Cele 180 de grupuri verificate și cele 484 de evenimente rămân neschimbate.
+
+Pe W-21, grinda 412 are 23/27 eșantioane în mască și asocierea cu tija 247 corespunde adnotării. Măștile acestor două simboluri nu se ating. Există un traseu în imaginea completă, care poate folosi și altă cerneală. Grinda 413 din același grup lipsește încă. La fel, rămân nerezolvate 415 și 444 pe W-21, 371 pe W-38 și 332 pe W-45 în categoria grupurilor deja detectate cu lipsuri exclusiv de grinzi parțiale și legături.
+
+Pe V1 sunt 591/703 grinzi cu 28 false, 1591/1902 legături cu 16 greșite și 79 neverificabile. Numărătorile sunt 1696 exacte, 306 ambigue care includ adevărul și 219 greșite. Rămân 308/471 componente complete structural. Testele au inclus cinci întreruperi, transpunerile tuturor paginilor, revenirea exactă la graful anterior și verificarea solverului. Rezultatele sunt în `data/int-results/open-fork-hooks.json` și `data/int-results/rhythm-census-open-fork-hooks.json`.
+
+### Contact între măști și conectivitate pe pagină
+
+Auditul `beam-mask-connectivity.js` compară cele 1902 de legături cu `beam-contact-audit.js` și verifică fiecare pereche exact o dată. În raportul `data/int-results/beam-mask-connectivity-open-fork-hooks.json`, câmpul `missing` privește grinda, iar `linkFound` privește incidența. Folosim vecinătatea de opt pixeli pe imaginea originală. Un portativ poate uni simboluri distincte.
+
+| Relația între măști | Legături recuperate | Legături lipsă |
+| --- | ---: | ---: |
+| Suprapunere | 1289 | 190 |
+| Adiacență fără suprapunere | 105 | 14 |
+| Conectate numai prin altă cerneală | 190 | 96 |
+| Componente separate pe pagină | 7 | 11 |
+
+Dintre cele 45 de grinzi lipsă cu un singur proprietar adnotat, 34 se suprapun cu tija, două sunt adiacente, patru sunt conectate prin altă cerneală și cinci sunt complet separate. Toate cele cinci separate sunt pe W-21, inclusiv 415 și 444. Cele trei recuperări precedente, 362 pe W-38, 289 pe W-48 și 511 pe W-01, au drum local între pixelii exclusivi ai celor două măști. Aceste măsurători folosesc adnotările exclusiv în audit.

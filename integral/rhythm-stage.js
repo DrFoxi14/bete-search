@@ -19,15 +19,15 @@ for(const page of pages){
 		if(proof)closures.set(signal,proof)
 	}
 	const result=projection(base.relations,current.relations,closures)
-	const output=['-exterior-beams','-exterior-arms','-row-beam-hooks','-gap-fork','-gap-mass','-gap-row','-gap-interval','-gap-chord','-flag-row-cycle','-flag-conflicts','-paired-chord-arms','-outer-chord-dots','-peer-dots','-ledger-cross','-span-dots','-row-tip','-flank-dots','-port-hooks','-port-ownership','-circuit-hooks','-return-hooks','-paired-cycle-hooks','-rim-hooks','-shaft-end-hooks','-row-fork-hooks','-split-tip-hooks'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
-	if(suffix==='-flag-conflicts'||suffix==='-paired-chord-arms'||suffix==='-outer-chord-dots'||suffix==='-peer-dots'||suffix==='-ledger-cross'||suffix==='-span-dots'||suffix==='-row-tip'||suffix==='-flank-dots'||suffix==='-port-hooks'||suffix==='-port-ownership'||suffix==='-circuit-hooks'||suffix==='-return-hooks'||suffix==='-paired-cycle-hooks'||suffix==='-rim-hooks'||suffix==='-shaft-end-hooks'||suffix==='-row-fork-hooks'||suffix==='-split-tip-hooks'){
+	const output=['-exterior-beams','-exterior-arms','-row-beam-hooks','-gap-fork','-gap-mass','-gap-row','-gap-interval','-gap-chord','-flag-row-cycle','-flag-conflicts','-paired-chord-arms','-outer-chord-dots','-peer-dots','-ledger-cross','-span-dots','-row-tip','-flank-dots','-port-hooks','-port-ownership','-circuit-hooks','-return-hooks','-paired-cycle-hooks','-rim-hooks','-shaft-end-hooks','-row-fork-hooks','-split-tip-hooks','-open-fork-hooks'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
+	if(suffix==='-flag-conflicts'||suffix==='-paired-chord-arms'||suffix==='-outer-chord-dots'||suffix==='-peer-dots'||suffix==='-ledger-cross'||suffix==='-span-dots'||suffix==='-row-tip'||suffix==='-flank-dots'||suffix==='-port-hooks'||suffix==='-port-ownership'||suffix==='-circuit-hooks'||suffix==='-return-hooks'||suffix==='-paired-cycle-hooks'||suffix==='-rim-hooks'||suffix==='-shaft-end-hooks'||suffix==='-row-fork-hooks'||suffix==='-split-tip-hooks'||suffix==='-open-fork-hooks'){
 		const {domains}=require('./beam-domains')
 		output.beamDomains=domains(ctx.r,output.groups)
 		const ids=output.beamDomains.flatMap(d=>d.beams.filter(b=>d.solutions.some(q=>!q.required.includes(b.id))).map(b=>b.id))
 		const paths=require('./beam-port-paths').paths(ctx,im,ids)
 		output.inkDomains=domains(ctx.r,output.groups,paths)
 	}
-	if(suffix==='-row-tip'||suffix==='-flank-dots'||suffix==='-port-hooks'||suffix==='-port-ownership'||suffix==='-circuit-hooks'||suffix==='-return-hooks'||suffix==='-paired-cycle-hooks'||suffix==='-rim-hooks'||suffix==='-shaft-end-hooks'||suffix==='-row-fork-hooks'||suffix==='-split-tip-hooks'){
+	if(suffix==='-row-tip'||suffix==='-flank-dots'||suffix==='-port-hooks'||suffix==='-port-ownership'||suffix==='-circuit-hooks'||suffix==='-return-hooks'||suffix==='-paired-cycle-hooks'||suffix==='-rim-hooks'||suffix==='-shaft-end-hooks'||suffix==='-row-fork-hooks'||suffix==='-split-tip-hooks'||suffix==='-open-fork-hooks'){
 		const {solve}=require('./augmentation')
 		output.augmentation=output.groups.filter(g=>g.events.length).map(g=>({members:g.members,result:solve(g,ctx.r.signals)}))
 	}
