@@ -3293,3 +3293,19 @@ corecte cresc de la 2322 la 2323, capetele false scad de la 253 la 252,
 iar tijele false de la 234 la 233. Rămân 2344 capete și 2222 tije
 localizate corect. Lectura de referință este disponibilă pentru 1855
 din 2002 tije evaluabile, fără excluderi în modelul de dovezi.
+
+### Două trasee care închid hârtia între mase
+
+După pen-common, rulați `sh integral/pen-return-cell.sh`. Verificarea
+cere două perechi de ramuri prin aceeași joncțiune, două căi distincte
+spre cealaltă masă și o regiune albă închisă în imagine. O a doua
+verificare caută o ieșire din regiune folosind ca frontieră numai
+pixelii confirmați ai căilor și maselor. Portativele rămân intacte.
+
+Pe W-46, referința identifică un diez. Motorul păstrează semnul
+nedecis și cele două evenimente concurente. Nu aplică o alterație.
+Pe V1, capetele false scad de la 252 la 250 și tijele false de la
+233 la 231. Se păstrează toate localizările corecte și opțiunile
+de voci anterioare. Auditul inversează muchiile și testează separat
+întreruperea unei căi și modificarea regiunii albe în memorie.
+Cele două etape lasă intacte cele 84 de scene din pen-scenes-test.

@@ -4,14 +4,16 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {candidates}=require('./pen-common')
+const cell=process.argv.includes('--pen-return-cell')
+const [base,stage]=cell?['pen-common','pen-return-cell']:['pen-lenses','pen-common']
+const {candidates}=require('./'+stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
 const totals=[{},{}],changes=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const {voices}=require("./score-voice-identity")
-	const before=voices('pen-lenses',page),after=voices('pen-common',page)
+	const before=voices(base,page),after=voices(stage,page)
 	const equal=require('node:util').isDeepStrictEqual
 	for(const side of before.sides){
 		const now=after.sides.find(t=>t.staff===side.staff&&equal(t.events,side.events)&&equal(t.bars,side.bars))
@@ -19,7 +21,7 @@ for(const page of pages){
 		const indices=side.ids.map(id=>now.ids.findIndex(x=>equal(x,id)))
 		for(const opt of side.options)assert(now.options.some(q=>equal(opt,{...q,picks:indices.map(i=>q.picks[i])})))
 	}
-	const [a,b]=['pen-lenses','pen-common'].map((name,i)=>{
+	const [a,b]=[base,stage].map((name,i)=>{
 		const dir=root+'integral-'+name
 		const trace={},e=evalPage(page,dir,trace)
 		const counts={stems:e.stems.found,falseStems:e.stems.fp.length,heads:e.heads.tpMain,falseHeads:e.heads.fp.length,headStem:e.headStem.recalled,beams:e.beams.found,falseBeams:e.beams.fp.length,stemBeam:e.stemBeam.recalled,
@@ -28,16 +30,16 @@ for(const page of pages){
 		return {data:read('integral-'+name+'/'+page),e,trace}
 	})
 	const r=b.data.relations,old=a.data.relations
-	const signals=r.signals.filter(t=>t.source==='pen-common')
-	const retired=read('score-pen-common/'+page+'.retired')
-	const prior=read('score-pen-lenses/'+page+'.evidence'),events=read('score-pen-common/'+page+'.evidence')
+	const signals=r.signals.filter(t=>t.source===stage)
+	const retired=read('score-'+stage+'/'+page+'.retired')
+	const prior=read('score-'+base+'/'+page+'.evidence'),events=read('score-'+stage+'/'+page+'.evidence')
 	for(const t of prior){
 		const now=events.find(u=>u.stem===t.stem)
 		if(!now){
 			assert(retired.some(q=>equal(q.event,t)))
 			continue
 		}
-		if(now.priorAnchor?.symbol!==undefined){
+		if(!cell&&now.priorAnchor?.symbol!==undefined){
 			assert.deepEqual(now.priorAnchor.event,t)
 			continue
 		}
@@ -60,21 +62,35 @@ for(const page of pages){
 		if(k!=='beams')for(const key of ['wrong','unverifiable'])assert(b.e[k][key]<=a.e[k][key])
 	}
 	assert.equal(b.e.heads.tpMain,a.e.heads.tpMain)
-	assert.equal(a.e.heads.fp.length-b.e.heads.fp.length,signals.length)
-	assert.equal(b.e.headStem.recalled-a.e.headStem.recalled,signals.length)
+	assert.equal(a.e.heads.fp.length-b.e.heads.fp.length,cell?signals.flatMap(t=>t.prior.heads).length:signals.length)
+	assert.equal(b.e.headStem.recalled-a.e.headStem.recalled,cell?0:signals.length)
 	assert.equal(a.e.stems.found,b.e.stems.found)
-	assert.equal(a.e.stems.fp.length-b.e.stems.fp.length,signals.length)
+	assert.equal(a.e.stems.fp.length-b.e.stems.fp.length,cell?signals.flatMap(t=>t.prior.stems).length:signals.length)
 	for(const fp of b.e.stems.fp)assert(a.e.stems.fp.some(q=>equal(fp,q)))
 	assert.deepEqual(a.e.beams,b.e.beams)
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const model=read('score-pen-common/'+page+'.fill')
+	const model=read('score-'+stage+'/'+page+'.fill')
 	for(const t of signals){
 		assert(t.hypothesis)
+		assert.equal(r.symbols.find(q=>q.id===t.symbol).kind,'semn-nedecis')
+		for(const staff of t.staves)assert(model.open.some(o=>o.reason==='unresolved-mark'&&o.staff===staff&&o.ref===t.symbol))
+		if(cell){
+			for(const h of t.prior.heads)assert.deepEqual(old.heads.find(q=>q.id===h.id),h)
+			for(const stem of t.prior.stems)assert.deepEqual(old.stems.find(q=>q.id===stem.id),stem)
+			for(const f of t.proof.faces){
+				const [y,x]=a.data.res.graph.faces.find(q=>q.id===f).runs[0]
+				const offset=y*im.width+x
+				assert.equal(im.v[offset],0)
+				im.v[offset]=1
+				if(t.proof.faces.length===1)assert(!candidates(a.data,im).some(q=>q.pivot===t.proof.pivot))
+				im.v[offset]=0
+			}
+			changes.push({page,proof:t.proof})
+			continue
+		}
 		const h=r.heads.find(h=>h.id===t.proof.head)
 		assert.deepEqual(h.stems,t.stems)
 		assert.equal(h.duration,null)
-		assert.equal(r.symbols.find(q=>q.id===t.symbol).kind,'semn-nedecis')
-		for(const staff of t.staves)assert(model.open.some(o=>o.reason==='unresolved-mark'&&o.staff===staff&&o.ref===t.symbol))
 		for(const id of t.stems){
 			const event=events.find(e=>e.stem===id)
 			assert.deepEqual(event.heads,[h.id])
@@ -90,7 +106,7 @@ for(const page of pages){
 	}
 	assert.deepEqual(candidates(a.data,im),signals.map(t=>t.proof))
 	for(const t of signals){
-		const e=a.data.res.graph.edges[t.proof.paths[1][0]]
+		const e=a.data.res.graph.edges[(t.proof.paths||t.proof.routes)[1][0]]
 		for(const [x,y] of e.points)im.v[Math.round(x)+Math.round(y)*im.width]=0
 	}
 	assert.deepEqual(candidates(a.data,im),[])
@@ -98,10 +114,10 @@ for(const page of pages){
 const subset=(after,before)=>{
 	for(const t of after)assert(before.some(q=>q.page===t.page&&q.stem===t.stem),JSON.stringify(t))
 }
-const old=read('score-pen-lenses/audit')
-for(const [i,t] of read('score-pen-common/audit').entries())subset(t.errors,old[i].errors)
-const a=read('score-pen-lenses/evidence-audit'),b=read('score-pen-common/evidence-audit')
+const old=read('score-'+base+'/audit')
+for(const [i,t] of read('score-'+stage+'/audit').entries())subset(t.errors,old[i].errors)
+const a=read('score-'+base+'/evidence-audit'),b=read('score-'+stage+'/evidence-audit')
 assert.equal(b.stats.excluded,0)
 subset(b.absent,a.absent)
 console.table(totals)
-fs.writeFileSync(root+'integral-pen-common/audit.json',JSON.stringify({totals,changes},null,'\t'))
+fs.writeFileSync(root+'integral-'+stage+'/audit.json',JSON.stringify({totals,changes},null,'\t'))

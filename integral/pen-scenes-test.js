@@ -16,6 +16,13 @@ for(const [kind,open,slope] of cases){
 	for(const {width,shift,lean} of variants)for(let turn=0;turn<4;turn++){
 		const scene=draw(kind,{open,slope,width,turn,shift,lean}),{res,relations}=extract(scene)
 		const {size,v,layers}=scene,original=v.slice()
+		if(process.argv.includes('--competing')){
+			const input={res,relations},im={width:size,height:size,v}
+			for(const name of ['pen-common','pen-return-cell']){
+				assert.deepEqual(require('./'+name).candidates(input,im),[],name+' changed '+kind)
+				assert.deepEqual(v,original)
+			}
+		}
 		const m=motifs(res,relations.staves,{width:size,height:size,v})
 		function evaluate(m){
 			const {notes,pairs,flags}=m
