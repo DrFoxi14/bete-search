@@ -34,6 +34,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		for(const t of signals.filter(t=>t.source==='pen-reversal')){
 			for(const staff of t.staves)block(staff,'open-anchor',s.id)
 		}
+		if(signals.some(t=>t.source==='pen-chord'))block(s.staff,'open-chord',s.id,points)
 		if(signals.some(t=>t.source==='pen-anchor'))block(s.staff,'open-anchor',s.id)
 		if(signals.some(t=>t.source==='pen-bridge'||t.source==='pen-open'))block(s.staff,'open-bridge',s.id,points)
 		const flags=signals.filter(t=>t.kind==='steag-ambiguu')

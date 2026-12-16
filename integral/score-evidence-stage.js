@@ -6,7 +6,7 @@ const {evidence}=require('./score-evidence')
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
-	if(process.argv.includes('--pen-reversal')){
+	if(process.argv.includes('--pen-reversal')||process.argv.includes('--pen-chord')){
 		const {relations:r}=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8'))
 		const changed=r.signals.filter(t=>t.source==='pen-reversal')
 		if(changed.length){
