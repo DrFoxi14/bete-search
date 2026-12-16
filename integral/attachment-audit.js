@@ -7,11 +7,12 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
+const rest=process.argv.includes('--rest-hook')
 const grid=process.argv.includes('--grid-cycle')
 const ring=process.argv.includes('--return')
 const fork=process.argv.includes('--fork')
-const ownership=grid||fork||process.argv.includes('--ownership')
-const stage=grid?'grid-cycle':ring?'return':fork?'fork':ownership?'ownership':'attachment'
+const ownership=rest||grid||fork||process.argv.includes('--ownership')
+const stage=rest?'rest-hook':grid?'grid-cycle':ring?'return':fork?'fork':ownership?'ownership':'attachment'
 const totals=[{},{}],report=[]
 const ids=a=>[...a].sort((a,b)=>a-b)
 function same(a,b){
@@ -45,7 +46,7 @@ function diagnose(c,a,{relations:r,trace}){
 	return {heads:c.heads,issues,stems:local.map(v=>v.id),beams:bars.map(v=>v.id)}
 }
 for(const page of pages){
-	const [old,next]=[grid?'beam-junction':ring?'fork':fork?'ownership':ownership?'attachment':'mass-cut',stage].map(name=>{
+	const [old,next]=[rest?'grid-cycle':grid?'beam-junction':ring?'fork':fork?'ownership':ownership?'attachment':'mass-cut',stage].map(name=>{
 		const dir=root+'integral-'+name,trace={},e=evalPage(page,dir,trace)
 		return {...read(dir+'/'+page),trace,e}
 	})
@@ -85,7 +86,7 @@ for(const page of pages){
 	}
 	assert.deepEqual(next.trace,old.trace)
 	if(ownership){
-		const details=grid?require('./grid-audit').verify(old,next,changes,nodes):require('./ownership-audit').verify(old,next,changes)
+		const details=rest?require('./rest-audit').verify(old,next,changes,nodes):grid?require('./grid-audit').verify(old,next,changes,nodes):require('./ownership-audit').verify(old,next,changes)
 		report.push({page,improved,remaining,diagnostics,changes,...details})
 		continue
 	}

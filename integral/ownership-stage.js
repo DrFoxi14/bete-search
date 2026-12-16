@@ -4,13 +4,14 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {release}=require('./beam-record')
+const rest=process.argv.includes('--rest-hook')
 const grid=process.argv.includes('--grid-cycle')
 const fork=process.argv.includes('--fork')
-const conflicts=grid?require('./grid-cycle').grids:fork?require('./ownership-fork').forks:require('./ownership').conflicts
-const dir='data/int-results/integral-'+(grid?'grid-cycle':fork?'fork':'ownership')
+const conflicts=rest?require('./rest-hook').hooks:grid?require('./grid-cycle').grids:fork?require('./ownership-fork').forks:require('./ownership').conflicts
+const dir='data/int-results/integral-'+(rest?'rest-hook':grid?'grid-cycle':fork?'fork':'ownership')
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
-	const base='data/int-results/integral-'+(grid?'beam-junction':fork?'ownership':'attachment')+'/'+page
+	const base='data/int-results/integral-'+(rest?'grid-cycle':grid?'beam-junction':fork?'ownership':'attachment')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const changes=conflicts(ctx,im)
@@ -52,6 +53,14 @@ for(const page of pages){
 		c.released=record.released=releaseRecord.released
 		r.signals.push({kind:'atribuire-ambiguă',heads:c.retained,stems:affected.flatMap(h=>h.stems),
 			faces:c.proof.face===undefined?[]:[c.proof.face],conflict:r.ownershipConflicts.length-1,hypothesis:true})
+	}
+	if(rest)for(const c of changes){
+		const id=1+Math.max(-1,...r.symbols.map(t=>t.id))
+		const {mass,arm,joint,shaft}=c.proof,edges=[arm,...joint,...shaft]
+		const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>edges.includes(i))).map(t=>t.id)
+		const conflict=r.ownershipConflicts.findIndex(t=>t.head===c.head&&t.proof.kind==='return-hook')
+		r.symbols.push({id,kind:'pauză-optime',staff:c.staff,edges,masses:[mass],strokes,conflict,hypothesis:true,duration:null,
+			note:'Ramură de întoarcere și traseu separat peste portativ. Citirea ca notă rămâne în istoricul conflictului.'})
 	}
 	if(grid)for(const c of changes.filter(t=>t.stems[0]===t.owners[0])){
 		const id=1+Math.max(-1,...r.symbols.map(t=>t.id))

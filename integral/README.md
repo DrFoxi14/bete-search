@@ -1092,3 +1092,23 @@ Cele trei ipoteze noi de diez au circuitele complet în măștile de referință
 | Asocieri locale alterație–cap | 12 | 13 |
 
 Auditul compară asocierile înainte și după pe fiecare pagină. Rămân 2 224 de capete principale, 2 169 de tije, 548 de grinzi, 259/471 grupuri complete structural și 12 perechi complet absente în grupurile cu grinzi. Proiecția ritmică are același raport pentru toate cele 49 de grupuri condiționate, cu zero erori observate. Numărul de relații cap–tijă greșite rămâne 9. Pentru fiecare dintre cele 32 de muchii testate, întreruperea cernelii sau revendicarea de către un simbol concurent retrage ipoteza. Am testat și inversarea traseelor, o masă întreruptă, o bară interpusă, dublarea capului țintă și existența unei alte alterații pe același cap.
+
+### Pauze de optime cu ramură de întoarcere
+
+După grid-cycle rulează `sh integral/rest-hook.sh`. Rezultatele se află în `data/int-results/rest-hook.json`, `head-confusions-rest-hook.json`, `pair-ledger-rest-hook.json` și `rhythm-rest-hook.json`.
+
+Prima ipoteză, bazată pe prezența unei ramuri laterale, includea și note reale. Pe W-21, capul candidat 13 cade pe tija adnotată 195 a notei 47. Retragerea întregii perechi ar fi pierdut o tijă corectă. Detectorul păstrează această pereche nerezolvată.
+
+În stratul de relații căutăm două trasee cu origine în aceeași masă de cerneală. O ramură revine spre începutul portativului și spre rândul anterior. Celălalt traseu ajunge fără bifurcație proprie la terminația opusă. Portativul continuă în ambele sensuri la o intersecție interioară sau la două contacte terminale pe rânduri distincte. Ordinea este definită în cadrul portativului. Nu impunem nicio înclinare a tijei. Pe W-33 o muchie are și eticheta rândului dar numai ramura are eșantioane proprii pe ea. Verificarea urmărește și legătura interioară a ramurii cu masa. Graful și imaginea inițială rămân intacte.
+
+| V1, 15 pagini | grid-cycle | rest-hook |
+| --- | ---: | ---: |
+| Capete false | 371 | 362 |
+| Tije false | 344 | 335 |
+| Relații cap–tijă neverificabile | 433 | 424 |
+| Capete false pe pauze | 69 | 60 |
+| Dintre acestea, pe pauze de optime | 32 | 23 |
+
+Auditul confirmă nouă pauze de optime distincte pe portativele corecte, șase pe W-21, două pe W-33 și una pe W-43. Din eșantioanele traseelor, 565/567 sunt în măști. Din pixelii maselor, 1 033/1 088 sunt în măști. Aceste proporții măsoară suprapunerea dovezilor selectate cu adnotările. Ele nu măsoară acoperirea întregii măști. Cele nouă identificări sunt ipoteze cu durată neatribuită. Păstrăm interpretarea anterioară în istoricul conflictelor.
+
+Testele inversează traseele, introduc revendicări concurente și elimină incidențele portativului din copia de test. Fiecare dintre cele 39 de întreruperi ale cernelii retrage ipoteza asociată. Auditul pe pagini păstrează asocierile corecte existente, inclusiv 2 224 de capete, 2 169 de tije, 548 de grinzi și 259/471 grupuri complete structural. Rămân 9 legături cap–tijă greșite și 16 legături tijă–grindă greșite. Raportul ritmic al celor 49 de grupuri admise condiționat este identic cu cel al etapei grid-cycle, cu zero erori observate. Verificarea este inclusă în script.
