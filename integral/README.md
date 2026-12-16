@@ -2651,3 +2651,9 @@ Rulare cu `sh integral/shaft-chord-branches.sh` după `inner-boundaries`. Pe V1,
 Pe W-43 sunt recuperate tijele 442, 482, 644, 677 și 630 cu 1018/1020 eșantioane în măști. Cele 12 capete au 334/367. Fiecare acord are exact mulțimea de capete adnotată pentru tija sa. Retragem patru coloane care foloseau limite contestate. Arhivăm valorile anterioare și lăsăm deschise umplerea, poziția muzicală și durata. Nu deducem alte limite de măsură.
 
 Pe 15 pagini sunt 2314/2542 capete principale cu 286 false, 2209/2337 tije cu 261 false și 2291 legături cap–tijă cu una greșită și 322 neverificabile. Barele rămân 270/309 cu 12 false în loc de 17. Toate ieșirile ritmice coincid cu etapa anterioară. Verificări cu 49 de întreruperi, 49 de revendicări de către simboluri, 15 transpuneri, inversarea muchiilor și restaurare exactă. Raport în `data/int-results/shaft-chord-branches.json`.
+
+### Acorduri cu bifurcație și contact pe rând
+
+Rulare cu `sh integral/shaft-fork-return.sh` după `shaft-chord-branches`. O ramură ajunge la două vârfuri libere printr-o bifurcație independentă de rânduri. Cealaltă are o rădăcină distinctă și fie se termină pe rând, fie revine la următoarea joncțiune a tijei prin rând. Funcția muzicală a fiecărei trăsături rămâne ipotetică.
+
+Pe W-43, tija 363 primește capetele 68 și 69, iar tija 574 primește 229 și 230. Pe V1 sunt 2318/2542 capete principale cu 286 false, 2211/2337 tije cu 261 false, 2295 legături cap–tijă cu una greșită și 322 neverificabile. Rămân 270/309 bare cu 10 false. Verificarea a inclus 25 de întreruperi, 25 de revendicări concurente, 15 transpuneri și restaurarea tuturor referințelor. Raport în `data/int-results/shaft-fork-return.json`.
