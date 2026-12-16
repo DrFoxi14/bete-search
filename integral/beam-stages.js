@@ -1,6 +1,6 @@
 'use strict'
 // A single sequence for materialisation, mutation tests and reference audits.
-const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing']
+const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing','beam-row-gap']
 const detectors={
 	'beam-carriers':'carriers',
 	'beam-continuation':'continuations',
@@ -20,7 +20,8 @@ const detectors={
 	'beam-chord-release':'releases',
 	'beam-flag-span':'flagSpans',
 	'beam-flag-end':'flagEnds',
-	'beam-bar-crossing':'barCrossings'
+	'beam-bar-crossing':'barCrossings',
+	'beam-row-gap':'rowGaps'
 }
 function select(fallback='beam-carriers'){
 	const flags=stages.slice(1).filter(t=>process.argv.includes('--'+t))

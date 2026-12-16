@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
-const {stages}=require('./beam-stages').select('beam-opposite')
+const {stages,name}=require('./beam-stages').select('beam-opposite')
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -56,7 +56,8 @@ for(const page of pages){
 		assert.deepEqual(h.stems,[c.stem])
 		assert.deepEqual(s.heads,[h.id])
 		const group=groups.find(g=>g.heads.includes(ref.id))
-		assert(group&&!status(group,old.r,old).complete&&status(group,next.r,next).complete)
+		assert(group&&!status(group,old.r,old).complete&&status(group,next.r,next).heads.includes(ref.id))
+		if(name==='beam-opposite')assert(status(group,next.r,next).complete)
 		const oldStem=expected.stems.find(t=>t.id===c.stem)
 		assert.deepEqual(oldStem,before.stem)
 		const link={headId:id,stemId:s.id,contact:c.source,hypothesis:true}
@@ -75,7 +76,14 @@ for(const page of pages){
 			expected.heads.push(h)
 			expected.links.headStem.push(link)
 		}
-		Object.assign(oldStem,{headPoint:s.headPoint,freePoint:s.freePoint,dir:null,heads:[id],hypothesis:true})
+		if(name==='beam-row-gap'){
+			assert.equal(c.source,'detached')
+			assert(!oldStem.heads.length)
+			const t=expected.unexplained.find(t=>t.kind==='masă'&&t.id===c.mass)
+			assert.deepEqual(t,before.record)
+			if(t)t.touches.heads.push(id)
+			Object.assign(oldStem,{heads:[id],hypothesis:true})
+		}else Object.assign(oldStem,{headPoint:s.headPoint,freePoint:s.freePoint,dir:null,heads:[id],hypothesis:true})
 		expected.signals.push(signal)
 		fill[ref.cls]['plin|gol']=(fill[ref.cls]['plin|gol']||0)+1
 		additions.push(ref.id+':'+stem)
@@ -90,5 +98,5 @@ for(const page of pages){
 		bothFound:a.bothFound+n,unverifiable:a.unverifiable-removed.length,foundIds:[...a.foundIds,...additions].sort()})
 }
 assert(report.length)
-fs.writeFileSync(root+'beam-opposite.json',JSON.stringify({counts,report},null,2))
+fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))
 console.log(counts,report)

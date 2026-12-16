@@ -1564,3 +1564,24 @@ Pe W‑47, bara falsă se suprapunea tijei 324, iar un cap fals cădea pe grinda
 Zero perechi lipsă integral înseamnă că pentru fiecare relație cap–tijă adnotată într-un grup cu grinzi este localizat cel puțin unul dintre cele două simboluri. Rămân 85 de capete lipsă, 9 tije lipsă și 9 legături lipsă între simboluri deja localizate în aceste grupuri. Toate cele 85 de capete sunt pline. La 33 măștile capului și tijei se suprapun, iar la 52 nu au pixeli comuni. În afara grupurilor cu grinzi lipsesc încă integral 140 de perechi.
 
 Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate. Pentru grupul nou nu se emit durate. Auditul structural nu certifică metrul, alterările sau reconstituirea completă a paginii.
+
+### Capete separate de tijă pe un rând al portativului
+
+Se rulează `sh integral/beam-row-gap.sh` după `beam-bar-crossing`. Detectorul citește graful și imaginea originală. O tijă cu grindă, fără cap, se termină într-un capăt liber. În intervalul deschis dintre capetele vecine de pe portativ căutăm o masă nerevendicată dincolo de acest capăt. Două ramuri incidente trebuie să aparțină aceluiași rând al portativului. Dacă ambele muchii ale trecerii sunt interne masei, verificăm separat cele două ieșiri exterioare. O a doua atribuire posibilă pentru masă sau tijă retrage propunerea.
+
+Masa și ramurile sunt verificate pe imagine. La două dintre cele șase propuneri reuniunea masei cu pixelii celor două noduri de contact nu este conexă. Câmpul `joined` păstrează această diferență. Niciuna dintre propuneri nu dovedește contactul cu tija, umplerea sau durata. Inversarea muchiilor și a ordinii tijelor păstrează rezultatul. Cele 26 de întreruperi simulate ale cernelii retrag propunerea afectată.
+
+Pe cele 15 pagini V1, trei centre noi sunt în măștile adnotate pe W-04, două pe W-21 și unul pe W-33. Toate șase corespund tijelor adnotate. Auditul păstrează toate corespondențele anterioare și verifică reversibilitatea modificărilor.
+
+| Indicator | Înainte | După |
+|---|---:|---:|
+| Capete principale din 2 542 | 2 245 | 2 251 |
+| Localizări false de capete | 348 | 348 |
+| Legături cap–tijă din 2 540 | 2 216 | 2 222 |
+| Legături cap–tijă greșite | 9 | 9 |
+| Grupuri complete structural din 471 | 285 | 287 |
+| Capete lipsă în grupuri cu grinzi | 85 | 79 |
+
+Din cele 79 rămase, 33 împart pixeli cu tija și 46 au măști separate. În aceleași grupuri lipsesc încă 9 tije și 9 legături între simboluri localizate. Trăsăturile izolate cu extremități libere pot aparține și textului sau liniilor suplimentare. Nu am folosit această proprietate singură pentru a introduce capete.
+
+În prima probă, proiecția ritmică a admis și un grup incomplet pe W-04. Stratul muzical blochează acum întregul grup dacă o legătură cap–tijă are contactul `detached`. Raportul celor 49 de grupuri condiționale rămâne identic cu etapa precedentă, fără erori observate. Numerele de mai sus măsoară localizarea și structura, nu identitatea muzicală a paginilor.

@@ -41,6 +41,7 @@ function projection(old,r,closures=new Map()){
 		}
 		const events=[]
 		for(const s of ss){
+			if(r.links.headStem.some(t=>t.stemId===s.id&&t.contact==='detached'))issues.add('detached-head')
 			if(new Set(s.heads).size!==s.heads.length)issues.add('duplicate-head')
 			const requiresFull=s.heads.filter(i=>{
 				const h=heads.get(i)
