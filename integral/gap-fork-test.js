@@ -57,6 +57,13 @@ for(const page of pages){
 			peer.lineIds=lines
 			continue
 		}
+		if(p.level){
+			const saved=r.signals
+			r.signals=[...saved,{reservedLines:p.lines}]
+			reject()
+			r.signals=saved
+			continue
+		}
 		const ledger=r.unexplained.find(q=>q.kind==='trăsătură'&&p.records.includes(q.id)&&q.class==='linie-suplimentară')
 		const owners=ledger.ledgerHeads
 		ledger.ledgerHeads=[]

@@ -2301,3 +2301,20 @@ Rulare cu `sh integral/gap-mass.sh` după `sh integral/gap-fork.sh`. Două fragm
 Pe W-38 ambele fragmente corespund tijei 291. Capul 201 trece de pe dublul diez 506 pe capul 33. Masca adnotată acoperă 380/454 pixeli ai masei. Localizarea este corectă, segmentarea parțială. Dublul diez nu este aici identificat, fragmentele rămân separate și semnalul de steag ambiguu se păstrează. Umplerea și durata rămân deschise.
 
 Pe toate cele 15 pagini, capetele principale localizate cresc de la 2289 la 2290 din 2542, localizările false scad de la 296 la 295. Legăturile cap–tijă corecte cresc de la 2266 la 2267, cele neverificabile scad de la 332 la 331. Rămâne o legătură greșită conform evaluatorului. Auditul `data/int-results/gap-mass.json` verifică păstrarea potrivirilor și reversibilitatea. Un caz pe V1, 14 întreruperi testate, 15 transpuneri, aceleași 149 de evenimente condiționale, fără erori ritmice în acest subset.
+
+### Capăt bifurcat pe rândul portativului
+
+Rulare cu `sh integral/gap-row.sh` după `sh integral/gap-mass.sh`. La capătul opus grinzii două bifurcații consecutive sunt încadrate de continuările aceluiași rând. O trăsătură distinctă de portativ leagă bifurcațiile și ajunge la un capăt liber. Semnalul păstrează coordonatele vechi și suspendă umplerea, poziția muzicală și durata.
+
+Pe W-07 capul 63 trece de pe arcul de frazare 586 pe capul mic 172, cu 20/20 eșantioane în mască. Pe W-47 capul 164 trece de pe legătura 555 pe capul 18, cu 19/19 eșantioane în mască. Arcele rămân neidentificate. Pe W-04 lipsește dovada unei trăsături distincte, iar pe W-27 există un conflict de portativ. Ambele rămân deschise.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale din 2542 | 2290 | 2291 |
+| Capete mici din 28 | 9 | 10 |
+| Localizări false | 295 | 293 |
+| Legături cap–tijă principale din 2540 | 2267 | 2268 |
+| Legături greșite | 1 | 1 |
+| Legături neverificabile | 331 | 329 |
+
+Auditul `data/int-results/gap-row.json` separă acum principalele de capetele mici după clasa adnotată. Ambele legături sunt verificate. Testele acoperă 15 întreruperi, rezervarea concurentă a trăsăturii, inversări, transpuneri și restaurarea intrării. Aceleași 56 de grupuri cu 149 de evenimente condiționale și zero erori în acest subset. Cele trei etape de corectare a capetelor au fost evaluate pe aceleași 15 pagini folosite la analiză. Rezultatele nu măsoară generalizarea la alți autori.

@@ -6,11 +6,13 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {stages,name}=require('./beam-stages').select('gap-fork')
 const root='data/int-results/',report=[]
-const counts=stages.map(()=>({heads:0,fp:0,links:0,wrong:0,unverified:0}))
+const counts=stages.map(()=>({heads:0,small:0,totalSmall:0,fp:0,links:0,wrong:0,unverified:0}))
 for(const page of pages){
 	const [old,next]=stages.map((stage,k)=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace),c=counts[k]
 		c.heads+=e.heads.tpMain
+		c.small+=e.heads.tpSmall
+		c.totalSmall+=e.heads.gtSmall
 		c.fp+=e.heads.fp.length
 		c.links+=e.headStem.recalled
 		c.wrong+=e.headStem.wrong
@@ -22,7 +24,7 @@ for(const page of pages){
 	const accepted=t=>t.rhythm.groups.filter(g=>g.events.length)
 	assert.deepEqual(accepted(next),accepted(old))
 	const {relations:r,res:{graph:g}}=next.input
-	const kind=name==='gap-mass'?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
+	const kind=name==='gap-row'?'ramură-pe-portativ':name==='gap-mass'?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
 	const signals=r.signals.filter(t=>t.kind===kind)
 	const a=old.e,b=next.e
 	if(!signals.length){
@@ -35,6 +37,7 @@ for(const page of pages){
 	assert.deepEqual(next.trace,{...old.trace,heads:next.trace.heads})
 	for(const [id,ref] of old.trace.heads)assert.equal(H.get(id),ref)
 	const removed=new Set()
+	let small=0
 	for(const t of signals){
 		const p=t.proof,h=r.heads.find(q=>q.id===p.head),n=byId.get(H.get(p.head))
 		assert(n.out.includes(S.get(p.stem)))
@@ -46,7 +49,8 @@ for(const page of pages){
 		const points=p.mass!=null?require('./gap-mass').pixels(g.masses[p.mass]):p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
 		const hits=points.map(pt=>pt.map(Math.round)).filter(([x,y])=>n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]).length
 		assert(hits)
-		report.push({page,ref:n.id,prior:fp,hits,total:points.length})
+		if(n.cls==='noteheadFullSmall')small++
+		report.push({page,cls:n.cls,ref:n.id,prior:fp,hits,total:points.length})
 		r.heads[r.heads.indexOf(h)]=t.before.head
 		r.links.headStem[r.links.headStem.findIndex(q=>q.headId===p.head)]=t.before.link
 		r.signals[r.signals.indexOf(t)]=t.before.signal
@@ -54,8 +58,10 @@ for(const page of pages){
 	}
 	assert.deepEqual(next.input,old.input)
 	assert.deepEqual(b.heads.fp,a.heads.fp.filter(q=>!signals.some(t=>t.proof.head===q.id)))
-	assert.equal(b.heads.tpMain-a.heads.tpMain,signals.length)
-	assert.equal(b.headStem.recalled-a.headStem.recalled,signals.length)
+	assert.equal(b.heads.tpMain-a.heads.tpMain,signals.length-small)
+	assert.equal(b.heads.tpSmall-a.heads.tpSmall,small)
+	assert.equal(b.headStem.ok-a.headStem.ok,signals.length)
+	assert.equal(b.headStem.recalled-a.headStem.recalled,signals.length-small)
 	assert.equal(a.headStem.unverifiable-b.headStem.unverifiable,signals.length)
 	assert.equal(b.headStem.wrong,a.headStem.wrong)
 	for(const id of a.headStem.foundIds)assert(b.headStem.foundIds.includes(id))
