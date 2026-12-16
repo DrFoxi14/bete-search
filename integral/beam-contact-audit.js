@@ -2,17 +2,19 @@
 // Reference-only. Count contacts visible within each pair of masks on
 // the original page. No attribution of adjacent third-party strokes.
 const fs=require('fs')
+const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
 const {name}=require('./beam-stages').select('beam-inner')
+const unlinked=[],errors=[],summary={pages:pages.length,beams:0,pairs:0,overlaps:0,linked:0,unlinked:0,distinct:0,isolated:0}
 const root='data/int-results/',counts={},records=[],missing={},multi=[],support={}
 for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const trace={},dir=root+'integral-'+name
-	const {stemBeam}=evalPage(page,dir,trace)
+	const {stemBeam,beams:localized}=evalPage(page,dir,trace)
 	const r=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8')).relations
 	const local=new Map()
 	const found=new Set(stemBeam.foundIds),cache=new Map(),seen=new Set()
@@ -75,6 +77,59 @@ for(const page of pages){
 			records.push(record)
 		}
 	}
+	// Enumerate the opposite direction too. Ink shared with a stem
+	// can be present without an annotated head linking it to this beam.
+	const stems=nodes.filter(n=>n.cls==='stem'),bars=nodes.filter(n=>n.cls==='beam')
+	assert.equal(bars.length,localized.gt)
+	const index=new Map()
+	for(const s of stems)for(const k of pixels(s.id)){
+		if(!index.has(k))index.set(k,[])
+		index.get(k).push(s.id)
+	}
+	for(const b of bars){
+		summary.beams++
+		summary.pairs+=stems.length
+		const overlaps=new Map(),B=pixels(b.id)
+		for(const k of B)for(const i of index.get(k)||[])overlaps.set(i,(overlaps.get(i)||0)+1)
+		const owners=stems.filter(s=>seen.has(s.id+':'+b.id)).map(s=>s.id)
+		const extra=[]
+		for(const [id,count] of overlaps){
+			summary.overlaps++
+			const link=local.get(id+':'+b.id)
+			if(link){
+				summary.linked++
+				assert.equal(count,link.overlap)
+				continue
+			}
+			const heads=byId.get(id).in.map(i=>byId.get(i)).filter(n=>n.cls.startsWith('notehead'))
+			assert(heads.every(n=>!n.out.includes(b.id)))
+			const assigned=heads.map(n=>({head:n.id,beams:n.out.filter(i=>byId.get(i).cls==='beam')}))
+			const mapped=trace.stems.filter(([,ref])=>ref===id).map(([j])=>j)
+			extra.push({stem:id,overlap:count,path:joins(pixels(id),B),assigned,mapped})
+			summary.unlinked++
+		}
+		if(!extra.length)continue
+		summary.distinct++
+		const isolated=owners.length===1&&extra.some(e=>e.assigned.length&&e.assigned.every(h=>!h.beams.length))
+		if(isolated)summary.isolated++
+		unlinked.push({page,beam:b.id,localized:localized.foundIds.includes(b.id),isolated,extra,
+			owners:owners.map(i=>({stem:i,overlap:overlaps.get(i)||0,path:local.get(i+':'+b.id).path}))})
+	}
+	// Reproduce the evaluator's incorrect-owner count independently.
+	// Keep multiple possible reference masks together for a single call.
+	const S=new Map(trace.stems),B=new Map(trace.beams)
+	const previous=errors.length
+	for(const beam of r.beams)for(const sid of beam.stems){
+		const stem=S.get(sid),refs=B.get(beam.id)
+		if(stem==null||!refs?.length||refs.some(id=>seen.has(stem+':'+id)))continue
+		const contacts=refs.map(id=>{
+			const entry=unlinked.find(t=>t.page===page&&t.beam===id)
+			const extra=entry?.extra.find(q=>q.stem===stem)
+			return {beam:id,overlap:extra?.overlap||0,path:joins(pixels(stem),pixels(id))}
+		})
+		errors.push({page,predictedBeam:beam.id,predictedStem:sid,stem,contacts})
+	}
+	assert.equal(errors.length-previous,stemBeam.wrong)
 	// The metric expands each head to stems × beams. Expose ambiguous
 	// products without changing either the metric or predicted contacts.
 	for(const h of nodes.filter(n=>n.cls.startsWith('notehead'))){
@@ -91,3 +146,10 @@ for(const page of pages){
 }
 fs.writeFileSync(root+name+'-contacts.json',JSON.stringify({counts,missing,support,multi,records},null,2))
 console.log(counts,missing,support)
+assert.equal(summary.linked,records.filter(t=>t.overlap>0).length)
+assert.equal(summary.overlaps,summary.linked+summary.unlinked)
+summary.errors=errors.length
+summary.errorsWithOverlap=errors.filter(t=>t.contacts.some(q=>q.overlap)).length
+summary.errorsWithPath=errors.filter(t=>t.contacts.some(q=>q.path==='connected')).length
+fs.writeFileSync(root+name+'-unlinked.json',JSON.stringify({summary,unlinked,errors},null,'\t'))
+console.log(summary)
