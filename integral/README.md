@@ -1817,3 +1817,13 @@ Pe W-07, ipoteza întâlnește rândul exterior al unuia dintre cele două porta
 Scad localizările false de la 330 la 328 pentru capete și de la 303 la 301 pentru tije. Legăturile cap–tijă neverificabile scad de la 379 la 377. Corespondențele existente se păstrează, inclusiv 2276/2542 capete principale, 2200/2337 tije și 2248/2540 legături cap–tijă. Raportul ritmic este identic cu rim-relay, cu zero erori observate în 49 de grupuri condiționale.
 
 Mai sunt 43 de capete false suprapuse cu pauze și 62 cu alterații. Pentru investigație, cele 18 referințe de pauză de optime încă afectate sunt W-21 (533, 535), W-33 (124, 130, 131, 133, 134, 376), W-38 (509, 510, 512, 513, 516, 517, 518), W-40 (446), W-43 (416) și W-48 (168). La W-40 apare un singur braț exterior, fără traversare confirmată. Aceste identificatoare provin exclusiv din audit.
+
+### Brațul pauzei revine pe rândul portativului
+
+După rest-mass-fork se rulează `sh integral/rest-row-hook.sh`. În explorarea V1 am găsit 83 de note distincte potrivite cu referința care au și ele o masă pe un rând și contacte succesive cu alte două rânduri. Toate cele 83 își păstrează corespondența. Pentru ipoteza de pauză se caută și un braț separat care pleacă din aceeași masă, anterior ieșirii cozii. Brațul se termină liber sau revine pe primul rând. Se urmăresc continuările rândurilor pe ambele părți ale contactelor și se verifică cerneala originală.
+
+Pe W-33, la pauza 134, toate cele 74 de eșantioane de muchie sunt în masca pauzei. La pauza 131, prima încercare de atribuire integrală a brațului a eșuat. Din 20 de eșantioane ale brațului, 18 sunt în masca pauzei și ultimele două numai pe linia portativului. Motorul păstrează întregul braț de revenire ca dovadă comună, fără atribuire exclusivă. Auditul cere ca orice eșantion exterior măștii să fie la capătul de contact și pe rândul adnotat corespunzător. Cele 61 de eșantioane atribuite exclusiv pauzei sunt în mască. Ambele portative sunt confirmate. Duratele rămân deschise.
+
+Cele 23 de perturbări de cerneală resping propunerile afectate. Se resping și inversarea rândurilor succesive, duplicarea brațului de revenire și atribuirea lui altui simbol. Transpunerea cadrului și a imaginii păstrează rezultatele pe toate cele 15 pagini. Sunt numai două exemple pozitive din același manuscris.
+
+Capetele false scad de la 328 la 326, tijele false de la 301 la 299 și relațiile cap–tijă neverificabile de la 377 la 375. Corespondențele anterioare se păstrează. Raportul ritmic este identic cu rest-mass-fork, cu zero erori observate în 49 de grupuri condiționale. Mai sunt 16 localizări false de capete în zona pauzelor de optime, inclusiv șapte pe W-38. Unele nu au un braț separat în graful extras.

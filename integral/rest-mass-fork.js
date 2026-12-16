@@ -7,7 +7,7 @@ const ids=a=>unique(a.map(e=>e.id)).sort((a,b)=>a-b)
 
 // Contract only the central mass for incidence. Its raster and every
 // sampled staff continuation remain necessary witnesses.
-function massForks(ctx,im){
+function massForks(ctx,im,trace=null){
 	const {g,r,rows,isolated}=ctx
 	const {incident,ink,valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
@@ -38,6 +38,11 @@ function massForks(ctx,im){
 		if(!(V(m)<V(g.nodes[fork])&&V(g.nodes[fork])<V(g.nodes[tip])))continue
 		const near=unique(m.nodes.flatMap(v=>incident[v])).filter(e=>!tail.includes(e))
 		const arms=near.filter(e=>!labels(e).length&&ends(e).some(i=>!inside(i)))
+		if(trace){
+			const proof=trace({ctx,incident,ink,valid,U,V,s,m,inside,fork,tip,arms,near,tail,path,labels,owned})
+			if(proof)out.push({stem:s.id,heads:[head],staff:s.staff,proof})
+			continue
+		}
 		if(arms.length!==2)continue
 		const leaves=arms.map(e=>ends(e).find(i=>!inside(i)))
 		if(leaves.some(i=>g.nodes[i].masses.length||incident[i].length!==1||V(g.nodes[i])>=V(m)))continue

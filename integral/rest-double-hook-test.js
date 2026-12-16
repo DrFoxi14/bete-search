@@ -3,7 +3,7 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,detect}=require('./beam-stages').select('rest-double-hook')
+const {name,prior,detect}=require('./beam-stages').select('rest-double-hook')
 let tested=0,cuts=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
@@ -48,6 +48,24 @@ for(const page of pages){
 		for(const id of c.proof.support||[]){
 			const e=g.edges.find(t=>t.id===id)
 			cut(...e.points[Math.floor(e.points.length/2)])
+		}
+		if(name==='rest-row-hook'){
+			const staff=r.staves.find(t=>t.id===c.staff)
+			const [a,b]=c.proof.levels.map(l=>Number(l.split('/')[1]))
+			const swap=()=>{[staff.rows[a],staff.rows[b]]=[staff.rows[b],staff.rows[a]]}
+			swap()
+			reject()
+			swap()
+			if(c.proof.contact){
+				const {edge}=c.proof.contact
+				r.symbols.push({edges:[edge]})
+				reject()
+				r.symbols.pop()
+				const branch=g.edges.find(e=>e.id===edge)
+				g.edges.push({...branch,id:1+Math.max(...g.edges.map(e=>e.id))})
+				reject()
+				g.edges.pop()
+			}
 		}
 		if(c.target!=null){
 			const h=r.heads.find(q=>q.id===c.target)
