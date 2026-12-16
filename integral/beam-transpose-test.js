@@ -30,6 +30,10 @@ for(const page of pages){
 	}
 	for(const h of r.heads)point(h)
 	for(const s of r.stems){
+		for(const k of [1,2]){
+			const x='x'+k,y='y'+k
+			if(x in s&&y in s)Object.assign(s,{[x]:s[y],[y]:s[x]})
+		}
 		if(s.headPoint)s.headPoint=swap(s.headPoint)
 		if(s.freePoint)s.freePoint=swap(s.freePoint)
 	}
