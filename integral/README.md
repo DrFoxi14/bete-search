@@ -1684,3 +1684,26 @@ Pe W-38, fragmentele au deja un nod comun. O ramură cu extremitate liberă porn
 | Număr de grinzi incompatibil cu referința | 243 | 237 |
 
 Sunt păstrate cele 2 182 tije distincte, cu 321 de localizări false. Rămân 8 legături cap–tijă greșite și 16 legături tijă–grindă greșite. În grupurile cu grinzi mai lipsesc 76 de capete, 9 tije și 8 legături între simboluri localizate. Auditul verifică toate grupurile anterior complete, toate asocierile recuperate anterior și restaurarea intrării. Cele 24 de întreruperi simulate retrag propunerea afectată. Inversarea ordinii muchiilor și transpunerea axelor în stratul relațiilor păstrează rezultatul. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate. Nu s-au emis durate pentru cele două grupuri noi.
+
+### Diezi cu intersecții acoperite de o masă de cerneală
+
+Se rulează `sh integral/grid-mass.sh` după `beam-shaft-pair`. Raportul `node integral/head-confusions.js --beam-shaft-pair` distinge localizările false de semnele distincte aflate sub ele. Identitatea unei referințe este perechea pagină și identificator local. Etichetele provin din evaluator, exclusiv după detecție.
+
+| Clasă sub un cap fals | Localizări înainte | Semne distincte înainte | Localizări după |
+|---|---:|---:|---:|
+| Diez | 32 | 25 | 30 |
+| Bemol | 25 | 22 | 25 |
+| Becar | 10 | 10 | 10 |
+| Dublu diez | 1 | 1 | 1 |
+| Pauză de pătrime | 23 | 21 | 23 |
+| Pauză de optime | 23 | 23 | 23 |
+| Pauză de șaisprezecime | 6 | 3 | 6 |
+| Pauză întreagă | 1 | 1 | 1 |
+
+Detectorul verifică un circuit între două intrări distincte în masa atribuită unui cap. Când masa închide singură circuitul, cele patru laturi trebuie să aibă primitive independente și fiecare dintre cele trei intersecții exterioare trebuie să aibă două continuări. Când un rând al portativului închide circuitul, cerem trei laturi independente și continuarea aceluiași rând prin ambele colțuri de contact. Pixelii masei și traseele trebuie să fie conexe. Nicio ramură revendicată de alt simbol nu se omite pentru a simplifica circuitul. Un contur similar dintr-o notă reală de pe W-48 a invalidat criteriul de închidere singur.
+
+Pe W-27, 38 dintre cele 46 de eșantioane de pe contur sunt în masca diezului 342. O bară între nota precedentă și semn împiedică asocierea automată. Pe W-38, toate cele 48 de eșantioane de pe contur sunt în masca diezului 466. Ipoteza de asociere cu nota 754 este confirmată de referință. Eliminarea tijei false dintr-un grup anterior păstrează o avertizare de grindă ambiguă pentru tijele rămase. Motorul nu deduce înălțimea sonoră din aceste propuneri.
+
+Pe cele 15 pagini, capetele false scad de la 345 la 343 și tijele false de la 321 la 319. Auditul compară toate corespondențele vechi, verifică cele două măști de diez, reface intrările originale și controlează grupurile întregi. Cele 21 de întreruperi simulate retrag propunerea afectată. Dublarea notei candidate, introducerea unei bare și o revendicare concurentă retrag asocierea. Transpunerea axelor păstrează detecțiile. Rămân 292 de grupuri complete structural din 471.
+
+Raportul ritmic al celor 49 de grupuri condiționale este identic cu etapa anterioară, cu zero erori observate.

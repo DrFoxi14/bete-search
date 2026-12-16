@@ -23,6 +23,10 @@ for(const page of pages){
 		report.push({page,...f,stems:h.stems,sharedWith:peers.map(s=>s.id)})
 	}
 }
+for(const [src,entry] of Object.entries(counts)){
+	const refs=report.filter(f=>f.src.split(':')[0]===src&&f.gt!=null)
+	entry.distinctReferences=new Set(refs.map(t=>t.page+'/'+t.gt)).size
+}
 const total=report.length
 const sum=prefix=>Object.entries(counts).filter(([k])=>k.startsWith(prefix)).reduce((n,[,v])=>n+v.total,0)
 const summary={total,accidentals:sum('accidental'),rests:sum('rest'),counts}
