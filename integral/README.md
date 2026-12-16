@@ -3578,3 +3578,9 @@ Citirea corectă apare pentru toate cele 114 note simple cu cap gol. Doar 51 au 
 | Optime cu steag | 87/159 | 87/159 | 82/159 | 0/159 |
 
 Dintre cele cinci steaguri legate fără lectura corectă, două nu au opțiunea punctului. În celelalte trei, o citire de cap gol exclude steagul din domeniul ritmic. Un steag ambiguu nu justifică singur schimbarea umplerii capului.
+
+### Steag și gol interior în aceeași ipoteză ritmică
+
+După etapa precedentă, `sh integral/pen-flag-pocket.sh` verifică dacă fiecare regiune albă din pata capului este conexă prin laturi și înconjurată de aceeași cerneală. Dacă există și o ipoteză de steag pe aceeași tijă, solverul poate revizui umplerea doar pe ramura în care acceptă steagul. Opțiunea revizuită indică explicit capul în câmpul `revise`. Lectura veche se păstrează, iar durata rămâne neafirmată.
+
+Pe toate cele 15 pagini, trei cazuri (W-21 și W-48) au acum lectura de optime corectă între opțiuni. Din 159 de optimi cu steag, 87 au structura legată și 85 au lectura corectă disponibilă, față de 82. Niciuna nu este încă unică. Auditul general de 1.886 citiri disponibile exclude prin definiție notele cu steag. Auditul separat verifică identitatea steagului, a capului și a tijei, numărul punctelor și dispariția ipotezei la umplerea unui pixel al golului. Se păstrează toate opțiunile anterioare, rezultatele de localizare și conflictul temporal preexistent. Trec 18 teste de buzunare de hârtie și 364 de scene.

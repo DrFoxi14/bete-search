@@ -104,6 +104,13 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				else alternativesForFill.push({...value,revise})
 			}
 		}
+		// An interior paper pocket can be a void in a filled head. Only
+		// the branch taking the witnessed flag may revise this observation.
+		for(const t of signals.filter(t=>t.source==='pen-flag-pocket'&&t.proof.stem===s.id)){
+			if(hs.length!==1||hs[0].id!==t.proof.head||!hs[0].hollow||!flags.some(f=>f.flags===t.proof.flags))
+				throw Error('Invalid conditional flag incidence')
+			choices.push(...alternativesForFill.filter(o=>o.flag===t.proof.flags))
+		}
 		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
 			choices.push(...alternativesForFill)
 		}

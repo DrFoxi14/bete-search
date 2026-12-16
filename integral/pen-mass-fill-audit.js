@@ -4,13 +4,14 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
+const pocket=process.argv.includes('--pen-flag-pocket')
 const ringDot=process.argv.includes('--pen-ring-dot')
 const twin=process.argv.includes('--pen-twin-face')
 const rim=process.argv.includes('--pen-rim-shaft')
-const {candidates,apply}=require(ringDot?'./pen-ring-dot':twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
+const {candidates,apply}=require(pocket?'./pen-flag-pocket':ringDot?'./pen-ring-dot':twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=ringDot?['pen-twin-face','pen-ring-dot']:twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
+const stages=pocket?['pen-ring-dot','pen-flag-pocket']:ringDot?['pen-twin-face','pen-ring-dot']:twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
@@ -56,13 +57,21 @@ for(const page of pages){
 		for(const option of t.options)assert(q.options.some(o=>JSON.stringify(o)===JSON.stringify(option)))
 	}
 	for(const p of proofs){
-		for(const id of p.contour||p.edges){
+		for(const id of p.contour||p.edges||[]){
 			const v=im.v.slice()
 			for(const [x,y] of a.d.res.graph.edges[id].points)v[Math.round(y)*im.width+Math.round(x)]=0
 			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head&&(q.contour||q.edges).includes(id)))
 		}
 		const head=byId.get(new Map(b.trace.heads).get(p.head)),stem=new Map(b.trace.stems).get(p.keep??p.stem)
-		assert.equal(head.cls,'noteheadHalf')
+		assert.equal(head.cls,pocket?'noteheadFull':'noteheadHalf')
+		if(pocket){
+			assert(b.trace.flagLinks.some(([id,f,k])=>id===p.stem&&head.out.includes(f)&&k===p.flags))
+			for(const face of p.faces){
+				const [y,x]=a.d.res.graph.faces[face].runs[0],v=im.v.slice()
+				v[y*im.width+x]=1
+				assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head))
+			}
+		}
 		assert(head.out.includes(stem))
 		const dots=head.out.filter(i=>byId.get(i).cls==='augmentationDot').length
 		if(ringDot){
@@ -74,10 +83,17 @@ for(const page of pages){
 			v[Math.round(p.x)+im.width*Math.round(p.y)]=0
 			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head))
 		}
-		const fits=o=>o.hollow&&o.d===dots&&!o.flag&&!o.count&&o.reading!=='unassigned'
+		const fits=o=>o.hollow===!pocket&&o.d===dots&&o.flag===(pocket?p.flags:0)&&!o.count&&o.reading!=='unassigned'
 		assert(!a.ev.find(t=>t.stem===(p.keep??p.stem)).options.some(fits))
 		const event=b.ev.find(t=>t.stem===(p.keep??p.stem))
 		assert(event.options.some(fits))
+		if(pocket)for(const o of event.options){
+			if(o.hollow)assert.equal(o.flag,0)
+			else{
+				assert.equal(o.flag,p.flags)
+				assert.deepEqual(o.revise,[p.head])
+			}
+		}
 		assert.equal(event.duration,null)
 		apply(a.d,p)
 		assert.equal(a.d.relations.heads.find(h=>h.id===p.head).duration,null)
