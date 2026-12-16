@@ -3,10 +3,11 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
+const rung=process.argv.includes('--beam-rungs')
 const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=terminal||process.argv.includes('--beam-continuation')
-const detect=terminal?require('./beam-terminal-mass').terminalMass:continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
-const stage=terminal?'beam-continuation':continuation?'beam-carriers':'beam-cycles'
+const continuation=rung||terminal||process.argv.includes('--beam-continuation')
+const detect=rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
+const stage=rung?'beam-terminal-mass':terminal?'beam-continuation':continuation?'beam-carriers':'beam-cycles'
 let tested=0,cuts=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+stage+'/'+page+'.json')
@@ -56,6 +57,18 @@ for(const page of pages){
 		first.freePoint=null
 		reject()
 		first.freePoint=prior
+		for(const t of c.masses||[]){
+			const mass=g.masses[t.mass],nodes=mass.nodes
+			mass.nodes=nodes.slice(1)
+			reject()
+			mass.nodes=nodes
+			const [y,x]=mass.runs[0],k=y*im.width+x,saved=im.v[k]
+			assert(saved)
+			im.v[k]=0
+			reject()
+			im.v[k]=saved
+			cuts++
+		}
 		if(terminal){
 			const mass=g.masses[c.mass]
 			const [y,x]=mass.runs[0],k=y*im.width+x,saved=im.v[k]

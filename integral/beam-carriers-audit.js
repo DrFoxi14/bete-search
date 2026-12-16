@@ -6,9 +6,10 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const rung=process.argv.includes('--beam-rungs')
 const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=terminal||process.argv.includes('--beam-continuation')
-const stages=terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
+const continuation=rung||terminal||process.argv.includes('--beam-continuation')
+const stages=rung?['beam-terminal-mass','beam-rungs']:terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top

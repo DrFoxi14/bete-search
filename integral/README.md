@@ -1314,3 +1314,11 @@ După etapa terminală, `node integral/beam-membership-audit.js` compară pe V1 
 * La celelalte 6, chiar mulțimile de tije diferă față de cel puțin o referință. La W‑47 grupul 24, tija 344 apare în plus pe ambele grinzi, deși eșantioanele celor două primitive cad integral în măștile respective.
 
 Acest diagnostic local nu validează întreaga componentă și nu furnizează date detectorului.
+
+### Două trasee complete și o grindă suplimentară pe o parte din grup
+
+Rulare după etapa terminală cu `sh integral/beam-rungs.sh`, apoi `node integral/beam-membership-audit.js --beam-rungs`.
+
+În două grupuri W‑07, tija centrală se termină la prima grindă și o muchie continuă până la a doua. Cele două trasee disjuncte vizitează aceleași tije în aceeași ordine. La o extremitate, cele două capete libere ale tijei și grinzii se întâlnesc într-o masă cu exact acele două noduri. Verificarea parcurge pixelii masei și nodurilor în imaginea originală. Unicitatea legăturilor este o condiție pentru acceptarea acestei dovezi locale. Un nod suplimentar lasă cazul nerezolvat. Grinda suplimentară deja prezentă rămâne legată doar de cele două tije inițiale.
+
+Pe cele 15 pagini, 269 → 271 grupuri complete structural din 471. Cele patru trasee au 502/502 eșantioane în măștile corespondente și zero în masca pereche. Primitivele brute au 636/637, cu o excepție la grinda 441. Cele 17 întreruperi ale cernelii resping propunerea corespunzătoare. Rămân 11 predicții multiple, dintre care patru au legăturile locale exacte. Acoperirea grinzilor și a relațiilor, precum și erorile existente sunt neschimbate. Duratele rămân ipoteze. Raportul ritmic al celor 49 de grupuri condiționale este identic, cu zero erori observate.
