@@ -1587,3 +1587,22 @@ Din cele 79 rămase, 33 împart pixeli cu tija și 46 au măști separate. În a
 În prima probă, proiecția ritmică a admis și un grup incomplet pe W-04. Stratul muzical blochează acum întregul grup dacă o legătură cap–tijă are contactul `detached`. Raportul celor 49 de grupuri condiționale rămâne identic cu etapa precedentă, fără erori observate. Numerele de mai sus măsoară localizarea și structura, nu identitatea muzicală a paginilor.
 
 Inventarul `node integral/pair-ledger.js --beam-row-gap` separă cele nouă relații lipsă între simboluri deja localizate în grupuri cu grinzi. Pe W-01 și W-33, patru capete au deja o legătură corectă și adnotarea cere încă una. Pe W-05, W-21 și W-43, patru au o tijă atribuită fără corespondent în evaluare. Pe W-37, capul 458 este legat de tija 443 în loc de 444. Câmpul `owners` este exclusiv pentru audit. Absența unui corespondent nu dovedește că tija trebuie eliminată.
+
+### Reatribuirea unei perechi de capete dintre portative
+
+Se rulează `sh integral/beam-ledger-pair.sh` după `beam-row-gap`. O atribuire peste un gol este reconsiderată dacă linia suplimentară asociată capului încadrează vârful unei alte tije fără cap. Vârfurile trebuie să aibă ramuri libere incidente aceluiași rând, fără alt vârf intermediar pe rând. La primul vârf căutăm trăsături izolate care îl încadrează, până la următorul portativ sau la o linie suplimentară deja atribuită. Un singur candidat trebuie să continue dincolo de trăsăturile intermediare, în intervalul comun al acestora. Ordinea în cadrul portativului propune o interpretare. Ea nu demonstrează contactul fizic, durata ori umplerea noului cap.
+
+Pe W-37, capul 458 trece de la tija 443 la 444. Capul recuperat 457 revine tijei 443. Trăsăturile 472 și 473 din referință corespund unor linii suplimentare ale capului 457. Una fusese propusă drept punct de prelungire. Istoricul păstrează alternativa veche. Auditul reconstituie exact intrarea și verifică toate corespondențele anterioare corecte. Inversarea sensului muchiilor și a ordinii tijelor păstrează perechea. Fiecare dintre șase întreruperi ale cernelii o retrage, la fel și duplicarea candidatului sau a tijei concurente.
+
+| V1, 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale din 2 542 | 2 251 | 2 252 |
+| Localizări false de capete | 348 | 348 |
+| Legături cap–tijă din 2 540 | 2 222 | 2 224 |
+| Legături cap–tijă greșite | 9 | 8 |
+| Linii suplimentare din 717 | 333 | 335 |
+| Linii suplimentare false | 239 | 239 |
+| Puncte de prelungire din 212 | 120 | 120 |
+| Ipoteze false de punct | 26 | 25 |
+
+Rămân 287 de grupuri complete structural din 471. Pe W-37, două fragmente distincte corespund tijei 443. Legătura cu a doua grindă în zona comună cu portativul rămâne nerezolvată. În grupurile cu grinzi mai lipsesc 78 de capete, 9 tije și 8 legături dintre simboluri localizate. Raportul ritmic este identic pentru cele 49 de grupuri condiționale, cu zero erori observate. Nu s-au verificat pagini din afara V1.
