@@ -63,7 +63,7 @@ for(const page of pages){
 	assert.deepEqual(y.beams.fp,x.beams.fp)
 	const added=changes.flatMap(t=>t.beams.slice(2).flatMap(i=>new Map(next.trace.beams).get(i)))
 	const links=changes.flatMap(t=>t.beams.slice(2).flatMap((i,j)=>t.proof.members[j+2].map(s=>new Map(next.trace.stems).get(s)+':'+new Map(next.trace.beams).get(i)[0])))
-	assert.deepEqual(y.beams.foundIds.slice().sort(),[...x.beams.foundIds,...added].sort())
+	assert.deepEqual(y.beams.foundIds.slice().sort(),[...new Set([...x.beams.foundIds,...added])].sort())
 	assert.equal(y.beams.tp,x.beams.tp+changes.length+added.length)
 	assert.deepEqual(y.stemBeam.foundIds.slice().sort(),[...x.stemBeam.foundIds,...links].sort())
 	for(const k of ['wrong','unverifiable','beamCount'])assert.deepEqual(y.stemBeam[k],x.stemBeam[k])

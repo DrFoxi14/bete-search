@@ -42,7 +42,7 @@ for(const page of pages){
 			t.touches.beams=[...t.touches.beams.filter(id=>id!==c.beam),...touches.map(b=>b.id)]
 		}
 		r.signals.push({kind:'grindă-ambiguă',heads:stems.flatMap(s=>s.heads),stems:c.stems,beams,proof:c,prior,
-			reservedLines:c.shared,hypothesis:true,note:rowEnd?'Un traseu continuă pe rând până la tijă. Portativul și durata rămân deschise.':span?'Două trasee trec prin noduri comune. Ramura de pe portativ rămâne ipotetică.':rung?'Cele două trasee au legături distincte în ordinea tijelor. Durata rămâne deschisă.':terminal?'Terminațiile celor două grinzi și ale tijei aparțin aceleiași mase. Duratele rămân ipoteze.':c.partial?'Ramura liberă ajunge la o singură tijă. Durata rămâne deschisă.':'Al doilea traseu întâlnește tijele prin prelungiri. Ritmul rămâne deschis.'})
+			reservedLines:c.shared,hypothesis:true,note:c.gates&&c.members.length===3?'Două trasee complete și o ramură pe tije consecutive. Duratele rămân deschise.':rowEnd?'Un traseu continuă pe rând până la tijă. Portativul și durata rămân deschise.':span?'Două trasee trec prin noduri comune. Ramura de pe portativ rămâne ipotetică.':rung?'Cele două trasee au legături distincte în ordinea tijelor. Durata rămâne deschisă.':terminal?'Terminațiile celor două grinzi și ale tijei aparțin aceleiași mase. Duratele rămân ipoteze.':c.partial?'Ramura liberă ajunge la o singură tijă. Durata rămâne deschisă.':'Al doilea traseu întâlnește tijele prin prelungiri. Ritmul rămâne deschis.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

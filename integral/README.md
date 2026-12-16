@@ -1344,3 +1344,9 @@ Pe W‑47, o primitivă ajunge la toate terminațiile în ordine. A doua se cont
 Pe 15 pagini V1, grupurile complete structural cresc de la 272 la 273 din 471. Rămân nouă predicții multiple. Acoperirea grinzilor și relațiilor, detecțiile false și raportul ritmic sunt neschimbate. Eșantioanele din măștile corespunzătoare sunt 157/157 și 166/180 pe graf, respectiv 164/174 și 189/189 pe primitive. Zece eșantioane ale celui de-al doilea traseu ating și masca primei grinzi.
 
 Auditul de apartenență inventariază acum toate grinzile din componenta de referință. În grupurile 7 și 18 pe W‑47, cele două referințe principale au contacte corecte, dar fiecare grup conține și o grindă acoperită vizual fără niciuna dintre cele patru relații așteptate. Primitivele 215 și 157 au 117/117 și 187/187 eșantioane în acele măști. În grupul 18 sunt greșite și patru numărători. Acoperirea măștii nu demonstrează apartenența la tije.
+
+### Trei trasee cu o ramură pe tije consecutive
+
+După etapa de revenire pe portativ se rulează `sh integral/beam-nested.sh`. În grupul 18 de pe W‑47, două trasee leagă toate cele șase tije. Două primitive ale celui de-al doilea traseu au muchii comune. Al treilea traseu atinge patru tije consecutive. Motorul verifică ordinea, legăturile unice pe tijă și continuitatea în cerneală. La bifurcație, ramura lăsată în afara traseului trebuie explicată printr-o legătură cu tija.
+
+Grupuri complete structural 273 → 274 din 471. Relații tijă–grindă 1 495 → 1 499 din 1 902. Acoperirea celor 551 de grinzi rămâne identică. Cele patru numărători principale trec de la două la trei. Evaluatorul le considera deja ambigue cu răspunsul corect printre alternative. Cele 280 de numărători greșite din clasificarea evaluatorului rămân neschimbate. Duratele afectate sunt retrase explicit, iar raportul ritmic condiționat rămâne identic. Pe graf, 762/769 eșantioane cad în măștile respective. Toate cele 31 de întreruperi testate retrag propunerea.
