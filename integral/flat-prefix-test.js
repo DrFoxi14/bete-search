@@ -37,7 +37,7 @@ for(const page of pages){
 		for(const t of clefs)t.kind=c.kind
 		reject()
 		clefs.forEach((t,i)=>t.kind=kinds[i])
-		assert.deepEqual(fragments([{...c,marks:c.members}]),[])
+		assert.deepEqual(fragments([{...c,marks:c.members}],c.members.length),[])
 		for(const m of c.members){
 			const edge=g.edges.find(t=>t.id===m.edges[0])
 			const [x,y]=edge.points[0].map(Math.round),k=y*im.width+x,old=im.v[k]

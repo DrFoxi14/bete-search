@@ -17,7 +17,9 @@ for(const page of pages){
 	const refs=nodes.filter(t=>t.cls.startsWith('accidental'))
 	const {r}=next,{graph:g}=next.input.res
 	const a=old.e,b=next.e
-	const changes=r.signals.filter(t=>t.kind==='fragment-de-armură')
+	const fragments=r=>r.signals.filter(t=>t.kind==='fragment-de-armură')
+	const changes=fragments(r).slice(fragments(old.r).length)
+	if(name==='flat-pair')assert.deepEqual(next.e,old.e)
 	const seen=new Set(),heads=[],stems=[]
 	let links=0
 	for(const t of changes.reverse()){

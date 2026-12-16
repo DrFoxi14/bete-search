@@ -2068,3 +2068,9 @@ Auditul pe 15 pagini V1 confirmă 15 bemoli distincți în cinci armuri de pe W-
 Capetele false scad de la 313 la 303, tijele false de la 277 la 267 și legăturile cap–tijă neverificabile de la 351 la 340. Se retrage și un steag fals. Rămân intacte potrivirile pentru 2283 de capete principale, 2204 tije și 2260 de perechi cap–tijă. Dezacordul de pe W-40 rămâne în scor. Raportul ritmic este identic, cu 135 de evenimente în 49 de grupuri condiționale și zero erori observate.
 
 Testele acoperă câte o întrerupere și o revendicare concurentă la fiecare dintre cele 15 semne, lipsa unei chei diferite, o relație externă, o ramificare în masa comună, inversarea ordinii și sensului muchiilor, transpunerea și restaurarea integrală a intrării. Din cele 46 de capete false rămase peste alterații, 19 apar în armuri și 27 lângă capete principale pline, conform adnotărilor.
+
+### Perechi de bemoli după chei diferite
+
+Rulare după etapa precedentă cu `sh integral/flat-pair.sh`. Pentru o pereche Si♭–Mi♭ se cer două portative cu chei diferite, fiecare cu ambele componente libere de interpretări ca note și fără un fragment deja înregistrat. Se verifică doar începutul succesiunii. Restul armurii și tonalitatea rămân deschise.
+
+Pe toate cele 15 pagini V1 apar două fragmente suplimentare, ambele pe W-21. Cele patru semne corespund unor bemoli distincți din armurile 577 și 585. Din 325 de eșantioane, 318 sunt în măștile de referință. Evaluarea anterioară a simbolurilor și relațiilor este identică pe fiecare pagină. Auditul separat al fragmentelor măsoară corespondența ipotezelor și nu acordă puncte pentru note. Împreună cu etapa precedentă sunt 19 bemoli în șapte fragmente.
