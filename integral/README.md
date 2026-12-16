@@ -1304,3 +1304,13 @@ Toate cele 608 eșantioane ale traseelor delimitate se află în propria mască.
 Din 421 de pixeli, 272 aparțin simultan tijei și cel puțin unei grinzi. Pe al doilea grup, șapte aparțin tuturor celor trei semne. Măștile de referință sunt citite exclusiv în audit. Detectorul păstrează masa comună fără să împartă pixelii între proprietari exclusivi.
 
 Rezultatul pe 15 pagini V1 crește de la 267 la 269 de grupuri complete structural din 471. Rămân 13 predicții care reunesc câte două grinzi. Nu se modifică acoperirea celor 550 de grinzi, cele 1 493 de relații tijă–grindă, erorile de numărare sau detecțiile false. Raportul celor 49 de grupuri ritmice admise condiționat rămâne identic, cu zero erori observate. Testele inversează traseele, întrerup cerneala în 43 de locuri și retrag separat apartenența la masă, etichetele rândului comun și eșantioanele primitivei.
+
+### Ce s-ar întâmpla dacă am copia legăturile pe ambele grinzi?
+
+După etapa terminală, `node integral/beam-membership-audit.js` compară pe V1 legăturile fiecărei predicții multiple cu cele deduse separat din fiecare grindă de referință. Compară cu multiplicitate atât tijele, cât și perechile cap–tijă. O tijă fără corespondent este marcată cu `null`.
+
+* La 6 din 13, legăturile locale ar corespunde ambelor grinzi (W‑07 grupurile 16 și 17, W‑47 grupurile 2, 7, 18 și 26). Existența traseelor distincte rămâne de demonstrat din cerneală.
+* La W‑07 grupul 0, tijele corespund, dar lipsește o legătură cu un cap.
+* La celelalte 6, chiar mulțimile de tije diferă față de cel puțin o referință. La W‑47 grupul 24, tija 344 apare în plus pe ambele grinzi, deși eșantioanele celor două primitive cad integral în măștile respective.
+
+Acest diagnostic local nu validează întreaga componentă și nu furnizează date detectorului.
