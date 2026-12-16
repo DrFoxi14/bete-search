@@ -52,6 +52,16 @@ for(const page of pages){
 		beams:b.beams,stemBeam:b.stemBeam,coreFP:b.coreFP})
 	const added=[]
 	for(const t of signals){
+		for(const [i,previous] of t.before.branchConflicts||[]){
+			assert.deepEqual(previous,old.input.relations.signals[i])
+			const live=r.signals[i]
+			assert(previous.competingBeams.includes(t.proof.prior))
+			assert(!live.competingBeams.includes(t.proof.prior))
+			const arm=live.proof.proof
+			assert(!t.proof.lines.includes(arm.branchLine))
+			assert(!arm.edges.some(e=>t.proof.route.includes(e)))
+			assert.deepEqual(arm.competingBeams,live.competingBeams)
+		}
 		const reading=result.exterior.find(u=>u.parts.some(p=>p.stem===t.stems[0]))
 		assert(reading&&reading.status==='conditional'&&reading.duration===null&&reading.fill==='plin')
 		const ink=[],missing=[]

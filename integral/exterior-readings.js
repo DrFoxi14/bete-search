@@ -18,7 +18,7 @@ function exteriorReadings(ctx,im,base){
 			const heads=r.heads.filter(h=>s.heads.includes(h.id))
 			if(!heads.length||heads.length!==s.heads.length||heads.some(h=>h.stems.length!==1||h.stems[0]!==s.id||
 				!r.links.headStem.some(q=>q.headId===h.id&&q.stemId===s.id)))break
-			parts.push({stem:s.id,heads:s.heads,beams:incident.map(b=>b.id),requiresFull:heads.filter(h=>h.hollow).map(h=>h.id)})
+			parts.push({stem:s.id,heads:s.heads,beams:incident.map(b=>b.id),requiresFull:heads.filter(h=>h.hollow!==false).map(h=>h.id)})
 		}
 		if(parts.length===stems.length)records.push({status:'conditional',assumption:'beamed-chords',parts,
 			fill:'plin',duration:null,issues:group.issues})

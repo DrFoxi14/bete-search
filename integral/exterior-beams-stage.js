@@ -25,6 +25,17 @@ for(const page of pages){
 		Object.assign(b,{lineIds:c.lines,edges:c.route,x1:a.x,y1:a.y,x2:z.x,y2:z.y,strokes:strokes(c.route)})
 		if(old){
 			r.beams[r.beams.indexOf(old)]=b
+			before.branchConflicts=[]
+			for(const [i,t] of r.signals.entries()){
+				const arm=t.proof?.proof
+				if(t.kind!=='ramură-de-acord'||!t.competingBeams?.includes(id)||!arm?.edges||
+					!old.lineIds.includes(arm.branchLine))continue
+				if(c.lines.includes(arm.branchLine)||arm.edges.some(e=>c.route.includes(e)))continue
+				before.branchConflicts.push([i,structuredClone(t)])
+				t.competingBeams=t.competingBeams.filter(j=>j!==id)
+				arm.competingBeams=arm.competingBeams.filter(j=>j!==id)
+				if(!t.competingBeams.length)t.note="Ramura are acum un traseu separat de grindă. Durata rămâne deschisă."
+			}
 			changes.push({previous:old,beam:id,signal:before})
 		}else{
 			r.beams.push(b)

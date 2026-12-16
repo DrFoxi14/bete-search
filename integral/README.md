@@ -2249,3 +2249,23 @@ Pe W-43, grinda propusă anterior între tijele 11 și 12 nu unea joncțiunile. 
 | Tije cu numărul corect de grinzi | 1692 | 1695 |
 
 În lectura cu grinzi, capetele 8 și 15 sunt pline, în acord cu adnotările 49 și 145. Observația vizuală de cap gol rămâne în graf. În grupuri lipsesc capetele 50, 51, 144, 146 și 148. Persistă conflictul de portativ, ipoteza concurentă de steag și dezacordul de umplere. Nu se atribuie durată. Cele 56 de grupuri cu 149 de evenimente condiționale și cele patru lecturi de acord anterioare sunt păstrate identic.
+
+### Ramuri de acord în grupurile cu grinzi exterioare
+
+Rulare cu `sh integral/exterior-arms.sh` după `sh integral/exterior-beams.sh`. Verificarea grinzilor elimină o revendicare rămasă pe ramura 540 a capului 167 atunci când traseul grinzii 0 se schimbă. Semnalul anterior rămâne în `before.branchConflicts`. Se verifică absența muchiilor comune între ramură și noul traseu.
+
+Prima probă pe toate tijele cu grinzi a propus și trei fragmente de grindă drept capete. Etapa păstrată cere dovada grinzii exterioare și verifică din nou cerneala acesteia, traversările ambelor tije și drumul unic dintre capetele tijei analizate. O masă poate lega segmentele tijei numai prin două noduri de contact, pe cerneală continuă, cu un cap existent pe acea masă.
+
+Pe W-43, la rândul exterior opus grinzii, continuarea unei ramuri între două porțiuni ale aceluiași rând susține capetele 51 și 144. O bifurcație distinctă la traversarea unui rând susține capul 50. Pe tija 511 se identifică o ramură care închide un ciclu cu portativul pentru capul 146 și o bifurcație terminală distinctă de traseul tijei pentru capul 148. Toate centrele sunt în dreptunghiurile de referință, cu 128/137 eșantioane în măștile individuale. Sunt numai două grupuri pe o pagină. Generalizarea la alte manuscrise rămâne de verificat.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale localizate din 2542 | 2283 | 2288 |
+| Localizări false de capete | 297 | 297 |
+| Legături cap–tijă corecte din 2540 | 2260 | 2265 |
+| Legături greșite conform referinței | 1 | 1 |
+| Legături neverificabile | 333 | 333 |
+
+Auditul `data/int-results/exterior-arms.json` verifică exact ambele componente de referință, cu 12 capete, patru tije și patru grinzi. Include toate legăturile cap–tijă și tijă–grindă în ambele sensuri și verificarea că eliminarea propunerilor reface intrarea originală. Testele au întrerupt 89 de elemente de suport, au introdus revendicări concurente și au inversat traseele. Transpunerea simultană a grafului și imaginii păstrează cele cinci propuneri.
+
+Cele două grupuri sunt complete structural. Lectura condiționată cere capete pline, dar avertismentele de umplere, steag și portativ rămân. Nu au fost adăugate evenimente la cele 149 verificate anterior. Nu se atribuie automat durate, înălțimi sau voci.

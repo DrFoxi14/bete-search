@@ -19,6 +19,6 @@ for(const page of pages){
 		if(proof)closures.set(signal,proof)
 	}
 	const result=projection(base.relations,current.relations,closures)
-	const output=suffix==='-exterior-beams'?require('./exterior-readings').exteriorReadings(ctx,im,result):result
+	const output=['-exterior-beams','-exterior-arms'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(output,null,'\t'))
 }
