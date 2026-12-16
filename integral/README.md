@@ -2611,3 +2611,19 @@ Rulare cu `sh integral/mass-shaft-path.sh` după `row-spur-hooks`. Pentru o grin
 Pe W-38 grinda 378 are 108/108 eșantioane în mască. Vechea localizare folosea șase trasee, inclusiv o parte din bara 600, încă nerecunoscută. Ambele incidențe cu tijele 224 și 225 devin verificabile. Împreună cu grinda parțială 377 rezultă o componentă completă structural. Numărul de grinzi rămâne ambiguu și există un posibil punct de prelungire. Nu se emite o durată.
 
 Pe V1 sunt 616/703 grinzi cu 27 false, 1625/1902 incidențe cu 16 greșite și 77 neverificabile. Sunt 316/471 componente complete și 180 de grupuri verificate ritmic. Testele verifică patru întreruperi inclusiv în masa comună, inversarea muchiilor, 15 transpuneri și restaurarea exactă. Rapoarte în `data/int-results/mass-shaft-path.json` și `data/int-results/rhythm-census-mass-shaft-path.json`.
+
+### Bare comune mai multor portative
+
+Rulare cu `sh integral/system-boundaries.sh` după `mass-shaft-path`. Etapa propune limite prin trei probe de incidență. O trăsătură liberă poate întâlni în ordine rândurile exterioare ale unor portative consecutive. O tijă contestată poate avea un drum unic prin joncțiuni distincte pentru toate rândurile sistemului. În imagine, o urmă continuă poate atinge în ordine portativele de la primul la ultimul rând exterior, inclusiv printr-o muchie verificată la capăt. Portativele rămân intacte. Fiecare propunere este marcată ca ipoteză. Delimitarea măsurilor rămâne deschisă.
+
+| Pagina | Bara V1 | Eșantioane ale primitivei în mască | Conflict păstrat |
+|---|---|---|---|
+| W-07 | 553 | 513/513 | Tijă 78 |
+| W-07 | 557 | 528/528 | Tijă 51 |
+| W-21 | 554 | 893/893 | Întinderea completă a barei rămâne nedovedită |
+| W-38 | 600 | 2668/2671 | Funcția limitei rămâne deschisă |
+| W-38 | 762 | 2631/2637 | Grindă 1 |
+
+Pe V1 localizările cresc de la 255 la 260 din 309, cu aceleași 17 false. Suprapunerea eșantioanelor nu măsoară acoperirea întregii măști. Pe W-07 arhivăm duratele a două capete, iar pe W-38 pe cele ale altor șase. Aceste valori devin nule în graful curent. Auditul compară integral ieșirile ritmice pe fiecare pagină și verifică absența evenimentelor pentru proprietarii contestați. Rămân 316/471 componente complete structural și 180 grupuri verificate ritmic. Testele includ 23 de întreruperi de cerneală, inversarea muchiilor, 15 transpuneri, revendicarea trăsăturii de către un simbol și restaurarea exactă.
+
+Raportul `data/int-results/system-boundaries.json` descrie propunerile. Inventarul separat `data/int-results/system-boundaries-misses.json` reține primitivele cu cele mai multe eșantioane în masca fiecărei bare lipsă. Sunt 34 libere, 14 folosite la tije și una la o grindă, fără egalități. Aceste numărători nu decid identitatea muzicală. Pentru bara 611 de pe W-38 o întrerupere separă traseul de ultimul rând.
