@@ -149,6 +149,14 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			terms.push({id:beam,values})
 		}
 		rows.push({kind:'incidence',stem:s.id,target:0n,terms})
+		for(const t of signals.filter(t=>t.source==='pen-beam-end')){
+			if(bars.length!==2||!bars.includes(t.child)||!bars.includes(t.proof.parent))throw Error('Missing beam parent')
+			const child=beams.get(t.child)
+			rows.push({kind:'incidence',stem:s.id,target:0n,terms:[
+				{id,values:choices.map(q=>q.count===2?1n:0n)},
+				{id:child,values:vars[child].choices.map(q=>-BigInt(q.take))}
+			]})
+		}
 		// In a one-stem secondary branch the main beam is required.
 		// The second incidence prevents the branch replacing its parent.
 		for(const t of signals.filter(t=>t.source==='pen-beam-rungs')){
@@ -182,7 +190,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'){
+		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -244,7 +252,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
 		}
 	}
-	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times']}
+	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[])]}
 }
 function resolve(input,allowUnlinked=false,reviewFill=false){
 	const model=compile(input,allowUnlinked,reviewFill)

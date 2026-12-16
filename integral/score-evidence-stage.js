@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {dir,source}=require('./score-source')
 const {evidence}=require('./score-evidence')
-const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-row-events','--pen-flag-review','--pen-beam-profile','--pen-page-profile','--pen-rest-row','--pen-bar-reach','--pen-flag-row-loop','--pen-flag-shared-row','--pen-flag-cell','--pen-flag-chain','--pen-row-dot','--pen-flag-pocket','--pen-ring-dot','--pen-twin-face','--pen-rim-shaft','--pen-mass-fill','--pen-mass-ring','--pen-ledger-ring','--pen-space-ring','--pen-bar-choice','--pen-flag-incidence','--pen-flag-eye','--pen-flag-tail','--pen-beam-rungs','--pen-inner-arm','--pen-double-track','--pen-shared-voices','--pen-beam-ring','--pen-mass-pivot','--pen-open-cell','--pen-tip-carrier','--pen-flag-fork','--pen-flag-return','--pen-rest-walk','--pen-rest-ports','--pen-prefix-chain','--pen-prefix','--pen-return-cell','--pen-common','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
+const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-beam-end','--pen-row-events','--pen-flag-review','--pen-beam-profile','--pen-page-profile','--pen-rest-row','--pen-bar-reach','--pen-flag-row-loop','--pen-flag-shared-row','--pen-flag-cell','--pen-flag-chain','--pen-row-dot','--pen-flag-pocket','--pen-ring-dot','--pen-twin-face','--pen-rim-shaft','--pen-mass-fill','--pen-mass-ring','--pen-ledger-ring','--pen-space-ring','--pen-bar-choice','--pen-flag-incidence','--pen-flag-eye','--pen-flag-tail','--pen-beam-rungs','--pen-inner-arm','--pen-double-track','--pen-shared-voices','--pen-beam-ring','--pen-mass-pivot','--pen-open-cell','--pen-tip-carrier','--pen-flag-fork','--pen-flag-return','--pen-rest-walk','--pen-rest-ports','--pen-prefix-chain','--pen-prefix','--pen-return-cell','--pen-common','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
@@ -47,6 +47,13 @@ for(const page of pages){
 				const event=baseline.find(e=>e.stem===t.proof.stem)
 				if(!event)throw Error('Missing competing contour event')
 				retired.push({head:t.proof.head,event})
+			}
+			for(const t of r.signals.filter(t=>t.source==='pen-beam-end-history')){
+				const prior=JSON.parse(fs.readFileSync('data/int-results/score-pen-row-events/'+page+'.evidence.json','utf8'))
+				const ids=t.before.stems.map(s=>s.id)
+				const events=prior.filter(e=>ids.includes(e.stem))
+				if(events.length!==ids.length)throw Error('Missing competing beam events')
+				retired.push({beam:t.proof.parent,events,source:'pen-row-events'})
 			}
 			fs.writeFileSync(dir+page+'.retired.json',JSON.stringify(retired))
 		}
