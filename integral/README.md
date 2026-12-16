@@ -3467,3 +3467,13 @@ După etapa precedentă, `sh integral/pen-beam-ring.sh` verifică un gol de hâr
 Pe W-46, toate cele 42 de mostre de pe primul traseu aparțin arcului și toate cele 28 de pe al doilea aparțin grinzii în referință. Motorul nu vede aceste etichete. Înainte lua ambele trasee drept grinzi și atribuia ambelor note valoarea de șaisprezecime. Acum lasă durata deschisă. Enumerarea independentă pe ecuațiile de incidență găsește trei soluții locale pentru pereche, inclusiv cea de referință. Un traseu poate rămâne neatribuit. Rolul de arc este o posibilitate, fără confirmare muzicală.
 
 Inventarul vizual brut este identic. Pe cele 15 pagini, citirile corecte disponibile în modelul de dovezi cresc de la 1.861 la 1.863 din 2.002 evenimente evaluabile fără steag. Cele 141 de omisiuni rămase includ 100 unde diferă numai numărul de grinzi. Zero excluderi suplimentare în modelul de dovezi. Diagnosticul cu sincronizare strictă rămâne separat și poate exclude citiri corecte.
+
+### Două voci pe aceleași capete de notă
+
+După etapa precedentă, `sh integral/pen-shared-voices.sh` caută două grupuri de tije care au aceleași capete în aceeași ordine. Dacă un contact terminal lipsește, modelul deschis cere un grup candidat preexistent, o singură tijă liberă la extremitate și două capete de traseu verificate în imagine, separate de o întrerupere. Legătura peste hârtie rămâne opțională. Nu apare în lista contactelor fizice.
+
+În `*.shared.json`, solverul enumeră alegerile de incidență admisibile pentru două voci consecutive, sub ipoteza că nu intervin alte evenimente și nu sunt tuplete. Lucrează în timp local, de la primul atac comun. Impune aceeași poziție temporală pentru fiecare atac comun și lasă libere cele două momente de încheiere. Verificarea independentă compară 336 de atribuiri sintetice. Modelele de măsuri și alegerile anterioare rămân intacte.
+
+Pe W-46, șase capete au fiecare câte două tije. Rezultă două grupuri de câte două, respectiv patru capete comune. Ambele au două soluții locale. Fiecare dintre cele 12 măști de tijă intersectează o singură mască de grindă din pereche. Un contact între tija 433 și grinda 526 rămâne separat prin hârtie în imagine, deși măștile adnotate se suprapun. Nu se impune o soluție pe baza adnotărilor.
+
+Auditul istoric numără toate grinzile atașate unui cap pentru fiecare dintre tijele sale. Astfel, 9 din 32 de divergențe de tipul o grindă în model și două în referință apar la aceste capete comune. Scorul rămâne 1.863/2.002 în modelul de dovezi. Diagnosticul separat din `data/int-results/score-pen-shared-voices/voice-contacts.json` arată că dintre celelalte 23 de tije, 12 intersectează ambele măști de grindă, 5 doar una și 6 niciuna. Absența suprapunerii măștilor nu exclude o relație muzicală.
