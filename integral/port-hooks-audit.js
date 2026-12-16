@@ -52,13 +52,20 @@ for(const page of pages){
 	assert(b.stemBeam.beamCount.wrong<=a.stemBeam.beamCount.wrong)
 	assert.deepEqual(b,{...a,cond:{...a.cond,beams:b.cond.beams,stemBeam:b.cond.stemBeam},
 		beams:b.beams,stemBeam:b.stemBeam})
-	const added=[]
+	const added=[],located=[]
+	let partialCounts=0
 	for(const t of signals.reverse()){
 		const ink=[],p=t.proof
 		for(const id of t.beams){
 			assert.equal(B.get(id)?.length,1)
 			const [ref]=B.get(id),n=byId.get(ref)
-			assert(!a.beams.foundIds.includes(ref)&&!added.includes(ref))
+			assert(!added.includes(ref))
+			if(a.beams.foundIds.includes(ref)){
+				assert(p.terminalArm&&!old.trace.beams.some(([,ids])=>ids.includes(ref)))
+			}else located.push(ref)
+			assert(b.beams.foundIds.includes(ref))
+			assert(!a.stemBeam.foundIds.includes(S.get(p.stem)+':'+ref))
+			assert(b.stemBeam.foundIds.includes(S.get(p.stem)+':'+ref))
 			added.push(ref)
 			const beam=r.beams.find(b=>b.id===id)
 			for(const line of beam.lineIds){
@@ -80,6 +87,18 @@ for(const page of pages){
 		for(const domains of [result.beamDomains,result.inkDomains]){
 			const d=domains.find(d=>d.members.includes(p.stem))
 			const previous=prior.groups.find(q=>q.members.includes(p.stem))
+			if(p.terminalArm){
+				assert.equal(d,undefined)
+				const full=require('./rhythm-graph').projection({stems:[],beams:[]},old.input.relations)
+				const oldGroup=full.groups.find(g=>g.members.includes(p.stem))
+				const group=result.groups.find(q=>q.members.includes(p.stem))
+				assert.deepEqual(group.issues,[...new Set([...oldGroup.issues,'competing-count','grindă-ambiguă'])].sort())
+				assert.deepEqual(group.events,[])
+				assert.deepEqual(group.warnings,oldGroup.warnings)
+				assert(current.alternatives.some(q=>q.beamCount===1))
+				assert.equal(t.before.records[0].class,p.alternative)
+				continue
+			}
 			if(previous?.issues.includes('hollow-with-beam')){
 				assert.equal(d,undefined)
 				const group=result.groups.find(q=>q.members.includes(p.stem))
@@ -126,7 +145,17 @@ for(const page of pages){
 			const h=r.heads.find(q=>q.id===i)
 			assert(h.hypothesis&&h.duration===null)
 		}
-		for(const n of refs)assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),
+		let unresolved
+		if(p.terminalArm){
+			const truth=new Set(refs.flatMap(n=>n.out.filter(i=>byId.get(i).cls==='beam')))
+			assert(truth.size>=2)
+			for(const n of refs)for(const item of ink)assert(n.out.includes(item.ref))
+			const mapped=current.beams.flatMap(i=>B.get(i)||[])
+			assert(mapped.every(i=>truth.has(i)))
+			if(truth.size!==current.beamCount)partialCounts++
+			unresolved={missing:[...truth].filter(i=>!mapped.includes(i)),unmapped:current.beams.filter(i=>!B.has(i)),
+				alreadyLocated:ink.filter(v=>a.beams.foundIds.includes(v.ref)).map(v=>v.ref),alternative:p.alternative}
+		}else for(const n of refs)assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),
 			sorted([p.primary,...t.beams].flatMap(i=>B.get(i))))
 		let conflict
 		if(p.shared){
@@ -141,7 +170,7 @@ for(const page of pages){
 			assert(overlap)
 			conflict={peer:peer.id,primary,overlap}
 		}
-		report.push({page,ink,openBridge:p.openBridge,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
+		report.push({page,ink,unresolved,openBridge:p.openBridge,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		if(p.normalizePeer){
 			const i=r.stems.findIndex(s=>s.id===p.peer)
 			assert.equal(r.stems[i].beamCount,1)
@@ -164,10 +193,10 @@ for(const page of pages){
 	assert.deepEqual(next.input,old.input)
 	assert.equal(b.stemBeam.recalled-a.stemBeam.recalled,added.length)
 	assert.equal(b.stemBeam.beamCount.exact,a.stemBeam.beamCount.exact)
-	const recovered=signals.filter(t=>t.before.stem.beamCount!==2&&!t.before.stem.alternatives?.some(a=>a.beamCount===2)).length
+	const recovered=signals.filter(t=>t.before.stem.beamCount!==2&&!t.before.stem.alternatives?.some(a=>a.beamCount===2)).length-partialCounts
 	assert.equal(b.stemBeam.beamCount.ambiguousWithTruth-a.stemBeam.beamCount.ambiguousWithTruth,recovered)
 	assert.equal(a.stemBeam.beamCount.wrong-b.stemBeam.beamCount.wrong,recovered)
-	assert.equal(b.beams.found-a.beams.found,added.length)
+	assert.equal(b.beams.found-a.beams.found,located.length)
 }
 assert(report.length)
 fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))

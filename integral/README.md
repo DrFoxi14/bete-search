@@ -2535,3 +2535,9 @@ Auditul `beam-mask-connectivity.js` compară cele 1902 de legături cu `beam-con
 | Componente separate pe pagină | 7 | 11 |
 
 Dintre cele 45 de grinzi lipsă cu un singur proprietar adnotat, 34 se suprapun cu tija, două sunt adiacente, patru sunt conectate prin altă cerneală și cinci sunt complet separate. Toate cele cinci separate sunt pe W-21, inclusiv 415 și 444. Cele trei recuperări precedente, 362 pe W-38, 289 pe W-48 și 511 pe W-01, au drum local între pixelii exclusivi ai celor două măști. Aceste măsurători folosesc adnotările exclusiv în audit.
+
+### Ramuri terminale în grupuri încă incomplete
+
+Rulare cu `sh integral/terminal-arm-hooks.sh` după `open-fork-hooks`. Ultima joncțiune înaintea capătului liber al tijei are o ramură cu vârf liber și două muchii ale tijei. În lipsa unei demonstrații pentru grupul întreg, noile legături rămân ipoteze și proiecția ritmică se blochează. Cele șase ramuri au 135/137 eșantioane în măști. Grinda 385 de pe W-43 avea deja acoperire în imagine, fără o atribuire explicită. Pentru 424 pe aceeași pagină se păstrează alternativa de linie suplimentară. La 415 pe W-07 încă lipsește o a treia grindă. La 427 pe W-21 grinda principală existentă nu are corespondent confirmat.
+
+Pe 15 pagini, 596/703 grinzi cu 28 false, 1597/1902 incidențe cu 16 greșite și 79 neverificabile. Numărătorile sunt 1696 exacte, 311 ambigue cu adevărul prezent și 214 greșite. Toate cele 308 componente complete și cele 180 de grupuri verificate ritmic s-au păstrat. Proiecțiile neverificate scad de la 40 la 37. Verificarea include 18 întreruperi, 15 transpuneri, reversibilitate și auditul celor 471 de componente. Detalii în `data/int-results/terminal-arm-hooks.json`.
