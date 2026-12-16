@@ -292,3 +292,9 @@ Stratul de relații găsește trei mase cu două ieșiri pe același rând și c
 | O singură legătură pentru punctele cu mască și relații identice | 15 | 269 |
 
 Toate cele 263 de apariții din intervalele anterioare păstrează identitatea evenimentului, capetele, poziția temporală, durata, punctele, grinzile și steagurile. Alte trei intervale rămân fără lectură comună pe W-01, W-07 și W-43. Auditul exhaustiv a verificat 4857 de vectori de durate. Auditul separat fără steaguri a păstrat toate cele 1906 alternative disponibile, inclusiv 30 expuse excluderii intermediare. Au trecut testele pentru variante incompatibile între portative, retragerea dovezii de cerneală, scenele sintetice și verificarea că punctele diferite rămân separate.
+
+### Continuitatea barelor între portative
+
+Reproducere cu `sh integral/pen-bar-link.sh`. Verificarea pe 15 pagini confirmă șapte legături suplimentare între bare existente și portative, șase pe W-01 și una pe W-07. Fiecare are un separator comun în referință și pierde suportul la ștergerea oricărei muchii necesare. Localizările și legăturile cap–tijă și tijă–grindă rămân identice.
+
+Pe W-01, intervalul 7–8 se desparte la bara 10. Între 10 și 8 ambele portative admit 96 de unități. Verificarea separată confirmă șase evenimente pe portativul 3. Portativul 2 rămâne ambiguu. Sunt acum cinci intervale în așteptare. Cele 14 lecturi conforme cu datele brute și a cincisprezecea cu masca duplicată coalescentă se păstrează. Verificarea fără steaguri păstrează toate cele 1906 alternative disponibile.
