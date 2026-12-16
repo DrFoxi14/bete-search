@@ -7,15 +7,17 @@ const {evidence}=require('./beam-lanes')
 function shared(ctx,im){
 	const {g,r,rows}=ctx,{byId,ink}=evidence(ctx,im)
 	const used=new Set(r.keyFragments.map(t=>t.staff))
-	const starts=openings(ctx,im,rasterTips,portSupport(g,im))
+	const starts=openings(ctx,im,rasterTips,portSupport(g,im),true)
 	const candidates=[]
 	for(const {staff,clef,kind,marks} of starts){
 		if(used.has(staff)||!marks.length)continue
 		const [m]=marks
 		const stems=r.stems.filter(s=>m.stems.includes(s.id))
-		if(stems.length!==2||stems.some(s=>s.lineIds.length!==1))continue
+		const chord=stems.length===1&&m.heads.length>1&&m.direct.length>0
+		if((!chord&&stems.length!==2)||stems.some(s=>s.lineIds.length!==1))continue
 		const [line]=stems[0].lineIds
-		if(stems[1].lineIds[0]!==line||!ink(line).every(e=>m.edges.includes(e.id)))continue
+		if(stems.some(s=>s.lineIds[0]!==line)||!ink(line).every(e=>m.edges.includes(e.id)||
+			chord&&m.contacts.includes(e.id)))continue
 		const top=r.staves.find(s=>s.id===staff).rows[0]
 		const sides=m.tips.map(i=>{
 			const {x,y}=g.nodes[i],dot=v=>x*v[0]+y*v[1]

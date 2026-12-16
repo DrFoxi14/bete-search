@@ -17,7 +17,7 @@ function branches(es,nodes){
 }
 // Staff contacts are ports. Follow branches at each port without
 // walking along the row into the next symbol. Keep the original graph.
-function openings(ctx,im,view,support){
+function openings(ctx,im,view,support,byContact=false){
 	const {g,r,rows}=ctx,{byId,incident,ink,valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
 	const position=i=>U(g.nodes[i])
@@ -41,12 +41,20 @@ function openings(ctx,im,view,support){
 		if(!es.size||!contacts.size)continue
 		const tips=sorted([...vs].filter(i=>incident[i].length===1&&!g.nodes[i].masses.length))
 		const left=Math.min(...[...vs].map(position)),right=Math.max(...[...vs].map(position))
-		parts.push({left,right,es,ms,contacts,tips,labels:[...contacts].flatMap(labels)})
+		parts.push({left,right,vs,es,ms,contacts,tips,labels:[...contacts].flatMap(labels)})
 	}
 	const occupied=new Set(r.symbols.flatMap(t=>t.edges||[]))
 	for(const clef of r.symbols.filter(t=>t.kind.startsWith('cheie-')&&t.edges?.length)){
 		const staff=clef.staff,limit=Math.max(...clef.edges.flatMap(i=>ends(byId.get(i))).map(position))
-		const xs=parts.filter(p=>p.left>limit&&p.labels.some(k=>k.startsWith(staff+'/'))).sort((a,b)=>a.left-b.left)
+		const boundary=new Set(clef.edges.flatMap(i=>ends(byId.get(i))))
+		function direct(p){
+			const shared=[...p.contacts].filter(e=>ends(e).some(v=>boundary.has(v)&&!p.vs.has(v)&&
+				ends(e).some(w=>p.vs.has(w)&&position(w)>position(v))))
+			const rows=new Set(shared.flatMap(labels))
+			return p.labels.every(k=>rows.has(k))?ids(shared):[]
+		}
+		const xs=parts.filter(p=>p.labels.some(k=>k.startsWith(staff+'/'))&&
+			(p.left>limit||byContact&&direct(p).length)).sort((a,b)=>a.left-b.left)
 		const marks=[]
 		for(const [i,p] of xs.entries()){
 			if(xs[i+1]?.left===p.left||p.labels.some(k=>!k.startsWith(staff+'/'))||!p.tips.length)break
@@ -73,7 +81,7 @@ function openings(ctx,im,view,support){
 				((t.stems?.some(i=>ss.includes(i))||t.heads?.some(i=>heads.includes(i)))&&
 				(t.stems?.some(i=>!ss.includes(i))||t.heads?.some(i=>!heads.includes(i))))))break
 			if(r.links.accidentalHead.some(t=>heads.includes(t.head)||t.prior?.some(i=>ss.includes(i))||ss.includes(t.chord)))break
-			marks.push({edges,masses,forks,tips:p.tips,contacts:ids([...p.contacts]),rows:sorted(p.labels.map(k=>+k.split('/')[1])),
+			marks.push({...(byContact?{direct:direct(p)}:{}),edges,masses,forks,tips:p.tips,contacts:ids([...p.contacts]),rows:sorted(p.labels.map(k=>+k.split('/')[1])),
 				stems:ss,heads,left:p.left,right:p.right})
 		}
 		result.push({staff,clef:clef.id,kind:clef.kind,marks})

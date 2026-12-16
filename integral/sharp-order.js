@@ -23,7 +23,7 @@ function repeated(starts){
 function single(starts){
 	const candidates=starts.filter(t=>t.kind==='cheie-sol'&&t.marks[0].rows.includes(0)&&t.marks[0].rows.includes(1))
 	return candidates.flatMap(({staff,clef,kind,marks})=>{
-		const peers=candidates.filter(q=>q.staff!==staff).map(q=>q.staff).sort((a,b)=>a-b)
+		const peers=candidates.filter(q=>q.staff!==staff&&q.marks[0].stems.length===2).map(q=>q.staff).sort((a,b)=>a-b)
 		const [{stems,heads}]=marks
 		return peers.length?[{staff,clef,kind,members:marks,stems,heads,peers,accidental:'diez'}]:[]
 	}).sort((a,b)=>a.staff-b.staff)

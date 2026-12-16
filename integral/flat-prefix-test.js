@@ -40,6 +40,19 @@ for(const page of pages){
 		const check=c.accidental==='diez'?require('./sharp-order')[c.members.length===1?'single':'repeated']:fragments
 		assert.deepEqual(check([{...c,marks:c.members}],c.members.length),[])
 		for(const m of c.members){
+			if(m.ports&&m.stems.length===1){
+				const clef=r.symbols.find(t=>t.id===c.clef),saved=clef.edges
+				const ends=i=>{
+					const e=g.edges.find(t=>t.id===i)
+					return [e.a,e.b]
+				}
+				assert(m.direct.length)
+				for(const i of m.direct){
+					clef.edges=saved.filter(j=>!ends(j).some(v=>ends(i).includes(v)))
+					reject()
+					clef.edges=saved
+				}
+			}
 			if(m.ports){
 				const s=r.stems.find(s=>s.id===m.stems[0]),old=s.lineIds
 				s.lineIds=[-1]
