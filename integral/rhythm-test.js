@@ -29,6 +29,7 @@ function reject(reason,mutate){
 	assert(group.issues.includes(reason),reason)
 	assert.deepEqual(group.events,[])
 }
+reject('cap-dincolo-de-portativ',r=>r.signals.push({kind:'cap-dincolo-de-portativ',stems:[4]}))
 reject('contururi-tangente',r=>r.signals.push({kind:'contururi-tangente',stems:[4]}))
 reject('tijă-prin-joncțiuni',r=>r.signals.push({kind:'tijă-prin-joncțiuni',stems:[4]}))
 reject('contact-prin-gol',r=>r.signals.push({kind:'contact-prin-gol',stems:[4]}))

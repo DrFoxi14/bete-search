@@ -2030,3 +2030,15 @@ Cele două dezacorduri rămase sunt măsurate separat în audit, fără a modifi
 
 - W-33. Capul 643 de pe portativul 834 este legat de tija 504. Adnotarea indică în schimb tija 666 și grinda 669. Tija 504 aparține capului 498 de pe portativul 833. Nici perechile de referință nu prezintă contact între măști, inclusiv pe diagonală.
 - W-40. Perechea 308–176 lipsește în ambele sensuri din adnotare, deși măștile împart 141 de pixeli confirmați pe imagine. Capul 308 are aceeași grindă 249 și același portativ 601 ca proprietarii adnotați 309 și 310. Aceasta este o discrepanță de verificat. Suprapunerea singură nu dovedește apartenența muzicală.
+
+### Cap detașat la extremitatea opusă a tijei
+
+După `twin-rim`, rulează `sh integral/opposed-ledger.sh`. Rezultatele pe simbol se află în `data/int-results/opposed-ledger.json`. Scriptul execută și auditul dezacordurilor rămase.
+
+Pentru o legătură propusă anterior peste un gol de hârtie, verificăm dacă o linie exterioară a portativului se interpune între tijă și cap. Traseul unic al tijei trebuie să ajungă în cealaltă linie exterioară, cu cerneală de ambele părți ale joncțiunii. Dincolo de acest capăt cerem o singură masă disponibilă, traversată de brațele opuse ale aceleiași trăsături. Aceasta trebuie să cuprindă în ordinea portativului atât centrul masei, cât și extremitatea tijei. Un alt portativ interpus sau o revendicare concurentă invalidează propunerea. Semnalul reversibil păstrează atribuirea veche, iar legătura nouă rămâne explicit detașată. Duratele și umplerea capului nou rămân deschise.
+
+Pe W-33, singurul caz V1 acceptat, auditul confirmă capul 498, legătura cu tija 504 și linia suplimentară 500. Capul 643 rămâne vizibil cu portativul marcat ambiguu și fără legătură afirmată. Referința îl leagă de tija 666 și grinda 669. Traseul din graful cernelii între două extremități prin grinda respectivă este conex, dar nu stabilește singur care capete le aparțin.
+
+Pe 15 pagini, capetele principale recuperate cresc de la 2281 la 2282 din 2542, cu aceleași 313 localizări false. Liniile suplimentare de referință regăsite cresc de la 338 la 339, cu 238 de propuneri false. Legăturile cap–tijă corecte cresc de la 2257 la 2258 din 2540. Rămân o legătură greșită conform adnotării pe W-40, 351 neverificabile și 282 perechi de referință lipsă. Auditul verifică toate potrivirile vechi și restaurarea integrală a intrării.
+
+Testele includ nouă întreruperi separate de muchie, retragerea traversării masei, lipsa unui pixel din masă, o revendicare concurentă, mutarea extremității, inversarea muchiilor și transpunerea. Raportul ritmic pe V1 rămâne identic, cu 135 de evenimente în 49 de grupuri condiționale și zero erori observate.

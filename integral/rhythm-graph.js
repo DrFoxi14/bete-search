@@ -38,7 +38,7 @@ function projection(old,r,closures=new Map()){
 				bridges.push({signal,proof:closures.get(signal)})
 				continue
 			}
-			if(['contururi-tangente','tijă-prin-joncțiuni','contact-prin-gol','contact-prin-alt-lob','punte-deschisă','cap-sau-acord','cap-sau-steag','contradicție-umplere','steag-ambiguu','grindă-ambiguă'].includes(signal.kind))issues.add(signal.kind)
+			if(['cap-dincolo-de-portativ','contururi-tangente','tijă-prin-joncțiuni','contact-prin-gol','contact-prin-alt-lob','punte-deschisă','cap-sau-acord','cap-sau-steag','contradicție-umplere','steag-ambiguu','grindă-ambiguă'].includes(signal.kind))issues.add(signal.kind)
 			else if(/ambigu|contradic/.test(signal.kind))warnings.add(signal.kind)
 		}
 		const events=[]
