@@ -717,3 +717,23 @@ for flag in '' '--system-bars'; do
 done
 node integral/score-system-bars-audit.js --pen-beam-fringe
 ```
+
+### Pauze la intersecțiile cu rândurile portativului
+
+Etapa `pen-rest-junction` urmărește componente conexe ale trăsăturilor libere. Rândurile rămân în graf. La fiecare contact, cele două brațe exterioare componentei trebuie să continue același rând. Se păstrează trei ipoteze structurale.
+
+- Un cârlig cu o ramură distinctă și un traseu care continuă prin bifurcație, în contact cu rândul central, propune o pauză de optime.
+- O bifurcație pe un rând, cu două capete libere locale și o a treia ramură care trece de rândul următor, propune o pauză de pătrime.
+- O revenire pe același rând între două traversări ale rândurilor vecine propune tot o pauză de pătrime.
+
+Sunt propuneri condiționale. O pauză scrisă altfel poate să nu prezinte aceste contacte. Un semn de alt tip poate avea o ramificație asemănătoare. Două capete pline de pe V1 aveau câte trei capete de traseu libere, fără continuitatea internă verificată pentru cârlig. Modelul de incidență păstrează și alegerea de a lăsa cerneala neatribuită. Analiza locală completă este condiționată de prezența tuturor evenimentelor propuse.
+
+Pe V1, 21 de pauze de optime și 2 de pătrime corespund unor adnotări distincte pe portativele corecte. Pe W27 și W48 apare câte o pauză de pătrime, pe W37 apar 17 de optime și pe W45 încă 4 de optime. Auditul verifică fiecare muchie în masca adnotată și repetă căutarea după întreruperea fiecăreia dintre cele 80 de muchii. Cele 72 de scene sintetice variază rotirea, înclinarea și ordinea extremităților. Ele verifică și ce se întâmplă cu un traseu revendicat, cu o bară intermediară sau cu cerneala întreruptă.
+
+Cu legăturile extinse ale barelor se trece de la 87 la 90 de intervale cu o variantă conformă din 183 ordonabile. Dintre cele 45 de intervale cu o lectură locală unică, 32 trec auditul, cu 163 de evenimente. Pe W27 și W48 apar lecturi unice conforme. Pe W37 există încă 18 lecturi locale pentru intervalul recuperat. Nicio potrivire anterioară nu dispare în comparațiile locale, paralele sau de durată constantă, cu ambele delimitări. Ipoteza de durată constantă între vecini produce acum 21 de conflicte față de 20 anterior. Durata nu se afirmă automat.
+
+```sh
+node integral/pen-rest-junction-test.js
+node integral/pen-rest-junction-audit.js
+node integral/score-local-audit.js --pen-rest-junction --system-bars
+```
