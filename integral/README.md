@@ -1180,3 +1180,22 @@ Referința confirmă cele patru capete 10–13, tijele 148–151, grinzile 390 �
 **Limita dovezii.** Structura grupului este confirmată, dar delimitarea pixelilor este parțială. Măștile acoperă 59/59 de eșantioane ale primitivei tijei noi, 25/35 ale primitivei capului și 50/124 respectiv 84/135 ale primitivelor grinzilor. În auditul separat al grafului, muchia 241 este conectată în imagine, dar niciunul dintre cele 59 de eșantioane nu cade în masca grinzii 390. Raportul listează muchiile fără suport în masca proprie sau cu suprapunere în masca celeilalte grinzi în câmpul `unresolved`. Nu putem deduce din această diferență dacă limita provine din adnotare sau din reprezentarea traseului.
 
 Testele inversează traseele și ordinea obiectelor, întrerup cerneala în 26 de locuri, retrag continuitatea la ambele joncțiuni interioare și simulează revendicări concurente asupra maselor, muchiilor și tijelor. Regula a avut o singură potrivire pe V1.
+
+### Cap detașat dincolo de linii suplimentare
+
+După beam-lens rulează `sh integral/ledger-stack.sh`. Rezultatele se află în `data/int-results/ledger-stack.json`, `pair-ledger-ledger-stack.json` și `rhythm-ledger-stack.json`.
+
+O tijă liberă traversează cel puțin un rând cu continuități distincte și ajunge la extremitatea unui grup de grinzi. Dincolo de terminația opusă, cel puțin două trăsături libere ordonate cuprind fiecare atât terminația cât și centrul aceleiași mase în ordinea portativului. O masă concurentă sau o trăsătură deja revendicată blochează atribuirea. Spațiul alb rămâne deschis. În cazul unei singure grinzi compuse cerem două căi fără muchii comune către același capăt de tijă vecină, cu numărul de grinzi susținut și de acea tijă. Nu separăm artificial grinda pe toată lungimea.
+
+| Indicator pe 15 pagini V1 | beam-lens | ledger-stack |
+|---|---:|---:|
+| Capete principale găsite | 2 228 | 2 230 |
+| Tije găsite | 2 171 | 2 173 |
+| Linii suplimentare găsite | 322 | 326 |
+| Relații cap–tijă corecte | 2 197 | 2 199 |
+| Relații tijă–grindă corecte | 1 489 | 1 493 |
+| Perechi cu ambele componente absente în grupuri cu grinzi | 10 | 8 |
+
+Pe W-33 se confirmă capul 578, tija 595 (110/116 eșantioane), grinzile 598 și 599 și liniile suplimentare 587 și 589. Din muchia comună cu portativul doar 2/93 eșantioane cad în masca 599. Capul 575 lipsește încă, iar predicția asociată tijei 593 cade pe linia suplimentară 584. Pe W-37 se confirmă capul 459, tija 439 (82/82 eșantioane), grinzile 569 și 570 și liniile 474 și 475. Pentru cele două căi măștile grinzilor acoperă 39/42 respectiv 46/59 eșantioane. Mai lipsește relația 500–442, iar cele două grinzi rămân reprezentate împreună.
+
+Niciun grup nou complet structural. Rămân 261/471. Ipotezele păstrează umplerea și durata deschise. Raportul ritmic al celor 49 de grupuri admise condiționat este identic, cu zero erori observate. Numerele de detecții false pentru capete, tije, grinzi și linii suplimentare rămân 355, 323, 35 și 241. Cele 21 de întreruperi ale cernelii retrag ipotezele aferente. Testele simulează și dublarea masei, pierderea continuității la traversare, revendicări concurente și inversarea traseelor.
