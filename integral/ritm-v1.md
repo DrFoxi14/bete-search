@@ -384,3 +384,21 @@ Acest rezultat schimbă interpretarea deficitului anterior. Între barele intern
 | 80 | 2 | Patru capete cu durată greșită în fiecare variantă |
 
 Ipoteza de metru constant față de intervalul anterior 4–1 selectează 64. Există măsuri intermediare nerezolvate. Datele brute confirmă inventarul, ordinea în fiecare voce, legăturile cu tijele, numerele de grinzi, punctele și duratele. Referința atribuie vocea intermediară portativului superior, inclusiv capul 96 de pe tija 358. Împărțirea exactă pe voci și momentele absolute nu au o referință independentă în acest audit. Variantele de 80 rămân în fișierul de diagnostic. Cele 15 evenimente se raportează separat de cele 305 evenimente distincte din verificarea monofonică brută. Numărătoarea pe 24 de intervale active nu include măsuri cu proprietate deschisă sau un portativ fără evenimente obligatorii.
+
+### Două interpretări în spațiul dintre portative pe W-07
+
+Reproducere cu `sh integral/pen-gap-turn.sh` după etapa barelor fragmentate. Două tije cu portativ ambiguu și grinda lor alcătuiesc un arbore izolat fără mase. Fiecare nod de contact cu grinda are și o ramură liberă. Într-o lectură concurentă, motorul retrage grupul și propune o pauză de pătrime pe celălalt portativ candidat. Semnul poate rămâne neatribuit. Grupul inițial și legăturile retrase sunt arhivate. Separat, o tijă liberă trece într-o ramură printr-o muchie comună. Ramura se continuă în primul rând al portativului. Această legătură permite o propunere de cap și tijă fără a le fixa durata.
+
+Auditul pe toate cele 15 pagini confirmă semnul 521 ca pauză de pătrime și capul 103 cu tija 332. Cele 24 de teste sintetice acoperă înclinări, rotații, întreruperea cernelii și aplicarea repetată. Au fost verificate toate corespondențele anterioare și eliminarea dovezii când fiecare muchie necesară este întreruptă.
+
+| Indicator V1 | Înainte | După |
+|---|---:|---:|
+| Capete principale | 2379 | 2380 |
+| Tije | 2247 | 2248 |
+| Legături cap–tijă | 2366 | 2367 |
+| Capete false | 223 | 221 |
+| Tije false | 204 | 202 |
+| Grinzi false | 16 | 15 |
+| Linii suplimentare false | 202 | 201 |
+
+Verificarea fără steaguri păstrează toate cele 1912 alternative disponibile, inclusiv 26 protejate de excluderea condiționată. W-07 între barele 17 și 14 rămâne fără ordine monofonică completă. Referința confirmă localizările, iar ipoteza de pauză nu determină singură repartizarea pe voci.
