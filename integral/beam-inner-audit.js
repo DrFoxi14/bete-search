@@ -5,7 +5,8 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
-const {stages}=require('./beam-stages').select('beam-inner')
+const {stages,name}=require('./beam-stages').select('beam-inner')
+const existing=name==='beam-extra-contacts'
 const root='data/int-results/'
 const counts={groups:0,before:0,after:0,found:0,wrong:0,unverifiable:0,beams:0,falseBeams:0,merged:0},report=[]
 for(const page of pages){
@@ -42,6 +43,30 @@ for(const page of pages){
 	for(const signal of changes){
 		const {proof:c,beams:[bundle,id],before}=signal
 		assert.equal(signal.kind,'grindă-ambiguă')
+		if(existing){
+			const bar=expected.beams.find(b=>b.id===id)
+			assert.deepEqual(bar,before.bar)
+			assert.equal(beams.get(id).length,1)
+			const ref=beams.get(id)[0]
+			const affected=expected.stems.filter(s=>c.added.includes(s.id))
+			assert.deepEqual(affected,before.stems)
+			bar.hypothesis=true
+			for(const s of affected){
+				assert(!bar.stems.includes(s.id)&&!s.beams.includes(id))
+				s.beams.push(id)
+				s.hypothesis=true
+				bar.stems.push(s.id)
+				const contact=c.masses.some(t=>t.stem===s.id)?'mass':'joint'
+				expected.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact})
+				const key=stems.get(s.id)+':'+ref
+				assert(!x.stemBeam.foundIds.includes(key)&&y.stemBeam.foundIds.includes(key))
+				extra.push(key)
+			}
+			assert.deepEqual(bar.stems.slice().sort(),c.members.slice().sort())
+			expected.signals.push(signal)
+			report.push({page,ref,added:c.added.map(i=>stems.get(i)),unresolved:c.stems.filter(i=>!c.members.includes(i))})
+			continue
+		}
 		const original=expected.beams.find(b=>b.id===bundle)
 		assert.deepEqual(original,before.bundle)
 		original.lineIds=original.lineIds.filter(i=>i!==c.line)
@@ -75,10 +100,10 @@ for(const page of pages){
 		report.push({page,bundle,refs:beams.get(bundle),added:m.id,actual,covered})
 	}
 	assert.deepEqual(next.input,{...old.input,relations:expected})
-	const beamsExpected={...x.beams,idsr:x.beams.idsr+changes.length,tp:x.beams.tp+changes.length}
+	const beamsExpected=existing?x.beams:{...x.beams,idsr:x.beams.idsr+changes.length,tp:x.beams.tp+changes.length}
 	const sb={...x.stemBeam,foundIds:[...x.stemBeam.foundIds,...extra].sort(),recalled:x.stemBeam.recalled+extra.length,ok:x.stemBeam.ok+extra.length}
 	assert.deepEqual({...y,stemBeam:{...y.stemBeam,foundIds:y.stemBeam.foundIds.slice().sort()},cond:x.cond},{...x,beams:beamsExpected,stemBeam:sb})
 }
 assert(report.length)
-fs.writeFileSync(root+'beam-inner.json',JSON.stringify({counts,report},null,2))
+fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))
 console.log(counts,report)

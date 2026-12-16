@@ -55,7 +55,7 @@ for(const page of pages){
 		first.freePoint=prior
 		for(const t of c.masses||[]){
 			const mass=g.masses[t.mass],nodes=mass.nodes
-			mass.nodes=nodes.slice(1)
+			mass.nodes=t.tip===undefined?nodes.slice(1):nodes.filter(v=>v!==t.tip)
 			reject()
 			mass.nodes=nodes
 			const [y,x]=mass.runs[0],k=y*im.width+x,saved=im.v[k]

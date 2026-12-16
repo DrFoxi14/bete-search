@@ -1368,3 +1368,17 @@ Auditul exclusiv de referință intersectează măștile adnotate cu imaginea or
 | Fără contact direct | 176 | 128 |
 
 La grinda 405 există un pixel comun cu tija 171, în ciuda întreruperii din schelet la prima tijă. În schimb, cu tijele 175 și 177 nu există nici contact direct în măști. Această constatare nu exclude o conexiune prin cerneală atribuită unui alt semn. Detectorul nu citește măștile.
+
+### Contacte suplimentare pe o grindă deja atribuită
+
+După ramura interioară, `sh integral/beam-extra-contacts.sh` rulează detectorul, testele și auditul pe V1. În grupuri cu două grinzi, una deja legată de toate tijele, motorul caută pe a doua un drum unic prin terminațiile tijelor, în ordinea lor. Muchiile cu aceleași extremități se verifică împreună. Fiecare interval trebuie să păstreze eșantioane ale primitivei, iar nodurile interioare trebuie să confirme continuarea. La o terminație liberă, o masă comună celor două grinzi și tijei poate demonstra incidența. Lipsa unui contact la extremitate rămâne explicită.
+
+Pe W‑01, grinda 300 recuperează tijele 199 și 198, inclusiv contactul prin masă. Pe W‑33, grinda 390 recuperează tija 385, fără a adăuga vreun cap. Tija 388 rămâne nerezolvată pentru această grindă. Scorul structural trece de la 274 la 275/471, iar relațiile tijă–grindă de la 1 503 la 1 506/1 902. Se păstrează cele 16 relații greșite, 93 neverificabile, 551 de grinzi acoperite și 35 false. Cele 22 de întreruperi retrag propunerile corespunzătoare. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, cu zero erori observate.
+
+Dintre cele 128 de perechi lipsă fără contact direct, una este recuperată prin masa comună. Din 127 rămase, în 73 lipsește atribuirea grinzii, în 2 cea a tijei, în 6 ambele. În 10 cazuri cele două obiecte sunt în același grup, iar în 36 nu apar împreună într-un grup. Atribuirile folosesc corespondențele evaluatorului, distincte de acoperirea unei măști.
+
+### Limita adnotărilor cu mai multe tije
+
+Auditul compară și conexiunea dintre pixelii exclusivi ai celor două semne, în reuniunea măștilor intersectate cu imaginea originală. În 17 dintre cele 1 479 de perechi cu pixeli comuni nu există un asemenea drum. Dintre cele 17, motorul are 12 relații și îi lipsesc 5. Rezultatul local nu exclude conectarea printr-un al treilea semn.
+
+Pe W‑46, șase capete au fiecare câte două tije și două grinzi. Evaluatorul derivă toate cele 24 de combinații prin capul comun. Cele 11 cu drum fizic în măști sunt deja recuperate. Douăsprezece nu au nici contact direct. La perechea 433–526, șapte pixeli sunt comuni, dar izolați de partea exclusivă a grinzii. Nu există dovadă că toate combinațiile sunt intenționate muzical. Scorul oficial păstrează toate cele 24 de perechi. Nicio legătură nu este impusă din această analiză.
