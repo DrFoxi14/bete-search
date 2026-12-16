@@ -513,3 +513,20 @@ După pen-flat-neighbor se rulează `sh integral/pen-bar-overlap.sh`. Etapa 100 
 Pe W07, W38 și W47 se retrag patru capete, trei tije și două steaguri false. Pe 15 pagini rămân 214 capete false, 199 tije false prin segment sau 194 prin traseu și 77 steaguri false. Auditul individual verifică ambele moduri de potrivire. Cele 1922 de observații ritmice disponibile sunt păstrate. Rămân 17 intervale condiționale în comparația brută și 18 dacă măștile identice sunt reunite. Cele 24 de scene sintetice variază rotația, înclinarea și ordinea parcurgerii, cu controale pentru cerneală întreruptă, rânduri amestecate, grindă și primitive diferite.
 
 Auditul separat `pen-unverified-audit.js` descompune cele 235 de legături cap–tijă neverificabile prin traseu. Pentru 173 lipsesc ambele potriviri, pentru 48 doar capul și pentru 14 doar tija. În 85 din cele 173, centrul capului și ambele extremități ale tijei cad într-o singură mască comună după excluderea portativelor și a spațiilor. Printre acestea sunt 19 alterații, 17 pauze, 14 chei și 12 steaguri. Cele trei puncte pot coincide întâmplător cu alt simbol. Acest inventar folosește adnotările exclusiv în audit.
+
+### Steag confundat cu o notă la capătul altei tije
+
+După pen-bar-overlap se rulează `sh integral/pen-flag-joint.sh`. Etapa 101 caută două drumuri de cerneală cu primitive și noduri distincte. Unul se termină cu extremitatea liberă în aceeași masă în care celălalt își plasează capul. Celelalte extremități sunt în afara masei. Fiecare legătură cap–tijă trebuie să fie reciprocă și independentă. W07 ilustrează riscul de a număra două segmente ale aceleiași primitive. Pe W46, două tije revendică același cap. Ambele configurații sunt excluse. Cele 48 de scene sintetice verifică și rotații, deformări, întreruperi de cerneală, grinzi și ramuri interioare.
+
+Citirea cu steag este o ipoteză. Semnalele și evenimentele anterioare rămân disponibile. Pe W33, alternativa de grindă include încă o tijă, iar blocarea concluziilor ritmice acoperă și poziția ei. Pe W38 o altă ramură atinge interiorul tijei pe un traseu separat. Domeniul păstrează și lectura cu un singur steag. În tabel apar identificatorii referinței, disponibili numai la evaluare.
+
+| Pagină | Cap | Tijă | Steag exterior | Interior | Eșantioane exterioare în mască |
+|---|---:|---:|---:|---:|---:|
+| W33 | 369 | 372 | 375 | — | 39/39 |
+| W37 | 169 | 182 | 197 | — | 45/45 |
+| W38 | 27 | 288 | 344 | 345 | 24/24 |
+| W45 | 26 | 185 | 436 | — | 31/31 |
+
+Pe 15 pagini steagurile găsite cresc de la 166 la 170 din 262, cu 77 false. Capetele false scad de la 214 la 210. Tijele false scad de la 194 la 190 prin traseu și de la 199 la 195 prin segment. Legăturile cap–tijă neverificabile scad de la 235 la 231 prin traseu. Toate potrivirile anterioare de capete, tije, grinzi, bare, puncte, steaguri și linii suplimentare se păstrează. Controlul fără steag păstrează 1922/1922 observații. Comparația brută rămâne la 17 intervale condiționale, respectiv 18 după reunirea măștilor identice.
+
+Auditul `node integral/score-flag-domain-audit.js` compară pe fiecare tijă din referință semnele de durată ale capetelor cu steag, inclusiv capetele mici. Dintre 221 tije, 170 au o potrivire cu proprietarii ceruți. Citirea adnotată se află între opțiunile păstrate pentru 141, față de 137 anterior. Toate cele 141 erau disponibile înainte de filtrarea opțiunilor și niciuna nu a fost exclusă. Această verificare nu dovedește unicitatea citirii. Din cele 80 de cazuri rămase, 51 nu au potrivire completă, 18 nu au nicio propunere de steag sau grindă, 4 au o grindă propusă și 7 au deja cel puțin un steag. Inventarul este în `data/int-results/score-pen-flag-joint/flag-domain.json`.

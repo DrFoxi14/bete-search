@@ -41,6 +41,14 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 				if(!event)throw Error('Missing interstaff event')
 				retired.push({bars:t.bars,event})
 			}
+			for(const t of r.signals.filter(t=>t.source==='pen-flag-joint')){
+				const prior=history('pen-bar-overlap')
+				const event=prior.find(e=>e.stem===t.proof.other)
+				const owner=result.find(e=>e.stem===t.proof.stem)
+				if(!event||!owner)throw Error('Missing competing flag event')
+				owner.priorFlagOwner=prior.find(e=>e.stem===owner.stem)
+				retired.push({flagOwner:owner.stem,event})
+			}
 			for(const t of r.signals.filter(t=>t.source==='pen-rim-shaft')){
 				const baseline=history('pen-mass-fill')
 				const event=baseline.find(e=>e.stem===t.proof.stem)
