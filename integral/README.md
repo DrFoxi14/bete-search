@@ -1472,3 +1472,25 @@ Tija preexistentă are o coordonată terminală subpixel care se rotunjește pe 
 | Număr de grinzi incompatibil cu referința | 267 | 266 |
 
 Rămân 35 de grinzi false, 9 relații cap–tijă greșite și 16 relații tijă–grindă greșite. Numărul de grinzi este încă ambiguu pentru cele patru tije. Aceste rezultate măsoară fluxul experimental `integral` pe V1.
+
+### Două contacte de grindă interpretate ca acord
+
+După etapa `beam-ladder` se rulează `sh integral/beam-chord-release.sh`. În graful inițial o tijă avea două capete care împărțeau un nod și un candidat de steag la extremitatea opusă. În noua ipoteză, cele două mase inițiale sunt contacte ale grinzilor. Două trasee distincte se întâlnesc din nou pe o altă tijă. Unul continuă spre tija următoare. Două linii suplimentare delimitează independent capetele și confirmă ordinea notelor. Detectorul păstrează coordonatele tijei originale și separă contactul prin masă de extremitatea ei. Istoricul păstrează acordul, varianta de steag și toate relațiile înlocuite.
+
+Pe W‑04, capetele 50 și 49 corespund tijelor 182 și 183. Grinda 282 are 110/110 eșantioane în mască, iar grinda 283 are 167/168. Liniile suplimentare 323 și 322 au 58/58 și 25/25 de eșantioane în măștile legate de capetele respective. La prima, contactul cu masa capului nu este continuu. Cele două legături cap–tijă și contactul grinzii cu tija 184 sunt ipoteze peste goluri, fără adăugare de pixeli. Auditul verifică reversibilitatea, identitatea asocierilor anterioare și absența evenimentelor ritmice noi. Testele includ inversarea traseelor, 21 de întreruperi ale cernelii, revendicări concurente și pierderea tijei vecine.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 280 | 281 |
+| Perechi lipsă integral în grupuri cu grinzi | 5 | 4 |
+| Capete principale din 2 542 | 2 239 | 2 241 |
+| Localizări false ale capetelor | 351 | 349 |
+| Tije din 2 337 | 2 177 | 2 178 |
+| Grinzi din 703 | 560 | 562 |
+| Linii suplimentare din 717 | 328 | 330 |
+| Steaguri false | 121 | 120 |
+| Relații cap–tijă din 2 540 | 2 210 | 2 212 |
+| Relații tijă–grindă din 1 902 | 1 532 | 1 537 |
+| Număr de grinzi incompatibil cu referința | 266 | 264 |
+
+Rămân 321 de tije, 35 de grinzi și 239 de linii suplimentare false. Sunt încă greșite 9 relații cap–tijă și 16 relații tijă–grindă. Numărătorile recuperate sunt ambigue.
