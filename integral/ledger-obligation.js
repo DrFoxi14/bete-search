@@ -3,7 +3,7 @@ const {evidence}=require('./beam-lanes')
 const ends=e=>[e.a,e.b]
 const project=([a,b])=>p=>p.x*a+p.y*b
 const affected=(t,s,h)=>t.stems?.includes(s)||t.heads?.includes(h)||t.near?.includes(s)
-function hooks(ctx,im){
+function hooks(ctx,im,review){
 	const {r,g,isolated,rows}=ctx,{ink,incident,valid}=evidence(ctx,im)
 	const U=project(r.frame.d),V=project(r.frame.n),out=[]
 	for(const s of isolated){
@@ -20,7 +20,9 @@ function hooks(ctx,im){
 		if(r.symbols.some(t=>affected(t,s.id,h.id)||t.stem===s.id||t.head===h.id))continue
 		if(r.links.accidentalHead.some(t=>t.head===h.id)||r.links.beamStem.some(t=>t.stemId===s.id))continue
 		if(r.links.headStem.filter(t=>t.headId===h.id||t.stemId===s.id).length!==1)continue
-		if(r.unexplained.some(t=>t.ledgerHeads?.includes(h.id)||t.assignedStem===s.id||t.class==='linie-suplimentară'&&affected(t.touches,s.id,h.id)))continue
+		if(r.unexplained.some(t=>t.assignedStem===s.id))continue
+		const supports=r.unexplained.filter(t=>t.ledgerHeads?.includes(h.id)||t.class==='linie-suplimentară'&&affected(t.touches,s.id,h.id))
+		if(review?!supports.length:supports.length)continue
 		const side=Math.sign(h.pos),row=side>0?staff.rows.at(-1):staff.rows[0]
 		const D=p=>side*(V(p)-row.a-row.b*U(p))
 		if(!(D(h)>0))continue
@@ -52,12 +54,14 @@ function hooks(ctx,im){
 			return false
 		})
 		if(possible)continue
-		out.push({stem:s.id,head:h.id,staff:s.staff,position:h.pos,required:Math.floor(steps/2),
+		const extra=review?review(supports,s,h,U,D):{}
+		if(!extra)continue
+		out.push({...extra,stem:s.id,head:h.id,staff:s.staff,position:h.pos,required:Math.floor(steps/2),
 			edges:[...es].map(e=>e.id).sort((a,b)=>a-b)})
 	}
 	return out.filter(p=>!out.some(q=>q!==p&&q.edges.some(i=>p.edges.includes(i))))
 }
-function release(r,g,proof){
+function release(r,g,proof,source){
 	const edges=g.edges.filter(e=>proof.edges.includes(e.id))
 	const masses=[...new Set(edges.flatMap(e=>ends(e).flatMap(v=>g.nodes[v].masses)))]
 	const strokes=r.unexplained.filter(t=>t.kind==='trăsătură')
@@ -66,7 +70,7 @@ function release(r,g,proof){
 	let next=1+Math.max(-1,...strokes.map(t=>t.id))
 	const common=points=>{
 		const x=points.map(p=>p[0]),y=points.map(p=>p[1])
-		return {source:'ledger-obligation',box:[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)],
+		return {source,box:[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)],
 			staves:[proof.staff],measures:[],stemContacts:[],
 			touches:{stems:[],heads:[],barlines:[],beams:[],rows:[],strokes:[],masses:[]}}
 	}
@@ -89,9 +93,9 @@ function release(r,g,proof){
 	r.unexplained.push(...added)
 	return added.map(({kind,id})=>({kind,id}))
 }
-function merge({r,g},proof){
+function merge({r,g},proof,source='ledger-obligation'){
 	const {stem,head}=proof
-	const touched=t=>affected(t.touches,stem,head)||t.stemContacts?.some(k=>k.stem===stem)
+	const touched=t=>proof.fragments?.includes(t.id)&&t.kind==='trăsătură'||affected(t.touches,stem,head)||t.stemContacts?.some(k=>k.stem===stem)
 	const site=r.stems.findIndex(s=>s.id===stem),note=r.heads.findIndex(h=>h.id===head)
 	const link=r.links.headStem.findIndex(t=>t.stemId===stem&&t.headId===head)
 	if(site<0||note<0||link<0)throw Error('Missing isolated pair')
@@ -106,10 +110,14 @@ function merge({r,g},proof){
 	for(const t of [...records,...disagreements]){
 		t.touches.stems=t.touches.stems.filter(i=>i!==stem)
 		t.touches.heads=t.touches.heads.filter(i=>i!==head)
+		if(t.kind==='trăsătură'&&proof.fragments?.includes(t.id)){
+			delete t.class
+			delete t.ledgerHeads
+		}
 		if(t.stemContacts)t.stemContacts=t.stemContacts.filter(k=>k.stem!==stem)
 	}
-	r.staffSignals.push({kind:'poziție-fără-sprijin',source:'ledger-obligation',staves:[proof.staff],
-		proof,before,released:release(r,g,proof),hypothesis:true,readings:['notă cu suport lipsă sau nedetectat','simbol neidentificat'],
+	r.staffSignals.push({kind:'poziție-fără-sprijin',source,staves:[proof.staff],
+		proof,before,released:release(r,g,proof,source),hypothesis:true,readings:['notă cu suport lipsă sau nedetectat','simbol neidentificat'],
 		note:'Poziția cere o linie suplimentară intermediară. Componenta rămâne deschisă, fără valoare muzicală atribuită.'})
 }
 module.exports={hooks,merge}

@@ -14,7 +14,7 @@ for(const page of pages){
 		const reject=()=>assert(!run().some(t=>t.stem===p.stem))
 		const h=r.heads.find(h=>h.id===p.head),staff=r.staves.find(s=>s.id===p.staff)
 		const sign=Math.sign(h.pos),row=sign>0?staff.rows.at(-1):staff.rows[0]
-		for(const id of p.edges){
+		for(const id of new Set([...p.edges,...p.parts?.flatMap(t=>t.edges)||[]])){
 			const e=g.edges.find(t=>t.id===id)
 			const [x,y]=e.points[Math.floor(e.points.length/2)].map(Math.round)
 			const k=y*im.width+x,old=im.v[k]
@@ -27,6 +27,12 @@ for(const page of pages){
 		h.pos=sign*staff.rows.length/2
 		reject()
 		h.pos=p.position
+		if(p.fragments){
+			const support=r.unexplained.find(t=>t.kind==='trăsătură'&&t.id===p.fragments[0])
+			support.ledgerHeads.push(-1)
+			reject()
+			support.ledgerHeads.pop()
+		}
 		r.unexplained.push({ledgerHeads:[h.id]})
 		reject()
 		r.unexplained.pop()
@@ -43,3 +49,16 @@ for(const page of pages){
 }
 assert(proposals)
 console.log({proposals,cuts})
+if(process.argv.includes('--ledger-fragments')){
+	const {reconcile}=require('./ledger-fragments')
+	const line=ids=>({class:'linie-suplimentară',ledgerHeads:ids})
+	const r={heads:[{id:0}],unexplained:[line([0,2]),line([2]),line([0]),line(undefined)]}
+	reconcile(r)
+	assert.deepEqual(r.unexplained[0].ledgerHeads,[0])
+	assert.equal(r.unexplained[1].class,undefined)
+	assert.deepEqual(r.unexplained[1].previousLedger.heads,[2])
+	assert.deepEqual(r.unexplained.slice(2),[line([0]),line(undefined)])
+	const once=structuredClone(r)
+	reconcile(r)
+	assert.deepEqual(r,once)
+}
