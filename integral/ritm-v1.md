@@ -103,3 +103,37 @@ Totalul este de 10 din 18 intervale active, 160 de apariții și 155 de evenimen
 ### Steaguri cu cerneală comună
 
 Pe W‑21, tija 106 are o ramură liberă și o revenire printr-o joncțiune comună cu portativul. Ciclul permite o ipoteză de două steaguri. Ambele ramuri aparțin aceluiași cap în adnotări. Numărul de steaguri localizate pe V1 crește de la 132 la 133, nivelurile corecte de la 124 la 126, iar cele 84 de ipoteze false rămân. Șaisprezecimea devine disponibilă alături de optime și pătrime. Auditul verifică păstrarea domeniilor anterioare și dispariția ipotezei la eliminarea fiecărei ramuri pe o copie. Testele sintetice acoperă 364 de scene. Detectorul păstrează rândul portativului.
+
+## Revizuirea steagurilor care se întorc prin portativ
+
+După etapa `pen-flag-triangle`, rulează în ordine `sh integral/pen-flag-return-row.sh` și `sh integral/pen-row-arc.sh`. Rezultatele intermediare și finale sunt în `data/int-results/score-pen-flag-return-row/` și `data/int-results/score-pen-row-arc/`. Ambele etape păstrează imaginea și graful de cerneală. Detectorul citește exclusiv graful și imaginea. Adnotările intră în auditurile separate.
+
+Pe W‑21 între barele 2 și 1, tija 35 părea să susțină un acord. Una dintre mase se află la intersecția tijei cu un rând continuu. O ramură revine la capătul tijei prin rândul vecin. Portativul păstrează ambele rânduri. Alegerea fără steag păstrează cele două capete ale acordului. Lectura cu steaguri folosește un singur cap. Masca masei interioare se suprapune steagului de șaisprezecime. Evaluatorul de trasee numără doar steagul exterior, iar auditul masei verifică separat steagul interior.
+
+Pe tija 154, presupusa grindă și presupusa a doua tijă formează ramura exterioară cu capăt liber. O a doua ramură pornește din corpul tijei și se întoarce prin rând. Ipoteza anterioară de două optimi rămâne în graful etapei precedente și în câmpul `prior` al semnalului. Scenariul nou folosește în locul ei o singură tijă. Pauza de optime are propriul traseu între trei rânduri, cu opțiune de neatribuire. Cele două grafuri sunt evaluate separat. Diferențele structurale față de inventarul vechi al motorului cresc de la 296 la 298. Auditurile păstrează toate asocierile corecte anterioare de capete, tije și grinzi pe V1.
+
+| Indicator pe 15 pagini | Inițial | După tija 35 | După tija 154 și pauză |
+|---|---:|---:|---:|
+| Capete false | 233 | 232 | 231 |
+| Tije false | 207 | 207 | 206 |
+| Grinzi false | 17 | 17 | 16 |
+| Steaguri localizate | 133 | 134 | 136 |
+| Niveluri de steag corecte | 126 | 127 | 129 |
+| Steaguri false | 84 | 84 | 84 |
+| Secvențe de portativ cu cel puțin o potrivire | 31 | 33 | 34 |
+
+Rămân 2.356 de capete principale, 2.238 de tije și 648 de grinzi localizate corect. Există 2.343 de legături cap–tijă conforme și una greșită, 1.716 contacte tijă–grindă conforme și 15 greșite. Auditul final al domeniilor fără steaguri nu exclude nicio lectură de referință dintre cele 1.897 disponibile. Au trecut cele 364 de scene sintetice și verificările pe copii cu trasee întrerupte.
+
+### Ce demonstrează suma de patru timpi
+
+Fișierele `*.partial.json` păstrează soluțiile pentru fiecare interval deschis, cu alegerile anterioare fixate. Fiecare portativ trebuie să aibă o ordine completă într-o singură voce. Pentru fiecare vector de durate, acolo unde toate nivelurile propuse pot fi prezente, le testăm împreună. Păstrăm celelalte posibilități în modelul inițial. Aplicăm separat ipoteza că durata se repetă față de un interval deja citit pe portative comune. Fișierul `partial-audit.json` verifică rezultatele unice, inclusiv erorile.
+
+Pe W‑21, durata de 64 de unități a devenit posibilă după revizuirea tijei 35. Pe portativul cu indicele 4, prima lectură de 64 era greșită în ciuda sumei corecte. După revizuirea tijei 154 și a pauzei, toate cele trei lecturi unice la 64 corespund adnotărilor. O pătrime are 16 unități.
+
+| Indice portativ | Durate în ordine |
+|---|---|
+| 3 | 12, 4, 12, 4, 16, 16 |
+| 4 | 16, 12, 4, 16, 8 (pauză), 8 |
+| 5 | 16, 12, 4, 16, 8 (pauză), 8 |
+
+Celelalte patru portative admit respectiv 2, 13, 4 și 2 lecturi în acest scenariu. Fără ipoteza duratei repetate, sumele comune sunt 60, 64, 68 și 80. Prin urmare, cele 18 evenimente condiționate rămân separate de cele 155 de evenimente distincte din cele 10 intervale complete verificate. Opt dintre cele 18 intervale active rămân deschise.

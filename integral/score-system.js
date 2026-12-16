@@ -122,7 +122,15 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(s.beams.length||s.beamCount||runs.has(s.id)||islands.has(s.id)||gaps.has(s.id))throw Error('Opening conflicts with beam')
 			choices.push({reading:'unassigned',header:true,count:0,flag:0,d:0,hollow:false})
 		}
-		const id=event('stem',s.id,s.staff,hs.filter(Boolean).map(U),choices,{heads:s.heads})
+		// The mass is a chord member only when it is not the inner flag.
+		for(const t of flags.filter(t=>t.source==='pen-flag-return-row')){
+			if(flags.length!==1||hs.length!==1||hs[0].id!==t.proof.head||t.prior.inner.id!==t.proof.inner)
+				throw Error('Invalid competing chord')
+			points.push(U(t.prior.inner))
+			for(const c of choices)if(!c.flag)c.heads=t.prior.stem.heads
+			for(const c of choices.filter(q=>q.flag===1))choices.push({...c,flag:2,innerMass:t.proof.mass})
+		}
+		const id=event('stem',s.id,s.staff,points,choices,{heads:s.heads})
 		notes.set(s.id,id)
 		const bars=r.beams.filter(b=>b.stems.includes(s.id)).map(b=>b.id)
 		if(sorted(s.beams).join()!==sorted(bars).join())block(s.staff,'beam-contact',s.id,points)
@@ -190,7 +198,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
+		if(t.source==='pen-row-arc'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}

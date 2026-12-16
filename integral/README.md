@@ -3714,3 +3714,7 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Compatibilitate temporală și steaguri
 
 [Verificarea simultană pe V1](ritm-v1.md#compatibilitatea-temporală-a-lecturilor) include ipoteza de antet, acordurile, ecuațiile de intrare și contradicțiile celor opt intervale rămase. Rulează `sh integral/pen-flag-triangle.sh` după `pen-port-path`.
+
+### Steaguri și acorduri concurente
+
+[Raportul traseelor comune și al verificării parțiale](ritm-v1.md#revizuirea-steagurilor-care-se-întorc-prin-portativ) descrie cele două grafuri concurente și controlul pe toate cele 15 pagini V1. După `pen-flag-triangle`, rulează `sh integral/pen-flag-return-row.sh` și `sh integral/pen-row-arc.sh`.

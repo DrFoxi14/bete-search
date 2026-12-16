@@ -20,8 +20,12 @@ function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{cho
 		if(m.lobes.every(p=>maskAt(hits[0],Math.round(p.x),Math.round(p.y))))rests.set(t.id,hits[0])
 	}
 	const events=m.vars.map(t=>t.kind==='rest'?[rests.get(t.ref)]:(t.heads||[]).map(id=>byId.get(H.get(id))))
+	function groupFor(e){
+		const q=m.vars[e.id].choices[e.pick]
+		return q.heads?q.heads.map(id=>byId.get(H.get(id))):events[e.id]
+	}
 	function fits(e){
-		const t=m.vars[e.id],q=t.choices[e.pick],group=events[e.id]
+		const t=m.vars[e.id],q=t.choices[e.pick],group=groupFor(e)
 		if(!group.length||!chords&&group.length!==1||q.reading==='unassigned')return false
 		if(q.revise?.length&&(revision?.id!==e.id||revision.pick!==e.pick))return false
 		if(group.some(n=>!n)||new Set(group).size!==group.length)return false
@@ -49,7 +53,7 @@ function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{cho
 		const matches=[]
 		for(const {option,events:seq} of s.readings){
 			if(!seq?.length||!seq.every(fits))continue
-			const groups=seq.map(e=>events[e.id]),actual=groups.flat()
+			const groups=seq.map(groupFor),actual=groups.flat()
 			const owners=marks(actual[0]).filter(n=>n.cls==='staff'&&actual.every(q=>q.out.includes(n.id)))
 			if(owners.length!==1)continue
 			const expected=refs.filter(n=>n.out.includes(owners[0].id)&&lo<U(n)&&U(n)<hi).sort((a,b)=>U(a)-U(b))

@@ -13,7 +13,7 @@ function evidence(closed,open){
 		const options=v.retained.map(index=>{
 			const q=v.choices[index]
 			const match=state.indices.some(i=>['count','flag','d','hollow','reading'].every(k=>old.choices[i][k]===q[k]))
-			return {index,...(q.reading?{reading:q.reading}:{}),...(q.header?{header:true}:{}),count:q.count,flag:q.flag,d:q.d,hollow:q.hollow,
+			return {index,...(q.heads?{heads:q.heads}:{}),...(q.innerMass!=null?{innerMass:q.innerMass}:{}),...(q.reading?{reading:q.reading}:{}),...(q.header?{header:true}:{}),count:q.count,flag:q.flag,d:q.d,hollow:q.hollow,
 				unlinked:q.unlinked,...(q.detachedRun===undefined?{}:{detachedRun:q.detachedRun}),
 				...(q.flagRun===undefined?{}:{flagRun:q.flagRun}),...(q.acrossPaper===undefined?{}:{acrossPaper:q.acrossPaper}),revise:q.revise||[],closedSupport:match,
 				syncExcluded:v.excludedOnlyBySynchrony.includes(index)}

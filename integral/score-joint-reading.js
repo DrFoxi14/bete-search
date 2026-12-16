@@ -48,7 +48,7 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 					const o=s.options[pick]
 					const events=o.events.map(e=>{
 						const t=m.vars[e.id],c=t.choices[e.pick]
-						return {...e,kind:t.kind,ref:t.ref,heads:t.heads||[],...(c.revise?.length?{revise:c.revise}:{}),dots:c.d,flags:c.flag,beams:t.kind==='stem'?c.count:0}
+						return {...e,kind:t.kind,ref:t.ref,heads:c.heads||t.heads||[],...(c.revise?.length?{revise:c.revise}:{}),dots:c.d,flags:c.flag,beams:t.kind==='stem'?c.count:0}
 					})
 					return {option:o.option,events}
 				})
@@ -68,7 +68,7 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 			const t=m.vars[event.id]
 			const deltas=[...new Set(t.retained.filter(j=>covers(t,j,omitted.has(t.ref)))
 				.map(j=>String(BigInt(event.ticks)-BigInt(t.choices[j].ticks))))]
-			review.push({staff:s.staff,index:i,option,event,kind:t.kind,ref:t.ref,heads:t.heads||[],ticks:candidate.ticks,deltas})
+			review.push({staff:s.staff,index:i,option,event,kind:t.kind,ref:t.ref,heads:t.choices[event.pick].heads||t.heads||[],ticks:candidate.ticks,deltas})
 		}
 		results.push({bars:system.bars,unique,witnesses,review})
 	}
