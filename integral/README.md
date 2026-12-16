@@ -3547,3 +3547,9 @@ După etapa precedentă, `sh integral/pen-mass-ring.sh` urmărește două capete
 După etapa precedentă, `sh integral/pen-mass-fill.sh` caută un drum cu ambele capete pe pata de la baza tijei. Un drum care închide hârtie poate susține un cap gol. Când două regiuni au o porțiune comună de portativ, verificarea reunește descrierile echivalente ale conturului exterior. O linie de portativ singură nu justifică un cap gol. Varianta inițială cu cap plin rămâne disponibilă.
 
 Pe W-07 și W-48 apar trei citiri corecte suplimentare, inclusiv una cu punct. Din 114 capete goale simple, 107 au acum citirea corectă între opțiuni. Numărul celor cu o singură lectură corectă în domeniu și structură simplă rămâne 51. Localizările și legăturile nu se modifică. Pe cele 15 pagini rezultă 1.879 de citiri disponibile în auditul de dovezi, 132 absente și zero excluderi ale celor disponibile. Auditul temporal enumeră 73 de vectori și 14.521 de combinații, cu un conflict rămas. Toate variantele de voci anterioare se păstrează. Cele 364 de scene și 12 variante sintetice trec.
+
+### A doua tijă urmează conturul capului
+
+După etapa precedentă, `sh integral/pen-rim-shaft.sh` verifică un cap cu două tije propuse. O tijă este cuprinsă complet în marginea unui contur împărțit de portativ în două regiuni de hârtie. A doua iese din pata comună. Prima interpretare rămâne arhivată, inclusiv evenimentul ei ritmic. Umplerea admite ambele variante.
+
+Pe W-46 și W-48 dispar două tije false, de la 215 la 213 pe V1. Cele 2.232 tije localizate rămân, la fel și toate relațiile corecte. La capetele goale simple, 111/114 structuri sunt simple și 109/114 au lectura ritmică corectă în domeniu. Sunt 1.881 de citiri disponibile în auditul general de dovezi cu zero excluderi dintre cele disponibile. Identitatea vocilor se verifică prin referințele și alegerile variabilelor după renumerotare. Cele 364 de scene și cele 12 variante sintetice trec.

@@ -4,10 +4,11 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {candidates,apply}=require('./pen-mass-fill')
+const rim=process.argv.includes('--pen-rim-shaft')
+const {candidates,apply}=require(rim?'./pen-rim-shaft':'./pen-mass-fill')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
+const stages=rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
@@ -15,13 +16,22 @@ for(const page of pages){
 		const counts={ledgers:e.ledgers.found,ledgerFP:e.ledgers.fp.length,heads:e.heads.tpMain,headFP:e.heads.fp.length,stems:e.stems.found,stemFP:e.stems.fp.length,
 			flags:e.flags.found,flagFP:e.flags.fp,dots:e.dots.found,dotFP:e.dots.fp,unverified:e.headStem.unverifiable}
 		for(const [name,n] of Object.entries(counts))totals[i][name]=(totals[i][name]||0)+n
-		return {trace,e,d:read('integral-'+k+'/'+page),ev:read('score-'+k+'/'+page+'.evidence'),shared:read('score-'+k+'/'+page+'.shared')}
+		const shared=read('score-'+k+'/'+page+'.shared')
+		if(shared.length){
+			const {vars}=read('score-'+k+'/'+page+'.fill')
+			for(const group of shared)group.vars=group.vars.map(i=>[vars[i].kind,vars[i].ref,vars[i].choices])
+		}
+		return {trace,e,d:read('integral-'+k+'/'+page),ev:read('score-'+k+'/'+page+'.evidence'),shared}
 	})
 	assert.deepEqual(a.shared,b.shared)
 	assert.deepEqual(a.trace,b.trace)
-	for(const k of ['bars','beams','ledgers','dots','flags','stems','headStem','stemBeam'])assert.deepEqual(a.e[k],b.e[k])
+	for(const k of ['bars','beams','ledgers','dots','flags','stemBeam'])assert.deepEqual(a.e[k],b.e[k])
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const proofs=candidates(a.d,im)
+	assert.deepEqual(a.e.headStem.foundIds,b.e.headStem.foundIds)
+	assert.equal(a.e.headStem.wrong,b.e.headStem.wrong)
+	assert.equal(a.e.headStem.unverifiable,b.e.headStem.unverifiable+(rim?proofs.length:0))
+	assert.deepEqual(a.e.stems.fp.filter(t=>!rim||!proofs.some(p=>p.stem===t.id)),b.e.stems.fp)
 	const {byId}=require('../tools/muscima/mung').parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const [old,next]=stages.map(k=>voices(k,page))
 	for(const [i,t] of old.sides.entries()){
@@ -31,18 +41,18 @@ for(const page of pages){
 		for(const option of t.options)assert(q.options.some(o=>JSON.stringify(o)===JSON.stringify(option)))
 	}
 	for(const p of proofs){
-		for(const id of p.contour){
+		for(const id of p.contour||p.edges){
 			const v=im.v.slice()
 			for(const [x,y] of a.d.res.graph.edges[id].points)v[Math.round(y)*im.width+Math.round(x)]=0
-			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head&&q.contour.includes(id)))
+			assert(!candidates(a.d,{...im,v}).some(q=>q.head===p.head&&(q.contour||q.edges).includes(id)))
 		}
-		const head=byId.get(new Map(b.trace.heads).get(p.head)),stem=new Map(b.trace.stems).get(p.stem)
+		const head=byId.get(new Map(b.trace.heads).get(p.head)),stem=new Map(b.trace.stems).get(p.keep??p.stem)
 		assert.equal(head.cls,'noteheadHalf')
 		assert(head.out.includes(stem))
 		const dots=head.out.filter(i=>byId.get(i).cls==='augmentationDot').length
 		const fits=o=>o.hollow&&o.d===dots&&!o.flag&&!o.count&&o.reading!=='unassigned'
-		assert(!a.ev.find(t=>t.stem===p.stem).options.some(fits))
-		const event=b.ev.find(t=>t.stem===p.stem)
+		assert(!a.ev.find(t=>t.stem===(p.keep??p.stem)).options.some(fits))
+		const event=b.ev.find(t=>t.stem===(p.keep??p.stem))
 		assert(event.options.some(fits))
 		assert.equal(event.duration,null)
 		apply(a.d,p)
@@ -56,6 +66,11 @@ for(const page of pages){
 	}
 	assert.deepEqual(a.d,b.d)
 	for(const t of a.ev){
+		if(rim&&proofs.some(p=>p.stem===t.stem)){
+			const retired=read('score-'+stages[1]+'/'+page+'.retired')
+			assert(retired.some(q=>q.event.stem===t.stem&&JSON.stringify(q.event)===JSON.stringify(t)))
+			continue
+		}
 		const u=b.ev.find(q=>q.stem===t.stem)
 		for(const o of t.options)assert(u.options.some(q=>['count','d','flag','hollow','reading'].every(k=>o[k]===q[k])))
 	}
