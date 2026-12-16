@@ -1614,3 +1614,21 @@ Se rulează `sh integral/beam-splice.sh` după `beam-ledger-pair`. O tijă cu ca
 Pe W-05 și W-37, cele două fragmente din fiecare pereche corespund aceleiași tije de referință. Pe W-37, altă pereche împarte o muchie de portativ, dar are o bifurcație și este respinsă. Pe W-46, atribuirea multiplă a capetelor împiedică preluarea unei grinzi neverificate. Inversarea muchiilor păstrează soluțiile. Șapte tăieturi simulate, ramurile concurente și atribuirea multiplă introdusă în test retrag îmbinările.
 
 Pe cele 15 pagini, duplicatele de tijă scad de la 20 la 18. Rămân localizate aceleași 2 182 tije distincte din 2 337. Două înregistrări cu număr greșit de grinzi dispar prin îmbinare. Grupurile complete structural cresc de la 287 la 288 din 471. Pe W-05, semnalul anterior specifică un gol între cap și tijă. Propagarea explicită a acestui gol în legătură împiedică admiterea grupului în proiecția ritmică. Cele 49 de grupuri condiționale rămân identice.
+
+### A doua grindă pe traseul unui rând de portativ
+
+Se rulează `sh integral/beam-row-fork.sh` după `beam-splice`. Tijele interioare ale unei grinzi au indicii de nivel suplimentar. Un traseu independent le intersectează în ordinea grupului. La un capăt, o primitivă comună continuă până la o tijă exterioară prin rândul portativului. La celălalt, o extremitate liberă se află între ultima tijă interioară și tija exterioară. Rândul portativului trebuie să ofere un drum unic între aceste două tije fără folosirea muchiilor candidate ale grinzii. Niciun pixel al portativului nu este eliminat.
+
+Pe W-37, referința 568 este asociată celor patru tije ale grupului. Din 155 de eșantioane ale traseului, 145 sunt în masca grinzii. Măștile tijelor 445 și 444 au pixeli comuni cu grinda. La tija 446 rămâne un gol (`detached`). La 443, legătura observată în graf trece prin rândul portativului (`via-staff`). În ambele cazuri măștile separate sunt disconexe. Auditul verifică această diferență separat de corectitudinea celor patru asocieri muzicale. Cele 15 tăieturi simulate ale traseului, ramurilor și căii de portativ retrag propunerea. Un al doilea drum la extremitatea liberă sau pierderea rândului o retrag de asemenea.
+
+| Rezultat pe V1 | Înaintea îmbinărilor | După ambele etape |
+|---|---:|---:|
+| Duplicate de tijă | 20 | 18 |
+| Grinzi din 703 | 566 | 567 |
+| Grinzi false | 35 | 35 |
+| Legături tijă–grindă din 1 902 | 1 552 | 1 556 |
+| Legături tijă–grindă greșite | 16 | 16 |
+| Număr de grinzi incompatibil cu referința | 253 | 249 |
+| Grupuri complete structural din 471 | 287 | 289 |
+
+Două din cele patru diferențe de număr provin din eliminarea duplicatelor, celelalte două din recuperarea nivelului suplimentar. Grupul W-37 este complet prin criteriul structural al evaluatorului. Semnalul de grindă ambiguă și golurile dintre capete și tije împiedică emiterea duratelor. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, cu zero erori observate.
