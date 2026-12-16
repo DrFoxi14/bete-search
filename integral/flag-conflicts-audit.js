@@ -19,6 +19,9 @@ for(const page of pages){
 		}
 		return {trace,e,input:read(dir),rhythm}
 	})
+	const {beamDomains,...projection}=next.rhythm
+	assert.deepEqual(beamDomains,require('./beam-domains').domains(next.input.relations,projection.groups))
+	next.rhythm=projection
 	assert.deepEqual(next.trace,old.trace)
 	const {relations:r}=next.input,a=old.e,b=next.e
 	const changes=r.signals.filter(t=>t.kind==='steag-incompatibil-cu-grupul')

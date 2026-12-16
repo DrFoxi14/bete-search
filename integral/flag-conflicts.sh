@@ -8,3 +8,5 @@ node integral/rhythm-test.js
 node integral/rhythm-stage.js --flag-conflicts
 node integral/flag-conflicts-audit.js --flag-conflicts
 node integral/rhythm-audit.js --flag-conflicts
+node integral/beam-domains-test.js
+node integral/beam-domains-audit.js

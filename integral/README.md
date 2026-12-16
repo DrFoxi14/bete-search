@@ -2369,3 +2369,15 @@ Pe W-04 și W-43 două ipoteze acopereau grinzi. Pe W-04 o muchie reziduală nu 
 | Erori observate în aceste evenimente | 0 | 0 |
 
 Auditul `data/int-results/flag-conflicts.json` controlează identitatea tuturor potrivirilor anterioare, proprietarii fiecărui cap, grinzile și reversibilitatea. Cele opt evenimente noi provin din trei grupuri pe W-05, W-43 și W-45. Celelalte două grupuri păstrează contradicții. Testele acoperă 61 de întreruperi, eliminarea legăturilor pentru fiecare membru, inversări și 15 transpuneri. Aceste lecturi presupun completitudinea grupurilor. Nu demonstrează durata finală în măsură.
+
+### Numărători compatibile în întregul grup
+
+Etapa `sh integral/flag-conflicts.sh` include acum `beam-domains-test.js` și `beam-domains-audit.js`. Rezultatele se află în câmpul `beamDomains` al proiecției ritmice și în `data/int-results/beam-domains.json`. Sunt analizate separat grupurile pentru care singurul blocaj este `competing-count`.
+
+Fiecare grindă este o variabilă binară comună tuturor tijelor sale. Pentru o soluție admisibilă, fiecare tijă trebuie să aibă o numărătoare din domeniul ei, iar grupul trebuie să rămână conex. Programarea dinamică reține numărătorile și partiția componentelor conexe. Stările echivalente se reunesc păstrând multiplicitatea exactă cu BigInt și mulțimile grinzilor obligatorii sau posibile. Un singur vector de numărători poate reprezenta mai multe grafuri. Valoarea de bază se emite condiționat numai la consens.
+
+Pe cele 15 pagini V1 sunt 11 grupuri eligibile, cu 37 de tije. Trei grupuri admit un singur vector de numărători. Pentru 20 de tije există consens, dintre care cinci aveau alternative locale incompatibile cu grupul. Celelalte 17 nu primesc valoare. Toate cele 11 componente complete au vectorul de referință între soluții, toate cele 20 de valori comune coincid cu referința. Aceste rezultate sunt separate de cele 157 de evenimente anterioare.
+
+Concluziile depind de proprietarii capetelor, de păstrarea contactelor fiecărei grinzi ca întreg, de conexitatea grupului și de citirea capetelor ca pline. Câmpul `unsupported` păstrează numărătorile care ar cere alt graf sau alte domenii. Nicio poziție, voce, durată finală sau măsură nu se completează prin presupunere.
+
+Enumerarea independentă verifică fiecare grup V1 și 500 de sisteme sintetice, inclusiv cazuri fără soluție. Un sistem sintetic cu 70 de grinzi verifică multiplicitatea exactă dincolo de precizia Number. Numărul de stări poate crește exponențial pentru incidențe distincte.
