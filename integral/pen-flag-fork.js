@@ -3,7 +3,7 @@ const {primitives}=require('./pen-motifs')
 const {supported,sampled}=require('./anchor-cycle')
 // A face's incident edges may include dangling strokes. Test separation
 // by just the cycle, with four-connected paper and eight-connected ink.
-function separates(path,g,im){
+function separates(path,g,im,inside){
 	const wall=new Set(),w=im.width
 	let l=w,r=0,t=im.height,b=0
 	for(const e of path)for(const p of [...sampled(e).points,...g.nodes[e.a].pixels,...g.nodes[e.b].pixels]){
@@ -22,6 +22,7 @@ function separates(path,g,im){
 		const x=k%w,y=Math.floor(k/w)
 		for(const j of [x>l?k-1:k,x<r?k+1:k,y>t?k-w:k,y<b?k+w:k])if(!wall.has(j))outside.add(j)
 	}
+	if(inside&&!inside.pixels.every(([x,y])=>x>l&&x<r&&y>t&&y<b&&!outside.has(y*w+x)&&!wall.has(y*w+x)))return
 	for(let x=l;x<=r;x++)for(let y=t;y<=b;y++){
 		const k=y*w+x
 		if(!im.v[k]&&!outside.has(k))return [x,y]
