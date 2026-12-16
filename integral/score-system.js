@@ -25,6 +25,19 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		}
 		beams.set(b.id,push({kind:'beam',ref:b.id,choices}))
 	}
+	// The flag and group readings compete for one observed carrier.
+	// Only the open model admits contacts across paper.
+	const runs=new Map()
+	if(allowUnlinked)for(const p of r.openFlagRuns||[]){
+		const beam=r.beams.find(b=>b.id===p.beam)
+		if(!beam||beam.stems.length!==1||beam.stems[0]!==p.anchor||!p.stems.includes(p.anchor)||p.stems.length<2)throw Error('Missing flag anchor')
+		for(const id of p.stems){
+			const s=r.stems.find(t=>t.id===id)
+			const linked=id===p.anchor?[p.beam]:[]
+			if(!s||s.beams.join()!==linked.join()||s.beamCount||gaps.has(id)||runs.has(id))throw Error('Conflicting flag run')
+			runs.set(id,p)
+		}
+	}
 	const event=(kind,ref,staff,points,choices,extra={})=>{
 		if(!points.length||!points.every(Number.isFinite))block(staff,'unplaced',ref)
 		return push({kind,ref,staff,lo:Math.min(...points),hi:Math.max(...points),choices,duration:null,...extra})
@@ -50,7 +63,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
-		const counts=sorted([s.beamCount,...(gaps.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
+		const counts=sorted([s.beamCount,...(gaps.has(s.id)||runs.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
@@ -77,7 +90,12 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		// In the counterfactual model expose that debt on the choice itself.
 		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-bars.length):0
 		const optional=gaps.get(s.id)
-		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined?t.count-t.unlinked:t.count))}]
+		const run=runs.get(s.id)
+		if(run){
+			for(const t of choices)if(t.count)t.flagRun=run.anchor
+			if(s.id!==run.anchor)bars.push(run.beam)
+		}
+		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined&&!run?t.count-t.unlinked:t.count))}]
 		if(optional!==undefined){
 			for(const t of choices)if(t.count)t.acrossPaper=optional
 			bars.push(optional)

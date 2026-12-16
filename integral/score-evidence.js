@@ -14,7 +14,7 @@ function evidence(closed,open){
 			const q=v.choices[index]
 			const match=state.indices.some(i=>['count','flag','d','hollow'].every(k=>old.choices[i][k]===q[k]))
 			return {index,count:q.count,flag:q.flag,d:q.d,hollow:q.hollow,
-				unlinked:q.unlinked,...(q.acrossPaper===undefined?{}:{acrossPaper:q.acrossPaper}),revise:q.revise||[],closedSupport:match,
+				unlinked:q.unlinked,...(q.flagRun===undefined?{}:{flagRun:q.flagRun}),...(q.acrossPaper===undefined?{}:{acrossPaper:q.acrossPaper}),revise:q.revise||[],closedSupport:match,
 				syncExcluded:v.excludedOnlyBySynchrony.includes(index)}
 		})
 		return [{stem:v.ref,heads:v.heads,options,closedSolvable:state.solvable,

@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:---pen-incidence}" in
-	--pen-incidence|--pen-bridge|--pen-open|--pen-anchor|--pen-reversal|--pen-chord|--pen-turn|--pen-span|--pen-crossing|--pen-overhang|--pen-shared-tip) stage="${1:---pen-incidence}" ;;
+	--pen-incidence|--pen-bridge|--pen-open|--pen-anchor|--pen-reversal|--pen-chord|--pen-turn|--pen-span|--pen-crossing|--pen-overhang|--pen-shared-tip|--pen-flag-run) stage="${1:---pen-incidence}" ;;
 	*) exit 2 ;;
 esac
 node integral/score-equations-test.js
