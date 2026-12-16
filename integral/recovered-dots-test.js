@@ -17,6 +17,19 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const reject=()=>assert(!run().some(x=>x.head===t.head))
+		if(t.ports){
+			for(const id of t.edges){
+				const e=g.edges.find(e=>e.id===id),lines=e.lineIds
+				e.lineIds=[]
+				reject()
+				e.lineIds=lines
+			}
+			const m=g.masses[t.masses[0]]
+			const u=r.unexplained.find(q=>q.kind==='masă'&&q.id===m.id)
+			u.touches.heads.push(-1)
+			reject()
+			u.touches.heads.pop()
+		}
 		if(t.ledgers){
 			const m=g.masses[t.masses[0]]
 			const [d,n]=r.frame.d
@@ -51,9 +64,14 @@ for(const page of pages){
 		r.barlines.push({U:t.left,staves:[t.staff]})
 		reject()
 		r.barlines.pop()
+		if(t.ports){
+			const u=r.unexplained.find(q=>q.kind==='masă'&&q.id===t.masses[0])
+			r.unexplained.push({...u,id:g.masses.length})
+		}
 		g.masses.push({...g.masses[t.masses[0]],id:g.masses.length})
 		reject()
 		g.masses.pop()
+		if(t.ports)r.unexplained.pop()
 		tested++
 	}
 	assert.deepEqual(run(),base)

@@ -9,7 +9,7 @@ const root='data/int-results/'
 const [before,after]=stages.map(s=>require('../'+root+'dot-ownership-'+s+'.json'))
 assert.deepEqual(after.duplicates,before.duplicates)
 assert.deepEqual(after.fpSources,before.fpSources)
-let added=0,pixels=0,hits=0
+let added=0,ambiguous=0,pixels=0,hits=0,rowOnly=0
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -25,7 +25,18 @@ for(const page of pages){
 	assert.deepEqual(b,{...a,foundIds:[...a.foundIds,...newIds],found:a.found+newIds.length,hyp:a.hyp+changes.length,tp:a.tp+changes.length})
 	assert.deepEqual(next.e,{...old.e,dots:b})
 	const refs=after.report.filter(t=>t.page===page)
-	for(const t of before.report.filter(t=>t.page===page&&!newIds.includes(t.id)))assert.deepEqual(refs.find(q=>q.id===t.id),t)
+	const twins=after.duplicates.filter(d=>d.page===page&&d.ids.some(id=>newIds.includes(id)))
+	for(const t of before.report.filter(t=>t.page===page&&!newIds.includes(t.id))){
+		const q=refs.find(q=>q.id===t.id)
+		const twin=twins.find(d=>d.ids.includes(t.id))
+		if(!twin){assert.deepEqual(q,t);continue}
+		assert.deepEqual(twin.owners[0],twin.owners[1])
+		const peer=refs.find(z=>z.id!==t.id&&twin.ids.includes(z.id))
+		assert(peer.found&&!peer.strict&&q.relation==='unique')
+		assert.deepEqual(q,{...t,signals:peer.signals,relation:peer.relation})
+		assert.deepEqual(q.mapped,peer.mapped)
+		assert.deepEqual(q.masses,peer.masses)
+	}
 	if(!changes.length)continue
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const g=old.input.res.graph
@@ -33,15 +44,25 @@ for(const page of pages){
 	let k=0
 	for(const [i,t] of changes.entries())for(const mass of t.proof.masses){
 		const id=newIds[k++],q=refs.find(q=>q.id===id)
-		assert(q.strict&&q.found&&q.support==='isolated')
+		assert(q.found&&q.relation==='unique')
+		assert.equal(q.support,t.proof.ports?'attached':'isolated')
+		if(twins.some(d=>d.ids.includes(id))){
+			assert(!q.strict)
+			ambiguous++
+		}else assert(q.strict)
 		assert.equal(t.kind,'punct-ambiguu')
 		assert.deepEqual(q.mapped,t.heads)
 		assert(q.masses.includes(mass))
 		assert.deepEqual(q.signals,[a.hyp+i])
 		const ref=byId.get(id)
+		const rows=nodes.filter(n=>n.cls==='staffLine')
 		for(const [y,l,z] of g.masses[mass].runs)for(let x=l;x<=z;x++){
 			pixels++
 			if(inside(ref,x,y))hits++
+			else if(t.proof.ports){
+				assert(rows.some(n=>inside(n,x,y)))
+				rowOnly++
+			}
 		}
 		if(t.proof.ledgers){
 			const lines=old.input.relations.unexplained.filter(u=>u.class==='linie-suplimentară'&&t.proof.ledgers.includes(u.id))
@@ -55,5 +76,5 @@ for(const page of pages){
 	added+=newIds.length
 }
 assert(added)
-assert.equal(after.totals.strict,before.totals.strict+added)
-console.log({added,pixels,hits,...after.totals})
+assert.equal(after.totals.strict,before.totals.strict+added-ambiguous)
+console.log({added,ambiguous,pixels,hits,rowOnly,...after.totals})

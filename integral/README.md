@@ -2116,3 +2116,11 @@ Zece puncte simple și două pe al doilea cap al acordului de pe W-38 ridică lo
 Patru puncte suplimentare pe W-04, W-21, W-27 și W-48 au același proprietar în referință ca liniile suplimentare intersectate. Toți cei 170 de pixeli ai acestor mase sunt în măștile punctelor. Cumulat cu etapa anterioară, 620 din 621 de pixeli propuși se află în măștile de referință. Aceasta măsoară doar suportul pixelilor propuși, fără a evalua exhaustivitatea segmentării.
 
 Din cele 32 de puncte inițial omise cu masă izolată și cap disponibil, 16 au acum o propunere verificată univoc. Localizările cresc la 140/212, iar verificările stricte de proprietate la 125/212. Rămân 24 de ipoteze false și 72 de adnotări nelocalizate. Grupurile ritmice, inclusiv avertismentele lor, sunt identice cu cele de după `recovered-dots`. Duratele finale rămân deschise.
+
+### Puncte legate direct printr-un rând
+
+`sh integral/row-dots.sh` continuă după `ledger-dots`. O masă fără incintă are două muchii pe același rând. Se cere ca muchia de intrare să plece din masa capului, din conturul unei incinte care conține capul gol sau din contactul cu tija într-o masă. Ordinea este cap, contact, masă, continuarea rândului. O revendicare concurentă sau o bară interpusă invalidează lectura. Nicio muchie de portativ nu este eliminată sau atribuită exclusiv punctului.
+
+Pe V1 apar nouă localizări noi, dintre care opt cu proprietate strictă. Scorurile ajung la 149/212 și 133/212, cu 24 de ipoteze false. Pe W-38 masa 227 aparține ambelor măști identice 400 și 498 cu același proprietar. Se păstrează o singură ipoteză și niciuna dintre aceste două referințe nu primește credit strict. Din 393 de pixeli ai maselor, 328 sunt în măștile punctelor. Toți ceilalți 65 sunt în măști de linii ale portativului. Nu se pretinde o segmentare exclusivă.
+
+Auditul cere aceleași potriviri anterioare, aceeași evaluare în afara punctelor, restaurarea integrală, 135 de evenimente ritmice identice și zero erori observate. Numărul grupurilor condiționale cu avertisment de punct crește de la 12 la 13. Testele acoperă pierderea etichetei de rând pe oricare muchie, masa duplicată, revendicarea concurentă, întreruperea cernelii, bara interpusă și transpunerea.
