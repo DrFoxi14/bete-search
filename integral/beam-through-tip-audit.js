@@ -8,7 +8,7 @@ const {beamAudit}=require('./group-audit')
 const {stages,name}=require('./beam-stages').select('beam-through-tip')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
-const newGroups=name==='beam-chord-ports'
+const reassign=name==='beam-face-owner',newGroups=reassign||name==='beam-chord-ports'
 const report=[],counts=stages.map(()=>({beams:0,fp:0,recalled:0,wrong:0,unverifiable:0}))
 const [old,next]=stages.map(s=>read('rhythm-census-'+s))
 for(const page of pages){
@@ -20,7 +20,7 @@ for(const page of pages){
 		return {trace,e,input:read(dir+'/'+page)}
 	})
 	const r=b.input.relations,g=b.input.res.graph
-	const changes=r.signals.slice(a.input.relations.signals.length)
+	const changes=reassign?r.signals.filter(t=>t.source===name):r.signals.slice(a.input.relations.signals.length)
 	if(!changes.length){
 		assert.deepEqual(a,b)
 		continue
@@ -40,7 +40,8 @@ for(const page of pages){
 		assert(group.complete&&group.issues.includes(t.kind))
 		if(newGroups){
 			assert.deepEqual(r.beamGroups.pop(),p.stems)
-			assert(before.sites.every(s=>s.heads.length>1&&!s.beams.length))
+			assert(before.sites.every(s=>!s.beams.length))
+			if(!reassign)assert(before.sites.every(s=>s.heads.length>1))
 			assert.equal(t.beams.length,1)
 		}
 		for(const id of t.beams.slice().reverse()){
@@ -85,12 +86,33 @@ for(const page of pages){
 			}
 			r.stems[r.stems.indexOf(v)]=s
 		}
+		if(reassign){
+			const oldHead=before.heads.find(h=>h.id===p.bad)
+			assert(!r.heads.some(h=>h.id===p.bad))
+			assert(!r.links.headStem.some(t=>t.headId===p.bad))
+			assert(!new Map(a.trace.heads).has(p.bad))
+			assert.deepEqual(before.links.filter(t=>t.headId===p.bad).map(t=>t.stemId),[p.stems[1]])
+			for(const c of [x.heads,x.cond.heads]){
+				const i=c.fp.findIndex(h=>h.id===p.bad)
+				assert(i>=0&&c.fp[i].src==='stem'&&c.fp[i].gt===stems.get(p.stems[1]))
+				c.idsr--
+				c.fp.splice(i,1)
+			}
+			x.headStem.idsr--
+			x.headStem.unverifiable--
+			r.heads.splice(before.index,0,oldHead)
+			r.signals.splice(before.signal,0,before.warning)
+			r.links.headStem=before.links
+			const u=before.record
+			r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
+		}
 		for(const h of before.heads){
+			if(reassign&&h.id===p.bad)continue
 			const i=r.heads.findIndex(q=>q.id===h.id)
 			assert.equal(r.heads[i].duration,null)
 			r.heads[i]=h
 		}
-		for(const u of before.records)r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
+		for(const u of before.records||[])r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
 	}
 	assert.deepEqual(new Set(y.beams.foundIds),new Set([...x.beams.foundIds,...added]))
 	assert.deepEqual(new Set(y.stemBeam.foundIds),links)
