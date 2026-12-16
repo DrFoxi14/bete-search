@@ -1,0 +1,40 @@
+'use strict'
+const assert=require('node:assert/strict')
+const {draw,extract}=require('./pen-scenes')
+const {motifs,readings}=require('./pen-motifs')
+const cases=[['single',true,0],['single',false,0],['pair',false,0],['pair',false,-30],['pair',false,15],['flag',false,0],['split',false,0]]
+const stats=[]
+for(const [kind,open,slope] of cases){
+	const row={kind,open,slope,tests:0,hits:0,extra:0}
+	for(const width of [3,5,7])for(let turn=0;turn<4;turn++){
+		const scene=draw(kind,{open,slope,width,turn}),{res,relations}=extract(scene)
+		const {size,v,layers}=scene,original=v.slice()
+		const m=motifs(res,relations.staves,{width:size,height:size,v})
+		const {notes,pairs,flags}=m
+		assert.deepEqual(v,original)
+		const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
+		const hit=(p,name)=>{
+			const points=p.edges.flatMap(i=>edges.get(i).points)
+			return points.filter(([x,y])=>layers[name].has(Math.round(y)*size+Math.round(x))).length*2>=points.length
+		}
+		const owners=notes.map(n=>scene.heads.findIndex(([x,y],j)=>n.type===(open?'loop':'mass')&&
+			Math.hypot(n.x-x,n.y-y)<=13&&hit(n,'stem'+(j+1))))
+		const valid=scene.heads.every((_,i)=>owners.includes(i))
+		let ok=valid
+		if(kind==='pair')ok=valid&&pairs.some(p=>new Set(p.notes.map(i=>owners[i])).size===2&&p.notes.every(i=>owners[i]>=0)&&hit(p,'beam'))
+		else if(kind==='flag')ok=valid&&flags.some(p=>owners[p.note]===0&&hit(p,'flag'))
+		else ok=valid&&!pairs.length&&!flags.length
+		row.tests++
+		if(ok)row.hits++
+		else console.log('miss',kind,open,slope,width,turn,owners)
+		if(owners.includes(-1)||kind!=='pair'&&pairs.length||kind!=='flag'&&flags.length)row.extra++
+		for(const p of readings(m)){
+			assert.equal(p.duration,null)
+			if(p.kind==='beam')assert.deepEqual(p.base,['1/2','1/2'])
+			if(p.kind==='flag')assert.deepEqual(p.base,['1/2'])
+		}
+	}
+	stats.push(row)
+}
+console.table(stats)
+for(const row of stats)assert.equal(row.hits,row.tests)
