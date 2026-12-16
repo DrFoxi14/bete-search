@@ -16,6 +16,19 @@ for(const [kind,open,slope] of cases){
 	for(const {width,shift,lean} of variants)for(let turn=0;turn<4;turn++){
 		const scene=draw(kind,{open,slope,width,turn,shift,lean}),{res,relations}=extract(scene)
 		const {size,v,layers}=scene,original=v.slice()
+		if(process.argv.includes('--terminal')){
+			const input={res,relations},im={width:size,height:size,v}
+			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier']){
+				const proposals=require('./'+name).candidates(input,im)
+				for(const p of proposals){
+					const target=name==='pen-tip-carrier'?'beam':'flag'
+					assert.equal(kind,target==='beam'?'pair':'flag',name+' changed '+kind)
+					const pts=(p.edges||[p.edge]).flatMap(i=>res.graph.edges[i].points)
+					assert(pts.some(([x,y])=>layers[target].has(Math.round(y)*size+Math.round(x))))
+				}
+				assert.deepEqual(v,original)
+			}
+		}
 		if(process.argv.includes('--competing')){
 			const input={res,relations},im={width:size,height:size,v}
 			assert.deepEqual(require('./pen-staff-opening').openings(input),[])

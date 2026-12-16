@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-'+(process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
+const dir='data/int-results/integral-'+(process.argv.includes('--pen-tip-carrier')?'pen-tip-carrier':process.argv.includes('--pen-flag-fork')?'pen-flag-fork':process.argv.includes('--pen-flag-return')?'pen-flag-return':'pen-rest-walk')
 const rows=[],totals={}
 assert.equal(pages.length,15)
 for(const page of pages){

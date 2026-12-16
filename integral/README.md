@@ -3419,3 +3419,9 @@ Solverul temporal contabilizează toate combinațiile de opțiuni locale compati
 După etapa precedentă, `sh integral/pen-flag-fork.sh` caută un ciclu format de tijă, ramură și un segment al portativului. Numai cerneala ciclului trebuie să separe cel puțin o celulă de hârtie de exterior. Verificarea folosește vecinătatea de patru direcții pentru hârtie. La bifurcație există și un capăt liber. Candidatul adaugă o alegere cu steag, păstrând și lectura fără el. Auditul întrerupe pe rând fiecare muchie a dovezii într-o copie și verifică dispariția candidatului.
 
 Pe W-05, W-07, W-37 și W-38 apar patru asocieri suplimentare, 83/159 în categoria simplă. Pe toate cele 15 pagini sunt 108 steaguri localizate și 93 ipoteze false. Cele 39 de cazuri rămase cu cap și tijă legate includ și fragmente separate fizic. Enumerarea temporală dă 71 de vectori și 14.519 combinații, cu aceeași contradicție pe W-21. Numărul mai mare de variante măsoară ambiguitatea modelului.
+
+### Traseul comun dintre două vârfuri
+
+După etapa precedentă, `sh integral/pen-tip-carrier.sh` verifică grinzile care reutilizează o primitivă de tijă fără a atinge ambele vârfuri. Dacă o singură muchie distinctă le unește direct, păstrăm traseul ei și arhivăm citirea anterioară. Pe W-33 acest traseu aparține și portativului. Ambele lecturi ale grinzii rămân posibile, iar ecuațiile impun aceeași alegere la ambele tije.
+
+Perechi simple 101 → 102 din 106. Grinzi regăsite 638 → 639 din 703, ipoteze false 18 → 17, asocieri tijă–grindă regăsite 1.692 → 1.694. Cele 15 asocieri greșite persistă, iar cele neverificabile scad de la 43 la 41. Auditul verifică toate alegerile locale anterioare și toate combinațiile de număr de grinzi pentru perechea schimbată.
