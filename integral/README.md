@@ -1449,3 +1449,26 @@ Pe W‑04, centrul capului nou intră în masca 128, iar tija corespunde referin
 | Număr de grinzi incompatibil cu referința | 269 | 267 |
 
 Rămân 352 de capete, 322 de tije și 35 de grinzi localizate fals. Relațiile greșite rămân 9 cap–tijă și 16 tijă–grindă. Cele două numărători recuperate sunt ambigue. Auditul compară asocierile precedente pe fiecare pagină și reface graful anterior din istoricul modificărilor. Rezultatele ritmice condiționale rămân identice pentru 49 de grupuri, fără erori observate. Etapa este implementată în fluxul experimental `integral`.
+
+### Două grinzi cu aceeași ordine a tijelor
+
+După etapa `beam-route-cycle` se rulează `sh integral/beam-ladder.sh`. Detectorul pornește de la o tijă a cărei masă terminală a fost interpretată drept cap. Verifică dacă masa unește două trasee de grindă și dacă legăturile dintre trasee au aceeași ordine pe ambele. Urmărește separat ieșirile prin portativ. Un cap în formă de ramură a fost interpretat inițial drept tijă. Eliberarea acestei ramuri și reatribuirea tijei se fac împreună pentru întregul grup. O a doua atribuire posibilă a maselor retrage propunerea.
+
+Pe W‑37, cele patru centre cad în măștile 395, 394, 393 și 524. Fiecare are tija corespunzătoare și legăturile cu ambele grinzi. Tija 518 și capul 393 erau deja localizate separat. La capul 393, centrul anterior se afla în afara măștii, deși evaluatorul îl acceptase. Centrul ramurii este în mască. Grinda 551 are 208 din 244 de eșantioane în mască, iar grinda 552 are 191 din 191. Grupul este complet în sensul relațiilor adnotate. Cele patru contacte cap–tijă sunt fizic separate. Nu se adaugă pixeli. Raportul ritmic al grupului are lista de evenimente goală.
+
+Tija preexistentă are o coordonată terminală subpixel care se rotunjește pe fundal. Nodul conține un pixel de cerneală conectat la restul traseului. `proof.support.gaps` păstrează coordonata fără suport. Verificarea cere continuitate până la pixelii reali ai nodului. Eliminarea pixelului invalidează propunerea. Testele acoperă 30 de întreruperi, inversarea traseelor, conflictele de proprietate, pierderea continuărilor și o masă concurentă. Auditul verifică toate asocierile precedente pe fiecare pagină și reconstruiește starea inițială din istoricul modificărilor.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 279 | 280 |
+| Perechi cap–tijă lipsă integral în grupuri cu grinzi | 7 | 5 |
+| Capete principale din 2 542 | 2 236 | 2 239 |
+| Localizări false ale capetelor | 352 | 351 |
+| Tije din 2 337 | 2 174 | 2 177 |
+| Tije false | 322 | 321 |
+| Grinzi din 703 | 558 | 560 |
+| Relații cap–tijă din 2 540 | 2 206 | 2 210 |
+| Relații tijă–grindă din 1 902 | 1 524 | 1 532 |
+| Număr de grinzi incompatibil cu referința | 267 | 266 |
+
+Rămân 35 de grinzi false, 9 relații cap–tijă greșite și 16 relații tijă–grindă greșite. Numărul de grinzi este încă ambiguu pentru cele patru tije. Aceste rezultate măsoară fluxul experimental `integral` pe V1.
