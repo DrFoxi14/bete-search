@@ -6,10 +6,11 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const span=process.argv.includes('--beam-shared-span')
 const rung=process.argv.includes('--beam-rungs')
 const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=rung||terminal||process.argv.includes('--beam-continuation')
-const stages=rung?['beam-terminal-mass','beam-rungs']:terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
+const continuation=span||rung||terminal||process.argv.includes('--beam-continuation')
+const stages=span?['beam-rungs','beam-shared-span']:rung?['beam-terminal-mass','beam-rungs']:terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -64,9 +65,11 @@ for(const page of pages){
 	assert.deepEqual(r.beams.filter(t=>!ids.includes(t.id)),old.r.beams.filter(t=>!ids.includes(t.id)))
 	assert.deepEqual(r.stems.filter(s=>!changes.some(a=>a.stems.includes(s.id))),old.r.stems.filter(s=>!changes.some(a=>a.stems.includes(s.id))))
 	assert.deepEqual(y.beams.fp,x.beams.fp)
-	assert.deepEqual(y.beams.foundIds.slice().sort(),x.beams.foundIds.slice().sort())
-	assert.equal(y.beams.tp,x.beams.tp+changes.length)
-	assert.deepEqual(y.stemBeam.foundIds.slice().sort(),x.stemBeam.foundIds.slice().sort())
+	const added=changes.flatMap(t=>t.beams.slice(2).flatMap(i=>new Map(next.trace.beams).get(i)))
+	const links=changes.flatMap(t=>t.beams.slice(2).flatMap((i,j)=>t.proof.members[j+2].map(s=>new Map(next.trace.stems).get(s)+':'+new Map(next.trace.beams).get(i)[0])))
+	assert.deepEqual(y.beams.foundIds.slice().sort(),[...x.beams.foundIds,...added].sort())
+	assert.equal(y.beams.tp,x.beams.tp+changes.length+added.length)
+	assert.deepEqual(y.stemBeam.foundIds.slice().sort(),[...x.stemBeam.foundIds,...links].sort())
 	for(const k of ['wrong','unverifiable','beamCount'])assert.deepEqual(y.stemBeam[k],x.stemBeam[k])
 	for(const k of Object.keys(x))if(!['beams','stemBeam','cond'].includes(k))assert.deepEqual(y[k],x[k])
 	for(const [i,refs] of old.trace.beams)if(!ids.includes(i))assert.deepEqual(new Map(next.trace.beams).get(i),refs)
@@ -78,7 +81,7 @@ for(const page of pages){
 		assert.deepEqual(prior.links,old.r.links.beamStem.filter(t=>t.beamId===c.beam))
 		const refs=beams.map(i=>new Map(next.trace.beams).get(i))
 		assert(refs.every(a=>a?.length===1))
-		assert.deepEqual(refs.flat().sort(),new Map(old.trace.beams).get(c.beam).slice().sort())
+		assert.deepEqual(refs.slice(0,2).flat().sort(),new Map(old.trace.beams).get(c.beam).slice().sort())
 		const group=groups.find(g=>g.beams.includes(refs[0][0]))
 		assert(!status(group,old.r,old).complete&&status(group,r,next).complete)
 		const staff=y.clefTruth.find(t=>t.staff===c.staff)
@@ -95,16 +98,16 @@ for(const page of pages){
 				const pts=edges.get(i).points
 				return {edge:i,total:pts.length,hits:refs.map(([id])=>pts.filter(p=>inside(byId.get(id),p)).length)}
 			})
-			const pts=lane.flatMap(i=>edges.get(i).points),own=byId.get(refs[j][0]),other=byId.get(refs[1-j][0])
+			const pts=lane.flatMap(i=>edges.get(i).points),own=byId.get(refs[j][0]),others=refs.filter((_,k)=>k!==j).map(([id])=>byId.get(id))
 			const hits=pts.filter(p=>inside(own,p)).length
-			const overlap=pts.filter(p=>inside(other,p)).length
+			const overlap=pts.filter(p=>others.some(m=>inside(m,p))).length
 			const samples=bar.lineIds.flatMap(i=>ctx.raw.get(i).points)
 			assert(hits>overlap&&lane.every(i=>edges.get(i).points.some(p=>inside(own,p))))
-			assert(samples.some(p=>inside(own,p))&&!samples.some(p=>inside(other,p)))
+			assert(samples.some(p=>inside(own,p))&&!samples.some(p=>others.some(m=>inside(m,p))))
 			return {id:own.id,connectors,hits,total:pts.length,overlap,samples:samples.length,covered:samples.filter(p=>inside(own,p)).length}
 		})
 		let joint
-		if(terminal){
+		if(span||terminal){
 			const stem=new Map(next.trace.stems).get(c.terminal)
 			const mass=ctx.g.masses[c.mass]
 			const pts=mass.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,i)=>[a+i,y]))
@@ -116,7 +119,8 @@ for(const page of pages){
 				overlap[key]=(overlap[key]||0)+1
 			}
 			assert.equal(Object.values(overlap).reduce((a,b)=>a+b,0),pts.length)
-			assert(hits.every(v=>v>0))
+			assert(hits[0]>0)
+			refs.forEach((_,j)=>assert.equal(hits[j+1]>0,c.members[j].includes(c.terminal)))
 			for(const t of c.sharedRows)assert(r.links.beamStem.some(a=>a.stemId===t.stem&&a.contact==='shared-row'))
 			joint={stem,hits,overlap,total:pts.length,sharedRows:c.sharedRows}
 		}

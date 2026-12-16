@@ -3,17 +3,19 @@ const fs=require('fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
+const span=process.argv.includes('--beam-shared-span')
 const rung=process.argv.includes('--beam-rungs')
 const terminal=process.argv.includes('--beam-terminal-mass')
-const detect=rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:require('./beam-continuation').continuations
-const dir='data/int-results/integral-beam-'+(rung?'rungs':terminal?'terminal-mass':'continuation')
+const detect=span?require('./beam-shared-span').spans:rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:require('./beam-continuation').continuations
+const dir='data/int-results/integral-beam-'+(span?'shared-span':rung?'rungs':terminal?'terminal-mass':'continuation')
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
-	const base='data/int-results/integral-beam-'+(rung?'terminal-mass':terminal?'continuation':'carriers')+'/'+page
+	const base='data/int-results/integral-beam-'+(span?'rungs':rung?'terminal-mass':terminal?'continuation':'carriers')+'/'+page
 	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r,g}=ctx
 	const byId=new Map(g.edges.map(e=>[e.id,e]))
 	for(const c of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
-		const beam=r.beams.find(b=>b.id===c.beam),beams=[c.beam,1+Math.max(...r.beams.map(b=>b.id))]
+		const beam=r.beams.find(b=>b.id===c.beam),last=Math.max(...r.beams.map(b=>b.id))
+		const beams=c.members.map((_,i)=>i?last+i:c.beam)
 		const stems=r.stems.filter(s=>c.stems.includes(s.id))
 		const prior=structuredClone({beam,stems,links:r.links.beamStem.filter(t=>t.beamId===beam.id),heads:[],touches:[]})
 		for(const s of stems){
@@ -43,7 +45,7 @@ for(const page of pages){
 			t.touches.beams=[...t.touches.beams.filter(id=>id!==c.beam),...touches.map(b=>b.id)]
 		}
 		r.signals.push({kind:'grindă-ambiguă',heads:stems.flatMap(s=>s.heads),stems:c.stems,beams,proof:c,prior,
-			reservedLines:c.shared,hypothesis:true,note:rung?'Cele două trasee au legături distincte în ordinea tijelor. Durata rămâne deschisă.':terminal?'Terminațiile celor două grinzi și ale tijei aparțin aceleiași mase. Duratele rămân ipoteze.':c.partial?'Ramura liberă ajunge la o singură tijă. Durata rămâne deschisă.':'Al doilea traseu întâlnește tijele prin prelungiri. Ritmul rămâne deschis.'})
+			reservedLines:c.shared,hypothesis:true,note:span?'Două trasee trec prin noduri comune. Ramura de pe portativ rămâne ipotetică.':rung?'Cele două trasee au legături distincte în ordinea tijelor. Durata rămâne deschisă.':terminal?'Terminațiile celor două grinzi și ale tijei aparțin aceleiași mase. Duratele rămân ipoteze.':c.partial?'Ramura liberă ajunge la o singură tijă. Durata rămâne deschisă.':'Al doilea traseu întâlnește tijele prin prelungiri. Ritmul rămâne deschis.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

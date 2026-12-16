@@ -3,11 +3,12 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
+const span=process.argv.includes('--beam-shared-span')
 const rung=process.argv.includes('--beam-rungs')
 const terminal=process.argv.includes('--beam-terminal-mass')
-const continuation=rung||terminal||process.argv.includes('--beam-continuation')
-const detect=rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
-const stage=rung?'beam-terminal-mass':terminal?'beam-continuation':continuation?'beam-carriers':'beam-cycles'
+const continuation=span||rung||terminal||process.argv.includes('--beam-continuation')
+const detect=span?require('./beam-shared-span').spans:rung?require('./beam-rungs').rungs:terminal?require('./beam-terminal-mass').terminalMass:continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
+const stage=span?'beam-rungs':rung?'beam-terminal-mass':terminal?'beam-continuation':continuation?'beam-carriers':'beam-cycles'
 let tested=0,cuts=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+stage+'/'+page+'.json')
@@ -68,6 +69,26 @@ for(const page of pages){
 			reject()
 			im.v[k]=saved
 			cuts++
+		}
+		if(span){
+			for(const v of c.common){
+				const before=g.nodes[v].through
+				g.nodes[v].through=[]
+				reject()
+				g.nodes[v].through=before
+			}
+			const mass=g.masses[c.mass],nodes=mass.nodes
+			for(const tip of c.tips){
+				mass.nodes=nodes.filter(i=>i!==tip)
+				reject()
+				mass.nodes=nodes
+			}
+			for(const id of c.members[2]){
+				const s=r.stems.find(s=>s.id===id)
+				s.beamCount--
+				reject()
+				s.beamCount++
+			}
 		}
 		if(terminal){
 			const mass=g.masses[c.mass]

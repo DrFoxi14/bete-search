@@ -1322,3 +1322,15 @@ Rulare după etapa terminală cu `sh integral/beam-rungs.sh`, apoi `node integra
 În două grupuri W‑07, tija centrală se termină la prima grindă și o muchie continuă până la a doua. Cele două trasee disjuncte vizitează aceleași tije în aceeași ordine. La o extremitate, cele două capete libere ale tijei și grinzii se întâlnesc într-o masă cu exact acele două noduri. Verificarea parcurge pixelii masei și nodurilor în imaginea originală. Unicitatea legăturilor este o condiție pentru acceptarea acestei dovezi locale. Un nod suplimentar lasă cazul nerezolvat. Grinda suplimentară deja prezentă rămâne legată doar de cele două tije inițiale.
 
 Pe cele 15 pagini, 269 → 271 grupuri complete structural din 471. Cele patru trasee au 502/502 eșantioane în măștile corespondente și zero în masca pereche. Primitivele brute au 636/637, cu o excepție la grinda 441. Cele 17 întreruperi ale cernelii resping propunerea corespunzătoare. Rămân 11 predicții multiple, dintre care patru au legăturile locale exacte. Acoperirea grinzilor și a relațiilor, precum și erorile existente sunt neschimbate. Duratele rămân ipoteze. Raportul ritmic al celor 49 de grupuri condiționale este identic, cu zero erori observate.
+
+### Două grinzi cu noduri comune și o ramură pe rândul portativului
+
+După etapa precedentă se rulează `sh integral/beam-shared-span.sh` și `node integral/beam-membership-audit.js --beam-shared-span`.
+
+În grupul W‑47, două grinzi trec prin aceleași două noduri. La fiecare trecere, graful păstrează individual perechile de muchii ale celor două trasee. Fragmentele unei grinzi se reunesc pe muchia eșantionată în comun. La extremitate, cele două trasee și tija ajung în aceeași masă conectată. Din 188 de pixeli ai masei, 37 sunt comuni tijei și uneia dintre grinzi, iar 37 sunt în afara celor trei măști. Niciun pixel al masei nu aparține ramurii scurte.
+
+Cele două tije vecine cu un conflict între numărătoarea din cerneală și schelet sunt legate printr-o primitivă de portativ cu două căi care închid o față. O etichetă de tijă pe o muchie a rândului nu dovedește incidența. Motorul cere eșantioane ale tijei la capătul corespunzător. Rândul este păstrat. Coexistența grinzii cu rândul rămâne ipotetică, la fel și durata.
+
+Pe V1, grupurile complete structural cresc de la 271 la 272 din 471, grinzile acoperite de la 550 la 551 din 703, iar relațiile tijă–grindă de la 1 493 la 1 495 din 1 902. Cele 35 de grinzi false, 16 relații greșite, 93 neverificabile și 280 de numărători greșite rămân neschimbate. Rămân 10 predicții multiple. Raportul ritmic condiționat rămâne identic, cu zero erori observate.
+
+Toate cele 550 de eșantioane brute ale primitivelor sunt în măștile corespunzătoare. Pe muchiile grafului acoperirea este 233/235, 233/234 și 50/69. Cele 22 de eșantioane din afara măștilor rămân delimitate ca diferență între traseu și adnotare. Nu s-a demonstrat o segmentare identică pixel cu pixel. Testul retrage pe rând cerneala în 19 locuri, continuitatea nodurilor comune, apartenența la masă și numărătorile suplimentare. Propunerea trebuie să dispară în fiecare caz.

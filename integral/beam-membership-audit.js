@@ -3,7 +3,7 @@
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-beam-'+(process.argv.includes('--beam-rungs')?'rungs':'terminal-mass')
+const dir='data/int-results/integral-beam-'+(process.argv.includes('--beam-shared-span')?'shared-span':process.argv.includes('--beam-rungs')?'rungs':'terminal-mass')
 const report=[]
 function compare(expected,actual){
 	const rest=expected.slice(),extra=[]
