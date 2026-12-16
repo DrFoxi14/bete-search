@@ -1953,3 +1953,11 @@ Pe W-38 sunt confirmate semnele 434 și 444 și legăturile cu capetele 159 și 
 Cele 19 întreruperi separate ale cernelii retrag propunerea corespunzătoare. Testele acoperă și revendicarea cernelii, o tijă externă în grup, o asociere concurentă, pierderea unui reper necesar, dublarea notei candidate, introducerea unei bare și întreruperea contactului prin portativ. Transpunerea cadrului, imaginii și grafului și inversarea muchiilor păstrează rezultatele.
 
 Pe V1 se retrag patru capete false (319 → 315), cinci tije false (284 → 279) și două grinzi false (31 → 29). Se păstrează 2280/2542 capete principale, 2202/2337 tije și 572/703 grinzi. Legăturile cap–tijă neverificabile scad de la 358 la 353. Se păstrează 2256/2540 legături cap–tijă și 1570/1902 legături tijă–grindă, cu opt și respectiv 16 greșite. Cele 292/471 grupuri complete structural și raportul celor 49 de grupuri ritmice condiționale rămân identice, cu zero erori ritmice observate.
+
+### Două trasee printr-o singură masă
+
+După grid-pair se rulează `sh integral/grid-crossing.sh`. Pentru o presupusă notă izolată se verifică dacă prin masa ei trec două primitive distincte, fiecare cu intrare proprie în ciclu și cu ramuri în afara ciclului la ambele capete. Se păstrează portativul, inclusiv unde o muchie aparține simultan unui rând și unei primitive. Traseele și interiorul masei trebuie să fie conexe pe imaginea originală. O avertizare care menționa tija doar ca vecină rămâne activă pentru celelalte tije. Asocierile anterioare dependente de acea tijă se recalculează.
+
+Pe W-38 apar diezii 417 și 424. Măștile de referință includ 107/109 și 109/112 eșantioane ale muchiilor. Se confirmă asocierea 424–31. Semnul 417 precedă un acord cu două capete, iar atribuirea lui rămâne deschisă în această etapă. Toate cele 22 de întreruperi separate retrag propunerea corespunzătoare. Sunt verificate inversarea muchiilor, transpunerea, apariția unei revendicări concurente și restaurarea intrării.
+
+Pe V1 capetele false scad de la 315 la 313, tijele false de la 279 la 277 și legăturile cap–tijă neverificabile de la 353 la 351. Se păstrează toate potrivirile anterioare și cele 292/471 grupuri complete structural. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, cu zero erori observate. Există o singură pagină cu rezultate pozitive.

@@ -53,7 +53,7 @@ for(const page of pages){
 	assert.equal(project(ctx,im,base),r)
 	r.links.accidentalHead.pop()
 	for(const c of base){
-		const reject=()=>assert(!run().some(t=>t.beam===c.beam))
+		const reject=()=>assert(!run().some(t=>t.face===c.face))
 		function cut(x,y){
 			const k=Math.round(y)*im.width+Math.round(x),saved=im.v[k]
 			assert(saved)
@@ -62,7 +62,7 @@ for(const page of pages){
 			im.v[k]=saved
 			cuts++
 		}
-		for(const id of [...c.rim,...c.arms]){
+		for(const id of [...c.rim,...c.arms,...(c.internal||[])]){
 			const pts=g.edges.find(t=>t.id===id).points
 			cut(...pts[Math.floor(pts.length/2)])
 			r.symbols.push({edges:[id]})
@@ -77,9 +77,15 @@ for(const page of pages){
 			r.symbols.pop()
 		}
 		const beam=r.beams.find(t=>t.id===c.beam)
-		beam.stems.push(-1)
-		reject()
-		beam.stems.pop()
+		if(beam){
+			beam.stems.push(-1)
+			reject()
+			beam.stems.pop()
+		}else{
+			r.beamGroups.push([...c.stems,-1])
+			reject()
+			r.beamGroups.pop()
+		}
 		r.links.accidentalHead.push({head:c.heads[0]})
 		reject()
 		r.links.accidentalHead.pop()

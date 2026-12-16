@@ -26,7 +26,17 @@ function project(ctx,im,changes){
 		save('beamGroups',t=>touches(t,stems))
 		save('headStem',t=>stems.includes(t.stemId))
 		save('beamStem',t=>t.beamId===beam)
-		save('signals',t=>touches(t.stems,stems)||touches(t.heads,heads)||touches(t.near,stems))
+		const depends=t=>touches(t.stems,stems)||touches(t.heads,heads)
+		save('signals',t=>depends(t)||touches(t.near,stems),false)
+		before.signals.remove=true
+		before.signals.kept=[]
+		for(const [i,t] of before.signals.entries.slice().reverse()){
+			const near=t.near?.filter(id=>!stems.includes(id))
+			if(!depends(t)&&(t.stems?.length||near?.length)){
+				r.signals[i].near=near
+				before.signals.kept.push(i)
+			}else r.signals.splice(i,1)
+		}
 		for(const field of ['unexplained','residual','disagree']){
 			const affected=save(field,t=>touches(t.touches?.heads,heads)||touches(t.touches?.stems,stems)||
 				t.touches?.beams?.includes(beam)||t.stemContacts?.some(z=>stems.includes(z.stem)),false)
@@ -39,7 +49,7 @@ function project(ctx,im,changes){
 				if(t.stemContacts)t.stemContacts=t.stemContacts.filter(z=>!stems.includes(z.stem))
 			}
 		}
-		const id=1+Math.max(-1,...r.symbols.map(t=>t.id)),edges=[...c.rim,...c.arms]
+		const id=1+Math.max(-1,...r.symbols.map(t=>t.id)),edges=[...c.rim,...c.arms,...(c.internal||[])]
 		const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>edges.includes(i))).map(t=>t.id)
 		const mark={id,kind:'diez',staff:c.staff,edges,masses:c.masses,strokes,hypothesis:true,
 			note:'Două trasee traversează circuitul comun. Funcția muzicală rămâne deschisă.'}

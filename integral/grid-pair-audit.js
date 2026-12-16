@@ -46,7 +46,7 @@ for(const page of pages){
 		assert.equal(ref.cls,'accidentalSharp')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
-		for(const [key,ids] of [['heads',c.heads],['stems',c.stems],['beams',[c.beam]]]){
+		for(const [key,ids] of [['heads',c.heads],['stems',c.stems],['beams',c.beam==null?[]:[c.beam]]]){
 			for(const id of ids){
 				assert.equal(x[key].fp.find(t=>t.id===id).gt,ref.id)
 				assert(!restored[key].some(t=>t.id===id))
@@ -85,16 +85,16 @@ for(const page of pages){
 		links+=before.headStem.entries.length
 		beamLinks+=before.beamStem.entries.length
 		assert.deepEqual(restored.signals.pop(),signal)
-		for(const [key,{entries,remove}] of Object.entries(before)){
+		for(const [key,{entries,remove,kept}] of Object.entries(before)){
 			const list=restored.links[key]||restored[key]
-			for(const [i,t] of entries)if(remove)list.splice(i,0,t)
+			for(const [i,t] of entries)if(remove&&!kept?.includes(i))list.splice(i,0,t)
 			else list[i]=t
 		}
 		report.push({page,ref:ref.id,head:attached.map(t=>new Map(next.trace.heads).get(t.head)),hits:samples.filter(inside).length,samples:samples.length})
 	}
 	assert.deepEqual({...next.input,relations:restored},old.input)
 	for(const k of ['heads','stems','beams']){
-		const ids=changes.flatMap(t=>k==='beams'?[t.proof.beam]:t.proof[k])
+		const ids=changes.flatMap(t=>k==='beams'?(t.proof.beam==null?[]:[t.proof.beam]):t.proof[k])
 		assert.deepEqual(y[k],{...x[k],idsr:x[k].idsr-ids.length,fp:x[k].fp.filter(t=>!ids.includes(t.id))})
 	}
 	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr-links,unverifiable:x.headStem.unverifiable-links})
