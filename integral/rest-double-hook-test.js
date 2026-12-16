@@ -38,7 +38,7 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
-		for(const id of c.proof.masses){
+		for(const id of c.proof.masses||[]){
 			const [y,x]=g.masses[id].runs[0]
 			cut(x,y)
 			r.symbols.push({masses:[id]})

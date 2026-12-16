@@ -17,7 +17,7 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.filter(t=>t.symbol!=null&&next.r.symbols.slice(old.r.symbols.length).some(z=>z.id===t.symbol)&&t.proof?.proof?.levels)
+	const changes=next.r.signals.filter(t=>t.symbol!=null&&next.r.symbols.slice(old.r.symbols.length).some(z=>z.id===t.symbol))
 	const n=changes.length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
@@ -33,7 +33,10 @@ for(const page of pages){
 	const x=old.e,y=next.e
 	assert.deepEqual(next.trace,old.trace)
 	for(const k of Object.keys(x))if(!['heads','stems','headStem','stemBeam','coreFP','cond','cannib'].includes(k))assert.deepEqual(y[k],x[k])
-	if(!n)continue
+	if(!n){
+		assert.deepEqual(y,x)
+		continue
+	}
 	const restored=structuredClone(next.r)
 	assert.deepEqual(restored.links.accidentalHead,old.r.links.accidentalHead)
 	let removed=0
@@ -41,11 +44,11 @@ for(const page of pages){
 	for(const signal of changes.reverse()){
 		const {proof:c,before}=signal
 		const mark=restored.symbols.pop()
-		assert(mark.hypothesis&&mark.kind==='pauză-șaisprezecime'&&mark.duration===null&&mark.id===signal.symbol)
+		assert(mark.hypothesis&&mark.kind===(name==='rest-fork-open'?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,'rest16th')
+		assert.equal(ref.cls,name==='rest-fork-open'?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
 		const g=next.input.res.graph
@@ -60,6 +63,9 @@ for(const page of pages){
 			assert(inside([m.x,m.y]))
 		}
 		assert(x.stems.fp.some(t=>t.id===c.stem))
+		assert(x.coreFP.some(t=>t.kind==='stem'&&t.id===c.stem&&t.gt===ref.id))
+		assert.deepEqual(x.cannib.find(t=>t.id===ref.id).eaten,{head:c.heads.length,stem:1})
+		assert.equal(y.cannib.find(t=>t.id===ref.id).eaten,null)
 		assert(!restored.stems.some(s=>s.id===c.stem))
 		assert(!restored.beamGroups.flat().includes(c.stem))
 		assert(!restored.links.beamStem.some(t=>t.stemId===c.stem))
@@ -84,6 +90,23 @@ for(const page of pages){
 	}
 	assert.deepEqual(y.headStem,{...x.headStem,idsr:x.headStem.idsr-removed,unverifiable:x.headStem.unverifiable-removed})
 	assert.deepEqual(y.stemBeam,x.stemBeam)
+	assert.deepEqual(y.coreFP,x.coreFP.filter(t=>t.kind!=='stem'||!changes.some(q=>q.proof.stem===t.id)))
+	assert.deepEqual(y.cannib.filter(t=>!accepted.has(t.id)),x.cannib.filter(t=>!accepted.has(t.id)))
+	const expected=structuredClone(x.cond)
+	expected.heads.fp=expected.heads.fp.filter(t=>!changes.some(q=>q.proof.heads.includes(t.id)))
+	expected.heads.idsr-=removed
+	expected.stems.idsr-=n
+	// Conditional stem errors are reported by source class only.
+	for(const id of accepted){
+		const i=expected.stems.fp.indexOf(byId.get(id).cls)
+		assert(i>=0)
+		expected.stems.fp.splice(i,1)
+	}
+	expected.stems.fp.sort()
+	const actual=structuredClone(y.cond)
+	actual.stems.fp.sort()
+	expected.cannib.pauze.eaten-=n
+	assert.deepEqual(actual,expected)
 }
 assert(report.length)
 fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))

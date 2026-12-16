@@ -1715,3 +1715,9 @@ După etapa grid-mass se rulează `sh integral/rest-double-hook.sh`. Verificarea
 Pe V1, două ipoteze de pauză de șaisprezecime înlocuiesc cinci capete false (343 → 338) și două tije false (319 → 317). În măștile de referință se găsesc 46/46 eșantioane pe W-33 și 75/78 pe W-38. Auditul reface intrările integral, păstrează corespondențele vechi și cele 292/471 grupuri complete. Cele 23 de întreruperi simulate resping ipotezele. Transpunerea axelor și inversarea ordinii arcelor păstrează rezultatul.
 
 Ipotezele sunt reversibile și nu emit durate. Raportul celor 49 de grupuri ritmice condiționale rămâne identic, cu zero erori observate. Pe W-38, pauza 528 are o buclă și o singură atașare identificabilă pe traseu. Rămâne un cap gol fals. Rezultatele pe V1 sunt măsurători de dezvoltare.
+
+### Bifurcații deschise pe portativ
+
+După etapa precedentă se rulează `sh integral/rest-fork-open.sh`. Două ramuri terminale care preced o coadă comună pot fi confundate cu un cap lipit de tijă. Se verifică traseul fără mase, ordinea ramurilor în cadrul portativului și ambele continuări ale fiecărei linii întâlnite. Brațele aceluiași rând se pot desprinde în noduri diferite. O altă interpretare rămâne posibilă, deci semnul este o ipoteză fără durată.
+
+Pe W-01, W-07 și W-21, cele 191/191 eșantioane ale traseelor sunt în măștile a trei pauze de optime. Auditul include 19 întreruperi simulate, inversarea traseelor și transpunerea axelor la nivelul relațiilor. Pe V1 rămân 335 de capete false, dintre care 45 pe pauze și 66 pe alterații, și 314 tije false. Corespondențele corecte rămân la 2254/2542 capete principale, 2182/2337 tije și 572/703 grinzi. Niciun grup nou nu este declarat complet. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic.

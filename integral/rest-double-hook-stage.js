@@ -12,6 +12,7 @@ for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	for(const c of detect(ctx,im)){
 		const {stem,heads,proof}=c,before={}
+		const fork=proof.fork!=null
 		const save=(field,test,remove=false)=>{
 			const list=r.links[field]||r[field]
 			const entries=[...list.entries()].filter(([,t])=>test(t))
@@ -35,9 +36,9 @@ for(const page of pages){
 		}
 		const id=1+Math.max(-1,...r.symbols.map(t=>t.id))
 		const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>proof.edges.includes(i))).map(t=>t.id)
-		r.symbols.push({id,kind:'pauză-șaisprezecime',staff:c.staff,edges:proof.edges,masses:proof.masses,strokes,hypothesis:true,duration:null})
+		r.symbols.push({id,kind:fork?'pauză-optime':'pauză-șaisprezecime',staff:c.staff,edges:proof.edges,masses:proof.masses||[],strokes,hypothesis:true,duration:null})
 		r.signals.push({kind:'atribuire-ambiguă',symbol:id,before,proof:c,hypothesis:true,
-			note:'Două atașări pe o coadă comună. Lectura ca acord rămâne în istoric. Durată nedeterminată.'})
+			note:fork?'Bifurcație deschisă. Lectura ca notă rămâne în istoric. Durată nedeterminată.':'Două atașări pe o coadă comună. Lectura ca acord rămâne în istoric. Durată nedeterminată.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
