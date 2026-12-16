@@ -5,8 +5,9 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const {candidates,apply}=require('./pen-flag-polarity')
-const stages=require('./pen-flag-stages').pair('pen-flag-polarity')
+const stage=process.argv.includes('--row-return')?'pen-flag-row-return':'pen-flag-polarity'
+const {candidates,apply}=require('./'+stage)
+const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
@@ -32,7 +33,7 @@ for(const page of pages){
 		assert.equal(before.heads.fp.length-after.heads.fp.length,proofs.length)
 		assert.equal(before.headStem.wrong,after.headStem.wrong)
 		assert(after.flags.fp<=before.flags.fp)
-		assert.equal(after.flags.found-before.flags.found,proofs.flatMap(t=>t.strokes).length)
+		assert.equal(after.flags.found-before.flags.found,proofs.reduce((n,t)=>n+(t.arm?1:t.strokes.length),0))
 		if(!useInkPaths)continue
 		const H=new Map(traces[1].heads),S=new Map(traces[1].stems)
 		for(const p of proofs){
@@ -43,7 +44,12 @@ for(const page of pages){
 			assert(n.out.includes(stem))
 			assert.equal(h.duration,null)
 			const flags=traces[1].flagLinks.filter(t=>t[0]===p.stem)
-			assert.equal(flags.length,p.strokes.length)
+			assert.equal(flags.length,p.arm?1:p.strokes.length)
+			if(p.arm){
+				assert(p.paper.length&&p.paper.every(([x,y])=>!im.v[Math.round(y)*im.width+Math.round(x)]))
+				assert.equal(b.relations.links.headStem.find(t=>t.headId===h.id).contact,'gap')
+				assert(p.tail.every(i=>g.edges[i].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))))
+			}
 			for(const [,id,level] of flags){
 				assert(n.out.includes(id))
 				assert.equal(byId.get(id).cls,'flag'+(4*2**level)+'th'+(s.dir==='sus'?'Up':'Down'))
@@ -57,7 +63,7 @@ for(const page of pages){
 		for(const opt of t.options)assert(after.options.some(q=>['count','d','flag','hollow','reading','unlinked'].every(k=>q[k]===opt[k])))
 	}
 	for(const p of proofs){
-		const ids=[...(p.join||[]),...p.shaft,...p.tail,...p.strokes.flatMap(i=>a.relations.unexplained.find(t=>t.kind==='trăsătură'&&t.id===i).edges)]
+		const ids=p.arm?[...p.shaft,...p.tail,...p.arm,p.closing]:[...(p.join||[]),...p.shaft,...p.tail,...p.strokes.flatMap(i=>a.relations.unexplained.find(t=>t.kind==='trăsătură'&&t.id===i).edges)]
 		for(const i of ids){
 			const v=im.v.slice()
 			for(const [x,y] of g.edges[i].points)v[Math.round(y)*im.width+Math.round(x)]=0
@@ -81,4 +87,4 @@ for(const prefix of ['','system-bars-']){
 	}
 }
 console.log({changes,interruptions})
-fs.writeFileSync(root+'score-pen-flag-polarity/polarity-audit.json',JSON.stringify({changes,interruptions}))
+fs.writeFileSync(root+'score-'+stage+'/polarity-audit.json',JSON.stringify({changes,interruptions}))

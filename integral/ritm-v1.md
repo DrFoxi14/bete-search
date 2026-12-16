@@ -851,3 +851,19 @@ node integral/pen-flag-polarity-test.js
 node integral/pen-flag-polarity-audit.js
 node integral/pen-unmatched-flags-audit.js --pen-flag-polarity
 ```
+
+### Steaguri închise de portativ, cu un gol spre cap
+
+În `pen-flag-row-return`, un traseu al tijei se întoarce la un rând al portativului și formează o buclă cu acesta. La celălalt capăt se păstrează o ipoteză de legătură peste hârtie între tijă și o componentă neatribuită. Se examinează legături între rânduri consecutive și ramificații izolate, între evenimentele vecine. La competiție se propune numai componenta a cărei proiecție precedă integral toate celelalte în sensul căutării. Ordinea este o condiție a propunerii și nu certifică identitatea muzicală. Punctele de hârtie, celelalte centre posibile, legătura anterioară și proprietățile capului inițial rămân în istoric. Nicio trăsătură nu este desenată în gol.
+
+Pe W37 sunt confirmate în referință tripletele cap–tijă–steag 362–360–351 și 337–332–343. Pe V1, dintre cele șapte cazuri de sens inversat din inventarul inițial nu mai rămâne niciunul. Cele 96 de teste sintetice verifică deformări și rotații, căutări cu sau fără prelungire, contacte revendicate și închiderea golului. Cele 14 întreruperi separate ale traseelor de cerneală retrag propunerea corespunzătoare.
+
+Acoperirea crește de la 2400 la 2402 capete principale și de la 191 la 193 steaguri. Capetele false scad de la 190 la 188. Rămân 75 de steaguri false. Dintre cele 221 de tije de referință cu steag, 162 au acum opțiunea ritmică corectă și toate o păstrează. Nicio potrivire anterioară nu dispare în cele două delimitări și trei modele locale.
+
+Pe W37, portativul 2, intervalele 16–15 și 20–19 au acum mai multe lecturi, toate încă incomplete. Numărul de intervale cu o singură lectură locală greșită scade de la 9 la 7, fără creșterea numărului celor confirmate. Modelul uniform permite acum totaluri comune între 20–19 și 19–18, deși lipsesc evenimente. Egalitatea duratelor nu demonstrează completitudinea.
+
+```sh
+node integral/pen-flag-row-return-test.js
+node integral/pen-flag-polarity-audit.js --row-return
+node integral/pen-unmatched-flags-audit.js --pen-flag-row-return
+```
