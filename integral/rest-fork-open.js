@@ -3,7 +3,7 @@ const {evidence}=require('./beam-lanes')
 const {singlePath}=require('./chord-path')
 const ends=e=>[e.a,e.b]
 const ids=a=>a.map(e=>e.id).sort((a,b)=>a-b)
-function openForks(ctx,im){
+function openForks(ctx,im,trace=null){
 	const {g,r,rows,isolated}=ctx
 	const {incident,ink,valid}=evidence(ctx,im)
 	const node=i=>g.nodes[i]
@@ -18,7 +18,8 @@ function openForks(ctx,im){
 		if(!h||h.hollow||h.stems.length!==1||h.stems[0]!==s.id||h.staff!==s.staff)continue
 		if(r.links.accidentalHead.some(t=>t.head===head)||r.links.beamStem.some(t=>t.stemId===s.id))continue
 		const signals=r.signals.filter(t=>t.heads?.includes(head)||t.stems?.includes(s.id))
-		if(signals.some(t=>t.kind!=='cap-lipit'||t.heads?.some(i=>i!==head)||t.stems?.some(i=>i!==s.id)))continue
+		if(trace&&r.signals.some(t=>t.near?.includes(s.id)))continue
+		if(signals.some(t=>!(t.kind==='cap-lipit'||trace&&t.kind==='tijă-curată-gol')||t.heads?.some(i=>i!==head)||t.stems?.some(i=>i!==s.id)))continue
 		const shaft=[...new Set(s.lineIds.flatMap(ink))]
 		const vertices=[...new Set(shaft.flatMap(ends))]
 		const starts=vertices.filter(i=>at(i,s.headPoint)),tips=vertices.filter(i=>at(i,s.freePoint))
@@ -28,6 +29,11 @@ function openForks(ctx,im){
 		const path=singlePath(shaft.map(e=>({ends:ends(e),e})),start,tip)
 		if(!path||path.vertices.some(i=>node(i).masses.length))continue
 		const tail=path.route.map(t=>t.e)
+		if(trace){
+			const proof=trace({ctx,incident,ink,valid,U,V,s,h,start,tip,path,tail,owned})
+			if(proof)out.push({stem:s.id,heads:[head],staff:s.staff,proof})
+			continue
+		}
 		const byRow=new Map(),arms=[]
 		let conflict=false
 		for(const v of path.vertices){

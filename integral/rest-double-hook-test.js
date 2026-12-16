@@ -76,15 +76,15 @@ for(const page of pages){
 				exit.lineIds=labels
 			}
 		}
-		if(name==='rest-row-hook'||name==='rest-inner-hook'){
+		if(name==='rest-row-hook'||name==='rest-inner-hook'||name==='rest-branch'){
 			const staff=r.staves.find(t=>t.id===c.staff)
 			const [a,b]=c.proof.levels.map(l=>Number(l.split('/')[1]))
 			const swap=()=>{[staff.rows[a],staff.rows[b]]=[staff.rows[b],staff.rows[a]]}
 			swap()
 			reject()
 			swap()
-			if(c.proof.contact){
-				const {edge}=c.proof.contact
+			if(c.proof.contact||c.proof.shared){
+				const {edge}=c.proof.contact||c.proof.shared
 				r.symbols.push({edges:[edge]})
 				reject()
 				r.symbols.pop()

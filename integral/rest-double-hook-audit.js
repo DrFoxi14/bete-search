@@ -61,11 +61,11 @@ for(const page of pages){
 			}
 			assert(c.proof.levels.every(l=>l.startsWith(mark.staff+'/')))
 		}
-		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
+		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)?'rest8th':'rest16th')
+		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
 		const links=added.filter(t=>t.symbol===mark.id)
@@ -82,7 +82,7 @@ for(const page of pages){
 		}
 		let contactStats
 		const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
-		if(['rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)){
+		if(['rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)){
 			const staff=y.clefTruth.find(a=>a.staff===mark.staff)
 			assert(staff?.strict&&ref.out.includes(staff.gt))
 			assert(samples.length&&samples.every(inside))
@@ -130,7 +130,19 @@ for(const page of pages){
 				}
 				contactStats={samples:points.length,onRow,rest:points.length-onRow}
 			}
-			assert.equal(mark.masses.length,1)
+			if(name==='rest-branch'){
+				assert(c.proof.levels.every(l=>l.startsWith(mark.staff+'/')))
+				assert.equal(mark.masses.length,c.proof.shared?1:0)
+				if(c.proof.shared){
+					assert.deepEqual(mark.sharedContact,c.proof.shared)
+					const {edge,mass}=mark.sharedContact
+					assert.equal(mark.masses[0],mass)
+					assert(c.proof.support.includes(edge))
+					const shared=g.edges.find(e=>e.id===edge)
+					assert(shared.points.length&&shared.points.every(inside))
+					contactStats={shared:shared.points.length}
+				}
+			}else assert.equal(mark.masses.length,1)
 			assert.deepEqual(mark.edges,c.proof.edges)
 			assert(mark.edges.every(i=>!c.proof.support.includes(i)))
 		}

@@ -1839,3 +1839,9 @@ Cele 27 de întreruperi simulate resping ipotezele afectate. Se verifică și el
 Pe V1 capetele false scad de la 326 la 323, tijele false de la 299 la 296 și legăturile cap–tijă neverificabile de la 375 la 372. Punctele localizate cresc de la 123 la 124 din 212, cu 25 false. Se păstrează corespondențele anterioare și raportul ritmic, cu zero erori observate în 49 de grupuri condiționale. Din 471 de grupuri, 292 sunt complete structural.
 
 Rămân 13 localizări false de capete în zona pauzelor de optime. Pe W-38, la 518 nu s-a confirmat continuitatea ansamblului propus, la 516 există semnale concurente de umplere și punte deschisă, iar la 513 și 517 începutul tijei presupuse nu are masă incidentă. Aceste patru cazuri rămân deschise.
+
+### Coada întâlnește brațul pe portativ
+
+După rest-inner-hook se rulează `sh integral/rest-branch.sh`. Etapa verifică o coadă cu capăt liber și rânduri succesive care continuă pe ambele părți. La W-38, pauza 517 are un arbore terminal cu două bifurcații și o primitivă comună. La 513, o masă și coada sunt legate printr-un segment de portativ. Se verifică trăsătura comună prin joncțiune și continuitatea prin masă pe imagine. Segmentul rămâne în portativ și asocierea este păstrată ca ipoteză.
+
+Adnotările confirmă ambele portative, toate cele 96 și 49 de eșantioane ale muchiilor atribuite și cele 12 eșantioane ale contactului comun. Cele 19 perturbări simulate ale cernelii resping propunerile afectate. Transpunerea cadrului și a imaginii păstrează rezultatele pe V1. Rămân 321 de capete false, 294 de tije false și 370 de relații cap–tijă neverificabile. Nu se pierde nicio potrivire anterioară. Raportul ritmic este identic cu rest-inner-hook. Cele două cazuri provin din același manuscris și nu stabilesc generalizarea la alte scrieri.
