@@ -1257,3 +1257,22 @@ Prima verificare a respins muchia 2015 pe W-48. Aceasta duce până la grinda 29
 Niciunul dintre cele 426 de eșantioane ale traseelor delimitate nu cade în masca celeilalte grinzi. Proporția măsoară localizarea eșantioanelor selectate, nu acoperirea întregii măști. Pe W-48, tija internă 151 este atribuită portativului 4, iar capul său portativului 5. Referința confirmă portativul 5 pentru ambele capete din grup. Păstrăm semnalul de contradicție. Testul structural verifică nodurile și relațiile dintre capete, tije și grinzi. El nu validează înălțimea sau ritmul.
 
 Auditul pe toate cele 15 pagini trece de la 263 la 265 de grupuri complete structural din 471. Acoperirea rămâne la 550 de grinzi și 1 493 de legături tijă–grindă. Cele patru grinzi erau deja incluse în aceste numere. Numărul de predicții asociate fiecare la două referințe scade de la 19 la 17. Nu apar detecții false noi. Raportul ritmic al celor 49 de grupuri admise condiționat rămâne identic, cu zero erori observate. Testele acoperă 16 întreruperi ale cernelii, revendicări concurente, pierderea eșantioanelor proprii, o terminație absentă, o cale suplimentară și inversarea traseelor.
+
+### Grindă parțială și prelungiri ale tijelor
+
+După beam-carriers rulează `sh integral/beam-continuation.sh`. Rezultatele se află în `data/int-results/beam-continuation.json`, `pair-ledger-beam-continuation.json` și `rhythm-beam-continuation.json`.
+
+O primitivă principală formează un lanț continuu prin terminațiile tijelor, în ordinea portativului. Urmărim separat traseul rămas, fără să îi atribuim muchiile susținute deja de tije. La contactele indirecte cerem o cale unică pe muchiile tijei respective, cu cerneală proprie la nodul de contact. O muchie comună cu portativul nu poate servi singură drept prelungire. Pentru o ramură parțială verificăm capătul liber între cele două tije și continuitatea rândului prin ambele noduri ale ocolului aparent.
+
+Pe W-01, muchia 288 părea să lege a doua grindă de ambele tije. Perechile de ramuri o continuă pe rândul portativului în ambele sensuri, fără eșantioane proprii ale tijei pe această muchie. Ramura liberă ajunge la o singură tijă. Grinda 289 leagă tijele 180 și 181, iar 290 este atașată doar tijei 181. Durata anterioară a capului 46 rămâne în istoric. Interpretarea curentă o lasă deschisă.
+
+Pe W-47, ambele grinzi se leagă de toate cele patru tije. Un test negativ a arătat că dispariția primitivei 490 permitea reclasificarea muchiei 1049 ca prelungire a tijei. Cerința de eșantioane proprii ale tijei la nodul de contact indirect elimină această interpretare. Primitivele 838 și 887 rămân rezervate în dovada comună.
+
+| Pagină | Grindă | Eșantioane ale grafului în mască | Eșantioane ale primitivelor în mască |
+|---|---:|---:|---:|
+| W-01 | 289 | 61/64 | 80/80 |
+| W-01 | 290 | 35/38 | 44/44 |
+| W-47 | 423 | 120/121 | 159/159 |
+| W-47 | 424 | 128/128 | 113/119 |
+
+Niciun eșantion dintre cele raportate pentru o grindă nu cade în masca celeilalte. Aceasta nu demonstrează acoperirea întregii măști. Pe toate cele 15 pagini V1 avem 267/471 grupuri complete structural față de 265/471 anterior. Predicțiile care reunesc câte două grinzi scad de la 17 la 15. Referințele erau deja incluse în cele 550 de grinzi găsite și în cele 1 493 de relații tijă–grindă recuperate. Numerele de detecții false și relații greșite rămân neschimbate. Auditul ritmic păstrează raportul celor 49 de grupuri admise condiționat, cu zero erori observate. Testele acoperă 20 de întreruperi ale cernelii, pierderea primitivelor, revendicări concurente, dispariția etichetelor de portativ, pierderea capătului liber și inversarea traseelor.

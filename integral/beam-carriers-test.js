@@ -3,13 +3,15 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {carriers}=require('./beam-carriers')
+const continuation=process.argv.includes('--beam-continuation')
+const detect=continuation?require('./beam-continuation').continuations:require('./beam-carriers').carriers
+const stage=continuation?'beam-carriers':'beam-cycles'
 let tested=0,cuts=0
 for(const page of pages){
-	const input=require('../data/int-results/integral-beam-cycles/'+page+'.json')
+	const input=require('../data/int-results/integral-'+stage+'/'+page+'.json')
 	const {res:{graph:g},relations:r}=input
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const run=()=>carriers(index(input),im),base=run()
+	const run=()=>detect(index(input),im),base=run()
 	for(const e of g.edges){
 		const a=e.a
 		e.a=e.b
@@ -27,7 +29,8 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const c of base){
 		const reject=()=>assert(!run().some(t=>t.beam===c.beam))
-		for(const id of [...c.tails,...c.bridges,...c.lanes.flat()]){
+		const lanes=continuation?c.tracks:c.lanes
+		for(const id of [...(c.rowProof||c.tails),...c.bridges,...lanes.flat()]){
 			const pts=g.edges.find(e=>e.id===id).points
 			const [x,y]=pts[Math.floor(pts.length/2)]
 			const k=Math.round(y)*im.width+Math.round(x),saved=im.v[k]
@@ -36,11 +39,12 @@ for(const page of pages){
 			reject()
 			im.v[k]=saved
 			cuts++
+			if(c.rowProof?.includes(id))continue
 			r.symbols.push({edges:[id]})
 			reject()
 			r.symbols.pop()
 		}
-		for(const line of c.lines){
+		for(const line of c.lines.flat()){
 			const raw=input.res.lines.find(t=>t.id===line),pts=raw.points
 			raw.points=[]
 			reject()
@@ -51,7 +55,20 @@ for(const page of pages){
 		first.freePoint=null
 		reject()
 		first.freePoint=prior
-		const extra=g.edges.find(e=>e.id===c.lanes[0].at(-1))
+		if(c.partial){
+			const edge=g.edges.find(e=>e.id===c.tracks[1][0])
+			const leaf=[edge.a,edge.b].find(v=>g.nodes[v].degree===1)
+			assert.notEqual(leaf,undefined)
+			g.edges.push({id:-1,a:leaf,b:leaf,points:[],lineIds:[]})
+			reject()
+			g.edges.pop()
+			const rows=c.rowProof.map(id=>g.edges.find(e=>e.id===id))
+			const labels=rows.map(e=>e.lineIds)
+			for(const e of rows)e.lineIds=[]
+			reject()
+			rows.forEach((e,i)=>{e.lineIds=labels[i]})
+		}
+		const extra=g.edges.find(e=>e.id===lanes[0].at(-1))
 		g.edges.push({...extra,id:-1})
 		reject()
 		g.edges.pop()

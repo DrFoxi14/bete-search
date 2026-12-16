@@ -6,13 +6,15 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
+const continuation=process.argv.includes('--beam-continuation')
+const stages=continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
 	return u>=0&&u<n.w&&v>=0&&v<n.h&&n.mask[u+v*n.w]
 }
 for(const page of pages){
-	const [old,next]=['beam-cycles','beam-carriers'].map(stage=>{
+	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
 		const input=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
 		return {trace,e,input,r:input.relations}
@@ -41,7 +43,20 @@ for(const page of pages){
 	const ids=changes.flatMap(a=>a.beams)
 	const unaffected=a=>a.filter(t=>!ids.includes(t.beamId))
 	assert.deepEqual({...next.input,relations:old.r},old.input)
-	assert.deepEqual({...r,stems:old.r.stems,beams:old.r.beams,signals:r.signals.slice(0,old.r.signals.length),
+	const restore={heads:r.heads.slice(),unexplained:r.unexplained.slice(),residual:r.residual.slice()}
+	if(continuation)for(const {prior,proof} of changes){
+		for(const h of prior.heads){
+			const i=r.heads.findIndex(t=>t.id===h.id)
+			assert(h.stems.some(id=>proof.stems.includes(id)))
+			assert.deepEqual(r.heads[i],{...h,hypothesis:true,duration:null})
+			restore.heads[i]=h
+		}
+		for(const {key,i,beams} of prior.touches){
+			const t=restore[key][i]
+			restore[key][i]={...t,touches:{...t.touches,beams}}
+		}
+	}
+	assert.deepEqual({...r,...restore,stems:old.r.stems,beams:old.r.beams,signals:r.signals.slice(0,old.r.signals.length),
 		links:{...r.links,beamStem:old.r.links.beamStem}},old.r)
 	assert.deepEqual(unaffected(r.links.beamStem),unaffected(old.r.links.beamStem))
 	assert.deepEqual(r.beams.filter(t=>!ids.includes(t.id)),old.r.beams.filter(t=>!ids.includes(t.id)))
@@ -66,26 +81,29 @@ for(const page of pages){
 		assert(!status(group,old.r,old).complete&&status(group,r,next).complete)
 		const staff=y.clefTruth.find(t=>t.staff===c.staff)
 		assert(staff?.strict&&group.heads.every(i=>byId.get(i).out.includes(staff.gt)))
-		for(const id of c.conflicts)assert(r.signals.some(t=>t.kind==='portativ-ambiguu'&&t.stems.includes(id)))
+		for(const id of c.conflicts||[])assert(r.signals.some(t=>t.kind==='portativ-ambiguu'&&t.stems.includes(id)))
 		const paths=c.tracks.map((lane,j)=>{
 			const bar=r.beams.find(b=>b.id===beams[j])
 			assert.deepEqual(bar.edges,lane)
-			assert.deepEqual([...bar.edges,...bar.connectors].sort(),c.lanes[j].slice().sort())
-			const connectors=bar.connectors.map(i=>{
+			if(continuation){
+				assert.deepEqual(bar.stems,c.members[j])
+				assert.deepEqual(bar.lineIds,c.lines[j])
+			}else assert.deepEqual([...bar.edges,...bar.connectors].sort(),c.lanes[j].slice().sort())
+			const connectors=(bar.connectors||[]).map(i=>{
 				const pts=edges.get(i).points
 				return {edge:i,total:pts.length,hits:refs.map(([id])=>pts.filter(p=>inside(byId.get(id),p)).length)}
 			})
 			const pts=lane.flatMap(i=>edges.get(i).points),own=byId.get(refs[j][0]),other=byId.get(refs[1-j][0])
 			const hits=pts.filter(p=>inside(own,p)).length
 			const overlap=pts.filter(p=>inside(other,p)).length
-			const samples=ctx.raw.get(c.lines[j]).points
+			const samples=bar.lineIds.flatMap(i=>ctx.raw.get(i).points)
 			assert(hits>overlap&&lane.every(i=>edges.get(i).points.some(p=>inside(own,p))))
 			assert(samples.some(p=>inside(own,p))&&!samples.some(p=>inside(other,p)))
 			return {id:own.id,connectors,hits,total:pts.length,overlap,samples:samples.length,covered:samples.filter(p=>inside(own,p)).length}
 		})
-		report.push({page,paths,conflicts:c.conflicts})
+		report.push({page,paths,conflicts:c.conflicts,members:c.members,partial:c.partial})
 	}
 }
 assert(report.length)
-fs.writeFileSync(root+'beam-carriers.json',JSON.stringify({counts,report},null,2))
+fs.writeFileSync(root+stages[1]+'.json',JSON.stringify({counts,report},null,2))
 console.log(counts,report)
