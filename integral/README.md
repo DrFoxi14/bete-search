@@ -2815,3 +2815,11 @@ Condițiile includ proprietarii capetelor și legăturile complete ale fiecărei
 Calculul suplimentar analizează 110 grupuri blocate, inclusiv cele cu contacte detașate. Dintre ele, 19 sunt incomplete structural și unul conține capete mici pe W-48. Din cele 90 rămase, 86 admit configurația ritmică a întregului grup din referința brută. Acestea conțin 272 de evenimente, dintre care 212 au o singură opțiune condițională. În 54 de grupuri acoperite, fiecare eveniment are o singură opțiune. Selecția celor 86 este făcută de audit. Acest rezultat nu se adună la cele 181 grupuri verificate în proiecția strictă.
 
 Patru grupuri exclud lectura brută. Pe W-38 apar două perechi de adnotări de punct cu aceeași mască, poziție și proprietar, 400/498 și 401/500. Pe W-43, capetele 189 și 190 împart o tijă, dar au numere diferite de grinzi în adnotări. Modelul unei durate comune pentru întregul acord nu acoperă această configurație. Auditul păstrează rezultatul brut și separat compară numărul de măști distincte. Raport în `data/int-results/joint-audit-beam-open-cell.json`.
+
+### Punct candidat într-o ramură a portativului
+
+Rulare cu `sh integral/row-sprout.sh` după `beam-open-cell`. O trăsătură cu proprietar unic ajunge de la masa capului la o bifurcație. Același rând continuă dincolo de bifurcație, iar o trăsătură liberă se termină acolo într-o ramură fără alt proprietar. Verificăm ordinea contactelor, continuitatea rândului și suportul masei, fără îndepărtarea portativului. O terminație accidentală ar putea avea aceeași topologie. Ambele lecturi rămân deschise.
+
+Pe toate cele 15 pagini apare o singură propunere, pe W-38 la capul 174. Cele patru eșantioane ale ramurii 3594 apar în ambele măști identice 401 și 500. Evaluatorul de puncte bazat pe mase rămâne identic. Auditul separat al măștilor distincte trece de la 87 la 88 grupuri acoperite din cele 90 eligibile. Scorul brut rămâne 86. Se schimbă numai acoperirea grupului cu tijele 182 și 187 în diagnosticul cu măști distincte. Pe W-38 punctul 760 de la capul 761 se află în masa comună cu capul și rămâne nedetectat.
+
+Verificări cu trei întreruperi, retragerea rândului, revendicări concurente, inversare, 15 transpuneri, restaurare exactă și recapitularea structurală și ritmică pe toate paginile. Rapoarte în `data/int-results/row-sprout.json` și `data/int-results/joint-audit-row-sprout.json`.
