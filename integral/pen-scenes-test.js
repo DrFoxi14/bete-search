@@ -19,6 +19,7 @@ for(const [kind,open,slope] of cases){
 		if(process.argv.includes('--terminal')){
 			const input={res,relations},im={width:size,height:size,v}
 			assert.deepEqual(require('./pen-flag-incidence').candidates(input,im),[])
+			assert.deepEqual(require('./pen-bar-choice').candidates(input,im),[])
 			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier','pen-open-cell','pen-mass-pivot','pen-double-track','pen-inner-arm','pen-flag-eye','pen-flag-tail','pen-beam-rungs']){
 				const proposals=require('./'+name).candidates(input,im)
 				for(const p of proposals){

@@ -17,6 +17,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const points=(t.prior.heads||[t.prior.head]).map(U)
 		for(const staff of t.staves)block(staff,'unresolved-mark',t.symbol,points)
 	}
+	for(const t of r.signals.filter(t=>t.source==='pen-bar-choice')){
+		const b=r.barlines.find(b=>b.id===t.bar)
+		block(t.staff,'bar-or-note',t.bar,[b.U,...t.prior.heads.map(U)])
+	}
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
