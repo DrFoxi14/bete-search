@@ -457,6 +457,7 @@ function evalPage(page, outDir, trace = null) {
 		const frac = setFrac(smp, new Set(gtFlags.map((n) => n.cls)));
 		if (fn.length && frac >= TP_FRAC) {
 			flagTP++; flagHit.add(fn[0][0]);
+			if (trace && trace.flagLinks) trace.flagLinks.push([sg.stems[0], fn[0][0].id, sg.flags]);
 			const s = s2g.get(sg.stems[0]);
 			const ownerHeads = gt.nodes.filter((n) => NH_ALL.has(n.cls) && n.out.includes(fn[0][0].id));
 			if (s && ownerHeads.some((h) => h.out.includes(s.id))) flagStemOk++;

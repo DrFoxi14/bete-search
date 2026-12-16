@@ -3396,3 +3396,20 @@ Martorii și ceasul comun sunt salvați în
 `data/int-results/integral-pen-rest-walk/audit.json`. Referința filtrează
 soluțiile numai în audit. Nu sunt demonstrate unicitatea, înălțimile,
 ordinea atacurilor sau reconstrucția întregului sistem.
+
+### De la cap și tijă la grindă și steag
+
+După etapa `pen-rest-walk`, rulează `sh integral/pen-flag-return.sh`. Cele 364 de scene sintetice verifică detectorul `pen-junction` pe cap gol, cap plin, perechi cu trei înclinări ale grinzii, steag și două note separate. Toate trec verificarea de inventar și conectivitate a scenelor. Testele folosesc patru rotații, variații de grosime, poziție și înclinare a tijelor.
+
+Pe cele 15 pagini V1, `pen-ladder-audit.js` măsoară prezența legăturilor în ipotezele vizuale. Selectează în referință capetele principale cu o singură tijă proprie. Pentru perechi cere o singură grindă comună celor două capete pline și absența steagurilor. Pentru steag cere un singur steag de optime fără grindă, asociat tijei exacte. Inventarul suplimentar, punctele, înălțimea și durata finală nu sunt evaluate de această măsură. Detaliile pe obiect sunt în `data/int-results/integral-pen-flag-return/ladder.json`.
+
+| Structură | Înainte | Acum |
+|---|---:|---:|
+| Cap gol cu tijă fără grindă sau steag | 108/114 | 108/114 |
+| Cap plin cu tijă fără grindă sau steag | 446/469 | 446/469 |
+| Pereche cu grindă | 101/106 | 101/106 |
+| Cap plin cu tijă și steag de optime | 75/159 | 79/159 |
+
+Ramura de la capătul tijei are un traseu propriu care ajunge la o altă linie din același portativ. La origine, linia portativului continuă separat prin joncțiune. Ramura rămâne opțională. Întreruperea fiecărei muchii în copia imaginii invalidează ipoteza. Pe W-21, W-33, W-46 și W-48 apare câte o asociere corectă suplimentară. Toate steagurile localizate cresc de la 100 la 104, cu 93 de ipoteze false în ambele variante. Dintre cele 80 de structuri cu steag de optime încă incomplete, 43 au deja cap și tijă legate, 30 nu au niciunul, 5 nu au cap, 2 nu au tijă.
+
+Solverul temporal contabilizează toate combinațiile de opțiuni locale compatibile cu fiecare vector de durate și păstrează indicii opțiunilor admise. `score-time-audit.js` verifică prin enumerare independentă a atribuirilor 70 de vectori și 14.518 combinații în cinci lanțuri. Pentru W-21, intervalele 2 și 3 formează împreună o contradicție minimală la ordinea fixată a barelor. Aceste rezultate depind de inventarul și ipotezele modelului. Partițiile vocilor păstrează câte un reprezentant, iar intervalele fără soluție locală rămân deschise.
