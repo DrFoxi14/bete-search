@@ -1,12 +1,16 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+case "${1:---pen-incidence}" in
+	--pen-incidence|--pen-bridge) stage="${1:---pen-incidence}" ;;
+	*) exit 2 ;;
+esac
 node integral/score-equations-test.js
 node integral/score-voices-test.js
-node integral/score-system-stage.js --pen-incidence
-node integral/score-system-audit.js --pen-incidence
-node integral/score-fill-audit.js --pen-incidence
-node integral/score-voices-stage.js --pen-incidence
-node integral/score-voices-audit.js --pen-incidence
-node integral/score-evidence-stage.js --pen-incidence
-node integral/score-evidence-audit.js --pen-incidence
+node integral/score-system-stage.js "$stage"
+node integral/score-system-audit.js "$stage"
+node integral/score-fill-audit.js "$stage"
+node integral/score-voices-stage.js "$stage"
+node integral/score-voices-audit.js "$stage"
+node integral/score-evidence-stage.js "$stage"
+node integral/score-evidence-audit.js "$stage"
