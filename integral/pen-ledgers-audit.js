@@ -22,17 +22,38 @@ for(const page of pages){
 	const r=b.data.relations,old=a.data.relations
 	assert.deepEqual(a.data.res,b.data.res)
 	assert.deepEqual(old.staves,r.staves)
-	for(const k of ['heads','stems','beams','headStem','stemBeam','bars'])assert.deepEqual(a.e[k],b.e[k],k)
+	// A deferred ledger moves pixels back to unexplained ink. Check the
+	// direction of both changes and every other field of each missed head.
+	const {fn:before,...oldHeads}=a.e.heads,{fn:after,...newHeads}=b.e.heads
+	assert.deepEqual(oldHeads,newHeads)
+	assert.equal(before.length,after.length)
+	for(const [i,t] of before.entries()){
+		const {own:{ledger:l=0,unexpl:u=0,...rest},...info}=t
+		const {own:{ledger:m=0,unexpl:v=0,...next},...other}=after[i]
+		assert.deepEqual(info,other)
+		assert.deepEqual(rest,next)
+		if(l!==m||u!==v){
+			assert(m<=l&&u<=v)
+			assert(r.unexplained.some(q=>q.enclosedLedger))
+		}
+	}
+	for(const k of ['stems','beams','headStem','stemBeam','bars'])assert.deepEqual(a.e[k],b.e[k],k)
 	const added=r.unexplained.filter(u=>u.ledgerCrossing)
-	if(!added.length){
+	const removed=r.unexplained.filter(u=>u.enclosedLedger)
+	if(!added.length&&!removed.length){
 		assert.deepEqual(a.data,b.data)
 		continue
 	}
 	assert.deepEqual(b.data.priorBrain,a.data.brain||a.data.priorBrain)
 	assert(!b.data.brain)
-	const ledgers=q=>q.unexplained.filter(u=>u.class==='linie-suplimentară'&&!u.ledgerCrossing)
+	const ledgers=q=>q.unexplained.filter(u=>u.class==='linie-suplimentară'&&!u.ledgerCrossing&&!removed.some(t=>t.id===u.id))
 	assert.deepEqual(ledgers(old),ledgers(r))
-	assert.deepEqual(a.e.ledgers.fp,b.e.ledgers.fp)
+	for(const t of removed){
+		assert(a.e.ledgers.fp.some(u=>u.id===t.id))
+		const {enclosedLedger,...current}=t
+		assert.deepEqual({...current,...enclosedLedger.prior},old.unexplained.find(q=>q.kind===t.kind&&q.id===t.id))
+	}
+	assert.deepEqual(a.e.ledgers.fp.filter(u=>!removed.some(t=>t.id===u.id)),b.e.ledgers.fp)
 	assert.equal(b.e.ledgers.tp-a.e.ledgers.tp,added.length)
 	assert.equal(b.e.ledgers.found-a.e.ledgers.found,added.length)
 	for(const id of a.e.flags.foundIds)assert(b.e.flags.foundIds.includes(id))
@@ -67,8 +88,14 @@ for(const page of pages){
 	}
 	for(const l of a.data.res.lines)l.points.reverse()
 	assert.deepEqual(transfer(ctx,im,m).map(p=>p.item),ids)
+	const {defer,enclosed}=require('./pen-enclosed')
+	const source=removed.flatMap(u=>u.edges.map(i=>ctx.g.edges.find(e=>e.id===i)))
+	for(const e of source)e.lineIds.push(-1)
+	assert(!enclosed(ctx).some(t=>removed.some(u=>u.id===t.item)))
+	for(const e of source)e.lineIds.pop()
+	assert.deepEqual(defer(ctx).map(p=>p.item),removed.map(u=>u.id))
 	assert.deepEqual(ctx.r,r)
-	changes.push({page,items:ids,staffConflicts:conflicts.filter(t=>t.staffConflict).map(t=>t.stems[0]),
+	changes.push({page,removed:removed.map(u=>u.id),items:ids,staffConflicts:conflicts.filter(t=>t.staffConflict).map(t=>t.stems[0]),
 		newFlags:b.e.flags.foundIds.filter(i=>!a.e.flags.foundIds.includes(i)),removedFalseFlags:a.e.flags.fp-b.e.flags.fp})
 }
 console.table(totals)
