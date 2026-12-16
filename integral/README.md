@@ -2681,3 +2681,13 @@ Rulare cu `sh integral/shaft-continuation.sh` după `clef-spines`. O tijă făr�
 Pe W-04, înlocuirea întregului drum curbat cu segmentul dintre capetele sale ar introduce o tijă falsă, cu fracția 0,41 în evaluator. Păstrăm geometria segmentului original și înregistrăm continuarea în `stem.continuation`. Auditul separat parcurge cele șapte muchii în ordine și confirmă 161/161 eșantioane în masca tijei 221. Evaluatorul original păstrează asocierea cu aceeași tijă. Nu revendicăm o tijă nouă. Capul și grinda rămân deschise.
 
 Pe 15 pagini scădem de la șase la cinci bare false cu 270/309 localizate. Auditul comun `boundary-owner-audit.js` verifică restaurarea, păstrarea legăturilor anterioare, șapte întreruperi, bifurcația concurentă și istoricul ambelor etape. Rapoarte în `data/int-results/shaft-continuation.json` și `data/int-results/clef-spines.json`.
+
+### Cap detașat și linie suplimentară
+
+Rulare cu `sh integral/detached-ledger.sh` după `shaft-continuation`. Căutăm o joncțiune izolată cu patru brațe terminale, două trasee disjuncte în muchii și o singură continuare de tijă încadrată în ordinea portativului. Verificăm că niciun alt cap sau proprietar de pe acel portativ nu concurează și că nu intervine alt portativ. Parcurgerea pixelilor cu opt vecini confirmă separarea fizică. Această configurație permite o ipoteză. Forma de cruce singură nu stabilește identitatea. Nicio lectură muzicală nu depinde de absența acestei configurații.
+
+Pe W-04, masca de referință pentru capul 86 include 31/31 eșantioane, iar linia 331 include 85/85. Referința confirmă relația cu tija 221. Păstrăm ambele segmente ale tijei în ordine dinspre cap, cu joncțiunea originală. Evaluatorul citește primul segment. Tija deja localizată trece astfel și criteriul de acoperire. Cele 2230 de localizări corecte de tije includ duplicate și rămân neschimbate.
+
+Pe V1 trecem de la 2323 la 2324/2542 capete principale, de la 2213 la 2214/2337 tije acoperite, de la 346 la 347/717 linii suplimentare și de la 2300 la 2301 legături cap–tijă confirmate. Rămân respectiv 286, 261 și 235 localizări false, o legătură greșită și 322 neverificabile. Auditul verifică restaurarea, inversarea traseelor, 15 transpuneri, 11 întreruperi, proprietari concurenți și identitatea rezultatelor ritmice pe fiecare pagină. Raport în `data/int-results/detached-ledger.json`.
+
+În grupul grinzii 289 lipsesc relațiile cu tijele 218 și 221. Ambele au capete separate local de grindă, chiar dacă există drumuri prin alte zone de cerneală. Asocierea capului detașat rămâne ipotetică în motor. Umplerea, înălțimea și durata nu sunt deduse din această asociere.
