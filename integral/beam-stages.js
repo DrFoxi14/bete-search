@@ -1,6 +1,6 @@
 'use strict'
 // A single sequence for materialisation, mutation tests and reference audits.
-const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing','beam-row-gap','beam-ledger-pair','beam-splice','beam-row-fork','beam-bridge-splice','beam-closed-end','beam-shaft-pair','grid-mass','rest-double-hook','rest-fork-open','natural-arms','paired-faces','shared-faces','shaft-ring','row-theta','row-mass-pair','detached-ring','paired-dots','rim-carrier','rim-dot','rim-outside','rim-relay','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch','rest-terminal','detached-fork','chord-row-forks','chord-flag-ledger','chord-splice','chord-incidence','chord-mass-chain','chord-rim','chord-rim-gap','chord-rim-return','grid-pair','grid-crossing','chord-signs','sign-branches','lobe-ports','gap-owner','terminal-shaft','twin-rim','opposed-ledger','ledger-bridge','flat-prefix','flat-pair','sharp-pair','sharp-ports','recovered-dots','ledger-dots','row-dots','adjacent-dots','dot-owners']
+const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing','beam-row-gap','beam-ledger-pair','beam-splice','beam-row-fork','beam-bridge-splice','beam-closed-end','beam-shaft-pair','grid-mass','rest-double-hook','rest-fork-open','natural-arms','paired-faces','shared-faces','shaft-ring','row-theta','row-mass-pair','detached-ring','paired-dots','rim-carrier','rim-dot','rim-outside','rim-relay','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch','rest-terminal','detached-fork','chord-row-forks','chord-flag-ledger','chord-splice','chord-incidence','chord-mass-chain','chord-rim','chord-rim-gap','chord-rim-return','grid-pair','grid-crossing','chord-signs','sign-branches','lobe-ports','gap-owner','terminal-shaft','twin-rim','opposed-ledger','ledger-bridge','flat-prefix','flat-pair','sharp-pair','sharp-ports','recovered-dots','ledger-dots','row-dots','adjacent-dots','dot-owners','node-dots']
 const detectors={
 	'beam-carriers':'carriers',
 	'beam-continuation':'continuations',
@@ -75,7 +75,8 @@ const detectors={
 	'ledger-dots':'outside',
 	'row-dots':'rowDots',
 	'adjacent-dots':'adjacent',
-	'dot-owners':'owners'
+	'dot-owners':'owners',
+	'node-dots':'nodeDots'
 }
 function select(fallback='beam-carriers'){
 	const flags=stages.slice(1).filter(t=>process.argv.includes('--'+t))

@@ -17,6 +17,12 @@ for(const page of pages){
 		return {trace,e,input}
 	})
 	const changes=next.input.relations.signals.splice(old.input.relations.signals.length)
+	const g=next.input.res.graph
+	const extra=g.masses.splice(old.input.res.graph.masses.length)
+	for(const m of extra){
+		assert(changes.some(t=>t.proof.sourceNode===m.sourceNode&&t.proof.masses.includes(m.id)))
+		assert(m.sourceNode!=null&&g.nodes[m.sourceNode].degree===0)
+	}
 	assert.deepEqual(next.input,old.input)
 	assert.deepEqual(next.trace,old.trace)
 	const a=old.e.dots,b=next.e.dots
@@ -39,7 +45,7 @@ for(const page of pages){
 	}
 	if(!changes.length)continue
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const g=old.input.res.graph
+	g.masses.push(...extra)
 	const inside=(n,x,y)=>x>=n.left&&x<n.left+n.w&&y>=n.top&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]
 	let k=0
 	for(const [i,t] of changes.entries())for(const mass of t.proof.masses){
