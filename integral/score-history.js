@@ -30,8 +30,8 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 					retired.push({symbol:t.symbol,event})
 				}
 			}
-			for(const t of r.signals.filter(t=>t.source==='pen-exterior-sign'||t.source==='pen-exterior-cycles')){
-				const event=history(t.source==='pen-exterior-cycles'?'pen-beam-row-gap':'pen-rest-junction').find(e=>e.stem===t.proof.stem)
+			for(const t of r.signals.filter(t=>t.source==='pen-exterior-sign'||t.source==='pen-exterior-cycles'||t.source==='pen-row-loop'&&t.proof.form==='natural')){
+				const event=history(t.source==='pen-row-loop'?'pen-row-echo':t.source==='pen-exterior-cycles'?'pen-beam-row-gap':'pen-rest-junction').find(e=>e.stem===t.proof.stem)
 				if(!event)throw Error('Missing exterior note alternative')
 				retired.push({symbol:t.symbol,event})
 			}

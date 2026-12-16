@@ -70,9 +70,9 @@ function candidates(input,im){
 	}
 	return out.filter(p=>!out.some(q=>p!==q&&p.edges.some(i=>q.edges.includes(i))))
 }
-function apply({res,relations:r},p){
+function apply({res,relations:r},p,source='pen-row-echo'){
 	const next=a=>1+Math.max(-1,...a.map(t=>t.id))
-	const shared={hypothesis:true,source:'pen-row-echo',staff:p.staff}
+	const shared={hypothesis:true,source,staff:p.staff}
 	if(p.form==='rest'){
 		const id=next(r.symbols)
 		r.symbols.push({...shared,id,kind:'pauză-optime',edges:p.edges,strokes:p.strokes,masses:[],duration:null})

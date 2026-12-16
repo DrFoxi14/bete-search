@@ -5,13 +5,13 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const stage=process.argv.includes('--echo')?'pen-row-echo':'pen-row-voices'
+const stage=process.argv.includes('--loop')?'pen-row-loop':process.argv.includes('--echo')?'pen-row-echo':'pen-row-voices'
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
-const counts={notes:0,rests:0,interruptions:0}
+const counts={notes:0,rests:0,naturals:0,interruptions:0}
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map(k=>read('integral-'+k+'/'+page))
@@ -25,7 +25,14 @@ for(const page of pages){
 	const g=a.res.graph,model=scores(page+'.fill')[1]
 	const hits=(n,i)=>g.edges[i].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))
 	const [old,current]=scores(page+'.evidence')
+	const naturals=proofs.filter(p=>p.form==='natural')
 	for(const t of old){
+		const sign=naturals.find(p=>p.stem===t.stem)
+		if(sign){
+			const sym=b.relations.signals.find(q=>q.source===stage&&q.proof.stem===sign.stem).symbol
+			assert.deepEqual(scores(page+'.retired')[1].find(q=>q.symbol===sym)?.event,t)
+			continue
+		}
 		const after=current.find(q=>q.stem===t.stem)
 		for(const opt of t.options)assert(after.options.some(q=>['count','d','flag','hollow','reading','unlinked'].every(k=>q[k]===opt[k])))
 	}
@@ -40,7 +47,7 @@ for(const page of pages){
 		assert.deepEqual(after.stemBeam,expected)
 		for(const k of ['heads','stems']){
 			for(const [id,n] of traces[0][k])assert.equal(new Map(traces[1][k]).get(id),n)
-			assert.equal(after[k].fp.length,before[k].fp.length)
+			assert.equal(after[k].fp.length,before[k].fp.length-naturals.length)
 		}
 		for(const t of traces[0].flagLinks)assert(traces[1].flagLinks.some(q=>q.join()===t.join()))
 		assert.equal(before.headStem.wrong,after.headStem.wrong)
@@ -52,6 +59,17 @@ for(const page of pages){
 			assert(after.clefTruth.some(q=>q.strict&&q.staff===p.staff&&refs[0].out.includes(q.gt)))
 		}
 		const H=new Map(traces[1].heads),S=new Map(traces[1].stems)
+		for(const p of naturals){
+			assert(!H.has(p.head)&&!S.has(p.stem))
+			const signs=nodes.filter(n=>n.cls==='accidentalNatural'&&p.edges.every(i=>hits(n,i)))
+			assert.equal(signs.length,1)
+			assert(byId.get(H.get(p.target)).out.includes(signs[0].id))
+			const sym=b.relations.signals.find(q=>q.source===stage&&q.proof.stem===p.stem).symbol
+			const ctx=require('./pen-note-context').context(b).signs.find(q=>q.id===sym)
+			assert.deepEqual(ctx.targets,[p.target])
+			assert(ctx.unassigned)
+			assert(model.assumptions.includes('row-loop-as-accidental'))
+		}
 		for(const p of notes){
 			const t=b.relations.signals.find(t=>t.source===stage&&t.proof.shaft===p.shaft)
 			const n=byId.get(H.get(t.heads[0])),stem=byId.get(S.get(t.stems[0]))
@@ -68,10 +86,10 @@ for(const page of pages){
 		}
 	}
 	for(const p of proofs){
-		for(const i of p.edges){
+		for(const i of p.bridge==null?p.edges:[...p.edges,p.bridge]){
 			const v=im.v.slice()
 			for(const [x,y] of g.edges[i].points)v[Math.round(y)*im.width+Math.round(x)]=0
-			assert(!candidates(a,{...im,v}).some(t=>t.edges.includes(i)))
+			assert(!candidates(a,{...im,v}).some(t=>t.edges.includes(i)||t.bridge===i))
 			counts.interruptions++
 		}
 		apply(a,p)
@@ -83,7 +101,8 @@ for(const page of pages){
 			const event=model.vars.find(t=>t.kind==='rest'&&t.ref===sym.id)
 			assert.deepEqual(event.retained.map(i=>event.choices[i].reading),['rest','unassigned'])
 			counts.rests++
-		}else counts.notes++
+		}else if(p.form==='natural')counts.naturals++
+		else counts.notes++
 	}
 	if(a.brain){
 		a.priorBrain=a.brain

@@ -895,3 +895,18 @@ Cu delimitările extinse, lectura de referință devine disponibilă în 99 din 
 node integral/pen-row-echo-test.js
 node integral/pen-row-voices-audit.js --echo
 ```
+
+## Etapa 125 · Bucle închise prin cerneală comună
+
+În `pen-row-loop`, un traseu de pe rând se întoarce printr-o bifurcație la alt port al aceleiași mase. Două prelungiri libere ajung de părți opuse ale rândului. Dacă există un singur cap următor în aceeași măsură, motorul propune o legătură cu un becar. Păstrează în istoric întreaga alternativă de notă și opțiunile ritmice ale acesteia. Citirea becarului este o ipoteză explicită în modelul ritmic. Legătura nu stabilește automat înălțimea redată.
+
+Separat, o tijă și ramura ei laterală formează o buclă printr-o porțiune de rând. La capătul opus există o singură ramificație liberă cu patru brațe pe același traseu și o masă incidentă între reperele de pe portativ. Motorul păstrează golul de hârtie, umplerea incertă și alternativele cu și fără steag. Aceste configurații sunt condiții de propunere, fără a exclude scriituri cu altă topologie.
+
+Pe V1 se schimbă doar W37. Adnotările confirmă becarul 367 înaintea capului 294 și grupul 304–330–344. Dispar un cap fals și o tijă falsă. Auditul verifică separat legăturile anterioare prin segment și traseu, păstrarea alternativelor, 17 întreruperi ale suportului și 24 de scene sintetice cu rotații, înclinări și inversări de muchii.
+
+Cu bare extinse, lectura de referință este disponibilă în 100 din 183 de intervale ordonabile. Se adaugă 17–16 pe portativul 2 din W37. Ipoteza duratei uniforme recuperează 17–16 și 16–15 fără pierderi în cele șase comparații. În grupul 36–17–16–15 rămân posibile 24 și 32, față de 32 înainte. În 36–17, 24 este încă o coincidență numerică obținută cu evenimente greșite. Cele 35 de lecturi locale unice confirmate din 42 rămân neschimbate.
+
+```sh
+node integral/pen-row-loop-test.js
+node integral/pen-row-voices-audit.js --loop
+```
