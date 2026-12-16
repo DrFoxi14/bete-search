@@ -990,3 +990,21 @@ node integral/pen-row-incidence-audit.js
 node integral/score-flag-trial-audit.js --pen-row-incidence
 node integral/score-event-gaps-audit.js --pen-row-incidence
 ```
+
+### Punct după un cap pe linie suplimentară
+
+Etapa 130 păstrează ambele durate când există o singură masă de cerneală liberă după cap și după extremitatea liberă a liniei suplimentare, înaintea următoarei note sau bare. Acoperirea comună în reperul portativului limitează căutarea. Poziția singură nu demonstrează identitatea punctului. Două semne concurente sau o bară interpusă opresc această propunere.
+
+Pe cele 15 pagini apare o singură asociere nouă, verificată pe W47 între capul 37, tija 178 și punctul 487 din adnotare. Pentru cele nouă evenimente de pe primul portativ între barele interne 2 și 1, niciuna dintre cele 32 de lecturi locale anterioare nu corespundea. Acum una dintre cele 64 corespunde. După sincronizare rămân 12 alternative, inclusiv cea adnotată. Nu există o alegere unică demonstrată.
+
+Totalul ajunge la 168/212 puncte cu 15 detecții false. Cu bare de sistem, 104/183 intervale ordonabile admit referința. Cu ipoteza suplimentară de steag sunt 106/185. În ambele cazuri 36 dintre cele 43 de lecturi locale unice trec verificarea strictă, însumând 189 de evenimente. Alte șapte lecturi unice arată riscul de a trata un set incomplet de alternative drept dovadă.
+
+Controlul independent al adnotărilor găsește 209 măști distincte pentru 212 puncte. Pe W38 perechile 400/498 și 401/500 au aceiași pixeli și același proprietar în fiecare pereche. Pe W48 apare același fenomen la 524/557. Dublarea în fișier nu demonstrează existența a două puncte muzicale. Evaluarea păstrează toate cele 212 de adnotări.
+
+```sh
+node integral/pen-dot-exterior-test.js
+node integral/pen-dot-exterior-audit.js
+node integral/score-duplicate-marks-audit.js
+node integral/score-flag-trial-audit.js --pen-dot-exterior
+node integral/score-event-gaps-audit.js --pen-dot-exterior
+```
