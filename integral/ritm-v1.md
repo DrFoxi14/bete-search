@@ -458,3 +458,22 @@ Pe W33 sunt confirmate tripletele cap / tijă / linie suplimentară 401 / 410 / 
 Rulare cu `sh integral/pen-beam-cell.sh` după `pen-loose-fork.sh`. Pentru o tijă care are deja două numere de grinzi candidate, caut capătul liber în interiorul unui circuit de cerneală. Rândul de portativ traversat de tijă, două tije vecine cu grinzi comune și segmentul de grindă dintre ele trebuie să închidă circuitul. Verific separarea de exterior prin inundare pe patru vecini și păstrez indiciul ca legătură opțională peste hârtie. Se păstrează portativul și toate muchiile inițiale. Testul sintetic are 48 de configurații cu rotații, înclinări, capăt interior sau exterior și cerneală absentă.
 
 Pe V1 se adaugă o singură relație, între tija 747 și grinda 755 pe W33. Ambele capete indicate de referință pentru această tijă includ grinda. Relațiile tijă–grindă recuperate cresc de la 1726 la 1727, cu 15 erori preexistente. Numărul de grinzi detectate rămâne 653 din 703. Cele 1918 observații disponibile în controlul ritmic sunt păstrate. Solverul menține opțiunile cu și fără contact. Varianta cu trei grinzi nu mai necesită o legătură neidentificată. Durata rămâne nedecisă. Asocierea celui de-al doilea cap 724 cu această tijă rămâne de verificat independent.
+
+### Două capete de traseu opuse și o singură notă
+
+Rulare cu `sh integral/pen-opposed-tip.sh` după `pen-beam-cell.sh`. Urmăresc o tijă fără cap prin două rânduri consecutive până la o extremitate liberă. În continuarea ei caut un cap reprezentat printr-o masă izolată sau prin bucle la nodul de contact, atribuit anterior unui traseu fără grinda proprie. Orice cap sau bară intermediară blochează asocierea. Dacă dispare singurul obstacol semnalat la o grindă deschisă, verific și traseul prin rândul comun până la tija vecină. O ramură a grinzii care se termină între cele două extremități permite un contact opțional peste hârtie. Graful anterior rămâne în etapa precedentă, iar semnalul local păstrează elementele schimbate. Portativele și imaginea rămân intacte.
+
+Pe W05 am regăsit relațiile 111–322 și 148–364. Urmele retrase din rolul de tijă corespund în adnotări unui cap plin și unui arc. Grinda 465 este compatibilă cu tija 322. Ambele durate rămân deschise. Umplerea atribuită inițial capului 111 trece de la gol la nedecis. Referința indică plin. Înlocuirea propusă este o ipoteză a acestei etape, fără alegerea automată a lecturii muzicale finale.
+
+| Indicator V1 | Înainte | După |
+|---|---:|---:|
+| Relații principale cap–tijă | 2373 | 2375 |
+| Relații tijă–grindă | 1727 | 1728 |
+| Tije false | 201 | 199 |
+| Steaguri false | 82 | 81 |
+| Observații ritmice disponibile | 1918 | 1920 |
+| Observații disponibile excluse | 0 | 0 |
+
+Rămân 2386 capete principale, 2249 tije, 653 grinzi și 158 steaguri regăsite. Relațiile greșite rămân la una pentru cap–tijă și 15 pentru tijă–grindă. Testele noi acoperă 48 de configurații sintetice și întreruperea fiecărei muchii martor pe V1.
+
+Inventarul `data/int-results/opposed-pairs.json` numără relații de referință lipsă, nu simboluri distincte. Lipsește doar capul în 73 de relații, doar tija în 15 și ambele în 73. În celelalte patru cazuri sunt detectate ambele extremități. Pe W01 capetele 30 și 32 sunt asociate și cu tija 157 în referință. Pe W33 situația se repetă cu 719–744 și 724–747. În fiecare caz cealaltă tijă este deja asociată, măștile perechii suplimentare nu se suprapun, iar membrii grupului au aceleași grinzi adnotate. Aceste dovezi nu decid a doua asociere. Toate patru rămân în deficitul oficial.
