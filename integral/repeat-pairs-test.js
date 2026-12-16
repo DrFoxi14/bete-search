@@ -47,6 +47,15 @@ for(const page of pages){
 				im.v[k]=v
 			}
 		}
+		for(const p of t.pairs)for(const id of p.attached){
+			const mass=g.masses[id],node=g.nodes[mass.nodes[0]]
+			for(const edge of g.edges.filter(e=>e.a===node.id||e.b===node.id)){
+				const old=edge.lineIds
+				edge.lineIds=[]
+				assert(!present()?.pairs.some(q=>q.staff===p.staff))
+				edge.lineIds=old
+			}
+		}
 		for(const p of t.pairs)for(const id of p.outside){
 			const old=r.signals
 			r.signals=old.filter(s=>!s.items?.some(m=>m.kind==='masă'&&m.id===id))

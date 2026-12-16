@@ -4,6 +4,17 @@ const {isolated}=require('./chord-dots')
 const {detachedEdge}=require('./node-ink')
 const {evidence}=require('./beam-lanes')
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
+function onMiddleLine(g,m,row,im){
+	if(m.holes||m.nodes.length!==1||m.through.length!==1)return false
+	const n=g.nodes[m.nodes[0]]
+	if(n.degree!==2||n.masses.length!==1||n.masses[0]!==m.id)return false
+	const edges=g.edges.filter(e=>e.a===n.id||e.b===n.id)
+	if(edges.length!==2||!edges.every(e=>m.through[0].includes(e.id)))return false
+	if(!row.lineIds.some(id=>edges.every(e=>e.lineIds.includes(id))))return false
+	const points=m.runs.flatMap(([y,l,z])=>Array.from({length:z-l+1},(_,i)=>[l+i,y]))
+	return points.length&&supported(edges,g.nodes,im)&&
+		supported(points.map(p=>({a:0,b:0,points:[p]})),[n],im)
+}
 function repeats(ctx,im){
 	const {g,r}=ctx,{valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
@@ -56,6 +67,9 @@ function repeats(ctx,im){
 				const inside=p=>U(p)>left&&U(p)<right&&band(p)>0&&band(p)<rows.length
 				const free=masses.filter(inside)
 				if(!free.length)continue
+				if(!shared&&!extended&&Number.isInteger(center)){
+					for(const m of g.masses)if(m.nodes.length&&inside(m)&&onMiddleLine(g,m,rows[center],im))free.push(m)
+				}
 				for(const e of edges){
 					if(!inside(g.nodes[e.a])||!inside(g.nodes[e.b])||!valid([e]))continue
 					if(!cache.has(e.id))cache.set(e.id,detachedEdge(g,e,im))
@@ -74,6 +88,8 @@ function repeats(ctx,im){
 						t.items[0].kind==='masă'&&t.items[0].id===m.id)))continue
 				items.sort((p,q)=>band(p)-band(q))
 				if(items.some((m,i)=>band(m)!==center+i||r.heads.some(h=>h.x===m.x&&h.y===m.y)))continue
+				const attached=items.filter(m=>m.nodes.length)
+				if(attached.length&&(!items.some(m=>!m.nodes.length&&m.sourceEdge==null)||attached.length!==1))continue
 				const marks=items.map(m=>{
 					if(m.sourceEdge==null)return {kind:'masă',id:m.id}
 					const strokes=r.unexplained.filter(u=>u.kind==='trăsătură'&&u.edges?.length===1&&u.edges[0]===m.sourceEdge)
@@ -81,9 +97,9 @@ function repeats(ctx,im){
 				})
 				if(marks.some(m=>!m||r.symbols.some(t=>m.kind==='masă'?t.masses?.includes(m.id):t.edges?.includes(m.edge))))continue
 				const claims=r.signals.filter(t=>t.items?.some(i=>marks.some(m=>i.kind===m.kind&&i.id===m.id)))
-				if((extended||shared)&&claims.length)continue
+				if((extended||shared||attached.length)&&claims.length)continue
 				if(claims.some(t=>t.kind!=='punct-ambiguu'||t.items.length!==1))continue
-				pairs.push({staff,extended,marks,outside:sorted(outside.map(m=>m.id))})
+				pairs.push({staff,extended,attached:attached.map(m=>m.id),marks,outside:sorted(outside.map(m=>m.id))})
 			}
 			if((shared?all:common).every(i=>pairs.some(p=>p.staff===i)))out.push({bars:[a.id,b.id],shared,side,pairs})
 		}
