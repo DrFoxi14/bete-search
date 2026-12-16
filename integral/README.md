@@ -2353,3 +2353,19 @@ Pe W-38 ambele steaguri sunt legate în referință de capetele 34 și 33 ale ti
 | Niveluri corecte | 80 | 81 |
 
 Auditul `data/int-results/flag-row-cycle.json` verifică păstrarea tuturor potrivirilor, identitatea proiecției ritmice și restaurarea intrării. Sunt verificate nouă întreruperi, revendicări concurente, pierderea rândului și a bifurcației, inversări și 15 transpuneri. Cele 149 de evenimente condiționale rămân fără erori observate. Evaluarea acestor ipoteze pe V1 nu demonstrează generalizarea.
+
+### Reverificarea steagurilor după reconstrucția grupurilor
+
+Rulare cu `sh integral/flag-conflicts.sh` după `sh integral/flag-row-cycle.sh`. Verificăm din nou concordanța dintre tije, capete și legăturile grupului. În lectura cu grinzi, o atribuire veche de steag se retrage când include întreaga cerneală a unei grinzi, coincide cu o ramură de acord deja explicată, este desprinsă de traseul reconstruit ori pornește de la extremitatea opusă contactului cu grinda. Originalul, alternativa de steag și atributele anterioare rămân în istoric. Se suspendă durata capetelor afectate.
+
+Pe W-04 și W-43 două ipoteze acopereau grinzi. Pe W-04 o muchie reziduală nu are suport continuu, numai intersecția verificată cu grinzile intră în dovadă. Pe W-43 o a treia ipoteză coincidea cu o ramură de acord. Pe W-05 atribuirea veche nu mai atingea tija reconstruită. Pe W-45 se afla la capătul opus contactului prin masă. În referință, niciunul dintre capetele celor cinci grupuri nu poartă steag.
+
+| V1 | Înainte | Acum |
+|---|---:|---:|
+| Steaguri localizate din 262 | 92 | 92 |
+| Ipoteze false de steag | 112 | 107 |
+| Grupuri complete cu lectură condiționată | 56 | 59 |
+| Evenimente condiționale | 149 | 157 |
+| Erori observate în aceste evenimente | 0 | 0 |
+
+Auditul `data/int-results/flag-conflicts.json` controlează identitatea tuturor potrivirilor anterioare, proprietarii fiecărui cap, grinzile și reversibilitatea. Cele opt evenimente noi provin din trei grupuri pe W-05, W-43 și W-45. Celelalte două grupuri păstrează contradicții. Testele acoperă 61 de întreruperi, eliminarea legăturilor pentru fiecare membru, inversări și 15 transpuneri. Aceste lecturi presupun completitudinea grupurilor. Nu demonstrează durata finală în măsură.

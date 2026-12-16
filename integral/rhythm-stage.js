@@ -19,6 +19,6 @@ for(const page of pages){
 		if(proof)closures.set(signal,proof)
 	}
 	const result=projection(base.relations,current.relations,closures)
-	const output=['-exterior-beams','-exterior-arms','-row-beam-hooks','-gap-fork','-gap-mass','-gap-row','-gap-interval','-gap-chord','-flag-row-cycle'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
+	const output=['-exterior-beams','-exterior-arms','-row-beam-hooks','-gap-fork','-gap-mass','-gap-row','-gap-interval','-gap-chord','-flag-row-cycle','-flag-conflicts'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(output,null,'\t'))
 }
