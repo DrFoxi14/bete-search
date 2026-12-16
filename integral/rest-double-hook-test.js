@@ -49,7 +49,34 @@ for(const page of pages){
 			const e=g.edges.find(t=>t.id===id)
 			cut(...e.points[Math.floor(e.points.length/2)])
 		}
-		if(name==='rest-row-hook'){
+		if(name==='rest-inner-hook'){
+			const m=g.masses[c.proof.masses[0]],saved=m.nodes
+			m.nodes=saved.filter(v=>v!==c.proof.apex)
+			reject()
+			m.nodes=saved
+			if(c.proof.dot){
+				const d=c.proof.dot
+				const withoutDot=()=>{
+					const rest=run().find(t=>t.stem===c.stem)
+					assert(rest&&!rest.proof.dot)
+				}
+				r.symbols.push({masses:[d.mass]})
+				withoutDot()
+				r.symbols.pop()
+				const [y,x]=g.masses[d.mass].runs[0]
+				const offset=y*im.width+x,value=im.v[offset]
+				assert(value)
+				im.v[offset]=0
+				withoutDot()
+				im.v[offset]=value
+				const exit=g.edges.find(e=>e.id===d.exit)
+				const labels=exit.lineIds
+				exit.lineIds=[]
+				withoutDot()
+				exit.lineIds=labels
+			}
+		}
+		if(name==='rest-row-hook'||name==='rest-inner-hook'){
 			const staff=r.staves.find(t=>t.id===c.staff)
 			const [a,b]=c.proof.levels.map(l=>Number(l.split('/')[1]))
 			const swap=()=>{[staff.rows[a],staff.rows[b]]=[staff.rows[b],staff.rows[a]]}

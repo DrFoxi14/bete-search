@@ -20,6 +20,7 @@ for(const page of pages){
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
 	const changes=next.r.signals.filter(t=>t.symbol!=null&&next.r.symbols.slice(old.r.symbols.length).some(z=>z.id===t.symbol))
+	changes.sort((a,b)=>a.symbol-b.symbol)
 	const n=changes.length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
@@ -34,7 +35,8 @@ for(const page of pages){
 	}
 	const x=old.e,y=next.e
 	assert.deepEqual(next.trace,old.trace)
-	for(const k of Object.keys(x))if(!['heads','stems','headStem','stemBeam','coreFP','cond','cannib'].includes(k))assert.deepEqual(y[k],x[k])
+	const expectedDots=structuredClone(x.dots)
+	for(const k of Object.keys(x))if(k!=='dots'&&!['heads','stems','headStem','stemBeam','coreFP','cond','cannib'].includes(k))assert.deepEqual(y[k],x[k])
 	if(!n){
 		assert.deepEqual(y,x)
 		continue
@@ -48,7 +50,7 @@ for(const page of pages){
 	for(const signal of changes.reverse()){
 		const {proof:c,before}=signal
 		const mark=restored.symbols.pop()
-		if(['rest-mass-fork','rest-row-hook'].includes(name)){
+		if(['rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)){
 			const original=before.signals.entries[0]?.[1]
 			if(original){
 				assert.equal(signal.kind,original.kind)
@@ -59,11 +61,11 @@ for(const page of pages){
 			}
 			assert(c.proof.levels.every(l=>l.startsWith(mark.staff+'/')))
 		}
-		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
+		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook'].includes(name)?'rest8th':'rest16th')
+		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
 		const links=added.filter(t=>t.symbol===mark.id)
@@ -80,10 +82,33 @@ for(const page of pages){
 		}
 		let contactStats
 		const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
-		if(['rest-mass-fork','rest-row-hook'].includes(name)){
+		if(['rest-mass-fork','rest-row-hook','rest-inner-hook'].includes(name)){
 			const staff=y.clefTruth.find(a=>a.staff===mark.staff)
 			assert(staff?.strict&&ref.out.includes(staff.gt))
 			assert(samples.length&&samples.every(inside))
+			if(name==='rest-inner-hook'){
+				const apex=g.nodes[c.proof.apex]
+				assert(inside([apex.x,apex.y]))
+				if(signal.kind==='punct-ambiguu'){
+					if(c.proof.dot)assert.deepEqual(signal.items,[{kind:'masă',id:c.proof.dot.mass}])
+					else assert.deepEqual(signal.items,before.signals.entries[0][1].items)
+					assert.deepEqual(signal.heads,[])
+					assert.deepEqual(signal.stems,[])
+					const m=g.masses[signal.items[0].id]
+					const dots=ref.out.map(i=>byId.get(i)).filter(q=>q.cls==='augmentationDot')
+					assert.equal(dots.length,1)
+					const [dot]=dots,u=Math.round(m.x)-dot.left,v=Math.round(m.y)-dot.top
+					assert(u>=0&&v>=0&&u<dot.w&&v<dot.h&&dot.mask[u+v*dot.w])
+					if(c.proof.dot){
+						assert(!expectedDots.foundIds.includes(dot.id))
+						expectedDots.foundIds.push(dot.id)
+						expectedDots.hyp++
+						expectedDots.tp++
+						expectedDots.found++
+					}else assert(x.dots.foundIds.includes(dot.id))
+					contactStats={dot:dot.id}
+				}
+			}
 			if(name==='rest-row-hook'&&c.proof.contact){
 				assert.deepEqual(mark.sharedContact,c.proof.contact)
 				const {edge,leaf,row}=mark.sharedContact
@@ -132,7 +157,8 @@ for(const page of pages){
 		removedStems+=drop.length
 		removedLinks+=before.headStem.entries.length
 		removed+=c.heads.length
-		assert.deepEqual(restored.signals.pop(),signal)
+		const slot=name==='rest-inner-hook'&&before.signals.entries.length?before.signals.entries[0][0]:restored.signals.length-1
+		assert.deepEqual(restored.signals.splice(slot,1),[signal])
 		for(const [key,{entries,remove}] of Object.entries(before)){
 			const list=restored.links[key]||restored[key]
 			for(const [i,t] of entries)if(remove)list.splice(i,0,t)
@@ -140,6 +166,7 @@ for(const page of pages){
 		}
 		report.push({page,ref:ref.id,...(contactStats?{contactStats}:{}),heads:c.heads,stem:c.stem,stems:c.stems,target:c.target,hits:samples.filter(inside).length,samples:samples.length})
 	}
+	assert.deepEqual(y.dots,expectedDots)
 	assert.deepEqual({...next.input,relations:restored},old.input)
 	for(const k of ['heads','stems']){
 		const drop=changes.flatMap(q=>k==='heads'?q.proof.heads:stems(q.proof))

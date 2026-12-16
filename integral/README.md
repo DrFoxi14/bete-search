@@ -1827,3 +1827,15 @@ Pe W-33, la pauza 134, toate cele 74 de eșantioane de muchie sunt în masca pau
 Cele 23 de perturbări de cerneală resping propunerile afectate. Se resping și inversarea rândurilor succesive, duplicarea brațului de revenire și atribuirea lui altui simbol. Transpunerea cadrului și a imaginii păstrează rezultatele pe toate cele 15 pagini. Sunt numai două exemple pozitive din același manuscris.
 
 Capetele false scad de la 328 la 326, tijele false de la 301 la 299 și relațiile cap–tijă neverificabile de la 377 la 375. Corespondențele anterioare se păstrează. Raportul ritmic este identic cu rest-mass-fork, cu zero erori observate în 49 de grupuri condiționale. Mai sunt 16 localizări false de capete în zona pauzelor de optime, inclusiv șapte pe W-38. Unele nu au un braț separat în graful extras.
+
+### Brațul pauzei în interiorul masei
+
+După rest-row-hook se rulează `sh integral/rest-inner-hook.sh`. În interiorul aceleiași mase, graful poate separa un braț cu două capete libere de un nod izolat aflat de cealaltă parte a ieșirii cozii. Etapa verifică legătura lor prin pixelii originali și urmărește coada între capetele detectate. Un segment etichetat fără eșantioane proprii poate participa numai la o extremitate, cu traseu unic, continuitate pe imagine și eșantioane independente pe restul cozii. La traversări se verifică fiecare pereche de continuări și ordinea rândurilor. Nu se elimină liniile portativului.
+
+Pe W-38 se recuperează trei pauze de optime. Auditul confirmă portativele și toate eșantioanele muchiilor atribuite pauzelor 509 (48/48), 510 (54/54) și 512 (47/47). Prima traversare a cozii pauzei 509 duce direct la o masă prin care același rând continuă fără ramificare. Se adaugă ipoteza punctului 398. Punctul 497 era deja localizat și este acum asociat pauzei 510. Auditul confirmă ambele relații și centrele maselor în măștile punctelor. Ordinea semnalelor existente se păstrează. Lecturile cu și fără punct rămân explicite, fără durate deduse.
+
+Cele 27 de întreruperi simulate resping ipotezele afectate. Se verifică și eliminarea nodului izolat, schimbarea ordinii rândurilor și transpunerea cadrului grafului și imaginii. Dacă masa punctului este revendicată de alt simbol, se întrerupe cerneala ei sau se pierde continuarea rândului, se retrage doar ipoteza punctului nou. Sunt trei exemple de dezvoltare de pe o singură pagină.
+
+Pe V1 capetele false scad de la 326 la 323, tijele false de la 299 la 296 și legăturile cap–tijă neverificabile de la 375 la 372. Punctele localizate cresc de la 123 la 124 din 212, cu 25 false. Se păstrează corespondențele anterioare și raportul ritmic, cu zero erori observate în 49 de grupuri condiționale. Din 471 de grupuri, 292 sunt complete structural.
+
+Rămân 13 localizări false de capete în zona pauzelor de optime. Pe W-38, la 518 nu s-a confirmat continuitatea ansamblului propus, la 516 există semnale concurente de umplere și punte deschisă, iar la 513 și 517 începutul tijei presupuse nu are masă incidentă. Aceste patru cazuri rămân deschise.

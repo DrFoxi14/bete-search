@@ -7,7 +7,7 @@ const ids=a=>unique(a.map(e=>e.id)).sort((a,b)=>a-b)
 
 // Contract only the central mass for incidence. Its raster and every
 // sampled staff continuation remain necessary witnesses.
-function massForks(ctx,im,trace=null){
+function massForks(ctx,im,trace=null,inner=false){
 	const {g,r,rows,isolated}=ctx
 	const {incident,ink,valid}=evidence(ctx,im)
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
@@ -24,14 +24,23 @@ function massForks(ctx,im,trace=null){
 		if(!h||h.hollow||h.stems.length!==1||h.stems[0]!==s.id||s.staff!==h.staff)continue
 		if(r.links.accidentalHead.some(q=>q.head===head)||r.links.beamStem.some(q=>q.stemId===s.id))continue
 		const signals=r.signals.filter(t=>t.heads?.includes(head)||t.stems?.includes(s.id)||t.near?.includes(s.id))
-		if(signals.length>1||signals.some(t=>!['portativ-ambiguu','grindă-ambiguă'].includes(t.kind)||t.heads?.some(i=>i!==head)||t.near?.length))continue
-		const shaft=unique(s.lineIds.flatMap(ink)),vertices=unique(shaft.flatMap(ends))
+		if(inner){
+			if(signals.length>1||signals.some(t=>t.kind!=='punct-ambiguu'||t.dots!==1||t.items?.length!==1||t.items[0].kind!=='masă'||t.heads?.length!==1||t.heads[0]!==head||t.stems?.length!==1||t.stems[0]!==s.id))continue
+		}else if(signals.length>1||signals.some(t=>!['portativ-ambiguu','grindă-ambiguă'].includes(t.kind)||t.heads?.some(i=>i!==head)||t.near?.length))continue
+		const shaft=unique(s.lineIds.flatMap(ink))
+		// An end segment may be labelled by the carrier but have no
+		// primitive samples. Only admit that segment at an actual endpoint.
+		if(inner)for(const e of unique(s.lineIds.flatMap(i=>ctx.edges.get(i)||[]))){
+			if(!shaft.includes(e)&&!labels(e).length&&ends(e).some(v=>at(v,s.headPoint)||at(v,s.freePoint)))shaft.push(e)
+		}
+		const vertices=unique(shaft.flatMap(ends))
 		const roots=vertices.filter(i=>at(i,s.headPoint)),tips=vertices.filter(i=>at(i,s.freePoint))
 		if(roots.length!==1||tips.length!==1)continue
 		const [fork]=roots,[tip]=tips
 		const path=singlePath(shaft.map(e=>({ends:ends(e),e})),fork,tip)
 		if(!path||path.vertices.slice(1).some(i=>g.nodes[i].masses.length))continue
 		const tail=path.route.map(t=>t.e)
+		if(inner&&!tail.some(e=>s.lineIds.some(i=>ink(i).includes(e))))continue
 		const masses=g.nodes[fork].masses.filter(i=>g.masses[i].runs.some(([y,a,b])=>Math.round(h.y)===y&&a<=Math.round(h.x)&&Math.round(h.x)<=b))
 		if(masses.length!==1||used.has(masses[0]))continue
 		const m=g.masses[masses[0]],inside=i=>m.nodes.includes(i)
