@@ -1729,3 +1729,11 @@ După rest-fork-open se rulează `sh integral/natural-arms.sh`. Ordinea brațelo
 În V1 cele patru ipoteze corespund unor becari, cu 216/217 eșantioane ale brațelor în măști. Trei legături propuse se confirmă, inclusiv cea cu al doilea cap al unui acord. Pentru becarul 552 de pe W-46, nota 143 nu are corespondent. Capul 127 al motorului, atribuit notei 142, reunește două buzunare de cerneală. Rămâne de separat perechea înainte de asociere.
 
 Capetele false scad de la 335 la 331 și tijele false de la 314 la 306. Corespondențele vechi și raportul celor 49 de grupuri ritmice condiționale sunt identice. Testele acoperă 13 întreruperi de cerneală, conflicte de atribuire, dublarea țintei, bare intermediare și transpunerea axelor. Nicio ipoteză de becar nu modifică sunetul emis.
+
+### Două contururi și o tijă independentă
+
+După natural-arms se rulează `sh integral/paired-faces.sh`. Detectorul verifică două spații închise în jurul unei mase comune, cele două brațe ale liniei dintre ele și continuitatea traseelor. Fiecare dintre presupusele tije vechi urmează câte un contur. Un singur traseu independent continuă dintr-un contur, iar contactele becarului încadrează numai acel gol. Duratele și vocile rămân neatribuite.
+
+Pe W-46, poziția capului deja potrivit cu nota 142 este corectată în golul de sus. Golul inferior recuperează nota 143, tija 375 și legătura cu becarul 552. Pe V1 rezultă 2255/2542 capete principale, 2183/2337 tije și 2227/2540 legături cap–tijă. Numărul capetelor false rămâne 331, iar tijele false scad de la 306 la 304. Cele 292/471 grupuri complete și raportul ritmic al celor 49 de grupuri condiționale rămân neschimbate.
+
+Auditul verifică potrivirile vechi, legăturile noi și restaurarea integrală. Testele includ 16 modificări simulate ale cernelii, o trăsătură concurentă, o bară intermediară și transpunerea axelor. Regula a selectat un singur caz pe V1. Relaxarea condiției de becar nu a adăugat alte cazuri.

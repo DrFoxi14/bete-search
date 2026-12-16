@@ -21,7 +21,10 @@ for(const page of pages){
 		n.pixels=n.pixels.map(swap)
 	}
 	for(const t of [...lines,...g.edges])t.points=t.points.map(swap)
-	for(const m of g.masses){
+	for(const t of r.signals)if(t.proof?.proof?.upper!=null&&t.before?.stems){
+		for(const [,s] of t.before.stems.entries)if(s.headPoint)s.headPoint=swap(s.headPoint)
+	}
+	for(const m of [...g.masses,...g.faces]){
 		point(m)
 		m.runs=m.runs.flatMap(([y,l,h])=>Array.from({length:h-l+1},(_,i)=>[l+i,y,y]))
 	}

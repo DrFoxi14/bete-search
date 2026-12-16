@@ -1,6 +1,6 @@
 'use strict'
 // A single sequence for materialisation, mutation tests and reference audits.
-const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing','beam-row-gap','beam-ledger-pair','beam-splice','beam-row-fork','beam-bridge-splice','beam-closed-end','beam-shaft-pair','grid-mass','rest-double-hook','rest-fork-open','natural-arms']
+const stages=['beam-cycles','beam-carriers','beam-continuation','beam-terminal-mass','beam-rungs','beam-shared-span','beam-row-end','beam-nested','beam-inner','beam-extra-contacts','beam-open-chain','beam-opposite','beam-through-head','beam-dot-hooks','beam-route-cycle','beam-ladder','beam-chord-release','beam-flag-span','beam-flag-end','beam-bar-crossing','beam-row-gap','beam-ledger-pair','beam-splice','beam-row-fork','beam-bridge-splice','beam-closed-end','beam-shaft-pair','grid-mass','rest-double-hook','rest-fork-open','natural-arms','paired-faces']
 const detectors={
 	'beam-carriers':'carriers',
 	'beam-continuation':'continuations',
@@ -31,7 +31,8 @@ const detectors={
 	'grid-mass':'massGrids',
 	'rest-double-hook':'doubleHooks',
 	'rest-fork-open':'openForks',
-	'natural-arms':'naturals'
+	'natural-arms':'naturals',
+	'paired-faces':'pairedFaces'
 }
 function select(fallback='beam-carriers'){
 	const flags=stages.slice(1).filter(t=>process.argv.includes('--'+t))
