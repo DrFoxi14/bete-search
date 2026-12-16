@@ -1112,3 +1112,23 @@ Prima ipoteză, bazată pe prezența unei ramuri laterale, includea și note rea
 Auditul confirmă nouă pauze de optime distincte pe portativele corecte, șase pe W-21, două pe W-33 și una pe W-43. Din eșantioanele traseelor, 565/567 sunt în măști. Din pixelii maselor, 1 033/1 088 sunt în măști. Aceste proporții măsoară suprapunerea dovezilor selectate cu adnotările. Ele nu măsoară acoperirea întregii măști. Cele nouă identificări sunt ipoteze cu durată neatribuită. Păstrăm interpretarea anterioară în istoricul conflictelor.
 
 Testele inversează traseele, introduc revendicări concurente și elimină incidențele portativului din copia de test. Fiecare dintre cele 39 de întreruperi ale cernelii retrage ipoteza asociată. Auditul pe pagini păstrează asocierile corecte existente, inclusiv 2 224 de capete, 2 169 de tije, 548 de grinzi și 259/471 grupuri complete structural. Rămân 9 legături cap–tijă greșite și 16 legături tijă–grindă greșite. Raportul ritmic al celor 49 de grupuri admise condiționat este identic cu cel al etapei grid-cycle, cu zero erori observate. Verificarea este inclusă în script.
+
+### Pauze de pătrime interpretate ca note
+
+După rest-hook rulează `sh integral/rest-turn.sh`. Rezultatele se află în `data/int-results/rest-turn.json`, `head-confusions-rest-turn.json`, `pair-ledger-rest-turn.json` și `rhythm-rest-turn.json`.
+
+În cinci cazuri motorul atribuia două tije unui singur cap. Cele două trasee pleacă din aceeași masă și ating portativul. Ordinea contactelor de-a lungul portativului se inversează la extremități. Folosită singură, această inversare ar elimina și o notă reală pe W-47. Acolo o altă ramură pleacă din terminația superioară. Păstrăm interpretarea inițială când există această ramură concurentă. Ordinea selectează candidați pentru verificare și nu demonstrează singură identitatea muzicală.
+
+În al șaselea caz, pe W-27, motorul citise două note independente. Urmărind traseele din masa comună, întâlnim după al doilea cap presupus o continuare distinctă printr-un rând până la o terminație liberă. Graful trebuie să indice separat continuitatea rândului și a ramurii. Ambele interpretări anterioare se păstrează în istoricul aceleiași ipoteze. O revendicare concurentă asupra oricărei note blochează întreaga schimbare.
+
+| Indicator pe 15 pagini V1 | rest-hook | rest-turn |
+|---|---:|---:|
+| Capete false | 362 | 355 |
+| Tije false | 335 | 323 |
+| Relații cap–tijă neverificabile | 424 | 412 |
+| Capete false pe pauze | 60 | 53 |
+| Dintre acestea, pe pauze de pătrime | 30 | 23 |
+
+Auditul confirmă șase semne distincte pe portativele corecte, două pe W-27 și câte unul pe W-37, W-38, W-40 și W-48. Măștile acoperă 428/428 eșantioane ale traseelor și 722/730 pixeli ai maselor selectate. Nu am măsurat acoperirea întregului semn. Cele șase ipoteze rămân fără durată atribuită. Testele verifică inversarea grafului, 43 de întreruperi ale cernelii pe cele șapte retrageri de capete, ramuri concurente și pierderea continuității la traversare.
+
+Se păstrează 2 224 de capete, 2 169 de tije, 548 de grinzi și 259/471 grupuri complete structural. Rămân 9 legături cap–tijă greșite, 16 legături tijă–grindă greșite și 12 perechi cu ambele componente lipsă în grupurile cu grinzi. Raportul ritmic este identic cu cel din rest-hook, cu zero erori observate în 49 de grupuri admise condiționat. Această verificare nu acoperă întreaga partitură.

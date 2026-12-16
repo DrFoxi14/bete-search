@@ -11,16 +11,17 @@ function verify(old,next,changes,nodes){
 	const details=ownership.verify(old,{...next,relations:{...r,symbols:r.symbols.slice(0,n)}},changes)
 	for(const k of ['accidentalEvidence','keyFragments'])assert.deepEqual(r[k],prior[k])
 	assert.deepEqual(r.links.accidentalHead,prior.links.accidentalHead)
-	assert.equal(added.length,changes.length)
+	assert.equal(added.length,changes.filter(t=>!t.pair||t.head===t.pair[0]).length)
 	const g=next.res.graph
 	const edges=new Map(g.edges.map(e=>[e.id,e]))
 	for(const sign of added){
-		assert(sign.hypothesis&&sign.kind==='pauză-optime')
+		const turn=process.argv.includes('--rest-turn')
+		assert(sign.hypothesis&&sign.kind===(turn?'pauză-pătrime':'pauză-optime'))
 		assert.equal(sign.duration,null)
 		const c=r.ownershipConflicts[sign.conflict],p=c.proof
 		assert.equal(c.staff,sign.staff)
-		assert.equal(p.kind,'return-hook')
-		assert.deepEqual(sign.edges,[p.arm,...p.joint,...p.shaft])
+		assert.equal(p.kind,turn?'rest-turn':'return-hook')
+		assert.deepEqual(sign.edges,turn?[...p.up,...p.down]:[p.arm,...p.joint,...p.shaft])
 		assert.deepEqual(sign.masses,[p.mass])
 		const staff=next.e.clefTruth.find(a=>a.staff===sign.staff)
 		assert(staff?.strict)
@@ -29,17 +30,26 @@ function verify(old,next,changes,nodes){
 		const candidates=nodes.filter(t=>t.cls.startsWith('rest')&&inside(t,[h.x,h.y])&&samples.every(a=>a.some(pt=>inside(t,pt))))
 		assert.equal(candidates.length,1)
 		const [mark]=candidates
-		assert.equal(mark.cls,'rest8th')
+		assert.equal(mark.cls,turn?'restQuarter':'rest8th')
 		assert(mark.out.includes(staff.gt))
 		assert(!rests.some(t=>t.reference===mark.id))
-		assert(old.e.heads.fp.some(t=>t.id===c.head&&t.gt===mark.id))
-		assert(old.e.stems.fp.some(t=>t.id===c.stems[0]&&t.gt===mark.id))
+		const records=(sign.conflicts||[sign.conflict]).map(i=>r.ownershipConflicts[i])
+		assert.deepEqual(records.map(t=>t.head),c.pair||[c.head])
+		for(const a of records){
+			assert.equal(a.staff,sign.staff)
+			assert.deepEqual(a.proof,p)
+			assert(old.e.heads.fp.some(t=>t.id===a.head&&t.gt===mark.id))
+		}
+		const stems=records.flatMap(a=>a.stems)
+		assert.equal(stems.length,turn?2:1)
+		for(const stem of stems)assert(old.e.stems.fp.some(t=>t.id===stem&&t.gt===mark.id))
 		assert(samples[0].every(pt=>inside(mark,pt)))
 		const pts=samples.flat(),hits=pts.filter(pt=>inside(mark,pt)).length
+		if(turn)assert.equal(hits,pts.length)
 		const pixels=g.masses[p.mass].runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,i)=>[a+i,y]))
 		const covered=pixels.filter(pt=>inside(mark,pt)).length
 		assert(covered>0)
-		rests.push({symbol:sign.id,reference:mark.id,staff:staff.gt,head:c.head,stem:c.stems[0],hits,total:pts.length,covered,pixels:pixels.length})
+		rests.push({symbol:sign.id,reference:mark.id,staff:staff.gt,head:c.head,...(turn?{stems,...(c.pair?{pair:c.pair}:{})}:{stem:c.stems[0]}),hits,total:pts.length,covered,pixels:pixels.length})
 	}
 	return {...details,rests}
 }
