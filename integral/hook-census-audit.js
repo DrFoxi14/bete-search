@@ -3,9 +3,9 @@ const assert=require('assert/strict')
 const root='../data/int-results/'
 const read=s=>require(root+s+'.json')
 const prior=read('rhythm-census-flank-dots')
-const stages=['port-hooks','circuit-hooks']
-if(process.argv.includes('--return-hooks')||process.argv.includes('--paired-cycle-hooks'))stages.push('return-hooks')
-if(process.argv.includes('--paired-cycle-hooks'))stages.push('paired-cycle-hooks')
+const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks']
+const last=chain.find(s=>process.argv.includes('--'+s))||chain[0]
+const stages=['port-hooks',...chain.slice(0,chain.indexOf(last)+1)]
 const next=read('rhythm-census-'+stages.at(-1))
 const gained=[]
 const changes=stages.flatMap(s=>read(s).report)

@@ -36,7 +36,7 @@ for(const page of pages){
 			const [x,y]=e.points[Math.floor(e.points.length/2)].map(Math.round)
 			change(x,y,true)
 		}
-		r.symbols.push({edges:p.body})
+		r.symbols.push({edges:p.carrier!=null?[p.carrier]:p.body})
 		reject()
 		r.symbols.pop()
 		const links=r.links.beamStem

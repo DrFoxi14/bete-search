@@ -123,7 +123,7 @@ for(const page of pages){
 		report.push({page,ink,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		assert.equal(r.signals.pop(),t)
 		assert.equal(r.beams.pop().id,t.beams[0])
-		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:['circuit-hooks','paired-cycle-hooks'].includes(name)?'joint':'mass'})
+		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':['circuit-hooks','paired-cycle-hooks'].includes(name)?'joint':'mass'})
 		r.stems[r.stems.findIndex(s=>s.id===p.stem)]=t.before.stem
 		for(const h of t.before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
 		for(const u of t.before.records)r.unexplained[r.unexplained.findIndex(q=>q.kind===u.kind&&q.id===u.id)]=u
