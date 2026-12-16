@@ -29,13 +29,21 @@ node integral/pen-flag-joint-test.js
 node integral/pen-flag-return-tip-test.js
 node integral/pen-flag-stitch-test.js
 node integral/pen-flag-shared-end-test.js
-for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end; do
+node integral/pen-flag-bundle-test.js
+node integral/pen-flag-crossing-test.js
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing; do
 	node integral/pen-flag-recovery-stage.js "$stage"
 	sh integral/score-incidence.sh "--$stage"
 	node integral/score-shared-voices-stage.js "--$stage"
 	node integral/score-time-audit.js "--$stage"
 	node integral/score-ordered-stage.js "--$stage"
-	node integral/pen-flag-joint-audit.js "--$stage"
+	if [ "$stage" = pen-flag-bundle ]; then
+		node integral/pen-flag-split-audit.js
+	elif [ "$stage" = pen-flag-crossing ]; then
+		node integral/pen-flag-crossing-audit.js
+	else
+		node integral/pen-flag-joint-audit.js "--$stage"
+	fi
 	node integral/score-flag-domain-audit.js "--$stage"
 	node integral/pen-unverified-audit.js "--$stage"
 	node integral/score-joint-reading-test.js
@@ -56,3 +64,4 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end; do
 	node integral/score-gap-voices-audit.js "--$stage"
 done
 node integral/pen-flag-bundle-audit.js
+node integral/pen-flag-bundle-audit.js --pen-flag-bundle

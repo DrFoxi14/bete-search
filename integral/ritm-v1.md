@@ -555,3 +555,26 @@ Identificatorii sunt ai adnotărilor și sunt folosiți exclusiv la evaluare. E�
 Controlul pe 221 de tije cu steag păstrează citirea de referință ca opțiune pentru 149, față de 141 înainte. Dintre cele 72 rămase, 51 nu au potrivire completă a proprietarilor, 10 nu au propuneri de steag sau grindă, 4 au o propunere de grindă și 7 au o propunere de steag. Controlul separat fără steag păstrează 1922/1922 observații. Nu a crescut numărul intervalelor ritmice verificate condiționat. Acesta rămâne 17 în evaluarea brută și 18 după reunirea măștilor identice. Testul Pen Test al nucleului C++ păstrează 86/86 la m.onest și matricele de referință.
 
 **Steaguri reunite în aceeași propunere.** `node integral/pen-flag-bundle-audit.js` verifică trăsăturile individuale ale fiecărui semnal, folosind numai proprietari cap–tijă confirmați. Pe W21 la tija de referință 314 și pe W38 la tijele 305 și 284 există trăsături atribuite integral unor măști diferite ale aceleiași note. Nivelul propus este unu, doi, respectiv unu. Aceste constatări nu adaugă steaguri la scor. Auditul scrie identificatorii și numărul eșantioanelor în `data/int-results/integral-pen-flag-shared-end/bundles.json`. Separarea în motor necesită o dovadă independentă de măștile de referință.
+
+### Separarea ramurilor care aparțin aceleiași tije
+
+Etapele 105 și 106 se reproduc cu `sh integral/pen-flag-recovery.sh` după pen-flag-joint. Comparațiile folosesc toate cele 15 pagini V1, atât prin segmentul tijei, cât și prin traseul de cerneală. Adnotările sunt disponibile exclusiv în audit. V1 a fost folosit și pentru dezvoltare.
+
+**Etapa 105.** În graful local al obiectelor dintr-o singură propunere, fiecare punct de atașare la tijă devine o limită între ramuri. Masele păstrează conexiunile dintre trăsăturile incidente. Verificarea de continuitate include pixelii din interiorul maselor. Două componente cu rădăcini distincte se ordonează de la capătul liber al tijei. La o rădăcină comună, ipoteza de ramură exterioară se bazează pe revenirea la același rând sau pe trecerea printr-o masă și un rând suplimentar înainte de contactul comun. Dacă aceste relații nu disting ramurile, semnalul inițial rămâne activ.
+
+**Etapa 106.** O bifurcație în continuarea tijei poate despărți două ramuri cu terminații libere. O ramură care ajunge într-o masă poate continua pe un segment de portativ, identificat prin ambele contacte și revenirea pe un traseu liber. O trăsătură continuă care traversează separat tija și steagul rămâne în istoricul propunerii și în cerneala paginii. Rolul ei muzical este deschis. În fiecare caz semnalul vechi este păstrat, iar durata rămâne nulă. Auditul verifică toate nivelurile anterioare păstrate în domeniul ritmic.
+
+| Pagină | Tija de referință | Nivel propus anterior | Steag exterior | Interior | Observație |
+|---|---:|---:|---:|---:|---|
+| W21 | 314 | 1 | 391 | 390 | Masă și rând comun |
+| W38 | 305 | 2 | 351 | 352 | Două rădăcini, nivelul doi era deja în domeniu |
+| W38 | 284 | 1 | 355 | 354 | Întoarcere la rândul de la vârf |
+| W07 | 183 | 1 | 362 | 363 | Capul mic 168 rămâne nelocalizat pentru această tijă |
+| W33 | 435 | 1 | 437 | 439 | Segment de portativ partajat |
+| W43 | 698 | 2 | 703 | — | Trăsătură care traversează și tija, și steagul |
+
+Pe W07 tija 183 este identificată doar prin traseu. Pe W43 adnotarea atribuie cerneala transversală semnului de acciaccatură 705. Motorul nu declară automat un ornament. Identificatorii sunt ai referinței.
+
+În evaluarea prin traseu, steagurile regăsite cresc de la 178 la 181 și apoi la 183 din 262. Pe toate cele 183 regăsite sunt confirmate atât tija, cât și nivelul. Prin segment sunt confirmate 181 tije asociate și 183 niveluri. Rămân 77 de propuneri false. Citirea adnotată se află între opțiuni pentru 153 dintre cele 221 de tije cu steag, față de 149 inițial. Cele 1922 de observații fără steag rămân disponibile. Numărul de intervale condiționale rămâne 17 în evaluarea brută și 18 după reunirea măștilor identice.
+
+Suprapunerea pixelilor este parțială. În etapa 105, 256 dintre cele 294 de eșantioane se află în steagul indicat, 37 suplimentare se află în tijă și unul rămâne în afara ambelor măști. În etapa 106, 164 din 196 sunt în masca steagului, 31 suplimentare în tijă și unul în afara ambelor. Aceste sume numără eșantioane de muchii și pot include repetări. Detaliile sunt în `score-pen-flag-bundle/split-audit.json` și `score-pen-flag-crossing/crossing-audit.json` sub `data/int-results`. Testele sintetice acoperă 96 și 72 de configurații, inclusiv rotații, deformări și întreruperi ale cernelii.

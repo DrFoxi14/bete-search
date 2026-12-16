@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-pen-flag-shared-end'
+const dir=process.argv.includes('--pen-flag-bundle')?'data/int-results/integral-pen-flag-bundle':'data/int-results/integral-pen-flag-shared-end'
 const bundles=[]
 for(const page of pages){
 	const {relations:r,res}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))

@@ -20,17 +20,17 @@ Din rădăcina proiectului, cu imaginea binară și graful corespunzător de la 
 node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json
 ```
 
-Fișierul de ieșire trebuie să fie nou. Funcția processPage din page-engine.js copiază graful, prelucrează cele 104 etape în memorie și returnează graful și 12 rezultate de analiză. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. Niciun eveniment nou nu este exportat în .idsr. Intrarea necesită încă prelucrarea anterioară derivată din D5.
+Fișierul de ieșire trebuie să fie nou. Funcția processPage din page-engine.js copiază graful, prelucrează cele 106 etape în memorie și returnează graful și 12 rezultate de analiză. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. Niciun eveniment nou nu este exportat în .idsr. Intrarea necesită încă prelucrarea anterioară derivată din D5.
 
 ## Reproducere pe cele 15 pagini
 
-Cu rezultatele etapelor separate disponibile până la pen-flag-shared-end, se rulează
+Cu rezultatele etapelor separate disponibile până la pen-flag-crossing, se rulează
 
 ```sh
 node integral/page-engine-audit.js
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-flag-shared-end
-node integral/score-flag-domain-audit.js --pen-flag-shared-end
+node integral/score-evidence-audit.js --pen-flag-crossing
+node integral/score-flag-domain-audit.js --pen-flag-crossing
 ```
 
 Primul test compară integral graful final și cele 12 rezultate cu fișierele produse anterior. Opțiunea --trace verifică și fiecare graf intermediar. Al doilea reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
