@@ -12,7 +12,8 @@ const bundle=process.argv.includes('--flag-bundle')
 const ledger=process.argv.includes('--ledger-pair')
 const returning=process.argv.includes('--beam-return')
 const bay=returning||process.argv.includes('--beam-bay')
-const stages=junction?['flag-cross','beam-junction']:cross?['flag-bundle','flag-cross']:bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
+const fork=process.argv.includes('--beam-fork')
+const stages=fork?['rest-turn','beam-fork']:junction?['flag-cross','beam-junction']:cross?['flag-bundle','flag-cross']:bundle?['ledger-pair','flag-bundle']:ledger?['beam-return','ledger-pair']:returning?['beam-bay','beam-return']:bay?['beam-strip','beam-bay']:['beam-border','beam-strip']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -29,7 +30,7 @@ for(const page of pages){
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
 	const changes=junction?next.r.signals.filter(a=>a.proof?.retire!==undefined&&a.proof?.bridge!==undefined&&a.prior?.flag):cross?next.r.signals.filter(a=>a.proof?.extension?.edges&&a.prior?.flag&&a.proof.parts?.some(p=>p.ledgerLine!==undefined)):bundle?next.r.signals.filter(a=>a.proof?.inner?.path&&a.proof?.outer?.path&&a.prior?.flag):bay?next.r.signals.filter(a=>!!a.proof?.circuit===returning&&a.proof?.stub&&a.proof.heads?.dot!==undefined):next.r.signals.slice(old.r.signals.length)
 	const flags=changes.filter(t=>t.prior?.flag).map(t=>t.prior.flag)
-	const n=junction?changes.length:changes.flatMap(a=>a.heads).length-flags.length,nb=bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
+	const n=junction?changes.length:changes.flatMap(a=>a.heads).length-flags.length,nb=fork?0:bay?2*changes.length:changes.flatMap(a=>a.proof.bars).length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)
@@ -81,7 +82,7 @@ for(const page of pages){
 	assert.equal(y.beams.tp,x.beams.tp+nb)
 	assert.equal(new Set(next.trace.beams.flatMap(t=>t[1])).size,new Set(old.trace.beams.flatMap(t=>t[1])).size+nb)
 	assert.equal(y.headStem.recalled,x.headStem.recalled+n)
-	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(bay?3*changes.length:changes.flatMap(a=>a.proof.bars.flatMap(b=>b.members)).length))
+	assert.equal(y.stemBeam.recalled,x.stemBeam.recalled+(fork?n:bay?3*changes.length:changes.flatMap(a=>a.proof.bars.flatMap(b=>b.members)).length))
 	for(const flag of flags)assert(old.r.signals.some(t=>JSON.stringify(t)===JSON.stringify(flag)))
 	assert.deepEqual(y.flags.foundIds,x.flags.foundIds)
 	for(const k of ['tp','found','levelOk','stemOk'])assert.equal(y.flags[k],x.flags[k])
@@ -146,6 +147,20 @@ for(const page of pages){
 			const hits=pts.filter(p=>inside(byId.get(id),p)).length
 			samples.push({id,hits,total:pts.length})
 			return hits===pts.length
+		}
+		if(fork){
+			const stem=new Map(next.trace.stems).get(stems[0])
+			const bars=new Map(next.trace.beams).get(c.beam)
+			assert(y.headStem.foundIds.includes(refs[0]+':'+stem))
+			assert(bars.some(i=>y.stemBeam.foundIds.includes(stem+':'+i)&&byId.get(refs[0]).out.includes(i)))
+			assert(record(c.line,stem))
+			assert(samples[0].total>0)
+			const group=groups.find(g=>g.heads.includes(refs[0]))
+			assert(!status(group,old.r,old).complete)
+			const complete=status(group,next.r,next).complete
+			assert(complete)
+			report.push({page,refs,samples,bars,complete})
+			continue
 		}
 		if(junction){
 			record(c.head,refs[1])

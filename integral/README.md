@@ -1132,3 +1132,26 @@ După rest-hook rulează `sh integral/rest-turn.sh`. Rezultatele se află în `d
 Auditul confirmă șase semne distincte pe portativele corecte, două pe W-27 și câte unul pe W-37, W-38, W-40 și W-48. Măștile acoperă 428/428 eșantioane ale traseelor și 722/730 pixeli ai maselor selectate. Nu am măsurat acoperirea întregului semn. Cele șase ipoteze rămân fără durată atribuită. Testele verifică inversarea grafului, 43 de întreruperi ale cernelii pe cele șapte retrageri de capete, ramuri concurente și pierderea continuității la traversare.
 
 Se păstrează 2 224 de capete, 2 169 de tije, 548 de grinzi și 259/471 grupuri complete structural. Rămân 9 legături cap–tijă greșite, 16 legături tijă–grindă greșite și 12 perechi cu ambele componente lipsă în grupurile cu grinzi. Raportul ritmic este identic cu cel din rest-hook, cu zero erori observate în 49 de grupuri admise condiționat. Această verificare nu acoperă întreaga partitură.
+
+### Tijă interioară cu bifurcație la cap
+
+După rest-turn rulează `sh integral/beam-fork.sh`. Rezultatele se află în `data/int-results/beam-fork.json`, `pair-ledger-beam-fork.json` și `rhythm-beam-fork.json`.
+
+În cele 12 perechi absente din grupurile cu grinzi din etapa rest-turn, nicio mască de cap nu are pixeli comuni cu masca tijei. Fiecare grup conține însă cel puțin o altă tijă atribuită. Două perechi de pe W-47 au măști vecine inclusiv pe diagonală. Această observație din adnotări a orientat investigația. Detectorul citește exclusiv graful, relațiile existente și imaginea.
+
+Stratul de relații urmărește o trăsătură liberă care întâlnește grinda între tijele grupului. La fiecare intersecție interioară, graful trebuie să indice separat continuarea rândului și a traseului candidat. La capătul opus grinzii două brațe se termină liber, iar un al treilea ajunge la o bifurcație. Toate trei au un suport comun distinct de traseul tijei. Capul rămâne ipotetic, cu umplere și durată nedeterminate. Această configurație oferă o cale de recuperare și nu este obligatorie pentru alte note.
+
+Prima reprezentare a tijei prin coarda dintre nodurile de joncțiune a eșuat. Nodurile se află în interiorul semnelor la care ajunge tija, iar coarda a trecut pe lângă traseu. Păstrăm ambele noduri în dovada de incidență. Pentru segment folosim extremitățile primitivei originale, orientate după ordinea în care eșantioanele vizitează muchiile terminale.
+
+| Indicator pe 15 pagini V1 | rest-turn | beam-fork |
+|---|---:|---:|
+| Capete principale găsite | 2 224 | 2 225 |
+| Tije găsite | 2 169 | 2 170 |
+| Legături cap–tijă corecte | 2 193 | 2 194 |
+| Legături tijă–grindă corecte | 1 480 | 1 481 |
+| Grupuri complete structural din 471 | 259 | 260 |
+| Perechi cu ambele componente absente în grupuri cu grinzi | 12 | 11 |
+
+Pe W-47, centrul capului se află în masca 91 și toate cele 82 de eșantioane ale primitivei sunt în masca tijei 263. Ambele legături sunt confirmate, inclusiv cea cu grinda 431. Unicul caz recuperat nu stabilește generalizarea la alte manuscrise. Rămân 355 de capete false, 323 de tije false, 35 de grinzi false, 9 relații cap–tijă greșite și 16 relații tijă–grindă greșite.
+
+Testele inversează ordinea muchiilor și a eșantioanelor, întrerup cerneala în zece locuri, retrag continuitatea la traversări, introduc revendicări concurente și retrag suportul grinzii. Raportul ritmic al celor 49 de grupuri admise condiționat este identic cu cel din rest-turn, cu zero erori observate. Grupul recuperat nu primește automat o interpretare ritmică.
