@@ -1,0 +1,37 @@
+'use strict'
+const fs=require('fs')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {decodeGray}=require('../tools/muscima/png')
+const {index}=require('./cross-index')
+const {beam}=require('./beam-record')
+const {prior,name,detect}=require('./beam-stages').select('flag-loop-pair')
+const root='data/int-results/integral-',dir=root+name
+fs.mkdirSync(dir,{recursive:true})
+for(const page of pages){
+	const base=root+prior+'/'+page
+	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
+	for(const p of detect(ctx,decodeGray('data/muscima-pp/images/'+page+'.png'))){
+		const members=[p.stem,p.peer],stems=members.map(i=>r.stems.find(s=>s.id===i))
+		const heads=r.heads.filter(h=>stems.some(s=>s.heads.includes(h.id)))
+		const record=r.unexplained.find(u=>u.kind==='trăsătură'&&u.id===p.record)
+		const before=structuredClone({stems,heads,record})
+		const id=1+Math.max(-1,...r.beams.map(b=>b.id))
+		r.beamGroups.push(members)
+		r.beams.push({...beam(ctx.raw,id,p.primary,members),edges:[p.bridge]},
+			{...beam(ctx.raw,id+1,p.hook,[p.stem]),edges:[p.arm],strokes:[p.record]})
+		for(const s of stems){
+			s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams],source:'grindă-ambiguă'}]
+			s.beams=s.id===p.stem?[id,id+1]:[id]
+			s.beamCount=s.beams.length
+			s.hypothesis=true
+			for(const beamId of s.beams)r.links.beamStem.push({stemId:s.id,beamId,hypothesis:true,contact:'joint'})
+		}
+		record.touches.beams.push(id+1)
+		for(const h of heads)Object.assign(h,{duration:null,hypothesis:true})
+		r.signals.push({kind:'grindă-ambiguă',heads:heads.map(h=>h.id),stems:members,beams:[id,id+1],
+			hypothesis:true,proof:p,before,reservedLines:[p.primary,p.hook],excludesSignal:p.slot,
+			note:'Traseu separat între capetele tijelor și ramură liberă la rând. Lectura cu steag și lectura cu grinzi se exclud. Durata rămâne deschisă.'})
+	}
+	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
+}
