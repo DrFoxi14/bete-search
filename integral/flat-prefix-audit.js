@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {stages,name}=require('./beam-stages').select('flat-prefix')
 const root='data/int-results/',report=[]
-const totals={pages:pages.length,fragments:0,flats:0,heads:0,stems:0,links:0,flags:0,falseHeads:0,falseStems:0}
+const totals={pages:pages.length,fragments:0,[name==='sharp-pair'?'sharps':'flats']:0,heads:0,stems:0,links:0,flags:0,falseHeads:0,falseStems:0}
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -30,7 +30,7 @@ for(const page of pages){
 		const matches=[]
 		for(const {symbol} of key.members.slice().reverse()){
 			const mark=r.symbols.pop()
-			assert(mark.hypothesis&&mark.kind==='bemol'&&mark.id===symbol)
+			assert(mark.hypothesis&&mark.kind===(name==='sharp-pair'?'diez':'bemol')&&mark.id===symbol)
 			const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
 			const overlap=n=>samples.filter(([x,y])=>{
 				const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -39,7 +39,7 @@ for(const page of pages){
 			const options=refs.filter(n=>overlap(n)>0)
 			assert.equal(options.length,1)
 			const [ref]=options
-			assert.equal(ref.cls,'accidentalFlat')
+			assert.equal(ref.cls,name==='sharp-pair'?'accidentalSharp':'accidentalFlat')
 			assert(!seen.has(ref.id))
 			seen.add(ref.id)
 			const signatures=ref.in.filter(i=>byId.get(i).cls==='keySignature'&&byId.get(i).out.includes(ref.id))
@@ -69,7 +69,7 @@ for(const page of pages){
 	assert(b.flags.fp<=a.flags.fp&&b.flags.tp===a.flags.tp)
 	for(const k of Object.keys(a))if(!['heads','stems','headStem','flags','cond','coreFP','cannib'].includes(k))assert.deepEqual(a[k],b[k])
 	totals.fragments+=changes.length
-	totals.flats+=seen.size
+	totals[name==='sharp-pair'?'sharps':'flats']+=seen.size
 	totals.heads+=heads.length
 	totals.stems+=stems.length
 	totals.links+=links

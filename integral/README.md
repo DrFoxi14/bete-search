@@ -2074,3 +2074,13 @@ Testele acoperă câte o întrerupere și o revendicare concurentă la fiecare d
 Rulare după etapa precedentă cu `sh integral/flat-pair.sh`. Pentru o pereche Si♭–Mi♭ se cer două portative cu chei diferite, fiecare cu ambele componente libere de interpretări ca note și fără un fragment deja înregistrat. Se verifică doar începutul succesiunii. Restul armurii și tonalitatea rămân deschise.
 
 Pe toate cele 15 pagini V1 apar două fragmente suplimentare, ambele pe W-21. Cele patru semne corespund unor bemoli distincți din armurile 577 și 585. Din 325 de eșantioane, 318 sunt în măștile de referință. Evaluarea anterioară a simbolurilor și relațiilor este identică pe fiecare pagină. Auditul separat al fragmentelor măsoară corespondența ipotezelor și nu acordă puncte pentru note. Împreună cu etapa precedentă sunt 19 bemoli în șapte fragmente.
+
+### Fa♯ și Do♯ repetate după cheia Sol
+
+Rulare după perechile de bemoli cu `sh integral/sharp-pair.sh`. Pentru un capăt liber cu un singur pixel sursă, verificarea folosește acel pixel în locul coordonatei subpixel rotunjite. Grafurile și imaginile originale rămân intacte. Verificarea cere o cale continuă în imagine, inclusiv în interiorul trăsăturii. Un nod cu mai mulți pixeli ori o intersecție își păstrează coordonatele.
+
+Fiecare componentă are o ramificație și o incintă delimitată de propriile muchii, mase și contacte cu portativul. Stratul muzical caută după cheia Sol un prim semn pe rândul de sus, urmat de un al doilea între următoarele două rânduri. Cere repetarea pe un alt portativ. Sunt ipoteze de armură, fără concluzie despre tonalitate sau lungimea secvenței.
+
+Pe 15 pagini V1, cele două fragmente de pe W-40 corespund armurilor 474 și 475. Patru diezi distincți, 502 din 511 eșantioane de muchie în măști. Un cap fals și o tijă falsă retrase, totaluri 302 și 266. Legăturile neverificabile scad la 339. Potrivirile anterioare și raportul ritmic sunt identice. Rămâne dezacordul cap 308 – tijă 176 pe W-40. Testele includ transpunerea, inversarea traseelor, eliminarea incintelor, 26 de întreruperi la capete, patru revendicări concurente și restaurarea integrală.
+
+Pe W-33, la portativele 1 și 4, traseele individuale trec verificarea după folosirea capetelor originale. Reunirea lor cu masele încă nu dă un suport conex. Aceste cazuri rămân deschise.

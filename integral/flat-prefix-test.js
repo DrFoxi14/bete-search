@@ -34,17 +34,29 @@ for(const page of pages){
 		const reject=()=>assert(!run().some(t=>t.staff===c.staff))
 		const clefs=r.symbols.filter(t=>c.peers.includes(t.staff)&&t.kind.startsWith('cheie-'))
 		const kinds=clefs.map(t=>t.kind)
-		for(const t of clefs)t.kind=c.kind
+		for(const t of clefs)t.kind=c.accidental==='diez'?'cheie-fa':c.kind
 		reject()
 		clefs.forEach((t,i)=>t.kind=kinds[i])
-		assert.deepEqual(fragments([{...c,marks:c.members}],c.members.length),[])
+		const check=c.accidental==='diez'?require('./sharp-order').repeated:fragments
+		assert.deepEqual(check([{...c,marks:c.members}],c.members.length),[])
 		for(const m of c.members){
+			if(m.faces){
+				const old=g.faces
+				g.faces=old.filter(f=>!m.faces.includes(f.id))
+				reject()
+				g.faces=old
+			}
 			const edge=g.edges.find(t=>t.id===m.edges[0])
-			const [x,y]=edge.points[0].map(Math.round),k=y*im.width+x,old=im.v[k]
-			im.v[k]=0
-			reject()
-			im.v[k]=old
-			cuts++
+			const pixels=m.faces?m.tips.flatMap(i=>g.nodes[i].pixels):[edge.points[0].map(Math.round)]
+			assert(pixels.length)
+			for(const [x,y] of pixels){
+				const k=y*im.width+x,old=im.v[k]
+				assert(old)
+				im.v[k]=0
+				reject()
+				im.v[k]=old
+				cuts++
+			}
 			r.symbols.push({kind:'revendicare',staff:c.staff,edges:m.edges})
 			reject()
 			r.symbols.pop()

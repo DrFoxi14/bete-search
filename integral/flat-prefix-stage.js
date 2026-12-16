@@ -38,12 +38,12 @@ for(const page of pages){
 		for(const {edges,masses,rows} of c.members){
 			const id=1+Math.max(-1,...r.symbols.map(t=>t.id))
 			const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>edges.includes(i))).map(t=>t.id)
-			r.symbols.push({id,staff,kind:'bemol',edges,masses,strokes,hypothesis:true})
+			r.symbols.push({id,staff,kind:c.accidental||'bemol',edges,masses,strokes,hypothesis:true})
 			members.push({symbol:id,rows})
 		}
 		r.keyFragments.push({staff,clef:c.clef,peers:c.peers,members,hypothesis:true,complete:null,key:null})
 		r.signals.push({kind:'fragment-de-armură',staff,proof:c,before,hypothesis:true,
-			note:'Ordinea semnelor se repetă după chei diferite. Tonalitatea și completitudinea armurii rămân deschise.'})
+			note:`Ordinea semnelor se repetă ${c.accidental==='diez'?'pe portative diferite':'după chei diferite'}. Tonalitatea și completitudinea armurii rămân deschise.`})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
