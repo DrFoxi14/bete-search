@@ -3,7 +3,7 @@
 // reference marks, durations, staff assignments or ordering to the solver.
 const {pixels}=require('./gap-mass')
 const {maskAt}=require('../tools/muscima/mung')
-function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{chords=false,revision=null}={}){
+function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{chords=false,revision=null,inspect=null}={}){
 	const H=new Map(trace.heads),S=new Map(trace.stems)
 	const U=n=>(n.left+n.w/2)*r.frame.d[0]+(n.top+n.h/2)*r.frame.d[1]
 	const marks=n=>n.out.map(id=>byId.get(id))
@@ -47,6 +47,7 @@ function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{cho
 		const levels=flags.map(k=>['flag8th','flag16th','flag32nd','flag64th'].findIndex(prefix=>k.cls.startsWith(prefix))+1)
 		return levels.every(Boolean)&&q.flag===Math.max(0,...levels)&&q.count===ms.filter(k=>k.cls==='beam').length
 	}
+	if(inspect)inspect({groupFor,fits})
 	const result=[]
 	for(const [i,s] of ordered.sides.entries()){
 		const [lo,hi]=s.bars.map(id=>r.barlines.find(t=>t.id===id).U)

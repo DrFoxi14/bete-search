@@ -9,7 +9,7 @@ const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {local}=require('./score-local')
 const counts={bounds:0,blocked:0,ordered:0,events:0,groups:0,conflicts:0,requests:0}
-const reports=[],results={},trials=[]
+const reports=[],results={},trials=[],rejected=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
@@ -26,7 +26,8 @@ for(const page of pages){
 	counts.requests+=v.uniform.flatMap(t=>t.requests).length
 	const evaluation=evalPage(page,source,trace,{useInkPaths:true})
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const check=compare(data,trace,gt,m,v,v,{chords:true})
+	let inspect
+	const check=compare(data,trace,gt,m,v,v,{chords:true,inspect:q=>{inspect=q}})
 	const U=n=>(n.left+n.w/2)*r.frame.d[0]+(n.top+n.h/2)*r.frame.d[1]
 	const separators=gt.nodes.filter(n=>n.cls==='measureSeparator')
 	const marks=gt.nodes.filter(n=>/^(notehead|rest)/.test(n.cls))
@@ -93,8 +94,37 @@ for(const page of pages){
 			}
 			trials.push({page,staff:s.staff,bars:s.bars,target:trial.target,compatible})
 		}
+		if(report.local.readings===1&&!report.local.hit){
+			const staff=evaluation.clefTruth.find(t=>t.staff===s.staff&&t.strict)?.gt
+			const [lo,hi]=s.bars.map(id=>r.barlines.find(t=>t.id===id).U)
+			const expected=staff===undefined?[]:marks.filter(n=>n.out.includes(staff)&&lo<U(n)&&U(n)<hi)
+			const events=s.readings[0].events
+			const groups=events.map(inspect.groupFor),actual=groups.flat().filter(Boolean)
+			const reasons=new Set(),mismatches=[]
+			if(staff===undefined)reasons.add('staff')
+			if(new Set(actual).size!==actual.length)reasons.add('duplicate')
+			if(staff!==undefined&&actual.some(n=>!expected.includes(n)))reasons.add('outside')
+			const missing=expected.filter(n=>!actual.includes(n)).map(n=>({id:n.id,kind:n.cls}))
+			if(missing.length)reasons.add('missing')
+			for(const [j,e] of events.entries()){
+				const t=m.vars[e.id],q=t.choices[e.pick],group=groups[j]
+				if(!inspect.fits(e)){
+					const notes=group.map(n=>n&&({id:n.id,kind:n.cls,marks:n.out.map(i=>gt.byId.get(i).cls)}))
+					const badBeam=t.kind==='stem'&&notes.some(n=>n&&n.marks.filter(k=>k==='beam').length!==q.count)
+					reasons.add(!notes.length||notes.some(n=>!n)?'unmatched':badBeam?'beam-count':'event')
+					mismatches.push({kind:t.kind,ref:t.ref,pick:q,notes})
+				}
+				if(j&&groups[j-1].some(n=>n&&group.some(b=>b&&U(n)>=U(b))))reasons.add('order')
+			}
+			for(const q of check[i].matches){
+				if(!boundaries(s,q))reasons.add('boundary')
+				if(q.ids.some((g,k)=>g.some(id=>String(duration(gt,id,m.unit))!==s.readings[q.option].events[k].ticks)))reasons.add('duration')
+			}
+			if(!reasons.size)reasons.add('unresolved-reference')
+			rejected.push({page,staff:s.staff,bars:s.bars,reasons:[...reasons],missing,mismatches})
+		}
 		reports.push(report)
 	}
 }
 console.log({counts,results},trials)
-fs.writeFileSync(dir+'local-audit.json',JSON.stringify({counts,results,reports,trials}))
+fs.writeFileSync(dir+'local-audit.json',JSON.stringify({counts,results,reports,trials,rejected}))

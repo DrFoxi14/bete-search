@@ -665,3 +665,23 @@ const lost=reports.filter(t=>t.local.hit&&!t.parallel.hit)
 console.log(resolved.length,resolved.reduce((n,t)=>n+t.events,0),lost.length,lost.filter(t=>t.local.readings===1).length)
 JS
 ```
+
+### Tije separate de grindă prin hârtie albă
+
+`pen-beam-fringe` urmărește două forme de traseu. Prima continuă de la o extremitate liberă prin intersecții cu portativul până la o tijă deja atribuită grinzii. A doua are două extremități libere, fără nicio tijă în contact. Unele tije se află între capetele traseului în ordinea scrisului, altele încadrează extremitățile. Traseul trebuie să se afle dincolo de capătul liber al fiecărei tije în sensul cap–tijă. Ordinea și rândul sugerează asocieri. Hârtia dintre ele împiedică stabilirea unei incidențe fizice.
+
+Pe W04, grinda 294 se poate prelungi ca atribuire peste trei tije. Cele trei legături independente admit opt combinații. Pe W05, traseul desprins corespunde grinzii 469. Modelul testează împreună cele trei tije sau absența legăturii. Ultima alternativă păstrează inventarul inițial. Cele două variante de grup pe W05 nu epuizează toate interpretările posibile ale cernelii. Valorile vechi ale duratelor sunt salvate în istoric. Nicio durată nouă nu se afirmă în graf.
+
+Auditul pe toate cele 15 pagini compară fiecare alegere anterioară, graful ritmic strict, proprietarii grinzilor și suprapunerea fiecărui fragment cu masca adnotată. Numărul observațiilor fără steag cu lectura corectă printre variante crește de la 1922 la 1928, cu zero excluderi. Din 172 de intervale ordonabile, 82 au o lectură locală conformă, față de 80 anterior. Din 44 cu lectură locală unică, 28 sunt conforme. Cele două recuperări includ alternative și nu schimbă scorul grinzilor în contact fizic. Cerința de durată comună cu portativele paralele păstrează 78 de intervale conforme, iar ipoteza mai puternică de durată constantă în vecinătate elimină ambele recuperări. Aceste rezultate rămân separate.
+
+```sh
+node integral/pen-beam-fringe-test.js
+node integral/pen-beam-fringe-audit.js
+node integral/score-local-audit.js --pen-beam-fringe
+```
+
+### Diagnostic după rezolvare
+
+Câmpul `rejected` din `local-audit.json` descrie cele 16 intervale cu lectură locală unică respinsă. Zece au semne lipsă în inventarul comparat cu ordinea locală, patru au număr greșit de grinzi, unul are o atribuire fără corespondent și o revizuire de cap, iar unul sare peste un separator. Adăugarea diagnosticului păstrează rezultatele și criteriile de verificare anterioare.
+
+Comanda `node integral/score-separator-audit.js --pen-beam-fringe` grupează în evaluare barele care ating un singur separator adnotat. Pe W47, două bare ating separatorul 654 și niciuna nu include portativul cu indicele 3. Cele 13 evenimente sunt astfel tratate drept un singur interval. Pe V1, dintre 451 de relații așteptate pentru 280 de separatori atinși univoc și portativele identificate strict, apar 433, lipsesc 18 și nu apar atribuiri în plus. Alte 15 segmente nu ating un separator și unul atinge mai mulți. Acestea și separatorii fără potrivire univocă sunt în afara raportului de 433/451. Gruparea după adnotare este exclusiv de control.
