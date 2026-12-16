@@ -51,3 +51,24 @@ assert(!clock([...path,[2,0]],[]))
 const synthetic={sides:[small,other],systems:[0,1].map(i=>({sides:[i],bars:[i,i+1],common:[{ticks:'4'}]}))}
 assert(!timeline(synthetic,{staves:[]}).chains[0].solutions.length)
 console.log({exhaustivePartitions:cases})
+
+// Exhaust all binary relations on two overlapping pairs of variables.
+// The first two options differ only on a private variable.
+function choices(mask){
+	const options=[]
+	for(let k=0;k<4;k++)if(mask&(1<<k))for(const local of [0,1]){
+		options.push({ticks:'1',picks:[k>>1,k&1,local]})
+	}
+	return options
+}
+for(let a=1;a<16;a++)for(let b=1;b<16;b++){
+	const left=choices(a),right=choices(b),expected=[]
+	for(const [i,t] of left.entries())for(const [j,u] of right.entries()){
+		if(t.picks[1]===u.picks[0])expected.push([i,j])
+	}
+	const test={sides:[{ids:[0,1,3],options:left},{ids:[1,2,4],options:right}],
+		systems:[{bars:[0,1],sides:[0],common:[{ticks:'1'}]},{bars:[1,2],sides:[1],common:[{ticks:'1'}]}]}
+	const result=timeline(test,{staves:[]}).chains[0].solutions
+	assert.equal(result.length,Number(expected.length>0))
+	if(result.length)assert.deepEqual(result[0].intervals.map(t=>t.witness[0]),expected[0])
+}

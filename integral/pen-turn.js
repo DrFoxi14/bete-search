@@ -84,7 +84,7 @@ function candidates(input,im){
 	return out.filter(p=>!out.some(q=>q!==p&&(p.mass===q.mass||[...p.upper,...p.lower].some(i=>q.upper.includes(i)||q.lower.includes(i)))))
 }
 module.exports={candidates}
-function apply(r,p){
+function apply(r,p,kind='pauză-pătrime'){
 	const head=r.heads.find(h=>h.id===p.head),stem=r.stems.find(s=>s.id===p.stem)
 	const flag=r.signals.find(t=>t.stems?.includes(p.stem))
 	const link=r.links.headStem.find(t=>t.stemId===p.stem)
@@ -104,8 +104,8 @@ function apply(r,p){
 	}
 	const id=1+Math.max(-1,...r.symbols.map(t=>t.id)),edges=[...p.upper,...p.lower]
 	const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>edges.includes(i))).map(t=>t.id)
-	r.symbols.push({id,kind:'pauză-pătrime',staff:p.staff,edges,masses:[p.mass],strokes,hypothesis:true,duration:null,source:'pen-turn'})
+	r.symbols.push({id,kind,staff:p.staff,edges,masses:p.mass==null?[]:[p.mass],strokes,hypothesis:true,duration:null,source:'pen-turn'})
 	r.signals.push({kind:'atribuire-ambiguă',source:'pen-turn',symbol:id,heads:[],stems:[],proof:p,prior,hypothesis:true,
-		note:'Două brațe cu întoarcere pe rânduri distincte. Lectura anterioară ca notă rămâne o alternativă separată.'})
+		note:(kind==='pauză-optime'?'Coadă între contacte cu rânduri succesive. ':'Două brațe cu întoarcere pe rânduri distincte. ')+'Lectura anterioară ca notă rămâne o alternativă separată.'})
 }
 module.exports.apply=apply

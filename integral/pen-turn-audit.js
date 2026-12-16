@@ -5,7 +5,14 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {candidates}=require('./pen-turn')
+const {candidates:turns,apply}=require('./pen-turn')
+const {candidates:hooks}=require('./pen-hook')
+function candidates(input,im){
+	const first=turns(input,im)
+	const view={res:input.res,relations:structuredClone(input.relations)}
+	for(const p of first)apply(view.relations,p)
+	return [...first,...hooks(view,im)]
+}
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
 const totals=[{},{}],changes=[]
@@ -15,7 +22,7 @@ for(const page of pages){
 		const dir=root+'integral-'+name
 		const trace={},e=evalPage(page,dir,trace)
 		const data=read('integral-'+name+'/'+page)
-		const counts={quarterRests:data.relations.symbols.filter(t=>t.kind==='pauză-pătrime').length,stems:e.stems.found,falseStems:e.stems.fp.length,heads:e.heads.tpMain,falseHeads:e.heads.fp.length,headStem:e.headStem.recalled,beams:e.beams.found,falseBeams:e.beams.fp.length,stemBeam:e.stemBeam.recalled,
+		const counts={eighthRests:data.relations.symbols.filter(t=>t.kind==='pauză-optime').length,quarterRests:data.relations.symbols.filter(t=>t.kind==='pauză-pătrime').length,stems:e.stems.found,falseStems:e.stems.fp.length,heads:e.heads.tpMain,falseHeads:e.heads.fp.length,headStem:e.headStem.recalled,beams:e.beams.found,falseBeams:e.beams.fp.length,stemBeam:e.stemBeam.recalled,
 			wrong:e.headStem.wrong,unverified:e.headStem.unverifiable,falseFlags:e.flags.fp}
 		for(const [k,v] of Object.entries(counts))totals[i][k]=(totals[i][k]||0)+v
 		return {data,e,trace}
@@ -55,6 +62,8 @@ for(const page of pages){
 		assert.deepEqual(a.e[k].fp.filter(t=>!added.some(u=>u.proof[field]===t.id)),b.e[k].fp)
 	}
 	const model=read('score-pen-turn/'+page+'.fill')
+	const active=m=>m.spans.filter(t=>!t.reasons.length).map(t=>[t.staves,t.bars])
+	assert.deepEqual(active(model),active(read('score-pen-chord/'+page+'.fill')))
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const inside=(n,[x,y])=>maskAt(n,Math.round(x),Math.round(y))
@@ -62,7 +71,7 @@ for(const page of pages){
 	for(const {proof:p,prior,symbol} of added){
 		const mark=r.symbols.find(t=>t.id===symbol)
 		assert.equal(mark.duration,null)
-		assert(mark.hypothesis&&mark.kind==='pauză-pătrime')
+		assert(mark.hypothesis&&mark.kind===(p.ports?'pauză-optime':'pauză-pătrime'))
 		assert.deepEqual(prior.head,old.heads.find(t=>t.id===p.head))
 		assert.deepEqual(prior.stem,old.stems.find(t=>t.id===p.stem))
 		assert(!r.heads.some(h=>h.id===p.head)&&!r.stems.some(s=>s.id===p.stem))
@@ -74,12 +83,24 @@ for(const page of pages){
 		const refs=nodes.filter(n=>n.cls.startsWith('rest')&&inside(n,[prior.head.x,prior.head.y]))
 		assert.equal(refs.length,1)
 		const [ref]=refs
-		assert.equal(ref.cls,'restQuarter')
+		assert.equal(ref.cls,p.ports?'rest8th':'restQuarter')
 		assert(ref.out.includes(staff.gt))
 		assert(!changes.some(t=>t.page===page&&t.reference===ref.id))
 		for(const k of ['heads','stems'])assert(a.e[k].fp.some(t=>t.id===p[k.slice(0,-1)]&&t.gt===ref.id))
-		assert(model.open.some(o=>o.reason==='open-rest'&&o.ref===symbol))
-		assert(model.vars.some(v=>v.kind==='rest'&&v.ref===symbol&&v.duration===null))
+		const events=model.vars.filter(v=>v.kind==='rest'&&v.ref===symbol)
+		assert.equal(events.length,1)
+		const [v]=events
+		assert.equal(v.duration,null)
+		const original=retired.find(t=>t.symbol===symbol).event
+		assert.equal(v.choices.length,1+original.options.length)
+		assert.equal(v.choices[0].reading,'rest')
+		assert.equal(v.choices[0].count,ref.cls==='rest8th'?1:0)
+		assert.deepEqual(v.retained,v.choices.map((_,i)=>i))
+		for(const q of original.options)assert(v.choices.some(o=>o.reading==='note'&&o.stem===p.stem&&
+			o.head===p.head&&o.count===q.count&&o.flag===q.flag&&o.hollow===q.hollow&&o.d===q.d))
+		const id=model.vars.indexOf(v),component=model.components.find(c=>c.ids.includes(id))
+		const options=component.support[component.ids.indexOf(id)]
+		assert(!options.length||options.includes(0))
 		let hits=0,shared=0
 		for(const i of mark.edges){
 			const points=a.data.res.graph.edges[i].points
@@ -95,7 +116,7 @@ for(const page of pages){
 			for(const [x,y] of points)v[Math.round(y)*im.width+Math.round(x)]=0
 			assert(!candidates(a.data,{...im,v}).some(q=>q.stem===p.stem))
 		}
-		changes.push({page,p,reference:ref.id,hits,shared})
+		changes.push({page,p,reference:ref.id,hits,shared,synchronizedOptions:options})
 	}
 	for(const e of a.data.res.graph.edges){
 		;[e.a,e.b]=[e.b,e.a]
