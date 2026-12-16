@@ -90,6 +90,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		for(const t of signals.filter(t=>t.source==='pen-reversal')){
 			for(const staff of t.staves)block(staff,'open-anchor',s.id)
 		}
+		for(const t of signals.filter(t=>t.source==='pen-head-junction'))block(s.staff,'open-anchor',s.id,[...points,U(t.prior.head)])
 		if(signals.some(t=>t.source==='pen-space-ring'))block(s.staff,'detached-ring',s.id,points)
 		if(signals.some(t=>t.source==='pen-chord'))block(s.staff,'open-chord',s.id,points)
 		if(signals.some(t=>t.source==='pen-anchor'))block(s.staff,'open-anchor',s.id)

@@ -21,8 +21,8 @@ for(const page of pages){
 		count++
 		if(process.argv.includes('--trace'))check(g,read('integral-pen-'+k+'/'+page),page+'/'+k)
 	})
-	check(out.graph,read('integral-pen-flag-crossing/'+page),page)
-	const base='score-pen-flag-crossing/'
+	check(out.graph,read('integral-pen-head-junction/'+page),page)
+	const base='score-pen-head-junction/'
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)
