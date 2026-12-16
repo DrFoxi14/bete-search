@@ -38,6 +38,18 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			runs.set(id,p)
 		}
 	}
+	// A detached path has no physical incidences. Append its variable
+	// after all events so the closed graph keeps the same event IDs.
+	const islands=new Map()
+	if(allowUnlinked)for(const [i,p] of (r.detachedRuns||[]).entries()){
+		if(p.stems.filter(id=>!p.optional.includes(id)).length<2||
+			p.optional.some(id=>!p.stems.includes(id))||new Set(p.optional).size!==p.optional.length)throw Error('Invalid detached run')
+		for(const id of p.stems){
+			const s=r.stems.find(t=>t.id===id)
+			if(!s||s.beams.length||s.beamCount||gaps.has(id)||runs.has(id)||islands.has(id))throw Error('Conflicting detached run')
+			islands.set(id,i)
+		}
+	}
 	const event=(kind,ref,staff,points,choices,extra={})=>{
 		if(!points.length||!points.every(Number.isFinite))block(staff,'unplaced',ref)
 		return push({kind,ref,staff,lo:Math.min(...points),hi:Math.max(...points),choices,duration:null,...extra})
@@ -63,7 +75,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
-		const counts=sorted([s.beamCount,...(gaps.has(s.id)||runs.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
+		const counts=sorted([s.beamCount,...(gaps.has(s.id)||runs.has(s.id)||islands.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
@@ -95,7 +107,9 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			for(const t of choices)if(t.count)t.flagRun=run.anchor
 			if(s.id!==run.anchor)bars.push(run.beam)
 		}
-		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined&&!run?t.count-t.unlinked:t.count))}]
+		const island=islands.get(s.id)
+		if(island!==undefined)for(const t of choices)if(t.count)t.detachedRun=island
+		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined&&!run&&island===undefined?t.count-t.unlinked:t.count))}]
 		if(optional!==undefined){
 			for(const t of choices)if(t.count)t.acrossPaper=optional
 			bars.push(optional)
@@ -131,6 +145,16 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(choices.length===1)block(t.staff,'open-rest',t.id,points)
 		}
 		event('rest',t.id,t.staff,points,choices)
+	}
+	if(allowUnlinked)for(const [i,p] of (r.detachedRuns||[]).entries()){
+		const core=p.stems.filter(k=>!p.optional.includes(k))
+		const choices=[{take:0,acrossPaper:[]},{take:1,acrossPaper:core}]
+		for(const k of p.optional)for(const t of choices.slice(1))choices.push({take:1,acrossPaper:[...t.acrossPaper,k]})
+		const id=push({kind:'beam',ref:'detached/'+i,conditional:true,choices})
+		for(const stem of p.stems){
+			const row=rows.find(t=>t.kind==='incidence'&&t.stem===stem)
+			row.terms.push({id,values:choices.map(t=>t.acrossPaper.includes(stem)?-1n:0n)})
+		}
 	}
 	const scale=Math.max(0,...vars.flatMap(t=>t.kind==='beam'?[]:t.choices.map(c=>c.count+c.flag+c.d)))
 	const unit=1n<<BigInt(scale)

@@ -1,5 +1,5 @@
 'use strict'
-const stage=['pen-flag-run','pen-shared-tip','pen-overhang','pen-crossing','pen-span','pen-turn','pen-chord','pen-reversal','pen-anchor','pen-open','pen-bridge','pen-incidence'].find(t=>process.argv.includes('--'+t))
+const stage=['pen-island','pen-flag-run','pen-shared-tip','pen-overhang','pen-crossing','pen-span','pen-turn','pen-chord','pen-reversal','pen-anchor','pen-open','pen-bridge','pen-incidence'].find(t=>process.argv.includes('--'+t))
 const root='data/int-results/'
 const source=root+'integral-'+(stage||'ledger-fragments')
 const dir=root+'score-'+(stage||'system')+'/'
