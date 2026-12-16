@@ -1,0 +1,44 @@
+'use strict'
+const fs=require('fs')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {decodeGray}=require('../tools/muscima/png')
+const {index}=require('./cross-index')
+const {prior,name,detect}=require('./beam-stages').select('rest-double-hook')
+const root='data/int-results/integral-',dir=root+name
+fs.mkdirSync(dir,{recursive:true})
+for(const page of pages){
+	const base=root+prior+'/'+page
+	const input=JSON.parse(fs.readFileSync(base+'.json','utf8')),ctx=index(input),{r}=ctx
+	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	for(const c of detect(ctx,im)){
+		const {stem,heads,proof}=c,before={}
+		const save=(field,test,remove=false)=>{
+			const list=r.links[field]||r[field]
+			const entries=[...list.entries()].filter(([,t])=>test(t))
+			before[field]={entries:structuredClone(entries),remove}
+			if(remove)for(const [i] of entries.slice().reverse())list.splice(i,1)
+			return entries.map(([,t])=>t)
+		}
+		save('heads',h=>heads.includes(h.id),true)
+		save('stems',s=>s.id===stem,true)
+		save('headStem',t=>t.stemId===stem,true)
+		save('signals',t=>t.stems?.includes(stem)||t.heads?.some(i=>heads.includes(i)),true)
+		for(const key of ['unexplained','residual']){
+			const touched=save(key,t=>t.touches?.heads?.some(i=>heads.includes(i))||t.touches?.stems?.includes(stem)||t.stemContacts?.some(z=>z.stem===stem))
+			for(const t of touched){
+				if(t.touches){
+					t.touches.heads=t.touches.heads.filter(i=>!heads.includes(i))
+					t.touches.stems=t.touches.stems.filter(i=>i!==stem)
+				}
+				if(t.stemContacts)t.stemContacts=t.stemContacts.filter(z=>z.stem!==stem)
+			}
+		}
+		const id=1+Math.max(-1,...r.symbols.map(t=>t.id))
+		const strokes=r.unexplained.filter(t=>t.kind==='trăsătură'&&t.edges?.length&&t.edges.every(i=>proof.edges.includes(i))).map(t=>t.id)
+		r.symbols.push({id,kind:'pauză-șaisprezecime',staff:c.staff,edges:proof.edges,masses:proof.masses,strokes,hypothesis:true,duration:null})
+		r.signals.push({kind:'atribuire-ambiguă',symbol:id,before,proof:c,hypothesis:true,
+			note:'Două atașări pe o coadă comună. Lectura ca acord rămâne în istoric. Durată nedeterminată.'})
+	}
+	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
+	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
+}

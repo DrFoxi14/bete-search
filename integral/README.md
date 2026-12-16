@@ -1707,3 +1707,11 @@ Pe W-27, 38 dintre cele 46 de eșantioane de pe contur sunt în masca diezului 3
 Pe cele 15 pagini, capetele false scad de la 345 la 343 și tijele false de la 321 la 319. Auditul compară toate corespondențele vechi, verifică cele două măști de diez, reface intrările originale și controlează grupurile întregi. Cele 21 de întreruperi simulate retrag propunerea afectată. Dublarea notei candidate, introducerea unei bare și o revendicare concurentă retrag asocierea. Transpunerea axelor păstrează detecțiile. Rămân 292 de grupuri complete structural din 471.
 
 Raportul ritmic al celor 49 de grupuri condiționale este identic cu etapa anterioară, cu zero erori observate.
+
+### Două atașări pe o coadă comună
+
+După etapa grid-mass se rulează `sh integral/rest-double-hook.sh`. Verificarea urmărește două mase unite printr-un traseu cu întoarcere sau două contacte pe aceeași masă cu o buclă. Coada continuă dincolo de ambele contacte și traversează o linie de portativ înaintea capătului liber. Ambele brațe ale liniilor se verifică împreună cu cerneala dintre ele. Niciun pixel al portativului nu se șterge.
+
+Pe V1, două ipoteze de pauză de șaisprezecime înlocuiesc cinci capete false (343 → 338) și două tije false (319 → 317). În măștile de referință se găsesc 46/46 eșantioane pe W-33 și 75/78 pe W-38. Auditul reface intrările integral, păstrează corespondențele vechi și cele 292/471 grupuri complete. Cele 23 de întreruperi simulate resping ipotezele. Transpunerea axelor și inversarea ordinii arcelor păstrează rezultatul.
+
+Ipotezele sunt reversibile și nu emit durate. Raportul celor 49 de grupuri ritmice condiționale rămâne identic, cu zero erori observate. Pe W-38, pauza 528 are o buclă și o singură atașare identificabilă pe traseu. Rămâne un cap gol fals. Rezultatele pe V1 sunt măsurători de dezvoltare.
