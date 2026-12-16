@@ -6,6 +6,7 @@ const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
 const {prior,name,detect}=require('./beam-stages').select('port-hooks')
 const notes={
+	'row-spur-hooks':'Traseu pe rând de la tijă până la o continuare spre tija vecină. Rândul singur rămâne posibil.',
 	'row-loop-hooks':'Două circuite pe același rând cu ramuri distincte la tije diferite. Proprietatea muzicală rămâne deschisă.',
 	'terminal-arm-hooks':'Ramură la ultima joncțiune a tijei. Contactul local nu stabilește toate grinzile grupului.',
 	'open-fork-hooks':'Ramura are două vârfuri libere. Puntea principală nu are un traseu confirmat în schelet.',
@@ -45,7 +46,7 @@ for(const page of pages){
 		s.hypothesis=true
 		for(const h of heads)Object.assign(h,{duration:null,hypothesis:true})
 		for(const u of records)u.touches.beams.push(id)
-		r.signals.push({kind:p.shared||p.openBridge||p.terminalArm||p.rowLoop?'grindă-ambiguă':'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
+		r.signals.push({kind:p.rowSpur||p.shared||p.openBridge||p.terminalArm||p.rowLoop?'grindă-ambiguă':'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
 			hypothesis:true,proof:p,before,reservedLines:[p.line],
 			note:p.alternative?'Ramură terminală sau linie suplimentară. Durata rămâne deschisă.':p.shared?'Rândul și grinda principală ating aceeași joncțiune a tijei vecine. Incidența rămâne deschisă.':notes[name]+' Durata rămâne deschisă.'})
 	}

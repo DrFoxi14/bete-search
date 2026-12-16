@@ -87,7 +87,7 @@ for(const page of pages){
 		for(const domains of [result.beamDomains,result.inkDomains]){
 			const d=domains.find(d=>d.members.includes(p.stem))
 			const previous=prior.groups.find(q=>q.members.includes(p.stem))
-			if(p.terminalArm||p.rowLoop){
+			if(p.terminalArm||p.rowLoop||p.rowSpur){
 				assert.equal(d,undefined)
 				const full=require('./rhythm-graph').projection({stems:[],beams:[]},old.input.relations)
 				const oldGroup=full.groups.find(g=>g.members.includes(p.stem))
@@ -102,6 +102,11 @@ for(const page of pages){
 					assert.deepEqual(other.proof.edges,p.edges)
 					assert.equal(other.proof.primary,p.primary)
 					assert.notEqual(other.proof.line,p.line)
+				}else if(p.rowSpur){
+					assert.equal(t.kind,'grindă-ambiguă')
+					assert.equal(group.members.includes(p.peer),true)
+					assert(r.staves.some(st=>st.rows.some(row=>row.lineIds.includes(p.row))))
+					assert.deepEqual(t.before.stem.beams,[p.primary])
 				}else assert.equal(t.before.records[0].class,p.alternative)
 				continue
 			}
@@ -152,7 +157,7 @@ for(const page of pages){
 			assert(h.hypothesis&&h.duration===null)
 		}
 		let unresolved
-		if(p.terminalArm||p.rowLoop){
+		if(p.terminalArm||p.rowLoop||p.rowSpur){
 			const truth=new Set(refs.flatMap(n=>n.out.filter(i=>byId.get(i).cls==='beam')))
 			assert(truth.size>=2)
 			for(const n of refs)for(const item of ink)assert(n.out.includes(item.ref))
@@ -176,7 +181,7 @@ for(const page of pages){
 			assert(overlap)
 			conflict={peer:peer.id,primary,overlap}
 		}
-		report.push({page,ink,unresolved,openBridge:p.openBridge,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
+		report.push({page,prediction:p.rowSpur?p.stem:undefined,ink,unresolved,openBridge:p.openBridge,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
 		if(p.normalizePeer){
 			const i=r.stems.findIndex(s=>s.id===p.peer)
 			assert.equal(r.stems[i].beamCount,1)
