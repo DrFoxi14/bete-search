@@ -5,7 +5,8 @@ const {prior,name}=require('./beam-stages').select('flag-loop-pair')
 const old=require(root+'rhythm-census-'+prior+'.json')
 const next=require(root+'rhythm-census-'+name+'.json')
 const {report}=require(root+name+'.json')
-const issues=['competing-count','grindă-ambiguă','steag-ambiguu']
+const issues=item=>['competing-count','grindă-ambiguă',...(item.conflicts?['head-beam-conflict']:[]),'steag-ambiguu']
+const resolved=item=>!item.conflicts&&item.ink.every(i=>i.sharedWith==null)
 assert.equal(old.reference.length,next.reference.length)
 let gained=0
 for(const [i,t] of old.reference.entries()){
@@ -15,21 +16,24 @@ for(const [i,t] of old.reference.entries()){
 		continue
 	}
 	assert(!t.complete)
-	const complete=!item.ink.some(a=>a.sharedWith!=null)
+	const complete=resolved(item)
 	assert.equal(q.complete,complete)
 	assert.deepEqual(t.matches,[])
 	assert.deepEqual(new Set(t.absent.beams),new Set(item.ink.map(a=>a.ref)))
 	assert.equal(t.absent.sb.length,3)
-	assert.deepEqual(q,{...t,complete,matches:[item.members],issues,absent:{...t.absent,beams:[],sb:[]}})
-	assert(Object.values(q.absent).every(v=>!v.length))
+	assert.deepEqual(q,{...t,complete,matches:[item.members],issues:issues(item),absent:{...t.absent,beams:[],sb:[]}})
+	if(item.conflicts){
+		assert(t.absent.heads.length&&t.absent.hs.length)
+		assert.equal(q.absent.stems.length,0)
+	}else assert(Object.values(q.absent).every(v=>!v.length))
 	if(complete)gained++
 }
-assert.equal(gained,report.filter(a=>a.ink.every(i=>i.sharedWith==null)).length)
+assert.equal(gained,report.filter(resolved).length)
 const kept=next.report.filter(t=>{
 	const found=report.find(a=>a.page===t.page&&a.members.join()===t.members.join())
 	if(found){
-		assert.equal(t.complete,found.ink.every(i=>i.sharedWith==null))
-		assert.deepEqual(t.issues,issues)
+		assert.equal(t.complete,resolved(found))
+		assert.deepEqual(t.issues,issues(found))
 	}
 	return !found
 })

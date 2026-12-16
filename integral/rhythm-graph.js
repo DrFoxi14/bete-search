@@ -34,6 +34,7 @@ function projection(old,r,closures=new Map()){
 			if(signal.kind==='ramură-de-acord'&&signal.competingBeams?.length&&
 				(signal.stems.some(id=>members.includes(id))||bars.some(b=>signal.competingBeams.includes(b.id))))issues.add('head-beam-conflict')
 			if(!signal.stems?.some(id=>members.includes(id)))continue
+			if(signal.endpointConflicts?.some(i=>members.includes(i)))issues.add('head-beam-conflict')
 			if(signal.kind==='punte-deschisă'&&closures.has(signal)){
 				bridges.push({signal,proof:closures.get(signal)})
 				continue

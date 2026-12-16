@@ -63,10 +63,15 @@ for(const page of pages){
 				r.stems.pop()
 			}
 		}
-		const flag=r.signals[p.slot]
-		r.signals.splice(p.slot,1)
+		if(p.mass!=null){
+			const [y,x]=g.masses[p.mass].runs[0]
+			change(x,y,true)
+		}
+		const slots=p.slots||[p.slot]
+		const original=r.signals
+		r.signals=original.filter((_,i)=>!slots.includes(i))
 		reject()
-		r.signals.splice(p.slot,0,flag)
+		r.signals=original
 	}
 	assert.deepEqual(run(),base)
 }

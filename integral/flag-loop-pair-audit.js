@@ -67,11 +67,19 @@ for(const page of pages){
 	for(const t of signals.reverse()){
 		const {proof:p,before}=t,group=groups.pop(),ink=[]
 		assert.deepEqual(group.members,sorted(t.stems))
-		assert.deepEqual(group.issues,['competing-count','grindă-ambiguă','steag-ambiguu'])
+		assert.deepEqual(group.issues,['competing-count','grindă-ambiguă',...(p.conflicts?['head-beam-conflict']:[]),'steag-ambiguu'])
 		assert.deepEqual(group.events,[])
-		assert.equal(r.signals[t.excludesSignal].kind,'steag-ambiguu')
-		const flag=r.signals[t.excludesSignal]
-		for(const id of p.records||[p.record])assert(flag.items.some(q=>q.id===id&&q.kind==='trăsătură'))
+		if(p.conflicts){
+			assert.deepEqual(t.endpointConflicts,p.conflicts)
+			assert(t.endpointConflicts.includes(p.massStem))
+			assert(t.flagAlternatives.length&&t.flagAlternatives.every(i=>r.signals[i].kind==='steag-ambiguu'))
+			assert.deepEqual(t.heads.filter(i=>!H.has(i)),[p.head])
+			assert(before.stems.some(s=>s.id===p.massStem&&s.heads.includes(p.head)))
+		}else{
+			assert.equal(r.signals[t.excludesSignal].kind,'steag-ambiguu')
+			const flag=r.signals[t.excludesSignal]
+			for(const id of p.records||[p.record])assert(flag.items.some(q=>q.id===id&&q.kind==='trăsătură'))
+		}
 		if(p.detached){
 			const bridge=r.beams.find(b=>b.id===t.beams[0])
 			assert(bridge.open&&bridge.detached.length)
@@ -116,17 +124,23 @@ for(const page of pages){
 			assert.equal(current.beamCount,current.beams.length)
 			for(const i of current.heads){
 				const h=r.heads.find(q=>q.id===i),n=byId.get(H.get(i))
-				assert(h.hypothesis&&h.duration===null&&n.out.includes(S.get(s.id)))
+				assert(h.hypothesis&&h.duration===null)
+				if(p.conflicts&&i===p.head){
+					assert.equal(n,undefined)
+					assert(a.heads.fp.some(q=>q.id===i))
+					continue
+				}
+				assert(n.out.includes(S.get(s.id)))
 				assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),sorted(new Set(current.beams.flatMap(i=>B.get(i)))))
 			}
 		}
-		report.push({page,ink,members:group.members,detached:p.detached?.map(i=>S.get(i)),stems:t.stems.map(i=>S.get(i))})
+		report.push({page,ink,conflicts:p.conflicts?.map(i=>S.get(i)),unmatched:p.head,members:group.members,detached:p.detached?.map(i=>S.get(i)),stems:t.stems.map(i=>S.get(i))})
 		assert.equal(r.signals.pop(),t)
 		assert.deepEqual(r.beamGroups.pop(),t.stems)
 		for(const s of [...before.stems].reverse()){
 			const j=r.stems.findIndex(q=>q.id===s.id)
 			for(const id of [...r.stems[j].beams].reverse())
-				assert.deepEqual(r.links.beamStem.pop(),{stemId:s.id,beamId:id,hypothesis:true,contact:id===t.beams[0]&&p.detached?.includes(s.id)?'detached':'joint'})
+				assert.deepEqual(r.links.beamStem.pop(),{stemId:s.id,beamId:id,hypothesis:true,contact:s.id===p.massStem?'mass':id===t.beams[0]&&p.detached?.includes(s.id)?'detached':'joint'})
 			r.stems[j]=s
 		}
 		for(const h of before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
