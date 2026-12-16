@@ -685,3 +685,35 @@ node integral/score-local-audit.js --pen-beam-fringe
 Câmpul `rejected` din `local-audit.json` descrie cele 16 intervale cu lectură locală unică respinsă. Zece au semne lipsă în inventarul comparat cu ordinea locală, patru au număr greșit de grinzi, unul are o atribuire fără corespondent și o revizuire de cap, iar unul sare peste un separator. Adăugarea diagnosticului păstrează rezultatele și criteriile de verificare anterioare.
 
 Comanda `node integral/score-separator-audit.js --pen-beam-fringe` grupează în evaluare barele care ating un singur separator adnotat. Pe W47, două bare ating separatorul 654 și niciuna nu include portativul cu indicele 3. Cele 13 evenimente sunt astfel tratate drept un singur interval. Pe V1, dintre 451 de relații așteptate pentru 280 de separatori atinși univoc și portativele identificate strict, apar 433, lipsesc 18 și nu apar atribuiri în plus. Alte 15 segmente nu ating un separator și unul atinge mai mulți. Acestea și separatorii fără potrivire univocă sunt în afara raportului de 433/451. Gruparea după adnotare este exclusiv de control.
+
+### Continuitatea barelor între portative
+
+În `score.systemBars`, `links` propune o asociere numai pentru o bară deja observată. Verificarea urmărește drumuri de cerneală prin rândurile succesive ale portativelor, inclusiv toate cele intermediare. Două brațe care continuă același rând pot distinge o muchie comună cu bara. Contactele repetate consecutive cu un singur rând reprezintă o singură trecere. Un rând exterior fără contact sau un rând interior cu o ramură fără etichetă rămâne în `uncertain`. Fără cap de notă anterior pe portativ, o prelungire poate aparține unei grupări de sistem. Pe W27, această ambiguitate este reală. O primă încercare includea și o paranteză de grupare.
+
+Pe V1 se propun 22 de asocieri traseu–portativ. Dintre ele, 16 includ contacte incerte pe drum. După reunirea exclusiv în audit a traseelor aceluiași separator adnotat, apar 18 relații noi și nicio atribuire suplimentară greșită în lotul verificabil. Asta înseamnă 451/451 pentru cei 280 de separatori atinși univoc, față de 433/451. Rămân în afara comparației 15 segmente fără potrivire și unul cu mai multe potriviri. Gruparea muzicală a barelor duble nu este demonstrată prin această verificare.
+
+| Rezultat pe V1 | Delimitare inițială | Cu legăturile propuse |
+|---|---:|---:|
+| Intervale între bare pe portativ | 381 | 403 |
+| Ordonabile local | 172 | 183 |
+| Blocate | 209 | 220 |
+| Lectura locală corectă între opțiuni | 82 | 87 |
+| Lecturi unice locale conforme | 28 | 30 |
+| Evenimente în lecturi unice conforme | 143 | 156 |
+| Lecturi unice locale respinse | 16 | 15 |
+
+Pe W47, portativul cu indicele 3, traseul intermediar între barele 3 și 1 separă 13 evenimente în grupuri de 5 și 8. Ambele trec auditul ritmic local cu lectură unică. Toate cele 82 de potriviri locale anterioare se păstrează. Cu sincronizare strictă între portative, apar cinci potriviri și se pierd patru pe W27. Rezultatul inițial rămâne disponibil separat. Între barele 9 și 6 pe W27, patru portative admit 12 unități în comun. Portativul 6 admite 16 sau 20, cu 4 unități pe pătrime.
+
+În `conflicts`, pentru fiecare grup incompatibil, se retrage temporar câte un portativ din comparație și se păstrează fiecare total comun celorlalte, împreună cu indicii variantelor care îl susțin. Diferența semnată este totalul cerut minus durata locală. Cele 9 conflicte produc 28 de cereri condiționale de reverificare. Pot exista mai multe explicații pentru același conflict. Nicio cerere nu modifică evenimentele sau duratele originale.
+
+După generarea rezultatelor pen-beam-fringe se pot reproduce comparațiile astfel.
+
+```sh
+node integral/pen-bar-link-test.js
+node integral/score-system-bars-stage.js --pen-beam-fringe
+for flag in '' '--system-bars'; do
+	node integral/score-local-audit.js --pen-beam-fringe $flag
+	node integral/score-separator-audit.js --pen-beam-fringe $flag
+done
+node integral/score-system-bars-audit.js --pen-beam-fringe
+```

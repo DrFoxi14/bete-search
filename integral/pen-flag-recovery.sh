@@ -52,6 +52,10 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		node integral/score-local-audit.js "--$stage"
 		node integral/pen-beam-fringe-audit.js
 		node integral/score-separator-audit.js "--$stage"
+		node integral/score-system-bars-stage.js "--$stage"
+		node integral/score-separator-audit.js "--$stage" --system-bars
+		node integral/score-local-audit.js "--$stage" --system-bars
+		node integral/score-system-bars-audit.js "--$stage"
 	elif [ "$stage" = pen-flag-ownership ]; then
 		node integral/pen-flag-ownership-audit.js
 	elif [ "$stage" = pen-flag-bundle ]; then

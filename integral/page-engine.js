@@ -135,7 +135,7 @@ function processPage(graph,im,onStage){
 	const results=chains.chains.flatMap((c,k)=>c.pending.map(id=>partial(m,v,o,v.timeline.chains[k],c,id,omitted)))
 	const gap=v.systems.map((_,id)=>trial(r,m,v,id)).filter(Boolean)
 	for(const q of gap)q.continuation=continuation(v,chains.chains,q)
-	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
+	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,systemBars:require('./score-system-bars').systemBars(input,im,m),local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
 		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
 		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
 		partial:{results,unit:m.unit,conditional:true,reconstructed:false,

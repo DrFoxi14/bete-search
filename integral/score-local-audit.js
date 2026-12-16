@@ -4,6 +4,9 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
+const extended=process.argv.includes('--system-bars')
+const prefix=extended?'system-bars-':''
+const {project}=require('./score-system-bars')
 const {source,dir}=require('./score-source')
 const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
@@ -13,9 +16,12 @@ const reports=[],results={},trials=[],rejected=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
-	const m=read('fill'),v=read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
-	const r=data.relations,trace={}
-	assert.deepEqual(local(r,m),v)
+	const alt=extended&&read('systemBars')
+	const m=read('fill'),v=extended?alt.model:read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
+	const r=extended?project(data.relations,alt.links):data.relations,trace={}
+	const computed=local(r,m)
+	if(extended)computed.assumptions.push('continuous-carriers-extend-boundaries')
+	assert.deepEqual(computed,v)
 	const bounds=r.staves.reduce((n,t)=>n+Math.max(0,r.barlines.filter(b=>b.staves.includes(t.id)).length-1),0)
 	assert.equal(v.sides.length+v.blocked.length,bounds)
 	counts.bounds+=bounds
@@ -27,7 +33,7 @@ for(const page of pages){
 	const evaluation=evalPage(page,source,trace,{useInkPaths:true})
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	let inspect
-	const check=compare(data,trace,gt,m,v,v,{chords:true,inspect:q=>{inspect=q}})
+	const check=compare({...data,relations:r},trace,gt,m,v,v,{chords:true,inspect:q=>{inspect=q}})
 	const U=n=>(n.left+n.w/2)*r.frame.d[0]+(n.top+n.h/2)*r.frame.d[1]
 	const separators=gt.nodes.filter(n=>n.cls==='measureSeparator')
 	const marks=gt.nodes.filter(n=>/^(notehead|rest)/.test(n.cls))
@@ -127,4 +133,4 @@ for(const page of pages){
 	}
 }
 console.log({counts,results},trials)
-fs.writeFileSync(dir+'local-audit.json',JSON.stringify({counts,results,reports,trials,rejected}))
+fs.writeFileSync(dir+prefix+'local-audit.json',JSON.stringify({counts,results,reports,trials,rejected}))
