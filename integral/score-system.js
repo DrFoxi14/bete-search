@@ -114,7 +114,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
 			choices.push(...alternativesForFill)
 		}
-		if(signals.some(t=>t.source==='pen-ledger-ring'||t.source==='pen-row-events'||(t.source==='pen-flag-pair'||t.source==='pen-gap-return')&&t.kind==='ancoră-ambiguă')){
+		if(signals.some(t=>t.source==='pen-ledger-ring'||t.source==='pen-row-events'||['pen-flag-pair','pen-gap-return','pen-row-turn'].includes(t.source)&&t.kind==='ancoră-ambiguă')){
 			if(s.beams.length||s.beamCount||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id))throw Error('Conflicting ledger event')
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -198,7 +198,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-row-arc'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
+		if(t.source==='pen-row-arc'||t.source==='pen-rest-fork'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}

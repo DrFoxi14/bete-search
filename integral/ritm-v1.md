@@ -177,3 +177,26 @@ Cele 43 de evenimente includ cele 18 raportate separat în etapa precedentă. Î
 | Secvențe de portativ cu cel puțin o potrivire | 34 | 38 |
 
 Au trecut testele pe cele 364 de scene sintetice, verificarea asocierilor anterioare și eliminarea dovezilor pe copii ale imaginilor. Auditul final pentru domeniile fără steaguri păstrează toate cele 1.901 de variante de referință disponibile, inclusiv 29 expuse excluderii condiționate. Alte 117 lipsesc. Inventarul vechi nu conține tija nouă, deci numărul tijelor absente din acel inventar trece de la 142 la 143.
+
+## De la interval la tijă și la cerneala comună
+
+După etapa `pen-beam-seat`, rulează în ordine `sh integral/pen-row-turn.sh` și `sh integral/pen-rest-fork.sh`. Rezultatele sunt în `data/int-results/score-pen-rest-fork`. Imaginile și graful de cerneală rămân intacte. Motorul folosește rândurile inclusiv când un segment aparține și unui steag.
+
+Pe W-21, o buclă între două rânduri avea o lectură de cap gol. Noua ipoteză păstrează în istoric capul, tija și legătura veche. A doua structură are două ramuri, una cu traseu comun cu portativul. La ambele, masa de cerneală separată de tijă este un candidat unic între evenimentele vecine. Două furci cu traversări consecutive au fost verificate separat ca pauze de optime. Ambele păstrează posibilitatea de a lăsa cerneala neatribuită.
+
+| Verificare pe 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale / false | 2359 / 229 | 2361 / 228 |
+| Tije / false | 2239 / 206 | 2240 / 206 |
+| Legături cap–tijă distincte corecte / greșite | 2346 / 1 | 2348 / 1 |
+| Steaguri / false | 138 / 84 | 141 / 84 |
+| Grinzi / false | 650 / 16 | 650 / 16 |
+| Contacte tijă–grindă corecte / greșite | 1719 / 15 | 1719 / 15 |
+
+Cele două pauze corespund unor măști distincte. Ștergerea pe copii a fiecărui segment al probelor noi retrage propunerea respectivă. Testele pe scenele sintetice nu au produs propuneri suplimentare. Cele 1901 de variante de referință disponibile în auditul temporal fără steaguri rămân admisibile. Inventarul anterior omite acum 144 de tije candidate, inclusiv cea adăugată aici.
+
+În fișierele `*.note-context.json`, fiecare cerere include o combinație compatibilă a celorlalte portative în `witness`. Pentru fiecare total monofonic local, `mono` păstrează variantele, diferența cu semn și duratele necesare dacă se modifică un singur eveniment. Zero ar însemna retragerea lui. Diferența pozitivă poate însemna și o omisiune. Aceste calcule nu stabilesc metrul, nu validează compatibilitatea unei modificări cu grinzile și nu schimbă durata. Din 124 de cereri, 76 admit cel puțin un deficit. Cererile se pot suprapune.
+
+În graful final, 33 de tije solicită cap și 168 au mai multe capete candidate. Pentru semnele anterioare noi, ordinea singură dă 72 de asocieri compatibile, 75 incompatibile și 13 neconcludente. Subsetul prioritar are 41 compatibile și una neconcludentă. Pentru liniile izolate cu proprietar unic sunt 28 compatibile și 20 neconcludente. Pentru punctele posterioare sunt 145 compatibile și 19 neconcludente.
+
+Pe W-21, între barele interne 0 și 2, totalurile comune sunt 64 și 72 la 16 unități pe pătrime. Dacă repetăm ipotetic 64, portativele cu indicii 0 și 4 corespund fiecare în toate cele șapte evenimente. Indicii 3, 5 și 6 dau secvențe unice greșite în acest scenariu, iar pentru indicele 2 rămân alternative. Întregul interval rămâne deschis. Auditul comun păstrează 11 intervale condiționate cu 198 de evenimente distincte și 7 intervale în așteptare. Acesta este un subset al paginilor.

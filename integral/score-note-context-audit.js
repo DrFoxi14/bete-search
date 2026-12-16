@@ -9,7 +9,8 @@ const counts={},add=k=>counts[k]=(counts[k]||0)+1
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
-	const {graph,events,intervals}=read('note-context'),voices=read('voices')
+	const {graph,events,intervals,unit}=read('note-context'),voices=read('voices'),model=read('fill')
+	assert.equal(unit,model.unit)
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,source,trace,{useInkPaths:true})
@@ -53,6 +54,34 @@ for(const page of pages){
 		const sides=voices.systems[i].sides.map(j=>voices.sides[j])
 		for(const q of t.requests){
 			add('requests')
+			const side=sides.find(s=>s.staff===q.staff),peers=sides.filter(s=>s!==side)
+			const selected=new Map()
+			for(const [j,p] of peers.entries()){
+				const o=p.options[q.witness[j]]
+				assert.equal(o.ticks,q.ticks)
+				for(const [k,id] of p.ids.entries()){
+					if(selected.has(id))assert.equal(selected.get(id),o.picks[k])
+					selected.set(id,o.picks[k])
+				}
+			}
+			assert.deepEqual(new Set(q.mono.flatMap(g=>g.options)),new Set(side.options.flatMap((o,i)=>o.voices.length===1?[i]:[])))
+			if(q.mono.some(g=>BigInt(g.delta)>0n))add('possibleDeficit')
+			for(const group of q.mono){
+				assert.equal(BigInt(group.from)+BigInt(group.delta),BigInt(q.ticks))
+				const expected=new Set()
+				for(const index of group.options){
+					const o=side.options[index]
+					assert.equal(o.ticks,group.from)
+					const sum=side.events.reduce((v,id)=>v+BigInt(model.vars[id].choices[o.picks[side.ids.indexOf(id)]].ticks),0n)
+					assert.equal(String(sum),group.from)
+					for(const id of side.events){
+						const pick=o.picks[side.ids.indexOf(id)],e=model.vars[id]
+						const required=BigInt(q.ticks)-(sum-BigInt(e.choices[pick].ticks))
+						if(required>=0n)expected.add([id,pick,e.kind,e.ref,required].join())
+					}
+				}
+				assert.deepEqual(new Set(group.inspect.map(t=>[t.id,t.pick,t.kind,t.ref,t.required].join())),expected)
+			}
 			assert.equal(sides.filter(s=>!s.options.some(o=>o.ticks===q.ticks)).length,1)
 			assert(sides.some(s=>s.staff===q.staff&&!s.options.some(o=>o.ticks===q.ticks)))
 		}

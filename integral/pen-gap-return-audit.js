@@ -6,11 +6,12 @@ const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {compare}=require('./score-sequence-reference')
+const turn=process.argv.includes('--pen-row-turn')
 const seat=process.argv.includes('--pen-beam-seat')
 const {pixels}=require('./gap-mass')
 const arm=process.argv.includes('--pen-group-arm')
-const {candidates,apply}=require(seat?'./pen-beam-seat':arm?'./pen-group-arm':'./pen-gap-return')
-const stages=seat?['group-arm','beam-seat']:arm?['gap-return','group-arm']:['row-arc','gap-return']
+const {candidates,apply}=require(turn?'./pen-row-turn':seat?'./pen-beam-seat':arm?'./pen-group-arm':'./pen-gap-return')
+const stages=turn?['beam-seat','row-turn']:seat?['group-arm','beam-seat']:arm?['gap-return','group-arm']:['row-arc','gap-return']
 const root='data/int-results/',totals=[{},{}]
 assert.equal(pages.length,15)
 for(const page of pages){
@@ -30,11 +31,12 @@ for(const page of pages){
 		return {trace,e,d,m,checks}
 	})
 	const proofs=candidates(a.d,im)
-	const notes=arm||seat?0:proofs.length,branches=arm?proofs.length:0,relocated=seat?proofs.length:0
+	const relocated=seat?proofs.length:turn?proofs.filter(p=>p.prior).length:0
+	const notes=arm?0:proofs.length-relocated,branches=arm?proofs.length:0
 	for(const key of ['dots','bars','ledgers'])assert.deepEqual(a.e[key],b.e[key])
 	for(const key of ['heads','stems','beams']){
 		for(const [id,ref] of a.trace[key])assert.deepEqual(new Map(b.trace[key]).get(id),ref)
-		if(seat&&key==='heads')assert.equal(a.e.heads.fp.length,b.e.heads.fp.length+relocated)
+		if((seat||turn)&&key==='heads')assert.equal(a.e.heads.fp.length,b.e.heads.fp.length+relocated)
 		else assert.deepEqual(a.e[key].fp,b.e[key].fp)
 	}
 	for(const key of ['headStem','stemBeam']){
@@ -47,7 +49,7 @@ for(const page of pages){
 	assert.equal(b.e.beams.found,a.e.beams.found+branches)
 	assert.equal(b.e.stemBeam.recalled,a.e.stemBeam.recalled+branches+proofs.filter(p=>p.branch!=null).length)
 	assert.equal(a.e.flags.fp,b.e.flags.fp)
-	assert.equal(b.e.flags.found,a.e.flags.found+2*notes)
+	assert.equal(b.e.flags.found,a.e.flags.found+2*notes+(turn?relocated:0))
 	for(const id of a.e.flags.foundIds)assert(b.e.flags.foundIds.includes(id))
 	for(const old of a.checks)for(const match of old.matches){
 		const now=b.checks.find(q=>q.staff===old.staff&&q.bars.join()===old.bars.join())
@@ -55,7 +57,7 @@ for(const page of pages){
 	}
 	for(const p of proofs){
 		const r=b.d.relations
-		const stem=arm||seat?p.stem:r.signals.find(t=>t.source==='pen-gap-return'&&t.proof.stroke===p.stroke).stems[0]
+		const stem=turn?r.signals.find(t=>t.source==='pen-row-turn'&&t.proof.mass===p.mass).stems[0]:arm||seat?p.stem:r.signals.find(t=>t.source==='pen-gap-return'&&t.proof.stroke===p.stroke).stems[0]
 		const s=r.stems.find(t=>t.id===stem),h=gt.byId.get(new Map(b.trace.heads).get(s.heads[0]))
 		assert(h.out.includes(new Map(b.trace.stems).get(stem)))
 		const v=b.m.vars.find(t=>t.kind==='stem'&&t.ref===stem)
@@ -77,8 +79,18 @@ for(const page of pages){
 			for(const id of [child.id,p.parent])assert(new Map(b.trace.beams).get(id).some(i=>h.out.includes(i)))
 			for(const count of [1,2])assert(choices.some(t=>t.count===count))
 		}else{
-			assert(choices.some(t=>t.reading==='unassigned'))
-			for(const level of [1,2]){
+			if(turn){
+				const old=r.signals.find(t=>t.source==='pen-row-turn'&&t.stems.includes(stem)&&t.prior)
+				if(p.prior){
+					assert.deepEqual(old.prior.stem,a.d.relations.stems.find(q=>q.id===stem))
+					assert.deepEqual(old.prior.head,a.d.relations.heads.find(q=>q.id===p.prior.head))
+				}
+				const v=im.v.slice()
+				for(const [x,y] of pixels(a.d.res.graph.masses[p.mass]))v[y*im.width+x]=0
+				assert(!candidates(a.d,{...im,v}).some(t=>t.mass===p.mass))
+			}
+			if(!p.prior)assert(choices.some(t=>t.reading==='unassigned'))
+			for(const level of p.prior?[1]:[1,2]){
 				const found=b.trace.flagLinks.filter(([id,ref,k])=>id===stem&&k===level&&h.out.includes(ref))
 				assert.equal(found.length,1)
 				assert(gt.byId.get(found[0][1]).cls.startsWith(level===1?'flag8th':'flag16th'))

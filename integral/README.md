@@ -3722,3 +3722,7 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Șapte portative sincronizate pe W‑21
 
 [Trasee, variante concurente și auditul celor 43 de evenimente](ritm-v1.md#w21-intervalul-2--1-pe-toate-cele-șapte-portative). După `pen-row-arc`, rulează în ordine `sh integral/pen-gap-return.sh`, `sh integral/pen-group-arm.sh` și `sh integral/pen-beam-seat.sh`.
+
+### Tije, steaguri și pauze cu cerneală comună
+
+[Rezultate pe V1 și verificarea diferențelor ritmice](ritm-v1.md#de-la-interval-la-tijă-și-la-cerneala-comună)

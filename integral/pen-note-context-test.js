@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const {context}=require('./pen-note-context')
-const {review}=require('./score-note-context')
+const {review,residuals}=require('./score-note-context')
 for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
 	const n=[-d[1],d[0]],p=(x,y)=>[x*d[0]+y*n[0],x*d[1]+y*n[1]]
 	const point=(a,b)=>{const [x,y]=p(a,b);return {x,y}}
@@ -20,9 +20,9 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
 	assert.equal(c.signs[0].priority,1)
 	assert.equal(c.lines[0].priority,1)
 	assert.deepEqual(c.heads[1].after,[0])
-	const v={systems:[{bars:[0,1],sides:[0,1,2]}],sides:[0,1,2].map(staff=>({staff,events:staff?[]:[0],options:[{ticks:staff?'4':'3'}]}))}
+	const v={systems:[{bars:[0,1],sides:[0,1,2]}],sides:[0,1,2].map(staff=>({staff,ids:[],events:staff?[]:[0],options:[{voices:[[],[]],picks:[],ticks:staff?'4':'3'}]}))}
 	const check=()=>review(input,[{stem:1,options:[]}],{vars:[{kind:'stem',ref:1}]},v).intervals[0].requests
-	assert.deepEqual(check(),[{staff:0,ticks:'4',stems:[1],inspect:[1]}])
+	assert.deepEqual(check(),[{staff:0,ticks:'4',stems:[1],witness:[0,0],mono:[],inspect:[1]}])
 	v.sides[2].options=[]
 	assert.deepEqual(check(),[])
 	r.barlines=[]
@@ -40,3 +40,9 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
 	r.links.headStem.pop()
 	assert.deepEqual(context(input).stems[1].conflicts,[2])
 }
+
+const vars=['stem','rest'].map(kind=>({kind,ref:0,choices:[{ticks:'1'}]}))
+const side={ids:[0,1],events:[0,1],options:[{voices:[[0,1]],ticks:'2',picks:[0,0]}]}
+assert.deepEqual(residuals({vars},side,'3')[0].inspect.map(t=>t.required),['2','2'])
+assert.deepEqual(residuals({vars},side,'1')[0].inspect.map(t=>t.required),['0','0'])
+assert.deepEqual(residuals({vars},side,'0')[0].inspect,[])
