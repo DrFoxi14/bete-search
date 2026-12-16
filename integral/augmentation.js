@@ -3,7 +3,10 @@
 // within each chord, and no tuplets. Never derive a target from the group.
 function solve(group,signals,target=null){
 	if(group.issues.length||!group.events.length)return null
-	const events=group.events
+	return solveCounts(group.events.map(e=>({...e,count:e.beams.length})),signals,target)
+}
+function solveCounts(events,signals,target=null){
+	if(!events.length||events.some(e=>!Number.isSafeInteger(e.count)||e.count<0))throw Error('Invalid beam counts')
 	const blocked=reason=>({reason,duration:null})
 	const used=new Set(),domains=[]
 	for(const e of events){
@@ -31,14 +34,14 @@ function solve(group,signals,target=null){
 		domains.push([...counts])
 	}
 	// In quarter units, b beams and d dots give (2^(d+1)-1)/2^(b+d).
-	const scale=Math.max(...events.map((e,i)=>e.beams.length+Math.max(...domains[i])))
+	const scale=Math.max(...events.map((e,i)=>e.count+Math.max(...domains[i])))
 	const unit=1n<<BigInt(scale)
 	const format=n=>{
 		let den=unit
 		while(den>1n&&!(n&1n)){den>>=1n;n>>=1n}
 		return n+'/'+den
 	}
-	const values=events.map((e,i)=>domains[i].map(d=>((2n<<BigInt(d))-1n)<<BigInt(scale-e.beams.length-d)))
+	const values=events.map((e,i)=>domains[i].map(d=>((2n<<BigInt(d))-1n)<<BigInt(scale-e.count-d)))
 	const advance=(set,vs)=>new Set([...set].flatMap(a=>vs.map(b=>a+b)))
 	const left=[new Set([0n])],right=[new Set([0n])]
 	for(const vs of values)left.push(advance(left.at(-1),vs))
@@ -57,4 +60,4 @@ function solve(group,signals,target=null){
 		return {stem:e.stem,heads:e.heads,requiresFull:e.requiresFull,options,duration:null}
 	})}
 }
-module.exports={solve}
+module.exports={solve,solveCounts}
