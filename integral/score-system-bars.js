@@ -35,8 +35,8 @@ function conflicts(model){
 }
 function systemBars(input,im,m){
 	const links=candidates(input,im)
-	const model=local(project(input.relations,links),m)
+	const r=project(input.relations,links),model=local(r,m)
 	model.assumptions.push('continuous-carriers-extend-boundaries')
-	return {links,model,conflicts:conflicts(model),conditional:true,reconstructed:false}
+	return {links,model,flagTrial:require('./score-flag-trial').flagTrial(r,m),conflicts:conflicts(model),conditional:true,reconstructed:false}
 }
 module.exports={project,systemBars,conflicts}

@@ -239,7 +239,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-twins'||t.source==='pen-row-echo'||t.source==='pen-row-voices'||t.source==='pen-rest-junction'||t.source==='pen-gap-turn'||t.source==='pen-row-arc'||t.source==='pen-row-span'||t.source==='pen-rest-fork'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
+		if(t.source==='pen-flat-ports'||t.source==='pen-rest-twins'||t.source==='pen-row-echo'||t.source==='pen-row-voices'||t.source==='pen-rest-junction'||t.source==='pen-gap-turn'||t.source==='pen-row-arc'||t.source==='pen-row-span'||t.source==='pen-rest-fork'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -301,7 +301,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
 		}
 	}
-	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts',...(r.signals.some(t=>t.source==='pen-beam-witness'||t.source==='pen-group-fill')?['peer-beam-fill']:[]),...(r.signals.some(t=>t.source==='pen-exterior-sign'||t.source==='pen-exterior-cycles')?['exterior-signs-as-non-events']:[]),...(r.signals.some(t=>t.source==='pen-row-loop'&&t.proof.form==='natural')?['row-loop-as-accidental']:[]),'one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[]),...(r.signals.some(t=>t.source==='pen-group-review')?['alternative-group-review']:[])]}
+	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts',...(r.signals.some(t=>t.source==='pen-beam-witness'||t.source==='pen-group-fill')?['peer-beam-fill']:[]),...(r.signals.some(t=>t.source==='pen-exterior-sign'||t.source==='pen-exterior-cycles')?['exterior-signs-as-non-events']:[]),...(r.signals.some(t=>t.source==='pen-row-loop'&&t.proof.form==='natural')?['row-loop-as-accidental']:[]),...(r.signals.some(t=>t.source==='pen-flat-ports'&&t.proof.form==='flat')?['shared-ports-as-flat']:[]),'one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[]),...(r.signals.some(t=>t.source==='pen-group-review')?['alternative-group-review']:[])]}
 }
 function resolve(input,allowUnlinked=false,reviewFill=false){
 	const model=compile(input,allowUnlinked,reviewFill)

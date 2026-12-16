@@ -929,3 +929,26 @@ node integral/pen-row-voices-audit.js --twins
 ### Ipoteză respinsă în intervalul 15–20
 
 Am examinat tijele fără grinzi cu exact două capete atribuite exclusiv aceleiași tije pe același portativ, ale căror centre coincid cu centrele a două mase distincte. Douăsprezece perechi de mase au un nod comun. În 11 cazuri pe W40 și W46, centrele corespund unor capete pline reale. Separarea unei alterații pe baza nodului comun ar produce regresii. Pe W37, ambele centre aparțin bemolului 328. Numai aici masele împart și o muchie între două alte noduri. Este o observație pe lotul de dezvoltare, insuficientă pentru a demonstra identitatea muzicală. Etapa 126 păstrează în acest caz atribuirea anterioară.
+
+## Etapa 127 · Bemolul și o alternativă de steag
+
+În `pen-flat-ports`, cele două mase împart o joncțiune cu tija și o muchie separată, cu ambele capete incidente ambelor mase. Cerneala precedă un singur cap următor din măsură. Motorul propune o legătură cu un bemol și păstrează întreaga alternativă de acord în istoric. Separat, o bifurcație cu trei capete libere are aceeași distribuție a ramurilor față de rând ca o pauză de optime adiacentă. Pauza propusă păstrează opțiunea neatribuită.
+
+Pe W37, adnotările confirmă bemolul 328 asociat capului 339 și pauza 346. Pe cele 15 pagini, capetele false scad de la 187 la 185 și tijele false de la 180 la 179 prin segment, respectiv de la 175 la 174 prin traseu. Toate potrivirile anterioare se păstrează. Testul sintetic variază rotația, înclinarea și sensul de parcurgere în 24 de scene. Separat, șapte întreruperi ale suportului pe V1 retrag propunerea corespunzătoare.
+
+### Verificare condițională
+
+Modelul de bază păstrează 101 intervale cu lectura corectă disponibilă din 183 ordonabile cu bare extinse. În ramura separată `flagTrial`, o alternativă între notă și steag poate fi explorată dacă există o singură atribuire de steag, fără tije concurente, în interiorul acelorași bare. Tija trebuie să admită nivelul indicat. Alte conflicte rămân deschise. W38 are două propuneri de niveluri diferite pe aceeași tijă și a fost exclus din această ipoteză după ce auditul a găsit concurența. Nicio opțiune din modelul de bază nu este eliminată.
+
+Pe V1, cele trei atribuiri explorate corespund proprietarilor și nivelurilor din adnotări. Ramura condițională permite ordonarea a 185 de intervale din 403. Dintre ele, 102 admit lectura adnotată. Rămân 42 de lecturi locale unice, dintre care 35 confirmate cu 184 de evenimente. Nu se pierde nicio potrivire anterioară în evaluarea locală, paralelă sau uniformă.
+
+- Pe W37, portativul 2, intervalul 15–20 admite acum lectura adnotată cu cinci evenimente. Toate cele șase intervale consecutive admit secvența ritmică de referință. Durata uniformă lasă totalurile 24 și 28. În intervalul nou, acestea corespund secvențelor (4, 4, 4, 8, 4) și (4, 4, 8, 8, 4). Doar prima corespunde adnotărilor. Rezultatul nu certifică înălțimile și toate semnele.
+- Pe W45, portativul 0, intervalul 3–4 are 12 lecturi locale, toate incompatibile cu referința. Cele opt capete și pauza finală 444 sunt prezente. Pauza inițială 443 lipsește.
+
+```sh
+node integral/pen-flat-ports-test.js
+node integral/pen-row-voices-audit.js --ports
+node integral/score-flag-trial-test.js
+node integral/score-local-audit.js --pen-flat-ports --system-bars --flag-trial
+node integral/score-flag-trial-audit.js --pen-flat-ports
+```

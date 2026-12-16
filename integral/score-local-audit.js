@@ -5,7 +5,9 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const extended=process.argv.includes('--system-bars')
-const prefix=extended?'system-bars-':''
+const branch=process.argv.includes('--flag-trial')
+if(branch&&!extended)throw Error('Flag trial requires extended bars')
+const prefix=branch?'flag-trial-':extended?'system-bars-':''
 const {project}=require('./score-system-bars')
 const {source,dir}=require('./score-source')
 const {compare}=require('./score-sequence-reference')
@@ -17,11 +19,27 @@ assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
 	const alt=extended&&read('systemBars')
-	const m=read('fill'),v=extended?alt.model:read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
+	const trial=branch&&alt.flagTrial
+	const m=read('fill'),v=trial?trial.model:extended?alt.model:read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
 	const r=extended?project(data.relations,alt.links):data.relations,trace={}
 	const computed=local(r,m)
 	if(extended)computed.assumptions.push('continuous-carriers-extend-boundaries')
-	assert.deepEqual(computed,v)
+	assert.deepEqual(computed,extended?alt.model:v)
+	if(branch){
+		assert.deepEqual(require('./score-flag-trial').flagTrial(r,m),alt.flagTrial)
+		if(trial){
+			assert(trial.conditional&&!trial.reconstructed&&v.conditional&&!v.reconstructed)
+			for(const a of trial.assumptions){
+				assert(m.open.some(t=>t.reason==='note-or-flag'&&t.ref===a.alternative.ref))
+				const id=m.vars.findIndex(t=>t.kind==='stem'&&t.ref===a.owner)
+				assert(id>=0)
+				for(const s of v.sides.filter(s=>s.events.includes(id)))for(const o of s.readings){
+					const pick=o.events.find(e=>e.id===id).pick
+					assert.equal(m.vars[id].choices[pick].flag,a.flags)
+				}
+			}
+		}
+	}
 	const bounds=r.staves.reduce((n,t)=>n+Math.max(0,r.barlines.filter(b=>b.staves.includes(t.id)).length-1),0)
 	assert.equal(v.sides.length+v.blocked.length,bounds)
 	counts.bounds+=bounds

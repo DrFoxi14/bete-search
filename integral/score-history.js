@@ -20,8 +20,8 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 					retired.push({symbol:t.symbol,event})
 				}
 			}
-			for(const [source,base] of [['pen-return-cell','pen-common'],['pen-prefix','pen-return-cell'],['pen-prefix-chain','pen-prefix'],['pen-rest-ports','pen-prefix-chain']]){
-				const changed=r.signals.filter(t=>t.source===source)
+			for(const [source,base] of [['pen-return-cell','pen-common'],['pen-prefix','pen-return-cell'],['pen-prefix-chain','pen-prefix'],['pen-rest-ports','pen-prefix-chain'],['pen-flat-ports','pen-rest-twins']]){
+				const changed=r.signals.filter(t=>t.source===source&&(source!=='pen-flat-ports'||t.proof.form==='flat'))
 				if(!changed.length)continue
 				const baseline=history(base)
 				for(const t of changed)for(const stem of t.prior.stems){
