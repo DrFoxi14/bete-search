@@ -2627,3 +2627,11 @@ Rulare cu `sh integral/system-boundaries.sh` după `mass-shaft-path`. Etapa prop
 Pe V1 localizările cresc de la 255 la 260 din 309, cu aceleași 17 false. Suprapunerea eșantioanelor nu măsoară acoperirea întregii măști. Pe W-07 arhivăm duratele a două capete, iar pe W-38 pe cele ale altor șase. Aceste valori devin nule în graful curent. Auditul compară integral ieșirile ritmice pe fiecare pagină și verifică absența evenimentelor pentru proprietarii contestați. Rămân 316/471 componente complete structural și 180 grupuri verificate ritmic. Testele includ 23 de întreruperi de cerneală, inversarea muchiilor, 15 transpuneri, revendicarea trăsăturii de către un simbol și restaurarea exactă.
 
 Raportul `data/int-results/system-boundaries.json` descrie propunerile. Inventarul separat `data/int-results/system-boundaries-misses.json` reține primitivele cu cele mai multe eșantioane în masca fiecărei bare lipsă. Sunt 34 libere, 14 folosite la tije și una la o grindă, fără egalități. Aceste numărători nu decid identitatea muzicală. Pentru bara 611 de pe W-38 o întrerupere separă traseul de ultimul rând.
+
+### Bare cu martori laterali pe fiecare rând
+
+Rulare cu `sh integral/row-boundaries.sh` după `system-boundaries`. Identificăm un drum unic între joncțiunile exterioare. Fiecare rând trebuie să aibă o ramură proprie în afara drumului, cu cerneală verificată. O joncțiune revendicată de două rânduri nu dovedește ordinea lor. Păstrăm pintenii liberi de pe aceeași trăsătură. Respingem revendicările de simboluri și protejăm tijele cu legături la grinzi.
+
+Testarea fără protecția tijelor a expus trei tije reale pe W-04 și W-47 cu aceeași structură. O tijă izolată rămâne interpretare concurentă pentru bara 142 de pe W-33. Am suspendat durata capului 36 și am păstrat semnalul de punte deschisă.
+
+Pe V1 barele cresc de la 260 la 266/309 cu aceleași 17 false. Localizările noi sunt 142, 168 și 174 pe W-33, 453 pe W-40 și 44 și 48 pe W-48. Verificări cu 26 de întreruperi, 30 de retrageri individuale ale martorilor, 15 transpuneri, inversarea muchiilor și restaurare exactă. Ieșirile ritmice sunt identice. Raport în `data/int-results/row-boundaries.json`.

@@ -18,7 +18,7 @@ for(const page of pages){
 		const U=((x1+x2)*r.frame.d[0]+(y1+y2)*r.frame.d[1])/2
 		const u=Object.fromEntries(r.staves.filter(s=>staves.includes(s.id)).map(s=>[s.id,(U-s.U0)/s.S]))
 		const id=1+Math.max(-1,...r.barlines.map(t=>t.id))
-		r.barlines.push({id,lineId:line,lineIds:[line],staves,x1,y1,x2,y2,U,u,thickness,multi:true,hypothesis:true,proof})
+		r.barlines.push({id,lineId:line,lineIds:[line],staves,x1,y1,x2,y2,U,u,thickness,multi:staves.length>1,hypothesis:true,proof})
 		// A numeric duration that depends on a contested owner is not a
 		// musical conclusion. Archive it even when a group already abstains.
 		const contested=new Set([...shafts,...r.beams.filter(b=>claims.includes(b.id)).flatMap(b=>b.stems)])
@@ -32,7 +32,7 @@ for(const page of pages){
 		r.staffSignals.push({previous,kind:'limită-candidată',barline:id,staves,competingBeams:claims,competingStems:shafts,hypothesis:true,
 			note:shafts.length?'Traseu revendicat și de o tijă. Delimitarea măsurilor rămâne deschisă.':
 				claims.length?'Traseu revendicat și de o grindă. Delimitarea măsurilor rămâne deschisă.':
-				'Traseu comun mai multor portative. Funcția limitei și întinderea măsurilor rămân deschise.'})
+				'Traseu cu incidențe ordonate pe portativ. Funcția limitei și întinderea măsurilor rămân deschise.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

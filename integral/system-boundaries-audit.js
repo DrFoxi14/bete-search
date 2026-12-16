@@ -10,7 +10,7 @@ const {stages,detect,name}=require('./beam-stages').select('system-boundaries')
 const root='data/int-results/'
 const read=s=>JSON.parse(fs.readFileSync(root+s+'.json','utf8'))
 const report=[],counts=stages.map(()=>({found:0,gt:0,fp:0}))
-let cuts=0
+let cuts=0,withdrawn=0
 for(const page of pages){
 	const [a,b]=stages.map((s,i)=>{
 		const dir=root+'integral-'+s,trace={},e=evalPage(page,dir,trace),c=counts[i]
@@ -77,6 +77,38 @@ for(const page of pages){
 			cut(l.points)
 			for(const t of p.extensions)cut(ctx.g.edges.find(e=>e.id===t.edge).points)
 		}
+		if(p.mode==='row-branches'){
+			assert.equal(bar.multi,false)
+			for(const stemId of p.shafts){
+				const s=old.stems.find(t=>t.id===stemId)
+				assert.deepEqual(s.beams,[])
+				assert(!old.beams.some(t=>t.stems.includes(stemId)))
+				assert(!old.links.beamStem.some(t=>t.stemId===stemId))
+				old.links.beamStem.push({stemId,beamId:-1})
+				reject()
+				old.links.beamStem.pop()
+			}
+			assert.equal(bar.staves.length,1)
+			const staff=old.staves.find(s=>s.id===bar.staves[0])
+			assert.deepEqual(p.marks.map(m=>m.row),staff.rows.map((_,j)=>staff.id+'/'+j))
+			assert.equal(new Set(p.marks.map(m=>m.site)).size,p.marks.length)
+			for(const m of p.marks){
+				const branches=m.branches.map(i=>ctx.g.edges.find(e=>e.id===i))
+				assert(branches.length)
+				const saved=branches.map(e=>e.lineIds)
+				for(const e of branches){
+					assert(!p.edges.includes(e.id)&&[e.a,e.b].includes(m.site))
+					assert(e.lineIds.some(i=>ctx.rows.get(i)===m.row))
+					e.lineIds=e.lineIds.filter(i=>ctx.rows.get(i)!==m.row)
+				}
+				assert(!detect(index(a.input),im).some(q=>q.line===p.line))
+				for(const [i,e] of branches.entries())e.lineIds=saved[i]
+				withdrawn++
+			}
+			old.symbols.push({edges:p.edges})
+			reject()
+			old.symbols.pop()
+		}
 		old.symbols.push({lineIds:[p.line]})
 		reject()
 		old.symbols.pop()
@@ -100,6 +132,6 @@ for(const page of pages){
 const [prior,next]=stages.map(s=>read('rhythm-census-'+s))
 for(const k of ['sum','report','reference'])assert.deepEqual(next[k],prior[k])
 assert(report.length&&cuts)
-const result={counts,report,cuts}
+const result={counts,report,cuts,withdrawn}
 fs.writeFileSync(root+name+'.json',JSON.stringify(result,null,'\t'))
 console.log(result)
