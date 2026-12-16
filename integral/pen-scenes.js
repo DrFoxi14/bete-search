@@ -37,6 +37,11 @@ function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false,shift=0,lean=0}
 		line([x+12,y],tip)
 	}
 	note(85,215+shift,85)
+	if(kind==="three"||kind==="four"){
+		note(145,185+shift,85)
+		note(205,215+shift,85)
+		if(kind==="four")note(265,185+shift,85)
+	}
 	if(kind==='pair'||kind==='split'){
 		note(218,185+shift,85+slope)
 		part='beam'

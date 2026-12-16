@@ -182,7 +182,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'){
+		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
