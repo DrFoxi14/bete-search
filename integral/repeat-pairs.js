@@ -1,4 +1,5 @@
 'use strict'
+const {supported}=require('./anchor-cycle')
 const {isolated}=require('./chord-dots')
 const {detachedEdge}=require('./node-ink')
 const {evidence}=require('./beam-lanes')
@@ -11,23 +12,32 @@ function repeats(ctx,im){
 	const edges=g.edges.filter(e=>[e.a,e.b].every(v=>g.nodes[v].degree===1&&!g.nodes[v].masses.length))
 	const out=[],cache=new Map()
 	for(const a of r.barlines)for(const b of r.barlines){
-		if(a.U>=b.U)continue
+		const shared=a.lineId===b.lineId
+		if(shared?a.id>=b.id:a.U>=b.U)continue
 		const common=sorted(a.staves.filter(s=>b.staves.includes(s)))
-		if(!common.length)continue
+		if(!shared&&!common.length)continue
+		if(shared){
+			if(common.length||!a.staves.length||!b.staves.length)continue
+			const line=ctx.raw.get(a.lineId)
+			if(!line||line.gaps||!supported([{a:0,b:0,points:line.points}],[{pixels:[]}],im))continue
+		}
 		const all=sorted([...a.staves,...b.staves])
 		const hs=r.heads.filter(h=>all.includes(h.staff))
 		const bars=r.barlines.filter(q=>q!==a&&q!==b&&q.staves.some(i=>all.includes(i)))
-		const between=u=>u>=a.U&&u<=b.U
+		const between=u=>u>=Math.min(a.U,b.U)&&u<=Math.max(a.U,b.U)
 		if(hs.some(h=>between(U(h)))||bars.some(q=>between(q.U)))continue
 		for(const side of ['before','after']){
 			const pairs=[]
+			if(shared&&[...hs.map(U),...bars.map(t=>t.U)].some(u=>side==='before'?u>a.U:u<a.U))continue
 			for(const staff of all){
 				const {rows}=r.staves.find(t=>t.id===staff)
 				const band=p=>rows.filter(l=>V(p)>l.a+l.b*U(p)).length
 				const center=(rows.length-1)/2
 				const stops=[...hs.filter(h=>h.staff===staff).map(U),...bars.filter(t=>t.staves.includes(staff)).map(t=>t.U)]
-				const left=side==='before'?Math.max(...stops.filter(u=>u<a.U)):b.U
-				const right=side==='after'?Math.min(...stops.filter(u=>u>b.U)):a.U
+				const first=shared&&!a.staves.includes(staff)?b.U:a.U
+				const last=shared?first:b.U
+				const left=side==='before'?Math.max(...stops.filter(u=>u<first)):last
+				const right=side==='after'?Math.min(...stops.filter(u=>u>last)):first
 				if(!Number.isFinite(left)||!Number.isFinite(right))continue
 				const inside=p=>U(p)>left&&U(p)<right&&band(p)>0&&band(p)<rows.length
 				const free=masses.filter(inside)
@@ -38,12 +48,14 @@ function repeats(ctx,im){
 					const m=cache.get(e.id)
 					if(m&&inside(m))free.push(m)
 				}
-				const items=free.filter(m=>band(m)===center||band(m)===center+1)
+				const items=free.sort((p,q)=>side==='before'?U(q)-U(p):U(p)-U(q)).slice(0,2)
 				if(items.length!==2)continue
-				// Other spaces may contain an earlier independent dot reading.
+				// Keep independent readings only when their entire ink precedes
+				// the pair in the order towards the bar.
+				const bounds=m=>m.runs.flatMap(([y,l,z])=>[U({x:l,y}),U({x:z,y})])
 				const outside=free.filter(m=>!items.includes(m))
 				if(outside.some(m=>m.sourceEdge!=null||
-					!items.every(p=>side==='before'?U(m)<U(p):U(m)>U(p))||
+					!items.every(p=>side==='before'?Math.max(...bounds(m))<Math.min(...bounds(p)):Math.min(...bounds(m))>Math.max(...bounds(p)))||
 					!r.signals.some(t=>t.kind==='punct-ambiguu'&&t.items?.length===1&&
 						t.items[0].kind==='masă'&&t.items[0].id===m.id)))continue
 				items.sort((p,q)=>band(p)-band(q))
@@ -55,10 +67,11 @@ function repeats(ctx,im){
 				})
 				if(marks.some(m=>!m||r.symbols.some(t=>m.kind==='masă'?t.masses?.includes(m.id):t.edges?.includes(m.edge))))continue
 				const claims=r.signals.filter(t=>t.items?.some(i=>marks.some(m=>i.kind===m.kind&&i.id===m.id)))
+				if(shared&&claims.length)continue
 				if(claims.some(t=>t.kind!=='punct-ambiguu'||t.items.length!==1))continue
 				pairs.push({staff,marks,outside:sorted(outside.map(m=>m.id))})
 			}
-			if(common.every(i=>pairs.some(p=>p.staff===i)))out.push({bars:[a.id,b.id],side,pairs})
+			if((shared?all:common).every(i=>pairs.some(p=>p.staff===i)))out.push({bars:[a.id,b.id],shared,side,pairs})
 		}
 	}
 	const keys=t=>t.pairs.flatMap(p=>p.marks.map(m=>m.kind+'/'+m.id))

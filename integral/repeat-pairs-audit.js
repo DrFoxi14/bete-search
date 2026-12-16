@@ -48,12 +48,13 @@ for(const page of pages){
 			return hit
 		})
 		const bars=t.proof.bars.map(i=>{
-			if(barHits.has(i))return barHits.get(i)
 			const bar=r.barlines.find(q=>q.id===i)
+			if(barHits.has(bar.lineId))return barHits.get(bar.lineId)
 			const match=unique(lines.find(l=>l.id===bar.lineId).points.map(p=>p.map(Math.round)),'barline')
-			barHits.set(i,match)
+			barHits.set(bar.lineId,match)
 			return match
 		})
+		assert.equal(bars[0].id===bars[1].id,t.proof.shared)
 		const anchor=bars[t.proof.side==='before'?0:1]
 		const targets=[...dots,anchor].map(t=>t.id)
 		const groups=nodes.filter(n=>n.cls==='repeat'&&targets.every(i=>n.out.includes(i)&&byId.get(i).in.includes(n.id)))
@@ -64,7 +65,7 @@ for(const page of pages){
 			r.signals[i]=prior
 			removed.push(i)
 		}
-		report.push({page,group:groups[0].id,dots,bars,side:t.proof.side})
+		report.push({page,group:groups[0].id,dots,bars:[...new Set(bars)],side:t.proof.side,shared:t.proof.shared})
 		sum.dots+=dots.length
 		for(const bar of bars)if(groups[0].out.includes(bar.id)){
 			assert(byId.get(bar.id).in.includes(groups[0].id))

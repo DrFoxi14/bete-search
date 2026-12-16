@@ -22,6 +22,15 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const present=()=>run().find(q=>q.bars.join()===t.bars.join()&&q.side===t.side)
+		if(t.shared){
+			const bar=r.barlines.find(q=>q.id===t.bars[0])
+			const line=input.res.lines.find(q=>q.id===bar.lineId)
+			const [x,y]=line.points[0].map(Math.round),k=y*im.width+x,v=im.v[k]
+			assert(v)
+			im.v[k]=0
+			assert(!present())
+			im.v[k]=v
+		}
 		for(const id of t.bars){
 			const b=r.barlines.find(q=>q.id===id),old=b.staves
 			b.staves=[]
