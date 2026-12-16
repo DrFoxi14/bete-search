@@ -13,6 +13,9 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
 		open.push({staff,reason,ref,range})
 	}
+	for(const t of r.signals)if(t.source==='pen-common'){
+		for(const staff of t.staves)block(staff,'unresolved-mark',t.symbol,[U(t.prior.head)])
+	}
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]

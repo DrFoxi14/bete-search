@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {dir,source}=require('./score-source')
 const {evidence}=require('./score-evidence')
-const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
+const hasTurns=['--pen-turn','--pen-span','--pen-crossing','--pen-overhang','--pen-shared-tip','--pen-flag-run','--pen-island','--pen-common','--pen-lenses','--pen-fragment','--pen-chord-corner'].some(t=>process.argv.includes(t))
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
@@ -14,6 +14,18 @@ for(const page of pages){
 			const retired=r.signals.filter(t=>t.source==='pen-turn').map(t=>({
 				symbol:t.symbol,event:previous.find(e=>e.stem===t.proof.stem)
 			}))
+			if(r.signals.some(t=>t.source==='pen-common')){
+				const baseline=JSON.parse(fs.readFileSync('data/int-results/score-pen-lenses/'+page+'.evidence.json','utf8'))
+				for(const t of r.signals.filter(q=>q.source==='pen-common')){
+					const event=baseline.find(e=>e.stem===t.prior.stem.id)
+					if(!event)throw Error('Missing competing event')
+					const second=result.find(e=>e.stem===t.prior.second.id)
+					const unassigned=baseline.find(e=>e.stem===t.prior.second.id)
+					if(!second||!unassigned||unassigned.heads.length)throw Error('Missing unassigned shaft')
+					second.priorAnchor={symbol:t.symbol,event:unassigned}
+					retired.push({symbol:t.symbol,event})
+				}
+			}
 			fs.writeFileSync(dir+page+'.retired.json',JSON.stringify(retired))
 		}
 		const changed=r.signals.filter(t=>t.source==='pen-reversal')

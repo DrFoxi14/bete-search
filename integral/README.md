@@ -3275,3 +3275,21 @@ Pe intervalul afectat, opțiunile de voci cresc de la 4 la 34, inclusiv
 toate cele anterioare. În modelul de dovezi, 1854 din 2001 de tije
 evaluabile admit lectura de referință, față de 1850 din 1999. Cele
 147 de lecturi absente și ambiguitățile rămân deschise.
+
+### Cap comun și semn concurent
+
+După pen-lenses, rulați `sh integral/pen-common.sh`. Două trasee
+disjuncte ajung la noduri diferite ale aceleiași mase. La capătul
+opus al unuia dintre ele, o ramură se întoarce în a doua masă.
+Primitiva declarată tijă pentru aceasta nu unește singură capetele
+declarate. Cerneala rămâne integrală. Interpretarea de semn nedecis
+blochează închiderea ritmică locală pe portativele candidate. În
+semnal se păstrează inventarul înlocuit, iar în rezultatele muzicale
+se păstrează evenimentul concurent și alternativa fără cap atribuit.
+
+Pe W-46, referința identifică semnul drept p dintr-o indicație dinamică.
+Motorul nu pretinde identificarea literei. Pe V1, legăturile cap–tijă
+corecte cresc de la 2322 la 2323, capetele false scad de la 253 la 252,
+iar tijele false de la 234 la 233. Rămân 2344 capete și 2222 tije
+localizate corect. Lectura de referință este disponibilă pentru 1855
+din 2002 tije evaluabile, fără excluderi în modelul de dovezi.
