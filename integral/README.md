@@ -2318,3 +2318,9 @@ Pe W-07 capul 63 trece de pe arcul de frazare 586 pe capul mic 172, cu 20/20 eș
 | Legături neverificabile | 331 | 329 |
 
 Auditul `data/int-results/gap-row.json` separă acum principalele de capetele mici după clasa adnotată. Ambele legături sunt verificate. Testele acoperă 15 întreruperi, rezervarea concurentă a trăsăturii, inversări, transpuneri și restaurarea intrării. Aceleași 56 de grupuri cu 149 de evenimente condiționale și zero erori în acest subset. Cele trei etape de corectare a capetelor au fost evaluate pe aceleași 15 pagini folosite la analiză. Rezultatele nu măsoară generalizarea la alți autori.
+
+#### Contact cu un portativ alternativ
+
+Actualizare a etapei `gap-row`. Un rând al altui portativ este admis numai dacă semnalul unic de portativ ambiguu enumeră ambele portative pentru aceeași pereche cap–tijă și include chiar rândul de contact în incidențele tijei. Pozițiile anterioare, calculate din centrul de pe arc, trec în istoric. Noul cap are `staff: null`, cu cele două opțiuni păstrate. Contactul geometric singur nu atribuie portativul muzical.
+
+Pe W-27, 28/28 eșantioane sunt în masca 32. Arcul 404 rămâne neidentificat. Față de versiunea anterioară a acestei etape, totalul V1 crește de la 2291 la 2292 capete principale și de la 2268 la 2269 legături principale cap–tijă. Localizările false scad de la 293 la 292, legăturile neverificabile de la 329 la 328. Rămâne o legătură greșită. Cele trei recuperări ale etapei trec 25 de întreruperi și 15 transpuneri. Testele retrag propunerea la eliminarea portativului alternativ, eliminarea incidenței sau duplicarea semnalului. Aceleași 149 de evenimente condiționale cu zero erori.

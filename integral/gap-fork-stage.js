@@ -24,6 +24,16 @@ for(const page of pages){
 		const before={head:r.heads[hi],link:r.links.headStem[li],signal:r.signals[si],records:structuredClone(records)}
 		r.heads[hi]={id,x:mean(xs),y:mean(ys),size:[extent(xs),extent(ys)],staff:s.staff,stems:[s.id],
 			hypothesis:true,duration:null,alternatives:[{fill:'unresolved'}]}
+		if(p.staffChoices){
+			const i=r.signals.findIndex(q=>q.kind==='portativ-ambiguu'&&q.heads?.includes(id))
+			const q=r.signals[i]
+			before.staff=q
+			r.heads[hi].staff=null
+			r.heads[hi].staffChoices=p.staffChoices
+			r.signals[i]={kind:q.kind,heads:q.heads,stems:q.stems,staves:q.staves,readings:q.readings,
+				incidence:q.incidence,contactRow:p.level,hypothesis:true,
+				note:'Contact fizic cu rândul. Portativul muzical și pozițiile rămân deschise după relocalizare.'}
+		}
 		r.links.headStem[li]={stemId:s.id,headId:id,contact:name,hypothesis:true}
 		for(const u of records)if((p.mass!=null||u.edges.some(i=>p.body.includes(i)))&&!u.touches.heads.includes(id))u.touches.heads.push(id)
 		const kind=p.level?'ramură-pe-portativ':p.mass!=null?'masă-între-fragmente':'ramură-pe-linie-suplimentară'

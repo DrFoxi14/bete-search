@@ -59,6 +59,18 @@ for(const page of pages){
 		}
 		if(p.level){
 			const saved=r.signals
+			if(p.staffChoices){
+				const q=saved.find(t=>t.kind==='portativ-ambiguu'&&t.heads.includes(p.head))
+				const {staves,incidence}=q
+				q.staves=staves.filter(i=>!p.level.startsWith(i+'/'))
+				reject()
+				q.staves=staves
+				q.incidence={...incidence,rows:incidence.rows.filter(pair=>pair.join('/')!==p.level)}
+				reject()
+				q.incidence=incidence
+				r.signals=[...saved,q]
+				reject()
+			}
 			r.signals=[...saved,{reservedLines:p.lines}]
 			reject()
 			r.signals=saved

@@ -51,6 +51,17 @@ for(const page of pages){
 		assert(hits)
 		if(n.cls==='noteheadFullSmall')small++
 		report.push({page,cls:n.cls,ref:n.id,prior:fp,hits,total:points.length})
+		if(p.staffChoices){
+			const i=r.signals.findIndex(q=>q.kind==='portativ-ambiguu'&&q.heads?.includes(h.id))
+			const q=r.signals[i]
+			assert.equal(h.staff,null)
+			assert.deepEqual(h.staffChoices,t.before.staff.staves)
+			assert.deepEqual(q.staves,t.before.staff.staves)
+			assert.deepEqual(q.readings,t.before.staff.readings)
+			assert.equal(q.contactRow,p.level)
+			assert(!q.given&&!q.alternatives&&h.pos==null)
+			r.signals[i]=t.before.staff
+		}
 		r.heads[r.heads.indexOf(h)]=t.before.head
 		r.links.headStem[r.links.headStem.findIndex(q=>q.headId===p.head)]=t.before.link
 		r.signals[r.signals.indexOf(t)]=t.before.signal

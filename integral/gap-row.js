@@ -28,7 +28,14 @@ function forks(ctx,im){
 			const side=sides.find(e=>e!==bridge),w=other(bridge,root)
 			if(incident[w].length!==3||g.nodes[w].masses.length||nodes[0].masses.length)continue
 			const levels=labels(side)
-			if(levels.length!==1||!levels[0].startsWith(s.staff+'/'))continue
+			if(levels.length!==1)continue
+			const conflicts=r.signals.filter(q=>q.kind==='portativ-ambiguu'&&q.heads?.includes(head))
+			const [staff,row]=levels[0].split('/').map(Number)
+			if(conflicts.length){
+				const [q]=conflicts
+				if(conflicts.length!==1||q.heads.length!==1||q.stems?.length!==1||q.stems[0]!==stem)continue
+				if(!q.staves.includes(staff)||!q.staves.includes(s.staff)||!q.incidence?.rows?.some(([i,j])=>i===staff&&j===row))continue
+			}else if(staff!==s.staff)continue
 			const [level]=levels,back=incident[w].filter(e=>e!==bridge&&labels(e).includes(level))
 			if(back.length!==1)continue
 			const arm=incident[w].find(e=>e!==bridge&&e!==back[0]),tip=other(arm,w)
@@ -42,7 +49,8 @@ function forks(ctx,im){
 			if(r.symbols.some(q=>q.lineIds?.includes(lines[0])||q.edges?.some(i=>body.includes(i))))continue
 			const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&u.edges?.some(i=>body.includes(i)))
 			if(records.some(u=>u.class||r.signals.some(q=>q.items?.some(m=>m.id===u.id&&m.kind===u.kind))))continue
-			out.push({stem,head,root,branch:w,lines,body,support,shaft:ids([...shaft]),records:ids(records),level})
+			out.push({stem,head,root,branch:w,lines,body,support,shaft:ids([...shaft]),records:ids(records),level,
+				...(conflicts.length?{staffChoices:[...conflicts[0].staves]}:{})})
 		}
 	}
 	return out.filter(p=>!out.some(q=>p!==q&&(p.head===q.head||p.lines.some(i=>q.lines.includes(i))))).sort((a,b)=>a.stem-b.stem)
