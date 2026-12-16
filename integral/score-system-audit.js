@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {subsystem}=require('./score-equations')
 const {compile,models}=require('./score-system')
-const dir='data/int-results/score-system/',source='data/int-results/integral-ledger-fragments'
+const {source,dir}=require('./score-source')
 const read=p=>JSON.parse(fs.readFileSync(p+'.json','utf8'))
 const report=[]
 for(const {suffix,allowUnlinked,reviewFill} of models){
@@ -14,7 +14,7 @@ for(const {suffix,allowUnlinked,reviewFill} of models){
 		conflicts:0,empty:0,cores:0,witnesses:0,narrowed:0,checked:0,excludedTruth:0,priorMismatch:0,priorAbsent:0}
 	const conflicts=[],errors=[],intervals=[]
 	for(const page of pages){
-		const input=read(source+'/'+page),r=input.relations,b=input.brain
+		const input=read(source+'/'+page),r=input.relations,b=input.priorBrain||input.brain
 		const data=read(dir+page+suffix)
 		const model=compile(input,allowUnlinked,reviewFill),{vars,rows}=model
 		const {components,status,reconstructed,independent,...stored}=data

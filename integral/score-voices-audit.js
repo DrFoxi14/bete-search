@@ -5,7 +5,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {join}=require('./score-voices')
-const dir='data/int-results/score-system/'
+const {source,dir}=require('./score-source')
 const read=p=>JSON.parse(fs.readFileSync(dir+p+'.json','utf8'))
 const baseline=read('audit').find(t=>t.stats.reviewFill)
 const counts={pages:0,pairs:0,mono:0,poly:0,systems:0,monoSystems:0,polySystems:0,chains:0,solvedChains:0,options:0,comparable:0,referenceMono:0,referencePoly:0}
@@ -15,7 +15,7 @@ for(const page of pages){
 	counts.pages++
 	const m=read(page+'.fill'),v=read(page+'.voices')
 	const trace={}
-	evalPage(page,'data/int-results/integral-ledger-fragments',trace)
+	evalPage(page,source,trace)
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const heads=new Map(trace.heads),stems=new Map(trace.stems)
 	assert.equal(v.reconstructed,false)
@@ -33,7 +33,7 @@ for(const page of pages){
 		})?[i]:[])
 	}
 	const known=m.vars.map(truth)
-	const {relations:r}=JSON.parse(fs.readFileSync('data/int-results/integral-ledger-fragments/'+page+'.json','utf8'))
+	const {relations:r}=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8'))
 	const staffOf=n=>n.out.filter(i=>byId.get(i).cls==='staff')
 	const matches=new Map()
 	for(const st of r.staves){

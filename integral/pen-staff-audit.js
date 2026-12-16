@@ -10,11 +10,13 @@ const {compile}=require('./score-system')
 const {candidates}=require('./pen-staff')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
+const incidence=process.argv.includes('--pen-incidence')
+const stages=incidence?['pen-staff','pen-incidence']:['pen-ledgers','pen-staff']
 const totals=[{},{}],changes=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const [a,b]=['pen-ledgers','pen-staff'].map((name,i)=>{
+	const [a,b]=stages.map((name,i)=>{
 		const dir='integral-'+name,trace={},e=evalPage(page,root+dir,trace),input=read(dir+'/'+page)
 		const heads=new Map(trace.heads),stems=new Map(trace.stems),correct=new Set(),wrong=new Set()
 		for(const h of input.relations.heads){
@@ -48,6 +50,35 @@ for(const page of pages){
 	assert(b.e.heads.fp.length<=a.e.heads.fp.length)
 	assert.deepEqual(a.stems,b.stems)
 	for(const k of ['beams','bars','stems','stemBeam','flags','ledgers'])assert.deepEqual(a.e[k],b.e[k],k)
+	if(incidence){
+		const {options}=require('./pen-incidence')
+		assert.deepEqual(options(old),added.map(t=>t.proof))
+		assert(!options(r).length)
+		const model=compile(b.input)
+		for(const {kind,proof:p,prior} of added){
+			assert.equal(kind,'lectură-incidență')
+			assert.equal(p.assumption,'no-cross-staff')
+			assert(p.conditional)
+			assert.deepEqual(prior.stem,old.stems.find(s=>s.id===p.stem))
+			for(const id of p.staves)assert(model.open.some(q=>q.reason==='staff-choice'&&q.staff===id&&q.ref===p.stem))
+			for(const h of prior.heads){
+				assert.deepEqual(h,old.heads.find(q=>q.id===h.id))
+				if(h.staff===p.staff)continue
+				const selected=r.heads.find(q=>q.id===h.id)
+				assert(selected.hypothesis&&selected.duration===null&&selected.pos===undefined)
+				assert.equal(selected.staff,p.staff)
+				changes.push({page,stem:p.stem,head:h.id,from:h.staff??null,to:p.staff,
+					target:b.heads.get(h.id)??null,verified:b.correct.has(h.id)})
+			}
+		}
+		const uncertain=structuredClone(old)
+		for(const t of uncertain.signals)if(t.kind==='portativ-ambiguu'&&t.incidence?.rows?.length){
+			const other=t.staves.find(i=>i!==t.incidence.rows[0][0])
+			t.incidence.rows.push([other,0])
+		}
+		assert(!options(uncertain).length)
+		continue
+	}
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ctx=index(a.input)
 	const model=compile(b.input)
 	for(const {kind,proof:p,prior} of added){
@@ -82,4 +113,4 @@ for(const page of pages){
 	assert.deepEqual(candidates(ctx,im),added.map(t=>t.proof))
 }
 console.table(totals)
-fs.writeFileSync(root+'integral-pen-staff/audit.json',JSON.stringify({totals,changes},null,'\t'))
+fs.writeFileSync(root+'integral-'+stages[1]+'/audit.json',JSON.stringify({totals,changes},null,'\t'))

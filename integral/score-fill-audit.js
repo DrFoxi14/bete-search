@@ -6,7 +6,7 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {subsystem}=require('./score-equations')
-const dir='data/int-results/score-system/'
+const {source,dir}=require('./score-source')
 const summary={emptyBefore:0,stillEmpty:0,incompatible:0,both:0,unique:0,verifiedFill:0,wrongFill:0,unknown:0}
 const changes=[],sync=[]
 for(const page of pages){
@@ -14,7 +14,7 @@ for(const page of pages){
 	const prior=read('.open'),current=read('.fill')
 	const {vars,components}=current
 	const trace={}
-	evalPage(page,'data/int-results/integral-ledger-fragments',trace)
+	evalPage(page,source,trace)
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const heads=new Map(trace.heads),stems=new Map(trace.stems)
 	function owners(t){
