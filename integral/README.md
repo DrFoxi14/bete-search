@@ -1515,3 +1515,27 @@ Pe W‑04, traseul corespunde grinzii 275 cu 342/345 eșantioane în mască. Toa
 | Număr de grinzi incompatibil cu referința | 264 | 259 |
 
 Cele două etape de pe W‑04 păstrează raportul ritmic anterior pentru toate cele 49 de grupuri condiționale, fără erori observate. Nu produc evenimente ritmice pentru cele două grupuri nou acoperite. Rămân trei perechi lipsă integral în grupurile cu grinzi, pe W‑04, W‑33 și W‑47. Rezultatele se referă la fluxul experimental `integral` pe V1.
+
+### Tija de după capătul liber al unei grinzi
+
+Se rulează `sh integral/beam-flag-end.sh` după `beam-flag-span`. Un traseu anterior propus ca steag pornește dintr-o tijă și se termină liber. O a doua tijă candidată se află între capătul liber și următoarea notă. La fiecare intersecție cu portativul verificăm continuările independente. Dacă între extremități există și alte tije, urmărim fiecare traseu prin noduri până la extremitatea înregistrată. Etichetele comune cu portativul rămân intacte.
+
+* Pe W‑04, traseul grinzii 268 are 75/75 de eșantioane în mască. Cele două ramuri interne ale capului 0 au 21/21 de eșantioane în mască. Masa capului este continuă. Contactul cu rândul portativului rămâne separat în indexul de cerneală, consemnat prin `rowConnected: false`.
+* Pe W‑33, grinda 262 are 130/138 de eșantioane în mască. Capul 246 și linia suplimentară 251 au 33/33 și 28/28 de eșantioane în măștile respective. Capul și linia împart o joncțiune. Tija intermediară 258 traversează două noduri până la extremitatea ei. Contactul cu grinda rămâne ipotetic.
+
+Cele două capete noi sunt separate de tije. Nicio legătură peste un gol nu adaugă pixeli. Auditul reface starea anterioară și compară toate asocierile precedente pe fiecare pagină. Testele acoperă 40 de întreruperi ale cernelii, inversarea traseelor, conflictele de proprietate și pierderea continuărilor. Cele 30 de fișiere ale etapei precedente, inclusiv metadatele, au rămas identice la regenerare.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 282 | 284 |
+| Perechi lipsă integral în grupuri cu grinzi | 3 | 1 |
+| Capete principale din 2 542 | 2 242 | 2 244 |
+| Tije din 2 337 | 2 179 | 2 181 |
+| Grinzi din 703 | 563 | 565 |
+| Linii suplimentare din 717 | 331 | 332 |
+| Steaguri false | 119 | 117 |
+| Relații cap–tijă din 2 540 | 2 213 | 2 215 |
+| Relații tijă–grindă din 1 902 | 1 543 | 1 548 |
+| Număr de grinzi incompatibil cu referința | 259 | 256 |
+
+Localizările false rămân 349 la capete, 321 la tije și 35 la grinzi. Relațiile greșite rămân 9 cap–tijă și 16 tijă–grindă. Cele trei numărători recuperate sunt alternative compatibile. Ambele grupuri noi au lista de evenimente ritmice goală. Raportul celor 49 de grupuri condiționale rămâne identic, fără erori observate.

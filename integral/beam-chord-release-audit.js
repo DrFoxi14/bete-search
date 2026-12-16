@@ -7,7 +7,7 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {name,stages}=require('./beam-stages').select('beam-chord-release')
-const span=name==='beam-flag-span'
+const span=name==='beam-flag-span'||name==='beam-flag-end'
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -79,7 +79,7 @@ for(const page of pages){
 			const contacts=restored.links.beamStem.splice(-b.stems.length)
 			assert.deepEqual(contacts.map(t=>t.stemId),b.stems)
 			assert(contacts.every(t=>t.hypothesis&&t.beamId===id))
-			if(span)for(const t of contacts)assert.equal(t.contact,t.stemId===c.anchor?'joint':'detached')
+			if(span)for(const t of contacts)assert.equal(t.contact,t.stemId===c.anchor?(c.contact||'joint'):'detached')
 			incidences+=contacts.length
 			assert.equal(B.get(id).length,1)
 			const mask=byId.get(B.get(id)[0]),pts=next.input.res.lines.find(l=>l.id===b.lineId).points
@@ -104,6 +104,12 @@ for(const page of pages){
 			assert(inside(ref,[h.x,h.y])&&h.hollow===undefined)
 			assert.deepEqual(h.stems,[sid])
 			assert.deepEqual(restored.links.headStem.find(t=>t.headId===hid),{headId:hid,stemId:sid,contact:'detached',hypothesis:true})
+			if(c.headEdges){
+				const pts=c.headEdges.flatMap(id=>next.input.res.graph.edges.find(t=>t.id===id).points)
+				assert(pts.every(p=>inside(ref,p)))
+				hits.push({id:ref.id,hits:pts.length,total:pts.length})
+			}
+			if(span&&c.stroke===undefined)continue
 			const l=span?{id:c.stroke,edges:c.arms}:c.ledgers[i],record=restored.unexplained.find(t=>t.id===l.id&&t.kind==='trăsătură')
 			assert.deepEqual(record.ledgerHeads,[hid])
 			assert.equal(record.class,'linie-suplimentară')
@@ -129,7 +135,8 @@ for(const page of pages){
 	assert.deepEqual(y.stems,{...x.stems,tp:x.stems.tp+n,found:x.stems.found+n,idsr:x.stems.idsr+n})
 	assert.deepEqual(y.beams.fp,x.beams.fp)
 	assert.equal(y.beams.found,x.beams.found+delta)
-	assert.deepEqual(y.ledgers,{...x.ledgers,missOwner:y.ledgers.missOwner,tp:x.ledgers.tp+delta,found:x.ledgers.found+delta,idsr:x.ledgers.idsr+delta})
+	const ledgerDelta=span?changes.filter(t=>t.proof.stroke!==undefined).length:delta
+	assert.deepEqual(y.ledgers,{...x.ledgers,missOwner:y.ledgers.missOwner,tp:x.ledgers.tp+ledgerDelta,found:x.ledgers.found+ledgerDelta,idsr:x.ledgers.idsr+ledgerDelta})
 	assert.deepEqual(y.flags,{...x.flags,fpSrc:y.flags.fpSrc,fp:x.flags.fp-n,hyp:x.flags.hyp-n})
 	for(const [k,d] of [['headStem',delta],['stemBeam',incidences]]){
 		assert.equal(y[k].wrong,x[k].wrong)

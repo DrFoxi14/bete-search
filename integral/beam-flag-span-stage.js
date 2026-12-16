@@ -22,7 +22,7 @@ for(const page of pages){
 		members.splice(c.index,0,stem)
 		const owners=heads.map(h=>h.id)
 		owners.splice(c.index,0,head)
-		const {x,y}=g.masses[c.mass],{x:x1,y:y1}=g.nodes[c.headEnd],{x:x2,y:y2}=g.nodes[c.tip]
+		const {x,y}=c.mass===undefined?c:g.masses[c.mass],{x:x1,y:y1}=g.nodes[c.headEnd],{x:x2,y:y2}=g.nodes[c.tip]
 		r.heads.push({id:head,x,y,staff:c.staff,stems:[stem],size:[0,0],duration:null,hypothesis:true,alternatives:[{fill:'unresolved'}]})
 		r.stems.push({id:stem,lineId:c.line,lineIds:[c.line],staff:c.staff,x1,y1,x2,y2,headPoint:[x1,y1],freePoint:[x2,y2],
 			heads:[head],beams:[],beamCount:0,alternatives:[],edges:c.shaft})
@@ -40,27 +40,29 @@ for(const page of pages){
 			s.hypothesis=true
 			s.beams.push(id)
 			s.beamCount=1
-			r.links.beamStem.push({stemId:j,beamId:id,hypothesis:true,contact:j===c.anchor?'joint':'detached'})
+			r.links.beamStem.push({stemId:j,beamId:id,hypothesis:true,contact:j===c.anchor?(c.contact||'joint'):'detached'})
 		}
 		const items=[]
 		for(const [i,t] of r.unexplained.entries()){
 			const ledger=t.kind==='trăsătură'&&t.id===c.stroke
+			const branch=t.edges?.some(e=>c.headEdges?.includes(e))
 			const mass=t.kind==='masă'&&t.id===c.mass
 			const carrier=t.edges?.some(e=>c.track.includes(e))
 			const shaft=t.edges?.some(e=>c.shaft.includes(e))
-			if(!mass&&!ledger&&!carrier&&!shaft)continue
+			if(!branch&&!mass&&!ledger&&!carrier&&!shaft)continue
 			before.records.push({key:'unexplained',i,t:structuredClone(t)})
 			if(shaft){
 				t.touches.stems.push(stem)
 				if(t.class==='candidat-tijă')delete t.class
 			}
 			if(carrier)t.touches.beams.push(id)
-			if(ledger||mass)t.touches.heads.push(head)
+			if(ledger||mass||branch)t.touches.heads.push(head)
+			if(branch&&t.class==='candidat-tijă')delete t.class
 			if(ledger){
 				t.class='linie-suplimentară'
 				t.ledgerHeads=[head]
 				t.hypothesis=true
-				t.contact='mass'
+				t.contact=c.headLine===undefined?'mass':'joint'
 			}
 			items.push({kind:t.kind,id:t.id})
 		}
@@ -68,7 +70,7 @@ for(const page of pages){
 		r.signals[c.flag]={kind:'cap-ambiguu',heads:[head],stems:[stem],hypothesis:true,
 			note:'Cap separat de tijă. Vechea interpretare de steag se păstrează în istoricul grupului.'}
 		r.signals.push({kind:'grindă-ambiguă',heads:owners,stems:members,beams:[id],proof:c,before,items,
-			reservedLines:[c.ledger],hypothesis:true,note:'O singură incidență directă pe traseu. Restul contactelor sunt ipoteze de ordine.'})
+			reservedLines:[c.ledger,c.headLine].filter(i=>i!==undefined),hypothesis:true,note:'O singură incidență directă pe traseu. Restul contactelor sunt ipoteze de ordine.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
