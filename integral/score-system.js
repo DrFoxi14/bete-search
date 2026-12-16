@@ -20,6 +20,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
+		if(b.optionalRung!==undefined){
+			if(!b.stems.includes(b.optionalRung)||b.multiplicity)throw Error('Invalid intermediate contact')
+			choices.push({take:1,omitStem:b.optionalRung})
+		}
 		if(allowUnlinked)for(const p of r.openBeamContacts||[])if(p.beam===b.id){
 			for(const {stem} of p.contacts){
 				if(gaps.has(stem)||r.beams.some(t=>t.stems.includes(stem)))throw Error('Conflicting optional beam contact')
@@ -125,12 +129,20 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		}
 		for(const i of bars){
 			const beam=beams.get(i)
-			const values=vars[beam].choices.map(t=>i===optional?(t.acrossPaper?.includes(s.id)?-1n:0n):-BigInt(t.take))
+			const values=vars[beam].choices.map(t=>t.omitStem===s.id?0n:i===optional?(t.acrossPaper?.includes(s.id)?-1n:0n):-BigInt(t.take))
 			terms.push({id:beam,values})
 		}
 		rows.push({kind:'incidence',stem:s.id,target:0n,terms})
 		// In a one-stem secondary branch the main beam is required.
 		// The second incidence prevents the branch replacing its parent.
+		for(const t of signals.filter(t=>t.source==='pen-beam-rungs')){
+			const beam=beams.get(t.proof.beam)
+			if(bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(t.proof.beam))throw Error('Missing intermediate contact')
+			rows.push({kind:'incidence',stem:s.id,target:0n,terms:[
+				{id,values:choices.map(q=>BigInt(q.count-1))},
+				{id:beam,values:vars[beam].choices.map(q=>q.omitStem===s.id?0n:-BigInt(q.take))}
+			]})
+		}
 		for(const t of signals.filter(t=>t.source==='pen-inner-arm')){
 			const child=r.beams.filter(b=>b.parent===t.proof.parent&&b.stems.includes(s.id))
 			if(child.length!==1||bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(child[0].id)||

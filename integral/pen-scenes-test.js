@@ -18,7 +18,7 @@ for(const [kind,open,slope] of cases){
 		const {size,v,layers}=scene,original=v.slice()
 		if(process.argv.includes('--terminal')){
 			const input={res,relations},im={width:size,height:size,v}
-			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier','pen-open-cell','pen-mass-pivot','pen-double-track','pen-inner-arm']){
+			for(const name of ['pen-flag-return','pen-flag-fork','pen-tip-carrier','pen-open-cell','pen-mass-pivot','pen-double-track','pen-inner-arm','pen-beam-rungs']){
 				const proposals=require('./'+name).candidates(input,im)
 				for(const p of proposals){
 					const target=name.startsWith('pen-flag')?'flag':'beam'
