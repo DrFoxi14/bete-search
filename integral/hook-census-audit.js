@@ -3,7 +3,7 @@ const assert=require('assert/strict')
 const root='../data/int-results/'
 const read=s=>require(root+s+'.json')
 const prior=read('rhythm-census-flank-dots')
-const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks','row-fork-hooks','split-tip-hooks','open-fork-hooks','terminal-arm-hooks']
+const chain=['circuit-hooks','return-hooks','paired-cycle-hooks','rim-hooks','shaft-end-hooks','row-fork-hooks','split-tip-hooks','open-fork-hooks','terminal-arm-hooks','row-loop-hooks']
 const last=chain.find(s=>process.argv.includes('--'+s))||chain[0]
 const stages=['port-hooks',...chain.slice(0,chain.indexOf(last)+1)]
 const next=read('rhythm-census-'+stages.at(-1))
@@ -12,20 +12,24 @@ const changes=stages.flatMap(s=>read(s).report)
 assert.equal(prior.reference.length,next.reference.length)
 for(const [i,t] of prior.reference.entries()){
 	const q=next.reference[i]
-	const match=changes.find(c=>c.page===t.page&&t.stems.includes(c.stem))
+	const matches=changes.filter(c=>c.page===t.page&&t.stems.includes(c.stem))
+	const [match]=matches
 	if(!match){
 		assert.deepEqual(q,t)
 		continue
 	}
 	assert(!t.complete)
 	if(match.unresolved){
-		const refs=match.ink.map(a=>a.ref)
+		assert(matches.every(c=>c.unresolved))
+		const refs=matches.flatMap(c=>c.ink.map(a=>a.ref))
+		const known=matches.flatMap(c=>c.unresolved.alreadyLocated)
+		assert.equal(new Set(refs).size,refs.length)
 		assert(!q.complete)
 		assert.deepEqual(q,{...t,issues:[...new Set([...t.issues,'competing-count','grindă-ambiguă'])].sort(),absent:{...t.absent,
 			beams:t.absent.beams.filter(i=>!refs.includes(i)),
-			sb:t.absent.sb.filter(([s,i])=>s!==match.stem||!refs.includes(i))}})
+			sb:t.absent.sb.filter(([s,i])=>!matches.some(c=>c.stem===s&&c.ink.some(a=>a.ref===i)))}})
 		assert.equal(t.absent.sb.length-q.absent.sb.length,refs.length)
-		assert.equal(t.absent.beams.length-q.absent.beams.length,refs.length-match.unresolved.alreadyLocated.length)
+		assert.equal(t.absent.beams.length-q.absent.beams.length,refs.length-known.length)
 		continue
 	}
 	if(match.openBridge){

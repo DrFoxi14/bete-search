@@ -87,7 +87,7 @@ for(const page of pages){
 		for(const domains of [result.beamDomains,result.inkDomains]){
 			const d=domains.find(d=>d.members.includes(p.stem))
 			const previous=prior.groups.find(q=>q.members.includes(p.stem))
-			if(p.terminalArm){
+			if(p.terminalArm||p.rowLoop){
 				assert.equal(d,undefined)
 				const full=require('./rhythm-graph').projection({stems:[],beams:[]},old.input.relations)
 				const oldGroup=full.groups.find(g=>g.members.includes(p.stem))
@@ -96,7 +96,13 @@ for(const page of pages){
 				assert.deepEqual(group.events,[])
 				assert.deepEqual(group.warnings,oldGroup.warnings)
 				assert(current.alternatives.some(q=>q.beamCount===1))
-				assert.equal(t.before.records[0].class,p.alternative)
+				if(p.rowLoop){
+					const other=signals.find(q=>q.proof.stem===p.peer)
+					assert(other?.proof.rowLoop&&other.proof.peer===p.stem)
+					assert.deepEqual(other.proof.edges,p.edges)
+					assert.equal(other.proof.primary,p.primary)
+					assert.notEqual(other.proof.line,p.line)
+				}else assert.equal(t.before.records[0].class,p.alternative)
 				continue
 			}
 			if(previous?.issues.includes('hollow-with-beam')){
@@ -146,7 +152,7 @@ for(const page of pages){
 			assert(h.hypothesis&&h.duration===null)
 		}
 		let unresolved
-		if(p.terminalArm){
+		if(p.terminalArm||p.rowLoop){
 			const truth=new Set(refs.flatMap(n=>n.out.filter(i=>byId.get(i).cls==='beam')))
 			assert(truth.size>=2)
 			for(const n of refs)for(const item of ink)assert(n.out.includes(item.ref))
