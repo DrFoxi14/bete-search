@@ -64,6 +64,12 @@ for(const page of pages){
 				rowOnly++
 			}
 		}
+		if(t.proof.contextStems){
+			const stems=new Map(old.trace.stems)
+			const linked=byId.get(q.owners[0]).out.filter(i=>byId.get(i).cls==='stem')
+			assert.deepEqual(t.stems.map(i=>stems.get(i)).sort(),linked.sort())
+			assert.equal(new Set(linked).size,2)
+		}
 		if(t.proof.ledgers){
 			const lines=old.input.relations.unexplained.filter(u=>u.class==='linie-suplimentară'&&t.proof.ledgers.includes(u.id))
 			const points=lines.flatMap(u=>u.edges.flatMap(i=>g.edges.find(e=>e.id===i).points.map(p=>p.map(Math.round))))

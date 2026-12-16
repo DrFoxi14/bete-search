@@ -17,6 +17,25 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const reject=()=>assert(!run().some(x=>x.head===t.head))
+		if(t.contextStems){
+			for(const id of t.contextStems){
+				const s=r.stems.find(q=>q.id===id),old=s.headPoint
+				s.headPoint=null
+				reject()
+				s.headPoint=old
+			}
+		}
+		if(t.node!=null){
+			const n=g.nodes[t.node],pixels=n.pixels
+			n.pixels=[]
+			reject()
+			n.pixels=pixels
+			const edges=t.edges.map(i=>g.edges.find(e=>e.id===i))
+			const lines=edges.map(e=>e.lineIds)
+			for(const e of edges)e.lineIds=[]
+			reject()
+			edges.forEach((e,i)=>e.lineIds=lines[i])
+		}
 		if(t.ports){
 			for(const id of t.edges){
 				const e=g.edges.find(e=>e.id===id),lines=e.lineIds

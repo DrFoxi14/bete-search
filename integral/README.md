@@ -2124,3 +2124,9 @@ Din cele 32 de puncte inițial omise cu masă izolată și cap disponibil, 16 au
 Pe V1 apar nouă localizări noi, dintre care opt cu proprietate strictă. Scorurile ajung la 149/212 și 133/212, cu 24 de ipoteze false. Pe W-38 masa 227 aparține ambelor măști identice 400 și 498 cu același proprietar. Se păstrează o singură ipoteză și niciuna dintre aceste două referințe nu primește credit strict. Din 393 de pixeli ai maselor, 328 sunt în măștile punctelor. Toți ceilalți 65 sunt în măști de linii ale portativului. Nu se pretinde o segmentare exclusivă.
 
 Auditul cere aceleași potriviri anterioare, aceeași evaluare în afara punctelor, restaurarea integrală, 135 de evenimente ritmice identice și zero erori observate. Numărul grupurilor condiționale cu avertisment de punct crește de la 12 la 13. Testele acoperă pierderea etichetei de rând pe oricare muchie, masa duplicată, revendicarea concurentă, întreruperea cernelii, bara interpusă și transpunerea.
+
+### Puncte izolate lângă un rând
+
+`sh integral/adjacent-dots.sh` pornește din `row-dots`. Pe W-07 și W-43, pixelul sursă al capului aparține unui nod de pe rândul care separă cele două spații. Testele retrag ipoteza dacă se pierde această apartenență sau contactul verificat cu rândul. Pe W-46 două tije ating noduri distincte ale aceleiași mase. Auditul verifică ambele tije în referință. Punctul este legat de cap o singură dată. Cele două tije sunt context și atribuirea pe voci rămâne deschisă.
+
+Cele trei ipoteze adaugă trei localizări și trei legături stricte, cu 151/151 pixeli în măști. Totalul pe V1 ajunge la 152/212 localizări și 136/212 corespondențe stricte, cu 24 de ipoteze false. Cele 135 de evenimente condiționale și avertismentele lor rămân identice.
