@@ -17,6 +17,13 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const reject=()=>assert(!run().some(x=>x.head===t.head))
+		if(t.split){
+			const n=g.nodes[t.joint],old=n.pixels
+			const edge=g.edges.find(e=>e.id===t.split.dot[0])
+			n.pixels=[...old,...edge.points.map(p=>p.map(Math.round))]
+			reject()
+			n.pixels=old
+		}
 		const u=r.unexplained.find(q=>q.kind==='trăsătură'&&q.id===t.ledger)
 		u.ledgerHeads.push(-1)
 		reject()

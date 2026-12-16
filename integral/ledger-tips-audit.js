@@ -11,7 +11,7 @@ const [a,b]=stages.map(s=>require('../'+root+'dot-ownership-'+s+'.json'))
 assert.deepEqual(a.duplicates,b.duplicates)
 assert.deepEqual(a.hits,b.hits)
 assert.deepEqual(a.miss,b.miss)
-let retired=0,hits=0,samples=0
+let partitioned=0,retired=0,hits=0,samples=0
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -21,6 +21,24 @@ for(const page of pages){
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const r=next.input.relations,removed=[]
 	for(const [i,t] of r.signals.entries()){
+		if(t.inkPartition){
+			const {head,split}=t.inkPartition,owner=new Map(old.trace.heads).get(head)
+			assert.equal(t.kind,'punct-ambiguu')
+			const rec=before.report.find(q=>q.page===page&&q.index===i)
+			const ids=new Set()
+			for(const item of rec.items){
+				const [e]=r.unexplained.find(u=>u.kind===item.kind&&u.id===item.id).edges
+				assert.notEqual(split.dot.includes(e),split.carrier.includes(e))
+				assert.equal(item.hits.length,1)
+				const [n]=item.hits
+				assert.equal(n.cls,split.dot.includes(e)?'augmentationDot':'legerLine')
+				assert(byId.get(n.id).in.includes(owner)&&byId.get(owner).out.includes(n.id))
+				ids.add(n.id)
+			}
+			assert.equal(ids.size,2)
+			delete t.inkPartition
+			partitioned++
+		}
 		if(t.kind!=='capăt-de-linie-ambiguu')continue
 		const rec=before.report.find(q=>q.page===page&&q.index===i)
 		assert.equal(rec.items.length,2)
@@ -56,7 +74,7 @@ for(const page of pages){
 	assert.deepEqual(next.e,{...old.e,dots:e})
 	retired+=n
 }
-assert(retired)
+assert(retired&&partitioned)
 assert.equal(before.counts.noDotMask-after.counts.noDotMask,retired)
 assert.equal(a.totals.strict,b.totals.strict)
-console.log({retired,hits,samples,...b.totals})
+console.log({partitioned,retired,hits,samples,...b.totals})

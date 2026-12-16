@@ -16,6 +16,10 @@ for(const page of pages){
 			t.items.every(q=>q.kind==='trăsătură'&&proof.arms.includes(q.id)))
 		assert(i>=0)
 		const before=r.signals[i]
+		if(proof.split){
+			before.inkPartition=proof
+			continue
+		}
 		r.signals[i]={kind:'capăt-de-linie-ambiguu',heads:before.heads,stems:before.stems,items:before.items,
 			hypothesis:true,proof,before,note:'Ramuri terminale ale liniei suplimentare. Nu există un punct separat demonstrat. Durata rămâne deschisă.'}
 	}
