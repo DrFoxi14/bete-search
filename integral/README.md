@@ -2169,4 +2169,15 @@ Pe W-07, două segmente terminale de pe portative diferite împart o singură pr
 
 Pe W-47, ambele trasee continue traversează spațiile centrale ale unui portativ omis din listele de bare ale aceluiași sistem. `extended` păstrează proveniența celor două puncte suplimentare. Întreruperea oricăruia dintre trasee retrage doar extinderea. Rezultatul este 26/31 puncte, cu 816/816 pixeli în măști.
 
-Pe W-04, o masă atinge linia mediană într-un singur nod cu două incidențe care continuă aceeași linie de portativ. Se cer o pereche izolată în spațiul opus și absența altor revendicări. Eliminarea identității de linie a oricărei ramuri retrage propunerea. Rezultatul este 28/31 puncte localizate individual.
+Pe W-04, o masă atinge linia mediană într-un singur nod cu două incidențe care continuă aceeași linie de portativ. Se cer un punct izolat în spațiul opus și absența altor revendicări. Eliminarea identității de linie a oricărei ramuri retrage propunerea. Rezultatul este 28/31 puncte localizate individual.
+
+### Acoperirea semnelor de repetiție pe V1
+
+Pe W-04, în semnul 346, două ramuri terminale ale aceleiași trăsături se întâlnesc la nodul cu patru incidențe al liniei mediane. Ramurile libere se termină în spații opuse. Perechea deja observată de cealaltă parte a barelor susține ipoteza. Întreruperea oricărei ramuri retrage perechea unită. Vârfurile aparțin unor măști distincte. Toate cele 18 eșantioane se află în reuniunea măștilor 344 și 345. Prima ramură traversează ambele măști. Separarea individuală rămâne deschisă.
+
+`node integral/repeat-coverage.js` citește auditul produs de `sh integral/repeat-pairs.sh`. În cele nouă semne de referință, șase au toate punctele localizate individual și toate barele prezente. Inventarul distinge barele fizice ale delimitării de bara asociată explicit fiecărei părți. Pe W-05, barele 566 și 567 apar în contextul ambelor semne, fiecare cu propria asociere. Auditul folosește adnotările numai după detecție.
+
+* 28/31 puncte au suport individual, cu 889/889 pixeli în măștile lor. Încă două sunt susținute împreună.
+* Pe W-47, punctul 597 din semnul 613 rămâne fără pereche. În imagine, în dreptul masei sale, dreptunghiul x=2076…2082, y=320…346 nu conține cerneală. Observația locală nu exclude un punct deplasat. Nu se completează prin simetrie.
+* Pe W-07, bara 561 din semnul 566 rămâne în afara dovezii. Există un traseu brut candidat. Asocierea lui nu este demonstrată.
+* Față de etapa anterioară `ledger-tips`, o ipoteză falsă de prelungire a fost retrasă. Au rămas intacte localizările corecte și asocierile de prelungire, cele 135 de evenimente condiționale și toate rezultatele de evaluare pentru capete, tije și grinzi. Persistă dezacordul cap–tijă de pe W-40. Semnele de repetiție nu sunt încă instrucțiuni de redare.

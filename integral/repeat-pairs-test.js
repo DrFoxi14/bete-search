@@ -4,7 +4,7 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {prior,detect}=require('./beam-stages').select('repeat-pairs')
-let tested=0,cuts=0
+let tested=0,cuts=0,joined=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
 	const {res:{graph:g},relations:r}=input
@@ -22,6 +22,16 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const present=()=>run().find(q=>q.bars.join()===t.bars.join()&&q.side===t.side)
+		for(const j of t.joined){
+			joined++
+			for(const id of j.tips){
+				const [x,y]=g.nodes[id].pixels[0],k=y*im.width+x,v=im.v[k]
+				assert(v)
+				im.v[k]=0
+				assert(!present().joined.some(q=>q.staff===j.staff))
+				im.v[k]=v
+			}
+		}
 		if(t.shared){
 			const bar=r.barlines.find(q=>q.id===t.bars[0])
 			const line=input.res.lines.find(q=>q.id===bar.lineId)
@@ -80,4 +90,4 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 }
 assert(tested&&cuts)
-console.log({tested,cuts})
+console.log({tested,cuts,joined})

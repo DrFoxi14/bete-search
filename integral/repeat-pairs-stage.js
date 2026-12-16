@@ -19,7 +19,7 @@ for(const page of pages){
 			r.signals[i]={kind:'lectură-revizuită',priorKind:t.kind,heads:t.heads,stems:t.stems,hypothesis:true}
 		}
 		r.signals.push({kind:'perechi-de-repetiție',proof,items,before,hypothesis:true,
-			note:proof.shared?'Perechi la segmente ale aceleiași bare terminale. A doua bară și redarea rămân deschise.':'Perechi de puncte la bara dublă. Întinderea repetiției și ordinea de redare rămân deschise.'})
+			note:proof.joined.length?'Pereche opusă cu cerneală comună. Separarea punctelor și redarea rămân deschise.':proof.shared?'Perechi la segmente ale aceleiași bare terminale. A doua bară și redarea rămân deschise.':'Perechi de puncte la bara dublă. Întinderea repetiției și ordinea de redare rămân deschise.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

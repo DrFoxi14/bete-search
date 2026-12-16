@@ -12,7 +12,7 @@ const [a,b]=stages.map(s=>require('../'+root+'dot-ownership-'+s+'.json'))
 const [before,after]=stages.map(s=>require('../'+root+'dot-ink-'+s+'.json'))
 assert.deepEqual(a.miss,b.miss)
 assert.deepEqual(a.hits,b.hits)
-const report=[],sum={dots:0,gt:0,bars:0,groups:0,retired:0,pixels:0,hits:0}
+const report=[],collective=[],sum={joinedPairs:0,dots:0,gt:0,bars:0,groups:0,retired:0,pixels:0,hits:0}
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -59,6 +59,22 @@ for(const page of pages){
 		const targets=[...dots,anchor].map(t=>t.id)
 		const groups=nodes.filter(n=>n.cls==='repeat'&&targets.every(i=>n.out.includes(i)&&byId.get(i).in.includes(n.id)))
 		assert.equal(groups.length,1)
+		for(const j of t.proof.joined){
+			const anchor=barHits.get(r.barlines.find(b=>b.id===j.bar).lineId)
+			const tips=j.tips.map(i=>unique(g.nodes[i].pixels,'repeatDot'))
+			const ids=[anchor.id,...tips.map(t=>t.id)]
+			const linked=nodes.filter(n=>n.cls==='repeat'&&ids.every(i=>n.out.includes(i)&&byId.get(i).in.includes(n.id)))
+			assert.equal(linked.length,1)
+			assert.notEqual(linked[0].id,groups[0].id)
+			const points=j.edges.flatMap(i=>g.edges.find(e=>e.id===i).points.map(p=>p.map(Math.round)))
+			const paths=points.map(([x,y])=>tips.filter(t=>{
+				const n=byId.get(t.id)
+				return n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]
+			}).map(t=>t.id))
+			assert(paths.every(ids=>ids.length))
+			collective.push({page,group:linked[0].id,tips,paths,anchor:anchor.id})
+			sum.joinedPairs++
+		}
 		for(const [i,prior] of t.before){
 			const rec=before.report.find(q=>q.page===page&&q.index===i)
 			assert(rec.items.every(q=>q.hits.some(h=>dots.some(d=>d.id===h.id))&&!q.hits.some(h=>h.cls==='augmentationDot')))
@@ -92,5 +108,5 @@ for(const page of pages){
 }
 assert(sum.groups&&sum.dots)
 assert.equal(before.counts.noDotMask-after.counts.noDotMask,sum.retired)
-fs.writeFileSync(root+name+'.json',JSON.stringify({sum,report},null,2))
+fs.writeFileSync(root+name+'.json',JSON.stringify({sum,report,collective},null,2))
 console.log(sum,b.totals)

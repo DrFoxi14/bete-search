@@ -1,4 +1,5 @@
 'use strict'
+const {joined}=require('./repeat-joined')
 const {supported,sampled}=require('./anchor-cycle')
 const {isolated}=require('./chord-dots')
 const {detachedEdge}=require('./node-ink')
@@ -105,6 +106,8 @@ function repeats(ctx,im){
 		}
 	}
 	const keys=t=>t.pairs.flatMap(p=>p.marks.map(m=>m.kind+'/'+m.id))
-	return out.filter(t=>!out.some(q=>q!==t&&keys(q).some(k=>keys(t).includes(k)))).sort((a,b)=>a.bars[0]-b.bars[0]||a.side.localeCompare(b.side))
+	const accepted=out.filter(t=>!out.some(q=>q!==t&&keys(q).some(k=>keys(t).includes(k)))).sort((a,b)=>a.bars[0]-b.bars[0]||a.side.localeCompare(b.side))
+	for(const t of accepted)t.joined=joined(ctx,im,t,accepted,U,V)
+	return accepted
 }
 module.exports={repeats}

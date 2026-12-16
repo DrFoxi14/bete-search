@@ -9,6 +9,7 @@ node integral/dot-ownership.js --repeat-pairs
 node integral/dot-ink-audit.js --ledger-tips
 node integral/dot-ink-audit.js --repeat-pairs
 node integral/repeat-pairs-audit.js --repeat-pairs
+node integral/repeat-coverage.js
 node integral/pair-ledger.js --repeat-pairs
 node integral/rhythm-test.js
 node integral/rhythm-stage.js --repeat-pairs
