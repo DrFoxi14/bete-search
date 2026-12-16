@@ -4,9 +4,9 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const fork=process.argv.includes('--pen-flag-fork')
-const {candidates,apply}=require(fork?'./pen-flag-fork':'./pen-flag-return')
-const root='data/int-results/',stages=fork?['pen-flag-return','pen-flag-fork']:['pen-rest-walk','pen-flag-return']
+const tail=process.argv.includes('--pen-flag-tail'),fork=process.argv.includes('--pen-flag-fork')
+const {candidates,apply}=require(tail?'./pen-flag-tail':fork?'./pen-flag-fork':'./pen-flag-return')
+const root='data/int-results/',stages=tail?['pen-beam-rungs','pen-flag-tail']:fork?['pen-flag-return','pen-flag-fork']:['pen-rest-walk','pen-flag-return']
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const [before,after]=stages.map(k=>read('integral-'+k+'/ladder').rows)
 assert.equal(before.length,after.length)
@@ -25,7 +25,7 @@ for(const [i,row] of before.entries()){
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
-		const dir=root+'integral-'+k,trace={flagLinks:[]},e=evalPage(page,dir,trace)
+		const dir=root+'integral-'+k,trace={flagLinks:[]},e=evalPage(page,dir,trace,{useInkPaths:tail})
 		for(const key of ['found','fp'])totals[i][key]+=e.flags[key]
 		return {trace,e,d:read('integral-'+k+'/'+page),ev:read('score-'+k+'/'+page+'.evidence')}
 	})
