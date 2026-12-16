@@ -2293,3 +2293,11 @@ Pe W-07 capul 62 era proiectat pe ornamentul 616. Ramura are 26/26 eșantioane �
 | Legături neverificabile | 333 | 332 |
 
 Auditul `data/int-results/gap-fork.json` verifică păstrarea potrivirilor și restaurarea exactă a intrării. Un singur caz pe V1. Testele acoperă 11 întreruperi, atribuiri concurente, pierderea legăturii cu linia suplimentară, inversarea traseelor și transpunerea tuturor paginilor. Aceleași 149 de evenimente condiționale în 56 de grupuri, fără erori în auditul ritmic.
+
+### Masă comună între fragmentele unei tije
+
+Rulare cu `sh integral/gap-mass.sh` după `sh integral/gap-fork.sh`. Două fragmente pe aceeași linie sursă ating prin noduri distincte o masă nerevendicată. Unul ajunge cu extremitatea de cap, celălalt cu cea liberă. Scheletul este discontinuu. Verificarea conexiunii include pixelii originali ai masei și traseele celor două fragmente.
+
+Pe W-38 ambele fragmente corespund tijei 291. Capul 201 trece de pe dublul diez 506 pe capul 33. Masca adnotată acoperă 380/454 pixeli ai masei. Localizarea este corectă, segmentarea parțială. Dublul diez nu este aici identificat, fragmentele rămân separate și semnalul de steag ambiguu se păstrează. Umplerea și durata rămân deschise.
+
+Pe toate cele 15 pagini, capetele principale localizate cresc de la 2289 la 2290 din 2542, localizările false scad de la 296 la 295. Legăturile cap–tijă corecte cresc de la 2266 la 2267, cele neverificabile scad de la 332 la 331. Rămâne o legătură greșită conform evaluatorului. Auditul `data/int-results/gap-mass.json` verifică păstrarea potrivirilor și reversibilitatea. Un caz pe V1, 14 întreruperi testate, 15 transpuneri, aceleași 149 de evenimente condiționale, fără erori ritmice în acest subset.

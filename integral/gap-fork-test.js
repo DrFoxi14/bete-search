@@ -31,12 +31,16 @@ for(const page of pages){
 			im.v[k]=v
 			cuts++
 		}
-		for(const id of [...p.body,...p.support,...p.shaft]){
+		for(const id of [...p.body||[],...p.support||[],...p.shaft]){
 			const e=g.edges.find(t=>t.id===id)
 			const [x,y]=e.points[Math.floor(e.points.length/2)].map(Math.round)
 			change(x,y,true)
 		}
-		r.symbols.push({edges:p.body})
+		if(p.mass!=null){
+			const [y,x]=g.masses[p.mass].runs[0]
+			change(x,y,true)
+		}
+		r.symbols.push(p.mass!=null?{mass:p.mass}:{edges:p.body})
 		reject()
 		r.symbols.pop()
 		const links=r.links.headStem
@@ -46,6 +50,13 @@ for(const page of pages){
 		links.push({stemId:p.stem,headId:p.head})
 		reject()
 		links.pop()
+		if(p.mass!=null){
+			const peer=r.stems.find(s=>s.id===p.peer),lines=peer.lineIds
+			peer.lineIds=[]
+			reject()
+			peer.lineIds=lines
+			continue
+		}
 		const ledger=r.unexplained.find(q=>q.kind==='trăsătură'&&p.records.includes(q.id)&&q.class==='linie-suplimentară')
 		const owners=ledger.ledgerHeads
 		ledger.ledgerHeads=[]

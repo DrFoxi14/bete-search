@@ -12,7 +12,7 @@ for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	for(const p of detect(ctx,im)){
 		const s=r.stems.find(s=>s.id===p.stem),id=p.head
-		const pts=p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
+		const pts=p.mass!=null?require('./gap-mass').pixels(g.masses[p.mass]):p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
 		const samples=[...new Set(pts.map(([x,y])=>Math.round(x)+im.width*Math.round(y)))].sort((a,b)=>a-b)
 		const xs=samples.map(i=>i%im.width),ys=samples.map(i=>Math.floor(i/im.width))
 		const mean=a=>a.reduce((n,k)=>n+k,0)/a.length
@@ -20,14 +20,16 @@ for(const page of pages){
 		const hi=r.heads.findIndex(h=>h.id===id)
 		const li=r.links.headStem.findIndex(q=>q.headId===id&&q.stemId===s.id)
 		const si=r.signals.findIndex(q=>q.kind==='cap-prin-gol'&&q.heads.includes(id))
-		const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&p.records.includes(u.id))
+		const records=r.unexplained.filter(u=>p.mass!=null?u.kind==='masă'&&u.id===p.mass:u.kind==='trăsătură'&&p.records.includes(u.id))
 		const before={head:r.heads[hi],link:r.links.headStem[li],signal:r.signals[si],records:structuredClone(records)}
 		r.heads[hi]={id,x:mean(xs),y:mean(ys),size:[extent(xs),extent(ys)],staff:s.staff,stems:[s.id],
 			hypothesis:true,duration:null,alternatives:[{fill:'unresolved'}]}
 		r.links.headStem[li]={stemId:s.id,headId:id,contact:name,hypothesis:true}
-		for(const u of records)if(u.edges.some(i=>p.body.includes(i))&&!u.touches.heads.includes(id))u.touches.heads.push(id)
-		r.signals[si]={kind:'ramură-pe-linie-suplimentară',heads:[id],stems:[s.id],before,proof:p,hypothesis:true,
-			reservedLines:p.lines,note:'Ramură terminală pe linia suplimentară a tijei. Candidatul separat se păstrează în istoric.'}
+		for(const u of records)if((p.mass!=null||u.edges.some(i=>p.body.includes(i)))&&!u.touches.heads.includes(id))u.touches.heads.push(id)
+		const kind=p.mass!=null?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
+		const note=p.mass!=null?'Contact pe aceeași masă între două fragmente de tijă.':'Ramură terminală pe linia suplimentară a tijei.'
+		r.signals[si]={kind,heads:[id],stems:[s.id],before,proof:p,hypothesis:true,
+			reservedLines:p.lines||[],note:note+' Candidatul separat se păstrează în istoric.'}
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

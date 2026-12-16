@@ -22,7 +22,8 @@ for(const page of pages){
 	const accepted=t=>t.rhythm.groups.filter(g=>g.events.length)
 	assert.deepEqual(accepted(next),accepted(old))
 	const {relations:r,res:{graph:g}}=next.input
-	const signals=r.signals.filter(t=>t.kind==='ramură-pe-linie-suplimentară')
+	const kind=name==='gap-mass'?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
+	const signals=r.signals.filter(t=>t.kind===kind)
 	const a=old.e,b=next.e
 	if(!signals.length){
 		assert.deepEqual(next.input,old.input)
@@ -41,7 +42,8 @@ for(const page of pages){
 		const fp=a.heads.fp.find(q=>q.id===p.head)
 		assert(fp)
 		removed.add(fp.gt)
-		const points=p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
+		if(p.mass!=null)assert.equal(S.get(p.peer),S.get(p.stem))
+		const points=p.mass!=null?require('./gap-mass').pixels(g.masses[p.mass]):p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
 		const hits=points.map(pt=>pt.map(Math.round)).filter(([x,y])=>n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]).length
 		assert(hits)
 		report.push({page,ref:n.id,prior:fp,hits,total:points.length})
