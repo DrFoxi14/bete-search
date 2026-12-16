@@ -971,3 +971,22 @@ node integral/pen-row-voices-audit.js --split-tip
 node integral/score-local-audit.js --pen-rest-split-tip --system-bars --flag-trial
 node integral/score-flag-trial-audit.js --pen-rest-split-tip
 ```
+
+## Etapa 129 · Intersecții care apar drept capete suplimentare
+
+În `pen-row-incidence`, motorul urmărește o tijă continuă până la o masă cu cerneală internă independentă de tijă și de portativ. Sunt propuse două interpretări de intersecție. În prima, o buclă a rândului și tijei este incidentă în punctul prin care tija continuă spre masă. În a doua, un capăt întâlnește o masă cu o singură intrare de tijă și o pereche de porturi prin care continuă rândul. Capătul opus are propria masă independentă. Motorul păstrează în istoric acordul, legăturile și toate duratele alternative în `priorChord`. În modelul local, `shared-row-as-intersection` face explicită ipoteza aleasă.
+
+Pe W45 dispar două capete false, iar pe W46 unul. La fiecare punct retras, masca de referință confirmă o tijă. Evaluările prin segment și traseu păstrează toate potrivirile de capete, tije, grinzi, steaguri, puncte, bare și linii suplimentare. Nu s-au modificat cele patru acorduri reale din grupul de control al etapei 128. Cele 48 de scene sintetice verifică ambele configurații cu rotații, înclinări și inversări de muchii. Cele 23 de întreruperi ale suportului pe V1 retrag propunerea asociată.
+
+Pe W45, portativul 0, intervalul 1–2 are acum o singură lectură locală, cu toate cele cinci evenimente confirmate. Modelul cu bare extinse trece la 103 lecturi corecte disponibile din 183 de intervale ordonabile. În ramura de steag sunt 105 din 185. În ambele, 36 dintre cele 43 de lecturi locale unice sunt confirmate, cu 189 de evenimente. Nu se pierde nicio potrivire anterioară în cele nouă comparații. Aceste măsurători privesc ritmul și inventarul local. Nu certifică înălțimea notelor sau redarea completă.
+
+### Diagnosticul intervalelor rămase
+
+În ramura de steag, 80 de intervale ordonabile nu trec verificarea completă. În 44 dintre ele există cel puțin un eveniment pentru care niciuna dintre opțiunile din secvențele generate nu corespunde referinței. Sunt 67 de asemenea evenimente. Celelalte 36 pot avea evenimente lipsă, alegeri incompatibile între ele sau limite neverificate. Opt dintre cele 80 trec comparația inițială a secvențelor, dar eșuează la controlul suplimentar al limitelor și duratelor. Pe W21, pentru portativele 3 și 4, limita stângă din 4–3 se suprapune peste bara 554, legată în referință de grupările 599 și 601, fără un `measureSeparator` corespunzător. Cele două intervale rămân în afara totalului strict.
+
+```sh
+node integral/pen-row-incidence-test.js
+node integral/pen-row-incidence-audit.js
+node integral/score-flag-trial-audit.js --pen-row-incidence
+node integral/score-event-gaps-audit.js --pen-row-incidence
+```

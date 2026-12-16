@@ -16,11 +16,11 @@ flag-review row-events beam-end flag-pair group-review quarter-fork port-path fl
 flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
 row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
 interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
-row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip row-incidence
 `.trim().split(/\s+/)
 const duplicate=stages.find((k,i)=>stages.indexOf(k)!==i)
 if(duplicate)throw Error('Duplicate page stage pen-'+duplicate)
-const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint rest-junction beam-row-gap row-echo rest-twins flat-ports'.split(' '))
+const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint rest-junction beam-row-gap row-echo rest-twins flat-ports rest-split-tip'.split(' '))
 const pen=k=>require('./pen-'+k)
 const wire=x=>JSON.parse(JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v))
 function voices(m,r){

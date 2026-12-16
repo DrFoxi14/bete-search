@@ -49,9 +49,10 @@ node integral/pen-row-loop-test.js
 node integral/pen-rest-twins-test.js
 node integral/pen-flat-ports-test.js
 node integral/pen-rest-split-tip-test.js
+node integral/pen-row-incidence-test.js
 node integral/score-flag-trial-test.js
 node integral/score-local-test.js
-for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction pen-exterior-sign pen-beam-witness pen-group-fill pen-beam-splice pen-beam-row-gap pen-exterior-cycles pen-flag-polarity pen-flag-row-return pen-row-voices pen-row-echo pen-row-loop pen-rest-twins pen-flat-ports pen-rest-split-tip; do
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction pen-exterior-sign pen-beam-witness pen-group-fill pen-beam-splice pen-beam-row-gap pen-exterior-cycles pen-flag-polarity pen-flag-row-return pen-row-voices pen-row-echo pen-row-loop pen-rest-twins pen-flat-ports pen-rest-split-tip pen-row-incidence; do
 	node integral/pen-flag-recovery-stage.js "$stage"
 	sh integral/score-incidence.sh "--$stage"
 	node integral/score-shared-voices-stage.js "--$stage"
@@ -61,7 +62,7 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		node integral/pen-bar-components-audit.js "$stage"
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
-	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ] || [ "$stage" = pen-exterior-sign ] || [ "$stage" = pen-beam-witness ] || [ "$stage" = pen-group-fill ] || [ "$stage" = pen-beam-splice ] || [ "$stage" = pen-beam-row-gap ] || [ "$stage" = pen-exterior-cycles ] || [ "$stage" = pen-flag-polarity ] || [ "$stage" = pen-flag-row-return ] || [ "$stage" = pen-row-voices ] || [ "$stage" = pen-row-echo ] || [ "$stage" = pen-row-loop ] || [ "$stage" = pen-rest-twins ] || [ "$stage" = pen-flat-ports ] || [ "$stage" = pen-rest-split-tip ]; then
+	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ] || [ "$stage" = pen-exterior-sign ] || [ "$stage" = pen-beam-witness ] || [ "$stage" = pen-group-fill ] || [ "$stage" = pen-beam-splice ] || [ "$stage" = pen-beam-row-gap ] || [ "$stage" = pen-exterior-cycles ] || [ "$stage" = pen-flag-polarity ] || [ "$stage" = pen-flag-row-return ] || [ "$stage" = pen-row-voices ] || [ "$stage" = pen-row-echo ] || [ "$stage" = pen-row-loop ] || [ "$stage" = pen-rest-twins ] || [ "$stage" = pen-flat-ports ] || [ "$stage" = pen-rest-split-tip ] || [ "$stage" = pen-row-incidence ]; then
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
 		if [ "$stage" = pen-beam-fringe ]; then node integral/pen-beam-fringe-audit.js; fi
@@ -83,10 +84,17 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		if [ "$stage" = pen-row-echo ]; then node integral/pen-row-voices-audit.js --echo; fi
 		if [ "$stage" = pen-row-loop ]; then node integral/pen-row-voices-audit.js --loop; fi
 		if [ "$stage" = pen-rest-twins ]; then node integral/pen-row-voices-audit.js --twins; fi
-		if [ "$stage" = pen-flat-ports ] || [ "$stage" = pen-rest-split-tip ]; then
-			node integral/pen-row-voices-audit.js --ports
+		if [ "$stage" = pen-flat-ports ] || [ "$stage" = pen-rest-split-tip ] || [ "$stage" = pen-row-incidence ]; then
+			case "$stage" in
+				pen-flat-ports) node integral/pen-row-voices-audit.js --ports ;;
+				pen-rest-split-tip) node integral/pen-row-voices-audit.js --split-tip ;;
+			esac
 			node integral/score-local-audit.js "--$stage" --system-bars --flag-trial
 			node integral/score-flag-trial-audit.js "--$stage"
+			if [ "$stage" = pen-row-incidence ]; then
+				node integral/pen-row-incidence-audit.js
+				node integral/score-event-gaps-audit.js "--$stage"
+			fi
 		fi
 	elif [ "$stage" = pen-flag-ownership ]; then
 		node integral/pen-flag-ownership-audit.js

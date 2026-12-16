@@ -4,6 +4,12 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 	const result=evidence(strict,fill),retired=[]
 	if(keepPrevious){
 		if(hasTurns){
+			for(const t of r.signals.filter(t=>t.source==='pen-row-incidence')){
+				const event=history('pen-rest-split-tip').find(e=>e.stem===t.proof.stem)
+				const current=result.find(e=>e.stem===t.proof.stem)
+				if(!event||!current||!event.heads.includes(t.proof.head))throw Error('Missing competing chord')
+				current.priorChord={head:t.proof.head,event}
+			}
 			const previous=history('pen-chord')
 			retired.push(...r.signals.filter(t=>t.source==='pen-turn').map(t=>({
 				symbol:t.symbol,event:previous.find(e=>e.stem===t.proof.stem)
