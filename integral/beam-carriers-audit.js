@@ -6,8 +6,9 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
-const continuation=process.argv.includes('--beam-continuation')
-const stages=continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
+const terminal=process.argv.includes('--beam-terminal-mass')
+const continuation=terminal||process.argv.includes('--beam-continuation')
+const stages=terminal?['beam-continuation','beam-terminal-mass']:continuation?['beam-carriers','beam-continuation']:['beam-cycles','beam-carriers']
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -101,7 +102,24 @@ for(const page of pages){
 			assert(samples.some(p=>inside(own,p))&&!samples.some(p=>inside(other,p)))
 			return {id:own.id,connectors,hits,total:pts.length,overlap,samples:samples.length,covered:samples.filter(p=>inside(own,p)).length}
 		})
-		report.push({page,paths,conflicts:c.conflicts,members:c.members,partial:c.partial})
+		let joint
+		if(terminal){
+			const stem=new Map(next.trace.stems).get(c.terminal)
+			const mass=ctx.g.masses[c.mass]
+			const pts=mass.runs.flatMap(([y,a,b])=>Array.from({length:b-a+1},(_,i)=>[a+i,y]))
+			const labels=[stem,...refs.flat()]
+			const hits=labels.map(id=>pts.filter(p=>inside(byId.get(id),p)).length)
+			const overlap={}
+			for(const pt of pts){
+				const key=labels.filter(id=>inside(byId.get(id),pt)).join('+')||'none'
+				overlap[key]=(overlap[key]||0)+1
+			}
+			assert.equal(Object.values(overlap).reduce((a,b)=>a+b,0),pts.length)
+			assert(hits.every(v=>v>0))
+			for(const t of c.sharedRows)assert(r.links.beamStem.some(a=>a.stemId===t.stem&&a.contact==='shared-row'))
+			joint={stem,hits,overlap,total:pts.length,sharedRows:c.sharedRows}
+		}
+		report.push({page,paths,conflicts:c.conflicts,members:c.members,partial:c.partial,joint})
 	}
 }
 assert(report.length)

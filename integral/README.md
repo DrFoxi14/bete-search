@@ -1276,3 +1276,31 @@ Pe W-47, ambele grinzi se leagă de toate cele patru tije. Un test negativ a ar�
 | W-47 | 424 | 128/128 | 113/119 |
 
 Niciun eșantion dintre cele raportate pentru o grindă nu cade în masca celeilalte. Aceasta nu demonstrează acoperirea întregii măști. Pe toate cele 15 pagini V1 avem 267/471 grupuri complete structural față de 265/471 anterior. Predicțiile care reunesc câte două grinzi scad de la 17 la 15. Referințele erau deja incluse în cele 550 de grinzi găsite și în cele 1 493 de relații tijă–grindă recuperate. Numerele de detecții false și relații greșite rămân neschimbate. Auditul ritmic păstrează raportul celor 49 de grupuri admise condiționat, cu zero erori observate. Testele acoperă 20 de întreruperi ale cernelii, pierderea primitivelor, revendicări concurente, dispariția etichetelor de portativ, pierderea capătului liber și inversarea traseelor.
+
+### Două grinzi și o tijă în aceeași masă terminală
+
+După beam-continuation rulează `sh integral/beam-terminal-mass.sh`. Rezultatele se află în `data/int-results/beam-terminal-mass.json`, `pair-ledger-beam-terminal-mass.json` și `rhythm-beam-terminal-mass.json`.
+
+Prima lectură a grafului pe W-07 sugera două capete de grindă detașate de ultima tijă. În ambele grupuri cele trei terminații sunt noduri distincte ale aceleiași mase. Verificarea urmărește conectivitatea în raster folosind intervalele de pixeli ale masei, muchiile interne și capetele traseelor. Pe masa 104, omiterea muchiilor interne pierdea conexiunea. Dovada locală se verifică separat de rândul de portativ care leagă tijele vecine.
+
+Fiecare grindă are propriul traseu între tije. La contactele comune cu un rând, perechile de ramuri din graf pot demonstra traversarea. Muchia 2140 rămâne un caz distinct. Este etichetată cu ambele primitive de grindă, dar eșantioanele proprii sunt ale rândului. Atribuirea către tija internă 157 este stocată ca ipoteză `shared-row`. Nicio durată nouă nu rezultă din acest contact.
+
+| Grup W-07 | Eșantioane ale grafului în măștile grinzilor | Eșantioane ale primitivelor în măști |
+|---|---:|---:|
+| 438 și 437 | 160/160 și 157/157 | 145/145 și 138/138 |
+| 428 și 429 | 145/145 și 146/146 | 155/155 și 171/171 |
+
+Toate cele 608 eșantioane ale traseelor delimitate se află în propria mască. Această verificare nu include prelungirile tijelor sau întreaga masă terminală.
+
+| Apartenența pixelilor din masele terminale | Tija 315 | Tija 281 |
+|---|---:|---:|
+| Numai tijă | 16 | 17 |
+| Numai o grindă | 107 | 0 |
+| Tijă și exact o grindă | 129 | 136 |
+| Tijă și ambele grinzi | 0 | 7 |
+| Niciuna dintre cele trei măști | 9 | 0 |
+| Total fără dublare | 261 | 160 |
+
+Din 421 de pixeli, 272 aparțin simultan tijei și cel puțin unei grinzi. Pe al doilea grup, șapte aparțin tuturor celor trei semne. Măștile de referință sunt citite exclusiv în audit. Detectorul păstrează masa comună fără să împartă pixelii între proprietari exclusivi.
+
+Rezultatul pe 15 pagini V1 crește de la 267 la 269 de grupuri complete structural din 471. Rămân 13 predicții care reunesc câte două grinzi. Nu se modifică acoperirea celor 550 de grinzi, cele 1 493 de relații tijă–grindă, erorile de numărare sau detecțiile false. Raportul celor 49 de grupuri ritmice admise condiționat rămâne identic, cu zero erori observate. Testele inversează traseele, întrerup cerneala în 43 de locuri și retrag separat apartenența la masă, etichetele rândului comun și eșantioanele primitivei.
