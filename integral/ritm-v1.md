@@ -867,3 +867,16 @@ node integral/pen-flag-row-return-test.js
 node integral/pen-flag-polarity-audit.js --row-return
 node integral/pen-unmatched-flags-audit.js --pen-flag-row-return
 ```
+
+### Pauză și notă cu cerneală comună pe rândurile portativului
+
+Etapa `pen-row-voices` testează două situații. O pauză de optime poate avea trei ramuri libere și o continuare a rândului prin aceeași joncțiune. Prima încercare, bazată exclusiv pe ramificare și poziție, includea două capete pline. În varianta păstrată, trăsăturile interioare ale celor trei brațe trebuie să fie distincte. Identitatea de pauză rămâne ipotetică, cu o alternativă neatribuită. În a doua situație, o tijă candidată continuă dincolo de bifurcație și ramura laterală traversează rândul printr-un alt nod, chiar dacă poartă și eticheta rândului. O singură masă izolată se află între evenimentele vecine, de partea opusă steagului. Motorul păstrează golul fizic dintre masa propusă și tijă.
+
+Pe W37 se confirmă pauza 365, capul 312, tija 358 și steagul 352. În intervalul 20–19 al portativului 2, una dintre cele nouă lecturi locale reproduce cele cinci evenimente adnotate, două pauze de optime, o optime, o pătrime și o optime. Totalul de 24 de unități interne nu coincide cu 16 sau 20 din intervalul următor, în care lipsesc încă o pauză și o notă. Egalizarea măsurilor nu oferă încă o soluție.
+
+Pe V1, modelul local cu bare extinse trece de la 96 la 97 de intervale cu lectura de referință disponibilă din 183 ordonabile. Cele 35 de lecturi unice confirmate rămân neschimbate. Auditul individual păstrează toate potrivirile anterioare în cele șase comparații. Se adaugă un cap principal, o tijă și un steag fără creșterea numărului de detecții false. Cele 24 de scene sintetice verifică cele două structuri împreună. În nouă probe pe V1, întreruperea unei muchii retrage propunerea asociată.
+
+```sh
+node integral/pen-row-voices-test.js
+node integral/pen-row-voices-audit.js
+```

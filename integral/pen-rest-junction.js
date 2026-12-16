@@ -97,4 +97,4 @@ function apply({relations:r},p){
 	r.symbols.push({id,source,kind:p.kind,staff:p.staff,edges:p.edges,strokes:p.strokes,masses:[],hypothesis:true,duration:null})
 	r.signals.push({source,kind:'atribuire-ambiguă',heads:[],stems:[],symbol:id,proof:p,hypothesis:true})
 }
-module.exports={candidates,apply}
+module.exports={candidates,apply,parts}
