@@ -1,5 +1,5 @@
 'use strict'
-const stages=['pen-bar-overlap','pen-flag-joint','pen-flag-return-tip','pen-flag-stitch','pen-flag-shared-end','pen-flag-bundle','pen-flag-crossing','pen-head-junction']
+const stages=['pen-bar-overlap','pen-flag-joint','pen-flag-return-tip','pen-flag-stitch','pen-flag-shared-end','pen-flag-bundle','pen-flag-crossing','pen-head-junction','pen-flag-open-arm']
 function pair(stage){
 	const i=stages.indexOf(stage)
 	if(i<=0)throw Error('Unknown flag recovery stage')

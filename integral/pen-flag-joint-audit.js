@@ -27,7 +27,7 @@ for(const page of pages){
 		const owner=evidence.find(q=>q.stem===p.stem)
 		assert.equal(owner.duration,null)
 		assert(owner.options.some(q=>!q.flag))
-		if(stages[1]==='pen-flag-stitch'||stages[1]==='pen-flag-shared-end'){
+		if(stages[1]==='pen-flag-open-arm'||stages[1]==='pen-flag-stitch'||stages[1]==='pen-flag-shared-end'){
 			assert.deepEqual(input.relations.links,read('integral-'+stages[0]+'/'+page).relations.links)
 			continue
 		}
