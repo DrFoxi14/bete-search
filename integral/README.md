@@ -2713,3 +2713,11 @@ Rulare cu `sh integral/fork-boundaries.sh` după `shaft-boundaries`. Pentru o pr
 Pe W-37 recuperăm bara 113, pe W-40 bara 490, iar pe W-48 barele 49 și 58. Toate cele 587 de eșantioane se află în măștile corespunzătoare. V1 trece de la 274 la 278/309 bare, cu aceleași cinci false. Testele acoperă 16 variante de graf, 15 transpuneri, 22 de întreruperi, 14 retrageri de martori și restaurarea. Raport în `data/int-results/fork-boundaries.json`.
 
 Față de `boundary-loops`, cele două etape au recuperat opt localizări de bare. Recensământul ritmic este identic pe V1. Rămân 316/471 grupuri complete structural, 180 verificate ritmic și zero valori greșite în audit. Localizarea barelor nu stabilește automat limitele muzicale ale măsurilor.
+
+### Tijă izolată încadrată de două contacte ale grinzii
+
+Rulare cu `sh integral/beam-window.sh` după `fork-boundaries`. Pentru o grupă cu o singură grindă, verificăm ordinea capetelor libere în reperul portativului. Între două contacte succesive, grinda trebuie să fie continuă pe imagine. Pentru tija izolată, traseul spre grindă întâlnește un singur rând, fie în gol, fie la joncțiunea terminală. Rândul trebuie să continue prin cerneală de ambele părți. Două candidaturi în același interval sau două grinzi concurente blochează asocierea. Niciun pixel de portativ nu este șters.
+
+Relația rămâne ipotetică. Citirea fără grindă se păstrează în alternative, iar graful anterior se poate restaura. Nu deducem o durată prin gol. Pe W-04, referința confirmă cele trei relații 143–274, 180–281 și 258–297. Măștile de referință nu se ating în aceste perechi. Fiecare dintre cele trei componente are șase capete, șase tije și o grindă. Evaluarea verifică toate relațiile din componentă și absența unor proprietari suplimentari.
+
+Pe cele 15 pagini trecem de la 1625 la 1628/1902 relații confirmate, cu aceleași 16 greșite și 77 neverificabile. Grupurile complete structural cresc de la 316 la 319/471. Numărul proiecțiilor neverificate scade de la 37 la 35 prin suspendarea a două citiri. A treia era deja suspendată. Rămân 180 de grupuri verificate ritmic, 484 de evenimente și zero valori greșite în acest audit. Localizările sunt identice. Raport în `data/int-results/beam-window.json`.
