@@ -50,6 +50,22 @@ for(const page of pages){
 		links.push({stemId:p.stem,headId:p.head})
 		reject()
 		links.pop()
+		if(p.neighbors){
+			const links=r.links.beamStem
+			for(const i of p.neighbors){
+				r.links.beamStem=links.filter(q=>q.stemId!==i)
+				reject()
+				r.links.beamStem=links
+			}
+			const u=r.unexplained.find(q=>q.kind==='masă'&&q.id===p.mass)
+			const id=g.masses.length
+			g.masses.push({...g.masses[p.mass],id})
+			r.unexplained.push({...u,id})
+			reject()
+			r.unexplained.pop()
+			g.masses.pop()
+			continue
+		}
 		if(p.mass!=null){
 			const peer=r.stems.find(s=>s.id===p.peer),lines=peer.lineIds
 			peer.lineIds=[]

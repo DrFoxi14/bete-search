@@ -24,7 +24,7 @@ for(const page of pages){
 	const accepted=t=>t.rhythm.groups.filter(g=>g.events.length)
 	assert.deepEqual(accepted(next),accepted(old))
 	const {relations:r,res:{graph:g}}=next.input
-	const kind=name==='gap-row'?'ramură-pe-portativ':name==='gap-mass'?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
+	const kind=name==='gap-interval'?'masă-în-interval':name==='gap-row'?'ramură-pe-portativ':name==='gap-mass'?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
 	const signals=r.signals.filter(t=>t.kind===kind)
 	const a=old.e,b=next.e
 	if(!signals.length){
@@ -45,7 +45,15 @@ for(const page of pages){
 		const fp=a.heads.fp.find(q=>q.id===p.head)
 		assert(fp)
 		removed.add(fp.gt)
-		if(p.mass!=null)assert.equal(S.get(p.peer),S.get(p.stem))
+		if(p.peer!=null)assert.equal(S.get(p.peer),S.get(p.stem))
+		if(p.neighbors){
+			const refs=new Map(next.trace.beams).get(p.beam)
+			assert(refs?.length&&refs.every(i=>n.out.includes(i)))
+			for(const neighbor of p.neighbors){
+				const owner=byId.get(S.get(neighbor))
+				assert(owner.in.some(i=>byId.get(i).out.some(j=>refs.includes(j))))
+			}
+		}
 		const points=p.mass!=null?require('./gap-mass').pixels(g.masses[p.mass]):p.body.flatMap(i=>g.edges.find(e=>e.id===i).points)
 		const hits=points.map(pt=>pt.map(Math.round)).filter(([x,y])=>n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]).length
 		assert(hits)

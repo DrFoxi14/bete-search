@@ -36,8 +36,8 @@ for(const page of pages){
 		}
 		r.links.headStem[li]={stemId:s.id,headId:id,contact:name,hypothesis:true}
 		for(const u of records)if((p.mass!=null||u.edges.some(i=>p.body.includes(i)))&&!u.touches.heads.includes(id))u.touches.heads.push(id)
-		const kind=p.level?'ramură-pe-portativ':p.mass!=null?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
-		const note=p.level?'Ramură terminală pe rândul portativului.':p.mass!=null?'Contact pe aceeași masă între două fragmente de tijă.':'Ramură terminală pe linia suplimentară a tijei.'
+		const kind=p.neighbors?'masă-în-interval':p.level?'ramură-pe-portativ':p.mass!=null?'masă-între-fragmente':'ramură-pe-linie-suplimentară'
+		const note=p.neighbors?'Masă pe rând între tijele vecine. Legătura peste gol este condițională.':p.level?'Ramură terminală pe rândul portativului.':p.mass!=null?'Contact pe aceeași masă între două fragmente de tijă.':'Ramură terminală pe linia suplimentară a tijei.'
 		r.signals[si]={kind,heads:[id],stems:[s.id],before,proof:p,hypothesis:true,
 			reservedLines:p.lines||[],note:note+' Candidatul separat se păstrează în istoric.'}
 	}
