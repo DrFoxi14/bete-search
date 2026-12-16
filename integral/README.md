@@ -1743,3 +1743,13 @@ Auditul verifică potrivirile vechi, legăturile noi și restaurarea integrală.
 După paired-faces se rulează `sh integral/shared-faces.sh`. Două goluri cu muchii distincte se închid printr-o masă comună, iar aceeași trăsătură ajunge la ambele contacte prin cerneală verificată pe imagine. Se păstrează ordinea capului existent, a tijei și a relației originale.
 
 Pe W-40 se păstrează nota 109 și se recuperează nota 110, ambele cu tija 35. Auditul pe 15 pagini confirmă 2256/2542 capete principale și 2228/2540 legături cap–tijă. Numărul localizărilor false nu crește. Verificarea include opt modificări ale cernelii, un contur comun fals, întreruperea primitivei și schimbarea axelor. Raportul ritmic rămâne identic. Nota 111 de pe aceeași tijă lipsește încă după această etapă.
+
+### Al treilea contur pe aceeași tijă
+
+După shared-faces se rulează `sh integral/shaft-ring.sh`. Se urmărește drumul unic dintre contactul cu capul și capătul liber. Un segment al drumului trebuie să închidă un circuit cu un traseu independent. Se cer două continuări ale aceluiași rând, incidente pe căi diferite, și cerneală verificată pe ambele. O revendicare concurentă a unei continuări blochează ipoteza.
+
+Pe W-40 se adaugă nota 111 la 109 și 110. Toate sunt capete goale legate de tija 35. Pe cele 15 pagini V1, față de natural-arms, s-au recuperat trei capete principale (2254 → 2257 din 2542), o tijă (2182 → 2183 din 2337) și trei relații cap–tijă (2226 → 2229 din 2540). Capetele false rămân 331, tijele false scad de la 306 la 304. Rămân opt relații cap–tijă greșite și 16 relații tijă–grindă greșite. Aceste etape se aplică în lanțul experimental integral și păstrează duratele neatribuite. Fiecare a selectat un singur exemplu V1, deci generalizarea rămâne de verificat.
+
+Verificarea finală a celor trei etape păstrează raportul ritmic identic cu natural-arms, cu zero erori observate în 49 de grupuri condiționale. Separat, `node test/pentest.js` pentru nucleul C++ a reprodus referințele originale, inclusiv 39 + 34 + 13 verificări m.onest reușite. Acest test nu execută etapele experimentale JavaScript.
+
+Din cele 285 de capete principale lipsă, 234 sunt pline, 41 sunt de doime și 10 sunt de notă întreagă. În dreptunghiurile de referință ale tuturor celor 41 de doimi se află cel puțin un centru de gol din graf. La 13 dintre ele tija este deja potrivită. Suprapunerea cu dreptunghiul servește doar diagnosticului și nu demonstrează apartenența golului.
