@@ -28,6 +28,7 @@ for(const [kind,open,slope] of cases){
 			assert.deepEqual(require('./pen-flag-shared-row').candidates(input,im),[])
 			assert.deepEqual(require('./pen-flag-row-loop').candidates(input,im),[])
 			assert.deepEqual(require('./pen-bar-reach').candidates(input,im),[])
+			assert.deepEqual(require('./pen-beam-profile').candidates(input,im),[])
 			assert.deepEqual(require('./pen-rest-row').candidates(input,im),[])
 			assert.deepEqual(require('./pen-page-profile').candidates(input,im,{vars:[],independent:[]}),[])
 			assert.deepEqual(require('./pen-rim-shaft').candidates(input,im),[])
