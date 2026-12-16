@@ -175,7 +175,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				{id:beam,values:vars[beam].choices.map(q=>q.omitStem===s.id?0n:-BigInt(q.take))}
 			]})
 		}
-		for(const t of signals.filter(t=>t.source==='pen-inner-arm'||['pen-group-review','pen-group-arm','pen-beam-seat'].includes(t.source)&&t.proof.kind==='branch')){
+		for(const t of signals.filter(t=>t.source==='pen-inner-arm'||['pen-row-pair','pen-group-review','pen-group-arm','pen-beam-seat'].includes(t.source)&&t.proof.kind==='branch')){
 			const child=r.beams.filter(b=>b.parent===t.proof.parent&&b.stems.includes(s.id))
 			if(child.length!==1||bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(child[0].id)||
 				choices.some(q=>q.count<1||q.count>2||q.flag||q.unlinked))throw Error('Invalid secondary beam domain')

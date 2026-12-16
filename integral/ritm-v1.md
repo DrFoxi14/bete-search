@@ -218,3 +218,28 @@ După etapa `pen-rest-fork` rulează `sh integral/pen-row-span.sh`, apoi `sh int
 Câștigurile provin de pe W-21. Pauza nouă are suport în masca unei optimi. Verificarea fiecărei muchii prin eliminare pe copii și scenele sintetice au trecut. Rămân 15 contacte tijă–grindă greșite. Auditul final fără steaguri păstrează cele 1902 variante disponibile, inclusiv 29 expuse excluderii intermediare. Lipsesc 117. Inventarul anterior omite 146 de tije candidate. Cele 126 de cereri matematice includ 78 cu deficit posibil.
 
 Între barele interne 0 și 2, după adăugarea perechilor și a pauzei, singura sumă comună era 72 în proba cu inventar integral. Ambele steaguri desprinse readuc suma de 64 alături de 72. În scenariul de 64, portativele cu indicii 0, 4 și 5 corespund în 7, 7 și 6 evenimente. Indicii 3 și 6 au încă lecturi unice greșite în acest scenariu. Indicele 2 păstrează mai multe lecturi. De investigat capul confundat cu un steag la indicele 6 și interferența cu alterația la indicele 2. Intervalul rămâne deschis. Cele 11 intervale condiționate însumează în continuare 198 de evenimente distincte și rămân 7 intervale în așteptare.
+
+## W-21, șase portative între barele interne 0 și 2
+
+După `pen-row-hook`, rulează `sh integral/pen-row-ownership.sh` și `sh integral/pen-row-pair.sh`. Rezultatele se află în `data/int-results/score-pen-row-pair`. Detectorul primește graful și imaginea intactă. Referințele sunt folosite la audit.
+
+În prima etapă, două joncțiuni întrerup același rând, care continuă pe ambele părți ale capului candidat. La o tijă, vechiul cap făcea parte dintr-o masă prin care trec tija și portativul. Ramura liberă a masei devine candidat pentru al doilea steag. La cealaltă tijă, vechiul cap era în zona unei bucle legate de rând. Auditul indică un becar în acea zonă. Identificarea becarului rămâne deschisă. Ambele propuneri păstrează în istoric capul și asocierea anterioară. Lacuna dintre tijă și cap rămâne explicită.
+
+În a doua etapă, o ramură liberă în aceeași regiune cu două tije și o masă pe rând înaintea celui de-al doilea cap propun o grindă secundară pe a doua tijă și un punct după primul cap. Separat, o ramură liberă la originea unui arc de steag se desparte de traseul exterior. Auditul verifică proprietarii ambelor niveluri. Semnele rămân opționale. O asociere prin ordine și regiune poate avea explicații concurente.
+
+| V1, 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale / false | 2363 / 228 | 2365 / 226 |
+| Legături cap–tijă corecte / greșite | 2350 / 1 | 2352 / 1 |
+| Tije / false | 2242 / 206 | 2242 / 206 |
+| Grinzi / false | 650 / 16 | 651 / 16 |
+| Contacte tijă–grindă corecte / greșite | 1719 / 15 | 1720 / 15 |
+| Steaguri / false | 145 / 84 | 147 / 84 |
+| Puncte / false | 165 / 17 | 166 / 17 |
+| Secvențe cu cel puțin o potrivire | 41 | 44 |
+| Intervale condiționate verificate / rămase | 11 / 7 | 12 / 6 |
+| Evenimente distincte în intervalele verificate | 198 | 237 |
+
+Toate câștigurile vizuale sunt pe W-21. Au trecut scenele sintetice și retragerea pe copii a dovezilor folosite. Auditul temporal final fără steaguri păstrează 1905 variante disponibile, inclusiv 30 pe care sincronizarea intermediară le-ar fi exclus. Lipsesc 115. Nu se modifică referințele.
+
+În intervalul recuperat se verifică 7, 6, 7, 7, 6 și 6 evenimente în ordinea portativelor participante. Fiecare secvență însumează 64 de unități la 16 unități pe pătrime. Scenariul `review` revizuiește evenimentul 85 la unitatea 32, cu durata 12. Auditul verifică intervalul împreună cu celelalte două secvențe de sistem deja recuperate pe W-21. Cele trei însumează 122 de evenimente. Rezultatul presupune inventarul de semne și contacte disponibil, gruparea actuală a acordurilor, voci complete și absența diviziunilor excepționale. Nu demonstrează metrul, înălțimile sau reconstrucția integrală. Cele 18 intervale sunt un subset al corpusului.
