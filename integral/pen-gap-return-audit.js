@@ -6,6 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {compare}=require('./score-sequence-reference')
+const fork=process.argv.includes('--pen-row-fork')
 const pair=process.argv.includes('--pen-row-pair')
 const ownership=process.argv.includes('--pen-row-ownership')
 const hook=process.argv.includes('--pen-row-hook')
@@ -14,8 +15,8 @@ const turn=process.argv.includes('--pen-row-turn')
 const seat=process.argv.includes('--pen-beam-seat')
 const {pixels}=require('./gap-mass')
 const arm=process.argv.includes('--pen-group-arm')
-const {candidates,apply}=require(pair?'./pen-row-pair':ownership?'./pen-row-ownership':hook?'./pen-row-hook':span?'./pen-row-span':turn?'./pen-row-turn':seat?'./pen-beam-seat':arm?'./pen-group-arm':'./pen-gap-return')
-const stages=pair?['row-ownership','row-pair']:ownership?['row-hook','row-ownership']:hook?['row-span','row-hook']:span?['rest-fork','row-span']:turn?['beam-seat','row-turn']:seat?['group-arm','beam-seat']:arm?['gap-return','group-arm']:['row-arc','gap-return']
+const {candidates,apply}=require(fork?'./pen-row-fork':pair?'./pen-row-pair':ownership?'./pen-row-ownership':hook?'./pen-row-hook':span?'./pen-row-span':turn?'./pen-row-turn':seat?'./pen-beam-seat':arm?'./pen-group-arm':'./pen-gap-return')
+const stages=fork?['row-pair','row-fork']:pair?['row-ownership','row-pair']:ownership?['row-hook','row-ownership']:hook?['row-span','row-hook']:span?['rest-fork','row-span']:turn?['beam-seat','row-turn']:seat?['group-arm','beam-seat']:arm?['gap-return','group-arm']:['row-arc','gap-return']
 const root='data/int-results/',totals=[{},{}]
 assert.equal(pages.length,15)
 for(const page of pages){
@@ -36,7 +37,7 @@ for(const page of pages){
 	})
 	const proofs=candidates(a.d,im)
 	const relocated=ownership||seat?proofs.length:turn?proofs.filter(p=>p.prior).length:0
-	const notes=pair||hook?0:span?proofs.filter(p=>p.kind==='note').length:arm?0:proofs.length-relocated,branches=pair?proofs.filter(p=>p.kind==='branch').length:arm?proofs.length:0
+	const notes=pair||hook?0:fork||span?proofs.filter(p=>p.kind==='note').length:arm?0:proofs.length-relocated,branches=pair?proofs.filter(p=>p.kind==='branch').length:arm?proofs.length:0
 	if(pair){
 		assert.equal(b.e.dots.found,a.e.dots.found+branches)
 		assert.equal(b.e.dots.fp,a.e.dots.fp)
@@ -58,7 +59,7 @@ for(const page of pages){
 	assert.equal(b.e.beams.found,a.e.beams.found+branches)
 	assert.equal(b.e.stemBeam.recalled,a.e.stemBeam.recalled+branches+proofs.filter(p=>p.branch!=null).length)
 	assert.equal(a.e.flags.fp,b.e.flags.fp)
-	assert.equal(b.e.flags.found,a.e.flags.found+(pair?proofs.length-branches:ownership?proofs.filter(p=>p.flag!=null).length:hook?proofs.length:span?proofs.reduce((sum,p)=>sum+(p.flags?.length||0),0):2*notes)+(turn?relocated:0))
+	assert.equal(b.e.flags.found,a.e.flags.found+(fork?0:pair?proofs.length-branches:ownership?proofs.filter(p=>p.flag!=null).length:hook?proofs.length:span?proofs.reduce((sum,p)=>sum+(p.flags?.length||0),0):2*notes)+(turn?relocated:0))
 	for(const id of a.e.flags.foundIds)assert(b.e.flags.foundIds.includes(id))
 	for(const old of a.checks)for(const match of old.matches){
 		const now=b.checks.find(q=>q.staff===old.staff&&q.bars.join()===old.bars.join())
@@ -66,6 +67,25 @@ for(const page of pages){
 	}
 	for(const p of proofs){
 		const r=b.d.relations
+		if(fork){
+			const signal=r.signals.find(t=>t.source==='pen-row-fork'&&t.proof.edges.includes(p.edges[0]))
+			const [stem]=signal.stems,[head]=signal.heads
+			const v=b.m.vars.find(t=>t.kind==='stem'&&t.ref===stem)
+			assert.equal(v.duration,null)
+			const domain=v.retained.map(i=>v.choices[i])
+			assert(domain.some(c=>c.reading==='unassigned'&&c.interstaff===(p.kind==='loop')))
+			assert(domain.some(c=>c.reading!=='unassigned'))
+			if(p.kind==='note'){
+				const h=gt.byId.get(new Map(b.trace.heads).get(head))
+				assert.equal(h.cls,'noteheadFull')
+				assert(h.out.includes(new Map(b.trace.stems).get(stem)))
+			}else{
+				assert.deepEqual(r.heads.find(h=>h.id===head),a.d.relations.heads.find(h=>h.id===head))
+				const hits=gt.nodes.filter(n=>p.edges.every(k=>a.d.res.graph.edges[k].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))))
+				assert(hits.some(n=>n.cls.startsWith('character')||n.cls==='otherText'))
+			}
+			continue
+		}
 		if(span&&p.kind==='rest'){
 			const hits=gt.nodes.filter(n=>n.cls.startsWith('rest')&&p.edges.every(k=>
 				a.d.res.graph.edges[k].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))))

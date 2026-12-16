@@ -1,6 +1,7 @@
 'use strict'
 const {solveIntervals}=require('./score-time')
-// Counterfactual only. Every event and every proposed level is present.
+// Conditional trial. Require proposed levels on active events. Isolated
+// interstaff loops can remain unassigned in every trial.
 // Incompatible proposals make this branch empty. Never rank by sum.
 function covers(t,pick,omit=false){
 	const choice=t.choices[pick]
@@ -24,7 +25,7 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 				if(absent.some(id=>{
 					const pick=s.options[option].picks[s.ids.indexOf(id)]
 					const c=m.vars[id].choices[pick]
-					return !header||!c.header||c.reading!=='unassigned'
+					return c.reading!=='unassigned'||!c.interstaff&&!(header&&c.header)
 				}))return []
 				if(header&&events.some(e=>m.vars[e.id].choices.some(c=>c.header)))return []
 				const failed=events.filter(e=>!covers(m.vars[e.id],e.pick,omitted.has(m.vars[e.id].ref)))
@@ -72,7 +73,13 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 		}
 		results.push({bars:system.bars,unique,witnesses,review})
 	}
-	return {unit:m.unit,assumptions:[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony',header?'header-candidates-inactive':'all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
+	const optional=m.vars.some(t=>t.choices.some(c=>c.interstaff))
+	const assumptions=[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony']
+	if(optional)assumptions.push('isolated-interstaff-loops-optional')
+	assumptions.push(header?'header-candidates-inactive':optional?'all-other-listed-events':'all-listed-events')
+	if(across.length)assumptions.push('local-row-beams-only','all-remaining-rhythmic-levels')
+	else assumptions.push('all-proposed-rhythmic-levels')
+	return {unit:m.unit,assumptions,
 		conditional:true,reconstructed:false,across,results}
 }
 module.exports={joint,covers}

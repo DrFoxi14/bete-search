@@ -118,6 +118,11 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(s.beams.length||s.beamCount||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id))throw Error('Conflicting ledger event')
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
+		for(const t of signals.filter(t=>t.source==='pen-row-fork')){
+			if(hs.length!==1||s.beams.length||s.beamCount||flags.length||dots.length||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id))
+				throw Error('Conflicting fork incidence')
+			choices.push({reading:'unassigned',interstaff:t.proof.kind==='loop',count:0,flag:0,d:0,hollow:false})
+		}
 		if(signals.some(t=>t.source==='pen-staff-opening'&&t.stems.includes(s.id))){
 			if(s.beams.length||s.beamCount||runs.has(s.id)||islands.has(s.id)||gaps.has(s.id))throw Error('Opening conflicts with beam')
 			choices.push({reading:'unassigned',header:true,count:0,flag:0,d:0,hollow:false})

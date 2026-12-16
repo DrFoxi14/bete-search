@@ -32,7 +32,7 @@ for(const page of pages){
 		}
 		assert(c.witnesses.length)
 		const groups=new Map(),eventIds=new Map()
-		for(const {id,result,source,review,control,flagProof} of c.readings){
+		for(const {id,result,source,review,control,flagProof,assumptions} of c.readings){
 			const checks=compare(d,trace,gt,m,v,o,{chords:true,revision:review?.event})
 			if(source==='flag'){
 				const t=m.vars[review.event.id]
@@ -50,6 +50,19 @@ for(const page of pages){
 			for(const part of w.parts){
 				const r=part.readings[0],match=checks[part.index].matches.find(t=>t.option===r.option)
 				assert(match,page+' '+id+' '+part.index)
+				const side=v.sides[part.index],option=side.options[r.option]
+				for(const event of side.events){
+					if(r.events.some(e=>e.id===event))continue
+					const t=m.vars[event],q=t.choices[option.picks[side.ids.indexOf(event)]]
+					assert.equal(q.reading,'unassigned')
+					assert.equal(q.ticks,'0')
+					if(q.header){
+						assert.equal(source,'header')
+						continue
+					}
+					assert(q.interstaff&&assumptions.includes('isolated-interstaff-loops-optional'))
+					assert(d.relations.signals.some(sig=>sig.source==='pen-row-fork'&&sig.proof.kind==='loop'&&sig.stems.includes(t.ref)))
+				}
 				assert.equal(match.ids.length,r.events.length)
 				let time=0n
 				for(const [j,e] of r.events.entries()){

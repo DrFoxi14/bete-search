@@ -57,3 +57,11 @@ assert.deepEqual(three.witnesses[0].parts[0].readings[0].events.map(e=>e.ticks),
 const short=test([[[quarter],[quarter],[quarter]],four])
 assert.equal(short.witnesses.length,0)
 assert.deepEqual(short.review,[])
+// An isolated loop can be silent or musical. Equal totals need not
+// distinguish these cases, and ordinary missing anchors stay required.
+const silent={...note(0),reading:'unassigned',interstaff:true}
+const optional=[[quarter],[half,silent]]
+assert(test([optional,[[quarter]]]).unique)
+assert(test([optional,[[half],[quarter]]]).unique)
+assert(!test([optional,[[quarter],[half,silent]]]).unique)
+assert(!test([[[quarter],[half,{...silent,interstaff:false}]],[[quarter]]]).unique)
