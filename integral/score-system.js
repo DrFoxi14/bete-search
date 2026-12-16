@@ -131,13 +131,14 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	for(const t of r.symbols)if(restCounts.has(t.kind)){
 		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
 		const choices=[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}]
-		if(t.source==='pen-turn'){
-			const prior=r.signals.find(q=>q.source===t.source&&q.symbol===t.id)?.prior
+		if(t.source==='pen-turn'||t.source==='pen-rest-ports'){
+			const saved=r.signals.find(q=>q.source===t.source&&q.symbol===t.id)?.prior
+			const prior=t.source==='pen-rest-ports'&&saved?{head:saved.heads[0],stem:saved.stems[0],signals:saved.signals}:saved
 			// Compile the competing isolated note in its original context.
 			// Both readings occupy one event, even when their ticks agree.
 			if(prior&&prior.head.staff===t.staff&&prior.stem.staff===t.staff&&
 				!prior.stem.beams.length&&!prior.stem.beamCount){
-				const local={frame:r.frame,heads:[prior.head],stems:[prior.stem],signals:prior.flag?[prior.flag]:[],
+				const local={frame:r.frame,heads:[prior.head],stems:[prior.stem],signals:prior.signals||(prior.flag?[prior.flag]:[]),
 					beams:[],symbols:[],staves:[],barlines:[]}
 				const note=compile({relations:local,res},allowUnlinked,reviewFill)
 				const alternatives=note.vars[0].choices.filter(q=>!q.count)

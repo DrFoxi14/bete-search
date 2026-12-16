@@ -7,7 +7,10 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
 const {candidates:turns,apply}=require('./pen-turn')
 const {candidates:hooks}=require('./pen-hook')
+const ports=process.argv.includes('--pen-rest-ports')
+const [base,stage]=ports?['pen-prefix-chain','pen-rest-ports']:['pen-chord','pen-turn']
 function candidates(input,im){
+	if(ports)return require('./pen-rest-ports').candidates(input,im)
 	const first=turns(input,im)
 	const view={res:input.res,relations:structuredClone(input.relations)}
 	for(const p of first)apply(view.relations,p)
@@ -18,7 +21,7 @@ const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
 const totals=[{},{}],changes=[]
 assert.equal(pages.length,15)
 for(const page of pages){
-	const [a,b]=['pen-chord','pen-turn'].map((name,i)=>{
+	const [a,b]=[base,stage].map((name,i)=>{
 		const dir=root+'integral-'+name
 		const trace={},e=evalPage(page,dir,trace)
 		const data=read('integral-'+name+'/'+page)
@@ -28,9 +31,11 @@ for(const page of pages){
 		return {data,e,trace}
 	})
 	const r=b.data.relations,old=a.data.relations
-	const added=r.signals.filter(t=>t.source==='pen-turn')
-	const prior=read('score-pen-chord/'+page+'.evidence'),events=read('score-pen-turn/'+page+'.evidence')
-	const retired=read('score-pen-turn/'+page+'.retired')
+	const added=r.signals.filter(t=>t.source===stage)
+	if(ports)require("./pen-rest-voices").verify(page,base,stage,added)
+	const prior=read('score-'+base+'/'+page+'.evidence'),events=read('score-'+stage+'/'+page+'.evidence')
+	const archive=read('score-'+stage+'/'+page+'.retired')
+	const retired=ports?archive.filter(q=>added.some(t=>t.symbol===q.symbol)):archive
 	assert.equal(retired.length,added.length)
 	for(const t of prior){
 		const now=events.find(u=>u.stem===t.stem)
@@ -61,14 +66,15 @@ for(const page of pages){
 	for(const [k,field] of [['heads','head'],['stems','stem']]){
 		assert.deepEqual(a.e[k].fp.filter(t=>!added.some(u=>u.proof[field]===t.id)),b.e[k].fp)
 	}
-	const model=read('score-pen-turn/'+page+'.fill')
+	const model=read('score-'+stage+'/'+page+'.fill')
 	const active=m=>m.spans.filter(t=>!t.reasons.length).map(t=>[t.staves,t.bars])
-	assert.deepEqual(active(model),active(read('score-pen-chord/'+page+'.fill')))
+	assert.deepEqual(active(model),active(read('score-'+base+'/'+page+'.fill')))
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const inside=(n,[x,y])=>maskAt(n,Math.round(x),Math.round(y))
 	assert.deepEqual(candidates(a.data,im),added.map(t=>t.proof))
-	for(const {proof:p,prior,symbol} of added){
+	for(const {proof:p,prior:saved,symbol} of added){
+		const prior=ports?{head:saved.heads[0],stem:saved.stems[0]}:saved
 		const mark=r.symbols.find(t=>t.id===symbol)
 		assert.equal(mark.duration,null)
 		assert(mark.hypothesis&&mark.kind===(p.ports?'pauză-optime':'pauză-pătrime'))
@@ -127,10 +133,10 @@ for(const page of pages){
 const subset=(after,before)=>{
 	for(const t of after)assert(before.some(q=>q.page===t.page&&q.stem===t.stem),JSON.stringify(t))
 }
-const old=read('score-pen-chord/audit')
-for(const [i,t] of read('score-pen-turn/audit').entries())subset(t.errors,old[i].errors)
-const a=read('score-pen-chord/evidence-audit'),b=read('score-pen-turn/evidence-audit')
+const old=read('score-'+base+'/audit')
+for(const [i,t] of read('score-'+stage+'/audit').entries())subset(t.errors,old[i].errors)
+const a=read('score-'+base+'/evidence-audit'),b=read('score-'+stage+'/evidence-audit')
 assert.equal(b.stats.excluded,0)
 subset(b.absent,a.absent)
 console.table(totals)
-fs.writeFileSync(root+'integral-pen-turn/audit.json',JSON.stringify({totals,changes},null,'\t'))
+fs.writeFileSync(root+'integral-'+stage+'/audit.json',JSON.stringify({totals,changes},null,'\t'))

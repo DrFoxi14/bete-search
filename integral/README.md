@@ -3337,3 +3337,22 @@ aceleiași armuri. Acest criteriu folosește adnotările exclusiv în audit.
 Verificările retrag separat contactul cu cheia și dovada de pe celălalt
 portativ. Alternativele de note sunt arhivate împreună cu semnalele
 și evenimentele lor ritmice.
+
+### Pauze de pătrime cu două ramuri pe aceeași masă
+
+După pen-prefix-chain, rulați `sh integral/pen-rest-ports.sh`.
+Masa trebuie să aibă două contacte cu același rând și două ramuri
+distincte către extremități. Traseele nu se reunesc și întâlnesc
+rânduri succesive ale aceluiași portativ. Se verifică suportul în
+imagine, inclusiv porțiunea comună cu rândul. Aceasta este o ipoteză
+de pauză. Solverul păstrează separat nota și pauza de durată egală.
+
+Pe W-27 și W-48 toate cele trei propuneri noi corespund unor pauze de
+pătrime distincte din referință. Pe 15 pagini V1, inventarul de pauze
+de pătrime candidate crește de la 11 la 14. Capetele false scad de la
+248 la 245, iar tijele false de la 228 la 225. Rămân 2344 capete, 2222
+tije și 2323 legături cap–tijă corecte. Auditul compară partițiile
+vocilor după identitatea evenimentelor și verifică fiecare ramură
+prin întreruperea cernelii în memorie. Cele 84 de scene simple rămân
+intacte. Într-un interval W-27 sincronizarea strictă nu admite niciuna
+dintre cele două lecturi. Modelul de dovezi conservă ambele alternative.
