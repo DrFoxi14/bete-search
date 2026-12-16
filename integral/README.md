@@ -3598,3 +3598,9 @@ Rezultatul pe V1 este un punct suplimentar verificat în masca adnotată și la 
 După etapa precedentă, `sh integral/pen-flag-chain.sh` urmărește toate muchiile atribuite steagului din pata de la extremitatea tijei până la un capăt liber. La intersecție, celelalte două muchii trebuie să continue aceeași linie de portativ. Se verifică traseul în imaginea originală. Un singur traseu susține o citire cu un steag. Nivelul precedent rămâne în domeniul solverului.
 
 Pe W-21 și W-38 apar două corecții de nivel. Pe V1 cresc de la 101 la 103 steagurile cu nivel corect, cu 112 localizări și 86 false ca înainte. Dintre 159 de optimi cu steag, 89 au structura corectă și 88 au citirea corectă disponibilă. Niciuna nu este încă unică. Se păstrează opțiunile ritmice și de voci anterioare, cu același conflict temporal. Trec 364 de scene și 12 transformări cu martori negativi.
+
+### Ciclu între tijă, ramură și linia de portativ
+
+După etapa precedentă, `sh integral/pen-flag-cell.sh` caută o tijă și o ramură care intră în aceeași pată și se întâlnesc cu aceeași linie de portativ. Linia continuă prin ambele intersecții. O altă intrare în pată fără o ieșire corespunzătoare pe portativ invalidează propunerea. Acest control a respins o șaisprezecime pe care prima variantă o interpreta drept optime. Durata rămâne deschisă.
+
+Pe W-37 și W-45 apar două steaguri suplimentare, verificate inclusiv prin legăturile cu tija și capul. În total pe V1 sunt 114 steaguri localizate și 86 false. 105 au nivelul corect. Din 159 de optimi cu steag, 91 au structura corectă, 90 au citirea corectă disponibilă, zero au lectura unică. Dintre cele 68 incomplete, la 31 lipsește legătura corectă cu steagul, la 30 lipsesc capul și tija, la 5 capul și la 2 tija. Se păstrează opțiunile anterioare și un conflict temporal. Trec 364 de scene și 12 transformări cu martori negativi.

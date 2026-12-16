@@ -5,10 +5,11 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
-const {candidates,apply}=require('./pen-flag-chain')
+const cell=process.argv.includes('--pen-flag-cell')
+const {candidates,apply}=require(cell?'./pen-flag-cell':'./pen-flag-chain')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=['pen-row-dot','pen-flag-chain'],totals=[{},{}],found=[]
+const stages=cell?['pen-flag-chain','pen-flag-cell']:['pen-row-dot','pen-flag-chain'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 
 for(const page of pages){
@@ -27,13 +28,20 @@ for(const page of pages){
 	}
 	assert.deepEqual(a.shared,b.shared)
 	for(const k of ['heads','headStem','stems','bars','dots','ledgers','beams','stemBeam'])assert.deepEqual(a.e[k],b.e[k])
-	for(const k of ['foundIds','tp','stemOk','fp'])assert.deepEqual(a.e.flags[k],b.e.flags[k])
+	assert.equal(a.e.flags.fp,b.e.flags.fp)
 
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const proofs=candidates(a.d,im)
 	assert.equal(b.e.flags.levelOk,a.e.flags.levelOk+proofs.length)
 	const expected=a.trace.flagLinks.map(([id,f,k])=>[id,f,proofs.some(p=>p.stem===id)?1:k])
-	assert.deepEqual(expected,b.trace.flagLinks)
+	if(cell){
+		for(const k of ['tp','stemOk','found'])assert.equal(a.e.flags[k]+proofs.length,b.e.flags[k])
+		assert.deepEqual(a.trace.flagLinks,b.trace.flagLinks.filter(([id])=>!proofs.some(p=>p.stem===id)))
+		for(const id of a.e.flags.foundIds)assert(b.e.flags.foundIds.includes(id))
+	}else{
+		for(const k of ['foundIds','tp','stemOk'])assert.deepEqual(a.e.flags[k],b.e.flags[k])
+		assert.deepEqual(expected,b.trace.flagLinks)
+	}
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	for(const p of proofs){
 		const stem=new Map(a.trace.stems).get(p.stem)
@@ -53,7 +61,7 @@ for(const page of pages){
 			assert(!candidates(a.d,{...im,v}).some(q=>q.stem===p.stem))
 		}
 		apply(a.d,p)
-		found.push([page,p.stem,link[1],p.prior])
+		found.push([page,p.stem,link[1],p.prior??0])
 	}
 	if(proofs.length&&a.d.brain){
 		assert(!a.d.priorBrain)
