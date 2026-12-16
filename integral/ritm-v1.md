@@ -827,3 +827,27 @@ node integral/pen-exterior-sign-audit.js --cycles
 ### Capătul opus al tijei
 
 `node integral/pen-unmatched-flags-audit.js --pen-exterior-cycles` inventariază tijele potrivite prin traseu ale căror capete propuse nu au nicio potrivire. Dintre proprietarii de referință ai acestor tije, 16 au grindă, 11 au steag, iar 8 nu au nici unul dintre aceste semne. Dintre cei 11 cu steag, unul are capul deja localizat în altă parte pe W07. În șapte cazuri, sensul tijei atribuit de motor este opus celui din clasa steagului adnotat. Patru dintre acestea au un cap propus gol. Pe W37, tijele 22 și 26 au ambele acest tip de contradicție. Proprietarii adnotați sunt capetele pline 362 și 337 cu steag de optime. În ambele cazuri există o întrerupere a traseului spre cap. Auditul folosește adnotările separat de motor și nu inversează automat tije.
+
+### Capătul tijei care poartă steagul
+
+`pen-flag-polarity` examinează o masă comună cu două ramuri distincte, tija și o trăsătură încă neatribuită. Ambele au un contact cu același rând al portativului. Traseele redundante până la același nod al masei sunt acceptate doar dacă o singură ramură continuă tija. La celălalt capăt se urmărește o continuare unică până la întâlnirea cu rândul, dacă există. Se resping ramurile concurente și trăsăturile deja atribuite. Ipoteza inițială, cu legătura și semnalele sale, rămâne în istoricul fiecărei inversări. Poziția muzicală și durata rămân deschise.
+
+Pe 15 pagini V1, dintre cele șapte cazuri cu sens invers au rămas două pe W37. Cele cinci capete repoziționate sunt în măștile adnotate și au relația cu tija și toate nivelurile steagurilor confirmate prin traseul de cerneală. W07 are două corecții, dintre care una cu două steaguri. W40, W43 și W47 au câte una. Pe W07 evaluarea tijei doar prin segment nu confirmă proprietarul capului mic cu două steaguri. Ipotezele au trecut 96 de transformări sintetice. În 22 de probe de întrerupere individuală a cernelii, fiecare propunere afectată a dispărut.
+
+| Element | Înainte | Acum |
+|---|---:|---:|
+| Capete principale | 2398 | 2400 |
+| Capete mici | 12 | 15 |
+| Capete false | 195 | 190 |
+| Steaguri | 185 | 191 |
+| Steaguri false | 76 | 75 |
+| Legături cap–tijă principale prin traseu | 2387 | 2389 |
+| Tije cu steag și lectură adnotată disponibilă | 155 | 160 |
+
+Prin traseu, toate cele 191 de steaguri potrivite au proprietarul și nivelul corecte. Prin segment, 187 au proprietarul confirmat. Nicio opțiune ritmică anterioară verificată nu dispare. Dintre cele 183 de intervale ordonabile cu delimitări extinse, 96 păstrează o lectură corectă și 35 au o lectură locală unică verificată. Etapa nu rezolvă o măsură nouă.
+
+```sh
+node integral/pen-flag-polarity-test.js
+node integral/pen-flag-polarity-audit.js
+node integral/pen-unmatched-flags-audit.js --pen-flag-polarity
+```

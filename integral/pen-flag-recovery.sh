@@ -41,8 +41,9 @@ node integral/pen-exterior-sign-test.js
 node integral/score-beam-witness-test.js
 node integral/pen-beam-splice-test.js
 node integral/pen-beam-row-gap-test.js
+node integral/pen-flag-polarity-test.js
 node integral/score-local-test.js
-for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction pen-exterior-sign pen-beam-witness pen-group-fill pen-beam-splice pen-beam-row-gap pen-exterior-cycles; do
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership pen-bar-components pen-bar-ports pen-bar-row-ends pen-beam-fringe pen-rest-junction pen-exterior-sign pen-beam-witness pen-group-fill pen-beam-splice pen-beam-row-gap pen-exterior-cycles pen-flag-polarity; do
 	node integral/pen-flag-recovery-stage.js "$stage"
 	sh integral/score-incidence.sh "--$stage"
 	node integral/score-shared-voices-stage.js "--$stage"
@@ -52,7 +53,7 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		node integral/pen-bar-components-audit.js "$stage"
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
-	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ] || [ "$stage" = pen-exterior-sign ] || [ "$stage" = pen-beam-witness ] || [ "$stage" = pen-group-fill ] || [ "$stage" = pen-beam-splice ] || [ "$stage" = pen-beam-row-gap ] || [ "$stage" = pen-exterior-cycles ]; then
+	elif [ "$stage" = pen-beam-fringe ] || [ "$stage" = pen-rest-junction ] || [ "$stage" = pen-exterior-sign ] || [ "$stage" = pen-beam-witness ] || [ "$stage" = pen-group-fill ] || [ "$stage" = pen-beam-splice ] || [ "$stage" = pen-beam-row-gap ] || [ "$stage" = pen-exterior-cycles ] || [ "$stage" = pen-flag-polarity ]; then
 		node integral/score-local-stage.js "--$stage"
 		node integral/score-local-audit.js "--$stage"
 		if [ "$stage" = pen-beam-fringe ]; then node integral/pen-beam-fringe-audit.js; fi
@@ -68,6 +69,7 @@ for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bu
 		if [ "$stage" = pen-beam-splice ]; then node integral/pen-beam-splice-audit.js; fi
 		if [ "$stage" = pen-beam-row-gap ]; then node integral/pen-beam-fringe-audit.js --row-gap; fi
 		if [ "$stage" = pen-exterior-cycles ]; then node integral/pen-exterior-sign-audit.js --cycles; fi
+		if [ "$stage" = pen-flag-polarity ]; then node integral/pen-flag-polarity-audit.js; fi
 	elif [ "$stage" = pen-flag-ownership ]; then
 		node integral/pen-flag-ownership-audit.js
 	elif [ "$stage" = pen-flag-bundle ]; then
