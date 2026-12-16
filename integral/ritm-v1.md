@@ -255,3 +255,25 @@ Pe W-43 între barele interne 4 și 1, niciuna dintre variantele monofonice de p
 Pe cele 15 pagini, capetele corecte cresc de la 2365 la 2366, tijele de la 2242 la 2243, legăturile cap–tijă de la 2352 la 2353 și secvențele cu cel puțin o potrivire de la 44 la 46. Rămân 226 capete false, 206 tije false, o legătură cap–tijă greșită și 15 contacte tijă–grindă greșite. S-au păstrat toate cele 1906 variante de referință disponibile în auditul final fără steaguri, inclusiv 30 expuse excluderii intermediare. Lipsesc 115. Testele de retragere a dovezilor pe copii și scenele sintetice au trecut.
 
 Auditul comun trece de la 12 la 13 intervale condiționate și de la 237 la 245 de evenimente distincte. Cinci intervale rămân deschise. W-01, W-07, W-21 și W-38 au cel puțin un portativ fără variantă monofonică sincronizată. Pe W-43 între barele 2 și 27 există variante monofonice, dar ordinea strictă se blochează la suprapuneri. Aceste rezultate nu stabilesc singure numărul de voci.
+
+## W-21, patru intervale sincronizate
+
+După etapa `pen-row-fork`, rulează `sh integral/pen-row-curl.sh` și `sh integral/pen-curl-levels.sh`. Rezultatele se află în `data/int-results/score-pen-curl-levels`. Detectorul parcurge graful de cerneală fără adnotări.
+
+Prima etapă urmărește tija prin rânduri și întoarcerea arcului pe portativ. O masă liberă din intervalul dintre evenimente poate deveni cap asociat printr-un gol. Dacă un al doilea fragment de pe rând este legat de primul prin același segment și apare după el, rămâne posibil și un punct de prelungire. Toate cele trei perechi noi păstrează alegerea de cerneală neatribuită. A doua etapă separă trasee care revin în masa tijei sau închid o buclă. Două observații anterioare cumulau ramuri diferite într-un singur semnal. Istoricul păstrează semnalele și alternativele inițiale. La o buclă închisă, segmentul de întoarcere conține cerneală din ambele steaguri. Evaluarea prin suprapunere nu stabilește o separare pixel cu pixel.
+
+| V1, 15 pagini | Înainte | Acum |
+|---|---:|---:|
+| Capete principale / false | 2366 / 226 | 2369 / 226 |
+| Tije / false | 2243 / 206 | 2246 / 206 |
+| Legături cap–tijă corecte / greșite | 2353 / 1 | 2356 / 1 |
+| Steaguri / false | 147 / 84 | 156 / 84 |
+| Steaguri cu nivel corect | 140 | 151 |
+| Puncte / false | 166 / 17 | 167 / 17 |
+| Secvențe cu cel puțin o potrivire | 46 | 48 |
+| Intervale condiționate verificate / rămase | 13 / 5 | 14 / 4 |
+| Evenimente distincte | 245 | 258 |
+
+Câștigurile provin de pe W-21. Între barele interne 4 și 3 se verifică două secvențe de 6 și 7 evenimente. Scenariul revizuiește tija 36 la începutul intervalului, cu durata 12. Cele patru intervale analizate pe pagină au 40, 43, 39 și 13 evenimente, câte 64 de unități pe interval. Există o singură combinație comună după fixarea lecturilor condiționate. Acest rezultat nu certifică toate măsurile paginii, înălțimile sau metrul. Pe V1, toate cele 250 de apariții verificate anterior își păstrează identitatea evenimentului, capetele, poziția temporală, durata, punctele, grinzile și steagurile. Rămân deschise intervale pe W-01, W-07, W-38 și W-43.
+
+Solverul intersectează totalurile disponibile după restrângerea variantelor fiecărui portativ, înainte de enumerarea combinațiilor. Pe etapa intermediară au coincis toate cele 4261 de rezultate cu versiunea anterioară, inclusiv variantele permise și primul martor. Auditul exhaustiv final verifică 4849 de vectori de durate. Auditul separat pentru evenimente fără steaguri păstrează 1906 alternative disponibile, inclusiv 30 expuse excluderii intermediare. Lipsesc 115. Au trecut testele sintetice și cele de retragere a dovezilor pe copii ale imaginilor.

@@ -26,3 +26,17 @@ const m={vars:[{kind:'rest',ref:0,choices:['rest','note'].map(reading=>({reading
 const o={sides:[{bars:[0,1],readings:[0,1].map(option=>({option,events:[{id:0,pick:option}]}))}]}
 const v={sides:[{options:[{ticks:'4'},{ticks:'4'}]}]}
 assert.deepEqual(compare(d,{heads:[],stems:[]},gt,m,v,o)[0].matches.map(t=>t.option),[0])
+// A restricted trial inherits totals from the original full inventory.
+// A shared duration alone is insufficient if shared picks disagree.
+const {solveIntervals}=require('./score-time')
+const trial={
+	systems:[{bars:[0,1],sides:[0,1],common:['2','4','6','8'].map(ticks=>({ticks}))}],
+	sides:[['2','4','6','8'],['4','6','8']].map((times,i)=>({ids:[0],options:times.map(ticks=>({
+		ticks,picks:[ticks==='4'?i:0]
+	}))}))
+}
+const all=solveIntervals(trial,[0],[[0,1]])
+assert.deepEqual(all.map(s=>s.intervals[0].ticks),['6','8'])
+assert.deepEqual(solveIntervals(trial,[0],[[0,1]],true),all.slice(0,1))
+trial.sides[1].options=[]
+assert.deepEqual(solveIntervals(trial,[0],[[0,1]]),[])

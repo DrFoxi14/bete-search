@@ -65,7 +65,7 @@ function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 			const s=sides[i],candidate=v.sides[i].options[option]
 			const trial=sides.slice()
 			trial[i]={...s,options:[candidate]}
-			if(!solveIntervals({...v,sides:trial},chain.ids,chain.links).length)continue
+			if(!solveIntervals({...v,sides:trial},chain.ids,chain.links,true).length)continue
 			const t=m.vars[event.id]
 			const deltas=[...new Set(t.retained.filter(j=>covers(t,j,omitted.has(t.ref)))
 				.map(j=>String(BigInt(event.ticks)-BigInt(t.choices[j].ticks))))]

@@ -55,6 +55,18 @@ function assignments(sides,indices,times){
 }
 function solveIntervals({systems,sides},ids,links,firstOnly=false){
 	const indices=ids.flatMap(i=>systems[i].sides),solutions=[]
+	// A trial may pin or remove options after common totals were computed.
+	// Intersect the actual domains before taking their Cartesian product.
+	const domains=ids.map(i=>{
+		const s=systems[i],times=new Set(s.common.map(t=>t.ticks))
+		for(const j of s.sides){
+			const available=new Set(sides[j].options.map(t=>t.ticks))
+			for(const t of times)if(!available.has(t))times.delete(t)
+			if(!times.size)break
+		}
+		return times
+	})
+	if(domains.some(times=>!times.size))return []
 	function visit(k,intervals){
 		const proof=clock(links,intervals)
 		if(!proof)return
@@ -72,7 +84,7 @@ function solveIntervals({systems,sides},ids,links,firstOnly=false){
 			return
 		}
 		const s=systems[ids[k]]
-		for(const ticks of new Set(s.common.map(t=>t.ticks))){
+		for(const ticks of domains[k]){
 			visit(k+1,[...intervals,{bars:s.bars,ticks}])
 			if(firstOnly&&solutions.length)return
 		}
