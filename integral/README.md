@@ -3604,3 +3604,9 @@ Pe W-21 și W-38 apar două corecții de nivel. Pe V1 cresc de la 101 la 103 ste
 După etapa precedentă, `sh integral/pen-flag-cell.sh` caută o tijă și o ramură care intră în aceeași pată și se întâlnesc cu aceeași linie de portativ. Linia continuă prin ambele intersecții. O altă intrare în pată fără o ieșire corespunzătoare pe portativ invalidează propunerea. Acest control a respins o șaisprezecime pe care prima variantă o interpreta drept optime. Durata rămâne deschisă.
 
 Pe W-37 și W-45 apar două steaguri suplimentare, verificate inclusiv prin legăturile cu tija și capul. În total pe V1 sunt 114 steaguri localizate și 86 false. 105 au nivelul corect. Din 159 de optimi cu steag, 91 au structura corectă, 90 au citirea corectă disponibilă, zero au lectura unică. Dintre cele 68 incomplete, la 31 lipsește legătura corectă cu steagul, la 30 lipsesc capul și tija, la 5 capul și la 2 tija. Se păstrează opțiunile anterioare și un conflict temporal. Trec 364 de scene și 12 transformări cu martori negativi.
+
+### Steag cu traseu comun pe portativ
+
+După etapa precedentă, `sh integral/pen-flag-shared-row.sh` urmărește o bifurcație de pe aceeași linie cu extremitatea tijei. Ramura trebuie să se termine liber și să fie susținută de trasee de cerneală neatribuite. O altă tijă interpusă în ordinea scrisului exclude legătura. Prima variantă localiza două steaguri pe tije greșite. Am respins-o și am verificat explicit proprietarii.
+
+Pe W-21 și W-48 sunt două legături noi. Pe toate cele 15 pagini se localizează 116 steaguri cu aceleași 86 false. 107 au nivelul corect. Din 159 de optimi cu steag, 93 au structura corectă și 92 au citirea corectă disponibilă. Niciuna nu are o lectură unică. Se păstrează domeniile anterioare și conflictul temporal. Trec 364 de scene și 24 de transformări cu martori negativi.

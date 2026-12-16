@@ -5,11 +5,12 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
-const cell=process.argv.includes('--pen-flag-cell')
-const {candidates,apply}=require(cell?'./pen-flag-cell':'./pen-flag-chain')
+const sharedRow=process.argv.includes('--pen-flag-shared-row')
+const cell=sharedRow||process.argv.includes('--pen-flag-cell')
+const {candidates,apply}=require(sharedRow?'./pen-flag-shared-row':cell?'./pen-flag-cell':'./pen-flag-chain')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=cell?['pen-flag-chain','pen-flag-cell']:['pen-row-dot','pen-flag-chain'],totals=[{},{}],found=[]
+const stages=sharedRow?['pen-flag-cell','pen-flag-shared-row']:cell?['pen-flag-chain','pen-flag-cell']:['pen-row-dot','pen-flag-chain'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 
 for(const page of pages){
