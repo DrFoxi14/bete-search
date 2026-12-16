@@ -3718,3 +3718,7 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Steaguri și acorduri concurente
 
 [Raportul traseelor comune și al verificării parțiale](ritm-v1.md#revizuirea-steagurilor-care-se-întorc-prin-portativ) descrie cele două grafuri concurente și controlul pe toate cele 15 pagini V1. După `pen-flag-triangle`, rulează `sh integral/pen-flag-return-row.sh` și `sh integral/pen-row-arc.sh`.
+
+### Șapte portative sincronizate pe W‑21
+
+[Trasee, variante concurente și auditul celor 43 de evenimente](ritm-v1.md#w21-intervalul-2--1-pe-toate-cele-șapte-portative). După `pen-row-arc`, rulează în ordine `sh integral/pen-gap-return.sh`, `sh integral/pen-group-arm.sh` și `sh integral/pen-beam-seat.sh`.

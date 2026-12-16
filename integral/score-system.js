@@ -114,7 +114,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
 			choices.push(...alternativesForFill)
 		}
-		if(signals.some(t=>t.source==='pen-ledger-ring'||t.source==='pen-row-events'||t.source==='pen-flag-pair'&&t.kind==='ancoră-ambiguă')){
+		if(signals.some(t=>t.source==='pen-ledger-ring'||t.source==='pen-row-events'||(t.source==='pen-flag-pair'||t.source==='pen-gap-return')&&t.kind==='ancoră-ambiguă')){
 			if(s.beams.length||s.beamCount||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id))throw Error('Conflicting ledger event')
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -175,7 +175,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				{id:beam,values:vars[beam].choices.map(q=>q.omitStem===s.id?0n:-BigInt(q.take))}
 			]})
 		}
-		for(const t of signals.filter(t=>t.source==='pen-inner-arm'||t.source==='pen-group-review'&&t.proof.kind==='branch')){
+		for(const t of signals.filter(t=>t.source==='pen-inner-arm'||['pen-group-review','pen-group-arm','pen-beam-seat'].includes(t.source)&&t.proof.kind==='branch')){
 			const child=r.beams.filter(b=>b.parent===t.proof.parent&&b.stems.includes(s.id))
 			if(child.length!==1||bars.length!==2||!bars.includes(t.proof.parent)||!bars.includes(child[0].id)||
 				choices.some(q=>q.count<1||q.count>2||q.flag||q.unlinked))throw Error('Invalid secondary beam domain')

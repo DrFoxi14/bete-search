@@ -93,9 +93,9 @@ function candidates({res,relations:r},im){
 	return out.filter(p=>out.every(t=>p===t||!p.edges.some(i=>t.edges.includes(i))&&(p.stem==null||t.stem!==p.stem)))
 }
 module.exports={candidates}
-function apply({res,relations:r},p){
+function apply({res,relations:r},p,source='pen-group-review'){
 	const next=items=>1+Math.max(-1,...items.map(t=>t.id))
-	const shared={hypothesis:true,source:'pen-group-review'},staff=p.staff
+	const shared={hypothesis:true,source},staff=p.staff
 	if(p.kind==='rest'){
 		const id=next(r.symbols)
 		r.symbols.push({...shared,id,staff,kind:'pauză-optime',edges:p.edges,masses:[],strokes:p.strokes,duration:null})

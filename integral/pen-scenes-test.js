@@ -39,6 +39,9 @@ for(const [kind,open,slope] of cases){
 			assert.deepEqual(require('./pen-flag-triangle').candidates(input,im),[])
 			assert.deepEqual(require('./pen-flag-return-row').candidates(input,im),[])
 			assert.deepEqual(require('./pen-row-arc').candidates(input,im),[])
+			assert.deepEqual(require('./pen-gap-return').candidates(input,im),[])
+			assert.deepEqual(require('./pen-group-arm').candidates(input,im),[])
+			assert.deepEqual(require('./pen-beam-seat').candidates(input,im),[])
 			for(const p of require('./pen-row-void').candidates(input,im)){
 				assert(open)
 				assert(relations.heads.find(h=>h.id===p.head).hollow)

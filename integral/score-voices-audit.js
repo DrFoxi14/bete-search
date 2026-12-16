@@ -74,9 +74,21 @@ for(const page of pages){
 					assert.equal(m.vars[id].kind,'stem')
 					if(!choice.header){
 						relations??=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8')).relations
-						const witnesses=relations.signals.filter(t=>(t.source==='pen-ledger-ring'||['pen-row-events','pen-flag-pair'].includes(t.source)&&t.kind==='ancoră-ambiguă')&&t.stems.includes(m.vars[id].ref))
+						const witnesses=relations.signals.filter(t=>(t.source==='pen-ledger-ring'||['pen-row-events','pen-flag-pair','pen-gap-return'].includes(t.source)&&t.kind==='ancoră-ambiguă')&&t.stems.includes(m.vars[id].ref))
 						assert.equal(witnesses.length,1)
 						assert.deepEqual(witnesses[0].heads,m.vars[id].heads)
+						if(witnesses[0].source==='pen-gap-return'){
+							const {heads,stems,proof}=witnesses[0]
+							const h=relations.heads.find(q=>q.id===heads[0])
+							assert.deepEqual([h.x,h.y],[proof.x,proof.y])
+							assert.deepEqual(relations.stems.find(s=>s.id===stems[0]).lineIds,proof.lines)
+							assert(proof.edges.includes(proof.headEdge))
+							const flags=relations.signals.filter(t=>t.source==='pen-gap-return'&&t.kind==='steag-ambiguu'&&
+								t.stems.includes(stems[0])&&t.heads.includes(heads[0]))
+							assert.deepEqual(flags.map(t=>[t.flags,t.detached]),[[1,false],[2,true]])
+							assert.deepEqual(flags.map(t=>t.items.map(q=>q.id)),proof.items)
+							return false
+						}
 						if(['pen-row-events','pen-flag-pair'].includes(witnesses[0].source)){
 							const {heads,stems,proof}=witnesses[0]
 							if(witnesses[0].source==='pen-row-events')assert.equal(proof.kind,'note')

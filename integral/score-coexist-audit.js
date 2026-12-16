@@ -13,7 +13,7 @@ let appearances=0,pending=0
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(input+page+'.'+k+'.json'))
-	const d=JSON.parse(fs.readFileSync(dir+'/'+page+'.json')),trace={}
+	const d=JSON.parse(fs.readFileSync(dir+'/'+page+'.json')),trace={flagLinks:[]}
 	evalPage(page,dir,trace,{useInkPaths:true})
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const m=read('fill'),v=read('voices'),o=read('ordered')
@@ -32,8 +32,19 @@ for(const page of pages){
 		}
 		assert(c.witnesses.length)
 		const groups=new Map(),eventIds=new Map()
-		for(const {id,result,source,review} of c.readings){
+		for(const {id,result,source,review,control,flagProof} of c.readings){
 			const checks=compare(d,trace,gt,m,v,o,{chords:true,revision:review?.event})
+			if(source==='flag'){
+				const t=m.vars[review.event.id]
+				const levels=trace.flagLinks.filter(([stem])=>stem===flagProof.stem)
+				assert.equal(t.ref,flagProof.stem)
+				assert.equal(levels.length,1)
+				assert.equal(levels[0][2],t.choices[review.event.pick].flag)
+				assert(gt.byId.get(new Map(trace.heads).get(flagProof.head)).out.includes(levels[0][1]))
+				assert.equal(review.event.ticks,control.review.event.ticks)
+				assert.equal(review.event.onset,control.review.event.onset)
+				assert(!checks[review.index].matches.some(q=>q.option===control.review.option))
+			}
 			const w=result.witnesses[0]
 			let events=0
 			for(const part of w.parts){

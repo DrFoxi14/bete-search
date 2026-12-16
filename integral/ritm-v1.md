@@ -137,3 +137,43 @@ Pe W‑21, durata de 64 de unități a devenit posibilă după revizuirea tijei 
 | 5 | 16, 12, 4, 16, 8 (pauză), 8 |
 
 Celelalte patru portative admit respectiv 2, 13, 4 și 2 lecturi în acest scenariu. Fără ipoteza duratei repetate, sumele comune sunt 60, 64, 68 și 80. Prin urmare, cele 18 evenimente condiționate rămân separate de cele 155 de evenimente distincte din cele 10 intervale complete verificate. Opt dintre cele 18 intervale active rămân deschise.
+
+## W‑21, intervalul 2 → 1 pe toate cele șapte portative
+
+După etapa `pen-row-arc`, comenzile de reproducere sunt `sh integral/pen-gap-return.sh`, `sh integral/pen-group-arm.sh` și `sh integral/pen-beam-seat.sh`, în această ordine. Fiecare rulează pe cele 15 pagini V1. Rezultatele finale sunt în `data/int-results/score-pen-beam-seat/coexist/`. Fișierele pe pagini provin din motor, iar `audit.json` din comparația separată cu adnotările.
+
+Pe ultimul portativ, o trăsătură între două rânduri continuă prin întreruperea celui următor. La capăt, o ramură se întoarce spre acea întrerupere. În interior există o componentă izolată. Motorul verifică separat continuitatea celor două componente. Păstrează ipoteza de neatribuire și variantele de durată. Centrul propus al capului este un punct de pe trăsătură, fără estimarea înălțimii.
+
+În grupurile cu mai multe tije, două ramuri secundare apar între tije consecutive după o notă cu punct. Una este separată, cealaltă folosește un segment comun cu portativul. Fiecare ramură poate contribui la durată numai cu grinda principală prezentă. Alte două capete propuse la final de grup ocupau o buclă de grindă sau o masă cu ramură interioară. În fiecare caz există o singură masă disponibilă cu două contacte pe rândul următor, dincolo de capătul tijei, între aceiași vecini. Graful păstrează vechea poziție în `prior`. Ramura din masă adaugă un contact verificat, fără suficientă acoperire pentru a număra încă o grindă complet localizată.
+
+### Steag sau grindă
+
+Pe al doilea portativ există două soluții de reverificare cu aceleași durate, intrări și alegeri la celelalte evenimente. Ambele dau 64 de unități. Pentru tija 124, una are o grindă propusă fără legătură confirmată, cealaltă are un steag cu traseu la capăt pe rândul portativului. Motorul testează separat lectura cu steag și păstrează cealaltă în `control`. Auditul confirmă că steagul aparține capului și că varianta cu grindă eșuează. Dacă se schimbă timpul, alte alegeri, numărul dovezilor sau legătura grinzii, testul acestei ipoteze se abține.
+
+Lectura comună rezultă din ipotezele locale de inventar, o voce pe portativ și niveluri ritmice propuse, cu reverificarea steagului. Nu impune durata măsurii precedente. O pătrime are 16 unități. R indică o pauză.
+
+| Portativ, de sus în jos | Durate în ordine | Total |
+|---|---|---:|
+| 1 | 12, 4, 12, 4, 16, 16 | 64 |
+| 2 | 16, R8, 8, 12, 4, 12, 4 | 64 |
+| 3 | 24, 8, 12, 4, 12, 4 | 64 |
+| 4 | 12, 4, 12, 4, 16, 16 | 64 |
+| 5 | 16, 12, 4, 16, R8, 8 | 64 |
+| 6 | 16, 12, 4, 16, R8, 8 | 64 |
+| 7 | 16, 12, 4, 16, R8, 8 | 64 |
+
+Cele 43 de evenimente includ cele 18 raportate separat în etapa precedentă. Împreună cu cele 40 din intervalul 3 → 0, cele 83 de evenimente de pe W‑21 admit patru vectori de durate pentru întregul lanț. Pe V1 sunt acum 11 intervale din 18 active cu lecturi ritmice condiționate verificate, 203 apariții și 198 de evenimente distincte. Fiecare dintre cele șapte intervale deschise are cel puțin un portativ fără o secvență monofonică ordonată completă în model. Acest rezultat nu verifică încă înălțimi, chei sau identitatea partiturii.
+
+| Indicator V1 | Înainte | Acum |
+|---|---:|---:|
+| Capete principale localizate | 2.356 | 2.359 |
+| Capete false | 231 | 229 |
+| Tije localizate | 2.238 | 2.239 |
+| Tije false | 206 | 206 |
+| Legături cap–tijă corecte / greșite | 2.343 / 1 | 2.346 / 1 |
+| Grinzi localizate / false | 648 / 16 | 650 / 16 |
+| Contacte tijă–grindă corecte / greșite | 1.716 / 15 | 1.719 / 15 |
+| Steaguri localizate / false | 136 / 84 | 138 / 84 |
+| Secvențe de portativ cu cel puțin o potrivire | 34 | 38 |
+
+Au trecut testele pe cele 364 de scene sintetice, verificarea asocierilor anterioare și eliminarea dovezilor pe copii ale imaginilor. Auditul final pentru domeniile fără steaguri păstrează toate cele 1.901 de variante de referință disponibile, inclusiv 29 expuse excluderii condiționate. Alte 117 lipsesc. Inventarul vechi nu conține tija nouă, deci numărul tijelor absente din acel inventar trece de la 142 la 143.

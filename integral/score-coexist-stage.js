@@ -1,6 +1,7 @@
 'use strict'
 const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {flagReading}=require('./score-flag-choice')
 const {joint}=require('./score-joint-reading')
 const {coexist,diagnose}=require('./score-coexist')
 const {source,dir:input}=require('./score-source')
@@ -25,8 +26,10 @@ for(const page of pages){
 			const same=t=>t.bars.join()===v.systems[id].bars.join()
 			const old=base.results.find(same),alt=header.results.find(same)
 			const reviews=trials.filter(t=>same(t.result))
+			const flag=flagReading(r,m,v,reviews)
 			if(old.unique)readings.push({id,source:'base',assumptions:base.assumptions,result:old})
 			else if(reviews.length===1&&reviews[0].result.unique)readings.push({id,source:'review',...reviews[0]})
+			else if(flag)readings.push({id,source:'flag',...flag})
 			else if(alt.unique)readings.push({id,source:'header',assumptions:header.assumptions,result:alt})
 			else pending.push(id)
 		}

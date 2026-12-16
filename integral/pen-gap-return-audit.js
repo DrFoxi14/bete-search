@@ -1,0 +1,102 @@
+'use strict'
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {decodeGray}=require('../tools/muscima/png')
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {compare}=require('./score-sequence-reference')
+const seat=process.argv.includes('--pen-beam-seat')
+const {pixels}=require('./gap-mass')
+const arm=process.argv.includes('--pen-group-arm')
+const {candidates,apply}=require(seat?'./pen-beam-seat':arm?'./pen-group-arm':'./pen-gap-return')
+const stages=seat?['group-arm','beam-seat']:arm?['gap-return','group-arm']:['row-arc','gap-return']
+const root='data/int-results/',totals=[{},{}]
+assert.equal(pages.length,15)
+for(const page of pages){
+	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const [a,b]=stages.map((name,i)=>{
+		const dir=root+'integral-pen-'+name,trace={flagLinks:[]}
+		const e=evalPage(page,dir,trace,{useInkPaths:true})
+		const d=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
+		const read=k=>JSON.parse(fs.readFileSync(root+'score-pen-'+name+'/'+page+'.'+k+'.json'))
+		const m=read('fill'),checks=compare(d,trace,gt,m,read('voices'),read('ordered'),{chords:true})
+		for(const [k,n] of Object.entries({heads:e.heads.tpMain,headFP:e.heads.fp.length,flags:e.flags.found,flagFP:e.flags.fp,
+			stems:e.stems.found,stemFP:e.stems.fp.length,beams:e.beams.found,beamFP:e.beams.fp.length,
+			stemOk:e.flags.stemOk,levelOk:e.flags.levelOk,links:e.headStem.recalled,wrong:e.headStem.wrong,
+			contacts:e.stemBeam.recalled,wrongContact:e.stemBeam.wrong,sides:checks.filter(q=>q.matches.length).length}))
+			totals[i][k]=(totals[i][k]||0)+n
+		return {trace,e,d,m,checks}
+	})
+	const proofs=candidates(a.d,im)
+	const notes=arm||seat?0:proofs.length,branches=arm?proofs.length:0,relocated=seat?proofs.length:0
+	for(const key of ['dots','bars','ledgers'])assert.deepEqual(a.e[key],b.e[key])
+	for(const key of ['heads','stems','beams']){
+		for(const [id,ref] of a.trace[key])assert.deepEqual(new Map(b.trace[key]).get(id),ref)
+		if(seat&&key==='heads')assert.equal(a.e.heads.fp.length,b.e.heads.fp.length+relocated)
+		else assert.deepEqual(a.e[key].fp,b.e[key].fp)
+	}
+	for(const key of ['headStem','stemBeam']){
+		assert.equal(a.e[key].wrong,b.e[key].wrong)
+		for(const id of a.e[key].foundIds)assert(b.e[key].foundIds.includes(id))
+	}
+	assert.equal(b.e.heads.tpMain,a.e.heads.tpMain+notes+relocated)
+	assert.equal(b.e.stems.found,a.e.stems.found+notes)
+	assert.equal(b.e.headStem.recalled,a.e.headStem.recalled+notes+relocated)
+	assert.equal(b.e.beams.found,a.e.beams.found+branches)
+	assert.equal(b.e.stemBeam.recalled,a.e.stemBeam.recalled+branches+proofs.filter(p=>p.branch!=null).length)
+	assert.equal(a.e.flags.fp,b.e.flags.fp)
+	assert.equal(b.e.flags.found,a.e.flags.found+2*notes)
+	for(const id of a.e.flags.foundIds)assert(b.e.flags.foundIds.includes(id))
+	for(const old of a.checks)for(const match of old.matches){
+		const now=b.checks.find(q=>q.staff===old.staff&&q.bars.join()===old.bars.join())
+		assert(now.matches.some(q=>JSON.stringify(q.ids)===JSON.stringify(match.ids)&&q.ticks===match.ticks&&q.staff===match.staff))
+	}
+	for(const p of proofs){
+		const r=b.d.relations
+		const stem=arm||seat?p.stem:r.signals.find(t=>t.source==='pen-gap-return'&&t.proof.stroke===p.stroke).stems[0]
+		const s=r.stems.find(t=>t.id===stem),h=gt.byId.get(new Map(b.trace.heads).get(s.heads[0]))
+		assert(h.out.includes(new Map(b.trace.stems).get(stem)))
+		const v=b.m.vars.find(t=>t.kind==='stem'&&t.ref===stem)
+		const choices=v.retained.map(i=>v.choices[i])
+		assert.equal(v.duration,null)
+		if(seat){
+			const old=r.signals.find(t=>t.source==='pen-beam-seat'&&t.stems.includes(stem)&&t.prior)
+			assert.deepEqual(old.prior.head,a.d.relations.heads.find(q=>q.id===p.head))
+			assert.equal(h.cls,'noteheadFull')
+			for(const id of s.beams)assert(new Map(b.trace.beams).get(id).some(i=>h.out.includes(i)))
+			for(const count of [1,2])assert(choices.some(t=>t.count===count&&!t.revise))
+			for(const id of [p.mass,p.arm].filter(i=>i!=null)){
+				const v=im.v.slice()
+				for(const [x,y] of pixels(a.d.res.graph.masses[id]))v[y*im.width+x]=0
+				assert(!candidates(a.d,{...im,v}).some(t=>t.stem===stem))
+			}
+		}else if(arm){
+			const child=r.beams.find(t=>t.parent===p.parent&&t.stems.includes(stem))
+			for(const id of [child.id,p.parent])assert(new Map(b.trace.beams).get(id).some(i=>h.out.includes(i)))
+			for(const count of [1,2])assert(choices.some(t=>t.count===count))
+		}else{
+			assert(choices.some(t=>t.reading==='unassigned'))
+			for(const level of [1,2]){
+				const found=b.trace.flagLinks.filter(([id,ref,k])=>id===stem&&k===level&&h.out.includes(ref))
+				assert.equal(found.length,1)
+				assert(gt.byId.get(found[0][1]).cls.startsWith(level===1?'flag8th':'flag16th'))
+				assert(choices.some(t=>t.flag===level))
+			}
+		}
+		for(const i of p.support||p.edges){
+			const v=im.v.slice()
+			for(const [x,y] of a.d.res.graph.edges[i].points)v[Math.round(y)*im.width+Math.round(x)]=0
+			assert(!candidates(a.d,{...im,v}).some(t=>t.edges.some(j=>p.edges.includes(j))))
+		}
+		apply(a.d,p)
+	}
+	if(proofs.length&&a.d.brain){
+		assert(!a.d.priorBrain)
+		a.d.priorBrain=a.d.brain
+		delete a.d.brain
+	}
+	assert.deepEqual(a.d,b.d)
+}
+console.log(totals)
