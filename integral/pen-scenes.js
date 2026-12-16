@@ -1,7 +1,7 @@
 'use strict'
 const {execFileSync}=require('node:child_process')
 // Drawing parameters belong to the fixtures only.
-function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false}={}){
+function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false,shift=0,lean=0}={}){
 	const size=320,v=new Uint8Array(size*size)
 	const layers={}
 	let part='staff'
@@ -27,7 +27,7 @@ function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false}={}){
 	const heads=[],tips=[]
 	function note(x,y,end){
 		heads.push(point(x,y))
-		const tip=[x+12,end]
+		const tip=[x+12+lean,end]
 		tips.push(tip)
 		part='head'+heads.length
 		if(open){
@@ -36,9 +36,9 @@ function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false}={}){
 		part='stem'+heads.length
 		line([x+12,y],tip)
 	}
-	note(85,215,85)
+	note(85,215+shift,85)
 	if(kind==='pair'||kind==='split'){
-		note(218,185,85+slope)
+		note(218,185+shift,85+slope)
 		part='beam'
 		if(kind==='pair')line(...tips)
 	}
@@ -46,7 +46,7 @@ function draw(kind,{width=5,slope=0,turn=0,staff=true,open=false}={}){
 		part='flag'
 		let a=tips[0]
 		for(let i=1;i<=80;i++){
-			const t=i/80,b=[97+40*Math.sin(t*2),85+65*t*t]
+			const t=i/80,b=[97+lean+40*Math.sin(t*2),85+65*t*t]
 			line(a,b)
 			a=b
 		}

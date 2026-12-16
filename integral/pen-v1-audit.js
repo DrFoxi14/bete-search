@@ -4,8 +4,8 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const root='data/int-results/',dir=root+'pen-motifs/',prior=root+'integral-ledger-fragments'
-const stats={},extra=[]
+const root='data/int-results/',dir=root+(process.argv.includes('--ownership')?'pen-ownership/':'pen-motifs/'),prior=root+'integral-ledger-fragments'
+const stats={},extra=[],coverage={}
 for(const page of pages){
 	const {res}=JSON.parse(fs.readFileSync(prior+'/'+page+'.json','utf8'))
 	const {notes,pairs,flags,readings}=JSON.parse(fs.readFileSync(dir+page+'.json','utf8'))
@@ -57,11 +57,12 @@ for(const page of pages){
 		const ids=marks(owners[f.note],/^flag8th/).filter(n=>hits(f,n))
 		record('flag8th',ids.map(n=>n.id),old.flags.foundIds,i)
 	}
+	coverage[page]=Object.fromEntries(Object.entries(matches).map(([k,ids])=>[k,[...ids].sort()]))
 	for(const [i,t] of readings.entries()){
 		assert.equal(t.duration,null)
 		assert(t.conditional)
 		for(const j of t.shared)assert(readings[j].shared.includes(i))
 	}
 }
-fs.writeFileSync(dir+'audit.json',JSON.stringify({stats,extra},null,'\t'))
+fs.writeFileSync(dir+'audit.json',JSON.stringify({stats,extra,coverage},null,'\t'))
 console.log(stats)
