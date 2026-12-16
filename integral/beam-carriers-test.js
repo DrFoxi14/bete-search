@@ -26,7 +26,7 @@ for(const page of pages){
 	}
 	assert.deepEqual(run(),base)
 	for(const c of base){
-		const reject=()=>assert(!run().some(t=>t.beam===c.beam))
+		const reject=()=>assert(!run().some(t=>c.joint?t.line===c.line:t.beam===c.beam))
 		const lanes=continuation?c.tracks:c.lanes
 		for(const id of [...(c.rowProof||c.tails),...(c.internal||[]),...c.bridges,...lanes.flat()]){
 			const pts=g.edges.find(e=>e.id===id).points
@@ -48,7 +48,7 @@ for(const page of pages){
 			reject()
 			raw.points=pts
 		}
-		const first=r.stems.find(s=>s.id===c.stems[0])
+		const first=r.stems.find(s=>s.id===c.stems.find(id=>id!==c.other))
 		const prior=first.freePoint
 		first.freePoint=null
 		reject()
@@ -64,6 +64,38 @@ for(const page of pages){
 			reject()
 			im.v[k]=saved
 			cuts++
+		}
+		if(c.joint){
+			const signal=r.signals.find(t=>t.kind==='punte-deschisă'&&t.near?.includes(c.other)&&t.stems.includes(first.id))
+			const near=signal.near
+			signal.near=[]
+			reject()
+			signal.near=near
+			for(const v of c.gates.slice(1,-1)){
+				const through=g.nodes[v].through
+				g.nodes[v].through=[]
+				reject()
+				g.nodes[v].through=through
+			}
+			if(c.joint.contact==='mass'){
+				const m=g.masses[c.joint.mass],nodes=m.nodes
+				for(const v of [c.joint.site,c.joint.tip]){
+					m.nodes=nodes.filter(i=>i!==v)
+					reject()
+					m.nodes=nodes
+				}
+				const [y,x]=m.runs[0],k=y*im.width+x,saved=im.v[k]
+				assert(saved)
+				im.v[k]=0
+				reject()
+				im.v[k]=saved
+				cuts++
+			}else{
+				const disputed=r.stems.find(s=>s.id===c.other),before=disputed.headPoint
+				disputed.headPoint=null
+				reject()
+				disputed.headPoint=before
+			}
 		}
 		if(c.subset){
 			const mass=g.masses[c.mass],nodes=mass.nodes

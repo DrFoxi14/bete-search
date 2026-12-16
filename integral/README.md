@@ -1382,3 +1382,9 @@ Dintre cele 128 de perechi lipsă fără contact direct, una este recuperată pr
 Auditul compară și conexiunea dintre pixelii exclusivi ai celor două semne, în reuniunea măștilor intersectate cu imaginea originală. În 17 dintre cele 1 479 de perechi cu pixeli comuni nu există un asemenea drum. Dintre cele 17, motorul are 12 relații și îi lipsesc 5. Rezultatul local nu exclude conectarea printr-un al treilea semn.
 
 Pe W‑46, șase capete au fiecare câte două tije și două grinzi. Evaluatorul derivă toate cele 24 de combinații prin capul comun. Cele 11 cu drum fizic în măști sunt deja recuperate. Douăsprezece nu au nici contact direct. La perechea 433–526, șapte pixeli sunt comuni, dar izolați de partea exclusivă a grinzii. Nu există dovadă că toate combinațiile sunt intenționate muzical. Scorul oficial păstrează toate cele 24 de perechi. Nicio legătură nu este impusă din această analiză.
+
+### Trasee deschise cu o tijă disputată
+
+`sh integral/beam-open-chain.sh` pornește de la etapa contactelor suplimentare. Motorul verifică un lanț continuu de cerneală cu terminații în ordine și treceri confirmate la nodurile interioare. O singură tijă disputată poate explica nodul rămas, fie prin capătul atribuit anterior unui cap, fie printr-o masă comună la extremitate. Nu se inventează o direcție sau o durată. Numărătoarea anterioară rămâne alternativă.
+
+Pe W‑05 și W‑46 se recuperează două grinzi cu toate cele 397 de eșantioane brute în măștile corespunzătoare. Pe V1, acoperirea crește de la 551 la 553 din 703 și relațiile tijă–grindă de la 1 506 la 1 513 din 1 902. Cele șapte numărători trec din categoria greșită în categoria ambiguă cu adevărul printre opțiuni. Rămân 273 numărători greșite, 35 de grinzi false, 16 relații greșite și 93 neverificabile. Grupurile rămân la 275/471 deoarece lipsesc două capete. Cele 15 întreruperi retrag propunerile. Raportul ritmic condiționat rămâne identic.

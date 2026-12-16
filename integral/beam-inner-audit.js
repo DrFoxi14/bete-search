@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {stages,name}=require('./beam-stages').select('beam-inner')
-const existing=name==='beam-extra-contacts'
+const existing=name==='beam-extra-contacts',open=name==='beam-open-chain'
 const root='data/int-results/'
 const counts={groups:0,before:0,after:0,found:0,wrong:0,unverifiable:0,beams:0,falseBeams:0,merged:0},report=[]
 for(const page of pages){
@@ -39,10 +39,49 @@ for(const page of pages){
 	}
 	const beams=new Map(trace.beams),stems=new Map(trace.stems)
 	for(const [id,refs] of old.trace.beams)assert.deepEqual(beams.get(id),refs)
-	const expected=structuredClone(old.r)
+	const expected=structuredClone(old.r),added=[]
 	for(const signal of changes){
 		const {proof:c,beams:[bundle,id],before}=signal
 		assert.equal(signal.kind,'grindă-ambiguă')
+		if(open){
+			const refs=beams.get(bundle)
+			assert.equal(refs.length,1)
+			const m=byId.get(refs[0]),bar=r.beams.find(t=>t.id===bundle)
+			assert(bar.hypothesis&&!x.beams.foundIds.includes(m.id))
+			added.push(m.id)
+			assert.deepEqual(bar.lineIds,[c.line])
+			assert.deepEqual(bar.stems,c.stems)
+			assert.deepEqual(bar.edges,c.tracks[0])
+			const truth=new Set(m.in.flatMap(i=>byId.get(i).out.filter(j=>byId.get(j).cls==='stem')))
+			assert.deepEqual(c.stems.map(i=>stems.get(i)).sort(),[...truth].sort())
+			const affected=expected.stems.filter(s=>c.stems.includes(s.id))
+			const heads=expected.heads.filter(h=>affected.some(s=>s.heads.includes(h.id)))
+			assert.deepEqual(before,{stems:affected,heads})
+			expected.beams.push(bar)
+			expected.beamGroups.push(c.stems)
+			for(const s of affected){
+				assert.equal(s.beamCount,0)
+				assert.deepEqual(s.beams,[])
+				s.alternatives.push({source:'grindă-ambiguă',beamCount:0})
+				s.beams.push(bundle)
+				s.beamCount=1
+				s.hypothesis=true
+				expected.links.beamStem.push({stemId:s.id,beamId:bundle,hypothesis:true,contact:s.id===c.other?c.joint.contact:'joint'})
+				extra.push(stems.get(s.id)+':'+m.id)
+			}
+			for(const h of heads){
+				h.duration=null
+				h.hypothesis=true
+			}
+			const points=next.input.res.lines.find(l=>l.id===c.line).points
+			assert(points.length&&points.every(([x,y])=>{
+				const u=Math.round(x)-m.left,v=Math.round(y)-m.top
+				return u>=0&&u<m.w&&v>=0&&v<m.h&&m.mask[u+m.w*v]
+			}))
+			expected.signals.push(signal)
+			report.push({page,ref:m.id,stems:c.stems.map(i=>stems.get(i)),contact:c.joint.contact,covered:points.length})
+			continue
+		}
 		if(existing){
 			const bar=expected.beams.find(b=>b.id===id)
 			assert.deepEqual(bar,before.bar)
@@ -102,7 +141,17 @@ for(const page of pages){
 	assert.deepEqual(next.input,{...old.input,relations:expected})
 	const beamsExpected=existing?x.beams:{...x.beams,idsr:x.beams.idsr+changes.length,tp:x.beams.tp+changes.length}
 	const sb={...x.stemBeam,foundIds:[...x.stemBeam.foundIds,...extra].sort(),recalled:x.stemBeam.recalled+extra.length,ok:x.stemBeam.ok+extra.length}
-	assert.deepEqual({...y,stemBeam:{...y.stemBeam,foundIds:y.stemBeam.foundIds.slice().sort()},cond:x.cond},{...x,beams:beamsExpected,stemBeam:sb})
+	if(open){
+		beamsExpected.foundIds=[...x.beams.foundIds,...added].sort()
+		beamsExpected.found+=added.length
+		sb.beamCount=structuredClone(x.stemBeam.beamCount)
+		sb.beamCount.wrong-=extra.length
+		sb.beamCount.ambiguousWithTruth+=extra.length
+		sb.beamCount.errs['1→0']-=extra.length
+		if(!sb.beamCount.errs['1→0'])delete sb.beamCount.errs['1→0']
+	}
+	const observed=open?{...y.beams,foundIds:y.beams.foundIds.slice().sort()}:y.beams
+	assert.deepEqual({...y,beams:observed,stemBeam:{...y.stemBeam,foundIds:y.stemBeam.foundIds.slice().sort()},cond:x.cond},{...x,beams:beamsExpected,stemBeam:sb})
 }
 assert(report.length)
 fs.writeFileSync(root+name+'.json',JSON.stringify({counts,report},null,2))
