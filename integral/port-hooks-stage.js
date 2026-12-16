@@ -16,7 +16,7 @@ for(const page of pages){
 		const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&p.records.includes(u.id))
 		const before=structuredClone({stem:s,heads,records})
 		r.beams.push({...beam(ctx.raw,id,p.line,[s.id]),edges:p.body,strokes:p.records})
-		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:'mass'})
+		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:name==='circuit-hooks'?'joint':'mass'})
 		s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams]}]
 		s.beams.push(id)
 		s.beamCount=s.beams.length
@@ -25,7 +25,7 @@ for(const page of pages){
 		for(const u of records)u.touches.beams.push(id)
 		r.signals.push({kind:'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
 			hypothesis:true,proof:p,before,reservedLines:[p.line],
-			note:'Ramură terminală pe masa comună tijei, grinzii și rândului. Numărul de grinzi și durata rămân condiționate de lectura grupului.'})
+			note:name==='circuit-hooks'?'Ramură terminală pe un rând cu traseu independent între tije. Durata rămâne deschisă.':'Ramură terminală pe masa comună tijei, grinzii și rândului. Numărul de grinzi și durata rămân condiționate de lectura grupului.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

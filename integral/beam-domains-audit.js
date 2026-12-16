@@ -5,12 +5,13 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
-const root='data/int-results/',dir=root+'integral-flag-conflicts'
+const {suffix}=require('./rhythm-input')
+const root='data/int-results/',dir=root+'integral'+(suffix||'-flag-conflicts')
 const totals={groups:0,uniqueCounts:0,events:0,unanimous:0,narrowed:0,unsupported:0,ambiguous:0}
 const report=[]
 for(const page of pages){
 	const {relations:r}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
-	const {groups,beamDomains}=JSON.parse(fs.readFileSync(root+'integral-rhythm-flag-conflicts/'+page+'.json','utf8'))
+	const {groups,beamDomains}=JSON.parse(fs.readFileSync(root+'integral-rhythm'+(suffix||'-flag-conflicts')+'/'+page+'.json','utf8'))
 	const expected=groups.filter(g=>g.issues.length===1&&g.issues[0]==='competing-count')
 	assert.deepEqual(beamDomains.map(t=>t.members),expected.map(g=>g.members))
 	const trace={},e=evalPage(page,dir,trace)
@@ -59,5 +60,5 @@ for(const page of pages){
 	}
 }
 assert(totals.narrowed&&totals.ambiguous)
-fs.writeFileSync(root+'beam-domains.json',JSON.stringify({totals,report},null,2))
+fs.writeFileSync(root+'beam-domains'+suffix+'.json',JSON.stringify({totals,report},null,2))
 console.log(totals)

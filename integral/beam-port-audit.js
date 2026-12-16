@@ -5,12 +5,13 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {check}=require('./beam-domains-oracle')
-const root='data/int-results/',dir=root+'integral-flag-conflicts'
+const {suffix}=require('./rhythm-input')
+const root='data/int-results/',dir=root+'integral'+(suffix||'-flag-conflicts')
 const totals={groups:0,uniqueCounts:0,unanimous:0,newConsensus:0,ambiguous:0}
 const report=[]
 for(const page of pages){
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json','utf8'))
-	const {beamDomains,inkDomains}=JSON.parse(fs.readFileSync(root+'integral-rhythm-flag-conflicts/'+page+'.json','utf8'))
+	const {beamDomains,inkDomains}=JSON.parse(fs.readFileSync(root+'integral-rhythm'+(suffix||'-flag-conflicts')+'/'+page+'.json','utf8'))
 	assert.equal(beamDomains.length,inkDomains.length)
 	if(!inkDomains.length)continue
 	const trace={}
@@ -60,5 +61,5 @@ for(const page of pages){
 	}
 }
 assert(totals.newConsensus&&totals.ambiguous)
-fs.writeFileSync(root+'beam-port-audit.json',JSON.stringify({totals,report},null,2))
+fs.writeFileSync(root+'beam-port-audit'+suffix+'.json',JSON.stringify({totals,report},null,2))
 console.log(totals,report.flatMap(t=>t.proofs))
