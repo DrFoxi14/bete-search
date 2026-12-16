@@ -3,7 +3,7 @@ const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
-const {parse}=require('../tools/muscima/mung')
+const {parse,maskAt}=require('../tools/muscima/mung')
 const {duration}=require('./score-duration-reference')
 const {source,dir}=require('./score-source')
 const read=file=>JSON.parse(fs.readFileSync(file+'.json'))
@@ -14,7 +14,7 @@ for(const page of pages){
 	if(!tests.length)continue
 	const trace={},score=evalPage(page,source,trace,{useInkPaths:true})
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const m=read(dir+page+'.fill'),v=read(dir+page+'.voices'),r=read(source+'/'+page).relations
+	const m=read(dir+page+'.fill'),v=read(dir+page+'.voices'),{relations:r,res}=read(source+'/'+page)
 	const H=new Map(trace.heads),S=new Map(trace.stems)
 	const U=n=>r.frame.d[0]*(n.left+n.w/2)+r.frame.d[1]*(n.top+n.h/2)
 	for(const t of tests){
@@ -29,7 +29,7 @@ for(const page of pages){
 				assert.equal(row.terms.reduce((z,a)=>z+BigInt(a.values[picks.get(a.id)]),0n),BigInt(row.target))
 			}
 			assert.deepEqual(s.voices.flat().map(e=>e.id).sort(),[...ids].sort())
-			const actual=[],staffSets=[],errors=[]
+			const actual=[],staffSets=[],errors=[],rests=[]
 			for(const voice of s.voices){
 				let time=0n,end=-Infinity
 				const staff=new Set()
@@ -39,6 +39,20 @@ for(const page of pages){
 					assert.equal(e.onset,String(time))
 					assert.equal(e.ticks,q.ticks)
 					time+=BigInt(e.ticks)
+					if(variable.kind==='rest'){
+						const sign=r.symbols.find(t=>t.id===variable.ref)
+						const hits=expected.filter(n=>n.cls.startsWith('rest')&&sign.edges.length&&sign.edges.every(i=>
+							res.graph.edges[i].points.some(([x,y])=>maskAt(n,Math.round(x),Math.round(y)))))
+						if(hits.length!==1){errors.push('rest');continue}
+						const [n]=hits
+						if(n.cls!=='restQuarter'||q.reading!=='rest'||String(duration(gt,n.id,m.unit))!==e.ticks)errors.push(n.id)
+						if(U(n)<=end)errors.push('order')
+						end=U(n)
+						actual.push(n.id)
+						rests.push(n.id)
+						for(const i of owners)if(n.out.includes(i))staff.add(i)
+						continue
+					}
 					const heads=(q.heads||variable.heads).map(i=>gt.byId.get(H.get(i)))
 					const stem=gt.byId.get(S.get(variable.ref))
 					if(!stem||!heads.length||heads.some(h=>!h)){errors.push('unmatched');continue}
@@ -59,9 +73,10 @@ for(const page of pages){
 				assert.equal(String(time),s.ticks)
 				staffSets.push([...staff])
 			}
+			const missing=expected.filter(n=>!actual.includes(n.id)).map(n=>({id:n.id,kind:n.cls}))
 			if(actual.sort().join()!==expected.map(n=>n.id).sort().join())errors.push('inventory')
 			const matchedOwners=[owners[0],owners[1]].filter(mid=>JSON.stringify(staffSets)===JSON.stringify([[owners[0]],[mid],[owners[1]]]))
-			return {ticks:s.ticks,events:s.voices.map(q=>q.length),heads:actual.length,errors,matchedOwners}
+			return {ticks:s.ticks,events:s.voices.map(q=>q.length),heads:actual.length-rests.length,rests,missing,errors,staffSets,matchedOwners}
 		})
 		const indices=t.continuation?.indices||[]
 		if(indices.length===1){

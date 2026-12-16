@@ -31,3 +31,23 @@ for(let turn=0;turn<4;turn++){
 	r.beams.push({stems:[0,1]})
 	assert.equal(trial(r,m,v,1),undefined)
 }
+// A rest can share reading order with a simultaneous note on a different
+// voice. Its inactive choice cannot be used to manufacture a complete voice.
+{
+	const r={frame:{d:[1,0],n:[0,1]},beams:[],staves:[0,1].map(id=>({id,rows:[{a:id*10,b:0}]})),
+		symbols:[{id:0,source:'pen-gap-turn'}],heads:[],stems:[]}
+	for(const [id,y] of [-1,5,11].entries()){
+		r.heads.push({id,x:1,y,stems:[id]})
+		r.stems.push({id,heads:[id],staff:id===2?1:0,x1:1,x2:1,y1:y,y2:y})
+	}
+	const vars=['8','4','8'].map((ticks,ref)=>({kind:'stem',ref,lo:1,hi:1,choices:[{ticks}],retained:[0]}))
+	vars.push({kind:'rest',ref:0,lo:0,hi:0,choices:[{ticks:'4',reading:'rest'},{ticks:'0',reading:'unassigned'}],retained:[0,1]})
+	const sides=[{staff:0,events:[0,1],ids:[0,1],options:[{picks:[0,0],voices:[[0,1]]}]},
+		{staff:1,events:[2,3],ids:[2,3],options:[{picks:[0,0],voices:[[2,3]]},{picks:[0,1],voices:[[2]]}]}]
+	const v={systems:[{bars:[0,1],sides:[0,1]}],sides}
+	const run=()=>trial(r,{vars},v,0)
+	assert.deepEqual(run().solutions.map(t=>t.ticks),['8'])
+	assert.deepEqual(run().solutions[0].voices[1].map(t=>t.id),[3,1])
+	vars[3].hi=1
+	assert.deepEqual(run().solutions,[])
+}

@@ -402,3 +402,17 @@ Auditul pe toate cele 15 pagini confirmă semnul 521 ca pauză de pătrime și c
 | Linii suplimentare false | 202 | 201 |
 
 Verificarea fără steaguri păstrează toate cele 1912 alternative disponibile, inclusiv 26 protejate de excluderea condiționată. W-07 între barele 17 și 14 rămâne fără ordine monofonică completă. Referința confirmă localizările, iar ipoteza de pauză nu determină singură repartizarea pe voci.
+
+### Alterație concurentă cu o notă și voce cu pauză pe W-07
+
+Reproducere cu `sh integral/pen-cross-sign.sh` după etapa pauzei dintre portative. Pe două rânduri succesive, două trasee de cerneală sunt legate printr-un circuit. Una dintre joncțiuni fusese interpretată drept cap cu tijă. În noua variantă, interpretarea anterioară se arhivează și se verifică alternativa becar sau diez. Testele acoperă 24 de scene sintetice, inclusiv întreruperea circuitului. În auditul V1 toate cele 12 muchii ating masca diezului 498. Singura țintă propusă în ordinea de citire este capul 105, confirmat de referință. Motorul nu fixează tipul alterației și nu o aplică definitiv. Localizările false scad de la 221 la 220 pentru capete și de la 202 la 201 pentru tije. Cele 1912 alternative ritmice disponibile fără steaguri se păstrează.
+
+O probă polifonică suplimentară permite ca pauza dintre portative să facă parte din vocea intermediară. Se cer ordinea strictă în fiecare voce, un singur rol pentru fiecare eveniment, incidențe compatibile și durate egale. Pe W-07 între barele 17 și 14, o singură combinație din inventarul propus satisface condițiile. În unități de 1/8 din pătrime, secvențele sunt următoarele.
+
+| Voce | Durate | Total |
+|---|---|---:|
+| Superioară | 2, 2, 2, 2, 4, 8, 1, 1, 2 | 24 |
+| Intermediară | 8, 8, 8 | 24 |
+| Inferioară | 24 | 24 |
+
+Auditul confirmă duratele celor 12 capete și ale pauzei 521. Inventarul complet eșuează deoarece lipsește capul mic 177. Vocea intermediară conține simboluri atribuite ambelor portative în adnotări, deci nu se poate certifica apartenența întregii voci unui singur portativ. Rezultatul rămâne separat de intervalele conforme. Pe W-43 sunt păstrate cele trei variante de 64, 80 și 80 de unități. Citirea condiționată de 64 rămâne conformă pentru toate cele 20 de capete.

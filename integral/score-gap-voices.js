@@ -7,10 +7,18 @@ function trial(r,m,v,id){
 	const system=v.systems[id],sides=system.sides.map(i=>v.sides[i])
 	if(sides.length!==2)return
 	const ids=sides.flatMap(s=>s.events)
-	if(ids.some(i=>m.vars[i].kind!=='stem')||new Set(ids).size!==ids.length)return
-	const layout=lanes(r,sides.map(s=>s.staff),ids.map(i=>m.vars[i].ref))
+	if(new Set(ids).size!==ids.length)return
+	const rests=ids.filter(i=>m.vars[i].kind==='rest')
+	if(rests.some(i=>!r.symbols.some(s=>s.id===m.vars[i].ref&&s.source==='pen-gap-turn')))return
+	const stems=ids.filter(i=>m.vars[i].kind==='stem')
+	if(stems.length+rests.length!==ids.length)return
+	const layout=lanes(r,sides.map(s=>s.staff),stems.map(i=>m.vars[i].ref))
 	if(!layout)return
-	const groups=layout.groups.map(group=>group.map(ref=>ids.find(i=>m.vars[i].ref===ref)))
+	const groups=layout.groups.map(group=>group.map(ref=>stems.find(i=>m.vars[i].ref===ref)))
+	if(rests.length){
+		layout.interstaffRests=rests.map(i=>m.vars[i].ref)
+		groups[1].push(...rests)
+	}
 	const options=sides.map(s=>s.options.filter(t=>t.voices.length===1))
 	const found=new Map()
 	for(const a of options[0])for(const b of options[1]){
