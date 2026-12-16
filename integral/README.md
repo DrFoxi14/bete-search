@@ -1737,3 +1737,9 @@ După natural-arms se rulează `sh integral/paired-faces.sh`. Detectorul verific
 Pe W-46, poziția capului deja potrivit cu nota 142 este corectată în golul de sus. Golul inferior recuperează nota 143, tija 375 și legătura cu becarul 552. Pe V1 rezultă 2255/2542 capete principale, 2183/2337 tije și 2227/2540 legături cap–tijă. Numărul capetelor false rămâne 331, iar tijele false scad de la 306 la 304. Cele 292/471 grupuri complete și raportul ritmic al celor 49 de grupuri condiționale rămân neschimbate.
 
 Auditul verifică potrivirile vechi, legăturile noi și restaurarea integrală. Testele includ 16 modificări simulate ale cernelii, o trăsătură concurentă, o bară intermediară și transpunerea axelor. Regula a selectat un singur caz pe V1. Relaxarea condiției de becar nu a adăugat alte cazuri.
+
+### Contururi cu tijă comună
+
+După paired-faces se rulează `sh integral/shared-faces.sh`. Două goluri cu muchii distincte se închid printr-o masă comună, iar aceeași trăsătură ajunge la ambele contacte prin cerneală verificată pe imagine. Se păstrează ordinea capului existent, a tijei și a relației originale.
+
+Pe W-40 se păstrează nota 109 și se recuperează nota 110, ambele cu tija 35. Auditul pe 15 pagini confirmă 2256/2542 capete principale și 2228/2540 legături cap–tijă. Numărul localizărilor false nu crește. Verificarea include opt modificări ale cernelii, un contur comun fals, întreruperea primitivei și schimbarea axelor. Raportul ritmic rămâne identic. Nota 111 de pe aceeași tijă lipsește încă după această etapă.
