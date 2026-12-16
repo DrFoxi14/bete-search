@@ -2209,3 +2209,26 @@ Inventarul `data/int-results/repeat-coverage.json` nu mai are obiecte de referin
 Din 19 tije cu valori principale diferite pentru umplere, cinci nu au tijă asociată în evaluare, șase au cel puțin un cap neasociat și opt au proprietarii corecți cu cel puțin o umplere greșită. La aceste opt tije apar zece diferențe de umplere. Pentru șase dintre ele există deja alternativa corectă de cap gol. Patru capete etichetate drept goale au în referință cap plin și nicio alternativă explicită în lista capului. În referința V1 nu apare nicio tijă cu umpleri mixte între capetele principale. Acest rezultat pe corpus nu justifică o regulă de uniformizare și nu rezolvă apartenența vocilor.
 
 Verificările independente ale motorului C++ existent au păstrat 86/86 la `m.onest` în `node test/pentest.js`. Pe cele 144 de scene din `node test/corpus-l4.js --mutate` sunt 103/103 afirmații corecte, zero afirmații false, toate mutațiile prinse și 95/300 măsuri corecte după criteriul strict. Șapte afirmații au limite de măsură greșite. Comanda se termină cu codul 2 din cauza diferențelor față de referința salvată. Referințele au rămas intacte. Aceste comenzi nu rulează extensia experimentală de repetiții. Pentru aceasta, `sh integral/repeat-pairs.sh` trece pe toate cele 15 pagini cu raportul ritmic identic etapei anterioare, 135 de evenimente condiționale și zero erori în audit.
+
+### Contururi distincte în acord și verificarea joncțiunilor grinzilor
+
+Rulare cu `sh integral/fill-chords.sh` după `sh integral/repeat-pairs.sh`. Rezultatele pe pagini se găsesc în `data/int-results/integral-rhythm-fill-chords/`. Sursa vizuală rămâne `integral-repeat-pairs`. `fill-audit.json` și `rhythm-fill-chords.json` conțin auditul separat. Motorul nu citește adnotările.
+
+**Umplere.** Propagarea automată a umplerii de la un cap la toate celelalte de pe o tijă ar fi greșit ambele lecturi ale capetelor 197 și 198 de pe W-46. Ipoteza a fost respinsă. Unitatea muzicală a acordului și existența contururilor goale sunt condiții explicite ale noii lecturi. Durata rămâne nulă. Observațiile și alternativele vizuale rămân intacte.
+
+1. `fill-ink.js` verifică pe imagine că fiecare interior propus constituie exact o componentă de hârtie în conexitate 4, fără deschidere spre marginea paginii.
+2. `fill-contours.js` cere legături reciproce cu tija, un contur traversat sau două inele cu muchii distincte la aceeași masă și regiuni de hârtie distincte pentru toate capetele. În cazul unei margini care atinge o altă masă, candidatul vizual are nevoie de un drum propriu de întoarcere între două noduri distincte ale masei sale. Pe W-46 regiunea 25 rămâne la capul 284, iar capul 9 are suport separat în regiunile 32 și 58. La capul 202, regiunea 808 a fost respinsă. Rămâne regiunea 812.
+3. `fill-chords.js` păstrează ipoteza ca lectură condiționată. Exclude revendicări de grinzi, steaguri și conflicte între interpretarea de cap și cea de acord. Semnalele existente sunt păstrate, inclusiv diferența de portativ pentru tija 53 pe W-40.
+
+Pe W-40 și W-46, patru acorduri au zece capete. Toate cele zece sunt adnotate ca goale, cu toți proprietarii corespunzători și fără legături de grindă sau steag. În șase cazuri această lectură diferă de valoarea vizuală principală. Centrele celor 16 regiuni de hârtie cad în dreptunghiurile capetelor de referință. Verificarea dreptunghiului nu certifică separarea exactă a măștilor. Celelalte patru diferențe de umplere din inventarul de zece rămân deschise.
+
+**Grinzi.** Proiecția tuturor grupurilor neschimbate față de D5 ar fi introdus 178 de grupuri suplimentare, dintre care 53 nu trec verificarea întregii componente. `beam-junctions.js` cere o singură grindă cu un drum unic între joncțiunile exterioare, toate capetele libere ale tijelor pe acest drum, câte o singură ramură de tijă la fiecare joncțiune și continuitate pe cerneală. O muchie poate avea ambele etichete. Drumul determină ce rol îndeplinește în această ipoteză.
+
+| Proiecție condiționată pe cele 15 pagini | Înainte | Acum |
+|---|---:|---:|
+| Grupuri complete în audit | 49 | 56 |
+| Evenimente cu valoare de bază condiționată | 135 | 149 |
+| Capete asociate evenimentelor | 147 | 161 |
+| Erori în grupurile acceptate | 0 | 0 |
+
+Cele șapte grupuri nou verificate erau deja în graful D5. Câștigul privește acoperirea proiecției ritmice. Nu s-au adăugat localizări. Auditul compară toate componentele cu referința, inclusiv proprietarii externi, și păstrează grupurile anterioare identic. Testele modifică pe rând 16 regiuni de hârtie, 10 legături și 24 de elemente de cerneală. Verifică și introducerea unei ramuri concurente, inversarea traseelor și transpunerea simultană a grafului și imaginii pe 15 pagini. Niciunul dintre aceste rezultate nu reprezintă încă o măsură completă sau o instrucțiune de redare.

@@ -5,7 +5,9 @@ const assert=require('assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {prior,detect}=require('./beam-stages').select('beam-closed-end')
+const fill=process.argv.includes('--fill-chords')
+const stage=fill?{prior:'repeat-pairs'}:require('./beam-stages').select('beam-closed-end')
+const {prior}=stage
 const swap=([x,y])=>[y,x]
 const point=t=>Object.assign(t,{x:t.y,y:t.x})
 let tested=0
@@ -13,6 +15,11 @@ for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
 	const {res:{graph:g,lines},relations:r}=input
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	const detect=fill?(ctx,image)=>{
+		const base=require('../data/int-results/integral-rhythm-repeat-pairs/'+page+'.json')
+		const result=require('./fill-chords').extend(ctx,image,base)
+		return [...result.chords,...result.groups.slice(base.groups.length)]
+	}:stage.detect
 	const expected=detect(index(input),im)
 	const {width,height}=im,v=new Uint8Array(width*height)
 	for(let y=0;y<height;y++)for(let x=0;x<width;x++)v[x*height+y]=im.v[y*width+x]
