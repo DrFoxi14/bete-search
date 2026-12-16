@@ -17,7 +17,8 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.filter(t=>t.kind==="îmbinare-tijă")
+	const changes=next.r.signals.slice(old.r.signals.length)
+	assert(changes.every(t=>t.kind==='îmbinare-tijă'))
 	const n=changes.length
 	if(!n)assert.deepEqual(next.input,old.input)
 	for(const g of groups){
@@ -41,7 +42,8 @@ for(const page of pages){
 	if(!n)continue
 	for(const k of Object.keys(x))if(!['stems','stemBeam','cond'].includes(k))assert.deepEqual(y[k],x[k])
 	assert.deepEqual(y.stems,{...x.stems,idsr:x.stems.idsr-n,tp:x.stems.tp-n,dup:x.stems.dup-n})
-	assert.deepEqual({...y.stemBeam,beamCount:null},{...x.stemBeam,beamCount:null})
+	const duplicates=changes.flatMap(t=>t.before.stems.find(([,s])=>s.id===t.proof.headSide)[1].beams).length
+	assert.deepEqual({...y.stemBeam,ok:y.stemBeam.ok+duplicates,beamCount:null},{...x.stemBeam,beamCount:null})
 	assert.equal(y.stemBeam.beamCount.wrong,x.stemBeam.beamCount.wrong-n)
 	assert.equal(y.stemBeam.beamCount.exact,x.stemBeam.beamCount.exact)
 	const restored=structuredClone(next.r)
@@ -54,6 +56,11 @@ for(const page of pages){
 		assert(!restored.stems.some(t=>t.id===c.beamSide))
 		assert(!restored.beamGroups.flat().includes(c.beamSide))
 		assert(!restored.links.beamStem.some(t=>t.stemId===c.beamSide))
+		for(const t of restored.unexplained){
+			assert(!t.touches?.stems?.includes(c.beamSide)&&!t.stemContacts?.some(z=>z.stem===c.beamSide))
+		}
+		for(const t of restored.signals)assert(!t.stems?.includes(c.beamSide)&&!t.near?.includes(c.beamSide))
+		for(const q of restored.beamGroups)assert(!q.includes(c.beamSide)&&q.filter(i=>i===s.id).length<=1)
 		for(const i of s.heads){
 			assert.equal(restored.heads.find(t=>t.id===i).duration,null)
 			if(before.headStem.some(([,l])=>l.headId===i))
@@ -69,6 +76,9 @@ for(const page of pages){
 		assert.deepEqual(restored.signals.pop(),signal)
 		const [pos,tail]=before.stems.find(([,t])=>t.id===c.beamSide)
 		restored.stems.splice(pos,0,tail)
+		const original=before.stems.find(([,t])=>t.id===s.id)[1]
+		for(const [i,l] of before.beamStem)if(original.beams.includes(l.beamId))
+			restored.links.beamStem.splice(i,0,l)
 		for(const [key,entries] of Object.entries(before)){
 			const list=restored.links[key]||restored[key]
 			for(const [i,t] of entries)list[i]=t

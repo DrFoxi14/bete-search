@@ -3,15 +3,15 @@ const {evidence}=require('./beam-lanes')
 const one=a=>a.length===1?a[0]:undefined
 const distinct=a=>[...new Set(a)]
 const on=(e,s)=>e.lineIds.some(i=>s.lineIds.includes(i))
-function splices(ctx,im){
+function splices(ctx,im,shared=false){
 	const {g,r,edges}=ctx,{incident,valid}=evidence(ctx,im)
 	const taken=new Set(r.symbols.flatMap(t=>t.edges||[]))
 	const vertex=([x,y])=>one(g.nodes.filter(n=>n.x===x&&n.y===y))?.id
 	const options=[]
 	const tips=r.stems.filter(s=>s.headPoint&&s.freePoint)
-	const tails=tips.filter(s=>!s.heads.length&&s.beams.length&&!r.links.headStem.some(l=>l.stemId===s.id))
+	const tails=tips.filter(s=>!s.heads.length&&(shared||s.beams.length)&&!r.links.headStem.some(l=>l.stemId===s.id))
 	for(const a of tips){
-		if(!a.heads.length||a.beams.length||r.beamGroups.some(q=>q.includes(a.id)))continue
+		if(!a.heads.length||(!shared&&(a.beams.length||r.beamGroups.some(q=>q.includes(a.id)))))continue
 		if(a.heads.some(i=>{
 			const h=r.heads.find(t=>t.id===i)
 			return !h||one(h.stems)!==a.id||one(r.links.headStem.filter(l=>l.headId===i))?.stemId!==a.id
@@ -45,7 +45,16 @@ function splices(ctx,im){
 			const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&u.edges?.some(i=>proof.joint.includes(i)))
 			if(records.some(t=>(t.class&&t.class!=='pinten')||t.edges.some(i=>!proof.joint.includes(i))))continue
 			if(r.signals.some(t=>t.items?.some(i=>i.kind==='trăsătură'&&records.some(u=>u.id===i.id))))continue
-			if(!one(r.beamGroups.filter(q=>q.includes(b.id))))continue
+			const group=one(r.beamGroups.filter(q=>q.includes(b.id)))
+			if(!shared&&!group)continue
+			if(shared){
+				if(b.beams.length){
+					if(!group?.includes(a.id)||!a.beams.length||!a.beams.every(i=>b.beams.includes(i)))continue
+				}else{
+					if(a.beams.length||r.beamGroups.some(q=>q.includes(a.id)||q.includes(b.id)))continue
+					if(!r.signals.some(t=>t.kind==='punte-deschisă'&&t.stems.includes(a.id)&&t.stems.includes(b.id)))continue
+				}
+			}
 			options.push({headSide:a.id,beamSide:b.id,...proof,records:records.map(t=>t.id).sort((a,b)=>a-b)})
 		}
 	}

@@ -1632,3 +1632,9 @@ Pe W-37, referința 568 este asociată celor patru tije ale grupului. Din 155 de
 | Grupuri complete structural din 471 | 287 | 289 |
 
 Două din cele patru diferențe de număr provin din eliminarea duplicatelor, celelalte două din recuperarea nivelului suplimentar. Grupul W-37 este complet prin criteriul structural al evaluatorului. Semnalul de grindă ambiguă și golurile dintre capete și tije împiedică emiterea duratelor. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, cu zero erori observate.
+
+### Fragmente ale aceleiași tije în același grup
+
+Se rulează `sh integral/beam-bridge-splice.sh` după `beam-row-fork`. Îmbinarea fără bifurcații se aplică și când fragmentele au deja o grindă în comun în același grup sau sunt menționate împreună într-o punte deschisă, fără grinzi atribuite. Se păstrează o singură incidență pentru fiecare pereche tijă–grindă. Istoricul păstrează inclusiv pozițiile înregistrărilor duplicate.
+
+Pe W-05 și W-37 duplicatele scad cu câte unul, la 16 în total pe V1. Sunt acoperite aceleași 2 182 tije. Pe W-05 se elimină o înregistrare repetată a aceleiași legături corecte. Rămân 1 556 relații tijă–grindă distincte, iar înregistrările cu număr incompatibil scad de la 249 la 247 prin eliminarea duplicatelor. Pe W-37, capul 381 rămâne separat de tija 527 printr-un gol. Grupul are nevoie de o analiză comună a celor două grinzi. Sunt complete structural 289 de grupuri. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic. Cele șase tăieturi simulate și introducerea unei ramuri concurente resping îmbinarea.

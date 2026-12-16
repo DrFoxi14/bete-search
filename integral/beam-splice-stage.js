@@ -26,8 +26,8 @@ for(const page of pages){
 		const groups=save('beamGroups',r.beamGroups,t=>t.includes(retired))
 		const links=save('beamStem',r.links.beamStem,t=>t.stemId===retired)
 		const signals=save('signals',r.signals,t=>t.stems?.includes(retired)||t.near?.includes(retired)||t.near?.includes(id))
-		const records=save('unexplained',r.unexplained,t=>t.kind==='trăsătură'&&c.records.includes(t.id))
-		const replace=ids=>ids.map(i=>i===retired?id:i)
+		const records=save('unexplained',r.unexplained,t=>t.touches?.stems?.includes(retired)||t.stemContacts?.some(z=>z.stem===retired)||(t.kind==='trăsătură'&&c.records.includes(t.id)))
+		const replace=ids=>[...new Set(ids.map(i=>i===retired?id:i))]
 		const [x1,y1]=a.headPoint,[x2,y2]=b.freePoint
 		r.stems[r.stems.indexOf(a)]={id,staff:a.staff,lineId:a.lineId,lineIds:[...new Set([...a.lineIds,...b.lineIds])],
 			x1,y1,x2,y2,headPoint:a.headPoint,freePoint:b.freePoint,dir:a.dir,heads:a.heads,beams:b.beams,
@@ -35,20 +35,28 @@ for(const page of pages){
 		r.stems.splice(r.stems.indexOf(b),1)
 		for(const h of heads){h.duration=null;h.hypothesis=true}
 		for(const beam of beams)beam.stems=replace(beam.stems)
-		for(const q of groups)q[q.indexOf(retired)]=id
-		for(const l of links)l.stemId=id
+		for(const q of groups)q.splice(0,q.length,...replace(q))
+		for(const l of links){
+			if(a.beams.includes(l.beamId))r.links.beamStem.splice(r.links.beamStem.indexOf(l),1)
+			else l.stemId=id
+		}
 		for(const t of signals){
 			if(t.stems)t.stems=replace(t.stems)
 			if(t.near)t.near=replace(t.near).filter(i=>!t.stems?.includes(i))
 			if(t.kind==='tijă-din-punte'&&t.head==='fără')t.head='prin îmbinare'
 		}
 		for(const t of records){
+			if(t.kind!=='trăsătură'||!c.records.includes(t.id)){
+				if(t.touches?.stems)t.touches.stems=replace(t.touches.stems)
+				for(const z of t.stemContacts||[])if(z.stem===retired)z.stem=id
+				continue
+			}
 			t.class='îmbinare-tijă'
 			t.touches.stems=[id]
 			t.stemContacts=[{stem:id,at:'corp'}]
 		}
 		r.signals.push({kind:'îmbinare-tijă',stems:[id],heads:a.heads,hypothesis:true,proof:c,before,
-			items:records.map(t=>({kind:t.kind,id:t.id})),note:'Traseu comun fără bifurcații. Durata rămâne deschisă.'})
+			items:records.filter(t=>t.kind==='trăsătură'&&c.records.includes(t.id)).map(t=>({kind:t.kind,id:t.id})),note:'Traseu comun fără bifurcații. Durata rămâne deschisă.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
