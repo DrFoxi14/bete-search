@@ -8,11 +8,10 @@ const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {index}=require('./cross-index')
-const {closure}=require('./bridge-closure')
 const {projection}=require('./rhythm-graph')
 const {connected,status}=require('./group-audit')
 const {solve}=require('./augmentation')
-const {source,suffix}=require('./rhythm-input')
+const {source,suffix,closure}=require('./rhythm-input')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'))
 const report=[],reference=[],losses={},beamLosses={},sum={pages:pages.length,reference:0,complete:0,groups:0,blocked:0,projected:0,unverified:0,

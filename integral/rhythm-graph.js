@@ -7,10 +7,12 @@ function projection(old,r,closures=new Map()){
 	const prior=index(old.stems),before=index(old.beams)
 	const stems=index(r.stems),heads=index(r.heads)
 	const groups=[]
+	// A new contact proof can unlock a group without changing the visual primitives.
+	const evidenced=new Set([...closures.values()].filter(q=>q.scope==='current-stem-graph').map(q=>q.beam))
 	for(const members of r.beamGroups){
 		const ss=members.map(id=>stems.get(id))
 		const bars=r.beams.filter(b=>b.stems.some(id=>members.includes(id)))
-		if(!ss.some(s=>!s||!same(s,prior.get(s.id)))&&!bars.some(b=>!same(b,before.get(b.id))))continue
+		if(!ss.some(s=>!s||!same(s,prior.get(s.id)))&&!bars.some(b=>evidenced.has(b.id)||!same(b,before.get(b.id))))continue
 		const issues=new Set(),warnings=new Set(),bridges=[]
 		const reached=new Set(members.slice(0,1))
 		for(const id of reached){

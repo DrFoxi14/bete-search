@@ -3,9 +3,8 @@ const fs=require('fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
-const {closure}=require('./bridge-closure')
 const {projection}=require('./rhythm-graph')
-const {source,suffix}=require('./rhythm-input')
+const {source,suffix,closure}=require('./rhythm-input')
 const {diagnose}=require('./beam-fill-conflicts')
 const dir='data/int-results/beam-fill'+suffix
 fs.mkdirSync(dir,{recursive:true})
