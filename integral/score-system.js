@@ -1,6 +1,6 @@
 'use strict'
 const {solve,conflict}=require('./score-equations')
-const restCounts=new Map([['pauză-pătrime',0],['pauză-optime',1],['pauză-șaisprezecime',2]])
+const restCounts=new Map([['pauză-doime',0],['pauză-pătrime',0],['pauză-optime',1],['pauză-șaisprezecime',2]])
 const dotKinds=new Set(['punct-ambiguu','punct-pe-contur-ambiguu','punct-pe-ramură-ambiguu'])
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
 function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
@@ -175,7 +175,14 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	for(const t of r.symbols)if(restCounts.has(t.kind)){
 		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
 		const choices=[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}]
-		if(t.source==='pen-rest-walk'){
+		if(t.kind==='pauză-doime'){
+			choices[0].restUnits=2
+			for(const id of t.masses||[]){
+				const m=res.graph.masses[id]
+				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
+			}
+		}
+		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
@@ -213,7 +220,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const scale=Math.max(0,...vars.flatMap(t=>t.kind==='beam'?[]:t.choices.map(c=>c.count+c.flag+c.d)))
 	const unit=1n<<BigInt(scale)
 	for(const t of vars)if(t.kind!=='beam')for(const c of t.choices){
-		c.ticks=c.reading==='unassigned'?0n:((2n<<BigInt(c.d))-1n)<<BigInt(scale-c.d-c.count-c.flag+Number(c.hollow))
+		c.ticks=c.reading==='unassigned'?0n:c.restUnits?BigInt(c.restUnits)*unit:((2n<<BigInt(c.d))-1n)<<BigInt(scale-c.d-c.count-c.flag+Number(c.hollow))
 	}
 	// A shared physical bar is one time boundary even when the staves
 	// have different internal subdivisions. Never infer a time signature.
