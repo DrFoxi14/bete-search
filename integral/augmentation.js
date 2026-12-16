@@ -13,7 +13,7 @@ function solve(group,signals,target=null){
 			const touches=t.stems?.includes(e.stem)||t.heads?.some(h=>e.heads.includes(h))
 			if(!touches)continue
 			if(t.kind==='contact-ambiguu')return blocked('shared-ink')
-			if(t.kind!=='punct-ambiguu'&&t.kind!=='punct-pe-ramură-ambiguu')continue
+			if(t.kind!=='punct-ambiguu'&&t.kind!=='punct-pe-ramură-ambiguu'&&t.kind!=='punct-pe-contur-ambiguu')continue
 			if(t.stems?.length!==1||t.stems[0]!==e.stem||!t.heads?.length||!t.items?.length||
 				!Number.isSafeInteger(t.dots)||t.dots<1)return blocked('dot-scope')
 			for(const h of t.heads){

@@ -13,7 +13,7 @@ for(const page of pages){
 	const {relations:r}=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
 	const {groups,augmentation}=JSON.parse(fs.readFileSync(root+'integral-rhythm'+suffix+'/'+page+'.json'))
 	const results=groups.filter(g=>g.events.length).map(g=>({g,result:solve(g,r.signals)}))
-	if(suffix==='-row-tip')assert.deepEqual(augmentation,results.map(({g,result})=>({members:g.members,result})))
+	if(suffix==='-row-tip'||suffix==='-flank-dots')assert.deepEqual(augmentation,results.map(({g,result})=>({members:g.members,result})))
 	const trace={}
 	evalPage(page,source,trace)
 	const heads=new Map(trace.heads)
@@ -66,7 +66,7 @@ for(const page of pages){
 fs.writeFileSync(root+'augmentation'+suffix+'.json',JSON.stringify({sum,report},null,'\t'))
 console.log(sum)
 assert(sum.groups&&sum.events)
-const previous={'-span-dots':'-ledger-cross','-row-tip':'-span-dots'}[suffix]
+const previous={'-flank-dots':'-row-tip','-span-dots':'-ledger-cross','-row-tip':'-span-dots'}[suffix]
 if(previous){
 	const prior=JSON.parse(fs.readFileSync(root+'augmentation'+previous+'.json'))
 	assert.equal(report.length,prior.report.length)
