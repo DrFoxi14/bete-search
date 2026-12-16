@@ -35,7 +35,7 @@ for(const page of pages){
 			const [y,x]=g.masses[p.mass].runs[0]
 			cut([x,y])
 		}
-		for(const id of p.continuations){
+		for(const id of p.continuations||[]){
 			const u=r.unexplained.find(t=>t.kind==='trăsătură'&&t.edges.includes(id))
 			const owners=u.ledgerHeads
 			u.ledgerHeads=[]
