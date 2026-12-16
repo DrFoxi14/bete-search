@@ -2015,3 +2015,18 @@ Pe W-46, segmentele 179, 190 și 195 se reunesc într-o tijă. Adnotările confi
 Un singur grup V1 a îndeplinit condițiile. Testele acoperă nouă întreruperi separate de muchie, o rută concurentă, revendicări de grindă, schimbarea punctelor de contact, lipsa sau contaminarea interiorului de hârtie, inversarea muchiilor, transpunerea și restaurarea integrală a intrării. Modulul anterior `shaft-chain.js` este neschimbat și verificat cu `node integral/cross-test.js`.
 
 La cealaltă eroare de pe W-46, regiunea de hârtie 915 nu are un ciclu complet în lista proprie de muchii. Graful include o muchie suplimentară care închide traseul în imagine. Separarea celor două capete rămâne de verificat.
+
+### Două contururi tangente în spații vecine
+
+După `terminal-shaft`, rulează `sh integral/twin-rim.sh`. Rezultatele se află în `data/int-results/twin-rim.json` și `data/int-results/head-stem-disagreements-twin-rim.json`.
+
+O listă incompletă de muchii ale unei regiuni de hârtie poate ascunde un circuit. Etapa examinează toate muchiile existente între nodurile frontierei. După îndepărtarea ramurilor terminale din graful local, fiecare contur trebuie să fie un circuit simplu, cu cerneală conexă pe imagine. O explorare pe patru vecini verifică dacă doar pixelii conturului și ai joncțiunilor sale închid zona de hârtie. Se cer două asemenea circuite cu o singură joncțiune comună, în spații vecine, cu o incidență la linia dintre ele. Un contur care folosește o muchie confirmată de portativ rămâne ambiguu. Tija trebuie să atingă direct un singur circuit. Graful sursă și portativele se păstrează integral.
+
+Pe W-46, muchia 3208 există în graf, deși lipsește din frontiera regiunii 915. Verificarea confirmă contururile regiunilor 895 și 915. Adnotările confirmă capul 270 separat și legătura 271–501. Motorul păstrează duratele nedecise. Este singurul caz V1 acceptat în această etapă. Capetele principale regăsite cresc de la 2280 la 2281 din 2542, cu aceleași 313 localizări false. Legăturile cap–tijă corecte cresc de la 2256 la 2257 din 2540. Cele greșite scad de la 3 la 2, iar 351 rămân neverificabile.
+
+Testele acoperă 11 întreruperi separate de muchie, contaminarea fiecărui interior, retragerea frontierelor, o revendicare de alterație, schimbarea contactului tijei, inversarea muchiilor, transpunerea și restaurarea intrării. Raportul ritmic rămâne identic, cu 135 de evenimente condiționale în 49 de grupuri și zero erori observate.
+
+Cele două dezacorduri rămase sunt măsurate separat în audit, fără a modifica referințele sau scorul.
+
+- W-33. Capul 643 de pe portativul 834 este legat de tija 504. Adnotarea indică în schimb tija 666 și grinda 669. Tija 504 aparține capului 498 de pe portativul 833. Nici perechile de referință nu prezintă contact între măști, inclusiv pe diagonală.
+- W-40. Perechea 308–176 lipsește în ambele sensuri din adnotare, deși măștile împart 141 de pixeli confirmați pe imagine. Capul 308 are aceeași grindă 249 și același portativ 601 ca proprietarii adnotați 309 și 310. Aceasta este o discrepanță de verificat. Suprapunerea singură nu dovedește apartenența muzicală.
