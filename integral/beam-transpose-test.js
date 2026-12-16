@@ -42,7 +42,7 @@ for(const page of pages){
 		m.runs=m.runs.flatMap(([y,l,h])=>Array.from({length:h-l+1},(_,i)=>[l+i,y,y]))
 	}
 	for(const h of r.heads)point(h)
-	for(const s of [...r.stems,...r.barlines]){
+	for(const s of [...r.stems,...r.barlines,...r.beams]){
 		for(const k of [1,2]){
 			const x='x'+k,y='y'+k
 			if(x in s&&y in s)Object.assign(s,{[x]:s[y],[y]:s[x]})
