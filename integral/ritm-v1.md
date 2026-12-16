@@ -361,3 +361,11 @@ Pe W-43, adnotările confirmă acordurile complete pe tijele 336 (43–46), 339 
 Pe V1 sunt acum 2379/2542 capete, 2247/2337 tije și 2366 legături cap–tijă confirmate. Localizările false rămân 223 și 204, cu o discrepanță cap–tijă. Steagurile false scad de la 84 la 82, cu 156 regăsite. Verificarea ritmică fără steaguri păstrează 1911 alternative disponibile din 1911.
 
 Numărul lecturilor conforme cu adnotările brute rămâne 17, cu 305 evenimente distincte. Raportul include acum și sistemele fără durată comună. Cu reunirea măștilor duplicate sunt 18 intervale conforme condiționat, unul în așteptare și cinci nesincronizate din cele 24 analizate. W-43 între barele 2 și 27 a trecut din așteptare la nesincronizat. Pe portativul inferior lipsește cel puțin o pauză din inventar, iar pe cel superior mai multe evenimente se suprapun. Nu se poate declara măsura rezolvată din recuperarea acordurilor.
+
+### Pauză pe traseul comun cu rândul
+
+Reproducere cu `sh integral/pen-row-bridge-rest.sh` după etapa acordurilor. Două joncțiuni împart o porțiune de rând cu o urmă care se termină liber de ambele părți. Stratul de relații verifică incidențele, ordinea în cadrul portativului și continuitatea cernelii. Stratul matematic redeschide semnul doar dacă există un deficit compatibil cu una dintre durate și un martor comun pe celelalte portative. Auditul pe 15 pagini găsește un singur candidat. Cele trei muchii ating masca pauzei 333 de pe W-43. Cele 24 de scene sintetice și întreruperea fiecărei muchii verifică dependența de dovezi.
+
+Pe W-43, între barele 2 și 27, cele trei propuneri monofonice au deficit de 64 de unități. Referința indică o pauză de doime de 32 de unități. Semnul păstrează variantele 0, 32 și 64, fără durată afirmată. O selecție exclusiv după sincronizare ar elimina inclusiv varianta corectă cu punct de pe tija 139. Această excludere intermediară este detectată și blocată. Toate cele 1911 alternative verificabile fără steaguri rămân disponibile, inclusiv 27 protejate de excluderea condiționată. Suprapunerea vocilor și apartenența la portativ necesită investigație în continuare.
+
+Dintre cele 24 de intervale analizate, 17 sunt conforme cu datele brute, unul suplimentar numai cu masca duplicată reunită, două nu au ordine monofonică completă și patru nu au total comun. Semnul nou nu adaugă o măsură verificată.
