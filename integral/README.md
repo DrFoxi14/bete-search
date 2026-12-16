@@ -3050,3 +3050,11 @@ Pentru steaguri cer acordul celor două grafuri asupra capului plin și capătul
 | Ipoteze false de steag | 107 | 107 |
 
 Pe paginile schimbate, rezultatul muzical vechi este păstrat în `priorBrain`. Duratele afectate rămân nule. Etapa produce o proiecție ritmică separată, fără regenerarea întregii partituri sau modificarea executabilului C++. Auditul verifică păstrarea identităților găsite, rezultatele pe fiecare pagină, absența evenimentelor pentru grupul deschis și retragerea propunerilor dacă se întrerupe cerneala ori se dublează traseele concurente.
+
+### Linii suplimentare confundate cu steaguri
+
+Rulare cu `sh integral/pen-ledgers.sh` după `pen-transfer`. La o intersecție urmăresc două trasee independente. Primul leagă două capete libere. Pe al doilea, tija, o direcție ajunge la capul notei, iar cealaltă la marginea portativului. Ambele traversează joncțiunea și au suport continuu în imagine. Păstrez martorii în `ledgerCrossing`. O ramură separată la extremitatea liberă poate susține un steag dacă detectorul de trasee confirmă independent aceleași muchii.
+
+Pe cele 15 pagini V1, acoperirea liniilor suplimentare crește de la 347 la 374 din 717. Cele 27 de trasee noi provin din W-01, W-05, W-33 și W-38. Rămân 219 propuneri false de linie suplimentară. Steagurile distincte cresc de la 99 la 100, cele false scad de la 107 la 99. Verificarea păstrează identitățile steagurilor găsite anterior și toate rezultatele de capete, tije, grinzi, legături și bare. Auditul inversează sensul primitivelor și al muchiilor. În două probe separate retrage cerneala și continuitatea la joncțiune. Ambele invalidează propunerile.
+
+La șapte tije portativul întâlnit, cel al tijei și cel al capului nu coincid toate. Păstrez conflictul în semnal, fără să schimb înălțimea. La revizuirea unui steag sau când există conflict între portative, durata rămâne nulă și compilatorul exclude sincronizarea măsurilor afectate. Semnalul arhivează ipotezele și duratele anterioare. Proiecția ritmică are în continuare 61 de grupuri complete și zero erori în evenimentele evaluate. Acest control acoperă proiecția condiționată. Reconstrucția muzicală integrală rămâne deschisă.

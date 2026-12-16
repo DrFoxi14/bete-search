@@ -25,6 +25,9 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const hs=s.heads.map(i=>heads.get(i)),points=hs.filter(Boolean).map(U)
 		if(!hs.length||hs.some(h=>!h||h.staff!==s.staff||!h.stems.includes(s.id)))block(s.staff,'chord-ownership',s.id,points)
 		const signals=r.signals.filter(t=>t.stems?.includes(s.id)||t.heads?.some(i=>s.heads.includes(i)))
+		for(const t of signals.filter(t=>t.kind==='conflict-linie-suplimentară')){
+			for(const id of t.staves)block(id,'ledger-contact',s.id,points)
+		}
 		const flags=signals.filter(t=>t.kind==='steag-ambiguu')
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
