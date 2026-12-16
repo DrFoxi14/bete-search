@@ -57,6 +57,26 @@ for(const prefix of [false,true])for(const reverse of [false,true])for(const lea
 	const relations={frame:{d,n},staves:[{id:0,rows}],heads:[head,target],stems:[stem],
 		links:{headStem:[{headId:0,stemId:0}],accidentalHead:[]},signals:[],beams:[],barlines:[],symbols:[]}
 	const input={relations,res:{lines:[],graph:{nodes,edges,masses}}}
+	const cycles=require('./pen-exterior-cycles')
+	assert.deepEqual(cycles.candidates(input,im),[])
+	if(prefix){
+		const trial=structuredClone(input)
+		const c=node(24,12),b=masses[0].nodes[1]
+		edge(a,c)
+		edge(c,b)
+		assert.deepEqual(cycles.candidates(input,im),[])
+		edge(a,node(36,9))
+		edge(nodes.length-1,b)
+		const [candidate]=cycles.candidates(input,im)
+		assert.equal(candidate.rank,2)
+		const copy=structuredClone(input)
+		cycles.apply(copy,candidate)
+		assert.deepEqual(copy.relations.signals[0].prior.heads,[head])
+		assert.deepEqual(copy.relations.signals[0].prior.stems,[stem])
+		assert.deepEqual(cycles.candidates(copy,im),[])
+		edges.length=trial.res.graph.edges.length
+		nodes.length=trial.res.graph.nodes.length
+	}
 	const proofs=candidates(input,im)
 	assert.equal(proofs.length,1)
 	const proof=proofs[0]

@@ -800,3 +800,30 @@ node integral/pen-beam-splice-test.js
 node integral/pen-beam-splice-audit.js
 node integral/score-system-bars-audit.js --pen-beam-splice
 ```
+
+### Grindă suprapusă cu portativul și întreruptă la tijă
+
+În `pen-beam-row-gap`, o trăsătură comună cu un rând al portativului leagă două capete de tijă și continuă prin aceeași joncțiune până la o schimbare de trăsătură pe rând. Tija următoare are un capăt liber sau ramuri terminale. Eșantioanele dintre capăt și schimbarea de trăsătură arată un singur gol. Se păstrează golul și varianta fără legătură. Eliminarea cernelii de pe oricare segment sau umplerea golului retrage propunerea.
+
+Pe W47, portativul 2, intervalul 5–4 are cinci evenimente și primește alternativa de 32 de unități în plus față de 36. Ambele segmente ating masca grinzii 416. Alternativa de 32 este cea adnotată. Numărul lecturilor locale unice greșite scade de la 9 la 8. Pe același manuscris, cele două variante de 34 și 38 de pe portativul 3 din etapa anterioară rămân deschise.
+
+### Componente exterioare cu cicluri independente
+
+În `pen-exterior-cycles` se contractă conceptual porturile unei singure mase într-un nod. Componenta conexă din afara portativului trebuie să păstreze cel puțin două cicluri independente. Acestea sugerează un semn compus. Nu determină dacă este literă sau alterație. Se păstrează cerneala, graful și lectura inițială de notă, inclusiv alternativele de punct și umplere din `score.retired`. Excluderea semnului din suma duratelor este condiționată.
+
+Auditul identifică patru fragmente de text, un becar și un diez. Cele șase perechi false cap–tijă nu mai intră în inventarul activ. Prin segment, capetele false scad de la 201 la 195 și tijele false de la 187 la 181. Prin traseu acestea din urmă scad de la 182 la 176. Două puncte false dispar, iar toate cele 167 de puncte găsite își păstrează identitatea. Nicio potrivire anterioară nu se pierde. Cele 45 de probe de întrerupere individuală retrag fiecare propunerea afectată.
+
+Pe W45, durata de 24 a intervalului 5–8 de pe portativul 1 impune 24 în loc de 28 și în intervalul 8–10, sub ipoteza măsurilor complete cu durată constantă. Ambele lecturi corespund adnotărilor. Cu bare extinse, lectura de referință apare în 96 din 183 de intervale ordonabile. Dintre cele 44 cu lectură locală unică, 35 corespund referinței, cu 184 de evenimente. Modelul uniform are 20 de lecturi unice corecte din 33, față de 18 din 32 înaintea acestor două etape.
+
+**Conflict nou de unicitate locală pe W37.** În intervalul 20–19 de pe portativul 2, retragerea textului lasă o singură lectură locală, greșită. Tija 22 este asociată unui cap gol fals, lipsesc capetele 312 și 362 și pauza 365. Totalul 28 este incompatibil cu ambele variante vecine 16 și 20. Modelul uniform semnalează conflictul. Rămân astfel nouă intervale locale unice greșite, la fel de multe ca înaintea ambelor etape. Unicitatea locală nu autorizează exportul.
+
+```sh
+node integral/pen-beam-row-gap-test.js
+node integral/pen-beam-fringe-audit.js --row-gap
+node integral/pen-exterior-sign-test.js
+node integral/pen-exterior-sign-audit.js --cycles
+```
+
+### Capătul opus al tijei
+
+`node integral/pen-unmatched-flags-audit.js --pen-exterior-cycles` inventariază tijele potrivite prin traseu ale căror capete propuse nu au nicio potrivire. Dintre proprietarii de referință ai acestor tije, 16 au grindă, 11 au steag, iar 8 nu au nici unul dintre aceste semne. Dintre cei 11 cu steag, unul are capul deja localizat în altă parte pe W07. În șapte cazuri, sensul tijei atribuit de motor este opus celui din clasa steagului adnotat. Patru dintre acestea au un cap propus gol. Pe W37, tijele 22 și 26 au ambele acest tip de contradicție. Proprietarii adnotați sunt capetele pline 362 și 337 cu steag de optime. În ambele cazuri există o întrerupere a traseului spre cap. Auditul folosește adnotările separat de motor și nu inversează automat tije.

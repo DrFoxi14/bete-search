@@ -301,7 +301,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
 		}
 	}
-	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts',...(r.signals.some(t=>t.source==='pen-beam-witness'||t.source==='pen-group-fill')?['peer-beam-fill']:[]),...(r.signals.some(t=>t.source==='pen-exterior-sign')?['exterior-signs-as-non-events']:[]),'one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[]),...(r.signals.some(t=>t.source==='pen-group-review')?['alternative-group-review']:[])]}
+	return {allowUnlinked,reviewFill,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts',...(r.signals.some(t=>t.source==='pen-beam-witness'||t.source==='pen-group-fill')?['peer-beam-fill']:[]),...(r.signals.some(t=>t.source==='pen-exterior-sign'||t.source==='pen-exterior-cycles')?['exterior-signs-as-non-events']:[]),'one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times',...(r.signals.some(t=>t.source==='pen-beam-end-history')?['alternative-beam-end']:[]),...(r.signals.some(t=>t.source==='pen-flag-pair')?['alternative-flag-pair']:[]),...(r.signals.some(t=>t.source==='pen-group-review')?['alternative-group-review']:[])]}
 }
 function resolve(input,allowUnlinked=false,reviewFill=false){
 	const model=compile(input,allowUnlinked,reviewFill)

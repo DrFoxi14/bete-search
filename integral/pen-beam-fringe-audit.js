@@ -5,10 +5,11 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const {candidates,apply}=require('./pen-beam-fringe')
+const stage=process.argv.includes('--row-gap')?'pen-beam-row-gap':'pen-beam-fringe'
+const {candidates,apply}=require('./'+stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=require('./pen-flag-stages').pair('pen-beam-fringe')
+const stages=require('./pen-flag-stages').pair(stage)
 const pair=path=>stages.map(k=>read('score-'+k+'/'+path))
 const coverage=[]
 assert.equal(pages.length,15)
@@ -35,6 +36,18 @@ for(const page of pages){
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const heads=new Map(trace.heads),stems=new Map(trace.stems)
 	for(const p of proofs){
+		if(stage==='pen-beam-row-gap'){
+			const g=a.res.graph
+			for(const i of p.edges){
+				const points=g.edges[i].points
+				const v=im.v.slice()
+				for(const [x,y] of points)v[Math.round(y)*im.width+Math.round(x)]=0
+				assert(!candidates(a,{...im,v}).some(q=>q.beam===p.beam))
+			}
+			const v=im.v.slice()
+			for(const [x,y] of p.contacts[0].paper)v[Math.round(y)*im.width+Math.round(x)]=255
+			assert(!candidates(a,{...im,v}).some(q=>q.beam===p.beam))
+		}
 		apply(a,p)
 		const owners=[]
 		for(const id of p.stems){
@@ -62,15 +75,17 @@ for(const page of pages){
 	assert.deepEqual(a,b)
 	assert.deepEqual(candidates(a,im),[])
 }
-const [prior,now]=pair('local-audit')
-assert.equal(prior.reports.length,now.reports.length)
-for(const [i,t] of prior.reports.entries()){
-	const q=now.reports[i]
-	assert.deepEqual([q.page,q.staff,q.bars,q.events],[t.page,t.staff,t.bars,t.events])
-	for(const key of ['local','parallel','uniform'])if(t[key].hit)assert(q[key].hit)
+for(const prefix of stage==='pen-beam-row-gap'?['','system-bars-']:['']){
+	const [prior,now]=pair(prefix+'local-audit')
+	assert.equal(prior.reports.length,now.reports.length)
+	for(const [i,t] of prior.reports.entries()){
+		const q=now.reports[i]
+		assert.deepEqual([q.page,q.staff,q.bars,q.events],[t.page,t.staff,t.bars,t.events])
+		for(const key of ['local','parallel','uniform'])if(t[key].hit)assert(q[key].hit)
+	}
+	const [old,current]=pair('evidence-audit')
+	assert.equal(current.stats.excluded,0)
+	for(const t of current.absent)assert(old.absent.some(q=>q.page===t.page&&q.stem===t.stem))
+	console.log({coverage,newlyAvailable:current.stats.available-old.stats.available,
+		newIntervals:now.results['all-local'].available-prior.results['all-local'].available})
 }
-const [old,current]=pair('evidence-audit')
-assert.equal(current.stats.excluded,0)
-for(const t of current.absent)assert(old.absent.some(q=>q.page===t.page&&q.stem===t.stem))
-console.log({coverage,newlyAvailable:current.stats.available-old.stats.available,
-	newIntervals:now.results['all-local'].available-prior.results['all-local'].available})
