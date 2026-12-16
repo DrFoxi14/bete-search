@@ -44,7 +44,7 @@ reject('disconnected',r=>{
 	r.stems[1].beams.shift()
 	r.stems[1].beamCount--
 })
-for(const kind of ['punte-deschisă','grindă-ambiguă','cap-sau-acord','contradicție-umplere','steag-ambiguu']){
+for(const kind of ['punte-deschisă','grindă-ambiguă','cap-sau-acord','cap-sau-steag','contradicție-umplere','steag-ambiguu']){
 	reject(kind,r=>r.signals.push({kind,stems:[5]}))
 }
 reject('head-beam-conflict',r=>r.signals.push({kind:'ramură-de-acord',stems:[4],competingBeams:[99]}))

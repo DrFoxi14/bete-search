@@ -7,7 +7,8 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {stages,name}=require('./beam-stages').select('row-theta')
-const full=name==='chord-row-forks'
+const flagLedger=name==='chord-flag-ledger'
+const full=flagLedger||name==='chord-row-forks'
 const paired=name==='paired-dots',detached=name==='detached-fork'||name==='detached-ring'||paired
 const counts={groups:0,before:0,after:0},report=[]
 for(const page of pages){
@@ -47,7 +48,7 @@ for(const page of pages){
 	assert.equal(mapped.size,old.trace.stems.length+added)
 	assert.deepEqual(next.trace.beams,old.trace.beams)
 	for(const id of old.trace.stemIds)assert(next.trace.stemIds.includes(id))
-	for(const k in x)if(!['heads','headStem','cond','stems','stemBeam'].includes(k)&&!(paired&&k==='dots'))assert.deepEqual(y[k],x[k])
+	for(const k in x)if(!['heads','headStem','cond','stems','stemBeam'].includes(k)&&!(flagLedger&&['ledgers','flags'].includes(k))&&!(paired&&k==='dots'))assert.deepEqual(y[k],x[k])
 	const restored=structuredClone(next.r),recovered=[],links=[],dots=[]
 	for(const signal of changes.reverse()){
 		const {proof:c,before,heads:[id]}=signal
@@ -78,6 +79,7 @@ for(const page of pages){
 		const h=restored.heads.pop()
 		assert(h.id===id&&h.hypothesis&&h.hollow===!full&&h.duration===null)
 		assert.deepEqual(h.stems,[stem])
+		let detail
 		if(full){
 			const g=next.input.res.graph
 			const inside=([x,y])=>{
@@ -85,15 +87,19 @@ for(const page of pages){
 				return u>=0&&v>=0&&u<ref.w&&v<ref.h&&ref.mask[u+v*ref.w]
 			}
 			assert(inside([h.x,h.y]))
-			assert.deepEqual(signal.competingBeams,old.r.beams.filter(t=>t.lineIds.includes(c.proof.branchLine)).map(t=>t.id).sort((a,b)=>a-b))
-			assert.equal(changes.filter(t=>t.stems.includes(stem)).length,2)
-			for(const i of c.proof.edges){
-				const e=g.edges.find(t=>t.id===i),points=e.points.slice()
-				for(const v of c.proof.tips)if(e.a===v||e.b===v){
-					assert.equal(g.nodes[v].pixels.length,1)
-					points[e.a===v?0:points.length-1]=g.nodes[v].pixels[0]
+			if(flagLedger){
+				detail=require('./chord-flag-ledger-audit').verify({signal,c,restored,g,ref,byId,shaft,after,mapped,inside})
+			}else{
+				assert.deepEqual(signal.competingBeams,old.r.beams.filter(t=>t.lineIds.includes(c.proof.branchLine)).map(t=>t.id).sort((a,b)=>a-b))
+				assert.equal(changes.filter(t=>t.stems.includes(stem)).length,2)
+				for(const i of c.proof.edges){
+					const e=g.edges.find(t=>t.id===i),points=e.points.slice()
+					for(const v of c.proof.tips)if(e.a===v||e.b===v){
+						assert.equal(g.nodes[v].pixels.length,1)
+						points[e.a===v?0:points.length-1]=g.nodes[v].pixels[0]
+					}
+					assert(points.every(inside))
 				}
-				assert(points.every(inside))
 			}
 		}
 		assert.deepEqual(restored.signals.pop(),signal)
@@ -116,8 +122,9 @@ for(const page of pages){
 				dotLinks.push({head:h.id,dot:dot.id})
 			}
 		}
-		report.push({page,ref:ref.id,shaft,newStem:c.stem==null,dotLinks})
+		report.push({page,ref:ref.id,shaft,...detail,newStem:c.stem==null,dotLinks})
 	}
+	if(flagLedger)require('./chord-flag-ledger-audit').totals(x,y,n)
 	assert.deepEqual({...next.input,relations:restored},old.input)
 	assert.deepEqual(y.stems,{...x.stems,idsr:x.stems.idsr+added,tp:x.stems.tp+added,found:x.stems.found+added})
 	if(paired)assert.deepEqual(y.dots,{...x.dots,foundIds:[...x.dots.foundIds,...dots.reverse()],

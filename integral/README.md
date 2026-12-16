@@ -1877,3 +1877,13 @@ Acordul nu este rezolvat muzical. Capul 49 este încă interpretat drept gol, de
 Pe V1 se ajunge la 2279/2542 capete principale și 2251/2540 legături cap–tijă. Rămân 320 de capete false, 293 de tije false, opt relații cap–tijă greșite și 369 neverificabile. Nicio potrivire anterioară nu se pierde. Cele 49 de grupuri ritmice condiționale rămân identice, cu zero erori observate. Se păstrează 292/471 grupuri complete structural.
 
 În al doilea acord de pe W-43, motorul asociază două fragmente distincte aceleiași tije de referință 436. O ipoteză de steag revendică inclusiv traseul capului 119 și porțiuni din linia suplimentară. Capul 119 rămâne nerezolvat.
+
+### Cap de acord și linie suplimentară în interiorul unui presupus steag
+
+După chord-row-forks se rulează `sh integral/chord-flag-ledger.sh`. Etapa caută două fragmente ale aceleiași primitive care ajung în masa unui cap existent. La extremitatea exterioară portativului urmărește toate ramurile ipotezei de steag. Două brațe terminale încadrează traversarea, iar trăsătura dinspre exterior se bifurcă. Se verifică pe imagine continuitatea ansamblului prin masa de cerneală. Muchia de traversare aparține ambelor ipoteze de simbol. Semnalul cap-sau-steag păstrează lectura anterioară și blochează deducerea duratei din grupul afectat.
+
+Pe W-43, adnotările confirmă capul plin 119, legătura cu tija 436 și linia suplimentară 447. Din 69 de eșantioane de muchie verificate, 16 apar numai în masca notei, 28 numai în masca liniei și 25 în ambele. Cele 15 întreruperi simulate ale cernelii retrag propunerea. Se resping și o ipoteză concurentă asupra aceleiași cerneli, pierderea unei componente și schimbarea primitivei comune. Transpunerea cadrului grafului și imaginii păstrează rezultatul pe cele 15 pagini. Există un singur exemplu pozitiv pentru această etapă.
+
+Pe V1 se ajunge la 2280/2542 capete principale, 2252/2540 legături cap–tijă și 338/717 linii suplimentare. Ipotezele false de steag scad de la 116 la 115, cu aceleași 91/262 steaguri localizate. Se păstrează toate potrivirile anterioare, 320 de capete false, 293 de tije false, 239 de linii suplimentare false și opt relații cap–tijă greșite. Raportul ritmic rămâne identic, cu 49 de grupuri condiționale și zero erori observate. 292/471 grupuri sunt complete structural.
+
+În acordul de pe W-43 sunt acum localizate toate cele trei capete 117, 118 și 119. Fragmentele 116, 29 și 32 corespund aceleiași tije de referință 436, dar sunt încă separate în motor. O verificare pe imagine a găsit un traseu continuu prin cele trei fragmente și masa capului 118. Dintre grinzile de referință 464 și 465, numai 464 are potrivire. Acordul nu este încă reconstruit integral.
