@@ -586,3 +586,22 @@ La o intersecție unde ambele brațe ale rândului aparțin și primitivei tijei
 Pe W07, ancora nouă este în masca exactă a capului mic 168. Evaluarea prin traseu confirmă tija 183 și steagurile 362 și 363. Evaluarea prin segment lasă tija neasociată. Pe V1, capetele mici regăsite cresc de la 11 la 12 din 28, iar localizările false de capete scad de la 207 la 206. Durata rămâne nedeterminată. Citirea adnotată rămâne disponibilă pentru 154 din 221 tije cu steag, față de 153 anterior. Toate cele 1922 de observații de control fără steag sunt păstrate.
 
 Inventarul de evaluare din `pen-flag-inventory.js` descompune cele 79 de steaguri lipsă. În 28 de cazuri avem legătura cap–tijă, în 11 numai tija, în 4 numai capul, în 35 niciunul, iar într-un caz lipsește perechea de referință. În 55 de măști există o trăsătură întreagă nefolosită de propunerile de steag, în 2 există una deja propusă, în 11 există doar suprapunere parțială și în 11 nu există suprapunere cu trăsăturile analizate. Măștile servesc exclusiv evaluării.
+
+## Etapele 108 și 109 · Ramuri independente și cerneală disputată
+
+În etapa 108, o punte ramificată care nu include toate vârfurile tijelor rămâne deschisă. La un vârf cu o singură ramură independentă urmărim drumul liber până la capăt și verificăm continuitatea pe raster. Pe W46, toate cele 38 de eșantioane ale ramurii sunt în masca steagului 693, legat de capul 217 și tija 450. Alternativa unei optimi apare alături de cele două lecturi precedente. Durata rămâne deschisă.
+
+În etapa 109, 12 propuneri folosesc exclusiv primitive atribuite tijei, iar 5 au muchii comune cu o grindă deja legată de aceeași tijă. Modelul păstrează proveniența conflictelor în `flagOwnership`. Aceeași alegere ritmică nu poate însuma o grindă și un steag. În 16 cazuri cerneala rămâne disputată. Aceste propuneri sunt incluse în continuare în evaluarea brută.
+
+Pe W21, traseul propus inițial continuă pe tijă până la o intersecție cu rândul alăturat. Pe același rând o masă susține o ramură care se întoarce în intervalul dintre cele două contacte. Am păstrat propunerea inițială și capetele golului în graf. Dintre cele 38 de eșantioane ale ramurii, 37 aparțin măștii steagului 358, iar ultimul aparține măștii tijei 236. Ambele sunt legate de capul 108. Această corecție a atribuirii cernelii păstrează toate opțiunile ritmice din etapa 108.
+
+| Verificare V1 prin traseu | Etapa 107 | Etapa 108 | Etapa 109 |
+|---|---:|---:|---:|
+| Steaguri regăsite din 262 | 183 | 184 | 185 |
+| Propuneri false | 77 | 77 | 76 |
+| Citiri adnotate păstrate din 221 de tije cu steag | 154 | 155 | 155 |
+| Observații de control fără steag excluse din 1922 | 0 | 0 | 0 |
+
+În total sunt 261 de propuneri. Toate cele 185 de potriviri au nivelul și tija confirmate prin traseu. Rămân 77 de steaguri lipsă. La 26 dintre ele perechea cap–tijă este deja găsită, la 11 numai tija, la 4 numai capul, la 35 niciunul, iar la unul lipsește perechea de referință. Rămân 17 intervale verificate condiționat pe adnotările brute și 18 după reunirea măștilor identice.
+
+Testele sintetice acoperă 48 de configurații pentru fiecare etapă, inclusiv rotații, deformări, inversări ale ordinii și eliminarea cernelii. Rularea se reproduce cu `sh integral/pen-flag-recovery.sh` pornind de la rezultatele etapei pen-flag-joint. Verificarea directă din PNG este descrisă în [rularea pe pagină](page-engine.md).

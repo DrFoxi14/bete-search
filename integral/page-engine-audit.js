@@ -42,8 +42,8 @@ for(const [i,page] of pages.entries()){
 		if(trace)check(g,reference('pen-'+k,page),page+'/'+k)
 	})
 	check(im.v,original,page+'/ink')
-	check(out.graph,reference('pen-flag-open-arm',page),page)
-	const base='score-pen-flag-open-arm/'
+	check(out.graph,reference('pen-flag-ownership',page),page)
+	const base='score-pen-flag-ownership/'
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)

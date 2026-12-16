@@ -33,13 +33,16 @@ node integral/pen-flag-bundle-test.js
 node integral/pen-flag-crossing-test.js
 node integral/pen-head-junction-test.js
 node integral/pen-flag-open-arm-test.js
-for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm; do
+node integral/pen-flag-ownership-test.js
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end pen-flag-bundle pen-flag-crossing pen-head-junction pen-flag-open-arm pen-flag-ownership; do
 	node integral/pen-flag-recovery-stage.js "$stage"
 	sh integral/score-incidence.sh "--$stage"
 	node integral/score-shared-voices-stage.js "--$stage"
 	node integral/score-time-audit.js "--$stage"
 	node integral/score-ordered-stage.js "--$stage"
-	if [ "$stage" = pen-flag-bundle ]; then
+	if [ "$stage" = pen-flag-ownership ]; then
+		node integral/pen-flag-ownership-audit.js
+	elif [ "$stage" = pen-flag-bundle ]; then
 		node integral/pen-flag-split-audit.js
 	elif [ "$stage" = pen-flag-crossing ]; then
 		node integral/pen-flag-crossing-audit.js

@@ -147,6 +147,11 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			for(const c of choices.filter(q=>q.flag===1))choices.push({...c,flag:2,innerMass:t.proof.mass})
 		}
 		const id=event('stem',s.id,s.staff,points,choices,{heads:s.heads})
+		const conflicts=flags.filter(t=>t.ownership).map(t=>t.ownership)
+		if(conflicts.length){
+			if(choices.some(t=>t.flag&&t.count))throw Error('Shared ink counted twice')
+			vars[id].flagOwnership=conflicts
+		}
 		notes.set(s.id,id)
 		const bars=r.beams.filter(b=>b.stems.includes(s.id)).map(b=>b.id)
 		if(sorted(s.beams).join()!==sorted(bars).join())block(s.staff,'beam-contact',s.id,points)
