@@ -3553,3 +3553,9 @@ Pe W-07 și W-48 apar trei citiri corecte suplimentare, inclusiv una cu punct. D
 După etapa precedentă, `sh integral/pen-rim-shaft.sh` verifică un cap cu două tije propuse. O tijă este cuprinsă complet în marginea unui contur împărțit de portativ în două regiuni de hârtie. A doua iese din pata comună. Prima interpretare rămâne arhivată, inclusiv evenimentul ei ritmic. Umplerea admite ambele variante.
 
 Pe W-46 și W-48 dispar două tije false, de la 215 la 213 pe V1. Cele 2.232 tije localizate rămân, la fel și toate relațiile corecte. La capetele goale simple, 111/114 structuri sunt simple și 109/114 au lectura ritmică corectă în domeniu. Sunt 1.881 de citiri disponibile în auditul general de dovezi cu zero excluderi dintre cele disponibile. Identitatea vocilor se verifică prin referințele și alegerile variabilelor după renumerotare. Cele 364 de scene și cele 12 variante sintetice trec.
+
+### Două regiuni de hârtie și o tijă exterioară
+
+După etapa precedentă, `sh integral/pen-twin-face.sh` urmărește trei căi între două joncțiuni. Două regiuni adiacente susțin împreună lectura de cap gol. Se verifică separat capătul tijei și traseul care continuă în afara conturului. Interpretările de umplere rămân condiționale.
+
+Pe W-40 și W-46 apar trei lecturi suplimentare. Pe V1, 2.233 de tije sunt localizate, cu 212 false. Se păstrează relațiile corecte precedente. Din 114 capete goale simple, 111 au lectura ritmică corectă între opțiuni. Auditul general găsește 1.884 de citiri disponibile, 128 absente și zero excluderi dintre cele disponibile. Rămâne un conflict temporal. Trec 364 de scene și 12 variante sintetice.

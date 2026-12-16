@@ -4,11 +4,12 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
+const twin=process.argv.includes('--pen-twin-face')
 const rim=process.argv.includes('--pen-rim-shaft')
-const {candidates,apply}=require(rim?'./pen-rim-shaft':'./pen-mass-fill')
+const {candidates,apply}=require(twin?'./pen-twin-face':rim?'./pen-rim-shaft':'./pen-mass-fill')
 const {voices}=require('./score-voice-identity')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
+const stages=twin?['pen-rim-shaft','pen-twin-face']:rim?['pen-mass-fill','pen-rim-shaft']:['pen-mass-ring','pen-mass-fill'],totals=[{},{}],found=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map((k,i)=>{
@@ -24,14 +25,23 @@ for(const page of pages){
 		return {trace,e,d:read('integral-'+k+'/'+page),ev:read('score-'+k+'/'+page+'.evidence'),shared}
 	})
 	assert.deepEqual(a.shared,b.shared)
-	assert.deepEqual(a.trace,b.trace)
-	for(const k of ['bars','beams','ledgers','dots','flags','stemBeam'])assert.deepEqual(a.e[k],b.e[k])
+	if(twin){
+		for(const [id,ref] of a.trace.stems)assert.equal(new Map(b.trace.stems).get(id),ref)
+		for(const key of ['heads','beams','flagLinks','ledgerIds'])assert.deepEqual(a.trace[key],b.trace[key])
+	}else assert.deepEqual(a.trace,b.trace)
+	for(const k of ['bars','beams','ledgers','dots','flags'])assert.deepEqual(a.e[k],b.e[k])
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const proofs=candidates(a.d,im)
-	assert.deepEqual(a.e.headStem.foundIds,b.e.headStem.foundIds)
+	const added=proofs.filter(p=>p.replacement).length
+	const expected=structuredClone(a.e.stemBeam)
+	expected.beamCount.n+=added
+	expected.beamCount.exact+=added
+	assert.deepEqual(expected,b.e.stemBeam)
+	for(const id of a.e.headStem.foundIds)assert(b.e.headStem.foundIds.includes(id))
+	assert.equal(a.e.headStem.recalled+added,b.e.headStem.recalled)
 	assert.equal(a.e.headStem.wrong,b.e.headStem.wrong)
-	assert.equal(a.e.headStem.unverifiable,b.e.headStem.unverifiable+(rim?proofs.length:0))
-	assert.deepEqual(a.e.stems.fp.filter(t=>!rim||!proofs.some(p=>p.stem===t.id)),b.e.stems.fp)
+	assert.equal(a.e.headStem.unverifiable,b.e.headStem.unverifiable+(rim?proofs.length:added))
+	assert.deepEqual(a.e.stems.fp.filter(t=>!proofs.some(p=>(rim||p.replacement)&&p.stem===t.id)),b.e.stems.fp)
 	const {byId}=require('../tools/muscima/mung').parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const [old,next]=stages.map(k=>voices(k,page))
 	for(const [i,t] of old.sides.entries()){
