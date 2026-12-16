@@ -7,6 +7,9 @@ const allowed=new Set(['competing-count','grindă-ambiguă','detached-head','con
 // Never mix per-stem marginals from incompatible whole-beam choices.
 function joint(r,g,target=null){
 	if(!g.issues.length||g.issues.some(i=>!allowed.has(i)))return null
+	return solveGraph(r,g,target)
+}
+function solveGraph(r,g,target){
 	const sites=sorted(g.members).map(id=>{
 		const s=r.stems.find(t=>t.id===id)
 		const counts=sorted([s.beamCount,...(s.alternatives||[]).filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
@@ -44,4 +47,14 @@ function joint(r,g,target=null){
 	})
 	return {...base,status:'conditional',branches,events}
 }
-module.exports={joint}
+function underFull(r,g,full,target=null){
+	const observed=sorted(r.heads.filter(h=>h.hollow===true&&h.stems.some(i=>g.members.includes(i))).map(h=>h.id))
+	if(!observed.length||observed.join()!==sorted(full).join()||!g.issues.includes('hollow-with-beam'))return null
+	if(g.issues.some(i=>!allowed.has(i)&&i!=='hollow-with-beam'&&i!=='contradicție-umplere'))return null
+	const reading=solveGraph(r,g,target)
+	reading.assumptions.push('reinterpret-hollow-observations')
+	reading.openEvidence.push('contradictory-fill')
+	reading.requiredFull=observed
+	return reading
+}
+module.exports={joint,underFull}

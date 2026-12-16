@@ -8,11 +8,28 @@ const {check}=require('./beam-domains-oracle')
 const {source,suffix}=require('./rhythm-input')
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json','utf8'))
+const fill=process.argv.includes('--fill-conflicts')
 const {report}=read('rhythm-census'+suffix)
 const sum={groups:0,incomplete:0,blocked:0,nonstandard:0,excluded:0,covered:0,events:0,single:0,dotted:0,uniqueGroups:0}
 const rows=[],duplicates=[]
 for(const page of pages){
-	const groups=read('joint-rhythm'+suffix+'/'+page)
+	const records=fill?read('beam-fill'+suffix+'/'+page):[]
+	if(fill){
+		const expected=report.filter(t=>t.page===page&&t.issues.includes('hollow-with-beam'))
+		assert.deepEqual(records.map(t=>t.members),expected.map(t=>t.members))
+		for(const t of records){
+			assert.equal(t.duration,null)
+			for(const a of t.repairs){
+				assert.equal(a.duration,null)
+				const hits=c=>a.full.includes(c.head)||a.remove.includes(c.beam)
+				assert(t.conflicts.every(hits))
+				for(const h of a.full)assert(t.conflicts.some(c=>c.head===h&&!a.remove.includes(c.beam)))
+				for(const b of a.remove)assert(t.conflicts.some(c=>c.beam===b&&!a.full.includes(c.head)))
+			}
+			if(t.reading)assert.deepEqual(t.repairs.find(q=>!q.remove.length).full,t.reading.requiredFull)
+		}
+	}
+	const groups=fill?records.map(t=>t.reading).filter(Boolean):read('joint-rhythm'+suffix+'/'+page)
 	const trace={}
 	evalPage(page,source,trace)
 	const H=new Map(trace.heads)
@@ -20,6 +37,11 @@ for(const page of pages){
 	for(const g of groups){
 		const base=report.find(t=>t.page===page&&t.members.join()===g.members.join())
 		assert.deepEqual(g.issues,base.issues)
+		if(fill){
+			assert(g.requiredFull.length&&g.openEvidence.includes('contradictory-fill'))
+			assert(g.requiredFull.every(i=>g.sites.some(s=>s.requiresFull.includes(i))))
+			assert(!read('joint-rhythm'+suffix+'/'+page).some(t=>t.members.join()===g.members.join()))
+		}
 		assert(g.issues.length&&g.duration===null&&g.events.every(v=>v.duration===null))
 		const row={page,members:g.members,issues:g.issues}
 		rows.push(row)
@@ -53,6 +75,20 @@ for(const page of pages){
 		}))))
 		row.distinctFits=fits('distinct')
 		if(!fits('dots')){row.status='excluded';row.truth=truth;sum.excluded++;continue}
+		if(fill){
+			const B=new Map(trace.beams)
+			const match=(a,b)=>assert.deepEqual([...a].sort((x,y)=>x-y),[...b].sort((x,y)=>x-y))
+			for(const [i,s] of g.sites.entries()){
+				const incident=g.bars.filter(b=>b.stems.includes(s.id)).map(b=>{
+					assert.equal(B.get(b.id).length,1)
+					return B.get(b.id)[0]
+				})
+				for(const h of owners[i])match(incident,h.out.filter(j=>byId.get(j).cls==='beam'))
+			}
+			assert(g.branches.some(q=>q.counts.every((n,i)=>n===truth[i][0].count)&&
+				q.required.length===g.bars.length&&q.events.every((v,i)=>v.options.some(o=>truth[i].every(t=>t.dots===o.dots)))))
+			row.exactContacts=true
+		}
 		row.status='covered'
 		sum.covered++
 		sum.events+=g.events.length
@@ -63,5 +99,5 @@ for(const page of pages){
 	}
 }
 assert.equal(sum.groups,sum.incomplete+sum.blocked+sum.nonstandard+sum.excluded+sum.covered)
-fs.writeFileSync(root+'joint-audit'+suffix+'.json',JSON.stringify({sum,duplicates,rows},null,'\t'))
+fs.writeFileSync(root+(fill?'beam-fill-audit':'joint-audit')+suffix+'.json',JSON.stringify({sum,duplicates,rows},null,'\t'))
 console.log(sum,{duplicates,distinctOnly:rows.filter(t=>t.status==='excluded'&&t.distinctFits).length})
