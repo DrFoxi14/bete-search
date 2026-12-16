@@ -1,0 +1,92 @@
+'use strict'
+const {solve,conflict}=require('./score-equations')
+const restCounts=new Map([['pauză-pătrime',0],['pauză-optime',1],['pauză-șaisprezecime',2]])
+const dotKinds=new Set(['punct-ambiguu','punct-pe-contur-ambiguu','punct-pe-ramură-ambiguu'])
+const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)
+function compile({relations:r,res},allowUnlinked=false){
+	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
+	const vars=[],rows=[],open=[],spans=[]
+	const push=t=>{vars.push(t);return vars.length-1}
+	const heads=new Map(r.heads.map(h=>[h.id,h]))
+	const beams=new Map(),notes=new Map()
+	const block=(staff,reason,ref,points=[])=>{
+		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
+		open.push({staff,reason,ref,range})
+	}
+	for(const b of r.beams){
+		beams.set(b.id,push({kind:'beam',ref:b.id,choices:[{take:0},{take:1}]}))
+	}
+	const event=(kind,ref,staff,points,choices,extra={})=>{
+		if(!points.length||!points.every(Number.isFinite))block(staff,'unplaced',ref)
+		return push({kind,ref,staff,lo:Math.min(...points),hi:Math.max(...points),choices,duration:null,...extra})
+	}
+	for(const h of r.heads)if(h.stems.length!==1||!r.stems.some(s=>s.id===h.stems[0]&&s.heads.includes(h.id)))block(h.staff,'head-ownership',h.id,[U(h)])
+	for(const s of r.stems){
+		const hs=s.heads.map(i=>heads.get(i)),points=hs.filter(Boolean).map(U)
+		if(!hs.length||hs.some(h=>!h||h.staff!==s.staff||!h.stems.includes(s.id)))block(s.staff,'chord-ownership',s.id,points)
+		const signals=r.signals.filter(t=>t.stems?.includes(s.id)||t.heads?.some(i=>s.heads.includes(i)))
+		const flags=signals.filter(t=>t.kind==='steag-ambiguu')
+		const dots=signals.filter(t=>dotKinds.has(t.kind))
+		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
+		const alternatives=s.alternatives||[]
+		const counts=sorted([s.beamCount,...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
+		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
+		const choices=[]
+		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
+		for(const [count,flag] of options)for(const d of sorted([0,...dots.map(t=>t.dots).filter(n=>Number.isSafeInteger(n)&&n>0)])){
+			if(hs.every(h=>fill(h)||!h.hollow))choices.push({count,flag,d,hollow:false})
+			if(!count&&!flag&&hs.every(h=>fill(h)||h.hollow))choices.push({count,flag,d,hollow:true})
+		}
+		const id=event('stem',s.id,s.staff,hs.filter(Boolean).map(U),choices,{heads:s.heads})
+		notes.set(s.id,id)
+		const bars=r.beams.filter(b=>b.stems.includes(s.id)).map(b=>b.id)
+		if(sorted(s.beams).join()!==sorted(bars).join())block(s.staff,'beam-contact',s.id,points)
+		// A listed count can depend on a contact absent from this graph.
+		// In the counterfactual model expose that debt on the choice itself.
+		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-bars.length):0
+		rows.push({kind:'incidence',stem:s.id,target:0n,terms:[{id,values:choices.map(t=>BigInt(t.count-t.unlinked))},
+			...bars.map(i=>({id:beams.get(i),values:[0n,-1n]}))]})
+	}
+	for(const b of r.beams)if(b.stems.some(i=>!notes.has(i)))open.push({reason:'missing-stem',ref:b.id})
+	const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
+	for(const t of r.symbols)if(restCounts.has(t.kind)){
+		const points=t.edges.flatMap(i=>edges.get(i).points.map(([x,y])=>U({x,y})))
+		event('rest',t.id,t.staff,points,[{count:restCounts.get(t.kind),flag:0,d:0,hollow:false}])
+	}
+	const scale=Math.max(0,...vars.flatMap(t=>t.kind==='beam'?[]:t.choices.map(c=>c.count+c.flag+c.d)))
+	const unit=1n<<BigInt(scale)
+	for(const t of vars)if(t.kind!=='beam')for(const c of t.choices){
+		c.ticks=((2n<<BigInt(c.d))-1n)<<BigInt(scale-c.d-c.count-c.flag+Number(c.hollow))
+	}
+	// A shared physical bar is one time boundary even when the staves
+	// have different internal subdivisions. Never infer a time signature.
+	for(const a of r.staves)for(const b of r.staves.filter(s=>s.id>a.id)){
+		const bars=r.barlines.filter(t=>t.staves.includes(a.id)&&t.staves.includes(b.id)&&Number.isFinite(t.U)).sort((x,y)=>x.U-y.U||x.id-y.id)
+		for(let k=1;k<bars.length;k++){
+			const l=bars[k-1],h=bars[k],staves=[a.id,b.id],terms=[],reasons=[]
+			if(l.U===h.U)reasons.push('coincident-bars')
+			for(const staff of staves){
+				if(open.some(t=>(t.staff===staff||t.staff==null)&&(!t.range||t.range[1]>=l.U&&t.range[0]<=h.U)))reasons.push('open-ownership')
+				const before=terms.length
+				for(const [id,t] of vars.entries()){
+					if(t.kind==='beam'||t.staff!==staff||t.hi<l.U||t.lo>h.U)continue
+					if(t.lo<=l.U||t.hi>=h.U){reasons.push('boundary-contact');continue}
+					terms.push({id,values:t.choices.map(c=>staff===a.id?c.ticks:-c.ticks)})
+				}
+				if(before===terms.length)reasons.push('empty-side')
+			}
+			const span={staves,bars:[l.id,h.id],reasons:[...new Set(reasons)],events:terms.map(t=>t.id)}
+			spans.push(span)
+			if(!reasons.length)rows.push({kind:'synchrony',span:spans.length-1,target:0n,terms})
+		}
+	}
+	return {allowUnlinked,unit,vars,rows,open,spans,assumptions:['listed-symbols-and-contacts','one-voice-per-staff','no-tuplets','complete-flags-dots-and-rests','fixed-chords','common-bar-times']}
+}
+function resolve(input,allowUnlinked=false){
+	const model=compile(input,allowUnlinked)
+	const sizes=model.vars.map(v=>v.choices.length)
+	const components=solve(sizes,model.rows)
+	for(const c of components)if(!c.witnesses.length)c.conflict=conflict(sizes,model.rows,c)
+	return {...model,components,status:'conditional',reconstructed:false}
+}
+module.exports={compile,resolve}
