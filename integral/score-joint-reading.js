@@ -2,21 +2,29 @@
 const {solveIntervals}=require('./score-time')
 // Counterfactual only. Every event and every proposed level is present.
 // Incompatible proposals make this branch empty. Never rank by sum.
-function covers(t,pick){
+function covers(t,pick,omit=false){
 	const choice=t.choices[pick]
 	if(!choice||choice.reading==='unassigned'||choice.revise?.length)return false
 	if(t.kind==='rest')return choice.reading==null||choice.reading==='rest'
-	return t.choices.every(q=>q.reading==='unassigned'||q.revise?.length||
+	if(omit&&choice.unlinked)return false
+	return t.choices.every(q=>omit&&q.unlinked||q.reading==='unassigned'||q.revise?.length||
 		(q.flag<=choice.flag&&q.count<=choice.count&&q.d<=choice.d))
 }
-function joint(m,v,ordered){
+function joint(m,v,ordered,across=[]){
+	const omitted=new Set(across.map(t=>t.stem))
 	const results=[]
 	for(const chain of v.timeline.chains)for(const id of chain.ids){
 		const system=v.systems[id]
+		const rejected=[]
 		const sides=v.sides.map((s,i)=>{
 			if(!system.sides.includes(i))return s
 			const options=ordered.sides[i].readings.flatMap(({option,events})=>{
-				if(!events||events.length!==s.events.length||!events.every(e=>covers(m.vars[e.id],e.pick)))return []
+				if(!events||events.length!==s.events.length)return []
+				const failed=events.filter(e=>!covers(m.vars[e.id],e.pick,omitted.has(m.vars[e.id].ref)))
+				if(failed.length){
+					if(failed.length===1)rejected.push({index:i,option,event:failed[0]})
+					return []
+				}
 				return [{...s.options[option],option,events}]
 			})
 			return {...s,options}
@@ -43,9 +51,21 @@ function joint(m,v,ordered){
 		}
 		const witnesses=[...variants.values()]
 		const unique=witnesses.length===1&&witnesses[0].parts.every(p=>p.readings.length===1)
-		results.push({bars:system.bars,unique,witnesses})
+		// Retest a single disputed level while keeping every other side fixed.
+		const review=[]
+		if(!witnesses.length)for(const {index:i,option,event} of rejected){
+			const s=sides[i],candidate=v.sides[i].options[option]
+			const trial=sides.slice()
+			trial[i]={...s,options:[candidate]}
+			if(!solveIntervals({...v,sides:trial},chain.ids,chain.links).length)continue
+			const t=m.vars[event.id]
+			const deltas=[...new Set(t.retained.filter(j=>covers(t,j,omitted.has(t.ref)))
+				.map(j=>String(BigInt(event.ticks)-BigInt(t.choices[j].ticks))))]
+			review.push({staff:s.staff,index:i,option,event,kind:t.kind,ref:t.ref,heads:t.heads||[],ticks:candidate.ticks,deltas})
+		}
+		results.push({bars:system.bars,unique,witnesses,review})
 	}
-	return {unit:m.unit,assumptions:[...v.assumptions,'local-monophony','all-listed-events','all-proposed-rhythmic-levels'],
-		conditional:true,reconstructed:false,results}
+	return {unit:m.unit,assumptions:[...v.assumptions,'local-monophony','all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
+		conditional:true,reconstructed:false,across,results}
 }
 module.exports={joint,covers}

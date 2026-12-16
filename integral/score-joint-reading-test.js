@@ -28,3 +28,32 @@ assert.equal(result.witnesses[0].ticks,'4')
 assert.equal(test([[[quarter,eighth]],[[quarter]]]).witnesses.length,0)
 const half={...note(8),hollow:true}
 assert(!test([[[quarter,half]],[[quarter,half]]]).unique)
+const {across}=require('./score-bar-branch')
+const proposal={kind:'stem',choices:[quarter,{...note(2,0,0,1),unlinked:1}]}
+assert(!covers(proposal,0)&&covers(proposal,1))
+assert(covers(proposal,0,true)&&!covers(proposal,1,true))
+for(const d of [[1,0],[0,1],[-1,0]]){
+	const stems=[1,4,0].map((x,id)=>({id,staff:0,freePoint:d.map(t=>t*x),beams:[],alternatives:[{source:'grindă pe linie'}]}))
+	const r={frame:{d},stems,barlines:[{id:7,U:2,staves:[0]}],signals:[{kind:'grindă-ambiguă',stroke:0,stems:[0,1]}]}
+	assert.deepEqual(across(r).map(t=>t.stem),[0,1])
+	assert.deepEqual(across({...r,barlines:[]}),[])
+	r.signals[0].stems.push(2)
+	assert.deepEqual(across(r).map(t=>t.stem),[1])
+	stems[2].staff=1
+	assert.deepEqual(across(r),[])
+}
+const mismatch=test([[[quarter,eighth]],[[quarter]]])
+assert.equal(mismatch.review.length,1)
+assert.equal(mismatch.review[0].staff,0)
+assert.deepEqual(mismatch.review[0].deltas,['2'])
+assert.deepEqual(result.review,[])
+assert.deepEqual(test([[[quarter,eighth],[quarter,eighth]],[[half]]]).review,[])
+// Three stems can already span four beats when the middle head is open.
+const four=[[quarter],[quarter],[quarter],[quarter]]
+const three=test([[[quarter],[quarter,half],[quarter]],four])
+assert(three.unique)
+assert.equal(three.witnesses[0].ticks,'16')
+assert.deepEqual(three.witnesses[0].parts[0].readings[0].events.map(e=>e.ticks),['4','8','4'])
+const short=test([[[quarter],[quarter],[quarter]],four])
+assert.equal(short.witnesses.length,0)
+assert.deepEqual(short.review,[])

@@ -3702,3 +3702,7 @@ Pe V1 se recuperează două capete, trei tije, trei legături cap–tijă și no
 După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un cap în intervalul dintre două tije ancorate într-un grup, o ramură izolată între tijele unei perechi și o pauză bifurcată cu două traversări. Pe V1, față de etapa precedentă, se recuperează un cap, o legătură cap–tijă, un punct, două pauze de optime și o grindă secundară cu legătura ei. Numărul de intervale de portativ cu cel puțin o secvență monofonică ritmică potrivită crește de la 26 la 27. Varianta cu cap și ramura peste gol sunt ipoteze explicite. Rezultatul anterior rămâne separat.
 
 [Raportul ritmic V1](ritm-v1.md) include ordinea celor 40 de evenimente de pe W‑21 și ambele contraexemple din auditul tuturor lecturilor unice. Ipoteza că toate nivelurile propuse sunt reale este o încercare de verificare. Rezultatul este condiționat și nu înlocuiește domeniile de soluții ale grafului.
+
+### Pauze de pătrime și ramuri peste bară
+
+[Revizuirea celor două contraexemple](ritm-v1.md#revizuirea-celor-două-contraexemple) descrie cele două scenarii de sincronizare și auditul pe V1. Comanda `sh integral/pen-quarter-fork.sh` folosește rezultatele etapei `pen-group-review`.

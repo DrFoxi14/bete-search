@@ -190,11 +190,11 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'){
+		if(t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
-		if(t.source==='pen-turn'||t.source==='pen-rest-ports'){
+		if(t.source==='pen-turn'||t.source==='pen-rest-ports'||t.source==='pen-quarter-fork'&&t.competingNote){
 			const saved=r.signals.find(q=>q.source===t.source&&q.symbol===t.id)?.prior
 			const prior=t.source==='pen-rest-ports'&&saved?{head:saved.heads[0],stem:saved.stems[0],signals:saved.signals}:saved
 			// Compile the competing isolated note in its original context.

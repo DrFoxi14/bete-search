@@ -17,7 +17,7 @@ Fiecare celulă arată momentul intrării în unități de 1/16 dintr-o pătrime
 
 Verificarea acoperă inventarul, ordinea, legăturile cu tijele, umplerea capetelor, nivelurile de steaguri, numărul grinzilor, punctele, pauzele, duratele și momentele de intrare. Opt soluții temporale ale lanțului mai larg admit simultan aceste lecturi locale. Rămân de demonstrat inclusiv înălțimile, alterațiile, ornamentația, metrul scris și identitatea muzicală completă.
 
-## Încercarea de infirmare
+## Prima încercare de infirmare, înainte de revizuirea pauzelor
 
 Pe cele 15 pagini V1, modelul a putut testa 18 intervale de sistem din lanțurile temporale disponibile. În șapte a găsit o singură variantă sub ipotezele de mai sus. Cinci variante trec verificarea ritmică pe toate portativele participante. Celelalte două ar fi greșite dacă ar fi publicate automat. Intervalele pot avea bare sau evenimente în comun. Rezultatul nu măsoară procentul din întregul corpus reconstruit.
 
@@ -36,3 +36,28 @@ Pe W‑27, intervalul 3 → 6 conține o pauză de pătrime lipsă din inventaru
 ## Reproducere
 
 După etapa perechilor de steaguri, comanda `sh integral/pen-group-review.sh` rulează calculele și verificările pe V1. În `data/int-results/score-pen-group-review/`, fișierele `*.joint.json` provin din graf și din ecuații. Fișierele `*.sequence-check.json` și `joint-audit.json` sunt produse separat cu adnotările de referință. Motorul nu primește răspunsurile auditului.
+
+## Revizuirea celor două contraexemple
+
+Pe W‑27 și W‑38, o ramificație între rândurile portativului și succesiunea contactelor cu rândurile susțin câte o pauză de pătrime. Pe W‑27, o buclă și o ramură formau anterior un cap fals și o tijă falsă. Graful păstrează înregistrarea veche și alternativa de notă. Pe W‑38 rămâne posibilă și neatribuirea cernelii.
+
+În șase locuri de pe cinci pagini, rândul traversează o masă cu un gol interior, iar tija are un contact separat. Motorul păstrează ambele umpleri. Auditul identifică șase capete pline în referință. Patru lecturi ritmice suplimentare devin disponibile. Când eliminăm din copie cerneala folosită ca dovadă, ipotezele respective dispar.
+
+Pe W‑27, două propuneri de grindă urmează portativul. Toate tijele partenere propuse sunt dincolo de o bară de măsură. Testăm două scenarii, deoarece o grindă poate trece peste bară. În ambele presupunem monofonie locală, inventarul complet și prezența tuturor nivelurilor ritmice rămase în scenariu.
+
+| Scenariu | W‑27, barele 3 → 6 | W‑38, barele 5 → 1 | Intervale unice conforme |
+|---|---|---|---|
+| Acceptăm și ramurile ambigue peste bară | greșit | corect | 6 din 7 |
+| Omitem local acele niveluri fără legătură confirmată | 2 portative, 6 evenimente corecte | 2 portative, 11 evenimente corecte | 7 din 7 |
+
+Al doilea scenariu acoperă 20 de părți în 7 intervale. Auditul verifică ordinea, intrările, duratele, punctele, steagurile și grinzile pentru 115 apariții ale celor 110 evenimente distincte. Celelalte 11 dintre cele 18 intervale testate nu au soluție sub aceste ipoteze. Aceste intervale reprezintă o parte din V1. Înălțimile și identitatea partiturilor complete rămân de demonstrat. Cele două scenarii diverg pe W‑27, deci rezultatul rămâne condiționat.
+
+Pe toate cele 15 pagini, secvențele de portativ cu cel puțin o potrivire cresc de la 27 la 30. Detecțiile false de cap scad de la 234 la 233, cele de tijă de la 209 la 208. Se păstrează 2.342 de legături cap–tijă corecte și o discrepanță pe W‑40. Rămân 17 grinzi false și 15 contacte tijă–grindă greșite. Auditul final păstrează toate cele 1.897 de lecturi de referință disponibile, inclusiv cele 28 pe care sincronizarea condiționată le-ar exclude. Alte 119 lipsesc din domenii.
+
+După etapa precedentă, rulează `sh integral/pen-quarter-fork.sh`. În `data/int-results/score-pen-quarter-fork/`, fișierele `*.across.json` păstrează controlul, iar `*.joint.json` includ ipoteza locală și martorii ei. Auditul compară separat cu adnotările și cu potrivirile etapei precedente. Nicio ipoteză nu este exportată ca reconstrucție definitivă.
+
+### Reverificarea unei singure alegeri
+
+În cele 11 intervale fără soluție, motorul verifică dacă relaxarea ipotezei la un singur eveniment deja observat permite sincronizarea întregului lanț. Câmpul `review` conține două cereri. Pe W‑27, între barele 9 și 6, tija 124 cu capul 118 admite o diferență de o optime. Pe W‑38, între barele 2 și 5, tija 68 are două capete, 69 și 70. Nu există o durată locală de comparație sub ipoteza strictă. Niciuna dintre cele două secvențe propuse nu are o confirmare completă în auditul monofonic, care nu verifică acorduri. Nicio cerere nu modifică partitura. Celelalte nouă intervale cer investigarea altor cauze.
+
+Testul sintetic cu patru pătrimi pe un portativ și trei tije pe altul verifică ambele situații. Un cap cu ambele umpleri disponibile permite pătrime–doime–pătrime. Trei pătrimi fără alternative lasă sistemul fără soluție.
