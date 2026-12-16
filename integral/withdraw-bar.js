@@ -16,7 +16,7 @@ function withdraw(r,c,owner){
 			if(group)t.bars=omit(t.bars)
 			if(linked){
 				t.touches.barlines=omit(t.touches.barlines)
-				t.touches.stems=[...new Set([...t.touches.stems,owner])]
+				if(owner!=null)t.touches.stems=[...new Set([...t.touches.stems,owner])]
 			}
 			for(const a of units){
 				a.bars=omit(a.bars)
