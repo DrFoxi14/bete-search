@@ -416,3 +416,21 @@ O probă polifonică suplimentară permite ca pauza dintre portative să facă p
 | Inferioară | 24 | 24 |
 
 Auditul confirmă duratele celor 12 capete și ale pauzei 521. Inventarul complet eșuează deoarece lipsește capul mic 177. Vocea intermediară conține simboluri atribuite ambelor portative în adnotări, deci nu se poate certifica apartenența întregii voci unui singur portativ. Rezultatul rămâne separat de intervalele conforme. Pe W-43 sunt păstrate cele trei variante de 64, 80 și 80 de unități. Citirea condiționată de 64 rămâne conformă pentru toate cele 20 de capete.
+
+### Tijă cu două ramuri și ornament înaintea unei note
+
+Rulare cu `sh integral/pen-fork-turn.sh` după `pen-cross-sign.sh`. În graful integral al paginii, o tijă traversează două joncțiuni cu ramuri în ordine de la capătul liber. Capul împarte un traseu cu rândul vecin. Fiecare ramură are propriul identificator și aceeași tijă. Separat, o urmă liberă trece prin joncțiuni de portativ și se termină înaintea capului următor din aceeași măsură. Asocierea rămâne ipotetică. Forma aceasta acoperă o singură apariție V1. Testele includ 24 de scene sintetice și întreruperea fiecărei muchii martor pe imaginea V1.
+
+| Indicator pe 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale | 2380 | 2380 |
+| Capete mici | 10 | 11 |
+| Tije | 2248 | 2249 |
+| Steaguri | 156 | 158 |
+| Steaguri cu nivel corect | 151 | 153 |
+| Grinzi | 653 | 653 |
+| Legături greșite cap–tijă | 1 | 1 |
+
+Localizările false rămân 220 la capete, 201 la tije, 82 la steaguri și 15 la grinzi. Numărătorul de 2367 de legături cap–tijă recuperate include exclusiv capete principale. Auditul separat verifică și noua legătură 177–326. Din 1912 observații disponibile în controlul ritmic, zero sunt excluse.
+
+Pe W07 între barele 17 și 14, stratul muzical compară evenimentul obișnuit cu un ornament atașat succesorului imediat. Păstrează durata nominală, lasă durata interpretării necunoscută și nu avansează timpul metric pentru ornament. Ambele variante de ornament echilibrează trei voci la 24 de unități. Citirea cu un steag lasă ramura 980 fără explicație și greșește față de referință. Citirea cu două steaguri explică ramurile 383 și 384, capul mic 177, tija 326, arcul 602 și includerea ornamentului la nota 105. În această ipoteză sunt prezente toate cele 13 capete și pauza 521. Adnotările confirmă inventarul și relațiile verificate. Identitatea vocilor, metrul și timpul efectiv al ornamentului rămân deschise. Vocea intermediară conține simboluri de pe ambele portative. Intervalul rămâne condițional.

@@ -51,3 +51,26 @@ for(let turn=0;turn<4;turn++){
 	vars[3].hi=1
 	assert.deepEqual(run().solutions,[])
 }
+// A preceding flagged event may be attached only to its immediate
+// successor. Keep the metrical reading whenever it balances too.
+{
+	const r={frame:{d:[1,0],n:[0,1]},beams:[],staves:[0,1].map(id=>({id,rows:[{a:id*10,b:0}]})),
+		heads:[],stems:[],signals:[{source:'pen-fork-turn',flags:2,stems:[0],proof:{flags:[5,6],arc:{stem:1,target:1}}}]}
+	const vars=[]
+	for(const [id,y] of [-1,-1,5,11].entries()){
+		r.heads.push({id,x:id,y,stems:[id]})
+		r.stems.push({id,heads:[id],staff:id===3?1:0,x1:id,x2:id,y1:y,y2:y})
+		vars.push({kind:'stem',ref:id,heads:[id],lo:id,hi:id,choices:id?[{ticks:'8'},{ticks:'10'}]:[{ticks:'2',flag:2}],retained:id?[0,1]:[0]})
+	}
+	const sides=[[0,1],[2,3]].map((ids,staff)=>({ids,staff,events:ids,options:(staff?[0,1]:[0]).map(k=>({picks:[k,k],voices:[ids]}))}))
+	const run=()=>trial(r,{vars},{systems:[{bars:[0,1],sides:[0,1]}],sides},0).solutions
+	assert.deepEqual(run().map(t=>[t.ticks,t.ornaments.length]),[['8',1],['10',0]])
+	assert.equal(run()[0].ornaments[0].performedTicks,null)
+	assert.deepEqual(run()[0].ornaments[0].unaccountedBranches,[])
+	r.signals[0].flags=vars[0].choices[0].flag=1
+	assert.deepEqual(run()[0].ornaments[0].unaccountedBranches,[6])
+	r.signals[0].proof.arc.target=3
+	assert.deepEqual(run().map(t=>t.ticks),['10'])
+	delete r.signals[0].proof.arc
+	assert.deepEqual(run().map(t=>t.ticks),['10'])
+}

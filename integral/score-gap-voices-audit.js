@@ -28,8 +28,27 @@ for(const page of pages){
 			for(const row of m.rows.filter(q=>q.kind==='incidence'&&q.terms.some(a=>picks.has(a.id)))){
 				assert.equal(row.terms.reduce((z,a)=>z+BigInt(a.values[picks.get(a.id)]),0n),BigInt(row.target))
 			}
-			assert.deepEqual(s.voices.flat().map(e=>e.id).sort(),[...ids].sort())
+			assert.deepEqual([...s.voices.flat(),...(s.ornaments||[])].map(e=>e.id).sort(),[...ids].sort())
 			const actual=[],staffSets=[],errors=[],rests=[]
+			const ownersByStaff=t.layout.staves
+			for(const o of s.ornaments||[]){
+				const row=s.voices[o.voice],k=row.findIndex(e=>e.id===o.anchor)
+				assert(k>=0)
+				const t=m.vars[o.id],anchor=m.vars[o.anchor],q=t.choices[o.pick]
+				assert.equal(picks.get(o.id),o.pick)
+				assert.equal(o.nominalTicks,q.ticks)
+				assert.equal(o.performedTicks,null)
+				assert(t.hi<anchor.lo&&(!k||m.vars[row[k-1].id].hi<t.lo))
+				const h=gt.byId.get(H.get(t.heads[0]))
+				const parent=anchor.heads.map(i=>gt.byId.get(H.get(i))).find(n=>n?.out.includes(h?.id))
+				if(!h||!parent){errors.push('attachment');continue}
+				actual.push(h.id)
+				const marks=h.out.map(i=>gt.byId.get(i))
+				if(t.heads.length!==1||h.cls!=='noteheadFullSmall'||!h.out.includes(S.get(t.ref))||
+					!h.out.includes(owners[ownersByStaff.indexOf(t.staff)])||
+					!marks.some(n=>n.cls==='slur'&&parent.out.includes(n.id))||U(h)>=U(parent)||
+					q.flag!==marks.filter(n=>n.cls.startsWith('flag')).length)errors.push('ornament')
+			}
 			for(const voice of s.voices){
 				let time=0n,end=-Infinity
 				const staff=new Set()
@@ -76,7 +95,7 @@ for(const page of pages){
 			const missing=expected.filter(n=>!actual.includes(n.id)).map(n=>({id:n.id,kind:n.cls}))
 			if(actual.sort().join()!==expected.map(n=>n.id).sort().join())errors.push('inventory')
 			const matchedOwners=[owners[0],owners[1]].filter(mid=>JSON.stringify(staffSets)===JSON.stringify([[owners[0]],[mid],[owners[1]]]))
-			return {ticks:s.ticks,events:s.voices.map(q=>q.length),heads:actual.length-rests.length,rests,missing,errors,staffSets,matchedOwners}
+			return {ticks:s.ticks,ornaments:s.ornaments?.length,unaccounted:s.ornaments?.flatMap(o=>o.unaccountedBranches),events:s.voices.map(q=>q.length),heads:actual.length-rests.length,rests,missing,errors,staffSets,matchedOwners}
 		})
 		const indices=t.continuation?.indices||[]
 		if(indices.length===1){

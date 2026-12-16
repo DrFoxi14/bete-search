@@ -27,12 +27,42 @@ function trial(r,m,v,id){
 		sides[1].ids.forEach((i,k)=>picks.set(i,b.picks[k]))
 		const choice=i=>m.vars[i].choices[picks.get(i)]
 		if(ids.some(i=>choice(i).reading==='unassigned'||choice(i).revise?.length||choice(i).unlinked))continue
-		const totals=groups.map(group=>String(group.reduce((sum,i)=>sum+BigInt(choice(i).ticks),0n)))
-		if(new Set(totals).size!==1)continue
-		const ticks=totals[0]
-		const voices=groups.map(group=>sequence(m,{ids:group},{ticks,voices:[group],picks:group.map(i=>picks.get(i))}))
-		if(voices.some(t=>!t))continue
-		found.set(JSON.stringify(voices),{ticks,voices,picks:[...picks]})
+		const ordered=groups.map(group=>{
+			const ticks=String(group.reduce((sum,i)=>sum+BigInt(choice(i).ticks),0n))
+			return sequence(m,{ids:group},{ticks,voices:[group],picks:group.map(i=>picks.get(i))})
+		})
+		if(ordered.some(t=>!t))continue
+		const possible=[]
+		for(const [voice,row] of ordered.entries())for(const [k,e] of row.entries()){
+			const t=m.vars[e.id],next=row[k+1]
+			if(t.kind!=='stem'||!next||m.vars[next.id].kind!=='stem')continue
+			const anchor=m.vars[next.id]
+			const signs=(r.signals||[]).filter(s=>s.source==='pen-fork-turn'&&s.stems.includes(t.ref)&&
+				s.proof.arc?.stem===anchor.ref&&anchor.heads.includes(s.proof.arc.target)&&choice(e.id).flag===s.flags)
+			if(signs.length===1)possible.push({id:e.id,pick:e.pick,anchor:next.id,voice,nominalTicks:e.ticks,performedTicks:null,
+				unaccountedBranches:signs[0].proof.flags.slice(signs[0].flags)})
+		}
+		function visit(k,ornaments){
+			if(k<possible.length){
+				visit(k+1,ornaments)
+				const o=possible[k]
+				if(!ornaments.some(t=>t.anchor===o.id))visit(k+1,[...ornaments,o])
+				return
+			}
+			const totals=[],voices=ordered.map(row=>{
+				let time=0n
+				const events=row.filter(e=>!ornaments.some(o=>o.id===e.id)).map(e=>{
+					const onset=String(time)
+					time+=BigInt(e.ticks)
+					return {...e,onset}
+				})
+				totals.push(String(time))
+				return events
+			})
+			if(new Set(totals).size!==1)return
+			found.set(JSON.stringify([voices,ornaments]),{ticks:totals[0],voices,ornaments,picks:[...picks]})
+		}
+		visit(0,[])
 	}
 	return {id,bars:system.bars,layout,solutions:[...found.values()],conditional:true,reconstructed:false}
 }
