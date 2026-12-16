@@ -71,6 +71,13 @@ for(const page of pages){
 	for(const q of changes.reverse()){
 		const {proof:p,before}=q
 		assert.equal(q.kind,'bară-sau-acord')
+		for(const {key,i,value} of before.records){
+			if(key!=='signals'||value.kind!=='coloane-nealiniate'||value.reason!=='număr-diferit')continue
+			const t=r.signals[i]
+			const equal=new Set(t.bars.map(a=>a.units.length)).size===1
+			assert.equal(t.kind,equal?'limite-contestate':'coloane-nealiniate')
+			if(equal)assert(t.hypothesis&&t.reason==='bară-sau-acord')
+		}
 		const stem=S.get(q.stems[0]),heads=q.heads.map(i=>H.get(i))
 		assert.equal(x.bars.fp.find(t=>t.id===p.bar).gt,stem)
 		const owners=byId.get(stem).in.filter(i=>byId.get(i).cls.startsWith('notehead'))

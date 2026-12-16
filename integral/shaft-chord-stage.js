@@ -17,6 +17,18 @@ for(const page of pages){
 	for(const proof of detect(ctx,im)){
 		const {line,staff}=proof
 		const before=withdraw(r,proof,++stem)
+		// Withdrawing a proposed boundary can invalidate the premise
+		// of a mismatch without proving any alignment.
+		for(const {key,i} of before.records){
+			if(key!=='signals')continue
+			const t=r.signals[i]
+			if(t.kind!=='coloane-nealiniate'||t.reason!=='număr-diferit'||!t.bars?.every(a=>Array.isArray(a.units)))continue
+			if(new Set(t.bars.map(a=>a.units.length)).size!==1)continue
+			t.kind='limite-contestate'
+			t.reason='bară-sau-acord'
+			t.hypothesis=true
+			t.note='Numărul limitelor depinde de lectura de acord. Alinierea măsurilor rămâne deschisă.'
+		}
 		before.columns=[...r.columns.entries()].filter(([,t])=>proof.columns.includes(t.id))
 		r.columns=r.columns.filter(t=>!proof.columns.includes(t.id))
 		const {x1,y1,x2,y2,thickness}=before.bar
@@ -41,7 +53,7 @@ for(const page of pages){
 			}
 		}
 		r.signals.push({kind:'bară-sau-acord',hypothesis:true,heads:[...s.heads],stems:[stem],
-			proof,before,reservedLines:proof.heads.map(h=>h.line),
+			proof,before,reservedLines:proof.heads.flatMap(h=>h.relay==null?[h.line]:[h.line,h.relay]),
 			note:'Ramuri cu vârfuri libere pe o posibilă tijă comună. Lectura de bară este păstrată. Măsurile și duratele sunt deschise.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')

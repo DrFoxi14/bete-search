@@ -2657,3 +2657,13 @@ Pe 15 pagini sunt 2314/2542 capete principale cu 286 false, 2209/2337 tije cu 26
 Rulare cu `sh integral/shaft-fork-return.sh` după `shaft-chord-branches`. O ramură ajunge la două vârfuri libere printr-o bifurcație independentă de rânduri. Cealaltă are o rădăcină distinctă și fie se termină pe rând, fie revine la următoarea joncțiune a tijei prin rând. Funcția muzicală a fiecărei trăsături rămâne ipotetică.
 
 Pe W-43, tija 363 primește capetele 68 și 69, iar tija 574 primește 229 și 230. Pe V1 sunt 2318/2542 capete principale cu 286 false, 2211/2337 tije cu 261 false, 2295 legături cap–tijă cu una greșită și 322 neverificabile. Rămân 270/309 bare cu 10 false. Verificarea a inclus 25 de întreruperi, 25 de revendicări concurente, 15 transpuneri și restaurarea tuturor referințelor. Raport în `data/int-results/shaft-fork-return.json`.
+
+### Circuit pe o ramură de acord
+
+Rulare cu `sh integral/shaft-cycle-chords.sh` după `shaft-fork-return`. O ramură descrie un circuit pe o joncțiune sau prin două căi care au fiecare cerneală proprie între aceleași joncțiuni. O altă ramură se termină liber, de la altă rădăcină. O continuare unică de la capătul tijei către o bifurcație cu vârfuri libere poate furniza încă un cap. Prezența unei bucle nu decide umplerea.
+
+Pe W-43, o interpolare între pixeli deja vecini atingea fundalul în interiorul curbei. Verificarea pentru circuit cere continuitatea fiecărui pas original, ordinea eșantioanelor și conectivitatea separată a fiecărei joncțiuni. Nu modificăm imaginea. Cele 12 teste sintetice din `node integral/shaft-cycle-walk-test.js` includ ordine incorectă, joncțiune ruptă, transpunere și parcurgere inversă.
+
+Tija 512 primește capetele 149, 150 și 151, iar tija 697 primește 263 și 264. Am suspendat vechea contradicție de număr între barele 15 și 21. Ambele portative au acum zero limite intermediare în lectura activă. Alinierea rămâne deschisă. Celelalte trei contradicții de număr se păstrează. Testele au inclus 23 de întreruperi, 23 de revendicări concurente și 15 transpuneri.
+
+În cele trei etape de după `inner-boundaries`, W-43 trece de la nouă la zero bare false și păstrează toate cele 15 bare localizate anterior. Cele nouă tije au 1779/1783 eșantioane în măști și cele 21 de capete au 605/655. Aceste fracții descriu eșantioanele primitivelor. Nu dovedesc segmentarea integrală sau identitatea muzicală. Pe V1 sunt 2323/2542 capete principale cu 286 false, 2213/2337 tije cu 261 false și 2300 legături cap–tijă cu una greșită și 322 neverificabile. Barele rămân 270/309 cu opt false. Raport în `data/int-results/shaft-cycle-chords.json`.
