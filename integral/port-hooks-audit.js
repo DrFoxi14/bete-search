@@ -106,6 +106,13 @@ for(const page of pages){
 			assert.equal(d.solutions.length,2)
 			const event=d.events.find(e=>e.stem===p.stem)
 			assert.deepEqual(event.counts,[1,2])
+			if(p.normalizePeer){
+				const peer=d.events.find(e=>e.stem===p.peer)
+				assert.deepEqual(peer.counts,[1])
+				assert.deepEqual(peer.unsupported,[2])
+				const full=require('./rhythm-graph').projection({stems:[],beams:[]},old.input.relations)
+				assert.deepEqual(full.groups.find(g=>g.members.includes(p.stem)).issues,['competing-count','count-disagreement'])
+			}
 			assert.equal(event.baseQuarter,null)
 			assert(d.events.every(e=>e.duration===null))
 			assert(d.solutions.every(q=>q.required.includes(p.primary)))
@@ -134,7 +141,19 @@ for(const page of pages){
 			assert(overlap)
 			conflict={peer:peer.id,primary,overlap}
 		}
-		report.push({page,ink,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
+		report.push({page,ink,normalizePeer:p.normalizePeer,stem:stem.id,conflict,unmatched,expectedHeads:refs.map(n=>n.id)})
+		if(p.normalizePeer){
+			const i=r.stems.findIndex(s=>s.id===p.peer)
+			assert.equal(r.stems[i].beamCount,1)
+			assert.equal(t.before.peer.beamCount,2)
+			assert(r.stems[i].alternatives.some(a=>a.beamCount===2))
+			r.stems[i]=t.before.peer
+			for(const h of t.before.peerHeads){
+				const j=r.heads.findIndex(q=>q.id===h.id)
+				assert.deepEqual(r.heads[j],{...h,hypothesis:true,duration:null})
+				r.heads[j]=h
+			}
+		}
 		assert.equal(r.signals.pop(),t)
 		assert.equal(r.beams.pop().id,t.beams[0])
 		assert.deepEqual(r.links.beamStem.pop(),{stemId:p.stem,beamId:t.beams[0],hypothesis:true,contact:p.carrier!=null?'rim':p.mass!=null&&name!=='circuit-hooks'?'mass':'joint'})
@@ -145,7 +164,7 @@ for(const page of pages){
 	assert.deepEqual(next.input,old.input)
 	assert.equal(b.stemBeam.recalled-a.stemBeam.recalled,added.length)
 	assert.equal(b.stemBeam.beamCount.exact,a.stemBeam.beamCount.exact)
-	const recovered=signals.filter(t=>!t.before.stem.alternatives?.some(a=>a.beamCount===2)).length
+	const recovered=signals.filter(t=>t.before.stem.beamCount!==2&&!t.before.stem.alternatives?.some(a=>a.beamCount===2)).length
 	assert.equal(b.stemBeam.beamCount.ambiguousWithTruth-a.stemBeam.beamCount.ambiguousWithTruth,recovered)
 	assert.equal(a.stemBeam.beamCount.wrong-b.stemBeam.beamCount.wrong,recovered)
 	assert.equal(b.beams.found-a.beams.found,added.length)

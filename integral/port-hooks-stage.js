@@ -6,6 +6,7 @@ const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
 const {prior,name,detect}=require('./beam-stages').select('port-hooks')
 const notes={
+	'split-tip-hooks':'Ramura are două vârfuri libere. Rândul continuă spre tija vecină. Ambele numărători rămân posibile.',
 	'row-fork-hooks':'Trăsătura se desparte de rândul care ajunge la tija vecină.',
 	'shaft-end-hooks':'Ramură terminală pe tijă înaintea grinzii comune. Umplerea se verifică separat.',
 	'rim-hooks':'Două contacte independente pe marginile rândului ajung la aceeași tijă.',
@@ -26,7 +27,16 @@ for(const page of pages){
 		const before=structuredClone({stem:s,heads,records})
 		r.beams.push({...beam(ctx.raw,id,p.line,[s.id]),edges:p.body,strokes:p.records})
 		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:p.carrier!=null?'rim':p.mass!=null&&name!=='circuit-hooks'?'mass':'joint'})
-		s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams]}]
+		if(p.normalizePeer){
+			const peer=r.stems.find(v=>v.id===p.peer)
+			const peerHeads=r.heads.filter(h=>peer.heads.includes(h.id))
+			Object.assign(before,structuredClone({peer,peerHeads}))
+			peer.alternatives=[...peer.alternatives.filter(a=>a.beamCount!==peer.beams.length),
+				{beamCount:peer.beamCount,source:'grindă-din-punte'}]
+			peer.beamCount=peer.beams.length
+			peer.hypothesis=true
+			for(const h of peerHeads)Object.assign(h,{duration:null,hypothesis:true})
+		}else s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams]}]
 		s.beams.push(id)
 		s.beamCount=s.beams.length
 		s.hypothesis=true

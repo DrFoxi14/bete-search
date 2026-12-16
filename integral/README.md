@@ -2508,3 +2508,9 @@ Testele etapei includ 11 întreruperi, 15 transpuneri, 1000 de comparații exhau
 Rulare cu `sh integral/row-fork-hooks.sh` după `shaft-end-hooks`. Ramura întâlnește rândul care continuă la tija vecină. La bifurcație, traseul fie revine la masa grinzii comune, fie se termină liber. Am păstrat ambele citiri ritmice și semnalul de ambiguitate. Pe W-38 grinda 362 are 33/34 eșantioane în mască, pe W-48 grinda 289 are 35/35.
 
 Pe 15 pagini sunt 307/471 componente complete structural, 589/703 grinzi cu 28 false și 1589 incidențe cu 16 greșite și 79 neverificabile. Numărătorile rămân 1696 exacte, 305 ambigue cu adevărul prezent și 220 greșite. Am verificat 14 întreruperi, 15 transpuneri, reversibilitatea și conservarea componentelor. Cele 180 de grupuri verificate ritmic rămân aceleași. Rapoartele sunt în `data/int-results/row-fork-hooks.json` și `data/int-results/rhythm-census-row-fork-hooks.json`.
+
+### Vârf despicat la ieșirea din rând
+
+Rulare cu `sh integral/split-tip-hooks.sh` după `row-fork-hooks`. Ramura independentă pleacă din masa tijei, întâlnește un rând și se termină în două vârfuri libere. Rândul închide circuitul prin tija vecină și grinda principală. Pe ambele tije existau deja citirile 1 și 2. Câmpul de numărare urmează acum incidențele explicite. Am păstrat citirile alternative și starea anterioară. Pe tija vecină, varianta 2 nu are suport în acest graf. Ambele durate rămân deschise.
+
+Pe W-01, grinda 511 are 56/56 eșantioane în mască. Pe V1 sunt 308/471 componente complete structural, 590/703 grinzi cu 28 false, 1590 legături cu 16 greșite și 79 neverificabile. Numărătorile și cele 180 de grupuri verificate ritmic nu se schimbă. Cele opt întreruperi și 15 transpuneri au trecut. Rapoarte în `data/int-results/split-tip-hooks.json` și `data/int-results/rhythm-census-split-tip-hooks.json`.
