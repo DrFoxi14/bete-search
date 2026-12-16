@@ -3459,3 +3459,11 @@ Pe V1, capete principale 2.344 → 2.346, localizări false 245 → 243. Grinzi 
 Toate cele 106 perechi simple de referință au ambele lanțuri cap–tijă–grindă în ipotezele vizuale pe trasee, 105 pe segmente drepte. Acoperirea permite muchii suplimentare. La verificarea inversă, exact două tije cu un singur cap fiecare și o singură grindă apar în 144 de grupuri propuse. Dintre ele, 127 au legăturile cu grinda confirmate și 104 corespund exact inventarului simplu de referință. Celelalte pot include grupuri mai mari fragmentate. Vezi `data/int-results/integral-pen-mass-pivot/inverse.json`.
 
 Pe W-45, grinda 341 atinge fizic și tija 210, iar adnotarea o leagă numai de tijele 211 și 212. Toate cele trei capete trimit la aceeași grupare tupletă. Păstrăm diferența în audit. Pe W-46, un arc adnotat ca legato este numărat ca a doua grindă. Identitatea ritmică a perechilor nu rezultă din acoperirea vizuală.
+
+### Două trasee între aceleași îmbinări
+
+După etapa precedentă, `sh integral/pen-beam-ring.sh` verifică un gol de hârtie delimitat de două trasee legate de aceleași două pete terminale. Fiecare pată conține un vârf de tijă. Întreaga structură trebuie să aibă cerneală continuă. Testele sintetice acoperă 12 poziții și înclinări, întreruperi pe fiecare latură, modificarea hârtiei și folosirea aceleiași pete la ambele capete.
+
+Pe W-46, toate cele 42 de mostre de pe primul traseu aparțin arcului și toate cele 28 de pe al doilea aparțin grinzii în referință. Motorul nu vede aceste etichete. Înainte lua ambele trasee drept grinzi și atribuia ambelor note valoarea de șaisprezecime. Acum lasă durata deschisă. Enumerarea independentă pe ecuațiile de incidență găsește trei soluții locale pentru pereche, inclusiv cea de referință. Un traseu poate rămâne neatribuit. Rolul de arc este o posibilitate, fără confirmare muzicală.
+
+Inventarul vizual brut este identic. Pe cele 15 pagini, citirile corecte disponibile în modelul de dovezi cresc de la 1.861 la 1.863 din 2.002 evenimente evaluabile fără steag. Cele 141 de omisiuni rămase includ 100 unde diferă numai numărul de grinzi. Zero excluderi suplimentare în modelul de dovezi. Diagnosticul cu sincronizare strictă rămâne separat și poate exclude citiri corecte.
