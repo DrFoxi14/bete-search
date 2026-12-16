@@ -1,7 +1,6 @@
 'use strict'
-const bridge=process.argv.includes('--pen-bridge')
-const incidence=process.argv.includes('--pen-incidence')
+const stage=['pen-open','pen-bridge','pen-incidence'].find(t=>process.argv.includes('--'+t))
 const root='data/int-results/'
-const source=root+'integral-'+(bridge?'pen-bridge':incidence?'pen-incidence':'ledger-fragments')
-const dir=root+(bridge?'score-pen-bridge/':incidence?'score-pen-incidence/':'score-system/')
+const source=root+'integral-'+(stage||'ledger-fragments')
+const dir=root+'score-'+(stage||'system')+'/'
 module.exports={source,dir}
