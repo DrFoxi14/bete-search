@@ -30,7 +30,8 @@ for(const page of pages){
 			h.hypothesis=true
 		}
 		r.staffSignals.push({previous,kind:'limită-candidată',barline:id,staves,competingBeams:claims,competingStems:shafts,hypothesis:true,
-			note:shafts.length?'Traseu revendicat și de o tijă. Delimitarea măsurilor rămâne deschisă.':
+			note:proof.missing?.length?'Contact exterior incomplet. Traseul rămâne ipotetic și nu delimitează încă măsuri.':
+				shafts.length?'Traseu revendicat și de o tijă. Delimitarea măsurilor rămâne deschisă.':
 				claims.length?'Traseu revendicat și de o grindă. Delimitarea măsurilor rămâne deschisă.':
 				'Traseu cu incidențe ordonate pe portativ. Funcția limitei și întinderea măsurilor rămân deschise.'})
 	}

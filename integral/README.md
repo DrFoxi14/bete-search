@@ -2635,3 +2635,11 @@ Rulare cu `sh integral/row-boundaries.sh` după `system-boundaries`. Identifică
 Testarea fără protecția tijelor a expus trei tije reale pe W-04 și W-47 cu aceeași structură. O tijă izolată rămâne interpretare concurentă pentru bara 142 de pe W-33. Am suspendat durata capului 36 și am păstrat semnalul de punte deschisă.
 
 Pe V1 barele cresc de la 260 la 266/309 cu aceleași 17 false. Localizările noi sunt 142, 168 și 174 pe W-33, 453 pe W-40 și 44 și 48 pe W-48. Verificări cu 26 de întreruperi, 30 de retrageri individuale ale martorilor, 15 transpuneri, inversarea muchiilor și restaurare exactă. Ieșirile ritmice sunt identice. Raport în `data/int-results/row-boundaries.json`.
+
+### Bare cu contacte exterioare incomplete
+
+Rulare cu `sh integral/inner-boundaries.sh` după `row-boundaries`. O primă ipoteză bazată doar pe ordinea intersecțiilor interioare a inclus o cheie Fa, un arpegiu și două tije. Verificăm proprietatea muchiilor, respingem bifurcațiile laterale și cerem ca traseul să continue dincolo de ambele intersecții interioare extreme. Contactele exterioare absente sunt consemnate în dovadă. Nu completăm traseul până la rând.
+
+Cele patru ipoteze localizează bara 150 pe W-33, 86 și 98 pe W-37 și 55 pe W-48. Pentru ultimele trei există și o ipoteză de tijă. Localizarea unei bare nu autorizează împărțirea măsurilor. Rămân 17 bare false. Pe 15 pagini sunt 270/309 bare localizate și 39 lipsă, dintre care 25 au cea mai mare suprapunere cu o trăsătură liberă, 13 cu tije și una cu o grindă.
+
+Auditul verifică 17 întreruperi, 15 retrageri individuale ale contactelor, bifurcații și revendicări concurente. Cele 64 de verificări sintetice din `node integral/row-boundaries-test.js` folosesc trasee frânte în patru transformări, lipsa unuia sau ambelor contacte exterioare, permutarea rândurilor și proprietari concurenți. Sunt teste ale stratului de relații pe primitive date. Cele 15 ieșiri ritmice coincid integral cu cele din `system-boundaries`. Detalii în `data/int-results/inner-boundaries.json` și `data/int-results/inner-boundaries-misses.json`.

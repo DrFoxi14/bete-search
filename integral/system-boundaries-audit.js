@@ -61,7 +61,7 @@ for(const page of pages){
 			assert.deepEqual(r.heads.find(q=>q.id===h.id),{...h,hypothesis:true,duration:null})
 		}
 		assert(!b.rhythm.groups.some(t=>t.events.length&&t.members.some(i=>ids.has(i))))
-		report.push({page,suspended:signal.previous.map(h=>h.id),...hits[0],total:l.points.length,mode:p.mode,marks:p.marks.length,claims:p.claims,shafts:p.shafts})
+		report.push({page,suspended:signal.previous.map(h=>h.id),...hits[0],total:l.points.length,mode:p.mode,missing:p.missing,alternatives:p.alternatives,marks:p.marks.length,claims:p.claims,shafts:p.shafts})
 		const reject=()=>assert(!run().some(t=>t.line===p.line))
 		const cut=points=>{
 			const [x,y]=points[Math.floor(points.length/2)].map(Math.round)
@@ -77,7 +77,7 @@ for(const page of pages){
 			cut(l.points)
 			for(const t of p.extensions)cut(ctx.g.edges.find(e=>e.id===t.edge).points)
 		}
-		if(p.mode==='row-branches'){
+		if(p.mode==='row-branches'||p.mode==='interior-rows'){
 			assert.equal(bar.multi,false)
 			for(const stemId of p.shafts){
 				const s=old.stems.find(t=>t.id===stemId)
@@ -90,7 +90,26 @@ for(const page of pages){
 			}
 			assert.equal(bar.staves.length,1)
 			const staff=old.staves.find(s=>s.id===bar.staves[0])
-			assert.deepEqual(p.marks.map(m=>m.row),staff.rows.map((_,j)=>staff.id+'/'+j))
+			const names=staff.rows.map((_,j)=>staff.id+'/'+j)
+			if(p.mode==='interior-rows'){
+				assert(p.missing.length)
+				assert(p.missing.every(t=>t===names[0]||t===names.at(-1)))
+				for(const m of p.marks.filter(m=>names.slice(1,-1).includes(m.row)))assert(!p.tips.includes(m.site))
+				assert.deepEqual(p.marks.map(m=>m.row),names.filter(t=>!p.missing.includes(t)))
+				assert.deepEqual(p.alternatives,old.unexplained.filter(u=>u.kind==='trăsătură'&&u.edges?.some(i=>p.edges.includes(i)))
+					.map(t=>({id:t.id,reading:t.class||null})))
+				const [e]=p.edges
+				old.symbols.push({edges:[e]})
+				reject()
+				old.symbols.pop()
+				const fork=p.marks.find(m=>m.branches.length===2)
+				if(fork){
+					const branch=ctx.g.edges.find(q=>q.id===fork.branches[0])
+					ctx.g.edges.push({...branch,id:-1})
+					assert(!detect(index(a.input),im).some(q=>q.line===p.line))
+					ctx.g.edges.pop()
+				}
+			}else assert.deepEqual(p.marks.map(m=>m.row),names)
 			assert.equal(new Set(p.marks.map(m=>m.site)).size,p.marks.length)
 			for(const m of p.marks){
 				const branches=m.branches.map(i=>ctx.g.edges.find(e=>e.id===i))
