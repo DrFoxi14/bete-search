@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const {draw,extract}=require('./pen-scenes')
-const {detect}=require('./pen-route')
+const {detect}=process.argv.includes('--junction')?require('./pen-junction'):require('./pen-route')
 // Keep the original graph and remove only the exclusive ink of the
 // connector from a copy. A stale skeleton cannot justify the pair.
 for(const slope of [-30,0,15])for(let turn=0;turn<4;turn++){

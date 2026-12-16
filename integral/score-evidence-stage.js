@@ -6,9 +6,9 @@ const {evidence}=require('./score-evidence')
 for(const page of pages){
 	const read=s=>JSON.parse(fs.readFileSync(dir+page+s+'.json','utf8'))
 	const result=evidence(read(''),read('.fill'))
-	if(process.argv.includes('--pen-reversal')||process.argv.includes('--pen-chord')||process.argv.includes('--pen-turn')){
+	if(process.argv.includes('--pen-reversal')||process.argv.includes('--pen-chord')||(process.argv.includes('--pen-turn')||process.argv.includes('--pen-span'))){
 		const {relations:r}=JSON.parse(fs.readFileSync(source+'/'+page+'.json','utf8'))
-		if(process.argv.includes('--pen-turn')){
+		if((process.argv.includes('--pen-turn')||process.argv.includes('--pen-span'))){
 			const previous=JSON.parse(fs.readFileSync('data/int-results/score-pen-chord/'+page+'.evidence.json','utf8'))
 			const retired=r.signals.filter(t=>t.source==='pen-turn').map(t=>({
 				symbol:t.symbol,event:previous.find(e=>e.stem===t.proof.stem)

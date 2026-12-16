@@ -3,15 +3,16 @@ const assert=require('node:assert/strict')
 const {draw,extract}=require('./pen-scenes')
 const {motifs:raw,readings}=require('./pen-motifs')
 const continuity=process.argv.includes('--continuity')
-const route=process.argv.includes('--route')
+const junction=process.argv.includes('--junction'),wide=process.argv.includes('--wide')
+const route=junction||process.argv.includes('--route')
 const selection=route||continuity||process.argv.includes('--ownership')
-const motifs=route?require('./pen-route').detect:continuity?require('./pen-continuity').detect:selection?require('./pen-ownership').detect:raw
+const motifs=junction?require('./pen-junction').detect:route?require('./pen-route').detect:continuity?require('./pen-continuity').detect:selection?require('./pen-ownership').detect:raw
 const cases=[['single',true,0],['single',false,0],['pair',false,0],['pair',false,-30],['pair',false,15],['flag',false,0],['split',false,0]]
 const stress=process.argv.includes('--stress')
 const stats=[]
 for(const [kind,open,slope] of cases){
 	const row={kind,open,slope,tests:0,hits:0,extra:0,exact:0}
-	const variants=stress?[-15,0,15].flatMap(shift=>[-21,21].map(lean=>({shift,lean,width:5}))):[3,5,7].map(width=>({width}))
+	const variants=wide?[-30,30].flatMap(shift=>[-35,35].map(lean=>({shift,lean,width:5}))):stress?[-15,0,15].flatMap(shift=>[-21,21].map(lean=>({shift,lean,width:5}))):[3,5,7].map(width=>({width}))
 	for(const {width,shift,lean} of variants)for(let turn=0;turn<4;turn++){
 		const scene=draw(kind,{open,slope,width,turn,shift,lean}),{res,relations}=extract(scene)
 		const {size,v,layers}=scene,original=v.slice()
@@ -55,7 +56,7 @@ for(const [kind,open,slope] of cases){
 	stats.push(row)
 }
 console.table(stats)
-if(!stress||route)for(const row of stats){
+if((!wide||junction)&&(!stress||route))for(const row of stats){
 	assert.equal(row.hits,row.tests)
 	if(selection)assert.equal(row.exact,row.tests)
 }

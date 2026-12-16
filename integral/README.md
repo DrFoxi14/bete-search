@@ -3153,3 +3153,28 @@ Pe V1 se adaugă patru pauze de optime confirmate ca simbol și portativ, două 
 Pentru fiecare dintre cele nouă simboluri, solverul recompilează și nota izolată din istoricul local. Un singur eveniment conține toate alternativele etichetate, chiar când au durate egale. Rezultatul conservator păstrează fiecare alegere, iar modelul de sincronizare folosește din nou aceleași 78 de intervale active ca pen-chord. Blocarea integrală a celor patru pauze de optime ar fi lăsat doar 69. Pe W-21 cele două pauze intră într-o componentă fără soluție comună. Celelalte șapte nu intră în intervale active. Niciuna nu are o durată demonstrată prin sincronizare.
 
 În căutarea unei soluții pentru un lanț de intervale păstrăm la fiecare durată prima alegere pentru fiecare combinație de variabile comune. Variabilele strict locale rămân în opțiunile originale. Pe toate cele 15 pagini s-au obținut rezultate identice cu enumerarea precedentă, inclusiv martorii. Testele compară 225 de perechi de relații binare cu enumerarea directă și verifică distinct opțiunile de notă și pauză cu durată egală.
+
+### De la cap și tijă la grindă · pen-junction și pen-span
+
+După etapa pen-turn și cu integral-ledger-fragments disponibil, rulează `sh integral/pen-span.sh`. Pentru comparația cu detectorul anterior rulează `node integral/pen-scenes-test.js --route --wide`. Testele desenează portativul întreg, cu aceeași peniță pentru rânduri, tije, grinzi și steaguri. Parametrii de desen și toleranțele de evaluare aparțin exclusiv probelor.
+
+Pe setul extins, fiecare rând are 16 scene cu patru rotații, două deplasări și două înclinări ale tijelor. Se verifică ancorarea fiecărui cap, traseul fiecărei tije, rolul conectorului și absența propunerilor suplimentare. Nu se evaluează înălțimea muzicală și durata finală.
+
+| Desen | pen-route | pen-junction |
+|---|---:|---:|
+| Cerc gol și tijă | 14 | 16 |
+| Cap plin și tijă | 11 | 16 |
+| Pereche cu grindă dreaptă | 13 | 16 |
+| Pereche cu grindă înclinată într-un sens | 11 | 16 |
+| Pereche cu grindă înclinată în celălalt sens | 7 | 16 |
+| Steag | 11 | 16 |
+| Două note separate | 10 | 16 |
+| Total | 77 | 112 |
+
+La o intersecție cu patru brațe, continuarea rândului lasă o pereche de brațe pentru traseul care îl traversează. Un cerc gol cere hârtie închisă. Un segment interpretat anterior drept steag poate continua tija până la o grindă. Aceste lecturi sunt ipoteze. Extinderea căutării a folosit conectori direcți și conectori printr-un nod intermediar, fără să epuizeze traseele posibile.
+
+**Experiment respins pe V1.** Înlocuirea directă a detectorului pen-route ar pierde 9 potriviri cap–tijă și două grinzi distincte, chiar dacă ar adăuga alte 3 potriviri și 127 de grinzi. Din 382 de propuneri de perechi, 210 au trecut testul de suprapunere cu grinda comună, pentru 143 de grinzi distincte. Există și alternative multiple pentru aceeași cerneală. Aceste cifre măsoară propunerile interne. Prima încercare de a restrânge orice grindă compusă pe baza unei perechi a pierdut două grinzi pe V1.
+
+**Integrare în pen-span.** Inventarul de plecare rămâne pen-turn. Pe o grindă compusă cerem trei tije distincte, cu câte un cap, și drumurile AB, BC și AC pe aceleași ancore. AC trebuie să fie concatenarea exactă AB urmat de BC, simplă și susținută de pixeli. Cerem un singur martor, fără alte drumuri admise care ies din AC. Cele trei trasee reutilizează aceleași muchii. Ele probează compatibilitatea descompunerii și nu constituie măsurători independente. Se păstrează obiectul inițial în semnal, inclusiv lista traseelor alternative. Lista tijelor rămâne cea anterioară. Evaluatorul măsoară purtătorii de cerneală ai grinzii, iar schimbarea nu creează tije sau legături suplimentare.
+
+Pe V1 se schimbă o ipoteză pe W-46. Grinzile regăsite trec de la 630 la 631 din 703, falsele de la 20 la 19. Legăturile tijă–grindă regăsite cresc de la 1.671 la 1.675. Cele neverificabile scad de la 50 la 46. Cele 15 greșite rămân. Capetele și tijele rămân la 2.341/2.542 și 2.221/2.337, cu 255 și 234 de localizări false. Rezultatele sunt de dezvoltare pe V1. Nicio durată nouă nu se exportă.
