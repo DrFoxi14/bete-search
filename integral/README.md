@@ -2132,3 +2132,9 @@ Auditul cere aceleași potriviri anterioare, aceeași evaluare în afara punctel
 Cele trei ipoteze adaugă trei localizări și trei legături stricte, cu 151/151 pixeli în măști. Totalul pe V1 ajunge la 152/212 localizări și 136/212 corespondențe stricte, cu 24 de ipoteze false. Cele 135 de evenimente condiționale și avertismentele lor rămân identice.
 
 Extinderea aceleiași etape la două spații distincte cere ca masa din dreptul fiecărui cap să fie în spațiul său, iar ordinea și intervalul până la evenimentul următor să fie comune. Pe W-46 se adaugă punctul 707 lângă capul 273. Punctul 708 rămâne la capul 274. Auditul verifică ambii proprietari și tija comună. Totalul etapei este de patru puncte cu 246/246 de pixeli în măști, 153/212 localizări, 137/212 legături stricte și 24 de ipoteze false.
+
+### Proprietarii individuali din coloanele de acord
+
+`sh integral/dot-owners.sh` adaugă câmpul `assignments` în ipotezele colective, păstrând semnalul inițial. Ordonarea capetelor și a maselor în cadrul portativului determină o singură bijecție dacă se păstrează ordinea. Între perechile consecutive trebuie să existe cel puțin un rând care le separă. Auditul cere ca fiecare masă să atingă o singură referință, cu același cap și aceeași tijă, apoi verifică restaurarea intrării și egalitatea evaluărilor.
+
+Scorul individual anterior rămâne 137/212. În trei acorduri sunt șase legături individuale verificate separat. Două existau deja în dovada acordului de pe W-43, tija 148. Cele patru legături noi sunt pe W-38 și W-43, tijele 64 și 18. Numărul total verificat prin ambele căi este de 143/212, din 153 de localizări. Nicio localizare nouă nu se atribuie acestei etape. Rămân 24 de ipoteze false și 135 de evenimente ritmice condiționale fără erori observate.
