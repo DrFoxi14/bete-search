@@ -45,6 +45,17 @@ for(const page of pages){
 		r.heads.push({staff:c.staff,x:f.x,y:f.y,face:f.id})
 		reject()
 		r.heads.pop()
+		if(c.replace){
+			const [y,x]=g.masses[c.replace.mass].runs[0]
+			change(x,y,true)
+			r.symbols.push({masses:[c.replace.mass]})
+			reject()
+			r.symbols.pop()
+			const h=r.heads.find(q=>q.id===c.replace.head)
+			r.barlines.push({U:h.x*r.frame.d[0]+h.y*r.frame.d[1],staves:[h.staff],lineIds:[]})
+			reject()
+			r.barlines.pop()
+		}
 		const u=r.unexplained.find(q=>q.kind==='trăsătură'&&q.id===p.stroke)
 		r.unexplained.push({...u,id:1+Math.max(...r.unexplained.map(q=>q.id))})
 		reject()

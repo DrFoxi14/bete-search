@@ -3,7 +3,7 @@ const {evidence,chain}=require('./beam-lanes')
 const {cycle}=require('./accidental-cycle')
 const ends=e=>[e.a,e.b]
 const ids=a=>a.map(e=>e.id).sort((a,b)=>a-b)
-function carriers(ctx,im){
+function carriers(ctx,im,contact=false){
 	const {g,r,rows,free}=ctx
 	const {byId,incident,valid,ink,strokes}=evidence(ctx,im)
 	const owned=new Set(r.symbols.flatMap(t=>t.edges||[]))
@@ -19,7 +19,7 @@ function carriers(ctx,im){
 		}
 	}
 	for(const u of strokes){
-		if(u.assignedStem!=null||u.staves.length!==1||u.stemContacts?.length||u.touches.heads.length||u.touches.beams.length||u.touches.barlines.length)continue
+		if(u.assignedStem!=null||u.staves.length!==1||(u.stemContacts?.length||0)!==Number(contact)||u.touches.heads.length||u.touches.beams.length||u.touches.barlines.length)continue
 		const [staff]=u.staves,es=u.edges.map(i=>byId.get(i))
 		if(!chain(es)||!valid(es)||es.some(e=>owned.has(e.id)))continue
 		const adjacent=new Set(es.flatMap(ends).flatMap(v=>incident[v]))
