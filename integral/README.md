@@ -3064,3 +3064,11 @@ La șapte tije portativul întâlnit, cel al tijei și cel al capului nu coincid
 A doua parte a etapei `pen-ledgers` retrage ipoteza de linie suplimentară când un fragment izolat fără primitivă sursă are toate punctele axei în aceeași masă de cap plin, iar cele două extremități ating exclusiv acea masă. Ipoteza veche rămâne în `enclosedLedger`. Simpla includere în cap ar retrage și patru propuneri cu potrivire reală. Testul verifică separat că o referință la o primitivă împiedică retragerea.
 
 Pe W-27, W-38, W-40, W-43 și W-48 au fost retrase în total 12 ipoteze false de linie suplimentară. Rămân 207. Pe W-43, la un cap ratat anterior, proporția pixelilor atribuiți liniilor suplimentare a scăzut de la 0,24 la 0,21 și cea a pixelilor neexplicați a crescut de la 0 la 0,03. Auditul verifică sensul acestei schimbări și păstrează identitatea, cauza ratării și celelalte atribuiri.
+
+### Dupla incidență la marginea portativului
+
+Rulare cu `sh integral/pen-staff.sh` după `pen-ledgers`. În cazurile cu portative concurente, toate traseele de la cap prin liniile suplimentare trebuie să indice aceeași intrare într-un portativ. Urmăresc apoi tija până la următorul rând consecutiv. Un contact terminal la rândul al doilea are nevoie de două ramuri distincte ale acelui rând. Pentru o buclă sprijinită de masa de la capătul tijei verific separat închiderea hârtiei și continuitatea conturului fără folosirea unui rând al portativului.
+
+Pe W-01 și W-33 am obținut șase corecții ale portativului și o localizare nouă cu portativul corect. În V1, dintre capetele potrivite cu o adnotare cu un singur portativ explicit și corespondență strictă a portativului, atribuirea corectă crește de la 2266 la 2273. Atribuirile greșite scad de la 80 la 74. Acest indicator include și capetele mici. Separat, capetele principale localizate cresc de la 2336 la 2337, localizările false scad de la 267 la 266 și legăturile cap–tijă cresc de la 2314 la 2315.
+
+Rezultatul este o lectură condiționată. Tija poate traversa un portativ diferit de cel al notei. Păstrez interpretarea veche și conflictul activ în solver, fără poziție muzicală și durată afirmate. Auditul verifică adnotările independente, sensul invers al muchiilor, întreruperea tijei și umplerea artificială a buclei. Proiecția ritmică are 61 de grupuri complete și zero erori în evenimentele evaluate.
