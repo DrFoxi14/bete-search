@@ -17,3 +17,4 @@ node integral/beam-port-audit.js --flag-loop-pair
 node integral/flag-loop-pair-census.js
 node integral/beam-contact-audit.js --flag-loop-pair
 node integral/beam-mask-connectivity.js --flag-loop-pair
+node integral/flag-pair-contact-audit.js --flag-loop-pair

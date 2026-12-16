@@ -70,10 +70,23 @@ for(const page of pages){
 		assert.deepEqual(group.issues,['competing-count','grindă-ambiguă','steag-ambiguu'])
 		assert.deepEqual(group.events,[])
 		assert.equal(r.signals[t.excludesSignal].kind,'steag-ambiguu')
-		assert.equal(r.signals[t.excludesSignal].items[0].id,p.record)
+		const flag=r.signals[t.excludesSignal]
+		for(const id of p.records||[p.record])assert(flag.items.some(q=>q.id===id&&q.kind==='trăsătură'))
+		if(p.detached){
+			const bridge=r.beams.find(b=>b.id===t.beams[0])
+			assert(bridge.open&&bridge.detached.length)
+			assert.deepEqual(bridge.detached,p.detached)
+		}
 		for(const id of t.beams){
-			assert.equal(B.get(id)?.length,1)
-			const [ref]=B.get(id),n=byId.get(ref)
+			const refs=B.get(id),shared=B.get(t.beams[0])
+			assert.equal(shared?.length,1)
+			const other=refs.filter(i=>!shared.includes(i))
+			const ref=id===t.beams[0]?shared[0]:other[0],n=byId.get(ref)
+			if(id!==t.beams[0])assert.equal(other.length,1)
+			if(refs.length!==1){
+				assert(p.detached&&id===t.beams[1])
+				assert.deepEqual(sorted(refs),sorted([ref,shared[0]]))
+			}
 			assert(!a.beams.foundIds.includes(ref)&&b.beams.foundIds.includes(ref))
 			const beam=r.beams.find(q=>q.id===id)
 			const owners=new Set(n.in.flatMap(i=>byId.get(i).out.filter(j=>byId.get(j).cls==='stem')))
@@ -85,7 +98,17 @@ for(const page of pages){
 			const points=lines.find(l=>l.id===beam.lineId).points
 			const hits=points.filter(([x,y])=>maskAt(n,Math.round(x),Math.round(y))).length
 			assert(hits)
-			ink.push({ref,hits,total:points.length})
+			const item={ref,hits,total:points.length}
+			if(refs.length>1){
+				const common=byId.get(shared[0])
+				const overlap=points.filter(([x,y])=>maskAt(common,Math.round(x),Math.round(y)))
+				assert(overlap.length&&overlap.length<hits)
+				assert(overlap.every(([x,y])=>maskAt(n,Math.round(x),Math.round(y))))
+				item.sharedWith=common.id
+				item.overlap=overlap.length
+				item.exclusive=hits-overlap.length
+			}
+			ink.push(item)
 		}
 		for(const s of before.stems){
 			const current=r.stems.find(q=>q.id===s.id)
@@ -94,23 +117,25 @@ for(const page of pages){
 			for(const i of current.heads){
 				const h=r.heads.find(q=>q.id===i),n=byId.get(H.get(i))
 				assert(h.hypothesis&&h.duration===null&&n.out.includes(S.get(s.id)))
-				assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),sorted(current.beams.flatMap(i=>B.get(i))))
+				assert.deepEqual(sorted(n.out.filter(i=>byId.get(i).cls==='beam')),sorted(new Set(current.beams.flatMap(i=>B.get(i)))))
 			}
 		}
-		report.push({page,ink,members:group.members,stems:t.stems.map(i=>S.get(i))})
+		report.push({page,ink,members:group.members,detached:p.detached?.map(i=>S.get(i)),stems:t.stems.map(i=>S.get(i))})
 		assert.equal(r.signals.pop(),t)
 		assert.deepEqual(r.beamGroups.pop(),t.stems)
 		for(const s of [...before.stems].reverse()){
 			const j=r.stems.findIndex(q=>q.id===s.id)
 			for(const id of [...r.stems[j].beams].reverse())
-				assert.deepEqual(r.links.beamStem.pop(),{stemId:s.id,beamId:id,hypothesis:true,contact:'joint'})
+				assert.deepEqual(r.links.beamStem.pop(),{stemId:s.id,beamId:id,hypothesis:true,contact:id===t.beams[0]&&p.detached?.includes(s.id)?'detached':'joint'})
 			r.stems[j]=s
 		}
 		for(const h of before.heads)r.heads[r.heads.findIndex(q=>q.id===h.id)]=h
 		for(const id of [...t.beams].reverse())assert.equal(r.beams.pop().id,id)
-		const u=r.unexplained.find(q=>q.id===p.record&&q.kind==='trăsătură')
-		assert.equal(u.touches.beams.pop(),t.beams[1])
-		assert.deepEqual(u,before.record)
+		for(const oldRecord of before.records||[before.record]){
+			const u=r.unexplained.find(q=>q.id===oldRecord.id&&q.kind==='trăsătură')
+			assert.equal(u.touches.beams.pop(),t.beams[u.id===p.primaryRecord?0:1])
+			assert.deepEqual(u,oldRecord)
+		}
 	}
 	assert.deepEqual(next.input,old.input)
 }

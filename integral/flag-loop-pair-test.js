@@ -36,9 +36,11 @@ for(const page of pages){
 			const [x,y]=e.points[Math.floor(e.points.length/2)].map(Math.round)
 			change(x,y,true)
 		}
-		r.symbols.push({edges:[p.arm]})
-		reject()
-		r.symbols.pop()
+		for(const id of p.body||[p.arm]){
+			r.symbols.push({edges:[id]})
+			reject()
+			r.symbols.pop()
+		}
 		r.symbols.push({lineIds:[p.primary]})
 		reject()
 		r.symbols.pop()
@@ -50,6 +52,16 @@ for(const page of pages){
 			r.links.beamStem.push({stemId:id,beamId:p.primary})
 			reject()
 			r.links.beamStem.pop()
+		}
+		if(p.detached){
+			const peer=r.stems.find(s=>s.id===p.peer)
+			const root=g.nodes[p.root]
+			const freePoint=[(root.x+peer.freePoint[0])/2,(root.y+peer.freePoint[1])/2]
+			for(const pt of [freePoint,peer.freePoint]){
+				r.stems.push({...peer,id:-1,freePoint:pt})
+				reject()
+				r.stems.pop()
+			}
 		}
 		const flag=r.signals[p.slot]
 		r.signals.splice(p.slot,1)
