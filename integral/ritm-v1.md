@@ -298,3 +298,23 @@ Toate cele 263 de apariții din intervalele anterioare păstrează identitatea e
 Reproducere cu `sh integral/pen-bar-link.sh`. Verificarea pe 15 pagini confirmă șapte legături suplimentare între bare existente și portative, șase pe W-01 și una pe W-07. Fiecare are un separator comun în referință și pierde suportul la ștergerea oricărei muchii necesare. Localizările și legăturile cap–tijă și tijă–grindă rămân identice.
 
 Pe W-01, intervalul 7–8 se desparte la bara 10. Între 10 și 8 ambele portative admit 96 de unități. Verificarea separată confirmă șase evenimente pe portativul 3. Portativul 2 rămâne ambiguu. Sunt acum cinci intervale în așteptare. Cele 14 lecturi conforme cu datele brute și a cincisprezecea cu masca duplicată coalescentă se păstrează. Verificarea fără steaguri păstrează toate cele 1906 alternative disponibile.
+
+### De la grindă la cap prin tijă
+
+Reproducere cu `sh integral/pen-shaft-end.sh` după etapa de continuitate a barelor. Un contact cu o grindă deja legată de mai multe tije orientează parcurgerea. Muchiile tijei trec prin intersecții cu rânduri succesive. La extremitatea opusă, o ramură neatribuită poate completa un acord sau înlocui ipoteza unui cap desprins. Relațiile se păstrează în ambele sensuri și în registrul legăturilor. Poziția raportată este o probă din ramura terminală. Centrul exact, treapta, umplerea și durata noului cap rămân de stabilit.
+
+| V1, 15 pagini | Înainte | După |
+|---|---:|---:|
+| Capete principale din 2542 | 2369 | 2371 |
+| Localizări false de capete | 226 | 225 |
+| Legături distincte cap–tijă confirmate | 2356 | 2358 |
+| Legături contrazise de adnotări | 1 | 1 |
+| Legături cu extremități neverificabile | 249 | 248 |
+| Tije din 2337 | 2246 | 2246 |
+| Grinzi din 703 | 651 | 651 |
+
+Pe W-01, capul 90 se adaugă la acordul tijei 244, iar capul 83 înlocuiește o localizare falsă la tija 240. Auditul verifică toate corespondențele anterioare, măștile noilor capete și invalidarea la întreruperea fiecărei muchii. Cele 24 de scene sintetice acoperă înclinarea, rotația, ramura deja revendicată și pierderea continuității. Verificarea ritmică fără steaguri păstrează cele 1906 alternative disponibile, inclusiv 31 protejate de excluderea condiționată. Numărul intervalelor conforme rămâne 14 cu adnotările brute și 15 după verificarea măștii duplicate. Nu a rezultat o măsură completă nouă.
+
+Pe W-40, măștile capului 308 și tijei 176 au 141 de pixeli comuni. Capul indică grinda 249 și liniile suplimentare 382 și 383. Celelalte două capete, 309 și 310, indică aceeași grindă și tija 176. Capul 308 nu indică explicit nicio tijă. Discrepanța rămâne în scor. Suprapunerea singură nu dovedește intenția autorului.
+
+Ordinea de citire este folosită pentru reexaminare. Din propunerile noi de alterații, 72 corespund, 75 sunt incompatibile și 13 nu pot fi verificate. Restrângerea la prioritatea unică prin poziția pe portativ și contextul de după antet dă 41 de potriviri și un caz neverificabil. Pentru liniile izolate cu țintă unică sunt 28 de potriviri și 20 neverificabile. Aceste rezultate nu autorizează completarea automată. Din cele 119 cereri de reexaminare între portative, 76 includ un posibil deficit. Cererile pot aparține unor ipoteze alternative pentru același interval.
