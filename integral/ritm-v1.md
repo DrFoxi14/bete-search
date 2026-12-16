@@ -530,3 +530,28 @@ Citirea cu steag este o ipoteză. Semnalele și evenimentele anterioare rămân 
 Pe 15 pagini steagurile găsite cresc de la 166 la 170 din 262, cu 77 false. Capetele false scad de la 214 la 210. Tijele false scad de la 194 la 190 prin traseu și de la 199 la 195 prin segment. Legăturile cap–tijă neverificabile scad de la 235 la 231 prin traseu. Toate potrivirile anterioare de capete, tije, grinzi, bare, puncte, steaguri și linii suplimentare se păstrează. Controlul fără steag păstrează 1922/1922 observații. Comparația brută rămâne la 17 intervale condiționale, respectiv 18 după reunirea măștilor identice.
 
 Auditul `node integral/score-flag-domain-audit.js` compară pe fiecare tijă din referință semnele de durată ale capetelor cu steag, inclusiv capetele mici. Dintre 221 tije, 170 au o potrivire cu proprietarii ceruți. Citirea adnotată se află între opțiunile păstrate pentru 141, față de 137 anterior. Toate cele 141 erau disponibile înainte de filtrarea opțiunilor și niciuna nu a fost exclusă. Această verificare nu dovedește unicitatea citirii. Din cele 80 de cazuri rămase, 51 nu au potrivire completă, 18 nu au nicio propunere de steag sau grindă, 4 au o grindă propusă și 7 au deja cel puțin un steag. Inventarul este în `data/int-results/score-pen-flag-joint/flag-domain.json`.
+
+### Ramuri întoarse, urme fragmentate și tije fără capăt liber marcat
+
+După pen-flag-joint, comanda `sh integral/pen-flag-recovery.sh` reproduce cele trei etape, analizele și comparațiile pentru fiecare etapă. Fiecare test sintetic are 48 de configurații și include controale negative.
+
+1. **pen-flag-return-tip** urmărește două trasee de la capetele propuse către o masă comună sau o joncțiune unde una dintre ramuri continuă prin capătul celeilalte. Rândurile întâlnite de ramură trebuie să formeze o parte finală strictă, nevidă, a succesiunii întâlnite de tijă. Proprietarii alternativi, nota retrasă și citirea ritmică anterioară se păstrează în istoric. Citirea cu steag rămâne condițională. Pe W37 și W46 dispar trei capete și trei tije false.
+2. **pen-flag-stitch** urmărește de la vârful tijei fragmente care formează o ramură cu capăt liber. Traseul și tija trebuie să întâlnească în ordine aceleași rânduri de la vârf până la ultimul contact al ramurii. Pe W46, o muchie comună cu un rând unește fragmentele. Ambele capete ale muchiei trebuie să fie incidente cu același rând. Muchia rămâne pe portativ și apare în dovada traseului.
+3. **pen-flag-shared-end** tratează tije fără marcaje de capăt în graf. Identifică traseul prin primitiva tijei, verifică poziția capului în cadrul portativului și caută un al doilea traseu către aceeași masă. Ramura trebuie să întâlnească ultimele rânduri ale tijei în aceeași ordine. La W05, două eșantioane din afara măștii steagului sunt pe linia portativului. Auditul cere ca fiecare muchie a ramurii să intersecteze steagul și verifică individual toate eșantioanele din afara lui. Celelalte două etape păstrează verificarea strictă a fiecărui eșantion în masca steagului.
+
+| Etapă | Pagină | Cap | Tijă | Steag | Eșantioane în mască |
+|---|---|---:|---:|---:|---:|
+| 102 | W37 | 340 | 334 | 341 | 51/51 |
+| 102 | W46 | 93 | 349 | 647 | 29/29 |
+| 102 | W46 | 94 | 350 | 648 | 37/37 |
+| 103 | W33 | 580 | 597 | 573 | 66/66 |
+| 103 | W46 | 58 | 317 | 629 | 80/80 |
+| 103 | W46 | 59 | 318 | 630 | 76/76 |
+| 104 | W05 | 122 | 333 | 430 | 61/63 |
+| 104 | W45 | 28 | 187 | 438 | 28/28 |
+
+Identificatorii sunt ai adnotărilor și sunt folosiți exclusiv la evaluare. Eșantioanele sunt puncte de pe muchii, nu un număr de pixeli distincți. Pe 15 pagini sunt găsite 178/262 steaguri față de 170 inițial, cu 77 false în ambele rulări. Rămân 207 capete false și 187 tije false prin traseu, respectiv 192 tije false prin segment. Numărul legăturilor cap–tijă neverificabile prin traseu scade de la 231 la 228. Rămâne relația disputată de pe W40.
+
+Controlul pe 221 de tije cu steag păstrează citirea de referință ca opțiune pentru 149, față de 141 înainte. Dintre cele 72 rămase, 51 nu au potrivire completă a proprietarilor, 10 nu au propuneri de steag sau grindă, 4 au o propunere de grindă și 7 au o propunere de steag. Controlul separat fără steag păstrează 1922/1922 observații. Nu a crescut numărul intervalelor ritmice verificate condiționat. Acesta rămâne 17 în evaluarea brută și 18 după reunirea măștilor identice. Testul Pen Test al nucleului C++ păstrează 86/86 la m.onest și matricele de referință.
+
+**Steaguri reunite în aceeași propunere.** `node integral/pen-flag-bundle-audit.js` verifică trăsăturile individuale ale fiecărui semnal, folosind numai proprietari cap–tijă confirmați. Pe W21 la tija de referință 314 și pe W38 la tijele 305 și 284 există trăsături atribuite integral unor măști diferite ale aceleiași note. Nivelul propus este unu, doi, respectiv unu. Aceste constatări nu adaugă steaguri la scor. Auditul scrie identificatorii și numărul eșantioanelor în `data/int-results/integral-pen-flag-shared-end/bundles.json`. Separarea în motor necesită o dovadă independentă de măștile de referință.

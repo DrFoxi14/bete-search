@@ -4,9 +4,9 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {candidates,apply}=require('./pen-flag-joint')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const stages=['pen-bar-overlap','pen-flag-joint']
+const stages=require('./pen-flag-stages').comparison(process.argv.slice(2))
+const {candidates,apply}=require('./'+stages[1])
 const {parse,maskAt}=require('../tools/muscima/mung')
 const delta={heads:0,stems:0,addedFlags:0,unverifiable:0}
 assert.equal(pages.length,15)
@@ -19,18 +19,22 @@ for(const page of pages){
 		delete input.brain
 	}
 	assert.deepEqual(input,after)
-	const model=read('score-pen-flag-joint/'+page+'.fill')
-	const retired=read('score-pen-flag-joint/'+page+'.retired')
-	const evidence=read('score-pen-flag-joint/'+page+'.evidence')
-	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const model=read('score-'+stages[1]+'/'+page+'.fill')
+	const retired=read('score-'+stages[1]+'/'+page+'.retired')
+	const evidence=read('score-'+stages[1]+'/'+page+'.evidence')
+	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	for(const p of proofs){
+		const owner=evidence.find(q=>q.stem===p.stem)
+		assert.equal(owner.duration,null)
+		assert(owner.options.some(q=>!q.flag))
+		if(stages[1]==='pen-flag-stitch'||stages[1]==='pen-flag-shared-end'){
+			assert.deepEqual(input.relations.links,read('integral-'+stages[0]+'/'+page).relations.links)
+			continue
+		}
 		assert(retired.some(q=>q.flagOwner===p.stem&&q.event.stem===p.other))
 		assert(model.open.some(q=>q.staff===p.staff&&q.reason==='note-or-flag'&&q.ref===p.other))
 		assert(!model.vars.some(q=>q.kind==='stem'&&q.ref===p.other))
-		const owner=evidence.find(q=>q.stem===p.stem)
-		assert.equal(owner.duration,null)
 		assert.equal(owner.priorFlagOwner.stem,p.stem)
-		assert(owner.options.some(q=>!q.flag))
 	}
 	delta.addedFlags+=proofs.length
 	for(const useInkPaths of [true,false]){
@@ -58,7 +62,15 @@ for(const page of pages){
 			}
 			const mark=flags.find(n=>n.cls.startsWith('flag8th'))
 			const points=p.arm.edges.flatMap(k=>after.res.graph.edges[k].points)
-			assert(points.length&&points.every(([x,y])=>maskAt(mark,Math.round(x),Math.round(y))))
+			const inside=([x,y])=>maskAt(mark,Math.round(x),Math.round(y))
+			const outside=points.filter(q=>!inside(q))
+			assert(points.length)
+			if(stages[1]==='pen-flag-shared-end'){
+				assert(p.arm.edges.every(k=>after.res.graph.edges[k].points.some(inside)))
+				const rows=nodes.filter(n=>n.cls==='staffLine')
+				for(const [x,y] of outside)assert(rows.some(n=>maskAt(n,Math.round(x),Math.round(y))))
+				if(useInkPaths&&outside.length)console.log(page,'outside flag on staff line',outside)
+			}else assert.equal(outside.length,0)
 			const event=evidence.find(q=>q.stem===p.stem)
 			const dots=h.out.filter(i=>byId.get(i).cls==='augmentationDot').length
 			assert(event.options.some(q=>q.flag===flags.length&&!q.count&&!q.hollow&&q.d===dots))

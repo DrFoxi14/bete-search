@@ -5,7 +5,8 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir=process.argv.includes('--pen-flag-joint')?'data/int-results/integral-pen-flag-joint':'data/int-results/integral-pen-bar-overlap'
+const stage=['pen-flag-shared-end','pen-flag-stitch','pen-flag-return-tip','pen-flag-joint'].find(k=>process.argv.includes('--'+k))||'pen-bar-overlap'
+const dir='data/int-results/integral-'+stage
 const records=[],counts={},shared={}
 for(const page of pages){
 	const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')

@@ -1,0 +1,58 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+for variant in --competing --stress --wide; do
+	node integral/pen-scenes-test.js --junction --terminal "$variant"
+done
+node integral/score-row-rest-domain-test.js
+node integral/pen-bar-link-test.js
+node integral/pen-bar-chain-test.js
+node integral/pen-gap-turn-test.js
+node integral/pen-cross-sign-test.js
+node integral/pen-fork-turn-test.js
+node integral/pen-row-bend-test.js
+node integral/pen-loose-fork-test.js
+node integral/pen-beam-cell-test.js
+node integral/pen-opposed-tip-test.js
+node integral/pen-flag-window-test.js
+node integral/pen-paired-leaves-test.js
+node integral/pen-flag-return-mass-test.js
+node integral/pen-flat-neighbor-test.js
+node integral/pen-shaft-end-test.js
+node integral/pen-row-circuit-test.js
+node integral/pen-interstaff-mark-test.js
+node integral/pen-radial-mark-test.js
+node integral/pen-row-stack-test.js
+node integral/pen-row-bridge-rest-test.js
+node integral/pen-bar-overlap-test.js
+node integral/pen-flag-joint-test.js
+node integral/pen-flag-return-tip-test.js
+node integral/pen-flag-stitch-test.js
+node integral/pen-flag-shared-end-test.js
+for stage in pen-flag-return-tip pen-flag-stitch pen-flag-shared-end; do
+	node integral/pen-flag-recovery-stage.js "$stage"
+	sh integral/score-incidence.sh "--$stage"
+	node integral/score-shared-voices-stage.js "--$stage"
+	node integral/score-time-audit.js "--$stage"
+	node integral/score-ordered-stage.js "--$stage"
+	node integral/pen-flag-joint-audit.js "--$stage"
+	node integral/score-flag-domain-audit.js "--$stage"
+	node integral/pen-unverified-audit.js "--$stage"
+	node integral/score-joint-reading-test.js
+	node integral/score-uniform-test.js
+	node integral/score-coexist-test.js
+	node integral/score-flag-choice-test.js
+	node integral/score-coexist-stage.js "--$stage" --single-tracks --uniform
+	node integral/score-ink-reference-test.js
+	node integral/score-coexist-audit.js "--$stage" --compare-ink
+	node integral/score-partial-test.js
+	node integral/score-partial-stage.js "--$stage"
+	node integral/score-partial-audit.js "--$stage"
+	node integral/pen-note-context-test.js
+	node integral/score-note-context-stage.js "--$stage"
+	node integral/score-note-context-audit.js "--$stage"
+	node integral/score-gap-voices-test.js
+	node integral/score-gap-voices-stage.js "--$stage"
+	node integral/score-gap-voices-audit.js "--$stage"
+done
+node integral/pen-flag-bundle-audit.js

@@ -41,8 +41,8 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 				if(!event)throw Error('Missing interstaff event')
 				retired.push({bars:t.bars,event})
 			}
-			for(const t of r.signals.filter(t=>t.source==='pen-flag-joint')){
-				const prior=history('pen-bar-overlap')
+			for(const t of r.signals.filter(t=>t.source==='pen-flag-joint'||t.source==='pen-flag-return-tip')){
+				const prior=history(t.source==='pen-flag-joint'?'pen-bar-overlap':'pen-flag-joint')
 				const event=prior.find(e=>e.stem===t.proof.other)
 				const owner=result.find(e=>e.stem===t.proof.stem)
 				if(!event||!owner)throw Error('Missing competing flag event')

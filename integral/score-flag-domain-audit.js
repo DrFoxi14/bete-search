@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const stages=['pen-bar-overlap','pen-flag-joint']
+const stages=require('./pen-flag-stages').comparison(process.argv.slice(2))
 const root='data/int-results/'
 const counts=stages.map(()=>({total:0,matched:0,available:0,retained:0}))
 const gained=[],missing=[],inventory={}

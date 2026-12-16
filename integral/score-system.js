@@ -26,7 +26,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const points=[...t.prior.heads.map(U),...r.barlines.filter(b=>t.bars.includes(b.id)).map(b=>b.U)]
 		for(const id of t.staves)block(id,'bar-or-note',t.proof.stem,points)
 	}
-	for(const t of r.signals.filter(t=>t.source==='pen-flag-joint')){
+	for(const t of r.signals.filter(t=>t.source==='pen-flag-joint'||t.source==='pen-flag-return-tip')){
 		const group=[t.proof.stem,...t.proof.peers].map(id=>r.stems.find(s=>s.id===id))
 		const points=[...t.prior.heads,...group.flatMap(s=>s.heads.map(i=>heads.get(i)))].map(U)
 		block(t.proof.staff,'note-or-flag',t.proof.other,points)

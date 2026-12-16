@@ -79,15 +79,15 @@ function candidates({res,relations:r},im){
 	}
 	return out.filter(p=>!out.some(q=>q!==p&&[p.stem,p.other].some(i=>i===q.stem||i===q.other||q.peers.includes(i))))
 }
-function apply({relations:r},p){
+function apply({relations:r},p,source='pen-flag-joint'){
 	const prior=retire(r,{stems:[p.other],heads:[p.inner]})
 	const h=r.heads.find(q=>q.id===p.head)
 	prior.ownerHead=structuredClone(h)
 	h.duration=null
 	h.hypothesis=true
-	const source='pen-flag-joint',kind='trăsătură',id=1+Math.max(-1,...r.unexplained.map(q=>q.id))
+	const kind='trăsătură',id=1+Math.max(-1,...r.unexplained.map(q=>q.id))
 	r.unexplained.push({id,kind,source,edges:p.arm.edges,staves:[p.staff],lineIds:prior.stems[0].lineIds,
-		touches:{stems:[p.stem],heads:[],barlines:[],rows:[],masses:[p.mass],beams:[],strokes:[]},hypothesis:true})
+		touches:{stems:[p.stem],heads:[],barlines:[],rows:[],masses:p.mass===undefined?[]:[p.mass],beams:[],strokes:[]},hypothesis:true})
 	if(p.interior!==undefined){
 		const flag=r.signals.find(t=>t.kind==='steag-ambiguu'&&t.stems.includes(p.stem))
 		prior.interior=structuredClone(flag)

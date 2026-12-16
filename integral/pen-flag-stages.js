@@ -1,0 +1,13 @@
+'use strict'
+const stages=['pen-bar-overlap','pen-flag-joint','pen-flag-return-tip','pen-flag-stitch','pen-flag-shared-end']
+function pair(stage){
+	const i=stages.indexOf(stage)
+	if(i<=0)throw Error('Unknown flag recovery stage')
+	return [stages[i-1],stage]
+}
+function comparison(args){
+	if(!args.length)return pair('pen-flag-joint')
+	if(args.length!==1||!args[0].startsWith('--'))throw Error('Expected one flag recovery stage')
+	return pair(args[0].slice(2))
+}
+module.exports={pair,comparison}
