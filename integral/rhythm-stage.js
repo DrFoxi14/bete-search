@@ -20,6 +20,12 @@ for(const page of pages){
 	}
 	const result=projection(base.relations,current.relations,closures)
 	const output=['-exterior-beams','-exterior-arms','-row-beam-hooks','-gap-fork','-gap-mass','-gap-row','-gap-interval','-gap-chord','-flag-row-cycle','-flag-conflicts'].includes(suffix)?require('./exterior-readings').exteriorReadings(ctx,im,result):result
-	if(suffix==='-flag-conflicts')output.beamDomains=require("./beam-domains").domains(ctx.r,output.groups)
+	if(suffix==='-flag-conflicts'){
+		const {domains}=require('./beam-domains')
+		output.beamDomains=domains(ctx.r,output.groups)
+		const ids=output.beamDomains.flatMap(d=>d.beams.filter(b=>d.solutions.some(q=>!q.required.includes(b.id))).map(b=>b.id))
+		const paths=require('./beam-port-paths').paths(ctx,im,ids)
+		output.inkDomains=domains(ctx.r,output.groups,paths)
+	}
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(output,null,'\t'))
 }

@@ -21,10 +21,12 @@ for(let trial=0;trial<500;trial++){
 		if(random(2))s.counts.push(Math.max(0,k-1))
 	}
 	check(stems,bars)
+	check(stems,bars,null,bars.filter(b=>(b.id+trial)%3===0).map(b=>b.id))
 }
 const dense=solve([0,1].map(id=>({id,counts:[35]})),Array.from({length:70},(_,id)=>({id,stems:[0,1]})))
 assert.equal(dense.ways,'112186277816662845432')
 assert.deepEqual(dense.solutions[0].required,[])
 assert.equal(dense.solutions[0].possible.length,70)
 assert.throws(()=>solve([{id:0,counts:[1]},{id:1,counts:[1]}],[{id:1,stems:[0,0]}]))
-console.log('500 exhaustive comparisons and 70-beam multiplicity OK')
+assert.throws(()=>solve([{id:0,counts:[1]},{id:1,counts:[1]}],[],[7]))
+console.log('1000 exhaustive comparisons and 70-beam multiplicity OK')

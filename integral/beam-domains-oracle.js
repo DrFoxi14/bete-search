@@ -3,16 +3,17 @@ const assert=require('assert/strict')
 const {solve}=require('./beam-domains')
 
 // Independent exhaustive oracle for small systems.
-function check(stems,bars,observed){
-	const result=solve(stems,bars),expected=new Map()
+function check(stems,bars,observed,required=[]){
+	const result=solve(stems,bars,required),expected=new Map()
 	if(observed){
 		assert.deepEqual(observed.solutions,result.solutions)
 		assert.equal(observed.ways,result.ways)
 	}
 	assert(bars.length<31,'bit mask overflow in exhaustive test')
-	assert.deepEqual(result,solve([...stems].reverse(),[...bars].reverse().map(b=>({...b,stems:[...b.stems].reverse()}))))
+	assert.deepEqual(result,solve([...stems].reverse(),[...bars].reverse().map(b=>({...b,stems:[...b.stems].reverse()})),[...required].reverse()))
 	for(let mask=0;mask<2**bars.length;mask++){
 		const chosen=bars.filter((_,k)=>mask&(1<<k))
+		if(required.some(i=>!chosen.some(b=>b.id===i)))continue
 		const counts=stems.map(s=>chosen.filter(b=>b.stems.includes(s.id)).length)
 		if(stems.some((s,i)=>!s.counts.includes(counts[i])))continue
 		const seen=new Set([stems[0].id])

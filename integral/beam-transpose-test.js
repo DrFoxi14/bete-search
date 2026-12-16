@@ -6,7 +6,8 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const fill=process.argv.includes('--fill-chords')
-const stage=fill?{prior:'repeat-pairs'}:require('./beam-stages').select('beam-closed-end')
+const ports=process.argv.includes('--beam-ports')
+const stage=ports?{prior:'flag-conflicts'}:fill?{prior:'repeat-pairs'}:require('./beam-stages').select('beam-closed-end')
 const {prior}=stage
 const swap=([x,y])=>[y,x]
 const point=t=>Object.assign(t,{x:t.y,y:t.x})
@@ -15,7 +16,11 @@ for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
 	const {res:{graph:g,lines},relations:r}=input
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const detect=fill?(ctx,image)=>{
+	const detect=ports?(ctx,image)=>{
+		const {beamDomains}=require('../data/int-results/integral-rhythm-flag-conflicts/'+page+'.json')
+		const ids=beamDomains.flatMap(d=>d.beams.filter(b=>d.solutions.some(q=>!q.required.includes(b.id))).map(b=>b.id))
+		return require('./beam-port-paths').paths(ctx,image,ids)
+	}:fill?(ctx,image)=>{
 		const base=require('../data/int-results/integral-rhythm-repeat-pairs/'+page+'.json')
 		const result=require('./fill-chords').extend(ctx,image,base)
 		return [...result.chords,...result.groups.slice(base.groups.length)]

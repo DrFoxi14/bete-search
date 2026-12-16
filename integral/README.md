@@ -2381,3 +2381,11 @@ Pe cele 15 pagini V1 sunt 11 grupuri eligibile, cu 37 de tije. Trei grupuri admi
 Concluziile depind de proprietarii capetelor, de păstrarea contactelor fiecărei grinzi ca întreg, de conexitatea grupului și de citirea capetelor ca pline. Câmpul `unsupported` păstrează numărătorile care ar cere alt graf sau alte domenii. Nicio poziție, voce, durată finală sau măsură nu se completează prin presupunere.
 
 Enumerarea independentă verifică fiecare grup V1 și 500 de sisteme sintetice, inclusiv cazuri fără soluție. Un sistem sintetic cu 70 de grinzi verifică multiplicitatea exactă dincolo de precizia Number. Numărul de stări poate crește exponențial pentru incidențe distincte.
+
+### Drumuri proprii între tijele unui grup
+
+În `sh integral/flag-conflicts.sh`, `beamDomains` păstrează rezultatul pentru graful inițial. `inkDomains` aplică separat ipoteza că o porțiune exclusivă dintr-un drum între tije trebuie explicată de grinda care o revendică. La nivelul relațiilor se verifică drumul unic de la capătul fiecărei tije la primul contact, fără folosirea muchiilor grinzilor ca tijă. Un singur traseu de grindă trebuie să treacă prin toate contactele distincte. Se cere cel puțin o muchie fără etichetă de rând sau alt proprietar cunoscut și cerneală continuă pe original. Solverul impune aceste grinzi numai în a doua lectură. O interpretare neinventariată a cernelii poate schimba această concluzie.
+
+Pe 15 pagini V1, patru trasee au trecut verificarea. Eșantioanele proprii în măștile adnotate sunt 21/21 pe W-45, 66/74 și 65/65 pe W-47, 17/18 pe W-48. Toți proprietarii sunt confirmați. Dintre cele 11 grupuri cu 37 de tije, șase au acum vector unic în loc de trei. Valorile de bază unanime cresc de la 20 la 27, toate corecte față de referință. Zece rămân ambigue. Rezultatele rămân separate de cele 157 de evenimente și nu impun durate finale.
+
+`data/int-results/beam-port-audit.json` conține comparația. Enumerarea independentă verifică ambele modele pe cele 11 grupuri și 500 de sisteme sintetice cu și fără grinzi obligatorii. Testele acoperă 33 de întreruperi, atribuiri concurente, eliminarea fiecărei incidențe, inversări și transpunerea celor 15 pagini.

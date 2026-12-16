@@ -19,7 +19,8 @@ for(const page of pages){
 		}
 		return {trace,e,input:read(dir),rhythm}
 	})
-	const {beamDomains,...projection}=next.rhythm
+	const {beamDomains,inkDomains,...projection}=next.rhythm
+	assert.deepEqual(inkDomains,require('./beam-domains').domains(next.input.relations,projection.groups,inkDomains.flatMap(d=>d.paths)))
 	assert.deepEqual(beamDomains,require('./beam-domains').domains(next.input.relations,projection.groups))
 	next.rhythm=projection
 	assert.deepEqual(next.trace,old.trace)
