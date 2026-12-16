@@ -5,6 +5,12 @@ const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {beam}=require('./beam-record')
 const {prior,name,detect}=require('./beam-stages').select('port-hooks')
+const notes={
+	'port-hooks':'Ramură terminală pe masa comună tijei, grinzii și rândului.',
+	'circuit-hooks':'Ramură terminală pe un rând cu traseu independent între tije.',
+	'return-hooks':'Ramură care întâlnește rândul între două tije.',
+	'paired-cycle-hooks':'Ramură comună circuitelor prin rând și prin grinda principală.'
+}
 const root='data/int-results/integral-',dir=root+name
 fs.mkdirSync(dir,{recursive:true})
 for(const page of pages){
@@ -16,7 +22,7 @@ for(const page of pages){
 		const records=r.unexplained.filter(u=>u.kind==='trăsătură'&&p.records.includes(u.id))
 		const before=structuredClone({stem:s,heads,records})
 		r.beams.push({...beam(ctx.raw,id,p.line,[s.id]),edges:p.body,strokes:p.records})
-		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:name==='circuit-hooks'?'joint':'mass'})
+		r.links.beamStem.push({stemId:s.id,beamId:id,hypothesis:true,contact:['circuit-hooks','paired-cycle-hooks'].includes(name)?'joint':'mass'})
 		s.alternatives=[...s.alternatives||[],{beamCount:s.beamCount,beams:[...s.beams]}]
 		s.beams.push(id)
 		s.beamCount=s.beams.length
@@ -25,7 +31,7 @@ for(const page of pages){
 		for(const u of records)u.touches.beams.push(id)
 		r.signals.push({kind:p.shared?'grindă-ambiguă':'ramură-la-grindă',heads:[...s.heads],stems:[s.id],beams:[id],
 			hypothesis:true,proof:p,before,reservedLines:[p.line],
-			note:p.shared?'Rândul și grinda principală ating aceeași joncțiune a tijei vecine. Incidența rămâne deschisă.':name==='return-hooks'?'Ramură care întâlnește rândul între două tije. Durata rămâne deschisă.':name==='circuit-hooks'?'Ramură terminală pe un rând cu traseu independent între tije. Durata rămâne deschisă.':'Ramură terminală pe masa comună tijei, grinzii și rândului. Numărul de grinzi și durata rămân condiționate de lectura grupului.'})
+			note:p.shared?'Rândul și grinda principală ating aceeași joncțiune a tijei vecine. Incidența rămâne deschisă.':notes[name]+' Durata rămâne deschisă.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))

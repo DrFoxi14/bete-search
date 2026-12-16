@@ -4,7 +4,8 @@ const root='../data/int-results/'
 const read=s=>require(root+s+'.json')
 const prior=read('rhythm-census-flank-dots')
 const stages=['port-hooks','circuit-hooks']
-if(process.argv.includes('--return-hooks'))stages.push('return-hooks')
+if(process.argv.includes('--return-hooks')||process.argv.includes('--paired-cycle-hooks'))stages.push('return-hooks')
+if(process.argv.includes('--paired-cycle-hooks'))stages.push('paired-cycle-hooks')
 const next=read('rhythm-census-'+stages.at(-1))
 const gained=[]
 const changes=stages.flatMap(s=>read(s).report)
