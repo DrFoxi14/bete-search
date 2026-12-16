@@ -1638,3 +1638,26 @@ Două din cele patru diferențe de număr provin din eliminarea duplicatelor, ce
 Se rulează `sh integral/beam-bridge-splice.sh` după `beam-row-fork`. Îmbinarea fără bifurcații se aplică și când fragmentele au deja o grindă în comun în același grup sau sunt menționate împreună într-o punte deschisă, fără grinzi atribuite. Se păstrează o singură incidență pentru fiecare pereche tijă–grindă. Istoricul păstrează inclusiv pozițiile înregistrărilor duplicate.
 
 Pe W-05 și W-37 duplicatele scad cu câte unul, la 16 în total pe V1. Sunt acoperite aceleași 2 182 tije. Pe W-05 se elimină o înregistrare repetată a aceleiași legături corecte. Rămân 1 556 relații tijă–grindă distincte, iar înregistrările cu număr incompatibil scad de la 249 la 247 prin eliminarea duplicatelor. Pe W-37, capul 381 rămâne separat de tija 527 printr-un gol. Grupul are nevoie de o analiză comună a celor două grinzi. Sunt complete structural 289 de grupuri. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic. Cele șase tăieturi simulate și introducerea unei ramuri concurente resping îmbinarea.
+
+### Contur închis de două grinzi și cap atribuit extremității opuse
+
+Se rulează `sh integral/beam-closed-end.sh` după `beam-bridge-splice`. Două trasee distincte ajung la aceeași masă de cerneală. O față delimitată de ambele trasee explică de ce interpretarea anterioară admitea un cap gol. Continuitatea prin masă trebuie să fie verificabilă pe imagine, inclusiv prin muchiile interne ale conturului. La fiecare joncțiune interioară, o singură ramură trebuie să ajungă la traseul pereche în aceeași ordine. La marginea opusă, o tijă continuă până la unul dintre trasee. Celălalt se termină liber.
+
+Pentru a reatribui capul de la extremitatea comună, detectorul cere o singură bifurcație izolată dincolo de capătul opus al tijei. Două brațe continuă unul prin celălalt și încadrează acel capăt în ordinea portativului. Ramura rămasă furnizează localizarea propusă. Interpretarea veche este păstrată. Nicio durată nouă nu se emite.
+
+Pe W-37, capul 392 și linia suplimentară 538 înlocuiesc interpretarea masei ca un cap de notă. Grinzile 530 și 531 aparțin aceluiași grup de patru tije. Din opt perechi tijă–grindă adnotate, șase au pixeli comuni, una are pixeli adiacenți și una are măști disconexe. Ultima relație, între tija 374 și grinda 531, rămâne ipotetică peste un gol. Auditul verifică toate cele opt perechi și reconstituie starea anterioară.
+
+| V1, 15 pagini | După îmbinări | După analiza conturului |
+|---|---:|---:|
+| Capete principale din 2 542 | 2 252 | 2 253 |
+| Localizări false de capete | 348 | 347 |
+| Linii suplimentare din 717 | 335 | 336 |
+| Legături cap–tijă din 2 540 | 2 224 | 2 225 |
+| Grinzi din 703 | 567 | 569 |
+| Legături tijă–grindă din 1 902 | 1 556 | 1 564 |
+| Număr de grinzi incompatibil cu referința | 247 | 243 |
+| Grupuri complete structural din 471 | 289 | 290 |
+
+Rămân 8 legături cap–tijă greșite și 16 legături tijă–grindă greșite. În grupurile cu grinzi mai lipsesc 77 de capete, 9 tije și 8 legături între simboluri deja localizate. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate.
+
+Cele 19 întreruperi simulate ale cernelii retrag propunerea. Același lucru se întâmplă la pierderea conturului, introducerea unei a doua conexiuni între trasee sau revendicarea masei de către alt simbol. Testul de transpunere a axelor aplică aceeași transformare bitmapului, cadrului portativului și coordonatelor citite din graf. Pe toate cele 15 pagini cele două etape produc aceleași propuneri după transformarea inversă. Testul acoperă stratul relațiilor. Nu reexecută extracția primitivelor dintr-o imagine rotită.
