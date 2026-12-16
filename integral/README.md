@@ -1661,3 +1661,26 @@ Pe W-37, capul 392 și linia suplimentară 538 înlocuiesc interpretarea masei c
 Rămân 8 legături cap–tijă greșite și 16 legături tijă–grindă greșite. În grupurile cu grinzi mai lipsesc 77 de capete, 9 tije și 8 legături între simboluri deja localizate. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate.
 
 Cele 19 întreruperi simulate ale cernelii retrag propunerea. Același lucru se întâmplă la pierderea conturului, introducerea unei a doua conexiuni între trasee sau revendicarea masei de către alt simbol. Testul de transpunere a axelor aplică aceeași transformare bitmapului, cadrului portativului și coordonatelor citite din graf. Pe toate cele 15 pagini cele două etape produc aceleași propuneri după transformarea inversă. Testul acoperă stratul relațiilor. Nu reexecută extracția primitivelor dintr-o imagine rotită.
+
+### Grupuri ale căror tije folosesc aceeași primitivă
+
+Se rulează `sh integral/beam-shaft-pair.sh` după `beam-closed-end`. O pereche de fragmente pe aceeași primitivă poate fi interpretată drept o tijă când masa terminală continuă printr-o trăsătură independentă până la capătul liber al altei tije. Se cere o singură cale pe primitiva inițială până la îmbinare. Pixelii masei terminale trebuie să lege cele două noduri ale contactului. O atribuire concurentă retrage propunerea. Semnalele și înregistrările anterioare sunt păstrate pentru restaurarea exactă a intrării.
+
+Pe W-01, masa dintre fragmente este distinctă de masa terminală. Are cerneală continuă până la ambele porțiuni ale tijei. Rezultă un acord cu capetele 0 și 130, tija 131 și grinda 263 comună cu tija 132. O ramură liberă la trecerea tijei recuperează linia suplimentară 367. Citirea celeilalte linii suplimentare rămâne deschisă. Fragmentele neatribuite păstrează proveniența și contactele prin noduri comune.
+
+Pe W-38, fragmentele au deja un nod comun. O ramură cu extremitate liberă pornește din acel nod. Grinda parțială 373 aparține tijei 281. Grinda 374 leagă tijele 281 și 282. Pe ambele pagini toate cele cinci asocieri noi au măști de referință conectate.
+
+| V1, 15 pagini | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 290 | 292 |
+| Capete principale din 2 542 | 2 253 | 2 254 |
+| Localizări false de capete | 347 | 345 |
+| Duplicate de tijă | 16 | 14 |
+| Grinzi din 703 | 569 | 572 |
+| Grinzi false | 35 | 31 |
+| Linii suplimentare din 717 | 336 | 337 |
+| Legături cap–tijă din 2 540 | 2 225 | 2 226 |
+| Legături tijă–grindă din 1 902 | 1 564 | 1 569 |
+| Număr de grinzi incompatibil cu referința | 243 | 237 |
+
+Sunt păstrate cele 2 182 tije distincte, cu 321 de localizări false. Rămân 8 legături cap–tijă greșite și 16 legături tijă–grindă greșite. În grupurile cu grinzi mai lipsesc 76 de capete, 9 tije și 8 legături între simboluri localizate. Auditul verifică toate grupurile anterior complete, toate asocierile recuperate anterior și restaurarea intrării. Cele 24 de întreruperi simulate retrag propunerea afectată. Inversarea ordinii muchiilor și transpunerea axelor în stratul relațiilor păstrează rezultatul. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic, fără erori observate. Nu s-au emis durate pentru cele două grupuri noi.
