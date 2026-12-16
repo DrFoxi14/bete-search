@@ -70,5 +70,19 @@ for(let a=1;a<16;a++)for(let b=1;b<16;b++){
 		systems:[{bars:[0,1],sides:[0],common:[{ticks:'1'}]},{bars:[1,2],sides:[1],common:[{ticks:'1'}]}]}
 	const result=timeline(test,{staves:[]}).chains[0].solutions
 	assert.equal(result.length,Number(expected.length>0))
-	if(result.length)assert.deepEqual(result[0].intervals.map(t=>t.witness[0]),expected[0])
+	if(!result.length)continue
+	assert.deepEqual(result[0].intervals.map(t=>t.witness[0]),expected[0])
+	assert.equal(result[0].optionTuples,String(expected.length))
+	for(const [i,t] of result[0].intervals.entries()){
+		assert.deepEqual(t.support,[[...new Set(expected.map(u=>u[i]))].sort((a,b)=>a-b)])
+	}
 }
+const binary=(id,times)=>({ids:[id],options:times.map((ticks,i)=>({ticks,picks:[i]}))})
+const linked={sides:[binary(0,['1','1']),binary(0,['1','2'])],
+	systems:[{bars:[0,1],sides:[0],common:[{ticks:'1'}]},{bars:[1,2],sides:[1],common:[{ticks:'1'},{ticks:'2'}]}]}
+const solutions=timeline(linked,{staves:[]}).chains[0].solutions
+assert.deepEqual(solutions.map(s=>s.intervals.map(t=>t.support[0])),[[[0],[0]],[[1],[1]]])
+assert.deepEqual(timeline(synthetic,{staves:[]}).chains[0].conflict,[0,1])
+const many=Array.from({length:60},(_,i)=>binary(i,['1','1']))
+const large={sides:many,systems:[{bars:[0,1],sides:many.map((_,i)=>i),common:[{ticks:'1'}]}]}
+assert.equal(timeline(large,{staves:[]}).chains[0].solutions[0].optionTuples,String(2n**60n))

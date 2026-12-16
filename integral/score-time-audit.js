@@ -1,0 +1,67 @@
+'use strict'
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {dir}=require('./score-source')
+const {clock}=require('./score-time')
+// Exhaustive comparison without the solver's boundary cache. Each local
+// option includes one representative partition, not all voice orderings.
+let vectors=0,tuples=0,conflicts=0
+function check(v,ids,links,solutions){
+	let found=0
+	const indices=ids.flatMap(i=>v.systems[i].sides)
+	function verify(intervals){
+		if(found&&!solutions)return
+		if(!clock(links,intervals))return
+		if(intervals.length<ids.length){
+			const s=v.systems[ids[intervals.length]]
+			for(const ticks of new Set(s.common.map(t=>t.ticks)))verify([...intervals,{bars:s.bars,ticks}])
+			return
+		}
+		const times=intervals.flatMap((t,j)=>v.systems[ids[j]].sides.map(()=>t.ticks))
+		const sets=indices.map(()=>new Set())
+		let count=0
+		function visit(used,path){
+			if(count&&!solutions)return
+			const k=path.length
+			if(k===indices.length){
+				count++
+				path.forEach((i,j)=>sets[j].add(i))
+				return
+			}
+			const s=v.sides[indices[k]]
+			for(const [i,t] of s.options.entries()){
+				if(t.ticks!==times[k]||s.ids.some((id,j)=>used.has(id)&&used.get(id)!==t.picks[j]))continue
+				visit(new Map([...used,...s.ids.map((id,j)=>[id,t.picks[j]])]),[...path,i])
+			}
+		}
+		visit(new Map(),[])
+		if(!count)return
+		found++
+		if(!solutions)return
+		const match=solutions.filter(u=>intervals.every((t,i)=>u.intervals[i].ticks===t.ticks))
+		assert.equal(match.length,1)
+		assert.equal(String(count),match[0].optionTuples)
+		assert.deepEqual(match[0].intervals.flatMap(t=>t.support),sets.map(s=>[...s].sort((a,b)=>a-b)))
+		tuples+=count
+		vectors++
+	}
+	verify([])
+	if(solutions)assert.equal(found,solutions.length)
+	return found
+}
+assert.equal(pages.length,15)
+for(const page of pages){
+	const v=JSON.parse(fs.readFileSync(dir+page+'.voices.json'))
+	for(const c of v.timeline.chains){
+		if(c.solutions.length){
+			check(v,c.ids,c.links,c.solutions)
+			continue
+		}
+		assert(c.conflict.every(i=>c.ids.includes(i)))
+		conflicts++
+		assert.equal(check(v,c.conflict,c.links),0)
+		for(const id of c.conflict)assert(check(v,c.conflict.filter(t=>t!==id),c.links)>0)
+	}
+}
+console.log({vectors,tuples,conflicts})

@@ -4,6 +4,7 @@
 // so a path through n ordered boundaries can fit inside one tick.
 function clock(order,intervals){
 	const bars=[...new Set([...order,...intervals.map(t=>t.bars)].flat())]
+	if(!bars.length)return {scale:"1",time:[]}
 	const scale=BigInt(bars.length+1),time=new Map(bars.map(i=>[i,0n]))
 	const edges=order.map(([a,b])=>[a,b,1n])
 	for(const {bars:[a,b],ticks} of intervals){
@@ -20,24 +21,64 @@ function clock(order,intervals){
 	}
 	return null
 }
-// A private variable never appears in another side of this chain.
-// At fixed elapsed time, keep the first witness for each assignment
-// on the shared variables. The original options remain in the model.
-function projections(sides,indices){
-	const uses=new Map()
-	for(const j of indices)for(const id of sides[j].ids)uses.set(id,(uses.get(id)||0)+1)
-	const result=new Map()
-	for(const j of indices){
-		const side=sides[j],times=new Map()
-		const shared=side.ids.flatMap((id,k)=>uses.get(id)>1?[k]:[])
-		for(const [i,t] of side.options.entries()){
-			if(!times.has(t.ticks))times.set(t.ticks,new Map())
-			const group=times.get(t.ticks),key=shared.map(k=>t.picks[k]).join()
-			if(!group.has(key))group.set(key,i)
+// For a fixed vector of durations, choices can be merged only if they
+// agree on every variable still visible to a later side. Cache that
+// boundary, counting all options and retaining their individual support.
+function assignments(sides,indices,times){
+	const last=new Map()
+	indices.forEach((j,k)=>sides[j].ids.forEach(id=>last.set(id,k)))
+	const memo=indices.map(()=>new Map()),support=indices.map(()=>new Set())
+	const options=indices.map((j,k)=>sides[j].options.flatMap((o,i)=>o.ticks===times[k]?[i]:[]))
+	function visit(k,used){
+		if(k===indices.length)return {count:1n,witness:[]}
+		const key=JSON.stringify([...used].sort(([a],[b])=>a-b))
+		if(memo[k].has(key))return memo[k].get(key)
+		const side=sides[indices[k]],result={count:0n}
+		const pending=new Map([...used].filter(([id])=>last.get(id)>k))
+		for(const i of options[k]){
+			const {picks}=side.options[i]
+			if(side.ids.some((id,j)=>used.has(id)&&used.get(id)!==picks[j]))continue
+			const next=new Map(pending)
+			side.ids.forEach((id,j)=>{if(last.get(id)>k)next.set(id,picks[j])})
+			const suffix=visit(k+1,next)
+			if(!suffix.count)continue
+			result.count+=suffix.count
+			support[k].add(i)
+			if(!result.witness)result.witness=[i,...suffix.witness]
 		}
-		result.set(j,times)
+		memo[k].set(key,result)
+		return result
 	}
-	return result
+	const {count,witness}=visit(0,new Map())
+	if(!count)return null
+	return {count:String(count),witness,support:support.map(s=>[...s].sort((a,b)=>a-b))}
+}
+function solveIntervals({systems,sides},ids,links,firstOnly=false){
+	const indices=ids.flatMap(i=>systems[i].sides),solutions=[]
+	function visit(k,intervals){
+		const proof=clock(links,intervals)
+		if(!proof)return
+		if(k===ids.length){
+			const times=intervals.flatMap((t,j)=>systems[ids[j]].sides.map(()=>t.ticks))
+			const result=assignments(sides,indices,times)
+			if(!result)return
+			let start=0
+			const resolved=intervals.map((t,j)=>{
+				const i=start
+				start+=systems[ids[j]].sides.length
+				return {...t,witness:result.witness.slice(i,start),support:result.support.slice(i,start)}
+			})
+			solutions.push({intervals:resolved,proof,optionTuples:result.count})
+			return
+		}
+		const s=systems[ids[k]]
+		for(const ticks of new Set(s.common.map(t=>t.ticks))){
+			visit(k+1,[...intervals,{bars:s.bars,ticks}])
+			if(firstOnly&&solutions.length)return
+		}
+	}
+	visit(0,[])
+	return solutions
 }
 function timeline(result,relations){
 	const {systems,sides}=result
@@ -61,42 +102,20 @@ function timeline(result,relations){
 			}
 			for(const j of all)if(systems[j].bars.some(b=>bars.has(b))||systems[j].sides.some(k=>sides[k].ids.some(v=>variables.has(v))))group.add(j)
 		}
-		const ids=[...group],links=order.filter(([a])=>bars.has(a)),solutions=[]
-		const projected=projections(sides,ids.flatMap(i=>systems[i].sides))
-		function visit(k,used,intervals){
-			if(k===ids.length){
-				const proof=clock(links,intervals)
-				if(proof)solutions.push({intervals,proof})
-				return !!proof
+		const ids=[...group],links=order.filter(([a])=>bars.has(a))
+		const solutions=solveIntervals(result,ids,links)
+		const chain={ids,links,solutions}
+		if(!solutions.length){
+			// Inclusion-minimal under the fixed order of the physical bars.
+			let core=ids.slice()
+			for(const i of ids){
+				const trial=core.filter(j=>j!==i)
+				if(!solveIntervals(result,trial,links,true).length)core=trial
 			}
-			const s=systems[ids[k]]
-			let found=false
-			for(const {ticks} of s.common){
-				const trial={bars:s.bars,ticks}
-				if(!clock(links,[...intervals,trial]))continue
-				const witness=[]
-				function assign(j,picks){
-					if(j===s.sides.length)return visit(k+1,picks,[...intervals,{...trial,witness:[...witness]}])
-					const side=sides[s.sides[j]]
-					const options=projected.get(s.sides[j]).get(ticks)
-					if(!options)return false
-					for(const a of options.values()){
-						const t=side.options[a]
-						if(side.ids.some((i,h)=>picks.has(i)&&picks.get(i)!==t.picks[h]))continue
-						const next=new Map(picks)
-						side.ids.forEach((v,h)=>next.set(v,t.picks[h]))
-						witness[j]=a
-						if(assign(j+1,next))return true
-					}
-					return false
-				}
-				if(assign(0,used))found=true
-			}
-			return found
+			chain.conflict=core
 		}
-		visit(0,new Map(),[])
-		chains.push({ids,links,solutions})
+		chains.push(chain)
 	}
 	return {unresolved,chains,scope:'locally-compatible-intervals',reconstructed:false}
 }
-module.exports={clock,timeline}
+module.exports={clock,timeline,solveIntervals}
