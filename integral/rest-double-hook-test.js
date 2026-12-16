@@ -76,7 +76,20 @@ for(const page of pages){
 				exit.lineIds=labels
 			}
 		}
-		if(name==='rest-row-hook'||name==='rest-inner-hook'||name==='rest-branch'){
+		if(name==='rest-terminal'){
+			const tip=g.nodes[c.proof.tip],saved=tip.pixels
+			cut(...saved[0])
+			tip.pixels=[]
+			reject()
+			tip.pixels=saved
+			const edge=g.edges.find(e=>e.id===c.proof.terminalEdge)
+			const k=edge.a===tip.id?0:edge.points.length-1
+			const point=edge.points[k]
+			edge.points[k]=edge.points[edge.points.length-1-k]
+			reject()
+			edge.points[k]=point
+		}
+		if(name==='rest-row-hook'||name==='rest-inner-hook'||name==='rest-branch'||name==='rest-terminal'){
 			const staff=r.staves.find(t=>t.id===c.staff)
 			const [a,b]=c.proof.levels.map(l=>Number(l.split('/')[1]))
 			const swap=()=>{[staff.rows[a],staff.rows[b]]=[staff.rows[b],staff.rows[a]]}

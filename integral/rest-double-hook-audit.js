@@ -61,11 +61,11 @@ for(const page of pages){
 			}
 			assert(c.proof.levels.every(l=>l.startsWith(mark.staff+'/')))
 		}
-		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
+		assert(mark.hypothesis&&mark.kind===(natural?'becar':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch','rest-terminal'].includes(name)?'pauză-optime':'pauză-șaisprezecime')&&mark.duration===null&&mark.id===signal.symbol)
 		const refs=c.heads.map(i=>x.heads.fp.find(f=>f.id===i).gt)
 		assert.equal(new Set(refs).size,1)
 		const ref=byId.get(refs[0])
-		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)?'rest8th':'rest16th')
+		assert.equal(ref.cls,natural?'accidentalNatural':['rest-fork-open','rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch','rest-terminal'].includes(name)?'rest8th':'rest16th')
 		assert(!accepted.has(ref.id))
 		accepted.add(ref.id)
 		const links=added.filter(t=>t.symbol===mark.id)
@@ -81,8 +81,21 @@ for(const page of pages){
 			return u>=0&&v>=0&&u<ref.w&&v<ref.h&&ref.mask[u+v*ref.w]
 		}
 		let contactStats
-		const samples=mark.edges.flatMap(i=>g.edges.find(e=>e.id===i).points)
-		if(['rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch'].includes(name)){
+		const samples=mark.edges.flatMap(i=>{
+			const e=g.edges.find(t=>t.id===i)
+			if(name!=='rest-terminal'||i!==c.proof.terminalEdge)return e.points
+			const tip=g.nodes[c.proof.tip]
+			assert.equal(tip.degree,1)
+			assert.equal(tip.pixels.length,1)
+			assert(e.a===tip.id||e.b===tip.id)
+			const points=e.points.slice(),k=e.a===tip.id?0:points.length-1
+			assert.deepEqual(points[k],[tip.x,tip.y])
+			contactStats={fittedInside:Boolean(inside(points[k])),rasterInside:Boolean(inside(tip.pixels[0]))}
+			points[k]=tip.pixels[0]
+			return points
+		})
+		if(name==='rest-terminal')assert(contactStats?.rasterInside)
+		if(['rest-mass-fork','rest-row-hook','rest-inner-hook','rest-branch','rest-terminal'].includes(name)){
 			const staff=y.clefTruth.find(a=>a.staff===mark.staff)
 			assert(staff?.strict&&ref.out.includes(staff.gt))
 			assert(samples.length&&samples.every(inside))
