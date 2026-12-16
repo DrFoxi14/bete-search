@@ -369,3 +369,18 @@ Reproducere cu `sh integral/pen-row-bridge-rest.sh` după etapa acordurilor. Dou
 Pe W-43, între barele 2 și 27, cele trei propuneri monofonice au deficit de 64 de unități. Referința indică o pauză de doime de 32 de unități. Semnul păstrează variantele 0, 32 și 64, fără durată afirmată. O selecție exclusiv după sincronizare ar elimina inclusiv varianta corectă cu punct de pe tija 139. Această excludere intermediară este detectată și blocată. Toate cele 1911 alternative verificabile fără steaguri rămân disponibile, inclusiv 27 protejate de excluderea condiționată. Suprapunerea vocilor și apartenența la portativ necesită investigație în continuare.
 
 Dintre cele 24 de intervale analizate, 17 sunt conforme cu datele brute, unul suplimentar numai cu masca duplicată reunită, două nu au ordine monofonică completă și patru nu au total comun. Semnul nou nu adaugă o măsură verificată.
+
+### Bară fragmentată și lectură condiționată pe trei voci
+
+Reproducere cu `sh integral/pen-bar-chain.sh` după etapa pauzei cu două joncțiuni. Un traseu este urmărit între două portative vecine de la primul până la ultimul rând, prin perechile de continuări ale joncțiunilor. Se admite schimbarea identificatorului primitivei pe drum. Auditul pe 15 pagini confirmă legătura suplimentară a barei 335 cu portativul 766 de pe W-43, prin separatorul 723. Cele zece contacte sunt ordonate, iar întreruperea oricărei muchii necesare retrage propunerea. Cele 24 de teste sintetice includ parcurgerea în ambele sensuri, rotații, înclinări și inversarea rândurilor.
+
+Acest rezultat schimbă interpretarea deficitului anterior. Între barele interne 2 și 27 erau două măsuri. Pauza 333 se află în 2–3. Cele trei valori propuse pentru ea rămân deschise și sistemul refuză în continuare o lectură completă a acestei măsuri, unde un portativ conține numai o propunere opțională. Deficitul de 64 calculat pe intervalul vechi nu mai poate servi la alegerea duratei pauzei. Noua incidență nu schimbă localizările sau domeniile independente. Sunt păstrate toate cele 1911 alternative disponibile în auditul fără steaguri, inclusiv 26 protejate de excluderea condiționată.
+
+În intervalul 3–27, proba separă o voce în spațiul dintre portative. Ipoteza folosește capete aflate între rândurile exterioare și tije care nu reintră în portativul de sus. Păstrează fiecare grup cu grinzi pe o singură voce. Ordinea fiecărei voci trebuie să fie strictă. Variantele compatibile cu ecuațiile de incidență și fără niveluri nelegate sunt verificate prin sume întregi. Motorul nu atribuie definitiv vocea intermediară unui portativ.
+
+| Total comun în unități de 1/16 din pătrime | Variante | Rezultatul auditului brut |
+|---|---:|---|
+| 64 | 1 | 6 + 4 + 5 evenimente, toate cele 20 de capete și duratele conforme |
+| 80 | 2 | Patru capete cu durată greșită în fiecare variantă |
+
+Ipoteza de metru constant față de intervalul anterior 4–1 selectează 64. Există măsuri intermediare nerezolvate. Datele brute confirmă inventarul, ordinea în fiecare voce, legăturile cu tijele, numerele de grinzi, punctele și duratele. Referința atribuie vocea intermediară portativului superior, inclusiv capul 96 de pe tija 358. Împărțirea exactă pe voci și momentele absolute nu au o referință independentă în acest audit. Variantele de 80 rămân în fișierul de diagnostic. Cele 15 evenimente se raportează separat de cele 305 evenimente distincte din verificarea monofonică brută. Numărătoarea pe 24 de intervale active nu include măsuri cu proprietate deschisă sau un portativ fără evenimente obligatorii.
