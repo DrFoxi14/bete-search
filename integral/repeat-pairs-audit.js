@@ -22,7 +22,7 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const r=next.input.relations,{graph:g,lines}=next.input.res
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const seen=new Set(),removed=[]
+	const seen=new Set(),removed=[],barHits=new Map(),claimed=new Set()
 	sum.gt+=nodes.filter(n=>n.cls==='repeatDot').length
 	function unique(points,kind){
 		const candidates=[]
@@ -48,10 +48,14 @@ for(const page of pages){
 			return hit
 		})
 		const bars=t.proof.bars.map(i=>{
+			if(barHits.has(i))return barHits.get(i)
 			const bar=r.barlines.find(q=>q.id===i)
-			return unique(lines.find(l=>l.id===bar.lineId).points.map(p=>p.map(Math.round)),'barline')
+			const match=unique(lines.find(l=>l.id===bar.lineId).points.map(p=>p.map(Math.round)),'barline')
+			barHits.set(i,match)
+			return match
 		})
-		const targets=[...dots,...bars].map(t=>t.id)
+		const anchor=bars[t.proof.side==='before'?0:1]
+		const targets=[...dots,anchor].map(t=>t.id)
 		const groups=nodes.filter(n=>n.cls==='repeat'&&targets.every(i=>n.out.includes(i)&&byId.get(i).in.includes(n.id)))
 		assert.equal(groups.length,1)
 		for(const [i,prior] of t.before){
@@ -62,9 +66,14 @@ for(const page of pages){
 		}
 		report.push({page,group:groups[0].id,dots,bars,side:t.proof.side})
 		sum.dots+=dots.length
-		sum.bars+=bars.length
+		for(const bar of bars)if(groups[0].out.includes(bar.id)){
+			assert(byId.get(bar.id).in.includes(groups[0].id))
+			claimed.add(bar.id)
+		}
 		sum.groups++
 	}
+	for(const bar of barHits.values())assert(claimed.has(bar.id))
+	sum.bars+=barHits.size
 	assert.deepEqual(next.input,old.input)
 	assert.deepEqual(next.trace,old.trace)
 	assert.deepEqual(after.report.filter(t=>t.page===page),before.report.filter(t=>t.page===page&&!removed.includes(t.index)))

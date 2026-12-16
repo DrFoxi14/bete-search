@@ -28,6 +28,12 @@ for(const page of pages){
 			assert(!present())
 			b.staves=old
 		}
+		for(const p of t.pairs)for(const id of p.outside){
+			const old=r.signals
+			r.signals=old.filter(s=>!s.items?.some(m=>m.kind==='masă'&&m.id===id))
+			assert(!present()?.pairs.some(q=>q.staff===p.staff))
+			r.signals=old
+		}
 		for(const p of t.pairs)for(const m of p.marks){
 			const reject=()=>assert(!present()?.pairs.some(q=>q.staff===p.staff))
 			const [y,x]=m.kind==='masă'?g.masses[m.id].runs[0]:g.nodes[g.edges.find(e=>e.id===m.edge).a].pixels[0].slice().reverse()

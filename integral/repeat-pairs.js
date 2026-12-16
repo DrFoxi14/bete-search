@@ -13,7 +13,7 @@ function repeats(ctx,im){
 	for(const a of r.barlines)for(const b of r.barlines){
 		if(a.U>=b.U)continue
 		const common=sorted(a.staves.filter(s=>b.staves.includes(s)))
-		if(common.length<2)continue
+		if(!common.length)continue
 		const all=sorted([...a.staves,...b.staves])
 		const hs=r.heads.filter(h=>all.includes(h.staff))
 		const bars=r.barlines.filter(q=>q!==a&&q!==b&&q.staves.some(i=>all.includes(i)))
@@ -30,15 +30,22 @@ function repeats(ctx,im){
 				const right=side==='after'?Math.min(...stops.filter(u=>u>b.U)):a.U
 				if(!Number.isFinite(left)||!Number.isFinite(right))continue
 				const inside=p=>U(p)>left&&U(p)<right&&band(p)>0&&band(p)<rows.length
-				const items=masses.filter(inside)
-				if(!items.length||items.length>2)continue
+				const free=masses.filter(inside)
+				if(!free.length)continue
 				for(const e of edges){
 					if(!inside(g.nodes[e.a])||!inside(g.nodes[e.b])||!valid([e]))continue
 					if(!cache.has(e.id))cache.set(e.id,detachedEdge(g,e,im))
 					const m=cache.get(e.id)
-					if(m&&inside(m))items.push(m)
+					if(m&&inside(m))free.push(m)
 				}
+				const items=free.filter(m=>band(m)===center||band(m)===center+1)
 				if(items.length!==2)continue
+				// Other spaces may contain an earlier independent dot reading.
+				const outside=free.filter(m=>!items.includes(m))
+				if(outside.some(m=>m.sourceEdge!=null||
+					!items.every(p=>side==='before'?U(m)<U(p):U(m)>U(p))||
+					!r.signals.some(t=>t.kind==='punct-ambiguu'&&t.items?.length===1&&
+						t.items[0].kind==='masă'&&t.items[0].id===m.id)))continue
 				items.sort((p,q)=>band(p)-band(q))
 				if(items.some((m,i)=>band(m)!==center+i||r.heads.some(h=>h.x===m.x&&h.y===m.y)))continue
 				const marks=items.map(m=>{
@@ -49,7 +56,7 @@ function repeats(ctx,im){
 				if(marks.some(m=>!m||r.symbols.some(t=>m.kind==='masă'?t.masses?.includes(m.id):t.edges?.includes(m.edge))))continue
 				const claims=r.signals.filter(t=>t.items?.some(i=>marks.some(m=>i.kind===m.kind&&i.id===m.id)))
 				if(claims.some(t=>t.kind!=='punct-ambiguu'||t.items.length!==1))continue
-				pairs.push({staff,marks})
+				pairs.push({staff,marks,outside:sorted(outside.map(m=>m.id))})
 			}
 			if(common.every(i=>pairs.some(p=>p.staff===i)))out.push({bars:[a.id,b.id],side,pairs})
 		}
