@@ -60,6 +60,17 @@ for(const page of pages){
 		assert.deepEqual(q.mapped,t.heads)
 		assert(q.masses.includes(mass))
 		assert.deepEqual(q.signals,[a.hyp+i])
+		if(t.proof.peer?.mass!=null&&t.proof.peer.head!=null){
+			const peer=refs.filter(v=>v.masses.includes(t.proof.peer.mass))
+			assert.equal(peer.length,1)
+			assert(peer[0].strict&&peer[0].found)
+			assert.deepEqual(peer[0].mapped,[t.proof.peer.head])
+			const stems=new Map(old.trace.stems)
+			for(const link of [t.proof,t.proof.peer]){
+				const owner=link===t.proof?q:peer[0]
+				assert(byId.get(owner.owners[0]).out.includes(stems.get(link.stem)))
+			}
+		}
 		const ref=byId.get(id)
 		const rows=nodes.filter(n=>n.cls==='staffLine')
 		for(const [y,l,z] of g.masses[mass].runs)for(let x=l;x<=z;x++){
