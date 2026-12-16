@@ -3501,3 +3501,9 @@ Pe W-01, a doua grindă poate atinge și tija intermediară. Solverul păstreaz�
 După etapa precedentă, `sh integral/pen-flag-tail.sh` urmărește tija de la capătul dinspre capul de notă până la o ramură cu capăt liber. La intersecții cere o continuare unică și păstrează portativul. Un fragment care atinge o punte spre altă tijă rămâne neatribuit. Verificarea locală a ramurii singure propunea inclusiv o parte dintr-o grindă pe W-01. Cele 12 desene sintetice verifică și întreruperea continuării prin portativ și contactul cu o punte. Cele 364 de scene de bază trec.
 
 Pe W-33, W-37 și W-48 se adaugă câte o asociere corectă. Pe cele 15 pagini rezultă 86/159 steaguri simple legate și 111 steaguri localizate în total, cu 92 de ipoteze false. Auditul întrerupe fiecare muchie a dovezii pe o copie și verifică păstrarea opțiunilor anterioare. Rămân 36 de steaguri simple fără legătura corectă deși capul și tija sunt legate. Variantele cu și fără steag rămân deschise.
+
+### Steag care închide o regiune pe linia portativului
+
+După etapa precedentă, `sh integral/pen-flag-eye.sh` urmărește două arce incidente la aceleași joncțiuni, cu hârtie între ele și continuări ale aceleiași linii de portativ la exterior. Traseul propus pornește dintr-un capăt liber, trece prin ambele joncțiuni și ajunge la o altă linie a portativului. Douăsprezece variante sintetice verifică rotații, înclinări, dispariția regiunii de hârtie, pierderea continuărilor și confuzia celor două linii. Cele 364 de scene de bază trec.
+
+Pe W-48 apare încă o legătură corectă cu un steag simplu. Pe V1 sunt 87/159 asocieri simple și 112 steaguri localizate în total, cu 92 de ipoteze false. Auditul pe cele 15 pagini păstrează celelalte localizări, opțiunile anterioare și durata deschisă. Rămân 35 de cazuri cu cap și tijă legate și steag simplu nerezolvat. Persistă conflictul temporal pe W-21.
