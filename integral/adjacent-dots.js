@@ -1,6 +1,7 @@
 'use strict'
 const {evidence}=require('./beam-lanes')
 const {portSupport}=require('./ink-ports')
+const {columns}=require('./dot-columns')
 const {isolated}=require('./chord-dots')
 
 // The source pixel of a recovered head belongs to a node on the row
@@ -10,12 +11,19 @@ function adjacent(ctx,im){
 	const dot=(p,v)=>p.x*v[0]+p.y*v[1]
 	const U=p=>dot(p,r.frame.d)
 	const masses=g.masses.filter(m=>isolated(m,im))
+	const claimed=new Set([...r.symbols.flatMap(t=>t.masses||[]),
+		...r.signals.flatMap(t=>(t.items||[]).filter(i=>i.kind==='masă').map(i=>i.id))])
 	const out=[]
 	let support
 	for(const h of r.heads){
 		const shared=h.stems.length===2
 		if(!shared&&(!h.hypothesis||h.stems.length!==1))continue
 		const stems=r.stems.filter(s=>h.stems.includes(s.id)).sort((a,b)=>a.id-b.id)
+		if(!shared&&stems.length===1&&stems[0].staff===h.staff&&stems[0].heads.includes(h.id)&&stems[0].heads.length===2){
+			const proposal=columns(ctx,h,stems[0],masses,claimed,U,true)
+			if(proposal)out.push(proposal)
+			continue
+		}
 		if(stems.length!==h.stems.length||stems.some(s=>s.staff!==h.staff||s.heads.length!==1||s.heads[0]!==h.id))continue
 		if(r.signals.some(t=>t.kind==='punct-ambiguu'&&(t.heads?.includes(h.id)||t.stems?.some(i=>h.stems.includes(i)))))continue
 		const staff=r.staves.find(t=>t.id===h.staff)

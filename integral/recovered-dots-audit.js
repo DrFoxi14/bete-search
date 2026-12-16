@@ -64,6 +64,16 @@ for(const page of pages){
 				rowOnly++
 			}
 		}
+		if(t.proof.base){
+			for(const base of t.proof.base){
+				const peers=refs.filter(v=>v.masses.includes(base))
+				assert.equal(peers.length,1)
+				assert(peers[0].strict&&peers[0].found)
+				assert.deepEqual(peers[0].mapped,[t.proof.peer])
+				const stem=new Map(old.trace.stems).get(t.proof.stem)
+				for(const owner of [q.owners[0],peers[0].owners[0]])assert(byId.get(owner).out.includes(stem))
+			}
+		}
 		if(t.proof.contextStems){
 			const stems=new Map(old.trace.stems)
 			const linked=byId.get(q.owners[0]).out.filter(i=>byId.get(i).cls==='stem')
