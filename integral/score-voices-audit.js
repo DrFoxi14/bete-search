@@ -83,7 +83,7 @@ for(const page of pages){
 				assert.equal(total,BigInt(o.ticks))
 			}
 			for(const id of side.ids)if(m.vars[id].kind==='beam'&&m.vars[id].choices[picks.get(id)].take){
-				const events=rows.map(i=>m.rows[i].terms).filter(ts=>ts.slice(1).some(t=>t.id===id)).map(ts=>ts[0].id)
+				const events=rows.map(i=>m.rows[i].terms).filter(ts=>ts.slice(1).some(t=>t.id===id&&BigInt(t.values[picks.get(id)])!==0n)).map(ts=>ts[0].id)
 				assert(new Set(events.filter(i=>owners.has(i)).map(i=>owners.get(i))).size<=1)
 			}
 		}

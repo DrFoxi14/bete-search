@@ -54,7 +54,7 @@ function side(m,staff,events){
 		for(const row of rows){
 			if(row.terms.reduce((s,t)=>s+BigInt(t.values[selected.get(t.id)]),0n)!==BigInt(row.target))return
 			const [stem,...beams]=row.terms
-			for(const t of beams)if(m.vars[t.id].choices[selected.get(t.id)].take){
+			for(const t of beams)if(BigInt(t.values[selected.get(t.id)])!==0n){
 				const a=root(stem.id),b=root(t.id)
 				if(a!==b)parent.set(a,b)
 			}

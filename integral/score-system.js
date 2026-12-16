@@ -13,8 +13,17 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
 		open.push({staff,reason,ref,range})
 	}
+	const gaps=new Map()
 	for(const b of r.beams){
-		beams.set(b.id,push({kind:'beam',ref:b.id,choices:[{take:0},{take:1}]}))
+		const choices=[{take:0},{take:1}]
+		if(allowUnlinked)for(const p of r.openBeamContacts||[])if(p.beam===b.id){
+			for(const {stem} of p.contacts){
+				if(gaps.has(stem)||r.beams.some(t=>t.stems.includes(stem)))throw Error('Conflicting optional beam contact')
+				gaps.set(stem,b.id)
+				for(const opt of choices.slice(1))choices.push({take:1,acrossPaper:[...(opt.acrossPaper||[]),stem]})
+			}
+		}
+		beams.set(b.id,push({kind:'beam',ref:b.id,choices}))
 	}
 	const event=(kind,ref,staff,points,choices,extra={})=>{
 		if(!points.length||!points.every(Number.isFinite))block(staff,'unplaced',ref)
@@ -41,7 +50,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
-		const counts=sorted([s.beamCount,...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
+		const counts=sorted([s.beamCount,...(gaps.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.map(t=>t.flags).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
 		const fill=h=>h?.hollow==null||h.alternatives?.some(a=>a.fill!=null)
@@ -67,8 +76,18 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		// A listed count can depend on a contact absent from this graph.
 		// In the counterfactual model expose that debt on the choice itself.
 		for(const t of choices)t.unlinked=allowUnlinked?Math.max(0,t.count-bars.length):0
-		rows.push({kind:'incidence',stem:s.id,target:0n,terms:[{id,values:choices.map(t=>BigInt(t.count-t.unlinked))},
-			...bars.map(i=>({id:beams.get(i),values:[0n,-1n]}))]})
+		const optional=gaps.get(s.id)
+		const terms=[{id,values:choices.map(t=>BigInt(optional===undefined?t.count-t.unlinked:t.count))}]
+		if(optional!==undefined){
+			for(const t of choices)if(t.count)t.acrossPaper=optional
+			bars.push(optional)
+		}
+		for(const i of bars){
+			const beam=beams.get(i)
+			const values=vars[beam].choices.map(t=>i===optional?(t.acrossPaper?.includes(s.id)?-1n:0n):-BigInt(t.take))
+			terms.push({id:beam,values})
+		}
+		rows.push({kind:'incidence',stem:s.id,target:0n,terms})
 	}
 	for(const b of r.beams)if(b.stems.some(i=>!notes.has(i)))open.push({reason:'missing-stem',ref:b.id})
 	const edges=new Map(res.graph.edges.map(e=>[e.id,e]))
