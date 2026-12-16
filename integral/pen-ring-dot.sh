@@ -12,3 +12,4 @@ node integral/pen-ladder-audit.js --pen-ring-dot
 node integral/pen-mass-fill-audit.js --pen-ring-dot
 node integral/score-time-audit.js --pen-ring-dot
 node integral/pen-single-audit.js --pen-ring-dot
+node integral/pen-eighth-audit.js --pen-ring-dot

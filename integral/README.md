@@ -3567,3 +3567,14 @@ După etapa precedentă, `sh integral/pen-ring-dot.sh` verifică trei suporturi 
 Pe cele 15 pagini apar trei propuneri pe W-46. Fiecare punct cade în masca exactă a punctului adnotat la capul corespunzător. Eliminarea martorilor din copia imaginii anulează propunerea. Evaluatorul standard numără doar pete separate și crește de la 161 la 162, cu aceleași 17 false. Auditul general de dovezi trece de la 1.884 la 1.886 citiri disponibile, 126 absente și zero excluderi dintre cele disponibile. Rămâne un conflict temporal. Trec 364 de scene și 12 variante sintetice.
 
 Citirea corectă apare pentru toate cele 114 note simple cu cap gol. Doar 51 au o singură lectură și structură simplă. Dintre cele 63 cu alternative, 34 diferă numai prin umplere, 20 numai prin punct, 6 prin ambele, una implică și o grindă iar două permit neatribuirea. Trei structuri au încă legături suplimentare. Acoperirea domeniilor locale nu demonstrează o soluție globală.
+
+### Audit pentru două optimi și pentru steaguri
+
+`node integral/pen-eighth-audit.js --pen-ring-dot` compară separat relațiile prezente, structura fără legături suplimentare, disponibilitatea lecturii fiecărei note și unicitatea ei locală. Nu verifică simultaneitatea opțiunilor în soluția unei pagini. În V1 sunt incluse perechile cu o singură grindă comună și câte un cap plin pe fiecare tijă. Nu se impune o direcție a grinzii.
+
+| Grup | Relații prezente | Structură exactă | Lecturi disponibile cu relații prezente | Structură exactă și lecturi unice |
+|---|---:|---:|---:|---:|
+| Două optimi | 106/106 | 104/106 | 106/106 | 86/106 |
+| Optime cu steag | 87/159 | 87/159 | 82/159 | 0/159 |
+
+Dintre cele cinci steaguri legate fără lectura corectă, două nu au opțiunea punctului. În celelalte trei, o citire de cap gol exclude steagul din domeniul ritmic. Un steag ambiguu nu justifică singur schimbarea umplerii capului.
