@@ -17,7 +17,8 @@ for(const page of pages){
 	const {byId,nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const targets=nodes.filter(n=>n.cls.startsWith('notehead')&&n.out.some(i=>byId.get(i).cls==='beam'))
 	const groups=connected(byId,targets.map(n=>({head:n.id})))
-	const changes=next.r.signals.filter(t=>t.kind==='contur-traversat')
+	const changes=next.r.signals.slice(old.r.signals.length)
+	assert(changes.every(t=>t.kind==='contur-traversat'))
 	const n=changes.length,x=old.e,y=next.e
 	for(const g of groups){
 		const a=status(g,old.r,old),b=status(g,next.r,next)

@@ -1759,3 +1759,9 @@ Din cele 285 de capete principale lipsă, 234 sunt pline, 41 sunt de doime și 1
 După shaft-ring se rulează `sh integral/row-theta.sh`. Trei trasee între aceleași două noduri delimitează două goluri. Se verifică ambele continuări ale rândului și singura ramură rămasă, cu cerneală continuă până la o tijă existentă sau până la capătul liber al unei trăsături neatribuite. O a doua ramură concurentă, cerneala întreruptă sau un cap deja prezent blochează adăugarea.
 
 Pe W-46, nota 240 se leagă de tija 473 și se păstrează și nota 239 pe aceeași tijă. Nota 144 recuperează și tija 376. În total pe V1 se obțin 2259/2542 capete principale, 2184/2337 tije și 2231/2540 legături cap–tijă. Numărul localizărilor false rămâne 331 pentru capete și 304 pentru tije. Cele 16 modificări simulate ale cernelii resping ipotezele. Raportul ritmic al celor 49 de grupuri condiționale rămâne identic. Ambele exemple provin de la același autor, iar duratele sunt deschise.
+
+### Două capete unite printr-o masă de cerneală
+
+După row-theta se rulează `sh integral/row-mass-pair.sh`. Prima pereche de goluri este separată de un rând cu ambele continuări prezente. Traseele de întoarcere intră în masa comună. O a doua pereche are o muchie comună pe rândul vecin. Tija întâlnește masa, iar semnalul păstrează explicit contactul prin masă. Nu se prelungește artificial segmentul tijei.
+
+Pe W-46 se adaugă nota 28 pe tija 294, păstrând nota 29. Cele 13 modificări simulate ale cernelii blochează propunerea. Auditul comun verifică numai semnalele adăugate în etapa curentă și reface integral rezultatul anterior. Cele două etape cumulate aduc trei capete de doime, trei relații cap–tijă și o tijă pe V1. Localizările false rămân 331 de capete și 304 tije. Din 38 de doimi încă lipsă, 11 au o tijă deja localizată și 27 nu au o astfel de potrivire. Toate cele trei recuperări provin din W-46 și rămân ipoteze fără durată emisă.

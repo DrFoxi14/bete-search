@@ -28,6 +28,12 @@ for(const page of pages){
 			u.assignedStem=stem
 			r.stems.push({id:stem,lineId:p.line,lineIds:[p.line],staff,heads:[id],beams:[],beamCount:0,
 				headPoint:contact,freePoint:[b.x,b.y],x1:a.x,y1:a.y,x2:b.x,y2:b.y,hypothesis:true,alternatives:[]})
+		}else if(p.mass!=null){
+			const s=r.stems.find(t=>t.id===stem)
+			before=structuredClone(s)
+			s.heads.push(id)
+			s.hypothesis=true
+			s.massContacts=[...(s.massContacts||[]),{head:id,mass:p.mass}]
 		}else{
 			const s=r.stems.find(t=>t.id===stem)
 			before=structuredClone(s)

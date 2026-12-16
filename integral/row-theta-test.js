@@ -39,12 +39,19 @@ for(const page of pages){
 			reject()
 			r.symbols.pop()
 		}
-		for(const face of p.faces){
+		for(const face of [...p.faces,...(p.other||[])]){
 			const [y,x]=g.faces[face].runs[0]
 			change(x,y,false)
 			r.heads.push({face,id:-1})
 			reject()
 			r.heads.pop()
+		}
+		if(p.mass!=null){
+			const [y,x]=g.masses[p.mass].runs[0]
+			change(x,y,true)
+			r.symbols.push({masses:[p.mass]})
+			reject()
+			r.symbols.pop()
 		}
 		const arm=g.edges.find(t=>t.id===p.arm)
 		g.edges.push({...arm,id:1+Math.max(...g.edges.map(t=>t.id))})
