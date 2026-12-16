@@ -96,6 +96,12 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		for(const t of signals.filter(t=>t.kind==='lectură-incidență')){
 			for(const id of t.staves)block(id,'staff-choice',s.id,points)
 		}
+		for(const t of signals.filter(t=>t.source==='pen-shared-axis')){
+			block(s.staff,'open-anchor',s.id,[...points,...t.prior.heads.map(U)])
+		}
+		for(const t of signals.filter(t=>t.source==='pen-ledger-pivot')){
+			for(const staff of t.staves)block(staff,'open-anchor',s.id,[...points,U(t.prior.head)])
+		}
 		for(const t of signals.filter(t=>t.source==='pen-reversal')){
 			for(const staff of t.staves)block(staff,'open-anchor',s.id)
 		}

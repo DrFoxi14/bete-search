@@ -1030,3 +1030,34 @@ node integral/pen-chord-extension-audit.js pen-chord-loops
 node integral/pen-chord-extension-audit.js pen-chord-arms
 node integral/pen-chord-gaps-audit.js
 ```
+
+### Sensul tijelor și apartenența la grup
+
+Etapele 133–138 reexaminează cele două extremități ale tijei. Pe V1, cele cinci inversări identificate în diagnosticul anterior sunt confirmate separat prin segment și prin traseul de cerneală. Identificatorii de mai jos provin din evaluare. Detectorul citește doar graful și imaginea.
+
+| Pagina | Cap | Tijă | Dovada folosită și controlul independent |
+|---|---:|---:|---|
+| W05 | 20 | 239 | Două trasee distincte prin aceleași intersecții aparțin portativului și grinzii 440. Toate cele trei capete ale grupului au aceeași grindă. |
+| W43 | 129 | 474 | Grinda 501 ajunge în masa traversată de portativ. Ramura liberă spre grup corespunde grinzii secundare 502. |
+| W43 | 152 | 517 | La capătul opus ramurilor care continuă tija, un rând și două brațe libere traversează același nod. Un capăt calculat cade în afara cernelii. Verificarea folosește unicul pixel al nodului terminal. |
+| W07 | 78 | 291 | Liniile suplimentare 531 și 532 traversează o masă comună. Atribuirea la portativul 720 se verifică independent. Ambele portative rămân marcate drept ambigue în intervalul afectat. |
+| W07 | 40 | 236 | Două fragmente ale aceleiași tije aveau drept cap o porțiune din grindă. Două trasee către o tijă vecină confirmă grinzile 411 și 412. O ramură liberă cu suport continuu în imagine corespunde grinzii parțiale 410. |
+
+Pe W07 tija 236 are acum o singură reprezentare. Dispare o dublură, iar numărul tijelor de referință găsite rămâne egal. Evaluatorul consemnează o nepotrivire suplimentară cu inventarul istoric (348 față de 347), deoarece fragmentul intern 38 a fost reunit cu 40. Semnalele și lecturile de dinaintea reunirii rămân în istoric. Lecturile cu una, două sau trei grinzi sunt încă posibile în solver. Două grinzi comune sunt acum acoperite suficient pentru evaluarea obiectelor, inclusiv una care avea anterior doar un segment parțial.
+
+Rezultatul pe 15 pagini este de 2415 capete principale găsite, 176 false, 657 grinzi găsite, 15 false, 383 linii suplimentare găsite, 201 false și 198 steaguri găsite, 70 false. Au rămas 127 de capete principale omise. Dintre ele, 56 nu au tija potrivită, 11 nu au o legătură cu o tijă în referință și 33 au o tijă cu un alt cap corect. Opt au o tijă fără cap și 19 au o tijă cu capete fără corespondent. În aceste 19 cazuri, capătul liber nu mai cade direct în masca adnotată.
+
+Verificarea opțiunilor ritmice fără steag crește de la 1935 la 1941, fără excluderi în modelul care păstrează alternativele. Cele 27 de excluderi ale modelului închis sunt aceleași, iar modelul cu alternative le păstrează pe toate. Pentru steaguri rămân disponibile 167 din 221. În comparațiile individuale ale intervalelor, niciuna dintre cele șase etape nu pierde sau câștigă o lectură adnotată completă în cele nouă combinații de verificare. Numărul lecturilor locale unice verificate rămâne 36.
+
+Testele acoperă 120 de scene sintetice cu rotație, deformare și schimbarea ordinii punctelor, plus 50 de întreruperi ale traseelor pe V1. Întreruperile sunt aplicate unor copii ale imaginii.
+
+```sh
+for k in beam-interior beam-return row-pivot ledger-pivot; do
+	node integral/pen-$k-test.js
+	node integral/pen-beam-orientation-audit.js pen-$k
+done
+node integral/pen-shared-axis-test.js
+node integral/pen-shared-axis-audit.js pen-shared-axis
+node integral/pen-shared-axis-audit.js pen-axis-hook
+node integral/pen-chord-gaps-audit.js
+```

@@ -98,6 +98,22 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 			const event=result.find(e=>e.stem===t.priorAnchor.stem.id)
 			event.priorAnchor={head:t.priorAnchor.head,event:prior.find(e=>e.stem===event.stem)}
 		}
+		for(const t of r.signals.filter(t=>t.source==='pen-shared-axis')){
+			const previous=history('pen-ledger-pivot')
+			const events=t.prior.stems.map(s=>previous.find(e=>e.stem===s.id))
+			if(!events.every(Boolean))throw Error('Missing competing split stem')
+			for(const id of t.stems)result.find(e=>e.stem===id).priorSplit={events}
+		}
+		const orientations=new Map([
+			['pen-beam-interior','pen-chord-arms'],['pen-beam-return','pen-beam-interior'],
+			['pen-row-pivot','pen-beam-return'],['pen-ledger-pivot','pen-row-pivot']
+		])
+		for(const t of r.signals.filter(t=>orientations.has(t.source))){
+			const event=result.find(e=>e.stem===t.proof.stem)
+			const previous=history(orientations.get(t.source)).find(e=>e.stem===t.proof.stem)
+			if(!event||!previous)throw Error('Missing competing beam orientation')
+			event.priorAnchor={head:t.prior.head,event:previous}
+		}
 		const changed=r.signals.filter(t=>t.source==='pen-reversal')
 		if(changed.length){
 			const prior=history('pen-anchor')
