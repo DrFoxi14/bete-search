@@ -1494,3 +1494,24 @@ Pe W‑04, capetele 50 și 49 corespund tijelor 182 și 183. Grinda 282 are 110/
 | Număr de grinzi incompatibil cu referința | 266 | 264 |
 
 Rămân 321 de tije, 35 de grinzi și 239 de linii suplimentare false. Sunt încă greșite 9 relații cap–tijă și 16 relații tijă–grindă. Numărătorile recuperate sunt ambigue.
+
+### Traseu atribuit unui steag într-un grup deschis
+
+Se rulează `sh integral/beam-flag-span.sh` după `beam-chord-release`. Detectorul verifică dacă toate fragmentele atribuite steagului formează un singur drum cu extremități libere, dacă acesta continuă de ambele părți ale unei tije și dacă ordinea celorlalte tije coincide cu cea a capetelor. În interiorul grupului caută un drum cu două capete libere. La fiecare traversare, ambele ieșiri ale portativului și ambele ieșiri ale tijei trebuie să continue independent. O masă de cerneală unește brațele unei linii suplimentare în intervalul aceleiași perechi de note vecine.
+
+Pe W‑04, traseul corespunde grinzii 275 cu 342/345 eșantioane în mască. Toate cele șase incidențe sunt prezente în adnotări. Numai una este directă pe traseul extras. Celelalte cinci rămân ipoteze de ordine. Capul 23, separat de tija 158, are linia suplimentară 319 cu 29/29 de eșantioane în mască. Testele verifică inversarea grafului, 22 de întreruperi, conflictele de proprietate, pierderea continuărilor și eliminarea individuală a fiecărei extremități de tijă cunoscute.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 281 | 282 |
+| Perechi lipsă integral în grupuri cu grinzi | 4 | 3 |
+| Capete principale din 2 542 | 2 241 | 2 242 |
+| Tije din 2 337 | 2 178 | 2 179 |
+| Grinzi din 703 | 562 | 563 |
+| Linii suplimentare din 717 | 330 | 331 |
+| Steaguri false | 120 | 119 |
+| Relații cap–tijă din 2 540 | 2 212 | 2 213 |
+| Relații tijă–grindă din 1 902 | 1 537 | 1 543 |
+| Număr de grinzi incompatibil cu referința | 264 | 259 |
+
+Cele două etape de pe W‑04 păstrează raportul ritmic anterior pentru toate cele 49 de grupuri condiționale, fără erori observate. Nu produc evenimente ritmice pentru cele două grupuri nou acoperite. Rămân trei perechi lipsă integral în grupurile cu grinzi, pe W‑04, W‑33 și W‑47. Rezultatele se referă la fluxul experimental `integral` pe V1.

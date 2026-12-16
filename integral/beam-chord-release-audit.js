@@ -7,6 +7,7 @@ const {parse}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const root='data/int-results/'
 const {name,stages}=require('./beam-stages').select('beam-chord-release')
+const span=name==='beam-flag-span'
 const counts={groups:0,before:0,after:0},report=[]
 function inside(n,[x,y]){
 	const u=Math.round(x)-n.left,v=Math.round(y)-n.top
@@ -46,21 +47,29 @@ for(const page of pages){
 		for(const [id,value] of old.trace[k])assert.deepEqual(mapped.get(id),value)
 	}
 	for(const k of Object.keys(x))if(!['heads','headStem','stems','beams','stemBeam','flags','ledgers','cond'].includes(k))assert.deepEqual(y[k],x[k])
+	const delta=span?n:2*n
+	let incidences=0
 	const restored=structuredClone(next.r),retired=[]
 	const H=new Map(next.trace.heads),S=new Map(next.trace.stems),B=new Map(next.trace.beams)
 	for(const signal of changes.slice().reverse()){
 		const {proof:c,before,heads,stems,beams}=signal
 		assert.equal(signal.kind,'grindă-ambiguă')
 		assert.deepEqual(restored.beamGroups.pop(),stems)
-		assert.equal(stems.length,3)
-		assert.equal(beams.length,2)
 		const fresh=restored.stems.pop()
-		const anchor=restored.stems.find(s=>s.id===c.anchor),prior=before.stems.find(s=>s.id===c.anchor)
-		assert.deepEqual(anchor.freePoint,prior.headPoint)
-		assert.deepEqual(anchor.headPoint,prior.freePoint)
-		assert.equal(fresh.id,stems[1])
+		if(span){
+			assert.equal(beams.length,1)
+			assert.equal(fresh.id,stems[c.index])
+			assert.deepEqual(stems.filter(i=>i!==fresh.id),c.members)
+		}else{
+			assert.equal(stems.length,3)
+			assert.equal(beams.length,2)
+			const anchor=restored.stems.find(s=>s.id===c.anchor),prior=before.stems.find(s=>s.id===c.anchor)
+			assert.deepEqual(anchor.freePoint,prior.headPoint)
+			assert.deepEqual(anchor.headPoint,prior.freePoint)
+			assert.equal(fresh.id,stems[1])
+		}
 		assert(!old.trace.stems.some(t=>t[1]===S.get(fresh.id)))
-		const group=groups.find(g=>g.heads.includes(H.get(c.heads[0])))
+		const group=groups.find(g=>g.heads.includes(H.get(heads[0])))
 		assert(group&&!status(group,old.r,old).complete&&status(group,next.r,next).complete)
 		const hits=[]
 		for(const id of beams.slice().reverse()){
@@ -70,6 +79,8 @@ for(const page of pages){
 			const contacts=restored.links.beamStem.splice(-b.stems.length)
 			assert.deepEqual(contacts.map(t=>t.stemId),b.stems)
 			assert(contacts.every(t=>t.hypothesis&&t.beamId===id))
+			if(span)for(const t of contacts)assert.equal(t.contact,t.stemId===c.anchor?'joint':'detached')
+			incidences+=contacts.length
 			assert.equal(B.get(id).length,1)
 			const mask=byId.get(B.get(id)[0]),pts=next.input.res.lines.find(l=>l.id===b.lineId).points
 			hits.push({id:mask.id,hits:pts.filter(p=>inside(mask,p)).length,total:pts.length})
@@ -82,13 +93,18 @@ for(const page of pages){
 			assert(h.hypothesis&&h.duration===null&&s.hypothesis)
 			assert.deepEqual(s.heads,[hid])
 			assert.deepEqual(s.alternatives.filter(a=>a.source==='grindă-ambiguă').map(a=>a.beamCount),s.beams.map((_,j)=>j))
-			if(!c.heads.includes(hid))continue
-			assert(x.heads.fp.some(t=>t.id===hid))
-			retired.push(hid)
+			if(span){
+				if(i!==c.index)continue
+				assert(!old.trace.heads.some(t=>t[1]===ref.id))
+			}else{
+				if(!c.heads.includes(hid))continue
+				assert(x.heads.fp.some(t=>t.id===hid))
+				retired.push(hid)
+			}
 			assert(inside(ref,[h.x,h.y])&&h.hollow===undefined)
 			assert.deepEqual(h.stems,[sid])
 			assert.deepEqual(restored.links.headStem.find(t=>t.headId===hid),{headId:hid,stemId:sid,contact:'detached',hypothesis:true})
-			const l=c.ledgers[i],record=restored.unexplained.find(t=>t.id===l.id&&t.kind==='trăsătură')
+			const l=span?{id:c.stroke,edges:c.arms}:c.ledgers[i],record=restored.unexplained.find(t=>t.id===l.id&&t.kind==='trăsătură')
 			assert.deepEqual(record.ledgerHeads,[hid])
 			assert.equal(record.class,'linie-suplimentară')
 			const pts=l.edges.flatMap(id=>next.input.res.graph.edges.find(t=>t.id===id).points)
@@ -96,22 +112,26 @@ for(const page of pages){
 			assert.equal(masks.length,1)
 			hits.push({id:masks[0].id,hits:pts.length,total:pts.length,contact:record.contact})
 		}
+		if(span){
+			assert.equal(restored.heads.pop().id,heads[c.index])
+			assert.equal(restored.links.headStem.pop().stemId,fresh.id)
+		}
 		for(const t of before.heads)restored.heads[restored.heads.findIndex(h=>h.id===t.id)]=t
 		for(const t of before.stems)restored.stems[restored.stems.findIndex(s=>s.id===t.id)]=t
-		for(const t of before.links)restored.links.headStem[restored.links.headStem.findIndex(a=>a.headId===t.headId)]=t
+		for(const t of before.links||[])restored.links.headStem[restored.links.headStem.findIndex(a=>a.headId===t.headId)]=t
 		for(const {key,i,t} of before.records)restored[key][i]=t
 		report.push({page,heads:heads.map(i=>H.get(i)),stems:stems.map(i=>S.get(i)),hits})
 	}
 	restored.signals.splice(old.r.signals.length)
 	assert.deepEqual(restored,old.r)
 	assert.deepEqual(y.heads.fp,x.heads.fp.filter(t=>!retired.includes(t.id)))
-	assert.equal(y.heads.tpMain,x.heads.tpMain+2*n)
+	assert.equal(y.heads.tpMain,x.heads.tpMain+delta)
 	assert.deepEqual(y.stems,{...x.stems,tp:x.stems.tp+n,found:x.stems.found+n,idsr:x.stems.idsr+n})
 	assert.deepEqual(y.beams.fp,x.beams.fp)
-	assert.equal(y.beams.found,x.beams.found+2*n)
-	assert.deepEqual(y.ledgers,{...x.ledgers,missOwner:y.ledgers.missOwner,tp:x.ledgers.tp+2*n,found:x.ledgers.found+2*n,idsr:x.ledgers.idsr+2*n})
+	assert.equal(y.beams.found,x.beams.found+delta)
+	assert.deepEqual(y.ledgers,{...x.ledgers,missOwner:y.ledgers.missOwner,tp:x.ledgers.tp+delta,found:x.ledgers.found+delta,idsr:x.ledgers.idsr+delta})
 	assert.deepEqual(y.flags,{...x.flags,fpSrc:y.flags.fpSrc,fp:x.flags.fp-n,hyp:x.flags.hyp-n})
-	for(const [k,d] of [['headStem',2*n],['stemBeam',5*n]]){
+	for(const [k,d] of [['headStem',delta],['stemBeam',incidences]]){
 		assert.equal(y[k].wrong,x[k].wrong)
 		assert(y[k].unverifiable<=x[k].unverifiable)
 		assert.equal(y[k].recalled,x[k].recalled+d)
