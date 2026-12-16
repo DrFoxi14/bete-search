@@ -17,6 +17,23 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const reject=()=>assert(!run().some(x=>x.head===t.head))
+		if(t.ledgers){
+			const m=g.masses[t.masses[0]]
+			const [d,n]=r.frame.d
+			const points=m.runs.flatMap(([y,a,b])=>[[a,y],[b,y]])
+			const U=([x,y])=>d*x+n*y
+			const first=points.sort((a,b)=>U(a)-U(b))[0]
+			for(const id of t.ledgers){
+				const line=r.unexplained.find(q=>q.class==='linie-suplimentară'&&q.id===id)
+				const edge=g.edges.find(e=>e.id===line.edges[0])
+				edge.points.push(first)
+				reject()
+				edge.points.pop()
+				line.ledgerHeads.push(-1)
+				reject()
+				line.ledgerHeads.pop()
+			}
+		}
 		for(const id of [...t.masses,...t.base||[]]){
 			const m=g.masses[id]
 			const [y,x]=m.runs[0],k=y*im.width+x,v=im.v[k]

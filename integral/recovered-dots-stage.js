@@ -14,7 +14,8 @@ for(const page of pages){
 		const dots=proof.masses.length
 		r.signals.push({kind:'punct-ambiguu',heads:[proof.head],stems:[proof.stem],dots,
 			items:proof.masses.map(id=>({kind:'masă',id})),readings:['fără punct',dots===1?'1 punct':dots+' puncte'],proof,
-			note:proof.base?'Ordinea coloanelor de puncte se repetă la ambele capete. Durata rămâne deschisă.':'O singură masă izolată după capul recuperat, în același spațiu. Durata rămâne deschisă.'})
+			note:proof.ledgers?'Masa izolată urmează liniile suplimentare ale capului. Durata rămâne deschisă.':
+				proof.base?'Ordinea coloanelor de puncte se repetă la ambele capete. Durata rămâne deschisă.':'O singură masă izolată după capul recuperat, în același spațiu. Durata rămâne deschisă.'})
 	}
 	fs.copyFileSync(base+'.meta.json',dir+'/'+page+'.meta.json')
 	fs.writeFileSync(dir+'/'+page+'.json',JSON.stringify(input))
