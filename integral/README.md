@@ -1399,3 +1399,26 @@ Pe W‑05 și W‑46 se recuperează două grinzi cu toate cele 397 de eșantioa
 În ambele cazuri, auditul confirmă că centrul este în masca de referință, că tija corespunde și că întreaga componentă este completă structural. Umplerea, sensul și durata rămân neafirmate. Numărul de grupuri complete trece de la 275 la 277/471. Cele 14 întreruperi de cerneală retrag propunerile. Testele verifică inversarea traseelor, revendicarea muchiilor de un alt simbol, retragerea continuității prin masă și eliminarea dovezilor despre gol sau contur.
 
 Față de etapa contactelor suplimentare, pe cele 15 pagini V1, capetele principale localizate cresc de la 2 231 la 2 233/2 542, localizările false scad de la 354 la 353, iar legăturile cap–tijă cresc de la 2 201 la 2 203/2 540. Rămân nouă legături cap–tijă greșite. Ambele etape păstrează raportul ritmic al celor 49 de grupuri condiționale, cu zero erori observate. Numărul de grupuri complete structural nu măsoară identitatea partiturii digitale.
+
+### Traseu comun cu portativul și ramuri libere
+
+După etapa `beam-opposite`, se rulează în ordine `sh integral/beam-through-head.sh` și `sh integral/beam-dot-hooks.sh`. Verificarea folosește exclusiv cele 15 pagini V1. Adnotările sunt citite la evaluare, separat de detectoare.
+
+Pe W‑43 ambele extremități ale grupului au o ramură care împarte un traseu cu același rând de portativ între două joncțiuni. La o extremitate, masa interpretată anterior drept cap se află la grinda comună. La cealaltă, capătul tijei este separat de grindă. Păstrăm ambele extremități fizice și marcăm legătura ca ipoteză. Cele două asocieri vechi de linii suplimentare rămân doar în istoricul reversibil. Auditul confirmă că amândouă erau false. Din grinda comună, 386/400 eșantioane sunt în mască.
+
+Două ramuri libere se termină în intervalul dintre tije, una la o joncțiune și una printr-o masă comună. Toate cele 20 și 23 de eșantioane intră în măștile respective. Punctele candidate au 35 și 40 de pixeli în măștile legate de capetele precedente. Al doilea era deja recunoscut. Auditul reface starea anterioară din istoric și verifică asocierile precedente pe fiecare pagină. Testele inversează traseele și verifică retragerea propunerilor la 24 de întreruperi ale dovezilor.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 277 | 278 |
+| Capete principale din 2 542 | 2 233 | 2 235 |
+| Localizări false ale capetelor | 353 | 352 |
+| Relații cap–tijă din 2 540 | 2 203 | 2 205 |
+| Grinzi din 703 | 553 | 556 |
+| Relații tijă–grindă din 1 902 | 1 513 | 1 519 |
+| Puncte din 212 | 119 | 120 |
+| Număr de grinzi incompatibil cu referința | 273 | 269 |
+
+Au rămas 9 relații cap–tijă greșite, 16 relații tijă–grindă greșite, 35 de grinzi false și 26 de puncte false. Cele patru corecții ale numărului de grinzi sunt alternative compatibile cu referința. Raportul ritmic anterior rămâne identic pentru cele 49 de grupuri condiționale, cu zero erori observate.
+
+La acceptarea grinzii primare, presupunând capete pline, o singură voce și subdiviziuni obișnuite fără alți modificatori, fiecare pereche admite sumele 3, 4, 4 și 5 în șaisprezecimi. Chiar și o sumă impusă de patru ar permite două lecturi. Fișierul generat `data/int-results/readings-beam-dot-hooks.json` păstrează variantele separat. Grupul nu emite evenimente ritmice.

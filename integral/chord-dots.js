@@ -49,4 +49,4 @@ function dots({g,r},im){
 	}
 	return out.filter(c=>!out.some(t=>t!==c&&t.links.some(a=>c.links.some(b=>a.mass===b.mass||a.head===b.head))))
 }
-module.exports={dots}
+module.exports={dots,isolated}
