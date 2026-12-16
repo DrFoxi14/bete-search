@@ -1,4 +1,5 @@
 'use strict'
+const {beamPath}=require('./pen-beam-path')
 const {primitives}=require('./pen-motifs')
 const {supported}=require('./anchor-cycle')
 function spans({res,relations:r},m,im){
@@ -41,10 +42,10 @@ function spans({res,relations:r},m,im){
 	}
 	return proofs
 }
-function apply(r,p){
+function apply(r,p,res){
 	const beam=r.beams.find(b=>b.id===p.beam)
 	const prior=structuredClone(beam)
-	Object.assign(beam,{edges:p.edges,lineIds:p.lineIds,lineId:p.lineIds[0],hypothesis:true})
+	r.beams[r.beams.indexOf(beam)]=beamPath(res,beam.id,beam.stems,p.edges,p.lineIds)
 	r.signals.push({kind:'grindă-ambiguă',source:'pen-span',proof:p,prior,hypothesis:true,stems:beam.stems,heads:[]})
 }
 module.exports={spans,apply}

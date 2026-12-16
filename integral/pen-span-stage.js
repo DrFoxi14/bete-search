@@ -11,7 +11,7 @@ for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const motifs=JSON.parse(fs.readFileSync(root+'pen-junction/'+page+'.json','utf8'))
 	const proofs=spans(input,motifs,im)
-	for(const p of proofs)apply(input.relations,p)
+	for(const p of proofs)apply(input.relations,p,input.res)
 	if(proofs.length&&input.brain){
 		input.priorBrain=input.brain
 		delete input.brain
