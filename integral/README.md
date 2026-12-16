@@ -3443,3 +3443,9 @@ Evaluatorul implicit folosește în continuare segmentul drept. Opțiunea explic
 | Perechi simple din 106 | 102 | 103 |
 
 Nicio asociere de tijă verificată anterior nu își schimbă referința. Câștigurile de localizare apar pe W-05, W-07 și W-40. Pe W-40, tija care lipsea în evaluarea perechii are deja ambele legături în graf. Nicio decizie ritmică nu rezultă din schimbarea reprezentării.
+
+### Pereche cu o întrerupere în cerneală
+
+După etapa precedentă, `sh integral/pen-open-cell.sh` caută două tije care traversează aceeași linie de portativ la intersecții consecutive. O ramură pornește de la una dintre tije, iar celălalt vârf se află între extremitățile ramurii în ordinea portativului. Între capetele separate trebuie să existe o singură întrerupere pe segmentul de probă. Fără condiția de ordine au apărut și două asocieri false. Nicio cerneală nu se adaugă în gol. Ambele durate rămân deschise, iar contactul este marcat explicit ca detașat.
+
+Pe W-04 se recuperează o grindă și două legături. Pe V1 rezultă 640/703 grinzi cu 17 false și 104/106 perechi în evaluarea pe trasee, 103/106 pe segmente drepte. În cele 2.002 evenimente evaluabile fără steag, variantele disponibile includ acum 1.857 citiri de referință, fără excluderi suplimentare în modelul de dovezi.
