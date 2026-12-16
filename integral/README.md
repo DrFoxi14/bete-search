@@ -1428,3 +1428,24 @@ La acceptarea grinzii primare, presupunând capete pline, o singură voce și su
 `node integral/ink-route-audit.js` verifică un index experimental al cernelii după etapa de mai sus. Când ramurile asociate unei primitive nu formează un drum simplu, indexul păstrează separat contactele susținute exclusiv de eșantioane dintr-un singur nod. Acceptă un traseu candidat numai dacă ramurile rămase formează un drum continuu pe imagine, care include fiecare nod de contact. Graful inițial rămâne intact.
 
 Pe V1 rezultă 1 068 de trasee de cerneală identice la inversarea reprezentării. Dintre cele opt perechi lipsă în grupuri cu grinzi, trei au trasee care se suprapun măștilor de tijă cu 82/82, 95/95 și 115/116 eșantioane. Două trasee se suprapun grinzilor cu 167/168 și 191/191. Există și contacte de numai 1/95 la două alte grinzi. De aceea `touchingMasks` numără numai intersecții brute. Niciunul dintre aceste trasee nu adaugă automat simboluri sau relații la scor.
+
+### Circuit între două grinzi și o tijă recuperată
+
+`sh integral/beam-route-cycle.sh` pornește după `beam-dot-hooks`. Indexul de cerneală separă două situații la o intersecție cu portativul. O ramură atinge nodul, iar traseul tijei continuă prin el. Două trasee distincte închid un circuit cu extremitatea unei tije cunoscute. Un segment al circuitului aparține și portativului. Toate ramurile rămân în graf.
+
+În proba inițială, ascunderea extremității unei tije permitea selectarea unei alte tije peste o notă intermediară. Detectorul verifică acum separat ordinea capetelor și a tijelor. Proba retrage propunerea, la fel ca întreruperea fiecăreia dintre cele zece urme testate. Inversarea traseelor păstrează rezultatul.
+
+Pe W‑04, centrul capului nou intră în masca 128, iar tija corespunde referinței 262. Grinzile 299 și 300 au 173/173 și 73/73 de eșantioane în măștile lor. Capul este separat de tijă, iar grinda principală se termină înainte de tija exterioară. Ambele contacte sunt ipoteze explicite. Varianta de steag se păstrează. Grupul nu emite durate.
+
+| V1 | Înainte | După |
+|---|---:|---:|
+| Grupuri complete structural din 471 | 278 | 279 |
+| Perechi lipsă integral în grupuri cu grinzi | 8 | 7 |
+| Capete principale din 2 542 | 2 235 | 2 236 |
+| Tije din 2 337 | 2 173 | 2 174 |
+| Grinzi din 703 | 556 | 558 |
+| Relații cap–tijă din 2 540 | 2 205 | 2 206 |
+| Relații tijă–grindă din 1 902 | 1 519 | 1 524 |
+| Număr de grinzi incompatibil cu referința | 269 | 267 |
+
+Rămân 352 de capete, 322 de tije și 35 de grinzi localizate fals. Relațiile greșite rămân 9 cap–tijă și 16 tijă–grindă. Cele două numărători recuperate sunt ambigue. Auditul compară asocierile precedente pe fiecare pagină și reface graful anterior din istoricul modificărilor. Rezultatele ritmice condiționale rămân identice pentru 49 de grupuri, fără erori observate. Etapa este implementată în fluxul experimental `integral`.

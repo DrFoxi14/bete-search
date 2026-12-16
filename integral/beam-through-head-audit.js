@@ -35,7 +35,7 @@ for(const page of pages){
 		for(const k of ['heads','stems','beams','hs','sb'])for(const t of a[k])assert(b[k].includes(t))
 	}
 	const x=old.e,y=next.e
-	for(const [k,v] of Object.entries({heads:y.heads.tpMain,headFP:y.heads.fp.length,headStem:y.headStem.recalled,wrongHS:y.headStem.wrong,
+	for(const [k,v] of Object.entries({stems:y.stems.found,stemGT:y.stems.gt,stemFP:y.stems.fp.length,heads:y.heads.tpMain,headFP:y.heads.fp.length,headStem:y.headStem.recalled,wrongHS:y.headStem.wrong,
 		beams:y.beams.found,beamFP:y.beams.fp.length,stemBeam:y.stemBeam.recalled,wrongSB:y.stemBeam.wrong,
 		wrongCounts:y.stemBeam.beamCount.wrong,dots:y.dots.found,dotGT:y.dots.gt,dotFP:y.dots.fp,ledgerFP:y.ledgers.fp.length})){
 		counts[k]=(counts[k]||0)+v
@@ -45,7 +45,7 @@ for(const page of pages){
 		const mapped=new Map(next.trace[k])
 		for(const [id,value] of old.trace[k])assert.deepEqual(mapped.get(id),value)
 	}
-	for(const k of Object.keys(x))if(!['heads','headStem','beams','stemBeam','cond','ledgers','dots'].includes(k))assert.deepEqual(y[k],x[k])
+	for(const k of Object.keys(x))if(!(name==='beam-route-cycle'&&k==='stems')&&!['heads','headStem','beams','stemBeam','cond','ledgers','dots'].includes(k))assert.deepEqual(y[k],x[k])
 	const added=changes.filter(t=>t.kind==='punct-ambiguu').length
 	assert.deepEqual({...y.dots,foundIds:[]},{...x.dots,foundIds:[],found:x.dots.found+added,hyp:x.dots.hyp+added,tp:x.dots.tp+added})
 	for(const id of x.dots.foundIds)assert(y.dots.foundIds.includes(id))
@@ -64,6 +64,21 @@ for(const page of pages){
 			restored.stems[i]=s
 		}
 		for(const {key,i,t} of before.records)restored[key][i]=t
+		if(name==='beam-route-cycle'){
+			const s=restored.stems.pop(),h=restored.heads.pop(),link=restored.links.headStem.pop()
+			assert.deepEqual(restored.beamGroups.pop(),signal.stems)
+			assert.deepEqual(link,{stemId:s.id,headId:h.id,contact:'detached',hypothesis:true})
+			assert.deepEqual(s.heads,[h.id])
+			assert.deepEqual(h.stems,[s.id])
+			assert(h.hypothesis&&s.hypothesis&&h.duration===null&&h.hollow===undefined)
+			const ref=byId.get(new Map(next.trace.heads).get(h.id)),stem=new Map(next.trace.stems).get(s.id)
+			assert(inside(ref,[h.x,h.y])&&ref.out.includes(stem))
+			assert(!old.trace.heads.some(t=>t[1]===ref.id)&&!old.trace.stems.some(t=>t[1]===stem))
+			const group=groups.find(g=>g.heads.includes(ref.id))
+			assert(!status(group,old.r,old).complete&&status(group,next.r,next).complete)
+			for(const t of before.heads)restored.heads[restored.heads.findIndex(h=>h.id===t.id)]=t
+			heads++
+		}
 		if(c.witnesses){
 			assert.deepEqual(restored.beamGroups.pop(),c.stems)
 			assert(x.heads.fp.some(t=>t.id===c.head))
@@ -115,6 +130,7 @@ for(const page of pages){
 	}
 	restored.signals.splice(old.r.signals.length)
 	assert.deepEqual(restored,old.r)
+	if(name==='beam-route-cycle')assert.deepEqual(y.stems,{...x.stems,tp:x.stems.tp+n,found:x.stems.found+n,idsr:x.stems.idsr+n})
 	assert.deepEqual(y.heads.fp,x.heads.fp.filter(t=>!removed.includes(t.id)))
 	assert.equal(y.heads.tpMain,x.heads.tpMain+heads)
 	assert.deepEqual(y.beams.fp,x.beams.fp)
