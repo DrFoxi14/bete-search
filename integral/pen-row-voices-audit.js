@@ -5,8 +5,9 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const {candidates,apply}=require('./pen-row-voices')
-const stages=require('./pen-flag-stages').pair('pen-row-voices')
+const stage=process.argv.includes('--echo')?'pen-row-echo':'pen-row-voices'
+const {candidates,apply}=require('./'+stage)
+const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
@@ -52,14 +53,15 @@ for(const page of pages){
 		}
 		const H=new Map(traces[1].heads),S=new Map(traces[1].stems)
 		for(const p of notes){
-			const t=b.relations.signals.find(t=>t.source==='pen-row-voices'&&t.proof.shaft===p.shaft)
+			const t=b.relations.signals.find(t=>t.source===stage&&t.proof.shaft===p.shaft)
 			const n=byId.get(H.get(t.heads[0])),stem=byId.get(S.get(t.stems[0]))
 			const flag=byId.get(traces[1].flagLinks.find(q=>q[0]===t.stems[0])[1])
 			assert(n.out.includes(stem.id)&&n.out.includes(flag.id))
 			assert(flag.cls.startsWith('flag8th'))
 			assert(p.arm.every(i=>hits(flag,i)))
-			assert(p.edges.filter(i=>!p.arm.includes(i)).every(i=>hits(stem,i)))
-			const m=g.masses[p.mass]
+			assert(p.edges.filter(i=>!p.arm.includes(i)&&!p.body?.includes(i)).every(i=>hits(stem,i)))
+			if(p.body)assert(p.body.every(i=>hits(n,i)))
+			const m=p.body?g.nodes[p.point]:g.masses[p.mass]
 			assert(maskAt(n,Math.round(m.x),Math.round(m.y)))
 			assert(p.paper.length&&p.paper.every(([x,y])=>!im.v[Math.round(y)*im.width+Math.round(x)]))
 			assert(after.clefTruth.some(q=>q.strict&&q.staff===p.staff&&n.out.includes(q.gt)))

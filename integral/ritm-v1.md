@@ -880,3 +880,18 @@ Pe V1, modelul local cu bare extinse trece de la 96 la 97 de intervale cu lectur
 node integral/pen-row-voices-test.js
 node integral/pen-row-voices-audit.js
 ```
+
+## Etapa 124 · Revenirea unei ramuri la rândul traversat
+
+În `pen-row-echo`, o trăsătură continuă trece printr-o bifurcație înainte de capătul liber. Ramura laterală întâlnește rândul traversat înaintea bifurcației. În sensul opus, între reperele deja găsite pe portativ, motorul caută o singură ramificație liberă cu trei brațe pe același traseu și două contacte cu același rând. Păstrează explicit hârtia dintre cele două componente. Separat, o ramificație cu patru capete libere legată direct pe rând de o pauză de optime primește și ipoteza de pauză. Ordinea și incidența generează propuneri. Umplerea, prezența steagului și atribuirea pauzei rămân deschise.
+
+Pe toate cele 15 pagini, doar W37 produce propuneri. Ambele note cu tije și steaguri și pauza corespund adnotărilor. Detecțiile false rămân la 188 pentru capete, 181 pentru tije prin segment și 75 pentru steaguri. Auditul verifică proprietarii, măștile, păstrarea opțiunilor anterioare și dispariția propunerii la 20 de întreruperi. Cele 24 de scene sintetice variază rotația, înclinarea și sensul de parcurgere.
+
+Cu delimitările extinse, lectura de referință devine disponibilă în 99 din 183 de intervale ordonabile, față de 97. Câștigurile locale sunt 16–15 și 19–18 pe portativul 2 din W37. Cu durată uniformă câștigurile sunt 20–19 și 19–18. Toate cele șase comparații păstrează potrivirile anterioare. Rămân 42 de lecturi locale unice, dintre care 35 confirmate cu 184 de evenimente.
+
+**Contraexemplu pentru durata uniformă.** Pe același portativ, 36–17 admite totalurile 20, 24 și 32, iar 17–16 admite 28, 32, 36 și 40. Intersecția impune 32 inclusiv în 16–15, unde lectura adnotată are 24. În 36–17 lipsesc două pauze și un steag. În 17–16, tija 23 și capul 11 se suprapun peste becarul 367, iar grupul 304–330–344 lipsește. Aceste identificatoare servesc exclusiv diagnosticului. O singură soluție sub ipoteza inventarului complet poate fi falsă. Rezultatul rămâne condițional.
+
+```sh
+node integral/pen-row-echo-test.js
+node integral/pen-row-voices-audit.js --echo
+```
