@@ -910,3 +910,22 @@ Cu bare extinse, lectura de referință este disponibilă în 100 din 183 de int
 node integral/pen-row-loop-test.js
 node integral/pen-row-voices-audit.js --loop
 ```
+
+## Etapa 126 · Pauze consecutive și revenirea unui steag desprins
+
+În `pen-rest-twins`, două semne succesive au fiecare trei capete libere. Două continuă prin aceeași joncțiune, iar al treilea ajunge la o joncțiune adiacentă pe același rând. Muchia dintre joncțiuni poate aparține simultan portativului și semnului. Pentru ultima pauză din grup, următoarea traversare a rândului poate conduce la o tijă. Motorul caută o bifurcație liberă care continuă pe rândul vecin, în sensul capătului liber al tijei, înainte de următorul reper. Păstrează întreruperea de cerneală și opțiunile fără semn. Toate propunerile sunt condiționale.
+
+Pe V1 se schimbă numai W37. Măștile confirmă pauzele 219, 220, 239, 240 și steagul 76 pentru capul 16 și tija 259. Ambele evaluări ale tijelor păstrează proprietarii anteriori. Steagurile recuperate cresc de la 197 la 198, cu 75 de detecții false. Cele 24 de scene sintetice verifică rotația, înclinarea, sensul de parcurgere, ruperea legăturii dintre pauze și o tijă deja legată de grindă. Pe V1, 20 de întreruperi retrag propunerea asociată.
+
+Cu bare extinse, lectura de referință este disponibilă în 101 din 183 de intervale ordonabile. Se adaugă 36–17 pe portativul 2 din W37 în toate cele șase comparații. Nicio lectură verificată anterior nu se pierde. Cele 35 de lecturi locale unice confirmate din 42 rămân neschimbate. În 36–17, 24 este acum realizabil cu cele cinci evenimente corecte. În grupul 36–17–16–15 sunt compatibile și totalurile 28, 32, 36 și 40. Mai multe variante valide de inventar pot lărgi domeniul duratelor. Intervalul 15–20 rămâne blocat de alternativa dintre o notă și un steag.
+
+La prima integrare am reutilizat accidental numele etapei `pen-row-pair`. Am restaurat codul din versiunea anterioară și am regenerat separat datele intermediare cu `sh integral/pen-row-pair.sh`. Verificarea numelor duplicate și a predecesorului rulează înaintea scrierii rezultatelor noii etape. Verificarea directă din PNG compară acum și cele două grafuri intermediare `pen-row-pair` și `pen-row-loop`.
+
+```sh
+node integral/pen-rest-twins-test.js
+node integral/pen-row-voices-audit.js --twins
+```
+
+### Ipoteză respinsă în intervalul 15–20
+
+Am examinat tijele fără grinzi cu exact două capete atribuite exclusiv aceleiași tije pe același portativ, ale căror centre coincid cu centrele a două mase distincte. Douăsprezece perechi de mase au un nod comun. În 11 cazuri pe W40 și W46, centrele corespund unor capete pline reale. Separarea unei alterații pe baza nodului comun ar produce regresii. Pe W37, ambele centre aparțin bemolului 328. Numai aici masele împart și o muchie între două alte noduri. Este o observație pe lotul de dezvoltare, insuficientă pentru a demonstra identitatea muzicală. Etapa 126 păstrează în acest caz atribuirea anterioară.

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const stage=['pen-row-loop','pen-row-echo','pen-row-voices','pen-flag-row-return','pen-flag-polarity','pen-exterior-cycles','pen-beam-row-gap','pen-beam-splice','pen-group-fill','pen-beam-witness','pen-exterior-sign','pen-rest-junction','pen-beam-fringe','pen-bar-row-ends','pen-bar-ports','pen-bar-components','pen-flag-ownership','pen-flag-open-arm','pen-head-junction','pen-flag-crossing','pen-flag-bundle','pen-flag-shared-end','pen-flag-stitch','pen-flag-return-tip','pen-flag-joint'].find(k=>process.argv.includes('--'+k))||'pen-bar-overlap'
+const stage=['pen-rest-twins','pen-row-loop','pen-row-echo','pen-row-voices','pen-flag-row-return','pen-flag-polarity','pen-exterior-cycles','pen-beam-row-gap','pen-beam-splice','pen-group-fill','pen-beam-witness','pen-exterior-sign','pen-rest-junction','pen-beam-fringe','pen-bar-row-ends','pen-bar-ports','pen-bar-components','pen-flag-ownership','pen-flag-open-arm','pen-head-junction','pen-flag-crossing','pen-flag-bundle','pen-flag-shared-end','pen-flag-stitch','pen-flag-return-tip','pen-flag-joint'].find(k=>process.argv.includes('--'+k))||'pen-bar-overlap'
 const dir='data/int-results/integral-'+stage
 const records=[],counts={},shared={}
 for(const page of pages){

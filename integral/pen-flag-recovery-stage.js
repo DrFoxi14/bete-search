@@ -4,6 +4,9 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {pair}=require('./pen-flag-stages')
 const [before,stage]=pair(process.argv[2])
+const {stages}=require('./page-engine')
+const index=stages.indexOf(stage.slice(4))
+if(index<=0||'pen-'+stages[index-1]!==before)throw Error('Unexpected page stage predecessor for '+stage)
 const {candidates,apply}=['pen-beam-witness','pen-group-fill'].includes(stage)?require('./score-'+stage.slice(4)):require('./'+stage)
 const root='data/int-results/',out=root+'integral-'+stage+'/'
 fs.mkdirSync(out,{recursive:true})

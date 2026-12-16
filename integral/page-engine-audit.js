@@ -39,11 +39,11 @@ for(const [i,page] of pages.entries()){
 	},page):reference('ledger-fragments',page)
 	const out=processPage(input,im,(k,g)=>{
 		count++
-		if(trace)check(g,reference('pen-'+k,page),page+'/'+k)
+		if(trace||k==='row-pair'||k==='row-loop')check(g,reference('pen-'+k,page),page+'/'+k)
 	})
 	check(im.v,original,page+'/ink')
-	check(out.graph,reference('pen-row-loop',page),page)
-	const base='score-pen-row-loop/'
+	check(out.graph,reference('pen-rest-twins',page),page)
+	const base='score-pen-rest-twins/'
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)
