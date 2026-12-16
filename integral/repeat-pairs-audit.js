@@ -12,7 +12,7 @@ const [a,b]=stages.map(s=>require('../'+root+'dot-ownership-'+s+'.json'))
 const [before,after]=stages.map(s=>require('../'+root+'dot-ink-'+s+'.json'))
 assert.deepEqual(a.miss,b.miss)
 assert.deepEqual(a.hits,b.hits)
-const report=[],collective=[],sum={joinedPairs:0,dots:0,gt:0,bars:0,groups:0,retired:0,pixels:0,hits:0}
+const report=[],collective=[],sum={unpaired:0,outer:0,joinedPairs:0,dots:0,gt:0,bars:0,groups:0,retired:0,pixels:0,hits:0}
 for(const page of pages){
 	const [old,next]=stages.map(stage=>{
 		const dir=root+'integral-'+stage,trace={},e=evalPage(page,dir,trace)
@@ -26,7 +26,7 @@ for(const page of pages){
 	sum.gt+=nodes.filter(n=>n.cls==='repeatDot').length
 	function unique(points,kind){
 		const candidates=[]
-		for(const n of nodes.filter(n=>n.cls===kind)){
+		for(const n of nodes.filter(n=>[kind].flat().includes(n.cls))){
 			const hits=points.filter(([x,y])=>n.left<=x&&x<n.left+n.w&&n.top<=y&&y<n.top+n.h&&n.mask[x-n.left+(y-n.top)*n.w]).length
 			if(hits)candidates.push({id:n.id,hits,total:points.length})
 		}
@@ -43,6 +43,12 @@ for(const page of pages){
 			const mass=m.kind==='masă'?g.masses[m.id]:detachedEdge(g,g.edges.find(e=>e.id===m.edge),im)
 			const points=mass.runs.flatMap(([y,l,z])=>Array.from({length:z-l+1},(_,j)=>[l+j,y]))
 			const hit=unique(points,'repeatDot')
+			if(m.unpaired){
+				assert(t.proof.boundary.incomplete.some(q=>q.mass===m.id))
+				assert.equal(hit.hits,hit.total)
+				hit.unpaired=true
+				sum.unpaired++
+			}
 			sum.hits+=hit.hits
 			sum.pixels+=hit.total
 			return hit
@@ -57,6 +63,18 @@ for(const page of pages){
 		assert.equal(bars[0].id===bars[1].id,t.proof.shared)
 		const anchor=bars[t.proof.side==='before'?0:1]
 		const targets=[...dots,anchor].map(t=>t.id)
+		const outer=t.proof.boundary.outer
+		if(outer!=null){
+			assert(t.proof.shared&&!barHits.has(outer))
+			const points=lines.find(l=>l.id===outer).points.map(p=>p.map(Math.round))
+			const hit=unique(points,['barline','barlineHeavy'])
+			assert.equal(hit.hits,hit.total)
+			barHits.set(outer,hit)
+			targets.push(hit.id)
+			if(t.proof.side==='before')bars.push(hit)
+			else bars.unshift(hit)
+			sum.outer++
+		}
 		const groups=nodes.filter(n=>n.cls==='repeat'&&targets.every(i=>n.out.includes(i)&&byId.get(i).in.includes(n.id)))
 		assert.equal(groups.length,1)
 		for(const j of t.proof.joined){

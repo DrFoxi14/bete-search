@@ -4,7 +4,16 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {index}=require('./cross-index')
 const {prior,detect}=require('./beam-stages').select('repeat-pairs')
-let tested=0,cuts=0,joined=0
+const {exclusive}=require('./repeat-boundary')
+for(const reverse of [true,false]){
+	const records=[0,1].map(i=>({pairs:[{marks:[{kind:'masă',id:i}]}],
+		boundary:{outer:0,incomplete:[{mass:2},{mass:i?0:3}]}}))
+	if(reverse)records.reverse()
+	exclusive(records)
+	assert(records.every(t=>t.boundary.outer===null))
+	assert.deepEqual(records.flatMap(t=>t.boundary.incomplete),[{mass:3}])
+}
+let tested=0,cuts=0,joined=0,outer=0,unpaired=0
 for(const page of pages){
 	const input=require('../data/int-results/integral-'+prior+'/'+page+'.json')
 	const {res:{graph:g},relations:r}=input
@@ -22,6 +31,47 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 	for(const t of base){
 		const present=()=>run().find(q=>q.bars.join()===t.bars.join()&&q.side===t.side)
+		if(t.boundary.outer!=null){
+			outer++
+			const line=input.res.lines.find(q=>q.id===t.boundary.outer)
+			const [x,y]=line.points[0].map(Math.round),k=y*im.width+x,v=im.v[k]
+			assert(v)
+			im.v[k]=0
+			assert.equal(present().boundary.outer,null)
+			im.v[k]=v
+			r.symbols.push({lineIds:[line.id]})
+			assert.equal(present().boundary.outer,null)
+			r.symbols.pop()
+			const id=Math.max(...input.res.lines.map(l=>l.id))+1
+			input.res.lines.push({...line,id})
+			const touched=g.edges.filter(e=>e.lineIds.includes(line.id))
+			for(const e of touched)e.lineIds.push(id)
+			assert.equal(present().boundary.outer,null)
+			for(const e of touched)e.lineIds.pop()
+			input.res.lines.pop()
+		}
+		for(const m of t.boundary.incomplete){
+			unpaired++
+			const reject=()=>assert(!present().boundary.incomplete.some(q=>q.staff===m.staff))
+			const [y,x]=g.masses[m.mass].runs[0],k=y*im.width+x,v=im.v[k]
+			assert(v)
+			im.v[k]=0
+			reject()
+			im.v[k]=v
+			r.symbols.push({masses:[m.mass]})
+			reject()
+			r.symbols.pop()
+			for(const id of t.bars){
+				const line=input.res.lines.find(l=>l.id===r.barlines.find(b=>b.id===id).lineId)
+				const {d,n}=r.frame,rows=r.staves.find(s=>s.id===m.staff).rows
+				const [x,y]=line.points.find(([x,y])=>rows.filter(l=>x*n[0]+y*n[1]>l.a+l.b*(x*d[0]+y*d[1])).length===m.space).map(Math.round)
+				const k=y*im.width+x,v=im.v[k]
+				assert(v)
+				im.v[k]=0
+				reject()
+				im.v[k]=v
+			}
+		}
 		for(const j of t.joined){
 			joined++
 			for(const id of j.tips){
@@ -90,4 +140,4 @@ for(const page of pages){
 	assert.deepEqual(run(),base)
 }
 assert(tested&&cuts)
-console.log({tested,cuts,joined})
+console.log({tested,cuts,joined,outer,unpaired})

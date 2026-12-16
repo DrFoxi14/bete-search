@@ -2171,7 +2171,7 @@ Pe W-47, ambele trasee continue traversează spațiile centrale ale unui portati
 
 Pe W-04, o masă atinge linia mediană într-un singur nod cu două incidențe care continuă aceeași linie de portativ. Se cer un punct izolat în spațiul opus și absența altor revendicări. Eliminarea identității de linie a oricărei ramuri retrage propunerea. Rezultatul este 28/31 puncte localizate individual.
 
-### Acoperirea semnelor de repetiție pe V1
+### Acoperirea semnelor de repetiție înainte de verificarea barelor exterioare
 
 Pe W-04, în semnul 346, două ramuri terminale ale aceleiași trăsături se întâlnesc la nodul cu patru incidențe al liniei mediane. Ramurile libere se termină în spații opuse. Perechea deja observată de cealaltă parte a barelor susține ipoteza. Întreruperea oricărei ramuri retrage perechea unită. Vârfurile aparțin unor măști distincte. Toate cele 18 eșantioane se află în reuniunea măștilor 344 și 345. Prima ramură traversează ambele măști. Separarea individuală rămâne deschisă.
 
@@ -2181,3 +2181,23 @@ Pe W-04, în semnul 346, două ramuri terminale ale aceleiași trăsături se î
 * Pe W-47, punctul 597 din semnul 613 rămâne fără pereche. În imagine, în dreptul masei sale, dreptunghiul x=2076…2082, y=320…346 nu conține cerneală. Observația locală nu exclude un punct deplasat. Nu se completează prin simetrie.
 * Pe W-07, bara 561 din semnul 566 rămâne în afara dovezii. Există un traseu brut candidat. Asocierea lui nu este demonstrată.
 * Față de etapa anterioară `ledger-tips`, o ipoteză falsă de prelungire a fost retrasă. Au rămas intacte localizările corecte și asocierile de prelungire, cele 135 de evenimente condiționale și toate rezultatele de evaluare pentru capete, tije și grinzi. Persistă dezacordul cap–tijă de pe W-40. Semnele de repetiție nu sunt încă instrucțiuni de redare.
+
+### Verificarea limitelor semnelor de repetiție pe V1
+
+`sh integral/repeat-pairs.sh` include verificarea traseelor din `repeat-boundary.js`. Detectorul citește imaginea integrală și graful. Referințele intră numai în audit.
+
+Pe W-07, traseul 77 este unicul candidat exterior rămas liber. Atât acesta cât și traseul 74 au cerneală continuă, parcurg toate spațiile portativelor care poartă perechile și au incidență în graf cu liniile mediane. Traseul exterior nu schimbă ordinea față de traseul interior. Auditul confirmă 470/470 eșantioane în masca barei 561 și apartenența la semnul 566. Detectorul nu atribuie grosime sau categorie tipografică barei.
+
+Pe W-47, traseele 67 și 68 au discontinuități de eșantionare în afara zonei examinate. Ambele traversează portativul omis și portativul vecin care poartă perechea. Cerneala este continuă între spațiile centrale ale celor două portative. Singura masă izolată din spațiile centrale în intervalul dintre capul precedent și bare este marcată `unpaired`. Auditul confirmă 28/28 pixeli în masca punctului 597 și asocierea cu semnul 613. Lipsește o dovadă pentru un al doilea punct, iar motorul nu îl adaugă.
+
+Testele întrerup traseele în imaginea de lucru, introduc o revendicare concurentă și dublează candidatul exterior. Rezultatul disputat trebuie retras. Numărarea revendicărilor precedă eliminarea lor pentru ca ordinea să nu poată favoriza un proprietar. Testul artificial cu două revendicări ale aceleiași mase și ale aceluiași traseu se execută în ambele ordini.
+
+| Acoperire verificată | Înainte | Acum |
+|---|---:|---:|
+| Puncte individuale | 28/31 | 29/31 |
+| Pixeli ai punctelor individuale în măștile corespunzătoare | 889/889 | 917/917 |
+| Puncte cu suport comun, fără separare | 2 | 2 |
+| Bare distincte în semnele de repetiție | 13 | 14 |
+| Semne cu toate barele prezente și punctele localizate individual | 6/9 | 8/9 |
+
+Inventarul `data/int-results/repeat-coverage.json` nu mai are obiecte de referință fără suport. Această verificare acceptă și suportul colectiv de pe W-04. Segmentarea celor două puncte unite, apartenența tuturor barelor din context și traseul de redare rămân probleme separate.
