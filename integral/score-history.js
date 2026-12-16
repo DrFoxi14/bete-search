@@ -36,6 +36,11 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 				if(!event)throw Error('Missing competing barline event')
 				retired.push({bar:t.bar,event})
 			}
+			for(const t of r.signals.filter(t=>t.source==='pen-bar-overlap')){
+				const event=history('pen-flat-neighbor').find(e=>e.stem===t.proof.stem)
+				if(!event)throw Error('Missing interstaff event')
+				retired.push({bars:t.bars,event})
+			}
 			for(const t of r.signals.filter(t=>t.source==='pen-rim-shaft')){
 				const baseline=history('pen-mass-fill')
 				const event=baseline.find(e=>e.stem===t.proof.stem)

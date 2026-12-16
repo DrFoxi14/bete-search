@@ -22,6 +22,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const b=r.barlines.find(b=>b.id===t.bar)
 		block(t.staff,'bar-or-note',t.bar,[b.U,...t.prior.heads.map(U)])
 	}
+	for(const t of r.signals.filter(t=>t.source==='pen-bar-overlap')){
+		const points=[...t.prior.heads.map(U),...r.barlines.filter(b=>t.bars.includes(b.id)).map(b=>b.U)]
+		for(const id of t.staves)block(id,'bar-or-note',t.proof.stem,points)
+	}
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
