@@ -10,7 +10,7 @@ node integral/rhythm-test.js
 node integral/rhythm-stage.js --clef-spines
 node integral/rhythm-audit.js --clef-spines
 node integral/rhythm-census.js --clef-spines
-node integral/clef-spines-audit.js --clef-spines
+node integral/boundary-owner-audit.js --clef-spines
 node integral/augmentation-audit.js --clef-spines
 node integral/beam-domains-test.js
 node integral/beam-domains-audit.js --clef-spines

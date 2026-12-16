@@ -60,16 +60,37 @@ for(const page of pages){
 		const {proof:p,before}=change
 		const ref=x.bars.fp.find(t=>t.id===p.bar).gt,n=byId.get(ref)
 		const staff=x.clefTruth.find(s=>s.staff===p.staff)
-		assert(staff.strict&&n.out.includes(staff.gt)&&n.cls==='cClef')
-		assert.equal(before.symbol.kind,'cheie-do')
-		const slot=r.symbols.findIndex(s=>s.id===p.symbol)
-		assert.deepEqual(r.symbols[slot],{...before.symbol,edges:[...before.symbol.edges,...p.body],spine:{line:p.line,hypothesis:true}})
 		const hit=([x,y])=>maskAt(n,Math.round(x),Math.round(y))
-		const pts=ctx.raw.get(p.line).points
-		assert(pts.some(hit))
-		assert(before.symbol.edges.some(i=>ctx.g.edges.find(e=>e.id===i).points.some(hit)))
-		report.push({page,ref,staff:p.staff,bar:p.bar,hits:pts.filter(hit).length,total:pts.length,columns:p.columns})
-		r.symbols[slot]=before.symbol
+		if(name==='shaft-continuation'){
+			assert.equal(n.cls,'stem')
+			assert.equal(new Map(a.trace.stems).get(p.stem),ref)
+			const slot=r.stems.findIndex(s=>s.id===p.stem)
+			assert.deepEqual(r.stems[slot],{...before.stem,lineIds:[...before.stem.lineIds,p.line],
+				hypothesis:true,continuation:{edges:p.edges,start:p.start,joint:p.joint,head:null}})
+			const edges=p.edges.map(i=>ctx.g.edges.find(e=>e.id===i))
+			let v=p.start
+			const pts=[]
+			for(const e of edges){
+				assert(e.a===v||e.b===v)
+				v=e.a===v?e.b:e.a
+				assert(e.points.some(hit))
+				pts.push(...e.points)
+			}
+			assert.deepEqual([ctx.g.nodes[v].x,ctx.g.nodes[v].y],before.stem.freePoint)
+			assert(r.signals.some(t=>t.kind==='punte-deschisă'&&t.stems.includes(p.stem)))
+			report.push({page,ref,staff:p.staff,bar:p.bar,hits:pts.filter(hit).length,total:pts.length,columns:p.columns})
+			r.stems[slot]=before.stem
+		}else{
+			assert(staff.strict&&n.out.includes(staff.gt)&&n.cls==='cClef')
+			assert.equal(before.symbol.kind,'cheie-do')
+			const slot=r.symbols.findIndex(s=>s.id===p.symbol)
+			assert.deepEqual(r.symbols[slot],{...before.symbol,edges:[...before.symbol.edges,...p.body],spine:{line:p.line,hypothesis:true}})
+			const pts=ctx.raw.get(p.line).points
+			assert(pts.some(hit))
+			assert(before.symbol.edges.some(i=>ctx.g.edges.find(e=>e.id===i).points.some(hit)))
+			report.push({page,ref,staff:p.staff,bar:p.bar,hits:pts.filter(hit).length,total:pts.length,columns:p.columns})
+			r.symbols[slot]=before.symbol
+		}
 		assert.equal(r.signals.pop(),change)
 		for(const {key,i,value} of before.records)r[key][i]=value
 		r.barlines.splice(before.index,0,before.bar)
@@ -96,11 +117,22 @@ for(const page of pages){
 			im.v[k]=value
 			cuts++
 		}
-		const c=old.symbols.find(s=>s.id===p.symbol)
-		c.kind='cheie-fa'
-		reject()
-		c.kind='cheie-do'
-		old.stems.push({lineIds:[p.line],beams:[]})
+		if(name==='shaft-continuation'){
+			const s=old.stems.find(t=>t.id===p.stem)
+			s.heads.push(-1)
+			reject()
+			s.heads.pop()
+			const edge=ctx.g.edges.find(e=>e.id===p.edges.at(-1))
+			ctx.g.edges.push({...edge,id:-1})
+			reject()
+			ctx.g.edges.pop()
+		}else{
+			const c=old.symbols.find(s=>s.id===p.symbol)
+			c.kind='cheie-fa'
+			reject()
+			c.kind='cheie-do'
+		}
+		old.stems.push({id:-1,lineIds:[p.line],beams:[],heads:[]})
 		reject()
 		old.stems.pop()
 	}
