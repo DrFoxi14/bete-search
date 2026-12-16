@@ -2269,3 +2269,11 @@ Pe W-43, la rândul exterior opus grinzii, continuarea unei ramuri între două 
 Auditul `data/int-results/exterior-arms.json` verifică exact ambele componente de referință, cu 12 capete, patru tije și patru grinzi. Include toate legăturile cap–tijă și tijă–grindă în ambele sensuri și verificarea că eliminarea propunerilor reface intrarea originală. Testele au întrerupt 89 de elemente de suport, au introdus revendicări concurente și au inversat traseele. Transpunerea simultană a grafului și imaginii păstrează cele cinci propuneri.
 
 Cele două grupuri sunt complete structural. Lectura condiționată cere capete pline, dar avertismentele de umplere, steag și portativ rămân. Nu au fost adăugate evenimente la cele 149 verificate anterior. Nu se atribuie automat durate, înălțimi sau voci.
+
+### Grinzi secundare cu ramură pe portativ
+
+Rulare cu `sh integral/row-beam-hooks.sh` după `sh integral/exterior-arms.sh`. Prima bifurcație a tijei dinspre grinda comună traversează un rând care continuă pe ambele părți. O ramură din traseul comun se termină liber spre interiorul grupului. O revendicare concurentă sau o discontinuitate retrage propunerea. Semnalul păstrează starea anterioară și blochează durata.
+
+Pe cele 15 pagini, grinzile localizate trec de la 576 la 578 din 703, cu 28 false. Legăturile corecte tijă–grindă cresc de la 1576 la 1578, cu 16 greșite și 79 neverificabile. Numărătorile exacte cresc de la 1695 la 1697, cele greșite scad de la 231 la 229. Cele 56 de grupuri cu 149 de evenimente condiționale, acordurile și lecturile exterioare rămân identice.
+
+Auditul din `data/int-results/row-beam-hooks.json` confirmă proprietarii unici și ambele grinzi ale fiecărei tije. W-07 are 38/38 eșantioane în masca 391, W-21 are 31/31 în masca 440. Pe W-07 capul 62 asociat anterior printr-un gol rămâne fals. Nu rezultă o notă completă. Testele acoperă 14 întreruperi, proprietari concurenți, inversarea traseelor, transpunerea celor 15 imagini și refacerea exactă a intrării.
