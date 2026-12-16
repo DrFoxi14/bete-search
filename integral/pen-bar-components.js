@@ -3,8 +3,8 @@ const {primitives}=require('./pen-motifs')
 const {supported}=require('./anchor-cycle')
 const {span}=require('./bridge-path')
 const only=a=>a.length===1?a[0]:undefined
-function candidates({res,relations:r},im){
-	const g=res.graph,{at,edges}=primitives(res),out=[]
+function* groups({res,relations:r}){
+	const g=res.graph,{at,edges}=primitives(res)
 	const reserved=new Set(r.signals.flatMap(t=>(t.items||[]).filter(i=>i.kind==='trăsătură').map(i=>i.id)))
 	const used=new Set([...r.stems,...r.barlines,...r.beams].flatMap(t=>t.lineIds))
 	const claimed=new Set(r.symbols.flatMap(t=>t.edges||[]))
@@ -28,6 +28,12 @@ function candidates({res,relations:r},im){
 		const vertices=[...new Set([...group].flatMap(sites))]
 		if(vertices.some(i=>g.nodes[i].masses.length))continue
 		const es=[...new Set([...group].flatMap(u=>u.edges))].map(i=>g.edges[i])
+		yield {g,at,edges,staff,vertices,es,group}
+	}
+}
+function candidates(input,im){
+	const out=[]
+	for(const {g,at,edges,staff,vertices,es,group} of groups(input)){
 		const contacts=staff.rows.map(row=>only(vertices.filter(v=>g.nodes[v].through.some(pair=>
 			pair.every(i=>!es.includes(g.edges[i])&&edges.get(i).some(k=>row.lineIds.includes(k)))))))
 		if(contacts.includes(undefined)||new Set(contacts).size!==contacts.length)continue
@@ -45,7 +51,7 @@ function candidates({res,relations:r},im){
 	}
 	return out.filter(p=>!out.some(q=>q!==p&&q.lines.some(i=>p.lines.includes(i))))
 }
-module.exports={candidates}
+module.exports={candidates,groups}
 function apply({res,relations:r},p){
 	const staff=r.staves.find(t=>t.id===p.staff)
 	const [a,b]=[p.contacts[0],p.contacts.at(-1)].map(i=>res.graph.nodes[i])

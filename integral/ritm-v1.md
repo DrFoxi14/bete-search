@@ -637,3 +637,31 @@ node integral/score-local-test.js
 node integral/score-local-stage.js --pen-bar-components
 node integral/score-local-audit.js --pen-bar-components
 ```
+
+### Contacte la capetele rândurilor și trasee fragmentate
+
+Etapa `pen-bar-ports` urmărește o primitivă prin contacte succesive cu rândurile. Un rând interior neatribuit are nevoie de aceeași primitivă de trecere la alt traseu independent, între aceleași rânduri. Etapa `pen-bar-row-ends` reunește fragmentele când lipsește asocierea celor două ramuri la intersecție. Verifică apartenența la rând a brațelor exterioare drumului. Un capăt liber nu dovedește singur prezența rândului exterior. Ipoteza rămâne explicită în graf.
+
+Pe V1 prima etapă adaugă 7 bare, a doua 4. Totalul trece de la 288 la 299 din 309, cu aceleași 5 detecții false. Auditul compară identitățile, portativele și suprapunerea cu cerneala. La una dintre bare, 106 din 110 puncte eșantionate sunt în mască. Potrivirea unui obiect nu dovedește o segmentare pixel cu pixel. Restul tipurilor verificate și relațiile cap–tijă și tijă–grindă păstrează rezultatele anterioare în ambele moduri de evaluare.
+
+Din 381 de intervale între bare consecutive pe câte un portativ, 209 sunt blocate și 172 admit ordonare locală, cu 900 de evenimente. În 80 există o variantă conformă. Din 46 cu lectură locală unică, 28 trec verificarea ritmică strictă, cu 143 de evenimente. Celelalte 18 arată riscul de a confunda unicitatea în model cu fidelitatea. În 21 din 51 de grupuri apare un conflict de durată comună, cu 40 de cereri de reverificare. Nicio cerere nu justifică introducerea unei note fără cerneală.
+
+```sh
+node integral/pen-bar-components-test.js
+node integral/pen-bar-components-audit.js pen-bar-ports
+node integral/pen-bar-components-audit.js pen-bar-row-ends
+node integral/score-local-audit.js --pen-bar-row-ends
+```
+
+### Ce schimbă sincronizarea între portative
+
+În șase intervale cu 24 de evenimente, comparația cu portativele paralele reduce mai multe variante la una singură conformă. Pe W01, portativul cu indicele 2, între barele interne 7 și 10, nouă lecturi pentru nouă evenimente se reduc la una. În alte patru intervale dispare o variantă conformă, în trei dintre ele chiar unica variantă locală. De aici rezultă 28 + 6 − 3 = 31 lecturi unice conforme sub ipoteza comună. Alternativele locale rămân disponibile separat. Verificarea de mai jos folosește exclusiv rezultatele auditului.
+
+```sh
+node - <<'JS'
+const {reports}=require('./data/int-results/score-pen-bar-row-ends/local-audit.json')
+const resolved=reports.filter(t=>t.local.readings>1&&t.parallel.readings===1&&t.parallel.hit)
+const lost=reports.filter(t=>t.local.hit&&!t.parallel.hit)
+console.log(resolved.length,resolved.reduce((n,t)=>n+t.events,0),lost.length,lost.filter(t=>t.local.readings===1).length)
+JS
+```

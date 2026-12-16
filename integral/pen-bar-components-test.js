@@ -33,6 +33,35 @@ for(const reverse of [false,true])for(const spur of [false,true])for(const lean 
 	const r={frame:{d:[[1,0],[0,1],[-1,0],[0,-1]][turn]},staves:[{id:0,rows,S:9,U0:0}],unexplained:strokes,
 		stems:[],barlines:[],beams:[],signals:[],staffSignals:[],symbols:[]}
 	const input={relations:r,res:{lines:[5,6].map(id=>({id,thickness:1,points:[]})),graph:{edges,nodes}}}
+	if(!spur){
+		for(const kind of ['ports','row-ends']){
+			const stage=require('./pen-bar-'+kind)
+			const copy=structuredClone(input),g=copy.res.graph
+			if(kind==='ports'){
+				for(const i of path)g.edges[i].lineIds=[5]
+				copy.relations.staves[0].rows[2].lineIds=[8]
+				assert.deepEqual(stage.candidates(copy,im),[])
+				copy.relations.staves[0].rows[2].lineIds=[2]
+			}else{
+				for(const j of rail){
+					const arm=g.edges[g.nodes[j].through[0][1]]
+					arm.lineIds=[]
+					g.nodes[j].through=[]
+				}
+			}
+			const hits=stage.candidates(copy,im)
+			assert.equal(hits.length,1,kind)
+			const [x,y]=edges[path[1]].points[3].map(Math.round)
+			im.v[x+y*64]=0
+			assert.deepEqual(stage.candidates(copy,im),[])
+			im.v[x+y*64]=255
+			copy.relations.stems.push({lineIds:[5]})
+			assert.deepEqual(stage.candidates(copy,im),[])
+			copy.relations.stems.pop()
+			stage.apply(copy,hits[0])
+			assert.deepEqual(stage.candidates(copy,im),[])
+		}
+	}
 	const found=candidates(input,im)
 	assert.equal(found.length,1)
 	const pt=edges[path[1]].points[3],k=Math.round(pt[0])+64*Math.round(pt[1])

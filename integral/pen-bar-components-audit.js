@@ -6,8 +6,8 @@ const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {pair}=require('./pen-flag-stages')
-const {candidates,apply}=require('./pen-bar-components')
-const stages=pair('pen-bar-components')
+const stages=pair(process.argv[2]||'pen-bar-components')
+const {candidates,apply}=require('./'+stages[1])
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const counts={found:0,false:0,added:0}
