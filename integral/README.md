@@ -2003,3 +2003,15 @@ Pe W-05, tija 250 păstrează legătura cu capul 38. Capul 37 rămâne vizibil, 
 Pe V1 se păstrează exact cele 2256/2540 de perechi corecte și 351 neverificabile. Perechile greșite scad de la 6 la 5. Un singur grup a îndeplinit condițiile. Testele retrag soluția la întreruperea fiecăreia dintre cele patru muchii, retragerea traversării sau a trăsăturii independente și conectarea artificială a componentei separate. Sunt verificate și transpunerea, inversarea muchiilor, restaurarea intrării și blocarea ritmului într-un grup sintetic cu semnal nerezolvat. Raportul ritmic pe 15 pagini rămâne identic, cu 135 de evenimente condiționale în 49 de grupuri și zero erori observate.
 
 Două dintre cele cinci erori rămase corespund pe W-46 aceleiași tije de referință 475. Trei segmente din graful curent se succed pe aceeași trăsătură, iar două revendică același cap intermediar. Această situație cere verificarea continuității prin joncțiuni și a apartenenței la capul terminal.
+
+### O tijă continuă prin joncțiuni intermediare
+
+După `gap-owner`, rulează `sh integral/terminal-shaft.sh`. Rezultatele pe simbol se află în `data/int-results/terminal-shaft.json`.
+
+Etapa cere un lanț unic de fragmente pe aceeași trăsătură, de la un capăt liber până la un cap gol terminal. Traseul independent din graful cernelii trebuie să treacă prin aceleași joncțiuni în aceeași ordine. La fiecare cap intermediar, două fragmente revendică același punct de contact. Circuitul simplu al capului terminal întâlnește traseul numai la capăt. Verificarea pe imagine cere cerneală conexă pe traseu și contur și hârtie în interior. Apartenența muzicală a capetelor intermediare rămâne deschisă. Semnalul reversibil `tijă-prin-joncțiuni` păstrează vechile atribuiri și blochează emiterea de evenimente ritmice dintr-un eventual grup afectat.
+
+Pe W-46, segmentele 179, 190 și 195 se reunesc într-o tijă. Adnotările confirmă tija 475 și legătura cu capul 245. Capul 244 rămâne prezent fără durată afirmată. Incertitudinile de umplere și portativ persistă. Pe cele 15 pagini V1, legăturile cap–tijă greșite scad de la 5 la 3, dublurile de tijă de la 11 la 9. Toate cele 2256/2540 de perechi corecte și 351 neverificabile se păstrează. Pe W-46 evaluările exacte ale numărului de grinzi pe segmente scad de la 182 la 180 prin eliminarea celor două copii fără grinzi. Numărul de tije de referință regăsite rămâne 222 pe acea pagină. Raportul ritmic pe V1 rămâne identic, cu 135 de evenimente condiționale în 49 de grupuri și zero erori observate.
+
+Un singur grup V1 a îndeplinit condițiile. Testele acoperă nouă întreruperi separate de muchie, o rută concurentă, revendicări de grindă, schimbarea punctelor de contact, lipsa sau contaminarea interiorului de hârtie, inversarea muchiilor, transpunerea și restaurarea integrală a intrării. Modulul anterior `shaft-chain.js` este neschimbat și verificat cu `node integral/cross-test.js`.
+
+La cealaltă eroare de pe W-46, regiunea de hârtie 915 nu are un ciclu complet în lista proprie de muchii. Graful include o muchie suplimentară care închide traseul în imagine. Separarea celor două capete rămâne de verificat.

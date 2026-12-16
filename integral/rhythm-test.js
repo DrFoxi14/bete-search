@@ -29,6 +29,7 @@ function reject(reason,mutate){
 	assert(group.issues.includes(reason),reason)
 	assert.deepEqual(group.events,[])
 }
+reject('tijă-prin-joncțiuni',r=>r.signals.push({kind:'tijă-prin-joncțiuni',stems:[4]}))
 reject('contact-prin-gol',r=>r.signals.push({kind:'contact-prin-gol',stems:[4]}))
 reject('contact-prin-alt-lob',r=>r.signals.push({kind:'contact-prin-alt-lob',stems:[4,8]}))
 reject('head-links',r=>r.links.headStem.pop())
