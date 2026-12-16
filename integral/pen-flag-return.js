@@ -50,7 +50,7 @@ function candidates({res,relations:r},im){
 function apply({relations:r},p){
 	const h=r.heads.find(h=>h.id===p.head)
 	r.signals.push({kind:'steag-ambiguu',stems:[p.stem],heads:[p.head],flags:1,items:p.items,
-		source:'pen-flag-return',proof:p,readings:['fără steag','1 steag'],hypothesis:true,priorDuration:h.duration})
+		source:'pen-flag-return',proof:p,readings:['fără steag','1 steag'],hypothesis:true,...(Object.hasOwn(h,'duration')?{priorDuration:h.duration}:{})})
 	h.duration=null
 	h.hypothesis=true
 }

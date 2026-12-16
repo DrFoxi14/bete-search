@@ -4,8 +4,9 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {candidates,apply}=require('./pen-flag-return')
-const root='data/int-results/',stages=['pen-rest-walk','pen-flag-return']
+const fork=process.argv.includes('--pen-flag-fork')
+const {candidates,apply}=require(fork?'./pen-flag-fork':'./pen-flag-return')
+const root='data/int-results/',stages=fork?['pen-flag-return','pen-flag-fork']:['pen-rest-walk','pen-flag-return']
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const [before,after]=stages.map(k=>read('integral-'+k+'/ladder').rows)
 assert.equal(before.length,after.length)
@@ -39,7 +40,7 @@ for(const page of pages){
 		const trunk=new Map(a.trace.stems).get(p.stem)
 		const ref=changes.find(q=>q.page===page&&q.stems[0]===trunk)
 		assert(ref&&b.trace.flagLinks.some(([id,f,k])=>id===p.stem&&f===ref.extra&&k===1))
-		for(const k of p.edges){
+		for(const k of (fork?p.proof:p.edges)){
 			const copy=im.v.slice()
 			for(const [x,y] of a.d.res.graph.edges[k].points)copy[Math.round(y)*im.width+Math.round(x)]=0
 			assert(!candidates(a.d,{...im,v:copy}).some(q=>q.stem===p.stem))
@@ -47,6 +48,11 @@ for(const page of pages){
 		apply(a.d,p)
 		assert.equal(b.d.relations.heads.find(h=>h.id===p.head).duration,null)
 		assert(b.ev.find(t=>t.stem===p.stem).options.some(q=>q.flag===1))
+	}
+	if(proofs.length&&a.d.brain){
+		assert(!a.d.priorBrain)
+		a.d.priorBrain=a.d.brain
+		delete a.d.brain
 	}
 	assert.deepEqual(a.d,b.d)
 	for(const t of a.ev){
