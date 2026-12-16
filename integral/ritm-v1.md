@@ -61,3 +61,20 @@ După etapa precedentă, rulează `sh integral/pen-quarter-fork.sh`. În `data/i
 În cele 11 intervale fără soluție, motorul verifică dacă relaxarea ipotezei la un singur eveniment deja observat permite sincronizarea întregului lanț. Câmpul `review` conține două cereri. Pe W‑27, între barele 9 și 6, tija 124 cu capul 118 admite o diferență de o optime. Pe W‑38, între barele 2 și 5, tija 68 are două capete, 69 și 70. Nu există o durată locală de comparație sub ipoteza strictă. Niciuna dintre cele două secvențe propuse nu are o confirmare completă în auditul monofonic, care nu verifică acorduri. Nicio cerere nu modifică partitura. Celelalte nouă intervale cer investigarea altor cauze.
 
 Testul sintetic cu patru pătrimi pe un portativ și trei tije pe altul verifică ambele situații. Un cap cu ambele umpleri disponibile permite pătrime–doime–pătrime. Trei pătrimi fără alternative lasă sistemul fără soluție.
+
+## Traseul până la cap și verificarea acordurilor
+
+După etapa de mai sus, `sh integral/pen-port-path.sh` urmărește tija de la capătul liber până la primul contact cu masa capului legat reciproc. Când două ramuri rămân după eliminarea perechilor deja stabilite într-o joncțiune, motorul verifică dacă pot continua pe același traseu de cerneală. Verificarea cere pixeli consecutivi până la contact și păstrează segmentul original. La mai multe continuări posibile se abține. Testele acoperă rotația, inversarea, întreruperea cernelii și contacte concurente.
+
+Pe W‑27, tija internă 121 era deja legată de capul 115. Segmentul drept părăsea cerneala. Traseul continuu permite asocierea cu tija adnotată 273. Pe 15 pagini, tijele localizate cresc de la 2.237 la 2.238, cele false scad de la 208 la 207, iar legăturile cap–tijă corecte cresc de la 2.342 la 2.343. Rămân o legătură cap–tijă greșită și 15 contacte tijă–grindă greșite. Auditul verifică păstrarea tuturor asocierilor anterioare de capete, tije și grinzi. Secvențele cu o potrivire strictă cresc de la 30 la 31.
+
+Motorul recalculează lanțul temporal pentru fiecare cerere de reverificare a unui singur eveniment. Păstrează lectura inițială și marchează separat orice revizuire a umplerii. Auditul grupează capetele care au aceeași tijă în referință, verifică fiecare durată și cere acoperirea întregului inventar între bare. Pentru o pauză fără muchii, verifică dacă masa atinge un singur simbol dintre pauze și capete și dacă toți lobii aparțin măștii pauzei.
+
+| Pagină și bare | Ipoteză reverificată | Portative conforme | Evenimente |
+|---|---|---:|---:|
+| W‑27, 9 → 6 | Tija 124 fără steagul propus | 4/4 | 12 |
+| W‑38, 2 → 5 | Tija 68 fără steag, capul 70 plin alături de 69 | 5/5 | 24 |
+
+Pe W‑38, intrările portativului intern 2 sunt pauză de doime, pauză de pătrime și acord de pătrime. Cele două capete adnotate 44 și 154 împart tija 310. Revizuirea capului 70 rămâne o ipoteză muzicală în conflict cu citirea vizuală.
+
+Împreună cu cele șapte intervale verificate anterior, există lecturi condiționate conforme pentru 9 din 18 intervale testate, cu 151 de apariții ale 146 de evenimente distincte. Unicitatea se referă la fiecare scenariu local. Compatibilitatea simultană a tuturor scenariilor rămâne de verificat. Nouă intervale nu au încă o lectură prin această procedură. Rezultatele se află în `data/int-results/score-pen-port-path/`, separat de auditul din `audit.json`.

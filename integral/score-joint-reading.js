@@ -10,7 +10,7 @@ function covers(t,pick,omit=false){
 	return t.choices.every(q=>omit&&q.unlinked||q.reading==='unassigned'||q.revise?.length||
 		(q.flag<=choice.flag&&q.count<=choice.count&&q.d<=choice.d))
 }
-function joint(m,v,ordered,across=[]){
+function joint(m,v,ordered,across=[],reviewOption=null){
 	const omitted=new Set(across.map(t=>t.stem))
 	const results=[]
 	for(const chain of v.timeline.chains)for(const id of chain.ids){
@@ -21,7 +21,7 @@ function joint(m,v,ordered,across=[]){
 			const options=ordered.sides[i].readings.flatMap(({option,events})=>{
 				if(!events||events.length!==s.events.length)return []
 				const failed=events.filter(e=>!covers(m.vars[e.id],e.pick,omitted.has(m.vars[e.id].ref)))
-				if(failed.length){
+				if(failed.length&&!(failed.length===1&&reviewOption?.index===i&&reviewOption.option===option)){
 					if(failed.length===1)rejected.push({index:i,option,event:failed[0]})
 					return []
 				}
@@ -41,7 +41,7 @@ function joint(m,v,ordered,across=[]){
 					const o=s.options[pick]
 					const events=o.events.map(e=>{
 						const t=m.vars[e.id],c=t.choices[e.pick]
-						return {...e,kind:t.kind,ref:t.ref,heads:t.heads||[],dots:c.d,flags:c.flag,beams:t.kind==='stem'?c.count:0}
+						return {...e,kind:t.kind,ref:t.ref,heads:t.heads||[],...(c.revise?.length?{revise:c.revise}:{}),dots:c.d,flags:c.flag,beams:t.kind==='stem'?c.count:0}
 					})
 					return {option:o.option,events}
 				})
@@ -65,7 +65,7 @@ function joint(m,v,ordered,across=[]){
 		}
 		results.push({bars:system.bars,unique,witnesses,review})
 	}
-	return {unit:m.unit,assumptions:[...v.assumptions,'local-monophony','all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
+	return {unit:m.unit,assumptions:[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony','all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
 		conditional:true,reconstructed:false,across,results}
 }
 module.exports={joint,covers}

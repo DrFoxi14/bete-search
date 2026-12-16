@@ -22,7 +22,7 @@ function join(a,b,node,im){
 		}
 	}
 }
-function paths({res,relations:r},im){
+function paths({res,relations:r},im,ports=false){
 	const g=res.graph,{at,edges}=primitives(res),points=new Map()
 	for(const n of g.nodes){
 		const k=[n.x,n.y].join()
@@ -30,12 +30,24 @@ function paths({res,relations:r},im){
 	}
 	const results=[]
 	for(const s of r.stems){
-		const a=points.get([s.x1,s.y1].join()),b=points.get([s.x2,s.y2].join())
+		let a=points.get([s.x1,s.y1].join()),b=points.get([s.x2,s.y2].join())
 		if(!a||!b||a===b)continue
+		let mass
+		if(ports){
+			if(s.inkPath||!s.freePoint||!s.headPoint||s.heads.length!==1)continue
+			const h=r.heads.find(t=>t.id===s.heads[0]&&only(t.stems)===s.id)
+			if(!h)continue
+			mass=only(g.masses.filter(t=>t.x===h.x&&t.y===h.y))
+			const endpoints=[a,b]
+			a=points.get(s.freePoint.join())
+			if(!mass||!a||a.degree!==1||a.masses.length||!endpoints.includes(a))continue
+			const tip=points.get(s.headPoint.join())
+			if(!tip||a===tip||!endpoints.includes(tip)||tip.degree!==1||tip.masses.length)continue
+		}
 		const owns=e=>edges.get(e.id).some(i=>s.lineIds.includes(i))
 		let node=a,e=only((at.get(a.id)||[]).filter(owns))
 		const seen=new Set(),walk=[],pixels=[[a.x,a.y].map(Math.round)]
-		while(e&&node!==b&&!seen.has(node.id)){
+		while(e&&(ports?!node.masses.length:node!==b)&&!seen.has(node.id)){
 			seen.add(node.id)
 			if(!supported([e],g.nodes,im))break
 			const pts=sampled(e).points.map(p=>p.map(Math.round))
@@ -49,8 +61,17 @@ function paths({res,relations:r},im){
 			for(const p of pts)if(!pixels.length||p[0]!==pixels.at(-1)[0]||p[1]!==pixels.at(-1)[1])pixels.push(p)
 			walk.push(e.id)
 			node=g.nodes[e.a+e.b-node.id]
-			const pair=only(node.through.filter(p=>p.includes(e.id)))
+			let pair=only(node.through.filter(p=>p.includes(e.id)))
+			if(ports&&!pair&&node.through.length){
+				const paired=node.through.flat()
+				const rest=at.get(node.id).filter(t=>!paired.includes(t.id))
+				if(rest.length===2&&rest.includes(e)&&new Set(paired).size===paired.length)pair=rest.map(t=>t.id)
+			}
 			e=only(at.get(node.id).filter(t=>t!==e&&owns(t)&&(pair?pair.includes(t.id):node.degree===2)))
+		}
+		if(ports){
+			if(only(node.masses)!==mass.id||!mass.nodes.includes(node.id))continue
+			b=node
 		}
 		if(node!==b||pixels.length<2)continue
 		const finish=join(pixels.at(-1),[b.x,b.y].map(Math.round),b,im)

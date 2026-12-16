@@ -30,6 +30,19 @@ for(let turn=0;turn<4;turn++)for(const reverse of [false,true]){
 	}
 	nodes[1].through=[]
 	assert.deepEqual(paths(input,im),[])
+	// An isolated head-side spur is not the port reached from the free end.
+	for(const n of nodes)n.masses=[]
+	const [x,y]=point([1,7])
+	nodes.push({x,y,id:5,degree:1,masses:[],through:[],pixels:[[x,y]]})
+	nodes[2].masses=[0]
+	input.res.graph.masses=[{id:0,x:2,y:7,nodes:[2]}]
+	const port={res:input.res,relations:{heads:[{id:0,x:2,y:7,stems:[0]}],
+		stems:[{id:0,heads:[0],freePoint:shaft[0],headPoint:[x,y],x1:shaft[0][0],y1:shaft[0][1],x2:x,y2:y,lineIds:[0]}]}}
+	assert.deepEqual(paths(port,im,true),[])
+	nodes[1].through=[[2,3]]
+	assert.deepEqual(paths(port,im,true).map(p=>p.pixels),[shaft])
+	nodes[2].masses=[0,1]
+	assert.deepEqual(paths(port,im,true),[])
 	nodes[1].through=[[0,1],[2,3]]
 	for(let i=1;i<=7;i++){
 		const [x,y]=point([2,i])

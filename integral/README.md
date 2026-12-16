@@ -3706,3 +3706,7 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Pauze de pătrime și ramuri peste bară
 
 [Revizuirea celor două contraexemple](ritm-v1.md#revizuirea-celor-două-contraexemple) descrie cele două scenarii de sincronizare și auditul pe V1. Comanda `sh integral/pen-quarter-fork.sh` folosește rezultatele etapei `pen-group-review`.
+
+### Traseul tijei și acorduri
+
+[Auditul traseelor și al celor două reverificări](ritm-v1.md#traseul-până-la-cap-și-verificarea-acordurilor) folosește `sh integral/pen-port-path.sh` după `pen-quarter-fork`.
