@@ -1218,3 +1218,23 @@ Auditul pe 15 pagini confirmă capul 575 pe tija 593. Cele 26 de eșantioane ale
 | Grupuri complete structural din 471 | 261 | 262 |
 
 Păstrăm în istoricul ipotezei obiectul și relația inițială, inclusiv poziția și durata vechiului cap. Noua interpretare lasă deschise poziția muzicală, umplerea și durata. Auditul verifică restaurarea exactă a intrării, păstrarea asocierilor anterioare corecte și raportul identic al celor 49 de grupuri ritmice admise condiționat, cu zero erori observate. Se păstrează cele 9 legături cap–tijă greșite și 241 de linii suplimentare false. Testele acoperă 11 întreruperi ale cernelii, pierderea sursei predicției, un traseu suplimentar al tijei, dublarea masei și o alterație concurentă. Pe V1 regula are o singură potrivire.
+
+### Circuite succesive în grinda compusă
+
+După ledger-shift rulează `sh integral/beam-cycles.sh`. Rezultatele se află în `data/int-results/beam-cycles.json`, `pair-ledger-beam-cycles.json` și `rhythm-beam-cycles.json`.
+
+Pe W-37 am pornit de la perechea de căi a etapei ledger-stack. Între terminațiile exterioare identificăm nodurile obligatorii, comune tuturor căilor simple. Între fiecare două noduri obligatorii consecutive cerem o singură pereche de căi fără muchii sau noduri interioare comune. Sensul circuitului ordonează cele două căi. Nu folosim mărimea ariei. Fiecare tijă trebuie să atingă ambele trasee în aceeași ordine, direct sau printr-o unică muchie de legătură. O tijă atinge un traseu prin muchia 1801. Ipoteza inițială că ambele contacte ar trebui să fie chiar același nod respingea grupul.
+
+La extremitatea opusă, tija aparentă 53 aparține unei componente separate formate dintr-o buclă și două ramuri libere. Coordonatele vechiului cap identifică bucla. Traseul real al tijei 131 traversează un rând comun cu tija vecină. Reatribuim capul numai dacă ordinea față de această pereche de tije admite un singur candidat. Păstrăm explicit spațiul alb și istoricul conflictului. Toate cele 22 de eșantioane ale componentei retrase sunt în masca 500. Legătura nouă este 500–442.
+
+| Indicator pe 15 pagini V1 | ledger-shift | beam-cycles |
+|---|---:|---:|
+| Tije false | 323 | 322 |
+| Legături cap–tijă corecte | 2 200 | 2 201 |
+| Legături cap–tijă neverificabile | 411 | 410 |
+| Număr de grinzi greșit | 281 | 280 |
+| Grupuri complete structural din 471 | 262 | 263 |
+
+Cele două grinzi 569 și 570 figurau deja în acoperirea celor 550 de grinzi, printr-o singură predicție. Acum fiecare are propria predicție și propriul traseu. Suprapunerea muchiilor cu măștile corespunzătoare este de 115/128 și 131/140 eșantioane. Patru eșantioane ale primului traseu ating și referința celeilalte grinzi. Primitivele 104, 876, 882 și 889 rămân rezervate în dovada comună. Nu am demonstrat o separare pixel cu pixel. Poziția muzicală, umplerea și durata capului reatribuit rămân deschise.
+
+Auditul păstrează cele 1 493 de relații tijă–grindă corecte, 16 greșite și 9 legături cap–tijă greșite. Raportul ritmic al celor 49 de grupuri admise condiționat este identic, cu zero erori observate. Testele acoperă 19 întreruperi ale cernelii, revendicări concurente, inversarea traseelor și circuite sintetice rotite sau deformate. O a treia cale independentă blochează separarea. Regula completă a avut o singură potrivire pe V1.
