@@ -1,0 +1,94 @@
+'use strict'
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {evalPage}=require('../tools/muscima/evaluate')
+const {parse}=require('../tools/muscima/mung')
+const {compare}=require('./score-sequence-reference')
+const {duration}=require('./score-duration-reference')
+const {source:dir,dir:input}=require('./score-source')
+const out=input+'coexist/'
+const reports=[],seen=new Set()
+let appearances=0,pending=0
+assert.equal(pages.length,15)
+for(const page of pages){
+	const read=k=>JSON.parse(fs.readFileSync(input+page+'.'+k+'.json'))
+	const d=JSON.parse(fs.readFileSync(dir+'/'+page+'.json')),trace={}
+	evalPage(page,dir,trace,{useInkPaths:true})
+	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+	const m=read('fill'),v=read('voices'),o=read('ordered')
+	const data=JSON.parse(fs.readFileSync(out+page+'.json'))
+	assert(data.conditional&&!data.reconstructed)
+	assert.equal(data.chains.length,v.timeline.chains.length)
+	for(const [k,c] of data.chains.entries()){
+		const chain=v.timeline.chains[k]
+		assert.deepEqual(c.ids,chain.ids)
+		assert.deepEqual([...c.pending,...c.readings.map(t=>t.id)].sort(),[...chain.ids].sort())
+		pending+=c.pending.length
+		assert.deepEqual(c.diagnostics.map(t=>t.id),c.pending)
+		for(const t of c.diagnostics)for(const q of t.requests){
+			const missing=v.systems[t.id].sides.filter(i=>!v.sides[i].options.some(opt=>opt.voices.length===1&&opt.ticks===q.ticks))
+			assert.deepEqual(missing,[q.index])
+		}
+		assert(c.witnesses.length)
+		const groups=new Map(),eventIds=new Map()
+		for(const {id,result,source,review} of c.readings){
+			const checks=compare(d,trace,gt,m,v,o,{chords:true,revision:review?.event})
+			const w=result.witnesses[0]
+			let events=0
+			for(const part of w.parts){
+				const r=part.readings[0],match=checks[part.index].matches.find(t=>t.option===r.option)
+				assert(match,page+' '+id+' '+part.index)
+				assert.equal(match.ids.length,r.events.length)
+				let time=0n
+				for(const [j,e] of r.events.entries()){
+					const ids=match.ids[j]
+					assert.equal(BigInt(e.onset),time)
+					for(const ref of ids)assert.equal(duration(gt,ref,data.unit),BigInt(e.ticks))
+					time+=BigInt(e.ticks)
+					const key=ids.slice().sort().join()
+					if(groups.has(key))assert.equal(groups.get(key),e.id)
+					if(eventIds.has(e.id))assert.equal(eventIds.get(e.id),key)
+					groups.set(key,e.id)
+					eventIds.set(e.id,key)
+					seen.add(page+'/'+key)
+					events++
+				}
+				assert.equal(String(time),w.ticks)
+			}
+			appearances+=events
+			reports.push({page,id,source,bars:result.bars,parts:w.parts.length,events})
+		}
+		for(const w of c.witnesses){
+			const times=new Map(w.proof.time.map(([i,t])=>[i,BigInt(t)])),scale=BigInt(w.proof.scale)
+			const picks=new Map(),events=new Map(w.events.map(e=>[e.id,e]))
+			assert.equal(events.size,groups.size)
+			for(const [a,b] of chain.links)assert(times.get(a)<times.get(b))
+			for(const [j,id] of chain.ids.entries()){
+				const t=w.intervals[j],s=v.systems[id],[a,b]=t.bars
+				assert.deepEqual(t.bars,s.bars)
+				assert.equal(times.get(b)-times.get(a),scale*BigInt(t.ticks))
+				for(const [l,i] of s.sides.entries()){
+					const side=v.sides[i],opt=side.options[t.options[l]]
+					assert.equal(opt.ticks,t.ticks)
+					for(const [n,x] of side.ids.entries()){
+						if(picks.has(x))assert.equal(picks.get(x),opt.picks[n])
+						picks.set(x,opt.picks[n])
+					}
+					const reading=c.readings.find(q=>q.id===id)
+					if(!reading)continue
+					const r=reading.result.witnesses[0].parts[l].readings[0]
+					assert.equal(t.options[l],r.option)
+					for(const e of r.events){
+						const actual=events.get(e.id)
+						assert.equal(actual.pick,picks.get(e.id))
+						assert.equal(BigInt(actual.absolute),times.get(a)+scale*BigInt(e.onset))
+					}
+				}
+			}
+		}
+	}
+}
+const result={pages:pages.length,intervals:reports.length,pending,appearances,distinct:seen.size,reports}
+console.log(JSON.stringify(result))
+fs.writeFileSync(out+'audit.json',JSON.stringify(result))

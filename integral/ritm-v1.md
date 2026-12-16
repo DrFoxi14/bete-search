@@ -78,3 +78,28 @@ Motorul recalculează lanțul temporal pentru fiecare cerere de reverificare a u
 Pe W‑38, intrările portativului intern 2 sunt pauză de doime, pauză de pătrime și acord de pătrime. Cele două capete adnotate 44 și 154 împart tija 310. Revizuirea capului 70 rămâne o ipoteză muzicală în conflict cu citirea vizuală.
 
 Împreună cu cele șapte intervale verificate anterior, există lecturi condiționate conforme pentru 9 din 18 intervale testate, cu 151 de apariții ale 146 de evenimente distincte. Unicitatea se referă la fiecare scenariu local. Compatibilitatea simultană a tuturor scenariilor rămâne de verificat. Nouă intervale nu au încă o lectură prin această procedură. Rezultatele se află în `data/int-results/score-pen-port-path/`, separat de auditul din `audit.json`.
+
+## Compatibilitatea temporală a lecturilor
+
+După etapa `pen-port-path`, comanda `sh integral/pen-flag-triangle.sh` produce grafurile și verifică cele 15 pagini. În `data/int-results/score-pen-flag-triangle/coexist/`, fiecare fișier de pagină conține alegerile locale, ipotezele aferente, intervalele în așteptare și exemple de axe temporale compatibile. Fișierul `audit.json` este separat de calcul.
+
+Pe W‑27, între barele 0 și 7, trei propuneri de tije aparțin și unei interpretări de antet comun. Sub această ipoteză, cele trei portative au fiecare câte trei evenimente și ajung la trei pătrimi. Nu am dedus identitatea semnelor din antet. Varianta care le interpretează drept note rămâne în model.
+
+Pentru fiecare lanț de bare, solverul fixează simultan opțiunile din lecturile verificate individual și caută extensii pentru celelalte intervale. Dacă același eveniment are intrarea locală x după bara A și y după bara B, adaugă ecuația B − A = x − y. Verifică și identitatea alegerilor pentru toate variabilele comune. Coordonatele absolute sunt în unități de 1 / (unit × scale) dintr-o pătrime, cu originea aleasă de solver. Fiecare exemplu demonstrează compatibilitatea. Unicitatea globală rămâne deschisă.
+
+| Pagină | Intervale verificate împreună | Evenimente distincte | Vectori de durate compatibili în lanț |
+|---|---:|---:|---:|
+| W‑21 | 1 | 40 | 8 |
+| W‑27 | 5 | 49 | 1 |
+| W‑38 | 2 | 35 | 2 |
+| W‑47 | 2 | 31 | 1 |
+
+Totalul este de 10 din 18 intervale active, 160 de apariții și 155 de evenimente distincte. Cinci evenimente sunt comune pe W‑47. Auditul verifică ordinea, fiecare durată și apartenența la portativ după adnotări, iar intrările prin cumul și comparație între intervalele suprapuse. Am corectat și evaluarea unei note concurente cu o pauză. Trei opțiuni pe W‑27 primeau anterior credit pentru pauză deși alegeau nota. Toate cele trei secvențe păstrează o variantă corectă de pauză. Niciuna dintre cele nouă lecturi verificate anterior nu se pierde.
+
+### Cele opt intervale rămase
+
+Șase nu au o sumă comună în ipoteza unei voci per portativ. Sunt W‑01 (7 → 8), W‑07 (17 → 14), W‑21 (0 → 2 și 4 → 3), W‑38 (6 → 2) și W‑43 (4 → 1). Pe W‑43 (2 → 27) există o sumă comună, dar ordinea de pe un portativ rămâne nedemonstrată. Pe W‑21 (2 → 1) există sume comune de 68 și 80 de unități, incompatibile cu lectura completă a nivelurilor propuse. Dintre șapte portative, șase permit și 64 de unități. Portativul cu indicele 3 are un presupus acord la tija 35, unde un cap se suprapune unui steag în referință. Cererile de reverificare sunt calculate exclusiv din domeniile duratelor. O sumă lipsă nu introduce note.
+
+### Steaguri cu cerneală comună
+
+Pe W‑21, tija 106 are o ramură liberă și o revenire printr-o joncțiune comună cu portativul. Ciclul permite o ipoteză de două steaguri. Ambele ramuri aparțin aceluiași cap în adnotări. Numărul de steaguri localizate pe V1 crește de la 132 la 133, nivelurile corecte de la 124 la 126, iar cele 84 de ipoteze false rămân. Șaisprezecimea devine disponibilă alături de optime și pătrime. Auditul verifică păstrarea domeniilor anterioare și dispariția ipotezei la eliminarea fiecărei ramuri pe o copie. Testele sintetice acoperă 364 de scene. Detectorul păstrează rândul portativului.

@@ -3710,3 +3710,7 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Traseul tijei și acorduri
 
 [Auditul traseelor și al celor două reverificări](ritm-v1.md#traseul-până-la-cap-și-verificarea-acordurilor) folosește `sh integral/pen-port-path.sh` după `pen-quarter-fork`.
+
+### Compatibilitate temporală și steaguri
+
+[Verificarea simultană pe V1](ritm-v1.md#compatibilitatea-temporală-a-lecturilor) include ipoteza de antet, acordurile, ecuațiile de intrare și contradicțiile celor opt intervale rămase. Rulează `sh integral/pen-flag-triangle.sh` după `pen-port-path`.

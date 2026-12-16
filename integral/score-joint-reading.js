@@ -10,7 +10,7 @@ function covers(t,pick,omit=false){
 	return t.choices.every(q=>omit&&q.unlinked||q.reading==='unassigned'||q.revise?.length||
 		(q.flag<=choice.flag&&q.count<=choice.count&&q.d<=choice.d))
 }
-function joint(m,v,ordered,across=[],reviewOption=null){
+function joint(m,v,ordered,across=[],reviewOption=null,header=false){
 	const omitted=new Set(across.map(t=>t.stem))
 	const results=[]
 	for(const chain of v.timeline.chains)for(const id of chain.ids){
@@ -19,7 +19,14 @@ function joint(m,v,ordered,across=[],reviewOption=null){
 		const sides=v.sides.map((s,i)=>{
 			if(!system.sides.includes(i))return s
 			const options=ordered.sides[i].readings.flatMap(({option,events})=>{
-				if(!events||events.length!==s.events.length)return []
+				if(!events)return []
+				const absent=s.events.filter(id=>!events.some(e=>e.id===id))
+				if(absent.some(id=>{
+					const pick=s.options[option].picks[s.ids.indexOf(id)]
+					const c=m.vars[id].choices[pick]
+					return !header||!c.header||c.reading!=='unassigned'
+				}))return []
+				if(header&&events.some(e=>m.vars[e.id].choices.some(c=>c.header)))return []
 				const failed=events.filter(e=>!covers(m.vars[e.id],e.pick,omitted.has(m.vars[e.id].ref)))
 				if(failed.length&&!(failed.length===1&&reviewOption?.index===i&&reviewOption.option===option)){
 					if(failed.length===1)rejected.push({index:i,option,event:failed[0]})
@@ -65,7 +72,7 @@ function joint(m,v,ordered,across=[],reviewOption=null){
 		}
 		results.push({bars:system.bars,unique,witnesses,review})
 	}
-	return {unit:m.unit,assumptions:[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony','all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
+	return {unit:m.unit,assumptions:[...v.assumptions,...(reviewOption?['one-event-review']:[]),'local-monophony',header?'header-candidates-inactive':'all-listed-events',...(across.length?['local-row-beams-only','all-remaining-rhythmic-levels']:['all-proposed-rhythmic-levels'])],
 		conditional:true,reconstructed:false,across,results}
 }
 module.exports={joint,covers}

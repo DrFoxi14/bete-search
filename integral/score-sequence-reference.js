@@ -35,6 +35,7 @@ function compare({relations:r,res:{graph:g}},trace,{nodes,byId},m,v,ordered,{cho
 		const ms=marks(n)
 		const dots=ms.filter(k=>k.cls==='augmentationDot').length
 		if(q.d!==dots)return false
+		if(t.kind==='rest'&&q.reading!=null&&q.reading!=='rest')return false
 		if(t.kind==='rest')return n.cls===({1:'restQuarter',2:'restHalf'})[q.restUnits]||
 			!q.restUnits&&n.cls===['restQuarter','rest8th','rest16th'][q.count]
 		if(!['noteheadFull','noteheadHalf'].includes(n.cls)||q.hollow!==(n.cls==='noteheadHalf')||!n.out.includes(S.get(t.ref)))return false
