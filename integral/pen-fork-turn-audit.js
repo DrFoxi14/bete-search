@@ -7,7 +7,7 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {candidates,apply}=require('./pen-fork-turn')
 const root='data/int-results/',read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
-const found=[],totals=[{},{}]
+const discrepancies=[],found=[],totals=[{},{}]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const stages=['cross-sign','fork-turn']
@@ -31,6 +31,23 @@ for(const page of pages){
 	for(const k of ['headStem','stemBeam','beams'])assert(before[k].foundIds.every(i=>after[k].foundIds.includes(i)))
 	assert.equal(before.headStem.wrong,after.headStem.wrong)
 	assert.equal(before.stemBeam.wrong,after.stemBeam.wrong)
+	// Diagnostic only. Mask overlap cannot create a missing reference edge.
+	if(after.headStem.wrong){
+		const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+		const heads=new Map(traces[1].heads),stems=new Map(traces[1].stems)
+		const prior=discrepancies.length
+		for(const link of b.relations.links.headStem){
+			const h=gt.byId.get(heads.get(link.headId)),s=gt.byId.get(stems.get(link.stemId))
+			if(!h||!s||h.out.includes(s.id))continue
+			let overlap=0
+			for(let y=h.top;y<h.top+h.h;y++)for(let x=h.left;x<h.left+h.w;x++)
+				if(maskAt(h,x,y)&&maskAt(s,x,y))overlap++
+			const owners=s.in.map(i=>gt.byId.get(i)).filter(n=>n.cls.startsWith('notehead'))
+			const common=h.out.filter(i=>gt.byId.get(i).cls==='beam'&&owners.length&&owners.every(n=>n.out.includes(i)))
+			discrepancies.push({page,head:h.id,stem:s.id,overlap,owners:owners.map(n=>n.id),common})
+		}
+		assert.equal(discrepancies.length-prior,after.headStem.wrong)
+	}
 	const added=proofs.length
 	assert.equal(after.heads.tpMain,before.heads.tpMain)
 	assert.equal(after.heads.tpSmall,before.heads.tpSmall+added)
@@ -78,4 +95,4 @@ for(const page of pages){
 	}
 	assert.deepEqual(a,b)
 }
-console.dir({totals,found},{depth:null})
+console.dir({totals,found,discrepancies},{depth:null})
