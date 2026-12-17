@@ -1870,3 +1870,13 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+## 193. Componente izolate între portative cu atribuire contradictorie
+
+Într-o relație reciprocă unică, capul și tija indică portative vecine diferite. Componenta întreagă a tijei trebuie să rămână între rândurile exterioare, fără legături cu grinzi, steaguri, linii suplimentare sau alterații cunoscute. Cerneala se urmărește cu opt vecini. Centrul capului trebuie să aparțină aceleiași componente sau să fie închis de aceasta, verificat cu patru vecini pentru hârtie. Simplul dezacord dintre cap și tijă ar afecta inclusiv note reale de pe W40 și W46.
+
+Ipoteza de semn neatribuit păstrează interpretarea inițială, inclusiv semnalele și contactele, și deschide un conflict în ambele portative pentru solver. O notă izolată reală cu atribuire greșită ar putea satisface condițiile. Nu se certifică identitatea semnului.
+
+Pe toate cele 15 pagini V1, șase capete suprapuse literelor și unul peste un becar trec în alternative. Detecțiile false de cap scad de la 157 la 150, cele de tijă de la 161 la 154 și cele de punct de la 15 la 14. Se păstrează cele 2446 capete principale, 2267 tije prin segment, 2423 relații cap–tijă și 171 puncte. Ambele moduri de potrivire păstrează asocierile de referință. Auditul întrerupe 18 muchii, iar testul sintetic verifică 24 de configurații, inclusiv o deschidere a regiunii interioare și un drum de cerneală până la portativ.
+
+După etapa 192 se rulează `node integral/pen-isolated-owner-test.js` și `node integral/score-isolated-owner-audit.js`.
