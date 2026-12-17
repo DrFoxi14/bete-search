@@ -290,3 +290,15 @@ Pentru căutarea în a doua trecere, se apelează `require('./paper-chord-search
 Verificarea independentă reconstruiește exteriorul din toate marginile imaginii și compară laturile decodate cu fiecare vecinătate din raster. Pe V1 sunt 35.588.123 pixeli interiori de hârtie în 10.679 de fețe, 446 de circuite de insule și 3.188.600 de laturi. Verificarea exhaustivă a celor 218 măști de hârtie 4-conexe din grila 3×3 include contactele diagonale. Testul relațiilor rotește împreună acordul, portativul și bara.
 
 După etapa 209 și regenerarea prin node integral/score-contour-review-audit.js se rulează node integral/ink-paper-circuits-test.js, node integral/ink-paper-circuits-audit.js și node integral/paper-chord-search-audit.js.
+
+### Etapa 211 — Profilul scrisului pe pagină
+
+În prima trecere, page-writing-profile.js indexează grupuri conexe de noduri care poartă extremități libere. Contactele externe trebuie să fie explicate de liniile portativului. Cheia păstrează liniile de contact, numărul de cicluri independente și ordinea spațiilor ocupate de extremități în cadrul portativului. Repetițiile consecutive în același spațiu se comprimă doar în cheie. Toate ramurile și toate punctele de cerneală rămân disponibile. O bifurcație terminală care nu schimbă spațiul și nu închide o buclă poate astfel corespunde unui exemplar fără bifurcație.
+
+Un simbol existent contribuie la dicționar doar prin potrivirea completă a muchiilor. A doua trecere caută cheile în aceeași pagină, excluzând muchiile deja atribuite unui simbol. Dicționarul nu primește propriile propuneri. Tipurile în dezacord blochează transferul. O propunere necesită repetarea pe două suporturi distincte, fără muchii comune, iar concurența pe aceeași cerneală rămâne deschisă. Codul pentru profil nu conține nume de simboluri, tipare de pauze, coordonate de pagină sau etichete MuNG. Profilul se recalculează pentru fiecare pagină.
+
+Câmpul review.writingProfile separă dicționarul, căutările și propunerile condiționate. Apelul `require('./score-writing-profile').fromPage(output,im)` compilează separat pauzele propuse în modelul cu alternative. Ramurile sunt pauză sau cerneală neatribuită. Sumele pentru intervalele locale se exprimă în unități exacte, unde model.unit reprezintă o pătrime. Modelul păstrează premisele de voce unică și inventar complet, indică situațiile deschise și nu schimbă exportul.
+
+Limitări. Căutarea curentă urmărește grupuri consecutive în ordinea punctelor de ramificare, legate succesiv. Nu acoperă toate subgrafurile conexe. Contactele cu masele și exemplele unice nu produc transferuri. Erorile repetate din prima trecere pot da un profil greșit. Potrivirea rămâne o ipoteză.
+
+După regenerarea review se rulează node integral/page-writing-profile-test.js, node integral/page-writing-profile-audit.js și node integral/score-writing-profile-audit.js.

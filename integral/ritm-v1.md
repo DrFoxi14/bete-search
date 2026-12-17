@@ -2055,3 +2055,11 @@ Dintre cele 412 propuneri de perechi față–cap, 142 au întreaga frontieră e
 Ultima coloană caută cicluri doar pe fețele cu frontieră exterioară integral susținută de mască. Etapa 209 verifica orice față vecină. Numărătoarea de aici folosește relații, inclusiv cele două ale aceluiași diez. Cele 67 de relații aflate în lista de căutare nu cresc bilanțul de 113 legături confirmate și 95 de tipuri corecte.
 
 Aceeași analiză găsește frontiere integral în mască la 73/2365 capete pline, 93/155 capete de doime, 14/22 capete de notă întreagă și 34/703 grinzi. O celulă singură nu justifică deducerea duratei.
+
+### Etapa 211 — Profilare și pauze de optime
+
+Pe 15 pagini, 64 de pauze de optime existente și cinci propuneri noi se potrivesc cu 69 de referințe distincte din 101. Fiecare muchie trebuie să atingă masca aceleiași pauze și portativul trebuie să corespundă. Cele cinci apar pe trei portative din W37, unde acoperirea condiționată trece de la 24 la 29 din 35. Fiecare se bazează pe 23 de exemple distincte de pe acea pagină. Sunt 14 căutări în total, incluzând transferuri din exemple singulare care ar confunda inclusiv un steag cu o pauză. Doar cele cinci au trecut verificarea de repetare. Retragerea separată a câte unui pixel din fiecare dintre cele 24 de muchii invalidează propunerea corespunzătoare.
+
+Prin ascunderea pe rând a fiecărei etichete existente, cu graful fixat, profilul regăsește 27/64 seturi exacte de muchii cu tipul corect, zero cu tip greșit și 37 fără potrivire exactă. Aceasta verifică repetabilitatea internă. Nu măsoară generalizarea pe autori noi. Dintre cele 32 de pauze rămase, opt au centrul unei mase în mască, 18 au un grup din index cu toate muchiile atingând masca, iar șase au extremități libere fără un astfel de grup. Categoriile sunt evaluate în această ordine.
+
+Pe W37 barele nu sunt comune între portative. Nicio ecuație de sincronizare nu constrânge cele cinci evenimente. Pentru patru există intervale locale delimitate. Fiecare dintre acestea are cel puțin o sumă comună celor două alternative. Pentru al cincilea interval lipsește o limită. Toate trei modelele păstrează exact ecuațiile anterioare când se alege valoarea zero pentru noile variabile. Nu s-a atribuit definitiv nicio durată.
