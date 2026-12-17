@@ -20,7 +20,7 @@ for(const page of pages){
 	assert(trial.conditional&&!trial.reconstructed)
 	const overlay=project(base,trial)
 	assert.equal(JSON.stringify(base)===prior,true)
-	assert.equal(JSON.stringify(require('./score-review-graph').project(input,previous,im))===JSON.stringify(overlay),true)
+	assert.equal(JSON.stringify(require('./score-review-graph').withDoubleSharp(input,previous,im))===JSON.stringify(overlay),true)
 	assert.deepEqual(im.v,ink)
 	const links=r.links.accidentalHead,added=overlay.relations.links.accidentalHead.slice(links.length)
 	const news=overlay.relations.symbols.slice(r.symbols.length)

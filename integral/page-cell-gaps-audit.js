@@ -10,7 +10,7 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decode,rim}=require('./ink-paper-circuits')
 const {search}=require('./paper-chord-search')
-const root='data/int-results/',dir=root+'integral-double-sharp'
+const root='data/int-results/',dir=root+'integral-chord-ink'
 const {reports,missingByClass}=require('../data/int-results/page-accidentals-review.json')
 const totals={}
 for(const page of pages){

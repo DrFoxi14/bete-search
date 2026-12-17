@@ -12,7 +12,7 @@ const {sums}=require('./score-feedback')
 const totals={pages:0,triples:0,terms:0,requests:0,extended:0,uniqueDelta:0,undetected:0}
 for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const raw=JSON.parse(fs.readFileSync('data/int-results/integral-double-sharp/'+page+'.json'))
+	const raw=JSON.parse(fs.readFileSync('data/int-results/integral-chord-ink/'+page+'.json'))
 	const {input}=project(raw,im),m=resolve(input,true,true)
 	totals.pages++
 	for(const {intervals} of inventory(input.relations,m)){

@@ -2177,3 +2177,21 @@ Comanda `node integral/score-sign-comparison-audit.js` compară pe V1 aceleași 
 | Căutarea ajunge la contur și cel puțin patru capete libere direct incidente în mască | 65 | 7 |
 
 Un capăt liber este numărat direct dacă este incident printr-o muchie la un nod sau o masă de pe frontiera celulei. Sunt comparate observații, fără a deduce cauzalitate sau o condiție obligatorie de identitate. Alte căi ale motorului pot recupera semne fără contur. La becari, căutarea atinge conturul pentru 15/44 cu tip cunoscut și 11/32 fără semn. Acest criteriu singur nu îi separă. La bemoli proporțiile sunt 6/9 și 7/21. Măștile sunt folosite exclusiv în audit. Rezultatele pe fiecare relație sunt în `data/int-results/sign-comparison.json`.
+
+### Etapa 223 — Căutare comună dinspre cerneala acordului
+
+Motorul păstrează căutarea după centrul capului și adaugă două căi. Poate urmări împreună celule cu margine comună sau poate verifica nivelurile ocupate de masa de cerneală ce conține un singur cap legat reciproc de tijă. Barele fără coordonată proiectată sunt verificate prin proiecția celor două capete. Dacă nici acestea nu permit stabilirea ordinii, cererea se oprește. Portativele și imaginea inițială se păstrează.
+
+Pe cele 15 pagini, din cele 319 relații de referință, căutarea centrului atinge conturul complet în mască pentru 140. Perechile de celule adaugă șapte și suportul capului încă 36. Aceste 43 de relații suplimentare accesibile includ cazuri deja rezolvate prin alte căi. Există 824 de alternative suplimentare, dintre care 86 au toate contururile în masca unei alterații legate în referință de capul propus. Celelalte 738 nu trec acest control strict. Alternativele nu sunt declarații muzicale.
+
+| Semne lipsă la intrare, cu cap prezent | Total | Accesibile prin centru | În plus prin perechi | În plus prin cerneala capului | Încă inaccesibile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Diez | 62 | 16 | 3 | 11 | 32 |
+| Becar | 32 | 11 | 0 | 5 | 16 |
+| Bemol | 21 | 7 | 0 | 2 | 12 |
+
+După controlul formei și eliminarea conflictelor apar șase asocieri noi cu tip confirmat, trei diezi, doi becari și un bemol. Toate folosesc cerneala capului. Pentru două semne toate eșantioanele intră în mască și pentru patru numai o parte. Acest control folosește identificarea univocă a semnului prin intersecția eșantioanelor cu masca și relația reciprocă. Este diferit de criteriul conturului integral folosit pentru căutare.
+
+Cele 183 de relații anterioare se păstrează. Rezultatul este 189/319 legături și 177/319 cu tip confirmat, cu 12 tipuri deschise și 130 de relații absente. Zero proprietari sau tipuri greșite, duplicate ori asocieri neverificate în inventarul evaluat. Grupurile cu toate alterațiile asociate cresc de la 57 la 59 din 130 și cele cu toate tipurile de la 52 la 54. Câștigurile sunt pe W37 și W45. Acoperirea structurală cu trasee de cerneală rămâne 375/471. Cele 45 de comparații ale solverului, inventarul nominal al duratelor, Pen Test, P9 și P10 sunt identice cu referințele.
+
+La omiterea individuală a celor 183 de semne și legături anterioare, etapa regăsește 14 dintre cei 112 diezi, fără confuzii observate. Nu regăsește celelalte tipuri ascunse. La omiterea simultană a tuturor celor 183 nu regăsește niciunul dintre ele. Pentru diezi sunt necesare exemple independente pe pagină. Rezultatele rămân condiționale și nu modifică exportul.

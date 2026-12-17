@@ -79,17 +79,17 @@ function review(input,encoded,im){
 	}
 	return {claims,conditional:true,reconstructed:false}
 }
-function project(input,trial){
+function project(input,trial,source='loop-arms'){
 	if(!trial.claims.length)return input
 	const r=input.relations,symbols=r.symbols.slice(),accidentalHead=r.links.accidentalHead.slice()
 	let id=1+Math.max(-1,...symbols.map(t=>t.id))
 	for(const proof of trial.claims){
 		const {head,stem,staff,kind,edges,masses}=proof
-		if(!['becar','bemol'].includes(kind)||!r.heads.some(t=>t.id===head&&t.staff===staff&&t.stems.includes(stem))||
+		if(!['becar','bemol'].includes(kind)&&!(source==='chord-ink'&&kind==='diez'&&proof.sources?.length===2&&
+			proof.sources[0]!==proof.sources[1]&&proof.sources.every(i=>r.symbols.some(s=>s.id===i&&s.kind===kind)))||!r.heads.some(t=>t.id===head&&t.staff===staff&&t.stems.includes(stem))||
 			!r.stems.some(t=>t.id===stem&&t.staff===staff&&t.heads.includes(head))||accidentalHead.some(t=>t.head===head)||
 			symbols.some(s=>s.edges?.some(i=>edges.includes(i))||s.masses?.some(i=>masses.includes(i))))
 			throw Error('Stale loop arms')
-		const source='loop-arms'
 		symbols.push({id,staff,kind,source,edges,masses,strokes:[],hypothesis:true,sharedInk:true,proof})
 		accidentalHead.push({symbol:id++,head,staff,source,contact:'loop',hypothesis:true,proof})
 	}

@@ -311,11 +311,14 @@ node integral/score-loop-arms-test.js
 node integral/score-loop-arms-audit.js
 node integral/score-double-sharp-test.js
 node integral/score-double-sharp-audit.js
+node integral/score-chord-ink-test.js
+node integral/score-chord-ink-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-sign-cardinality-audit.js
 node integral/score-sign-comparison-audit.js
 node integral/score-grid-omission-audit.js
 node integral/score-grid-omission-audit.js --loop-arms
+node integral/score-grid-omission-audit.js --chord-ink
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js
 node integral/paper-chord-search-audit.js

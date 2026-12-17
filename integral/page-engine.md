@@ -374,3 +374,9 @@ După auditul signLanes se rulează `node integral/score-loop-arms-test.js` și 
 Etapa doubleSharp urmează după loopArms. În stratul de cerneală, ink-node-path verifică separat continuitatea fiecărui braț între pixelii originali ai nodurilor. În stratul de relații, patru muchii incidente în aceeași joncțiune trebuie să ajungă în patru regiuni distincte în cadrul portativului. Cu două capete libere se cere continuitatea portativului la celelalte două. Cu trei capete libere se admite o joncțiune suplimentară cu două ieșiri, păstrată ca posibil contact comun. În toate cazurile este necesar un singur proprietar compatibil în acord. Proiecția păstrează traseele de cerneală în dovadă, fără a modifica semnalele anterioare sau imaginea.
 
 După auditul loopArms se rulează `node integral/score-double-sharp-test.js` și `node integral/score-double-sharp-audit.js`. Verificările acoperă cadre rotite și reflectate, cruci deformate, portativ comun, acord ambiguu și întreruperea independentă a brațelor. Auditul semnelor și cel al grupurilor folosesc în continuare muchiile originale pentru identificarea măștii.
+
+### Căutarea pe suportul capului
+
+După doubleSharp, chordInk folosește `chord-ink-search.js` pentru a extinde căutarea dinspre acord fără a altera rezultatele anterioare. Se păstrează proveniența prin celule comune sau prin masa capului. Ramurile opuse ori ieșirea unică sunt verificate prin loopArms. Pentru diezi se cer ramuri directe și două exemple independente din profilul paginii. Conflictele de proprietate, cerneală sau tip împiedică proiecția.
+
+După auditul doubleSharp se rulează `node integral/score-chord-ink-test.js` și `node integral/score-chord-ink-audit.js`. După evaluarea alterațiilor în revizie, `node integral/score-grid-omission-audit.js --chord-ink` verifică omisiunile individuale.

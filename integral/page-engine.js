@@ -209,6 +209,7 @@ function processPage(graph,im,onStage){
 	review.signLanes=require('./score-sign-lanes').review(require('./score-review-graph').withSignPorts(input,review,im),im)
 	review.loopArms=require('./score-loop-arms').review(require('./score-review-graph').withSignLanes(input,review,im),review.paperCircuits,im)
 	review.doubleSharp=require('./score-double-sharp').review(require('./score-review-graph').withLoopArms(input,review,im),im)
+	review.chordInk=require('./score-chord-ink').review(require('./score-review-graph').withDoubleSharp(input,review,im),review.paperCircuits,im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)

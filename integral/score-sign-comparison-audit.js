@@ -9,15 +9,15 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decode,rim}=require('./ink-paper-circuits')
 const {search}=require('./paper-chord-search')
-const root='data/int-results/',dir=root+'integral-double-sharp'
+const root='data/int-results/',dir=root+'integral-chord-ink'
 const {reports,totals}=require('../data/int-results/page-accidentals-review.json')
 const counts={},details=[]
 let retained=0
 for(const page of pages){
 	const {width:w}=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const read=k=>JSON.parse(fs.readFileSync(root+k+'/'+page+'.json'))
-	const {relations:r,res:{graph:g}}=read('integral-double-sharp')
-	const old=read('integral-loop-arms').relations
+	const {relations:r,res:{graph:g}}=read('integral-chord-ink')
+	const old=read('integral-double-sharp').relations
 	assert.deepEqual(r.links.accidentalHead.slice(0,old.links.accidentalHead.length),old.links.accidentalHead)
 	assert.deepEqual(r.symbols.slice(0,old.symbols.length),old.symbols)
 	retained+=old.links.accidentalHead.length
