@@ -42,3 +42,18 @@ console.log('Local order, duration constraints and voice alternatives passed')
 	assert.equal(model.open.length,3)
 	assert.throws(()=>local({staves,barlines,heads},{...model,open:[]}),/Missing contour ownership/)
 }
+{
+	const staves=[{id:0}],barlines=[0,1,2,3].map(id=>({id,U:id*10,staves:[0]}))
+	const heads=[{id:7,staves:[0],stems:[],hypothesis:true,source:'pen-row-contour'}]
+	const model={unit:'2',vars:[event(2,[1,8]),event(24,[8,9])],independent:[0,1].map(i=>({ids:[i],rows:[]})),
+		open:[{reason:'head-ownership',staff:0,ref:7,range:[15,15]}]}
+	const run=()=>local({staves,barlines,heads},model).contours.adjacency.trials[0]
+	assert.equal(run().status,'compatible')
+	assert.deepEqual(run().support[0].witnesses.map(w=>w.options),[[1],[0]])
+	model.vars[1]=event(24,[9])
+	assert.equal(run().status,'conflict')
+	model.open.push({reason:'ownership',staff:0,ref:8,range:[24,24]})
+	assert.equal(run().status,'compatible')
+	model.open.push({reason:'ownership',staff:0,ref:9,range:[2,2]})
+	assert.equal(run().status,'no-neighbor')
+}

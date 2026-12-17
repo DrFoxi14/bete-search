@@ -1083,3 +1083,9 @@ node integral/score-flag-trial-audit.js --pen-whole-contour
 node integral/pen-whole-contour-audit.js
 node integral/pen-chord-gaps-audit.js
 ```
+
+### Contururi pe rândul portativului
+
+Pe W46, portativul 5, pen-row-contour adaugă două capete fără tijă (208 și 237) fără detecții false noi. Dintre cele 22 de note întregi rămân cinci omise și două cu tijă atribuită. În intervalul 4–3 suprapunerea împiedică ordonarea monofonică. Ambele durate rămân deschise.
+
+Pe W48, pentru fiecare dintre cele trei contururi între portative, comparația cu intervalele vecine admite o lectură pe portativul inferior, în acord cu adnotarea. Rezultatul depinde de ipoteza egalității duratelor. Motorul păstrează ambiguitatea. Cele nouă comparații ritmice rămân identice. Verificarea se reproduce cu `node integral/pen-whole-contour-audit.js pen-row-contour`.

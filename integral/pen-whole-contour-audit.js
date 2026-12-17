@@ -5,13 +5,14 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const stage='pen-whole-contour'
-const {candidates,apply}=require('./pen-whole-contour')
+const stage=process.argv[2]||'pen-whole-contour'
+assert(['pen-whole-contour','pen-row-contour'].includes(stage))
+const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
-const counts={whole:0,missing:0,withStem:0,withoutStem:0,newHeads:0,conditionalIntervals:0,newLedgers:0,interruptions:0}
+const counts={whole:0,missing:0,withStem:0,withoutStem:0,newHeads:0,conditionalIntervals:0,unplaced:0,matchedAdjacent:0,newLedgers:0,interruptions:0}
 assert.equal(pages.length,15)
 for(const page of pages){
 	const [a,b]=stages.map(k=>read('integral-'+k+'/'+page))
@@ -33,6 +34,33 @@ for(const page of pages){
 		}
 		else if(h.stems.length)counts.withStem++
 		else counts.withoutStem++
+	}
+	if(stage==='pen-row-contour'&&b.relations.heads.some(h=>h.source==='pen-whole-contour')){
+		const system=read('score-'+stage+'/'+page+'.systemBars').model
+		const branch=system.contours
+		for(const {head,choices} of branch.domains){
+			const n=byId.get(new Map(t.heads).get(head))
+			const trials=branch.adjacency.trials.filter(q=>q.head===head)
+			const supported=[]
+			for(const c of choices.filter(q=>q.placements?.length)){
+				const neighbors=system.sides.filter(s=>s.staff===c.staff&&(s.bars[1]===c.bars[0]||s.bars[0]===c.bars[1]))
+				const valid=c.placements.filter(p=>neighbors.every(s=>s.options.some(o=>o.ticks===p.total)))
+				const trial=trials.find(q=>q.staff===c.staff)
+				assert.equal(trial.status,!neighbors.length?'no-neighbor':valid.length?'compatible':'conflict')
+				for(const q of trial.support){
+					assert.equal(q.witnesses.length,neighbors.length)
+					for(const [i,w] of q.witnesses.entries()){
+						assert.deepEqual(w.bars,neighbors[i].bars)
+						assert.deepEqual(w.options,neighbors[i].options.flatMap((o,j)=>o.ticks===q.total?[j]:[]))
+					}
+				}
+				if(trial.status==='compatible')supported.push(c.staff)
+			}
+			if(supported.length===1&&trials.length===choices.length-1&&trials.every(q=>q.status!=='no-neighbor')){
+				assert(after.clefTruth.some(q=>q.strict&&q.staff===supported[0]&&n.out.includes(q.gt)))
+				counts.matchedAdjacent++
+			}
+		}
 	}
 	if(!proofs.length){
 		assert.deepEqual(a,b)
@@ -65,30 +93,37 @@ for(const page of pages){
 		assert.deepEqual(domain.choices.map(t=>t.staff),[null,...h.staves])
 		const staff=after.clefTruth.find(t=>t.strict&&n.out.includes(t.gt))
 		const choice=domain.choices.find(t=>t.staff===staff.staff)
-		const U=q=>(q.left+q.w/2)*b.relations.frame.d[0]+(q.top+q.h/2)*b.relations.frame.d[1]
-		const onStaff=nodes.filter(q=>q.out.includes(staff.gt))
-		const separators=onStaff.filter(q=>q.cls==='measureSeparator').sort((x,y)=>U(x)-U(y))
-		const order=choice.bars.map(id=>{
-			const bar=b.relations.barlines.find(t=>t.id===id)
-			const steps=Math.ceil(Math.max(Math.abs(bar.x2-bar.x1),Math.abs(bar.y2-bar.y1)))
-			const hits=separators.filter(q=>q.out.some(i=>{
-				const ink=byId.get(i)
-				if(!/^barline/.test(ink.cls))return false
-				for(let j=0;j<=steps;j++)if(maskAt(ink,Math.round(bar.x1+(bar.x2-bar.x1)*j/steps),Math.round(bar.y1+(bar.y2-bar.y1)*j/steps)))return true
-				return false
-			}))
-			assert.equal(hits.length,1)
-			return separators.indexOf(hits[0])
-		})
-		assert.equal(order[0]+1,order[1])
-		const marks=onStaff.filter(q=>/^(notehead|rest)/.test(q.cls)&&U(separators[order[0]])<U(q)&&U(q)<U(separators[order[1]]))
-		assert.deepEqual(marks.map(q=>q.id),[n.id])
-		assert(!n.out.some(i=>byId.get(i).cls==='augmentationDot'))
-		const ticks=String(BigInt(model.unit)*4n)
-		assert.equal(choice.ticks,ticks)
-		assert.deepEqual(choice.placements,[{option:null,index:0,onset:'0',total:ticks}])
-		assert(branch.unresolved.blocked.some(t=>t.staff===choice.staff&&t.bars.join()===choice.bars.join()))
-		counts.conditionalIntervals++
+		if(!choice.placements.length){
+			assert.equal(h.staff,staff.staff)
+			assert(system.blocked.some(t=>t.staff===choice.staff&&t.bars.join()===choice.bars.join()&&t.reasons.includes('overlap')))
+			assert.equal(choice.ticks,String(BigInt(model.unit)*4n))
+			counts.unplaced++
+		}else{
+			const U=q=>(q.left+q.w/2)*b.relations.frame.d[0]+(q.top+q.h/2)*b.relations.frame.d[1]
+			const onStaff=nodes.filter(q=>q.out.includes(staff.gt))
+			const separators=onStaff.filter(q=>q.cls==='measureSeparator').sort((x,y)=>U(x)-U(y))
+			const order=choice.bars.map(id=>{
+				const bar=b.relations.barlines.find(t=>t.id===id)
+				const steps=Math.ceil(Math.max(Math.abs(bar.x2-bar.x1),Math.abs(bar.y2-bar.y1)))
+				const hits=separators.filter(q=>q.out.some(i=>{
+					const ink=byId.get(i)
+					if(!/^barline/.test(ink.cls))return false
+					for(let j=0;j<=steps;j++)if(maskAt(ink,Math.round(bar.x1+(bar.x2-bar.x1)*j/steps),Math.round(bar.y1+(bar.y2-bar.y1)*j/steps)))return true
+					return false
+				}))
+				assert.equal(hits.length,1)
+				return separators.indexOf(hits[0])
+			})
+			assert.equal(order[0]+1,order[1])
+			const marks=onStaff.filter(q=>/^(notehead|rest)/.test(q.cls)&&U(separators[order[0]])<U(q)&&U(q)<U(separators[order[1]]))
+			assert.deepEqual(marks.map(q=>q.id),[n.id])
+			assert(!n.out.some(i=>byId.get(i).cls==='augmentationDot'))
+			const ticks=String(BigInt(model.unit)*4n)
+			assert.equal(choice.ticks,ticks)
+			assert.deepEqual(choice.placements,[{option:null,index:0,onset:'0',total:ticks}])
+			assert(branch.unresolved.blocked.some(t=>t.staff===choice.staff&&t.bars.join()===choice.bars.join()))
+			counts.conditionalIntervals++
+		}
 		if(p.strokes.length)assert(gained.some(i=>n.out.includes(i)))
 		for(const i of p.edges){
 			const v=im.v.slice()

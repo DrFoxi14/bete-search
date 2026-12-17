@@ -86,7 +86,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		return push({kind,ref,staff,lo:Math.min(...points),hi:Math.max(...points),choices,duration:null,...extra})
 	}
 	for(const h of r.heads){
-		if(h.source==='pen-whole-contour'){
+		if(['pen-whole-contour','pen-row-contour'].includes(h.source)){
 			for(const staff of h.staves)block(staff,'head-ownership',h.id,[U(h)])
 		}else if(h.stems.length!==1||!r.stems.some(s=>s.id===h.stems[0]&&s.heads.includes(h.id)))block(h.staff,'head-ownership',h.id,[U(h)])
 	}

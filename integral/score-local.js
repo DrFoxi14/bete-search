@@ -7,7 +7,7 @@ const times=s=>[...new Set(s.options.map(o=>o.ticks))].sort((a,b)=>BigInt(a)<Big
 // Consecutive physical boundaries on each staff. No inferred page edges,
 // pickups, missing bars or bar membership from a neighbouring staff.
 function local(r,m){
-	const contours=(r.heads||[]).filter(h=>h.source==='pen-whole-contour'&&h.hypothesis&&!h.stems.length)
+	const contours=(r.heads||[]).filter(h=>['pen-whole-contour','pen-row-contour'].includes(h.source)&&h.hypothesis&&!h.stems.length)
 	if(!contours.length)return intervals(r,m)
 	// Preserve the unresolved model. The ordered baseline is conditional on
 	// none of these contours being events. Each head has ONE choice of owner.
@@ -54,8 +54,27 @@ function local(r,m){
 		domain.choices=choices
 		delete domain.owners
 	}
-	baseline.contours={conditional:true,reconstructed:false,domains,unresolved}
+	const adjacency=compareContours(baseline,domains)
+	baseline.contours={conditional:true,reconstructed:false,domains,unresolved,adjacency}
 	return baseline
+}
+// Compare a single insertion with every baseline reading on either side.
+// Other contours remain unassigned. A clash refutes this branch only.
+function compareContours(baseline,domains){
+	const trials=[]
+	for(const {head,choices} of domains)for(const choice of choices){
+		if(!choice.bars||!choice.placements.length)continue
+		const [a,b]=choice.bars
+		const neighbors=baseline.sides.filter(s=>s.staff===choice.staff&&(s.bars[1]===a||s.bars[0]===b))
+		const totals=[...new Set(choice.placements.map(p=>p.total))]
+		const support=totals.map(total=>({
+			total,options:choice.placements.filter(p=>p.total===total).map(p=>p.option),
+			witnesses:neighbors.map(s=>({bars:s.bars,options:s.options.flatMap((o,i)=>o.ticks===total?[i]:[])}))
+		}))
+		const status=!neighbors.length?'no-neighbor':support.some(t=>t.witnesses.every(w=>w.options.length))?'compatible':'conflict'
+		trials.push({head,staff:choice.staff,bars:choice.bars,status,support})
+	}
+	return {assumptions:['other-contours-unassigned','local-monophony','complete-adjacent-measures','constant-duration'],trials}
 }
 function intervals(r,m){
 	const sides=[],blocked=[],links=[]

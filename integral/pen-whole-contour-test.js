@@ -71,6 +71,26 @@ for(const split of [false,true])for(const reverse of [false,true])for(const lean
 	assert.equal(relations.unexplained[0].class,'linie-suplimentară')
 	assert.deepEqual(candidates(input,im),[])
 	assert.deepEqual(res,before)
+	const row=require('./pen-row-contour')
+	const staffInput={res:structuredClone(before),relations:{...relations,heads:[],signals:[],unexplained:[],
+		staves:[{id:0,rows:rows.map((q,i)=>({...q,a:q.a+22,lineIds:i===2?[10]:q.lineIds}))}]}}
+	const graph=staffInput.res.graph
+	if(!split){
+		graph.edges[axis[1]].lineIds=[99]
+		graph.edges[3].lineIds=[99]
+		for(const i of [left,right])graph.nodes[i].through=[[axis[1],3]]
+	}else graph.nodes[2].masses=[1]
+	const witness=row.candidates(staffInput,im)
+	assert.equal(witness.length,1)
+	assert.deepEqual(row.candidates(staffInput,broken),[])
+	assert.deepEqual(row.candidates(staffInput,filled),[])
+	const unrelated=structuredClone(staffInput)
+	unrelated.res.graph.edges[axis[2]].lineIds=[98]
+	assert.deepEqual(row.candidates(unrelated,im),[])
+	row.apply(staffInput,witness[0])
+	assert.equal(staffInput.relations.heads[0].staff,0)
+	assert.equal(staffInput.relations.heads[0].duration,null)
+	assert.deepEqual(row.candidates(staffInput,im),[])
 	cases++
 }
 console.log({cases})

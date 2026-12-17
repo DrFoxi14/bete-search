@@ -4,7 +4,7 @@ Comparația pornește de la [măsurarea inițială a6213f3](../docs/lansare-25-d
 
 | Element | Original | D5 | Integral | False inițial → acum |
 |---|---:|---:|---:|---:|
-| Capete principale din 2542 | 2025 | 2056 | 2418 | 451 → 176 |
+| Capete principale din 2542 | 2025 | 2056 | 2420 | 451 → 176 |
 | Tije din 2337 | 2038 | 2048 | 2258 | 408 → 178 |
 | Grinzi din 703 | 439 | 449 | 657 | 49 → 15 |
 | Bare din 309 | 254 | 254 | 299 | 19 → 5 |
@@ -33,20 +33,20 @@ node integral/page-cli.js pagina.png rezultat.json
 
 Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
 
-Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 139 de etape și returnează graful și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 140 de etape și returnează graful și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-whole-contour.
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-row-contour.
 
 ```sh
 sh integral/page-verify.sh
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-whole-contour
-node integral/score-flag-domain-audit.js --pen-whole-contour
+node integral/score-evidence-audit.js --pen-row-contour
+node integral/score-flag-domain-audit.js --pen-row-contour
 ```
 
-Prima comandă rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-whole-contour și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A doua comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-row-contour și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A doua comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 
@@ -60,7 +60,7 @@ Când există o singură atribuire a unui steag în locul unei note concurente, 
 
 ## Cât mai are de verificat un muzician
 
-În comparație cu D5, fiecare dintre cele 15 pagini câștigă capete principale corecte și pierde detecții false de cap. Pe fiecare pagină rămâne cel puțin un cap principal omis. W43 însumează 39 dintre cele 124 de omisiuni. W33 are cele mai multe detecții false de cap, 30. Valorile sunt diferențe de totaluri pe pagină. Ele nu exclud schimbări ale identității obiectelor găsite.
+În comparație cu D5, fiecare dintre cele 15 pagini câștigă capete principale corecte și pierde detecții false de cap. Pe fiecare pagină rămâne cel puțin un cap principal omis. W43 însumează 39 dintre cele 122 de omisiuni. W33 are cele mai multe detecții false de cap, 30. Valorile sunt diferențe de totaluri pe pagină. Ele nu exclud schimbări ale identității obiectelor găsite.
 
 | Pagina | Capete găsite în plus față de D5 | False în minus față de D5 | Omise acum | False acum |
 |---|---:|---:|---:|---:|
@@ -76,7 +76,7 @@ Când există o singură atribuire a unui steag în locul unei note concurente, 
 | W40 | 14 | 8 | 8 | 5 |
 | W43 | 104 | 20 | 39 | 12 |
 | W45 | 13 | 23 | 1 | 19 |
-| W46 | 25 | 15 | 15 | 14 |
+| W46 | 27 | 15 | 13 | 14 |
 | W47 | 24 | 9 | 1 | 6 |
 | W48 | 4 | 12 | 5 | 10 |
-| Total | 362 | 235 | 124 | 176 |
+| Total | 364 | 235 | 122 | 176 |

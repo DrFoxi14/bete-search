@@ -4,11 +4,11 @@ const {enclosed}=require('./fill-ink')
 const {supported}=require('./anchor-cycle')
 const xy=n=>[n.x,n.y]
 const other=(e,v)=>e.a+e.b-v
-function candidates({res,relations:r},im){
+function components({res,relations:r},im,onRow){
 	const g=res.graph,{at,edges}=primitives(res),out=[],seen=new Set()
 	const U=p=>p[0]*r.frame.d[0]+p[1]*r.frame.d[1]
 	const V=p=>p[0]*r.frame.n[0]+p[1]*r.frame.n[1]
-	const lines=new Set([...r.stems,...r.beams,...r.barlines].flatMap(t=>t.lineIds||[]).concat(r.staves.flatMap(t=>t.rows.flatMap(q=>q.lineIds))))
+	const lines=new Set([...r.stems,...r.beams,...r.barlines].flatMap(t=>t.lineIds||[]).concat(onRow?[]:r.staves.flatMap(t=>t.rows.flatMap(q=>q.lineIds))))
 	const used=new Set(r.symbols.flatMap(t=>t.edges||[]))
 	for(const [v,es] of at){
 		if(seen.has(v)||es.length<3||g.nodes[v].masses.length)continue
@@ -21,7 +21,7 @@ function candidates({res,relations:r},im){
 		}
 		for(const i of vertices)seen.add(i)
 		const vs=[...vertices],all=[...body]
-		if(vs.some(i=>g.nodes[i].masses.length)||all.some(e=>e.a===e.b||used.has(e.id)||edges.get(e.id).some(i=>lines.has(i))))continue
+		if(vs.some(i=>g.nodes[i].masses.length&&(!onRow||at.get(i).length!==1))||all.some(e=>e.a===e.b||used.has(e.id)||edges.get(e.id).some(i=>lines.has(i))))continue
 		const joints=vs.filter(i=>at.get(i).length>2).sort((a,b)=>U(xy(g.nodes[a]))-U(xy(g.nodes[b])))
 		if(joints.length!==2)continue
 		const [a,b]=joints,tails=vs.filter(i=>at.get(i).length===1).map(i=>at.get(i)[0])
@@ -48,7 +48,19 @@ function candidates({res,relations:r},im){
 		const carriers=[...new Set(tails.flatMap(e=>edges.get(e.id)))].filter(i=>tails.every(e=>e.lineIds.includes(i)))
 		const crossings=paths.filter(path=>carriers.some(i=>path.every(e=>edges.get(e.id).includes(i))))
 		if(!crossings.length)continue
-		const points=all.flatMap(e=>e.points)
+		const points=(onRow?paths.flat():all).flatMap(e=>e.points)
+		if(onRow){
+			if(paths.length!==3||crossings.length!==1)continue
+			const axis=[...tails,...crossings[0]]
+			const owners=r.staves.flatMap(st=>st.rows.filter(row=>row.lineIds.some(i=>axis.every(e=>edges.get(e.id).includes(i)))).map(()=>st.id))
+			if(owners.length!==1||!faces.every(f=>crossings[0].every(e=>f.boundary.edges.includes(e.id))))continue
+			const xs=points.map(U),ys=points.map(V)
+			if(r.heads.some(h=>U(xy(h))>=Math.min(...xs)&&U(xy(h))<=Math.max(...xs)&&V(xy(h))>=Math.min(...ys)&&V(xy(h))<=Math.max(...ys)))continue
+			const [x,y]=xy(g.nodes[a])
+			if(!im.v[Math.round(y)*im.width+Math.round(x)])continue
+			out.push({x,y,staves:owners,joints,strokes:[],faces:faces.map(f=>f.id),edges:all.map(e=>e.id)})
+			continue
+		}
 		const above=[],below=[]
 		for(const st of r.staves){
 			const side=(p,row)=>V(p)-row.a-row.b*U(p)
@@ -69,8 +81,10 @@ function candidates({res,relations:r},im){
 	}
 	return out
 }
-function apply({relations:r},p){
-	const id=1+Math.max(-1,...r.heads.map(q=>q.id)),source='pen-whole-contour'
+function candidates(input,im){return components(input,im,false)}
+function onRow(input,im){return components(input,im,true)}
+function apply({relations:r},p,source='pen-whole-contour'){
+	const id=1+Math.max(-1,...r.heads.map(q=>q.id))
 	const staff=p.staves.length===1?p.staves[0]:null
 	r.heads.push({id,x:p.x,y:p.y,staff,staves:p.staves,stems:[],size:[0,0],hollow:true,pos:null,
 		duration:null,alternatives:[],hypothesis:true,source})
@@ -85,4 +99,4 @@ function apply({relations:r},p){
 	r.signals.push({source,kind:'contur-ambiguu',heads:[id],stems:[],staves:p.staves,hypothesis:true,
 		proof:p,prior,readings:['cap fără tijă','semn neatribuit']})
 }
-module.exports={candidates,apply}
+module.exports={candidates,apply,onRow}
