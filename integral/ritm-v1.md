@@ -1839,3 +1839,11 @@ După etapa 188 se rulează `node integral/pen-gap-ledger-test.js` și `node int
 Pe 15 pagini, capetele cresc de la 2445 la 2446 din 2542 cu aceleași 157 false. Relațiile cap–tijă cresc de la 2422 la 2423 prin segment, păstrând conflictul anterior. Liniile suplimentare cresc de la 447 la 448 cu aceleași 201 false. Toate potrivirile anterioare se păstrează în ambele moduri. Din cele 2446 de capete principale regăsite, 2443 au portativul corect. Cele trei diferențe sunt 27, 132 și 134 pe W40.
 
 După etapa 189 se rulează `node integral/pen-gap-chord-test.js` și `node integral/score-gap-chord-audit.js`.
+
+## 191. Succesiuni de linii între cap și portativul vecin
+
+Pentru o linie liberă confirmată de etapa 189, se cer tije vecine de ambele părți cu capete pe celălalt portativ. Se caută niveluri de cerneală distincte, ordonate fără suprapunere. O trăsătură atașată trebuie să continue prin nodul comun cu tija și să încadreze capul. În proiecția condiționată se mută evenimentul, iar poziția și durata rămân neafirmate.
+
+Pe W40 se recuperează două atribuiri și o linie, cu cele patru relații cap–linie confirmate. Pentru una dintre note rămân două durate, pentru cealaltă una singură. În ambele cazuri există o variantă compatibilă. Pe cele 15 pagini rezultă 2445 de capete pe portativul corect din 2446 localizate și 449 de linii suplimentare din 717 cu aceleași 201 false. Auditul compară ambele moduri și întrerupe șase muchii. Testul sintetic verifică 24 de configurații.
+
+După etapa 190 se rulează `node integral/pen-gap-stack-test.js` și `node integral/score-gap-stack-audit.js`.

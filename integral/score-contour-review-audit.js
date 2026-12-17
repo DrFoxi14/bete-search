@@ -52,6 +52,7 @@ for(const page of pages){
 	result.gapContact=require('./score-gap-staff').gapContact(require('./score-review-graph').withBeamOwner(final,result,im),im)
 	result.gapLedger=require('./score-gap-ledger').review(require('./score-review-graph').withGapContact(final,result,im),im)
 	result.gapChord=require('./score-gap-chord').review(require('./score-review-graph').withGapLedger(final,result,im),im,result.gapLedger)
+	result.gapStack=require('./score-gap-stack').review(require('./score-review-graph').withGapChord(final,result,im),im,result.gapLedger)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)
