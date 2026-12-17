@@ -4,15 +4,15 @@ Comparația pornește de la [măsurarea inițială a6213f3](../docs/lansare-25-d
 
 | Element | Original | D5 | Integral | False inițial → acum |
 |---|---:|---:|---:|---:|
-| Capete principale din 2542 | 2025 | 2056 | 2434 | 451 → 171 |
-| Tije din 2337 | 2038 | 2048 | 2261 | 408 → 171 |
+| Capete principale din 2542 | 2025 | 2056 | 2434 | 451 → 163 |
+| Tije din 2337 | 2038 | 2048 | 2261 | 408 → 163 |
 | Grinzi din 703 | 439 | 449 | 657 | 49 → 15 |
 | Bare din 309 | 254 | 254 | 299 | 19 → 5 |
 | Linii suplimentare din 717 | 309 | 311 | 387 | 243 → 201 |
 
 Separat, motorul regăsește 15 din 28 de capete mici, 198 din 262 de steaguri și 170 din 212 puncte.
 
-Legăturile recuperate cap–tijă cresc de la 1997 la 2411, iar tijă–grindă de la 1210 la 1733. Pentru cap–tijă rămân o atribuire greșită și 194 neverificabile. Pentru tijă–grindă rămân 15 greșite și 36 neverificabile. Potrivirea traseului în locul segmentului dă separat 2266 tije, 2414 relații cap–tijă și 1735 tijă–grindă.
+Legăturile recuperate cap–tijă cresc de la 1997 la 2411, iar tijă–grindă de la 1210 la 1733. Pentru cap–tijă rămân o atribuire greșită și 185 neverificabile. Pentru tijă–grindă rămân 15 greșite și 36 neverificabile. Potrivirea traseului în locul segmentului dă separat 2266 tije, 2414 relații cap–tijă și 1735 tijă–grindă.
 
 ## Utilizare
 
@@ -33,22 +33,22 @@ node integral/page-cli.js pagina.png rezultat.json
 
 Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
 
-Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 152 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 153 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-header-column.
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-clef-column.
 
 ```sh
 node integral/score-contour-review-audit.js
 node integral/score-crossing-review-audit.js
 sh integral/page-verify.sh
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-header-column
-node integral/score-flag-domain-audit.js --pen-header-column
+node integral/score-evidence-audit.js --pen-clef-column
+node integral/score-flag-domain-audit.js --pen-clef-column
 ```
 
-Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-header-column și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-clef-column și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 
@@ -70,19 +70,23 @@ Când există o singură atribuire a unui steag în locul unei note concurente, 
 | W04 | 21 | 8 | 4 | 6 |
 | W05 | 15 | 7 | 4 | 8 |
 | W07 | 28 | 20 | 11 | 16 |
-| W21 | 29 | 20 | 4 | 12 |
-| W27 | 3 | 14 | 2 | 6 |
+| W21 | 29 | 21 | 4 | 11 |
+| W27 | 3 | 15 | 2 | 5 |
 | W33 | 29 | 24 | 6 | 29 |
 | W37 | 28 | 18 | 18 | 13 |
 | W38 | 16 | 24 | 2 | 10 |
 | W40 | 14 | 8 | 8 | 5 |
-| W43 | 112 | 20 | 31 | 12 |
-| W45 | 13 | 23 | 1 | 19 |
+| W43 | 112 | 22 | 31 | 10 |
+| W45 | 13 | 24 | 1 | 18 |
 | W46 | 27 | 15 | 13 | 14 |
-| W47 | 24 | 9 | 1 | 6 |
-| W48 | 8 | 12 | 1 | 10 |
-| Total | 378 | 240 | 108 | 171 |
+| W47 | 24 | 11 | 1 | 4 |
+| W48 | 8 | 13 | 1 | 9 |
+| Total | 378 | 248 | 108 | 163 |
 
 ## Verificarea polifoniei locale
 
 În `review.voiceForks`, fiecare element din `sides` corespunde unui interval din modelul cu bare extinse. Pentru fiecare durată totală, `choices` conține perechi formate din indicele opțiunii și distribuirea evenimentelor în ordine. Litera `s` marchează un eveniment comun, iar cifrele `0` și `1` desemnează vocile separate. În `groups`, lista `common` indică duratele compatibile cu toate intervalele grupului. Lista `reviews` semnalează interpretările uniforme anterior unice care au alternative. Numărul de alternative include distribuiri diferite care pot produce aceiași timpi de atac. Absența unui avertisment nu certifică lectura. [Rezultate și limite](ritm-v1.md#voci-care-se-despart-și-se-reunesc-în-interiorul-măsurii).
+
+## Comparația lecturilor de antet
+
+Dacă motorul a propus retragerea unor note din antet, `review.header` compară inventarul anterior celor două etape cu cel final pentru modelul cu bare extinse. `units` dă unitățile de timp în ordinea celor două analize. În `intervals`, `before` și `after` păstrează lecturile locale și indicii lor admiși în `support.parallel` și `support.uniform`. Valorile nule indică lipsa unui interval ordonabil. `changed` indică modelele afectate și `uniqueAfterOnly` arată unde unicitatea apare abia după alegerea ipotezei de antet. Un avertisment se poate propaga între portative, inclusiv acolo unde `removed` este gol. Verificarea nu certifică nicio lectură muzicală și nu deduce cheia sau metrul.

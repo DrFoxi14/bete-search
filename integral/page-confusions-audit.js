@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-pen-header-column'
+const dir='data/int-results/integral-pen-clef-column'
 const counts=new Map(),reports=[]
 for(const page of pages){
 	const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')

@@ -1214,3 +1214,18 @@ O ipoteză de antet din prima trecere trebuie să se regăsească în graful cur
 Pe W27 toate cele patru centre și ambele extremități ale fiecărei tije sunt în măștile cifrelor și ale indicațiilor de măsură. Eliminarea celor patru perechi false păstrează potrivirile anterioare în ambele evaluări. Întreruperea fiecărei ramuri și introducerea fiecărei legături active cu o grindă opresc propunerea. Verificare prin `node integral/pen-header-column-audit.js` și `node integral/page-retention-audit.js pen-detached-conflict pen-header-column`.
 
 Atenție la portativul 3 din W27 între barele 0 și 7. Două lecturi locale greșite devin una greșită când se retrag cele două cifre. Niciuna nu admite sincronizare paralelă sau uniformă. În modelul cu bare extinse, 109/190 au potrivire locală, 36 din 44 de lecturi unice sunt corecte. O lectură unică în acest model condiționat nu certifică reconstrucția.
+
+### Profilul coloanei cheilor pe pagină
+
+Etapa citește intersecția intervalelor ocupate de chei detectate pe portative diferite. Pe un portativ fără o astfel de cheie, verifică grupul inițial de capete și extremitățile asociate din acea coloană. Mai trebuie să existe capete după coloană, iar grupul trebuie să fie închis față de relațiile cu tije, grinzi, alterații și semnale active. Înregistrarea este un semn ipotetic de antet. Tipul cheii, schimbarea de cheie și înălțimile nu se deduc din această ordine. La o aliniere diferită a sistemelor regula poate să se abțină, iar o notă reală în poziția unei chei poate concura cu această lectură.
+
+Pe W21, W27, W43, W45, W47 și W48, opt capete false și opt tije false formează șase grupuri. Ambele extremități ale fiecărei tije sunt în masca unei chei. Șapte dintre cele opt centre de cap sunt în măștile respective. Toate cele 13 întreruperi ale ramurilor anulează ipoteza asociată. Față de etapa cifrelor se păstrează toate potrivirile verificate anterior și se reduc și steagurile false de la 70 la 66. Evaluarea prin traseu are 158 de tije false, o legătură cap–tijă greșită și 180 neverificabile.
+
+Compararea cu inventarul de dinaintea ambelor etape indică șase intervale afectate pe W27. Pe W21 schimbarea unității 16 în 8 nu produce diferențe după compararea fracțiilor exacte. Modelul uniform trece de la 55 la 58 de potriviri din 190. Dintre cele cinci lecturi devenite unice în modul uniform, trei sunt corecte și două greșite. Ambele erori sunt semnalate și de analiza vocilor. Per total, analiza vocilor arată alternative pentru 9 dintre cele 16 lecturi uniforme unice greșite și 8 dintre cele 23 corecte. Rămân șapte greșite fără avertisment din aceste două controale. Cele 36 de lecturi locale unice verificate nu cresc.
+
+```sh
+node integral/pen-clef-column-test.js
+node integral/pen-clef-column-audit.js
+node integral/score-header-review-audit.js
+node integral/page-retention-audit.js pen-header-column pen-clef-column
+```
