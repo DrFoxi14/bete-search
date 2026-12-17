@@ -2252,3 +2252,22 @@ Prima variantă a regulii a confundat trei variante de diezi când am omis câte
 | Grupuri structural complete cu trasee | 375/471 | 375/471 |
 
 Grupul suplimentar este pe W40. Nu s-au observat tipuri sau proprietari greșiți, duplicate sau identificări neverificate în inventarul evaluat. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Rezultatele sunt condiționale, iar 128 de legături de alterație încă lipsesc. Testul nu verifică propagarea efectului muzical al becarului în măsură.
+
+### Etapa 227 — Ramuri suplimentare pe același ciclu
+
+Pentru semnele cu mai multe capete libere, motorul verifică dacă graful conex are un singur ciclu independent și urmărește fiecare capăt până la punctul lui de prindere pe ciclu. Compară ordinea grupurilor de capete și a punctelor de prindere în cadrul portativului. Două brațe care ajung la același nod nu au nevoie de o ordine internă. Ieșirile din graf trebuie explicate de liniile portativului respectiv. Nicio linie nu este ștearsă. Simplul criteriu al unui ciclu și al capetelor extreme ar fi selectat și trei diezi pe paginile intacte.
+
+Pe W33 și W45 se identifică încă doi becari, ambii cu eșantioanele integral în masca de referință. Cele 191 de legături rămân identice. Din înregistrările anterioare, 189 sunt neschimbate și două trec de la tip deschis la becar. Numărul becarilor cu tip confirmat crește de la 49 la 51 din 96. Pe toate clasele sunt 184/319 cu tip confirmat, șapte legate fără tip și 128 de legături absente. Zero asocieri greșite, duplicate sau neverificate în proiecția evaluată. Pe W33 un grup suplimentar are toate tipurile de alterații identificate, ridicând totalul la 57/130. Structura rămâne 375/471. Cele 45 de comparații ale solverului și inventarul duratelor sunt identice.
+
+Testul cu toate cele 191 de tipuri ascunse produce 20 de propuneri corecte și 171 de abțineri. Calea ciclului selectează șase becari, inclusiv cei doi noi. Controlul ieșirilor neexplicate este acum aplicat și semnelor cu două capete. Acesta pierde trei răspunsuri din testul cu tip ascuns al etapei 226, dar păstrează înregistrările respective pe paginile intacte. A fost necesar după observarea a trei confuzii cu diezi în simulările cu trei și patru muchii omise.
+
+Când descrierea semnului este incompletă, motorul verifică și muchiile prezente în graful paginii între nodurile deja observate. Nu adaugă noduri și nu folosește continuările de portativ pentru a închide traseul. Înainte de această recuperare, controlul strict dădea doar un răspuns corect în întregul test extins. Auditul verifică separat că fiecare muchie recuperată fusese într-adevăr omisă.
+
+| Muchii omise | Variante | Tip corect | Toate muchiile recuperate | Tip greșit |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 1.716 | 77 | 77 | 0 |
+| 2 | 8.117 | 120 | 119 | 0 |
+| 3 | 26.127 | 100 | 98 | 0 |
+| 4 | 62.851 | 48 | 48 | 0 |
+
+În total sunt 345 răspunsuri corecte și 98.466 de abțineri. Variantele refolosesc aceleași semne și păstrează imaginea și graful paginii. Acest test nu măsoară recuperarea cernelii fizic absente. Rezultatele rămân condiționale și nu schimbă exportul.

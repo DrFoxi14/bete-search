@@ -315,6 +315,7 @@ node integral/score-chord-ink-test.js
 node integral/score-direct-ports-test.js
 node integral/score-chord-ink-audit.js
 node integral/score-paired-tails-test.js
+node integral/score-tail-cycle-test.js
 node integral/score-sign-ports-audit.js --paired-tails
 node integral/score-beam-interior-test.js
 node integral/score-beam-interior-audit.js
