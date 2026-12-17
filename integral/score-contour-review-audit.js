@@ -34,6 +34,7 @@ for(const page of pages){
 	result.ownerJoin=require('./score-owner-join').ownership(final,im,read('score-pen-row-contact/'+page+'.fill'),result.separated?.model||system.model)
 	result.emptyRest=require('./score-empty-rest').review(final,im,system,result)
 	result.singleEvent=require('./score-single-event').singleEvent(r,read('score-pen-row-contact/'+page+'.fill'),result.separated?.model||system.model,result.emptyRest.intervals)
+	result.rowForks=require('./score-row-forks').review(final,im,read('score-pen-row-contact/'+page+'.fill'),result.separated?.model||system.model,result)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

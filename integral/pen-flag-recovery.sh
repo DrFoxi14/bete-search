@@ -222,6 +222,9 @@ node integral/ink-row-route-test.js
 node integral/score-single-event-test.js
 node integral/score-empty-rest-audit.js
 node integral/score-empty-boundary-audit.js
+node integral/pen-row-forks-test.js
+node integral/score-row-forks-audit.js
+node integral/score-bar-cells-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

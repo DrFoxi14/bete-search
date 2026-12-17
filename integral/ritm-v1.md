@@ -1504,3 +1504,35 @@ node integral/score-empty-boundary-audit.js
 node integral/page-ink-test.js
 sh integral/page-verify.sh
 ```
+
+## 171 · Două capete comune cu rândurile și o pauză ramificată
+
+Pe W‑27, portativul 2, intervalul 8–2, o tijă ajunge la o ramură cu buclă pe rând. Cealaltă ajunge la o bifurcație între rânduri. Două rânduri unesc direct intersecțiile tijelor, în aceeași ordine. În imaginea originală se verifică împreună circuitul și traseele terminale. Înainte de pereche apare o structură ramificată între trei rânduri consecutive. În audit, toate cele șapte noduri ale sale ating masca pauzei de pătrime 371.
+
+Căutarea vizuală aplicată la toate cele 403 intervale produce o singură propunere comună pe V1. În proiecția separată, capetele 53 și 54 sunt legate de tijele 207 și 208. Ambele puncte ale capetelor se află în măștile de referință. Verificarea strictă confirmă și delimitatorii, portativul, inventarul, ordinea și duratele lecturii compatibile. Toate cele 19 întreruperi individuale ale cernelii pe graful fixat retrag partea corespunzătoare a propunerii. Acest test nu reextrage scheletul după perturbare.
+
+| Evaluare V1 prin segment | Graf inițial al etapei | Cu proiecția perechii |
+|---|---:|---:|
+| Capete principale localizate | 2438 | 2440 |
+| Tije localizate | 2265 | 2267 |
+| Relații cap–tijă recuperate | 2415 | 2417 |
+| Localizări false de capete | 159 | 159 |
+| Localizări false de tije | 161 | 161 |
+
+Cu evaluarea alternativă care folosește traseele disponibile se obțin 2272 de tije și 2420 de relații cap–tijă. Tijele noi sunt evaluate prin segment în ambele moduri. Se păstrează fiecare asociere anterioară de cap, tijă și grindă. Lista de erori și numărul relațiilor neverificabile rămân neschimbate.
+
+Sumele admise local în modelul restrâns sunt 12, 16, 16 și 20. Portativele vecine cer 12. La patru unități pe pătrime rămâne pauza de pătrime urmată de două pătrimi. Nu rezultă automat un metru sau înălțimi. Un test sintetic a invalidat ordonarea după întreaga proiecție a tijelor. După folosirea rădăcinilor, cele patru rotații și cele trei deformări pentru fiecare rotație trec verificarea, inclusiv retragerea buclei.
+
+### Contraexemplu pentru separatoare
+
+Am testat o ipoteză independentă pe toate cele 403 intervale. Patru au fiecare rând legat direct între bare și fiecare spațiu închis prin două muchii laterale, cu cerneală verificată pe tot circuitul. În trei cazuri cele două bare corespund unui singur separator de referință. În al patrulea caz, pe W‑48, portativul 1, intervalul 6–9, s-ar pierde nota întreagă 127. Păstrăm testul de infirmare. Nu comasăm automat barele.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/pen-row-forks-test.js
+node integral/score-row-forks-audit.js
+node integral/score-bar-cells-audit.js
+node integral/page-ink-test.js
+sh integral/page-verify.sh
+node test/pentest.js
+```
