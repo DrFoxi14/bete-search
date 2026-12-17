@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const stage=process.argv[2]
-assert(['pen-chord-loops','pen-chord-arms'].includes(stage))
+assert(['pen-chord-loops','pen-chord-arms','pen-branch-repeat'].includes(stage))
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
@@ -49,7 +49,7 @@ for(const page of pages){
 		}
 	}
 	for(const p of proofs){
-		const witnesses=p.shaft?[...p.shaft,...p.heads.flatMap(h=>[h.arm,h.terminal,...h.cross,...h.tips])]:
+		const witnesses=p.edges?p.edges:p.shaft?[...p.shaft,...p.heads.flatMap(h=>[h.arm,h.terminal,...h.cross,...h.tips])]:
 			[...p.heads.flatMap(h=>h.edges),...p.tips]
 		for(const i of witnesses){
 			const v=im.v.slice()

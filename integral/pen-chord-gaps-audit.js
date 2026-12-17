@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const dir='data/int-results/integral-pen-row-chord-dots'
+const dir='data/int-results/integral-pen-branch-repeat'
 const main=new Set(['noteheadFull','noteheadHalf','noteheadWhole'])
 assert.equal(pages.length,15)
 const total={},reports=[]

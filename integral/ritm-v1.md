@@ -1147,3 +1147,21 @@ Pe W43, între aceleași bare 7–9 pe portativul 2, pen-ledger-chord recupereaz
 Pe W43 pen-row-chord-dots adaugă punctele 461 și 462, fiecare conectat de rândul său la o ramură a aceleiași tije. Sunt două marcaje fizice pentru o singură prelungire. Pentru tija 97, inventarul permite 8 sau 12 unități. Semnul 463 nu este localizat separat. Nu îl numărăm. Fiecare dintre cele șase întreruperi separate respinge marcajul afectat. Verificări prin `node integral/pen-row-chord-dots-test.js` și `node integral/pen-row-chord-dots-audit.js`.
 
 Totalul 64 devine posibil pe portativul 2, însă capul 124 încă lipsește. În ipoteza de durată uniformă pe grup, lecturile unice cresc de la 30 la 34 fără nicio creștere a celor 20 corecte. Cele patru lecturi unice suplimentare sunt greșite. Alternativa uniformă rămâne condiționată. Nu emitem un verdict din unicitatea ei. Potrivirile individuale din cele nouă comparații se păstrează. Auditul separat al totalurilor adnotate verifică 11 din 26 de grupuri paralele cu lecturi de referință disponibile pe toate portativele.
+
+### Profilul ramurilor aceluiași acord și conflictul de durată
+
+Pen-branch-repeat folosește un cap deja legat de o tijă și o ramură cu aceeași structură pe rândul vecin. Pe W43 adaugă capul 124 la tija 443. Cele 11 întreruperi separate ale traseelor elimină propunerea. În ambele evaluări ale tijelor, prin segment și prin traseu, capul și legătura sunt confirmate. Numărul de lecturi locale compatibile cu bare extinse ajunge la 106 din 183. Dintre ele, 36 din cele 43 de lecturi locale unice sunt confirmate, însumând 189 de evenimente. Ramura de steag admite 108 din 185.
+
+Între barele 7 și 9 de pe W43, ambele portative admit acum separat adnotările complete, inclusiv duratele. Pe portativul 2 suma este 64, din 16 + 12 + 4 + 16 + 16. Pe portativul 3 suma este 58, din 16 + 6 + 4 + 16 + 16. O pătrime are 16 unități. Aceste lecturi sunt incompatibile sub ipoteza egalității duratelor. Dintre 26 de grupuri paralele ordonabile, 12 au referința disponibilă local pe fiecare portativ. Acesta este singurul dintre cele 12 cu totaluri incompatibile.
+
+Auditul găsește o singură modificare a numărului de grinzi la un singur eveniment care restabilește egalitatea. Pentru capul 158, referința indică grinzile 468 și 469. Pe tija de referință 438, motorul leagă direct doar 468. Interpretarea cu o grindă în loc de două duce durata punctată de la 6 la 12. Ambele variante se păstrează. Egalitatea nu demonstrează că adnotarea e greșită și nu schimbă scorul strict. În ipoteza uniformă, lectura unică de pe portativul 2 este greșită. Motorul nu o declară reconstruită.
+
+```sh
+node integral/pen-branch-repeat-test.js
+node integral/pen-chord-extension-audit.js pen-branch-repeat
+node integral/score-local-audit.js --pen-branch-repeat --system-bars
+node integral/score-parallel-beam-audit.js --pen-branch-repeat
+node integral/page-retention-audit.js pen-pocket-rim pen-branch-repeat
+```
+
+Cele patru intervale care trec de la zero la o singură lectură uniformă greșită sunt toate pe W43. Pe portativul 2 sunt 7–9, 9–25 și 25–26. Pe portativul 3 este 9–25. Numai pentru primul există acum o potrivire locală. Nu am exclus aceste intervale din evaluare. În modul cu bare extinse, potrivirile uniforme rămân 55/183 și cele paralele cresc de la 96 la 97. Pen Test C++ rulat separat cu `node test/pentest.js` raportează 86 din 86 la `m.onest`. Acest test nu acoperă alegerea dintre ipotezele JavaScript ale grafului Integral.
