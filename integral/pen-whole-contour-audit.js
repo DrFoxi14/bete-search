@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const stage=process.argv[2]||'pen-whole-contour'
-assert(['pen-whole-contour','pen-row-contour','pen-space-contour','pen-mass-contour'].includes(stage))
+assert(['pen-whole-contour','pen-row-contour','pen-space-contour','pen-mass-contour','pen-exterior-contour'].includes(stage))
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'

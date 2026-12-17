@@ -35,10 +35,27 @@ function review(input,im,m){
 	const responses=queries.map((q,i)=>({...q,proofs:retained.filter(p=>hits(p,i))}))
 	return {proofs,responses}
 }
+function exteriorReview(input,im,responses){
+	const {relations:r,res}=input
+	const {d}=r.frame
+	const windows=responses.map(q=>q.bars.map(i=>r.barlines.find(t=>t.id===i).U))
+	const exterior=require('./pen-exterior-contour')
+	const proofs=exterior.candidates(input,im)
+	const focused=windows.length?exterior.candidates(input,im,windows):[]
+	for(const p of focused){
+		if(!proofs.some(t=>t.mass===p.mass&&t.faces[0]===p.faces[0]))continue
+		const points=p.edges.flatMap(i=>res.graph.edges[i].points)
+		for(const [i,q] of responses.entries()){
+			const [lo,hi]=windows[i]
+			if(p.staves.includes(q.staff)&&points.every(([x,y])=>lo<x*d[0]+y*d[1]&&x*d[0]+y*d[1]<hi))q.proofs.push(p)
+		}
+	}
+	return {proofs}
+}
 function reconcile(responses,r,system){
 	const requests=responses.map(({proofs,...q})=>{
 		const answers=proofs.map(p=>{
-			const signal=r.signals.find(t=>t.source==='pen-space-contour'&&t.proof.joints.join()===p.joints.join())
+			const signal=r.signals.find(t=>t.source===(p.mass===undefined?'pen-space-contour':'pen-exterior-contour')&&t.proof.joints.join()===p.joints.join())
 			if(!signal)throw Error('Missing contour proof')
 			const head=signal.heads[0]
 			const domain=system.model.contours?.domains.find(t=>t.head===head)
@@ -50,4 +67,4 @@ function reconcile(responses,r,system){
 	})
 	return {conditional:true,reconstructed:false,requests}
 }
-module.exports={requests,review,reconcile}
+module.exports={requests,review,reconcile,exteriorReview}

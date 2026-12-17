@@ -29,7 +29,7 @@ function emptyBranch(r,bars,interval){
 	return [...assumptions.values()]
 }
 function local(r,m){
-	const contours=(r.heads||[]).filter(h=>['pen-whole-contour','pen-row-contour','pen-space-contour','pen-mass-contour'].includes(h.source)&&h.hypothesis&&!h.stems.length)
+	const contours=(r.heads||[]).filter(h=>['pen-whole-contour','pen-row-contour','pen-space-contour','pen-mass-contour','pen-exterior-contour'].includes(h.source)&&h.hypothesis&&!h.stems.length)
 	if(!contours.length)return intervals(r,m)
 	// Preserve the unresolved model. The ordered baseline is conditional on
 	// none of these contours being events. Each head has ONE choice of owner.

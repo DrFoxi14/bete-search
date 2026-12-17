@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
-const {review,reconcile,requests}=require('./score-contour-review')
+const {review,reconcile,requests,exteriorReview}=require('./score-contour-review')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const fs=require('node:fs')
 const read=name=>JSON.parse(fs.readFileSync('data/int-results/'+name+'.json'))
@@ -14,8 +14,9 @@ for(const page of pages){
 	const {responses}=review(input,im,m)
 	const before=read('score-pen-row-contour/'+page+'.systemBars')
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
-	const r=read('integral-pen-mass-contour/'+page).relations
-	const result=reconcile(responses,r,read('score-pen-mass-contour/'+page+'.systemBars'))
+	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
+	const r=read('integral-pen-exterior-contour/'+page).relations
+	const result=reconcile(responses,r,read('score-pen-exterior-contour/'+page+'.systemBars'))
 	counts.pages++
 	for(const q of result.requests){
 		counts[q.reason==='empty'?'empty':'deficit']++
@@ -25,12 +26,14 @@ for(const page of pages){
 			const matched=nodes.filter(n=>n.cls==='noteheadWhole'&&maskAt(n,Math.round(h.x),Math.round(h.y)))
 			assert.equal(matched.length,1)
 			assert.equal(h.duration,null)
-			assert(q.bars.length===2&&h.staff===q.staff)
+			assert(q.bars.length===2&&h.staves.includes(q.staff))
+			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-exterior-contour',{ledgerIds:[]})
+			assert(metrics.clefTruth.some(t=>t.staff===q.staff&&t.strict&&matched[0].out.includes(t.gt)))
 			counts.answers++
 			if(a.placements.length)counts.placed++
 		}
 	}
-	fs.writeFileSync('data/int-results/score-pen-mass-contour/'+page+'.review.json',JSON.stringify(result))
+	fs.writeFileSync('data/int-results/score-pen-exterior-contour/'+page+'.review.json',JSON.stringify(result))
 }
 assert.equal(counts.pages,15)
 console.log(counts)
