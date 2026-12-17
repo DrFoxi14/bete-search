@@ -1455,3 +1455,23 @@ node integral/score-triplets-audit.js --separated
 node integral/score-local-audit.js --pen-row-contact --system-bars --separated --reference-aliases
 sh integral/page-verify.sh
 ```
+
+### Atribuirea simultană a unui eveniment între portative
+
+Pe V1, 61 de intervale blocate păstrează cel puțin o alegere de portativ. Se reunesc intervalele care își dispută aceeași tijă. Fiecărui eveniment îi corespunde un singur proprietar, inclusiv atunci când o grindă trece între portative. Toate ecuațiile de incidență sunt rezolvate pe reuniunea evenimentelor. O lectură ordonată cere ca evenimentele din fiecare portativ să nu se suprapună în ordinea scrierii. Ipoteza deplasării unui acord întreg nu epuizează notația între portative.
+
+Pe 15 pagini au rezultat 19 grupuri cu 40 de intervale și 21 de intervale amânate. Enumerarea independentă a produs aceleași 1794 de combinații, dintre care 77 au durate nominale egale. Pe 22 de intervale există o potrivire locală de conținut. Aici intră 21 de lecturi cu durate nominale verificate și o pauză de măsură verificată fără durată. Numai 18 intervale, în nouă grupuri, au o potrivire comună pe toate portativele implicate. În șapte grupuri potrivirea respectă și egalitatea duratelor nominale. Niciuna dintre cele 40 de lecturi locale nu este unică. În acest lot, toate potrivirile locale au fost găsite cu atribuirea inițială bazată pe incidență. Mutarea evenimentelor pe alte portative nu a adăugat potriviri. Modelul deschide verificarea ipotezelor și expune alternativele fără a certifica proprietarul.
+
+Cele 40 de intervale sunt disjuncte de cele 237 analizate anterior. Totalul cu cel puțin o lectură nominală potrivită devine 157 din 277 în analiza condiționată. Pauza fără durată este raportată suplimentar. Aceste totaluri nu certifică reconstrucția vocilor, a înălțimilor sau a paginilor.
+
+Pe W27 între barele 7 și 1, două mase au un nod comun și două ieșiri pe același rând. Lobii sunt suspendați între porturi și rândul următor. Ambele mase se potrivesc pauzei 373. În ipoteza pauzei, nota disputată rămâne pe celălalt portativ. Cele trei pătrimi de acolo cer 12 unități la 4 unități pe pătrime. Timpul pauzei rămâne necunoscut. Înainte de includerea acestei ramuri, condiția ca fiecare portativ să conțină un eveniment forța o singură distribuire greșită.
+
+Pe W07 între barele 14 și 12, lectura conformă adnotărilor însumează 50 de unități și 24 de unități, la 8 unități pe pătrime. Două brațe cu același nod se termină de o parte și de alta a proiecției capătului tijei 337. Masca tijei și cea a grinzii 448 au 100 de pixeli comuni. Capul 113 are legătură adnotată numai cu grinda 447. Luarea în calcul a ambelor grinzi reduce durata acelei note de la 4 la 2 unități. Pentru lectura nominală inițială potrivită există atunci două distribuiri ale celor 11 evenimente în voci de câte 24 de unități. Acestea sunt explicații posibile ale contradicției. Nici contactul, nici egalitatea duratelor nu demonstrează o eroare în adnotare. Graful inițial rămâne intact.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-owner-join-test.js
+node integral/score-owner-ink-test.js
+node integral/score-owner-join-audit.js
+sh integral/page-verify.sh
+```

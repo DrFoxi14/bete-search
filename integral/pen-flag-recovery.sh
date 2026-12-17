@@ -215,6 +215,9 @@ node integral/score-triplets-audit.js
 node integral/score-separated-test.js
 node integral/score-local-audit.js --pen-row-contact --system-bars --separated
 node integral/score-separated-audit.js
+node integral/score-owner-join-test.js
+node integral/score-owner-ink-test.js
+node integral/score-owner-join-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

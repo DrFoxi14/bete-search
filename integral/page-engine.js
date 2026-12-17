@@ -163,6 +163,7 @@ function processPage(graph,im,onStage){
 	review.ornamentVoices=require('./score-ornament-voices').ornamentVoices(m,systemBars.model)
 	review.triplets=require('./score-triplets').triplets(r,im,m,systemBars.model,input.res.lines)
 	review.separated=require('./score-separated').separated(input,m,systemBars,review.triplets.marks)
+	review.ownerJoin=require('./score-owner-join').ownership(input,im,m,review.separated?.model||systemBars.model)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)
