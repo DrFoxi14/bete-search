@@ -44,7 +44,9 @@ for(const [i,page] of pages.entries()){
 	check(im.v,original,page+'/ink')
 	check(out.graph,reference('pen-row-contact',page),page)
 	const base='score-pen-row-contact/'
-	check(out.review,read(base+page+".review"),page+"/review")
+	const saved=read(base+page+".review")
+	check(out.review,saved,page+"/review")
+	check(out.paperRow,require('./paper-row').review(reference('chord-contacts',page),im,saved.contactPosition),page+'/paper-row')
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)

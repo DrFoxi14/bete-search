@@ -3728,3 +3728,44 @@ După etapa perechilor de steaguri, `sh integral/pen-group-review.sh` caută un 
 ### Tije, steaguri și pauze cu cerneală comună
 
 [Rezultate pe V1 și verificarea diferențelor ritmice](ritm-v1.md#de-la-interval-la-tijă-și-la-cerneala-comună)
+
+### Capete goale traversate de o linie de portativ
+
+În `processPage(...).paperRow`, fiecare propunere păstrează capul, linia,
+regiunile de hârtie și muchiile comune. Poziția zero este prima linie,
+iar unitatea este un pas de portativ în jos. În [atelier](live/README.md),
+butonul **Vezi capetele traversate de linii** apare când există propuneri.
+Porțiunea de cerneală folosită e marcată cu galben.
+
+Două regiuni închise pot avea o margine comună chiar dacă una este spațiul
+dintre portative. În prima probă, alegerea primei perechi a dat 35 de
+poziții corecte, 22 greșite și 7 fără referință directă. Am respins regula.
+Acum ambele regiuni trebuie să fie incidente exclusiv aceleiași linii
+din întreaga pagină și să se afle de părți opuse. Recontrolăm închiderea
+în imaginea originală și cerneala muchiei comune. Dacă punctul capului
+cade pe muchie, cerem o singură muchie comună la acel punct și exact
+două regiuni candidate incidente. Nu folosim distanțe, orientări sau grosimi.
+
+Pe cele 15 pagini V1, dintre 2.002 capete cu referință directă de poziție
+și portativ asociat strict, pozițiile unice verificate cresc de la 239 la
+277. Din 38 de propuneri noi, 34 restrâng variante existente și 4 adaugă
+o poziție anterior absentă. Șase au punctul pe muchie. Nicio propunere
+nouă fără referință sau incompatibilă cu poziția adnotată. Deschiderea
+conturului retrage toate cele 38 de propuneri. Din 85 de perechi de capete
+din acorduri, 76 au două referințe directe. Patru intervale se restrâng,
+iar numărul intervalelor unice verificate crește de la 3 la 4.
+
+**Limite.** Presupunem că regiunile aparțin aceluiași cap gol, deja
+localizat. Într-un caz mai multe regiuni partenere indică aceeași linie.
+Apartenența exactă rămâne ambiguă. O incidență lipsă în graf sau un semn
+vecin poate invalida ipoteza pe alt manuscris. Păstrăm propunerile separat
+de observațiile inițiale și de partitura reconstruită. Poziția nu stabilește
+singură înălțimea sonoră, alterația sau durata. V1 a fost folosit și pentru
+explorarea regulii. Cifrele nu reprezintă o validare pe autori noi.
+
+Verificări reproductibile din rădăcina proiectului, cu rezultatele V1 locale
+pentru `integral-chord-contacts` și `score-pen-row-contact` deja generate
+
+- `node integral/paper-row-test.js` verifică rotații, reflexii, contradicții și deschideri de contur.
+- `node integral/paper-row-audit.js` verifică pozițiile și intervalele față de adnotări.
+- `node integral/page-engine-audit.js` reia etapele de la `ledger-fragments` și compară graful, partitura, propunerile și imaginea.

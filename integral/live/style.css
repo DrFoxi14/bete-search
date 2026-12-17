@@ -57,3 +57,4 @@ progress{height:8px}
 	nav{padding:8px}.tabs button{font-size:12px}
 }
 #delta:not(:empty){font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 12px}
+#inspectRow{margin-top:12px;color:var(--green)}

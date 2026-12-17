@@ -34,6 +34,9 @@ async function test(){
 		const head=evidence.graph.heads[0],sign=evidence.graph.signs.find(s=>s.paths[0]?.length)
 		await inspect(head.x,head.y,'Cap #'+head.id)
 		await inspect(...sign.paths[0][0],sign.kind)
+		await page.locator('#inspectRow').click()
+		assert.match(await text('info'),/Poziție condiționată/)
+		assert(evidence.graph.paperRow.conditional&&!evidence.graph.paperRow.reconstructed)
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800
