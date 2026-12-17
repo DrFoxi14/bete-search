@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-pen-axis-hook'
+const dir='data/int-results/integral-pen-whole-contour'
 const records=[],counts={},evidence={}
 const add=(obj,k)=>obj[k]=(obj[k]||0)+1
 assert.equal(pages.length,15)

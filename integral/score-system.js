@@ -85,7 +85,11 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		if(!points.length||!points.every(Number.isFinite))block(staff,'unplaced',ref)
 		return push({kind,ref,staff,lo:Math.min(...points),hi:Math.max(...points),choices,duration:null,...extra})
 	}
-	for(const h of r.heads)if(h.stems.length!==1||!r.stems.some(s=>s.id===h.stems[0]&&s.heads.includes(h.id)))block(h.staff,'head-ownership',h.id,[U(h)])
+	for(const h of r.heads){
+		if(h.source==='pen-whole-contour'){
+			for(const staff of h.staves)block(staff,'head-ownership',h.id,[U(h)])
+		}else if(h.stems.length!==1||!r.stems.some(s=>s.id===h.stems[0]&&s.heads.includes(h.id)))block(h.staff,'head-ownership',h.id,[U(h)])
+	}
 	for(const s of r.stems){
 		const hs=s.heads.map(i=>heads.get(i)),points=hs.filter(Boolean).map(U)
 		if(!hs.length||hs.some(h=>!h||h.staff!==s.staff||!h.stems.includes(s.id)))block(s.staff,'chord-ownership',s.id,points)

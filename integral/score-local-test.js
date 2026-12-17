@@ -24,3 +24,21 @@ assert.deepEqual(synchronize(sides,[[1,2]]).uniform[0].ticks,['2'])
 sides[2].ids=[0]
 assert.throws(()=>synchronize(sides,[]),/Shared incidence/)
 console.log('Local order, duration constraints and voice alternatives passed')
+{
+	const staves=[{id:0},{id:1}],barlines=[0,1].map(id=>({id,U:id*10,staves:[0,1]}))
+	const heads=[{id:9,staves:[0,1],stems:[],hypothesis:true,source:'pen-whole-contour'}]
+	const model={unit:'2',vars:[event(2,[1]),event(8,[3])],independent:[0,1].map(i=>({ids:[i],rows:[]})),
+		open:staves.map(({id})=>({reason:'head-ownership',staff:id,ref:9,range:[5,5]}))}
+	const result=local({staves,barlines,heads},model)
+	assert.equal(result.contours.unresolved.sides.length,0)
+	assert.equal(result.contours.unresolved.blocked.length,2)
+	assert.equal(result.sides.length,1)
+	const {choices}=result.contours.domains[0]
+	assert.deepEqual(choices.map(t=>t.staff),[null,0,1])
+	assert.deepEqual(choices[1].placements,[{option:0,index:1,onset:'1',total:'12'}])
+	assert.deepEqual(choices[2].placements,[{option:null,index:0,onset:'0',total:'8'}])
+	model.open.push({reason:'other',ref:9,staff:0,range:[2,2]})
+	assert.equal(local({staves,barlines,heads},model).sides.length,0)
+	assert.equal(model.open.length,3)
+	assert.throws(()=>local({staves,barlines,heads},{...model,open:[]}),/Missing contour ownership/)
+}

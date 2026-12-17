@@ -1061,3 +1061,25 @@ node integral/pen-shared-axis-audit.js pen-shared-axis
 node integral/pen-shared-axis-audit.js pen-axis-hook
 node integral/pen-chord-gaps-audit.js
 ```
+
+### Contururi fără tijă și linii suplimentare
+
+Etapa 139 examinează componente izolate din afara portativelor. Între două ramificații caută trasee independente care închid hârtie în imaginea originală. O trăsătură trebuie să continue prin contur și să explice extremitățile expuse. Acest control elimină un becar de pe W37 care trecea simpla verificare a ciclurilor. Când mai multe trasee pot reprezenta linia suplimentară, motorul nu alege unul dintre ele.
+
+Pe W48 apar trei capete noi, 127, 135 și 136, și două linii suplimentare, 269 și 275. Numerele provin exclusiv din verificare. Celelalte 14 grafuri rămân identice. Testele acoperă 48 de scene sintetice și întreruperea individuală a 20 de muchii din copii ale imaginii. Pe toate cele 15 pagini, motorul găsește 2418/2542 capete principale cu 176 false și 385/717 linii suplimentare cu 201 false.
+
+Fiecare contur nou are trei opțiuni exclusive. Poate rămâne neatribuit sau poate reprezenta o notă întreagă pe unul dintre cele două portative vecine. Câmpurile de portativ, poziție și durată rămân nule pe cap. Prima încercare bloca simultan cele două portative în toate lecturile și pierdea două intervale corecte de pe portativul superior. Verificarea de regresie a respins această variantă.
+
+Modelul local păstrează analiza blocată în `contours.unresolved`. Analiza de bază este condiționată explicit de neatribuirea contururilor. Pentru fiecare atribuire posibilă, `contours.domains` descrie separat inserțiile unei note întregi fără punct, raportate la aceeași secvență inițială. Inserțiile nu se cumulează automat. Dacă singurul motiv al blocajului este inventarul gol, există o ipoteză de eveniment unic care începe la zero. Celelalte blocaje rămân active. Durata patru pătrimi nu stabilește metrul.
+
+Pentru fiecare dintre cele trei capete, verificarea independentă găsește pe al doilea portativ două separatoare consecutive cu exact o notă întreagă între ele. Lectura corespunzătoare există în domeniu. Atribuirea nu este unică. Cele trei intervale nu sunt adăugate celor 36 de lecturi locale unice verificate. Toate lecturile corecte disponibile anterior se păstrează în cele nouă comparații.
+
+În total V1 conține 22 de adnotări de note întregi. 13 sunt localizate fără tijă, două sunt localizate dar au o tijă atribuită de motor, iar șapte lipsesc. Pe W47, toți cei 14 pixeli ai capului 2 sunt incluși în masca legăturii 553 între capetele 0 și 60. Nu există un contur independent demonstrat acolo. Adnotarea rămâne în numitorul strict și între omisiuni.
+
+```sh
+node integral/pen-whole-contour-test.js
+node integral/score-local-test.js
+node integral/score-flag-trial-audit.js --pen-whole-contour
+node integral/pen-whole-contour-audit.js
+node integral/pen-chord-gaps-audit.js
+```

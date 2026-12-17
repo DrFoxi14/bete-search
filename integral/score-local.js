@@ -7,6 +7,57 @@ const times=s=>[...new Set(s.options.map(o=>o.ticks))].sort((a,b)=>BigInt(a)<Big
 // Consecutive physical boundaries on each staff. No inferred page edges,
 // pickups, missing bars or bar membership from a neighbouring staff.
 function local(r,m){
+	const contours=(r.heads||[]).filter(h=>h.source==='pen-whole-contour'&&h.hypothesis&&!h.stems.length)
+	if(!contours.length)return intervals(r,m)
+	// Preserve the unresolved model. The ordered baseline is conditional on
+	// none of these contours being events. Each head has ONE choice of owner.
+	const unresolved=intervals(r,m)
+	const claims=new Set()
+	const domains=contours.map(h=>{
+		const owners=h.staves.map(staff=>{
+			const claim=m.open.find(t=>t.staff===staff&&t.reason==='head-ownership'&&t.ref===h.id)
+			if(!claim||!claim.range||claim.range[0]!==claim.range[1])throw Error('Missing contour ownership')
+			claims.add(claim)
+			return {staff,u:claim.range[0]}
+		})
+		return {head:h.id,owners}
+	})
+	const baseline=intervals(r,{...m,open:m.open.filter(t=>!claims.has(t))})
+	baseline.assumptions.push('unassigned-stemless-contours')
+	const ticks=4n*BigInt(m.unit)
+	// Factor alternatives by head. Insertions are relative to the same
+	// baseline, never a Cartesian product of independent per-staff votes.
+	for(const domain of domains){
+		const choices=[{staff:null,reading:'unassigned'}]
+		for(const {staff,u} of domain.owners){
+			const bars=r.barlines.filter(t=>t.staves.includes(staff)).sort((a,b)=>a.U-b.U)
+			const index=bars.findIndex(b=>b.U>=u)
+			const choice={staff,reading:'undotted-whole',ticks:String(ticks),u,placements:[]}
+			choices.push(choice)
+			if(index<=0||bars[index].U===u)continue
+			choice.bars=[bars[index-1].id,bars[index].id]
+			const side=baseline.sides.find(s=>s.staff===staff&&s.bars.every((v,i)=>choice.bars[i]===v))
+			if(!side){
+				const empty=baseline.blocked.find(s=>s.staff===staff&&s.bars.every((v,i)=>choice.bars[i]===v))
+				if(empty?.reasons.length===1&&empty.reasons[0]==='empty'){
+					choice.placements.push({option:null,index:0,onset:'0',total:String(ticks)})
+				}
+				continue
+			}
+			if(side.events.some(i=>m.vars[i].lo<=u&&u<=m.vars[i].hi))continue
+			for(const {option,events} of side.readings){
+				const before=events.filter(e=>m.vars[e.id].hi<u)
+				const onset=before.reduce((n,e)=>n+BigInt(e.ticks),0n)
+				choice.placements.push({option,index:before.length,onset:String(onset),total:String(BigInt(side.options[option].ticks)+ticks)})
+			}
+		}
+		domain.choices=choices
+		delete domain.owners
+	}
+	baseline.contours={conditional:true,reconstructed:false,domains,unresolved}
+	return baseline
+}
+function intervals(r,m){
 	const sides=[],blocked=[],links=[]
 	for(const {id:staff} of r.staves){
 		const bars=r.barlines.filter(t=>t.staves.includes(staff)).sort((a,b)=>a.U-b.U||a.id-b.id)
