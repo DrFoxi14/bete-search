@@ -6,21 +6,25 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
 const {duration}=require('./score-duration-reference')
-const {review,project}=require('./score-gap-staff')
-const root='data/int-results/',src=root+'integral-staff-chain',dest=root+'integral-gap-staff'
+const entered=process.argv.includes('--row-entry')
+const {project}=require('./score-gap-staff')
+const review=require('./score-gap-staff')[entered?'rowEntry':'review']
+const recompose=require('./score-review-graph')[entered?'project':'withGapStaff']
+const root='data/int-results/',src=root+(entered?'integral-gap-staff':'integral-staff-chain')
+const dest=root+(entered?'integral-row-entry':'integral-gap-staff')
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
 const stats={pages:0,claims:0,cuts:0,prior:0,correct:0,wrong:0,unknown:0,compatible:0,disputed:0}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const trial=previous.gapStaff
+	const trial=entered?previous.rowEntry:previous.gapStaff
 	assert.deepEqual(review(input,im),trial)
 	assert(trial.conditional&&!trial.reconstructed)
 	const base=read(src+'/'+page),prior=JSON.stringify(base.relations)
-	const overlay=project(base,trial),r=overlay.relations,g=overlay.res.graph
+	const overlay=project(base,trial,entered),r=overlay.relations,g=overlay.res.graph
 	assert.equal(JSON.stringify(base.relations)===prior,true)
-	assert.equal(JSON.stringify(require('./score-review-graph').project(input,previous,im))===JSON.stringify(overlay),true)
+	assert.equal(JSON.stringify(recompose(input,previous,im))===JSON.stringify(overlay),true)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(overlay))
 	fs.copyFileSync(src+'/'+page+'.meta.json',dest+'/'+page+'.meta.json')
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
@@ -73,4 +77,5 @@ for(const page of pages){
 	}
 }
 console.log(stats)
-assert.deepEqual(stats,{pages:15,claims:10,cuts:11,prior:2415,correct:2425,wrong:20,unknown:0,compatible:9,disputed:1})
+if(!entered)assert.deepEqual(stats,{pages:15,claims:10,cuts:11,prior:2415,correct:2425,wrong:20,unknown:0,compatible:9,disputed:1})
+else assert.deepEqual(stats,{pages:15,claims:5,cuts:22,prior:2425,correct:2430,wrong:15,unknown:0,compatible:5,disputed:0})

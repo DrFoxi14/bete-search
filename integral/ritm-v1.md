@@ -1777,3 +1777,11 @@ node test/pentest.js
 Pe 15 pagini V1 apar 10 mutări pe W07, toate confirmate de adnotări, fără pierderi. Dintre cele 2445 capete principale regăsite, 2425 au portativul corect față de 2415 anterior. Nouă dintre cele zece liste de durate includ valoarea de referință. Una o exclude. Poziția și durata rămân neafirmate pentru toate zece. Cele 11 întreruperi separate de cerneală retrag propunerea corespunzătoare pe graful fixat. Ambele moduri de potrivire păstrează detecțiile și relațiile auditate.
 
 După etapa 182 se rulează succesiv `node integral/pen-gap-staff-test.js` și `node integral/score-gap-staff-audit.js`.
+
+## 184. Cap separat de tija care intră pe portativ
+
+Pentru o legătură reciprocă unică deja semnalată prin gol, capul trebuie să se afle între portative vecine. De la capătul tijei dinspre cap se urmăresc continuările din graf până la rândul exterior al portativului tijei. Se cer cele două brațe ale rândului și continuarea tijei în interior, cu cerneală neîntreruptă. O tijă care pleacă din masa capului nu este eligibilă. Fără separare, pe W40 s-ar muta greșit capul 87. Legătura peste gol rămâne o premisă a grafului de intrare și nu este demonstrată de traversarea rândului.
+
+Pe W33 sunt cinci propuneri. Pe întregul V1 crește de la 2425 la 2430 numărul capetelor localizate și atribuite portativului de referință din 2445 localizate. Toate cele cinci legături cap–tijă sunt confirmate în ambele moduri ale evaluatorului. Toate cinci păstrează o durată compatibilă, trei au câte două opțiuni. Poziția și durata rămân deschise. Detecțiile și relațiile auditate rămân identice. Testul întrerupe separat 22 de trasee pe graful fixat și verifică 24 de configurații sintetice.
+
+După etapa 183 se rulează `node integral/pen-row-entry-test.js` și `node integral/score-gap-staff-audit.js --row-entry`.

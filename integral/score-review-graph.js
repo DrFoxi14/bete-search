@@ -20,7 +20,10 @@ function withStaffChain(input,review,im){
 	const graph=require('./score-staff-chain').project(withDisplacements(input,review),review.staffChain)
 	return im?require('./score-staff-chain-ink').render(graph,review.staffChain,im):graph
 }
-function project(input,review,im){
+function withGapStaff(input,review,im){
 	return require('./score-gap-staff').project(withStaffChain(input,review,im),review.gapStaff)
 }
-module.exports={project,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-gap-staff').project(withGapStaff(input,review,im),review.rowEntry,true)
+}
+module.exports={project,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

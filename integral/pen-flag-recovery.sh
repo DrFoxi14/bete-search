@@ -252,6 +252,8 @@ node integral/pen-staff-chain-test.js
 node integral/score-staff-chain-audit.js
 node integral/pen-gap-staff-test.js
 node integral/score-gap-staff-audit.js
+node integral/pen-row-entry-test.js
+node integral/score-gap-staff-audit.js --row-entry
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
