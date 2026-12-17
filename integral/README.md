@@ -4056,3 +4056,33 @@ Rămân 33 de cazuri în această analiză, dintre care 29 coincid cu
 referința și patru sunt localizări false. `node integral/white-neighbor-test.js`
 verifică și pierderea muchiei comune, o regiune incompletă și ambiguitatea
 produsă de două capete libere.
+
+### Diferențe de poziție între evenimente
+
+`score-staff-steps.js` reunește domeniile de poziții după analiza hârtiei.
+Fiecare cap are o singură variabilă, inclusiv când apare pe mai multe tije.
+Fiecare ordine strictă a unui acord dă inegalități între variabile.
+În fiecare componentă eliminăm valorile fără suport până la stabilizare.
+Dacă domeniile rămân nevide, minimele simultane satisfac fiecare inegalitate.
+Pentru a verifica diferențele dintre două variabile din aceeași componentă
+fixăm pe rând fiecare valoare a primei și propagăm din nou. O contradicție
+blochează numai componenta respectivă.
+
+Într-o parte de măsură analizăm evenimente vecine în ordinea scrisă,
+cu proiecții disjuncte și câte un cap asociat reciproc cu tija.
+Deplasarea este poziția a doua minus prima, pozitivă în jos, cu semn
+invers față de convenția veche din `score-position.js`. Această observație
+nu stabilește o voce comună, semitonurile, cheia sau absența altor note.
+
+Pe 15 pagini V1 sunt 529 de perechi. Pentru cele 508 comparabile,
+diferența adnotată rămâne admisibilă în fiecare caz. 68 au rezultat unic,
+inclusiv toate cele 14 perechi comparabile anterior univoce. Cele 21
+fără referință suficientă au fiecare mai multe variante. Cele 81 de
+componente de acorduri nu împart capete între grupuri pe V1. Ordinea
+restrânge domeniile a 12 capete comparabile fără a fixa poziții noi.
+
+`node integral/score-staff-steps-test.js` compară rezultatele cu enumerarea
+exhaustivă pentru 2.048 de grafuri cu domenii finite, inclusiv cicluri.
+`node integral/score-staff-steps-audit.js` verifică V1 din rezultatele
+intermediare. `node integral/page-engine-audit.js --png` verifică
+integrarea pornind de la imagini.

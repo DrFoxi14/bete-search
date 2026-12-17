@@ -51,6 +51,9 @@ for(const [i,page] of pages.entries()){
 	check(out.coreRow,require('./core-row').review(contacts,im,saved.contactPosition,out.paperRow),page+'/core-row')
 	check(out.spaceCut,require('./space-cut').review(contacts,im,saved.contactPosition,out.paperRow,out.coreRow),page+'/space-cut')
 	check(out.whiteBand,require('./white-band').review(contacts,im,saved.contactPosition,out.paperRow,out.coreRow,out.spaceCut),page+'/white-band')
+	check(out.staffSteps,require('./score-staff-steps').review(contacts.relations,saved.contactPosition,
+		[out.paperRow,out.coreRow,out.spaceCut,out.whiteBand],read(base+page+'.fill'),
+		saved.separated?.model||read(base+page+'.systemBars').model),page+'/staff-steps')
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)

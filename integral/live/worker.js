@@ -28,7 +28,7 @@ function view({relations:r,res},review){
 			paths:(edges||[]).map(i=>res.graph.edges[i]?.points).filter(Boolean)
 		})),
 		signals:r.signals.map(({kind,heads,stems,note})=>({kind,heads,stems,note})),
-		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow,spaceCut:review?.spaceCut,whiteBand:review?.whiteBand
+		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow,spaceCut:review?.spaceCut,whiteBand:review?.whiteBand,staffSteps:review?.staffSteps
 	}
 }
 function report(name,g,review){
@@ -52,7 +52,7 @@ async function run(){
 	for(const [module,key] of [['chord-row-continuation','chordContinuations'],['chord-contact-sharp','contactSharps'],['chord-ledger-span','ledgerSpans']]){
 		g=require('../'+module).project(g,q[key],im)
 	}
-	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow,spaceCut:out.spaceCut,whiteBand:out.whiteBand})
+	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow,spaceCut:out.spaceCut,whiteBand:out.whiteBand,staffSteps:out.staffSteps})
 }
 run().catch(e=>{
 	if(!['Uniform','Unresolved sweep axis'].includes(e.message))console.error(String(e.stack).slice(0,800))

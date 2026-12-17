@@ -62,3 +62,10 @@ Pe exemplul W‑01, după analiză, **Vezi dovada din hârtie** selectează
 regiunea unei propuneri noi și marchează capul cu un cerc roz.
 **Suprapunere** afișează legătura cu pata de cerneală sau cu altă notă.
 Același calcul se aplică și paginilor încărcate de utilizator.
+
+După analiză, în **Suprapunere**, selectează un cap pentru a vedea
+diferențele de poziție disponibile față de evenimentele vecine. Un pas
+înseamnă trecerea de la o linie la un spațiu alăturat sau invers.
+Direcția se citește de la primul număr afișat la al doilea. Mai multe
+valori indică alternative. Pozițiile sunt condiționate de identificarea
+portativului și de legăturile dintre capete și tije.

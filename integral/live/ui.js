@@ -112,6 +112,18 @@ function draw(){
 		const h=selected,signs=g.signs.filter(s=>s.heads.includes(h.id))
 		const issues=g.signals.filter(t=>t.heads?.includes(h.id)||t.stems?.some(id=>stems.has(id)))
 		const intervals=[]
+		for(const step of g.staffSteps?.steps||[]){
+			const [a,b]=step.heads
+			if(a!==h.id&&b!==h.id)continue
+			const values=step.deltas.map(x=>x===0?'același pas':Math.abs(x)+(x>0?' în jos':' în sus'))
+			intervals.push('Între #'+a+' și #'+b+' · pași de portativ posibili în ordinea scrisă · '+values.join(', '))
+		}
+		for(const group of g.staffSteps?.components||[]){
+			const i=group.heads.indexOf(h.id)
+			if(i<0)continue
+			if(group.conflict)intervals.push('Conflict între pozițiile capetelor din acord.')
+			else intervals.push('Poziții compatibile cu ordinea din acord · '+group.values[i].join(', '))
+		}
 		if(g.spaceCut?.unresolved.some(p=>p.head===h.id)){
 			intervals.push('Hârtia separă capul de o singură linie. Poziția rămâne deschisă.')
 		}
