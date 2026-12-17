@@ -15,8 +15,9 @@ for(const page of pages){
 	const before=read('score-pen-row-contour/'+page+'.systemBars')
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
 	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
-	const r=read('integral-pen-pocket-rim/'+page).relations
+	const final=read('integral-pen-pocket-rim/'+page),r=final.relations
 	const result=reconcile(responses,r,read('score-pen-pocket-rim/'+page+'.systemBars'))
+	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-pocket-rim/'+page+'.fill'))
 	counts.pages++
 	for(const q of result.requests){
 		counts[q.reason==='empty'?'empty':'deficit']++

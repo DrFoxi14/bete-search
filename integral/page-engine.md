@@ -41,13 +41,14 @@ Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagin
 
 ```sh
 node integral/score-contour-review-audit.js
+node integral/score-crossing-review-audit.js
 sh integral/page-verify.sh
 node integral/page-compare.js
 node integral/score-evidence-audit.js --pen-pocket-rim
 node integral/score-flag-domain-audit.js --pen-pocket-rim
 ```
 
-Prima comandă verifică recitirile din grafurile intermediare. A doua rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-pocket-rim și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A treia comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-pocket-rim și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 

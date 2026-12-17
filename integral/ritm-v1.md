@@ -1123,3 +1123,11 @@ Pen-pocket-rim retrage tija 220 pe W46. Două trasee distincte se reunesc prin a
 Pe V1 sunt acum 21 din 22 de note întregi localizate fără tijă. Dintre ele, 20 sunt citite ca goale. Capul 244 de pe W46 păstrează o alternativă de umplere. Tija falsă retrasă coincide cu masca adnotării 209. Toate cele nouă comparații ritmice păstrează potrivirile anterioare. Verificări prin `node integral/pen-pocket-rim-test.js` și `node integral/pen-rim-change-audit.js pen-pocket-rim`.
 
 Pe W40, adnotarea 308 nu are legătură cu tija 176 deși măștile lor au 141 de pixeli comuni. Capetele 309 și 310 sunt legate de aceeași tijă și au 13 și respectiv zero pixeli comuni cu ea. Toate cele trei capete trimit la grinda 249. Legătura prezisă 57–60 rămâne greșită în criteriul strict. Suprapunerea nu decide singură apartenența.
+
+### Două evenimente la aceeași tijă aparentă
+
+`review.crossing` păstrează o ipoteză separată pe W46. O buclă între două joncțiuni este traversată de rândul portativului. Tija care trece prin joncțiunea din dreapta se termină la un alt cap. Ramurile libere ale aceluiași traseu din dreapta pot susține un punct. Muchiile atribuite tijei sunt excluse din grupul acestor ramuri. Nu folosim lățimea sau lungimea lor.
+
+Pentru capul 174 și capul terminal 183 există patru perechi de durate în unități de un sfert de pătrime. Bucla poate dura 16 sau 24 de unități, iar capul terminal 8 sau 12. Perechea 24 și 12 corespunde adnotărilor 244 și 245. Verificarea arată că toate eșantioanele celor patru ramuri aparțin măștii punctului 699. Punctul terminal are masă proprie în masca 700. Întreruperea oricăreia dintre cele opt muchii de suport elimină propunerea. Acest rezultat nu certifică ordinea, vocile, măsura sau alegerea unică a duratelor. Evaluatorul comun al punctelor folosește doar mase, deci rămâne la 168/212. Cazul 699 se raportează separat.
+
+Pe V1, dintre 22 de note întregi, 20 sunt localizate ca goale fără tijă, una are o astfel de interpretare în ramura condiționată și una lipsește. Pentru reproducere se rulează `node integral/score-contour-review-audit.js`, `node integral/score-crossing-review-test.js` și `node integral/score-crossing-review-audit.js`. Ultima comandă verifică separat și legăturile cap–tijă în dezacord cu adnotările.

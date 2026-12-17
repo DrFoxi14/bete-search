@@ -144,6 +144,7 @@ function processPage(graph,im,onStage){
 	for(const q of gap)q.continuation=continuation(v,chains.chains,q)
 	const systemBars=require('./score-system-bars').systemBars(input,im,m)
 	const review=contourReview.reconcile(responses,r,systemBars)
+	review.crossing=require("./score-crossing-review").crossingReview(input,im,m)
 	return {conditional:true,reconstructed:false,graph:input,review,score:wire({...score,systemBars,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
 		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
 		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
