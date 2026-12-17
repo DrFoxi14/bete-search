@@ -5,7 +5,7 @@ const {enclosed}=require('./fill-ink')
 const contour=require('./pen-whole-contour')
 const xy=n=>[n.x,n.y]
 const other=(e,v)=>e.a+e.b-v
-function candidates({res,relations:r},im){
+function candidates({res,relations:r},im,windows=null){
 	const g=res.graph,{at,edges}=primitives(res),out=[]
 	const U=p=>p[0]*r.frame.d[0]+p[1]*r.frame.d[1]
 	const V=p=>p[0]*r.frame.n[0]+p[1]*r.frame.n[1]
@@ -27,7 +27,11 @@ function candidates({res,relations:r},im){
 		}
 		chains.set(v,paths)
 	}
-	for(const a of joints)for(const ab of chains.get(a)){
+	const starts=windows?joints.filter(v=>{
+		const u=U(xy(g.nodes[v]))
+		return windows.some(([lo,hi])=>lo<u&&u<hi)
+	}):joints
+	for(const a of starts)for(const ab of chains.get(a)){
 		const b=ab.w
 		if(b===a||!chains.has(b))continue
 		for(const bc of chains.get(b)){

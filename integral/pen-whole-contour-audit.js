@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const stage=process.argv[2]||'pen-whole-contour'
-assert(['pen-whole-contour','pen-row-contour','pen-space-contour'].includes(stage))
+assert(['pen-whole-contour','pen-row-contour','pen-space-contour','pen-mass-contour'].includes(stage))
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
@@ -94,7 +94,15 @@ for(const page of pages){
 		assert.deepEqual(domain.choices.map(t=>t.staff),[null,...h.staves])
 		const staff=after.clefTruth.find(t=>t.strict&&n.out.includes(t.gt))
 		const choice=domain.choices.find(t=>t.staff===staff.staff)
-		if(!choice.placements.length){
+		if(!choice.bars&&stage==='pen-mass-contour'){
+			assert.equal(h.staff,staff.staff)
+			assert.equal(choice.placements.length,0)
+			const bars=b.relations.barlines.filter(t=>t.staves.includes(h.staff))
+			assert(bars.length&&bars.every(t=>choice.u<t.U))
+			assert.equal(choice.ticks,String(BigInt(model.unit)*4n))
+			assert.equal(p.mass,a.res.graph.faces.find(f=>p.faces.includes(f.id)&&f.boundary.masses.length).boundary.masses[0])
+			counts.unplaced++
+		}else if(!choice.placements.length){
 			assert.equal(h.staff,staff.staff)
 			assert(system.blocked.some(t=>t.staff===choice.staff&&t.bars.join()===choice.bars.join()&&t.reasons.includes('overlap')))
 			assert.equal(choice.ticks,String(BigInt(model.unit)*4n))

@@ -1,4 +1,5 @@
 'use strict'
+const contourReview=require('./score-contour-review')
 const {index}=require('./cross-index')
 const {resolve,models}=require('./score-system')
 const {explain}=require('./score-history')
@@ -16,7 +17,7 @@ flag-review row-events beam-end flag-pair group-review quarter-fork port-path fl
 flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
 row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
 interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
-row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip row-incidence dot-exterior chord-loops chord-arms beam-interior beam-return row-pivot ledger-pivot shared-axis axis-hook whole-contour row-contour space-contour
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip row-incidence dot-exterior chord-loops chord-arms beam-interior beam-return row-pivot ledger-pivot shared-axis axis-hook whole-contour row-contour space-contour mass-contour
 `.trim().split(/\s+/)
 const duplicate=stages.find((k,i)=>stages.indexOf(k)!==i)
 if(duplicate)throw Error('Duplicate page stage pen-'+duplicate)
@@ -28,7 +29,7 @@ function voices(m,r){
 	v.timeline=require('./score-time').timeline(v,r)
 	return wire(v)
 }
-function advance(k,input,im,motifs){
+function advance(k,input,im,motifs,review){
 	const r=input.relations
 	const run=(list,apply)=>{
 		for(const p of list)apply(p)
@@ -89,7 +90,7 @@ function advance(k,input,im,motifs){
 	}
 	}
 	const project=(module,ps)=>run(ps,p=>module.apply(input,p))
-	const proofs=k==='page-profile'?mod.candidates(input,im,wire(resolve(input,true,true))):mod.candidates(input,im)
+	const proofs=review?review.proofs:k==='page-profile'?mod.candidates(input,im,wire(resolve(input,true,true))):mod.candidates(input,im)
 	if(k==='rest-walk'){
 		const headers=pen('staff-opening')
 		return project(headers,headers.openings(input))+project(mod,proofs)
@@ -113,8 +114,11 @@ function processPage(graph,im,onStage){
 		motifs[k]=wire({...found,readings:pen('motifs').readings(found)})
 	}
 	const previous=k=>history.get(k)
+	let responses=[]
 	for(const k of stages){
-		if(advance(k,input,im,motifs)){
+		const review=k==='space-contour'?contourReview.review(input,im,wire(resolve(input,true,true))):null
+		if(review)responses=review.responses
+		if(advance(k,input,im,motifs,review)){
 			if(input.brain){
 				input.priorBrain=input.brain
 				delete input.brain
@@ -137,7 +141,9 @@ function processPage(graph,im,onStage){
 	const results=chains.chains.flatMap((c,k)=>c.pending.map(id=>partial(m,v,o,v.timeline.chains[k],c,id,omitted)))
 	const gap=v.systems.map((_,id)=>trial(r,m,v,id)).filter(Boolean)
 	for(const q of gap)q.continuation=continuation(v,chains.chains,q)
-	return {conditional:true,reconstructed:false,graph:input,score:wire({...score,systemBars:require('./score-system-bars').systemBars(input,im,m),local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
+	const systemBars=require('./score-system-bars').systemBars(input,im,m)
+	const review=contourReview.reconcile(responses,r,systemBars)
+	return {conditional:true,reconstructed:false,graph:input,review,score:wire({...score,systemBars,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
 		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
 		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
 		partial:{results,unit:m.unit,conditional:true,reconstructed:false,

@@ -1,0 +1,36 @@
+'use strict'
+const assert=require('node:assert/strict')
+const {pages}=require('../data/muscima-pp/splits.json').waves.v1
+const {decodeGray}=require('../tools/muscima/png')
+const {review,reconcile,requests}=require('./score-contour-review')
+const {parse,maskAt}=require('../tools/muscima/mung')
+const fs=require('node:fs')
+const read=name=>JSON.parse(fs.readFileSync('data/int-results/'+name+'.json'))
+const counts={pages:0,empty:0,deficit:0,answers:0,placed:0}
+for(const page of pages){
+	const input=read('integral-pen-row-contour/'+page)
+	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	const m=read('score-pen-row-contour/'+page+'.fill')
+	const {responses}=review(input,im,m)
+	const before=read('score-pen-row-contour/'+page+'.systemBars')
+	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
+	const r=read('integral-pen-mass-contour/'+page).relations
+	const result=reconcile(responses,r,read('score-pen-mass-contour/'+page+'.systemBars'))
+	counts.pages++
+	for(const q of result.requests){
+		counts[q.reason==='empty'?'empty':'deficit']++
+		for(const a of q.answers){
+			const h=r.heads.find(t=>t.id===a.head)
+			const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
+			const matched=nodes.filter(n=>n.cls==='noteheadWhole'&&maskAt(n,Math.round(h.x),Math.round(h.y)))
+			assert.equal(matched.length,1)
+			assert.equal(h.duration,null)
+			assert(q.bars.length===2&&h.staff===q.staff)
+			counts.answers++
+			if(a.placements.length)counts.placed++
+		}
+	}
+	fs.writeFileSync('data/int-results/score-pen-mass-contour/'+page+'.review.json',JSON.stringify(result))
+}
+assert.equal(counts.pages,15)
+console.log(counts)

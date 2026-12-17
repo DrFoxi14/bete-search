@@ -1095,3 +1095,11 @@ Pe W48, pentru fiecare dintre cele trei contururi între portative, comparația 
 Pe W48, pen-space-contour adaugă capetele 132 și 134. Ambele au câte o singură plasare condiționată între separatori consecutivi verificați, fără altă notă sau pauză adnotată în interval. În primul caz presupunem că tija 142 fără cap rămâne între barele 32 și 36. În al doilea presupunem că semnul 39 este bară. Păstrăm rezultatul blocat și consemnăm ipoteza în fiecare alternativă. Nicio durată nu este înscrisă în graf.
 
 Dintre cele 22 de note întregi, 17 au acum localizare fără tijă, două au tijă atribuită și trei lipsesc. Cele 20 de întreruperi ale traseelor invalidează fiecare propunerea corespunzătoare. Cele nouă comparații ritmice nu înregistrează schimbări. Testele se rulează cu `node integral/pen-space-contour-test.js`, `node integral/score-local-test.js` și `node integral/pen-whole-contour-audit.js pen-space-contour`.
+
+### Masă pe contur și căutare ghidată de măsură
+
+Pen-mass-contour recuperează capul 122 pe W48. Cerneala rândului desparte două regiuni închise. Una se închide printr-o masă cu două contacte. Cele nouă întreruperi ale traseelor elimină propunerea. Capul precede prima bară detectată pe acest portativ, deci rămâne fără interval. Din 22 de note întregi rămân două absente și două cu tijă atribuită.
+
+Câmpul `review` din rezultatul paginii înregistrează cererile emise înaintea căutării dintre două rânduri. Pentru o diferență între portative se păstrează exclusiv variantele cu deficit exact de patru pătrimi față de o durată acceptată pe toate celelalte portative. Nu se presupune metru. Căutarea locală trebuie să supraviețuiască și comparației globale cu contururile concurente. Fiecare răspuns se leagă de ipoteza de cap, de premise și de plasările disponibile după recalcul.
+
+Pe V1 apar 41 de intervale fără evenimente listate, două răspunsuri cu plasări condiționate, zero cereri din diferențe exacte. Sunt aceleași două capete de pe W48 găsite prin pen-space-contour. Căutarea ghidată nu adaugă câștig față de căutarea globală în această etapă. Testul sintetic `node integral/score-contour-review-test.js` acoperă separat diferențele dintre portative.
