@@ -209,6 +209,8 @@ node integral/score-staff-ownership-test.js
 node integral/score-staff-ownership-audit.js
 node integral/score-flag-sync-audit.js
 node integral/score-ornament-voices-audit.js
+node integral/score-triplets-test.js
+node integral/score-triplets-audit.js
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
 node integral/score-voice-forks-test.js

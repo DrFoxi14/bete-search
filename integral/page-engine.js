@@ -161,6 +161,7 @@ function processPage(graph,im,onStage){
 		review.prefix=compare(beforePrefix,snapshot(m,systemBars.model),r.signals,['pen-prefix-profile'])
 	}
 	review.ornamentVoices=require('./score-ornament-voices').ornamentVoices(m,systemBars.model)
+	review.triplets=require('./score-triplets').triplets(r,im,m,systemBars.model)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

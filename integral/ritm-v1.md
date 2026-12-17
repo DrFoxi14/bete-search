@@ -1386,3 +1386,23 @@ node integral/score-local-audit.js --pen-row-contact --system-bars
 node integral/page-retention-audit.js pen-shaft-turn pen-row-contact
 sh integral/page-verify.sh
 ```
+
+### Triolete cu trei tije și durate egale
+
+Stratul de cerneală parcurge componentele conexe în opt direcții ale paginii originale. În ordinea proiecției pe direcția portativului se numără componentele de ambele părți ale fiecărei separări, fără a despărți proiecțiile egale. O trecere de la trei ramuri reunite la un corp cu două ramuri pe partea opusă poate apărea la cifra 3. Scrisul poate pierde ori adăuga ramuri și alte semne au aceeași structură. Este o sursă de ipoteze. Testele sintetice acoperă rotația de un sfert de tură, dispariția unei ramuri, hârtia închisă, concurența pentru același semn și durate peste precizia întregilor JavaScript de tip Number.
+
+Stratul de relații caută un semn separat pe partea capetelor, între proiecțiile lor extreme și înainte de portativul vecin. Pentru interpretarea ritmică se cere o componentă fără hârtie închisă și fără alt semn candidat în aceeași bandă transversală. Solverul cere trei evenimente consecutive egale legate de aceeași grindă activă, fără alt membru al componentei. Se păstrează toate alegerile de bază. Un triolet înlocuiește trei durate nominale egale cu trei durate de câte două treimi. Nu se rotunjește și nu se introduce niciun eveniment.
+
+Pe V1 sunt 30 de grupuri adnotate tuple, 27 legate de cifra 3 și 25 legate de cifra 3 cu trei capete. Cele 23 de propuneri vizuale includ 16 întâlniri cu o cifră 3 și 15 asocieri confirmate cu toate cele trei tije, acoperind 15 dintre cele 25 de grupuri. Din cele zece rămase, șapte cer reexaminarea semnului sau a poziției, două au probleme de componență și una nu are grinda comună regăsită. Nicio propunere nu este exportată ca fapt.
+
+Șase asocieri intră în variante locale pe W33. Patru sunt confirmate, una confundă un cap cu un semn și una atribuie cifra portativului vecin. Enumerarea independentă verifică 20 de variante locale și 22 de combinații pe componente, eliminând patru combinații care ar folosi aceeași cifră de două ori. Aceste numere însumează componente separate.
+
+Toate cele patru intervale din cele 115 potriviri nominale care conțin triolete au acum și o variantă cu cifra, membrii și valorile nominale confirmate, calculată în raportul ipotetic 3 la 2. Pe W33 la 48 de unități per pătrime, intervalele dintre barele 4–33, 33–5 și 1–3 însumează fiecare 96. Intervalul 3–2 însumează 120. Acesta rămâne incompatibil cu durata vecinului în modelul uniform. Adnotările confirmă cifra și asocierea, iar raportul și cronologia sunt deducții condiționate.
+
+```sh
+node integral/score-local-audit.js --pen-row-contact --system-bars
+node integral/score-contour-review-audit.js
+node integral/score-triplets-test.js
+node integral/score-triplets-audit.js
+sh integral/page-verify.sh
+```

@@ -126,3 +126,9 @@ Câmpul `required` indică evenimentele care sunt ornamente în toate soluțiile
 `pen-row-contact` păstrează traseul și ambele legături observate. Câmpul `optionalContact` al grinzii permite solverului să verifice și varianta în care numai tija opusă îi aparține. Alegerea se propagă prin ecuația de incidență. Graful vizual și scorurile de detecție rămân neschimbate în privința membrilor grupului.
 
 `node integral/score-local-audit.js --pen-row-contact --system-bars` scrie separat `system-bars-tuple-reference.json`. Din 115 intervale cu potrivire nominală, patru conțin triolete adnotate. Trei dintre acestea apar în cele 39 de potriviri nominale unice. Nici absența unui triolet adnotat, nici unicitatea în modelul local nu certifică reconstrucția.
+
+## Triolete în lectura locală
+
+`review.triplets` păstrează candidații în `marks`. Câmpul `pixel` este indicele unui pixel original al componentei conexe. `first` și `last` identifică două separări ale acesteia după ordinea pe portativ. `holes` și `neighbors` păstrează observațiile care pot bloca interpretarea ritmică. Un candidat nu certifică o cifră.
+
+În `sides`, indicele `index` desemnează intervalul din `score.systemBars.model.sides`. Fiecare `option` păstrează varianta nominală la indicele zero. Celelalte variante aplică ipotetic raportul 3 la 2 unor grupuri disjuncte. `unit` indică numărul de unități pentru o pătrime, de trei ori cel din modelul de bază. Atacurile și duratele sunt întregi exacte în această unitate. `components` reunește intervalele care își dispută aceeași cerneală. Fiecare intrare din `choices` dă o pereche [opțiune, variantă] pentru fiecare interval din `indices`, în aceeași ordine. Nu se poate consuma de două ori același semn. Aceste combinații verifică proprietatea semnelor. Metrul, vocile și egalitatea duratelor între intervale rămân deschise.
