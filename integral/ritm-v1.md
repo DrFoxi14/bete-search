@@ -1942,3 +1942,13 @@ Pe cele 15 pagini apare o propunere, pe W38. Ambele brațe ating măștile cores
 Capetele 14 și 15 admit acum și șaisprezecimea. V1 are 1432 valori unice compatibile, 864 ambigue compatibile și 100 absente. Pe patru componente rămân 106 nepotriviri. Verificarea comună a celor patru tije din grup arată că nicio soluție nu explică încă toate cele opt capete simultan. Grinda secundară a tijei vecine este încă inclusă în traseul contestat.
 
 După etapa 199 se rulează node integral/pen-tip-pair-test.js, node integral/score-tip-pair-audit.js și node integral/score-duration-inventory.js.
+
+## 201. Grinda secundară păstrată la separarea barei
+
+Ramura contestată conține un circuit între tija comună, grinda principală și o bifurcație cu ieșire liberă. Continuitatea prin bifurcație leagă acea ieșire de tijă pe o primitivă distinctă de bară. În proiecția condiționată se păstrează această primitivă drept grindă secundară pe tija comună. Grinda compusă anterioară și tijele desprinse rămân în istoric. Nicio decizie nu este exportată.
+
+Pe W38 grinda 371 și legătura ei sunt recuperate. Pe 15 pagini sunt 658 grinzi găsite din 703, 14 false față de 15 anterior, 1734 legături tijă–grindă recuperate și aceleași 15 greșite. Auditul verifică păstrarea fiecărei localizări și legături corecte anterioare prin ambele metode. Nicio bară nu își schimbă localizarea. O bară încă nedetectată a pierdut atribuirea eronată a cernelii sale către grindă.
+
+Enumerarea tuturor soluțiilor de incidență ale grupului cu patru tije și opt capete trece de la zero soluții compatibile din trei la una din patru. Compatibilitatea include umplerea, grinzile, nivelurile de steag și punctele tuturor capetelor simultan. Doar auditul cunoaște referința. Ambiguitatea muzicală persistă. Pe V1 sunt 1434 valori nominale unice compatibile și 862 ambigue compatibile. Lipsesc în continuare 100. Testul sintetic verifică 24 de configurații și controale negative. Pe graful fixat retragerea oricăruia dintre cele 117 puncte verificate suprimă ipoteza.
+
+După etapa 200 se rulează node integral/pen-boundary-hook-test.js, node integral/score-boundary-hook-audit.js și node integral/score-duration-inventory.js.

@@ -192,6 +192,7 @@ function processPage(graph,im,onStage){
 	review.gapDot=require('./score-gap-dot').review(require('./score-review-graph').withFoldedMark(input,review,im),im)
 	review.boundaryBeam=require('./score-boundary-beam').review(require('./score-review-graph').withGapDot(input,review,im))
 	review.tipPair=require('./score-tip-pair').review(require('./score-review-graph').withBoundaryBeam(input,review,im),im)
+	review.boundaryHook=require('./score-boundary-hook').review(require('./score-review-graph').withTipPair(input,review,im),im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)
