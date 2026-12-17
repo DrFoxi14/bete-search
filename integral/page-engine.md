@@ -244,3 +244,9 @@ Această vedere combină etapele de linii suplimentare, separarea acordului și 
 `review.staffChain` păstrează traseul tijei prin masele capetelor, până la două brațe ale aceluiași rând exterior. `routes` conține drumuri de pixeli prin fiecare masă. Brațele liniilor suplimentare încadrează masele exterioare în ordinea citirii. Fiecare pereche se asociază capului pe care îl traversează și celor aflate mai departe de portativ, sub ipoteza acordului comun. Poziția anterioară a capului mutat și coordonatele relative la vechiul portativ sunt invalidate în proiecție.
 
 `score-review-graph.withDisplacements(input, review)` reproduce etapa 181. `project(input, review)` adaugă noua atribuire și brațele observate. Pentru a evalua și traseele dintre brațe folosiți `project(input, review, im)` cu imaginea originală. Aceste muchii derivate păstrează indicii brațelor în `between`. Traseul este un reprezentant dintre drumurile cu număr minim de pași prin cerneală, preferând contactul prin latura pixelului la egalitate. Alegerea traseului nu decide identitatea simbolului. Nu se modifică imaginea, portativele sau graful inițial.
+
+## Bilanț cumulat cu revizuirile condiționate până la etapa 183
+
+Tabelul de la început descrie motorul înainte de aplicarea revizuirilor. Pe aceleași 15 pagini, proiecția cumulată cu imaginea originală și evaluarea tijelor prin segment găsește 2445 capete principale (157 false), 2267 tije (161 false), 657 grinzi (15 false), 299 bare (5 false) și 441 linii suplimentare (201 false). Recuperează 2422 relații cap–tijă și 1733 relații tijă–grindă. Sunt complete structural 372 din 471 de grupuri cu grinzi. Din 130 de grupuri cu alterații, 29 îndeplinesc simultan criteriile de structură completă, legare și tip al tuturor alterațiilor.
+
+`review.gapStaff` păstrează cele două atribuiri și rezultatul recalculării ritmice. Aceste propuneri nu autorizează exportul. Detalii în [auditul ritmic](ritm-v1.md).

@@ -16,8 +16,11 @@ function withRings(input,review){
 function withDisplacements(input,review){
 	return require('./score-dot-displacement').project(withRings(input,review),review.dotDisplacement)
 }
-function project(input,review,im){
+function withStaffChain(input,review,im){
 	const graph=require('./score-staff-chain').project(withDisplacements(input,review),review.staffChain)
 	return im?require('./score-staff-chain-ink').render(graph,review.staffChain,im):graph
 }
-module.exports={project,beforeRings,withRings,withDisplacements}
+function project(input,review,im){
+	return require('./score-gap-staff').project(withStaffChain(input,review,im),review.gapStaff)
+}
+module.exports={project,beforeRings,withRings,withDisplacements,withStaffChain}

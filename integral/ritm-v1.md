@@ -1769,3 +1769,11 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+## 183. Note între portative
+
+În proiecția de revizuire, o relație reciprocă unică între cap și tijă permite examinarea unei alternative deja prezente. Traseul confirmat de cerneală trebuie să rămână între rândurile exterioare. Se verifică ordinea capătului liber, a extremității spre cap și a capului în cadrul portativului. Un traseu care nu ajunge exact la extremitatea declarată cere și o a doua tijă cu traseu exact pe aceeași grindă. Ipoteza că nota aparține portativului spre care se îndreaptă capul are contraexemple pe W01 și W48 dacă este folosită singură. Nici condițiile cumulate nu dovedesc apartenența în scrierea pe două portative.
+
+Pe 15 pagini V1 apar 10 mutări pe W07, toate confirmate de adnotări, fără pierderi. Dintre cele 2445 capete principale regăsite, 2425 au portativul corect față de 2415 anterior. Nouă dintre cele zece liste de durate includ valoarea de referință. Una o exclude. Poziția și durata rămân neafirmate pentru toate zece. Cele 11 întreruperi separate de cerneală retrag propunerea corespunzătoare pe graful fixat. Ambele moduri de potrivire păstrează detecțiile și relațiile auditate.
+
+După etapa 182 se rulează succesiv `node integral/pen-gap-staff-test.js` și `node integral/score-gap-staff-audit.js`.
