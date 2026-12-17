@@ -9,7 +9,7 @@ function candidates({relations:r,res},im){
 		if(t.kind!=='poziție-contradictorie')continue
 		const s=r.stems.find(s=>s.id===only(t.stems)),h=r.heads.find(h=>h.id===only(t.heads))
 		if(!s||!h?.hollow||h.staff!==s.staff||only(h.stems)!==s.id||only(s.heads)!==h.id||s.beams.length||s.beamCount)continue
-		if(r.links.accidentalHead.some(q=>q.headId===h.id)||r.unexplained.some(q=>q.ledgerHeads?.includes(h.id)))continue
+		if(r.links.accidentalHead.some(q=>q.head===h.id)||r.unexplained.some(q=>q.ledgerHeads?.includes(h.id)))continue
 		if(r.signals.some(q=>q!==t&&(q.heads?.includes(h.id)||q.stems?.includes(s.id))))continue
 		const staff=r.staves.find(st=>st.id===s.staff)
 		const line=only(s.lineIds)

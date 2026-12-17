@@ -34,7 +34,7 @@ for(const sign of [-1,1])for(const bend of [-1,0,1])for(let turn=0;turn<4;turn++
 	for(const change of [t=>t.relations.heads[0].hollow=false,t=>t.relations.stems.pop(),
 		t=>t.res.graph.masses[0].nodes.pop(),t=>t.res.graph.edges[1].b=3,
 		t=>t.relations.stems[0].beams.push(4),t=>t.relations.signals.push({heads:[0]}),
-		t=>t.relations.staves[0].rows=[]]){
+		t=>t.relations.links.accidentalHead.push({head:0,symbol:7}),t=>t.relations.staves[0].rows=[]]){
 		const copy=structuredClone(input)
 		change(copy)
 		assert.equal(candidates(copy,im).length,0)

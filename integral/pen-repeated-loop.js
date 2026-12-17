@@ -10,7 +10,7 @@ function candidates({relations:r,res},im){
 	for(const s of r.stems){
 		const h=r.heads.find(h=>h.id===only(s.heads))
 		if(!h?.hollow||h.staff!==s.staff||only(h.stems)!==s.id||s.beams.length||s.beamCount)continue
-		if(r.links.accidentalHead.some(q=>q.headId===h.id)||r.unexplained.some(q=>q.ledgerHeads?.includes(h.id)))continue
+		if(r.links.accidentalHead.some(q=>q.head===h.id)||r.unexplained.some(q=>q.ledgerHeads?.includes(h.id)))continue
 		if(r.signals.some(q=>q.heads?.includes(h.id)||q.stems?.includes(s.id)))continue
 		const [v,w]=[s.headPoint,s.freePoint].map(p=>p&&only(g.nodes.filter(n=>n.x===p[0]&&n.y===p[1])))
 		if(!v||!w||v===w||w.masses.length!==1)continue

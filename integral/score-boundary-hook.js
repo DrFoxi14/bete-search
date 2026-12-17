@@ -10,6 +10,18 @@ function project(base,trial){
 		if(!prior?.lineIds.includes(q.line)||!prior.stems.includes(q.stem))throw Error('Stale boundary hook')
 		beams[i]={id:q.beam,kind:'linie',lineId:q.line,lineIds:[q.line],massIds:[],stems:[q.stem],
 			strokes:[],...primitive.seg,hypothesis:true,source:'pen-boundary-hook'}
+		// In the split reading the spur and its parent are distinct contacts.
+		// Retain the previous count in the duration domain, with its source.
+		const k=stems.findIndex(s=>s.id===q.stem),owner=stems[k]
+		const contacts=new Set(beamStem.filter(t=>t.stemId===q.stem).map(t=>t.beamId))
+		if(!contacts.has(q.beam)||!contacts.has(q.parent)||q.beam===q.parent||contacts.size!==owner.beams.length||
+			!owner.beams.every(id=>contacts.has(id)&&beams.some(b=>b.id===id&&b.stems.includes(q.stem))))
+			throw Error('Inconsistent partial beam contacts')
+		if(owner.beamCount!==contacts.size){
+			const alternatives=(owner.alternatives||[]).filter(a=>a.source==='steag'||a.beamCount!==contacts.size)
+			alternatives.push({source:'before-boundary-split',beamCount:owner.beamCount})
+			stems[k]={...owner,beamCount:contacts.size,alternatives,hypothesis:true}
+		}
 		const removed=[]
 		for(const id of q.exclusive){
 			const j=stems.findIndex(s=>s.id===id),s=stems[j]
@@ -20,7 +32,7 @@ function project(base,trial){
 		beamStem=beamStem.filter(t=>t.beamId!==q.beam||t.stemId===q.stem)
 		beamGroups=beamGroups.map(ids=>ids.filter(id=>!q.exclusive.includes(id))).filter(ids=>ids.length)
 		signals.push({kind:'grindă-ambiguă',source:'pen-boundary-hook',hypothesis:true,proof:q,stems:prior.stems,
-			prior:{beam:prior,stems:removed}})
+			prior:{beam:prior,owner,stems:removed}})
 	}
 	return {...base,relations:{...r,beams,stems,signals,beamGroups,links:{...r.links,beamStem}}}
 }

@@ -222,7 +222,7 @@ Aplicați `require('./score-ledger-order').project(base, review.ledgerOrder)` du
 Pentru evaluarea cumulată, pe rezultatul funcției `processPage` se poate apela:
 
 ```js
-const projected = require('./integral/score-review-graph').project(result.graph, result.review)
+const projected = require('./integral/score-review-graph').project(result.graph, result.review, im)
 ```
 
 Această vedere combină etapele de linii suplimentare, separarea acordului și propunerile din `rowForks`. Se folosește doar la evaluarea ipotezelor. Nu recalculează măsurile ori exportul și păstrează graful de bază.
@@ -254,3 +254,19 @@ Tabelul de la început descrie motorul înainte de aplicarea revizuirilor. Pe ac
 ## Actualizare după etapa 192
 
 În proiecția condiționată cu imaginea originală, evaluarea prin segment găsește 2446 din 2542 de capete principale, 2423 de legături cap–tijă și 450 din 717 linii suplimentare. Cele 2446 de capete corespund unor adnotări distincte pe portativele corecte. Rămân 96 de capete lipsă, 157 de detecții false de cap și 201 de detecții false de linie suplimentară. Nu se certifică pozițiile pe portativ, duratele sau paginile întregi. [Detaliile verificărilor și conflictele rămase](ritm-v1.md) sunt separate de rezultatele brute ale motorului.
+
+## Revizuirea cumulată după etapa 206
+
+Pentru a reproduce rezultatele din tabel, transmite proiecției imaginea originală decodată în `im`, aceeași folosită de `processPage`. Graful de bază rămâne disponibil separat. Valorile descriu ipotezele din proiecția de revizuire, înainte de certificarea muzicală.
+
+| Element | Recuperat | Referință V1 | Localizări false |
+|---|---:|---:|---:|
+| Capete principale | 2446 | 2542 | 142 |
+| Tije prin segment | 2267 | 2337 | 148 |
+| Grinzi | 658 | 703 | 14 |
+| Bare de măsură | 303 | 309 | 5 |
+| Steaguri | 204 | 262 | 66 |
+
+Verificarea `node integral/page-group-coverage.js --review` compară proiecția de la etapa 196 cu cea actuală. Pe fiecare dintre cele 471 de grupuri se controlează păstrarea structurii complete și a legăturilor cu alterațiile deja corecte. Prin segment sunt 373 grupuri complete structural. Prin traseu sunt 375. În ambele evaluări, 29 din cele 130 de grupuri care au alterații păstrează simultan structura completă, atribuirea și tipul corect al tuturor alterațiilor.
+
+Barele suplimentare se află în proiecția de verificare. Nu primesc o coordonată U care să închidă o măsură. Pentru interpretările retrase din proiecție, semnalele păstrează dovezile anterioare. Inventarul celor 2446 de capete corecte are 1434 valori nominale unice compatibile, 862 ambigue compatibile și 100 absente. Alte 29 de legături rămân neclare, iar cele 21 de note întregi sunt în afara domeniilor tijelor. Nicio pagină nu este certificată integral.

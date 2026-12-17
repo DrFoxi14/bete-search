@@ -1986,3 +1986,13 @@ Verificarea prin segment și traseu confirmă retragerea a două capete false ș
 Inventarul a detectat și o coliziune între identificatorii de cap și cei de tijă la raportarea conflictelor. Pentru etapele 204 și 205 se păstrează referința tijei retrase. Inventarul celor 2446 de capete corecte este din nou identic cu etapa 201.
 
 După etapa 204 se rulează node integral/pen-repeated-loop-test.js, node integral/score-repeated-loop-audit.js, node integral/score-duration-inventory.js și node integral/page-group-coverage.js --review.
+
+## 206. Numărul de incidențe după desprinderea grinzii secundare
+
+La etapa 201 tija comună păstra vechiul număr de grinzi, deși în proiecția separată avea două legături reciproce distincte. Acum numărul este recalculat din legăturile grindă–tijă numai în lectura care separă grinda secundară de bara sistemului. Citirea inițială este arhivată, iar valoarea anterioară rămâne în domeniul duratelor. O legătură lipsă în sens invers invalidează proiecția. Testul sintetic verifică explicit și acest caz.
+
+Grupul W38 cu grinzile 370 și 371 și capetele 40, 42, 54 și 55 trece controlul structural prin ambele metode. De la etapa 196, numărul grupurilor complete din 471 crește de la 372 la 373 prin segmente și de la 374 la 375 prin trasee. Cele două diezuri 435 și 436 rămân neatribuite. Doar 29 din cele 130 de grupuri cu alterații sunt complete structural, cu toate legăturile și tipurile corecte. Inventarul nominal al duratelor este identic cu etapa 201.
+
+În etapele 204 și 205 verificarea unei alterații existente folosește acum câmpul head al legăturii accidentalHead. Cele trei capete retrase nu aveau asemenea legături. Testele sintetice includ acum explicit controale negative cu acest câmp.
+
+Se repetă testele și auditurile etapelor 201–205, apoi node integral/score-duration-inventory.js și node integral/page-group-coverage.js --review. Comparația grupurilor verifică fiecare grup anterior complet, inclusiv nivelurile de legare și tipizare a alterațiilor.
