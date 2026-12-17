@@ -46,6 +46,7 @@ for(let turn=0;turn<4;turn++)for(const mirror of [-1,1]){
 			r.links.accidentalHead.push({symbol:id,head:id})
 		}
 	}
+	for(const t of g.nodes)t.pixels=[[t.x,t.y]]
 	const encoded=encode(g,im),before=JSON.stringify(input)
 	const trial=profile(input,encoded,im)
 	assert.deepEqual(trial.claims.map(t=>[t.head,t.kind]),[[2,'diez']])
@@ -54,7 +55,24 @@ for(let turn=0;turn<4;turn++)for(const mirror of [-1,1]){
 	assert.equal(overlay.relations.links.accidentalHead.length,3)
 	assert.throws(()=>project(overlay,trial))
 	assert.equal(profile(input,encoded,im,new Set([0])).claims.length,0)
+	// An unlinked shape needs connected original ink and a linked peer.
+	const detached=r.links.accidentalHead.pop()
+	assert.equal(profile(input,encoded,im).claims.length,0)
+	const {x,y}=pt(0,0)
+	const border=[]
+	for(let j=y-2;j<=y+2;j++)for(let i=x-2;i<=x+2;i++)if(im.v[j*97+i])border.push([j,i,i])
+	g.masses=[{runs:border}]
+	r.symbols[1].masses=[0]
+	const supported=profile(input,encoded,im)
+	assert.deepEqual(supported.shapes.map(t=>t.symbol),[1])
+	assert.deepEqual(supported.claims.map(t=>t.head),[2])
+	assert.equal(r.links.accidentalHead.length,1)
+	const linked=r.links.accidentalHead.pop()
+	assert.equal(profile(input,encoded,im).claims.length,0)
+	r.links.accidentalHead.push(linked)
 	r.symbols[1].kind='becar'
+	assert.equal(profile(input,encoded,im).claims.length,0)
+	r.links.accidentalHead.push(detached)
 	assert.equal(profile(input,encoded,im).claims.length,0)
 	r.symbols[0].kind='becar'
 	assert.equal(profile(input,encoded,im).claims[0].kind,'becar')

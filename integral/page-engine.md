@@ -312,3 +312,11 @@ Transferul cere două semne sursă cu mulțimi disjuncte de muchii și acordul t
 Proiecția prin score-review-graph.project adaugă numai simboluri și relații condiționate. Profilul pauzelor și cel al alterațiilor se construiesc independent pe starea de după opposedTails, fără alimentare circulară. Solverul opțional al pauzelor poate fi rulat pe proiecția cumulată. Nicio ipoteză de alterație nu modifică direct o înălțime la redare.
 
 După regenerarea review se rulează node integral/page-cell-profile-test.js, node integral/score-cell-profile-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
+
+### Etapa 213 — Exemple de formă fără transferul funcției muzicale
+
+Profilul celulelor păstrează în refs semnele care au deja o legătură cu un cap și trec verificarea conturului în contextul acordului. Câmpul shapes conține alte exemple de formă de pe aceeași pagină. Cele patru poziții din jurul unei celule trebuie susținute de extremități distincte ale semnului. Verificarea de conectivitate folosește punctele muchiilor, nodurile lor și masele de cerneală ale semnului pe rasterul original.
+
+O propunere are nevoie de un exemplu din refs și de o a doua observație cu muchii independente, din refs sau shapes. Toate tipurile eligibile trebuie să concorde. Un semn dintr-un fragment de armură poate susține forma fără să transfere tonalitatea sau o atribuire la un cap. Când lipsesc exemplele din refs nu se emite nimic. Profilul exclusiv vizual ar confunda inclusiv un becar pe W40 cu un diez.
+
+Testul sintetic verifică o formă fără legătură, inclusiv cazul când extremitățile sunt conectate printr-o masă de cerneală. Se verifică absența alternativei când dispare exemplul contextual, când se întrerupe conexiunea sau când tipurile sunt în conflict. Procedura de verificare continuă cu comenzile etapei 212 și cu node integral/page-cell-gaps-audit.js după auditul alterațiilor.

@@ -301,6 +301,7 @@ node integral/page-accidentals-audit.js --review
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js
 node integral/paper-chord-search-audit.js
+node integral/page-cell-gaps-audit.js
 node integral/page-writing-profile-test.js
 node integral/page-writing-profile-audit.js
 node integral/score-writing-profile-audit.js
