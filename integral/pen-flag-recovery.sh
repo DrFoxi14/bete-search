@@ -279,6 +279,8 @@ node integral/pen-gap-dot-test.js
 node integral/score-gap-dot-audit.js
 node integral/score-boundary-beam-test.js
 node integral/score-boundary-beam-audit.js
+node integral/pen-tip-pair-test.js
+node integral/score-tip-pair-audit.js
 node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js
 node integral/score-triplets-audit.js --separated

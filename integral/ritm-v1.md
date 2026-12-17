@@ -1932,3 +1932,13 @@ Pe W38 aceeași linie susține o bară de sistem și face parte dintr-o grindă 
 Primul experiment schimba domeniile în modul de revizuire a umplerii și a fost respins de score-fill-audit. Varianta separată păstrează modurile originale. În ambele evaluări V1, prin segmente și prin trasee, două numărători greșite de grinzi admit acum valoarea corectă, fără schimbări de localizare. Pe W38 capetele 20 și 21 recâștigă pătrimea, 24 și 25 trec de la o durată corectă unică la două variante inclusiv cea corectă, iar 14 și 15 încă necesită un steag dublu. Nu rezultă o decizie de export.
 
 Inventarul V1 are 1432 valori unice compatibile, 862 ambigue compatibile și 102 absente. Pe cele patru componente simultan rămân 108 nepotriviri. După etapa 198 se rulează node integral/score-boundary-beam-test.js, node integral/score-boundary-beam-audit.js și node integral/score-duration-inventory.js.
+
+## 200. Steag dublu în contact cu rândurile portativului
+
+O ramură liberă pleacă din masa comună cu extremitatea tijei. Cealaltă pleacă din bifurcația de pe tijă, pe un traseu distinct care se termină liber. Ambele au dovezi de cerneală neatribuite. Ipoteza este disponibilă doar dacă tija poate rămâne fără grindă. Interpretările se exclud reciproc prin ecuația de incidență.
+
+Pe cele 15 pagini apare o propunere, pe W38. Ambele brațe ating măștile corespunzătoare pentru ambele capete. Evaluatorul numără o singură ipoteză nouă pe tija și nivelul corecte, 204 steaguri găsite din 262 și 66 false, anterior 203 și 66. Testul sintetic acoperă 24 de deformări și controale negative. Retragerea individuală a fiecăruia dintre cei 149 de eșantioane pe graful fixat suprimă ipoteza.
+
+Capetele 14 și 15 admit acum și șaisprezecimea. V1 are 1432 valori unice compatibile, 864 ambigue compatibile și 100 absente. Pe patru componente rămân 106 nepotriviri. Verificarea comună a celor patru tije din grup arată că nicio soluție nu explică încă toate cele opt capete simultan. Grinda secundară a tijei vecine este încă inclusă în traseul contestat.
+
+După etapa 199 se rulează node integral/pen-tip-pair-test.js, node integral/score-tip-pair-audit.js și node integral/score-duration-inventory.js.

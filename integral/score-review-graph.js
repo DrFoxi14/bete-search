@@ -59,7 +59,10 @@ function withFoldedMark(input,review,im){
 function withGapDot(input,review,im){
 	return require('./score-gap-dot').project(withFoldedMark(input,review,im),review.gapDot)
 }
-function project(input,review,im){
+function withBoundaryBeam(input,review,im){
 	return require('./score-boundary-beam').project(withGapDot(input,review,im),review.boundaryBeam)
 }
-module.exports={project,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-tip-pair').project(withBoundaryBeam(input,review,im),review.tipPair)
+}
+module.exports={project,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
