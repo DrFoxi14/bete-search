@@ -1908,3 +1908,9 @@ Pe W27 masa 33, toate cele 46 de eșantioane, se află în masca punctului de pr
 Inventarul de durate folosește potrivirea tijelor prin traseu și valorile nominale scrise, înainte de efectul tupletelor. Se verifică existența duratei în domeniul independent al incidențelor. Un domeniu cu o singură valoare compatibilă nu certifică evenimentul, înălțimea, vocea sau ordinea în măsură.
 
 După etapa 195 se rulează `node integral/pen-gap-dot-test.js`, `node integral/score-gap-dot-audit.js` și `node integral/score-duration-inventory.js`.
+
+## 197. Numărul de grinzi în ipoteza fără grinzi
+
+Proiecția perechii de tije avea o listă goală de grinzi și omitea numărul lor. Solverul nu putea genera nicio durată. Numărul explicit zero permite atât pătrimea cât și doimea în ipoteza fără steag și cu umplere necunoscută.
+
+Testul sintetic și auditul perechilor verifică transferul. Compararea inventarului pe 15 pagini schimbă doar două înregistrări din 2446, referințele 53 și 54 de pe W27. Durata de referință lipsește din 106 domenii față de 108 anterior. Există 856 domenii ambigue care includ durata corectă și 1434 cu valoare unică corectă. Nicio decizie nouă de export.

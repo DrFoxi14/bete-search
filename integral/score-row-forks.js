@@ -51,7 +51,7 @@ function project(input,q){
 		const a=g.nodes[n.root],b=g.nodes[n.end]
 		heads.push({id:headId,staff:q.staff,x,y,size:[0,0],hollow:null,duration:null,stems:[stemId],
 			alternatives:[{fill:true}],hypothesis:true,source:'pen-row-forks'})
-		stems.push({id:stemId,staff:q.staff,x1:a.x,y1:a.y,x2:b.x,y2:b.y,lineIds:[],heads:[headId],beams:[],
+		stems.push({id:stemId,staff:q.staff,x1:a.x,y1:a.y,x2:b.x,y2:b.y,lineIds:[],heads:[headId],beams:[],beamCount:0,
 			headPoint:[a.x,a.y],freePoint:[b.x,b.y],hypothesis:true,source:'pen-row-forks'})
 		headStem.push({headId,stemId,hypothesis:true})
 	}

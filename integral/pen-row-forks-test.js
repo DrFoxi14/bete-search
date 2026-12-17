@@ -66,7 +66,9 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]])for(const shear of [-1,0,1]){
 	assert.equal(result.proposals.length,1,JSON.stringify([d,shear,forks(input,im,[slot])]))
 	const q=result.proposals[0]
 	assert(q.options.every(t=>t.compatible===null))
-	assert.deepEqual(project(input,q).relations.links.headStem.map(t=>[t.headId,t.stemId]),[[10,13],[11,14]])
+	const projected=project(input,q).relations
+	assert.deepEqual(projected.stems.slice(-2).map(s=>[s.beams,s.beamCount]),[[[],0],[[],0]])
+	assert.deepEqual(projected.links.headStem.map(t=>[t.headId,t.stemId]),[[10,13],[11,14]])
 	assert.equal(input.relations.heads.length,1)
 	const {graph:g}=input.res
 	const loop=g.edges.find(t=>t.a===t.b)

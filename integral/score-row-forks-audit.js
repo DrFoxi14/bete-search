@@ -30,6 +30,11 @@ for(const page of pages){
 	for(const q of trial.proposals){
 		assert(all.some(a=>a.staff===q.staff&&a.bars.join()===q.bars.join()))
 		projected=project(projected,q)
+		const solver=require('./score-system').resolve(projected,true,true)
+		for(const s of projected.relations.stems.slice(-q.pairs[0].notes.length)){
+			const v=solver.vars.find(t=>t.kind==='stem'&&t.ref===s.id)
+			assert.deepEqual(new Set(v.retained.map(i=>String(v.choices[i].ticks))),new Set([String(solver.unit),String(2n*solver.unit)]))
+		}
 		const pair=q.pairs[0]
 		const edges=pair.rows.concat(pair.notes.flatMap(t=>t.shaft.concat(t.rim)))
 		for(const id of edges.concat(q.rests.flatMap(t=>t.edges))){
