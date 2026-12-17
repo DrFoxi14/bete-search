@@ -88,6 +88,7 @@ for(const page of pages){
 	result.contactSharps=require('./chord-contact-sharp').review(afterChords,im)
 	result.contactPosition=require('./contact-position').review(afterChords,im)
 	result.chordOrder=require('./score-chord-order').review(afterChords.relations,result.contactPosition)
+	result.ledgerSpans=require('./chord-ledger-span').review(afterChords,im)
 	result.beamInterior=require('./score-beam-interior').review(beforeChords,im)
 	result.barWindows=require('./score-bar-windows').fromPage({graph:final,review:result},im)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
