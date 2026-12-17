@@ -7,9 +7,10 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {pixels}=require('./gap-mass')
-const continued=process.argv.includes('--continuations')
+const contacts=process.argv.includes('--contacts')
+const continued=contacts||process.argv.includes('--continuations')
 const review=continued||process.argv.includes('--review')
-const stages=continued?['island-signs','chord-continuations']:review?['gap-dot','island-signs']:['shaft-turn','row-contact']
+const stages=contacts?['chord-continuations','chord-contacts']:continued?['island-signs','chord-continuations']:review?['gap-dot','island-signs']:['shaft-turn','row-contact']
 const reports=[]
 const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat','dublu-diez':'accidentalDoubleSharp'}
 function indexSigns(r,g,trace,marks){
@@ -80,4 +81,4 @@ for(const mode of [false,true])for(const stage of ['before','after']){
 	console.log({mode,stage,total:a.length,complete:count(a,'structure'),signed:signed.length,
 		signedComplete:count(signed,'structure'),signedLinked:count(signed,'linked'),signedTyped:count(signed,'typed')})
 }
-fs.writeFileSync('data/int-results/page-group-coverage'+(continued?'-continuations':review?'-review':'')+'.json',JSON.stringify({stages,reports}))
+fs.writeFileSync('data/int-results/page-group-coverage'+(contacts?'-contacts':continued?'-continuations':review?'-review':'')+'.json',JSON.stringify({stages,reports}))

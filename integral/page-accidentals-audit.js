@@ -8,11 +8,12 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {pixels}=require('./gap-mass')
 const names={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalFlat','dublu-diez':'accidentalDoubleSharp'}
 const totals={pages:0,reference:0,ownersFound:0,links:0,confirmed:0,typed:0,untyped:0,wrongType:0,wrongOwner:0,unverified:0,duplicate:0}
-const continued=process.argv.includes('--continuations')
+const contacts=process.argv.includes('--contacts')
+const continued=contacts||process.argv.includes('--continuations')
 const review=continued||process.argv.includes('--review')
 const reports=[],missingByClass={}
 for(const page of pages){
-	const dir='data/int-results/integral-'+(continued?'chord-continuations':review?'island-signs':'pen-row-contact')
+	const dir='data/int-results/integral-'+(contacts?'chord-contacts':continued?'chord-continuations':review?'island-signs':'pen-row-contact')
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,dir,trace)
@@ -84,4 +85,4 @@ if(review){
 	assert.equal(totals.unverified,0)
 }
 console.log(totals,missingByClass)
-fs.writeFileSync('data/int-results/page-accidentals'+(continued?'-continuations':review?'-review':'')+'.json',JSON.stringify({totals,missingByClass,reports}))
+fs.writeFileSync('data/int-results/page-accidentals'+(contacts?'-contacts':continued?'-continuations':review?'-review':'')+'.json',JSON.stringify({totals,missingByClass,reports}))

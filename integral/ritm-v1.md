@@ -2397,3 +2397,21 @@ Cele trei ramuri W43 #206, #237 și #250 corespund unor capete absente pe tijele
 Reaplicăm regula existentă de asociere a alterațiilor doar pentru capetele adăugate. Pe W38 diezii #469 și #486 se leagă de capetele #51 și #78. Cele 201 relații anterioare rămân identice individual. Proiecția ajunge la 203/319 relații și 197 tipuri confirmate, cu șase tipuri deschise, 116 relații absente, zero duplicate, zero proprietari sau tipuri greșite. Diezul #472 de pe W40 rămâne deschis.
 
 Cu etapele 233–235, proiecția localizează 2452/2542 capete principale. Mai lipsesc 90. Cele șase centre noi sunt în măștile respective și au legături reciproce cu tijele de referință. Nu apar localizări false noi. Toate cele 32 de întreruperi ale dovezilor de cap retrag ipoteza afectată. Înlăturarea cernelii fiecărui diez retrage legătura. Cele 45 de comparații de rezolvare păstrează opțiunile și soluțiile ritmice. Umplerea, poziția muzicală și durata capetelor adăugate rămân deschise în proiecție.
+
+### Etapa 236 — Diezul în contact cu cerneala capului
+
+Din cele 116 relații absente, 38 au cel puțin o muchie care atinge zona capului și trece prin masca semnului. Acea muchie poate aparține portativului. O căutare doar prin conectivitate a inclus pe W33 o regiune întinsă peste alte două note și pe W45 două alterații diferite. Niciuna nu este acceptată.
+
+Pentru familia cu șapte extremități libere, a opta intră în zona unui singur cap. Căutăm o atribuire injectivă a extremităților de jur împrejurul unui punct interior. Verificăm ordinea pe portativ, absența unei bare între ele, apartenența reciprocă la tijă și continuitatea cernelii de la contact până în zona capului. O cale ocolitoare prin portativ nu este suficientă. Spațiile închise care arată aceleași extremități și același contact produc o singură ipoteză. Ramurile exterioare care nu leagă extremitățile sau ciclurile se păstrează în dovadă. Două astfel de ramuri ale portativului sunt excluse din inventarul propriu al semnelor.
+
+| V1, 15 pagini | Etapa 235 | Etapa 236 |
+|---|---:|---:|
+| Alterații asociate corect | 203/319 | 205/319 |
+| Tip și cap corecte | 197/319 | 199/319 |
+| Grupuri cu toate alterațiile legate | 65/130 | 66/130 |
+| Grupuri cu toate tipurile | 62/130 | 63/130 |
+| Grupuri structural complete cu trasee | 376/471 | 376/471 |
+
+W27 #346 se leagă de #96 și W40 #472 de #471. Grupul grinzii #246 de pe W40 are acum toate cele cinci capete și ambele alterații legate și identificate. Toate cele 203 asocieri vechi coincid individual. Cele 18 întreruperi ale dovezilor retrag fiecare legătura vizată. Fiecare extremitate liberă se află în masca de referință, iar fiecare muchie a simbolului o intersectează. Aceste verificări nu demonstrează egalitatea pixel cu pixel a măștilor. După ascunderea semnelor asociate anterior se regăsește și un diez cunoscut de pe W38, fără a-l număra din nou. Cele 45 de comparații de rezolvare sunt identice.
+
+Rămân 114 asocieri absente și șase tipuri deschise, fără proprietari sau tipuri greșite, duplicate ori asocieri neverificate în proiecție. Numărul extremităților descrie familia urmărită. Alte moduri de scriere a diezului și contactele multiple rămân de investigat. Proiecția este condițională și nu schimbă exportul.
