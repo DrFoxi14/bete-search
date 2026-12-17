@@ -30,6 +30,7 @@ for(const page of pages){
 	}
 	result.ornamentVoices=require('./score-ornament-voices').ornamentVoices(read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.triplets=require('./score-triplets').triplets(r,im,read('score-pen-row-contact/'+page+'.fill'),system.model,final.res.lines)
+	result.separated=require('./score-separated').separated(final,read('score-pen-row-contact/'+page+'.fill'),system,result.triplets.marks)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

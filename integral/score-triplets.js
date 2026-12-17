@@ -60,12 +60,14 @@ function fragments(m,marks,rows){
 	return out
 }
 function triplets(r,im,m,model,lines){
-	const marks=witnesses(r,im,lines)
+	return interpret(m,model,witnesses(r,im,lines))
+}
+function interpret(m,model,marks,repeat=false){
 	const rows=m.rows.filter(t=>t.kind==='incidence'),sides=[]
 	for(const [index,s] of model.sides.entries()){
 		const groups=[]
 		for(const [id,t] of marks.entries()){
-			if(t.staff!==s.staff||t.holes||t.neighbors.length)continue
+			if(t.staff!==s.staff||t.holes||(!repeat&&t.neighbors.length))continue
 			const events=s.events.filter(i=>m.vars[i].kind==='stem'&&t.stems.includes(m.vars[i].ref))
 			if(events.length!==3||s.events.indexOf(events[2])-s.events.indexOf(events[0])!==2)continue
 			const beam=m.vars.findIndex(v=>v.kind==='beam'&&v.ref===t.beam)
@@ -91,6 +93,39 @@ function triplets(r,im,m,model,lines){
 			readings.push({option,variants})
 		}
 		if(readings.some(t=>t.variants.length>1))sides.push({index,groups,readings})
+	}
+	// A repeated pattern only admits a competing interpretation. It
+	// does not require the other measure to choose the same duration.
+	if(repeat)for(const side of sides){
+		const s=model.sides[side.index]
+		for(const reading of side.readings){
+			const signature=s.readings[reading.option].events.map(e=>e.ticks).join()
+			const witnesses=[]
+			for(const group of side.groups){
+				if(!marks[group.id].neighbors.length)continue
+				const position=s.events.indexOf(group.events[0])
+				for(const peer of sides){
+					const p=model.sides[peer.index]
+					if(p.staff!==s.staff||!(p.bars[1]===s.bars[0]||s.bars[1]===p.bars[0]))continue
+					for(const other of peer.groups){
+						if(marks[other.id].neighbors.length||other.pixel===group.pixel||p.events.indexOf(other.events[0])!==position)continue
+						for(const q of peer.readings){
+							if(!q.variants.some(v=>v.marks.includes(other.id)))continue
+							if(signature!==p.readings[q.option].events.map(e=>e.ticks).join())continue
+							witnesses.push({mark:group.id,side:peer.index,option:q.option,peer:other.id})
+						}
+					}
+				}
+			}
+			reading.witnesses=witnesses
+			reading.variants=reading.variants.filter(v=>v.marks.every(i=>!marks[i].neighbors.length||witnesses.some(q=>q.mark===i)))
+		}
+	}
+	if(repeat)for(let i=sides.length-1;i>=0;i--){
+		const side=sides[i]
+		const active=new Set(side.readings.flatMap(t=>t.variants.flatMap(q=>q.marks)))
+		side.groups=side.groups.filter(t=>active.has(t.id))
+		if(!active.size)sides.splice(i,1)
 	}
 	// Join only sides competing for the same physical mark. A side can
 	// contain several beams. Keep every option and every no-mark branch.
@@ -127,4 +162,4 @@ function triplets(r,im,m,model,lines){
 	return {conditional:true,reconstructed:false,unit:String(BigInt(m.unit)*3n),marks,sides,components,fragments:fragments(m,marks,rows),
 		assumptions:['local-monophony','complete-listed-events','isolated-mark-may-be-three','equal-beamed-triplet-in-time-of-two','one-owner-per-mark']}
 }
-module.exports={triplets,timeline,assignments,fragments}
+module.exports={interpret,triplets,timeline,assignments,fragments}

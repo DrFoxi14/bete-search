@@ -7,7 +7,10 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const extended=process.argv.includes('--system-bars')
 const branch=process.argv.includes('--flag-trial')
 if(branch&&!extended)throw Error('Flag trial requires extended bars')
-const prefix=branch?'flag-trial-':extended?'system-bars-':''
+const separated=process.argv.includes('--separated')
+if(separated&&(!extended||branch))throw Error('Separated branch requires system bars alone')
+const aliasCheck=process.argv.includes('--reference-aliases'),duplicates=[]
+const prefix=(aliasCheck?'aliases-':'')+(separated?'separated-':branch?'flag-trial-':extended?'system-bars-':'')
 const {project}=require('./score-system-bars')
 const {source,dir}=require('./score-source')
 const {compare}=require('./score-sequence-reference')
@@ -20,12 +23,13 @@ assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
 	const alt=extended&&read('systemBars')
-	const trial=branch&&alt.flagTrial
+	const trial=separated?read('review').separated:branch&&alt.flagTrial
 	const m=read('fill'),v=trial?trial.model:extended?alt.model:read('local'),data=JSON.parse(fs.readFileSync(source+'/'+page+'.json'))
 	const r=extended?project(data.relations,alt.links):data.relations,trace={}
 	const computed=local(r,m)
 	if(extended)computed.assumptions.push('continuous-carriers-extend-boundaries')
 	assert.deepEqual(computed,extended?alt.model:v)
+	if(separated)assert.deepEqual(trial,require('./score-separated').separated(data,m,alt,read('review').triplets.marks))
 	if(branch){
 		assert.deepEqual(require('./score-flag-trial').flagTrial(r,m),alt.flagTrial)
 		if(trial){
@@ -54,7 +58,10 @@ for(const page of pages){
 	let inspect
 	const check=compare({...data,relations:r},trace,gt,m,v,v,{chords:true,inspect:q=>{inspect=q}})
 	const U=n=>(n.left+n.w/2)*r.frame.d[0]+(n.top+n.h/2)*r.frame.d[1]
-	const separators=gt.nodes.filter(n=>n.cls==='measureSeparator')
+	const raw=gt.nodes.filter(n=>n.cls==='measureSeparator')
+	const alias=aliasCheck&&require('./score-separator-aliases').aliases(raw,gt.byId)
+	if(alias&&alias.duplicates.length)duplicates.push({page,groups:alias.duplicates})
+	const separators=alias?alias.unique:raw
 	const marks=gt.nodes.filter(n=>/^(notehead|rest)/.test(n.cls))
 	function boundaries(s,q){
 		if(!evaluation.clefTruth.some(t=>t.staff===s.staff&&t.strict&&t.gt===q.staff))return false
@@ -190,3 +197,5 @@ for(const key of ['local','parallel','uniform']){
 }
 console.log({nominalOnly})
 fs.writeFileSync(dir+prefix+'tuple-reference.json',JSON.stringify({nominalOnly,tupleReferences}))
+
+if(aliasCheck)fs.writeFileSync(dir+prefix+'duplicates.json',JSON.stringify(duplicates))

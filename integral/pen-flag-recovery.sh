@@ -212,6 +212,10 @@ node integral/score-ornament-voices-audit.js
 node integral/ink-through-test.js
 node integral/score-triplets-test.js
 node integral/score-triplets-audit.js
+node integral/score-separated-test.js
+node integral/score-local-audit.js --pen-row-contact --system-bars --separated
+node integral/score-separated-audit.js
+node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
 node integral/score-voice-forks-test.js

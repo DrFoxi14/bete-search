@@ -1424,3 +1424,34 @@ node integral/score-contour-review-audit.js
 node integral/score-triplets-audit.js
 sh integral/page-verify.sh
 ```
+
+### Incertitudini separate prin bare
+
+O tijă fără cap nu oferă abscisa unui eveniment. Anterior, o asemenea incertitudine bloca inclusiv măsurile îndepărtate de pe portativ. Ramura de revizuire adună proiecțiile capetelor cunoscute, extremităților, traseelor și liniilor din întreaga componentă a ecuațiilor de incidență. Include contactele opționale și pozițiile anterioare disponibile pentru ancorele inversate. Dacă o linie lipsește sau datele nu sunt finite, incertitudinea rămâne deschisă. O măsură care atinge intervalul de incertitudine rămâne blocată. Separarea este condiționată de ipoteza că atribuirea lipsă rămâne în limitele observate. Scrisul peste o bară și urmele lipsă pot invalida ipoteza.
+
+| Evaluare pe 403 intervale | Inițial | Cu separare condiționată |
+|---|---:|---:|
+| Ordonabile | 190 | 237 |
+| Blocate | 213 | 166 |
+| Cu o potrivire nominală locală | 115 | 136 |
+| Cu potrivire după sincronizarea portativelor | 105 | 124 |
+| Lecturi nominale locale unice | 41 | 61 |
+| Unice confirmate nominal | 39 | 49 |
+| Unice neconfirmate | 2 | 12 |
+
+Pe 15 pagini, 56 de incertitudini primesc limite în zece pagini. Cele 47 de intervale suplimentare se află pe opt pagini. Toate lecturile locale anterioare rămân identice. Din cele 20 de lecturi suplimentare unice, zece nu corespund adnotărilor. Condiția duratei uniforme semnalează patru dintre acestea, dar și 11 intervale care au o potrivire nominală. Nu este suficientă pentru certificare. Modelul de bază nu se modifică.
+
+Dacă semnul unui posibil triolet are vecini, o lectură a măsurii adiacente pe același portativ poate furniza un martor independent. Sunt cerute aceeași succesiune de valori nominale, aceeași poziție a grupului activ de trei tije și o altă componentă de cerneală fără vecini concurenți. Pe W33 aceasta permite verificarea grupurilor 463 și 466. Pe W45 grupul 777 devine accesibil prin separarea incertitudinii. Șapte dintre cele opt intervale cu potrivire nominală și triolete au o variantă susținută în raportul ipotetic 3 la 2. Pe W45 între barele 19 și 18 rămâne problema grupului 771.
+
+Controlul opțional `--reference-aliases` verifică separat duplicatele adnotărilor de bare. Pe W37 separatoarele 598 și 613 au aceeași reprezentare și trimit la același portativ 645. Barele 99 și 114 au măști identice cu 517 pixeli. Gruparea acestor referințe face ca intervalele 35–26 și 26–24 să treacă verificarea nominală, aducând totalul alternativ la 138. Tabelul păstrează adnotările originale și 136 de potriviri.
+
+```sh
+node integral/score-separated-test.js
+node integral/score-contour-review-audit.js
+node integral/score-local-audit.js --pen-row-contact --system-bars
+node integral/score-local-audit.js --pen-row-contact --system-bars --separated
+node integral/score-separated-audit.js
+node integral/score-triplets-audit.js --separated
+node integral/score-local-audit.js --pen-row-contact --system-bars --separated --reference-aliases
+sh integral/page-verify.sh
+```

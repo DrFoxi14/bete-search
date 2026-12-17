@@ -8,14 +8,16 @@ const {decodeGray}=require('../tools/muscima/png')
 const {duration}=require('./score-duration-reference')
 const stage='pen-row-contact',root='data/int-results/',dir=root+'score-'+stage+'/'
 const read=k=>JSON.parse(fs.readFileSync(dir+k+'.json'))
-const {reports}=read('system-bars-local-audit')
-const {tupleReferences}=read('system-bars-tuple-reference')
+const scoped=process.argv.includes('--separated'),prefix=scoped?'separated':'system-bars'
+const {reports}=read(prefix+'-local-audit')
+const {tupleReferences}=read(prefix+'-tuple-reference')
 const stats={pages:0,shared:0,fragments:0,confirmed:0,tuples:0,withThree:0,threeHeads:0,recovered:0,marks:0,digits:0,linked:0,local:0,localLinked:0,checked:0,exclusive:0,excluded:0}
 const outcomes=[],misses={}
 assert.equal(pages.length,15)
 for(const page of pages){
 	stats.pages++
-	const m=read(page+'.fill'),model=read(page+'.systemBars').model,result=read(page+'.review').triplets
+	const review=read(page+'.review'),trial=scoped&&review.separated
+	const m=read(page+'.fill'),model=trial?trial.model:read(page+'.systemBars').model,result=trial?trial.triplets:review.triplets
 	assert(result.conditional&&!result.reconstructed)
 	assert.equal(BigInt(result.unit),3n*BigInt(m.unit))
 	const trace={},gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
@@ -145,5 +147,7 @@ for(const page of pages){
 assert.equal(stats.confirmed,stats.fragments,'Unverified timing fragment')
 const affected=new Set(tupleReferences.map(q=>q.side))
 const retained=outcomes.filter(t=>t.valid.length).length
-assert.equal(retained,affected.size,'A nominal match with a tuplet lacks a supported timing')
+stats.affected=affected.size
+stats.timed=retained
+if(!scoped)assert.equal(retained,affected.size,'A nominal match with a tuplet lacks a supported timing')
 console.log(JSON.stringify({stats,misses,outcomes}))
