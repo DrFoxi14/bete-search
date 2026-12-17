@@ -9,7 +9,7 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decode,rim}=require('./ink-paper-circuits')
 const {search}=require('./paper-chord-search')
-const root='data/int-results/',dir=root+'integral-chord-ink'
+const root='data/int-results/',dir=root+'integral-paired-tails'
 const {reports,totals}=require('../data/int-results/page-accidentals-review.json')
 const counts={},details=[]
 let retained=0
@@ -17,10 +17,18 @@ for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const w=im.width
 	const read=k=>JSON.parse(fs.readFileSync(root+k+'/'+page+'.json'))
-	const {relations:r,res:{graph:g}}=read('integral-chord-ink')
+	const {relations:r,res:{graph:g}}=read('integral-paired-tails')
 	const prior=read('integral-double-sharp'),old=prior.relations
 	assert.deepEqual(r.links.accidentalHead.slice(0,old.links.accidentalHead.length),old.links.accidentalHead)
-	assert.deepEqual(r.symbols.slice(0,old.symbols.length),old.symbols)
+	const previous=read('integral-chord-ink').relations
+	assert.deepEqual(previous.symbols.slice(0,old.symbols.length),old.symbols)
+	assert.deepEqual(r.links.accidentalHead,previous.links.accidentalHead)
+	assert.deepEqual(r.symbols,previous.symbols.map(s=>{
+		const next=r.symbols.find(t=>t.id===s.id)
+		if(!next.pairedTails)return s
+		assert.equal(s.kind,'becar-sau-diez')
+		return {...s,kind:'becar',hypothesis:true,pairedTails:next.pairedTails}
+	}))
 	retained+=old.links.accidentalHead.length
 	const {paperCircuits}=JSON.parse(fs.readFileSync(root+'score-pen-row-contact/'+page+'.review.json'))
 	const {queries}=search(r,paperCircuits,w)

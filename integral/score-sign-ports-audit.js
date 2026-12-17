@@ -2,32 +2,36 @@
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {review,project,evidence}=require('./score-sign-ports')
+const paired=process.argv.includes('--paired-tails')
+const {review,project,evidence}=paired?require('./score-paired-tails'):require('./score-sign-ports')
+const field=paired?'pairedTails':'signPorts'
+const graph=require('./score-review-graph')
+const reconstruct=paired?graph.project:graph.withSignPorts
 const {resolve,models}=require('./score-system')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {pixels}=require('./gap-mass')
-const root='data/int-results/',src=root+'integral-grid-profile',dest=root+'integral-sign-ports'
+const root='data/int-results/',src=root+(paired?'integral-chord-ink':'integral-grid-profile'),dest=root+(paired?'integral-paired-tails':'integral-sign-ports')
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
 const totals={pages:0,linked:0,abstain:0,known:0,added:0,full:0,partial:0,solverChecks:0,byKind:{}}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
-	const base=read(src+'/'+page),prior=JSON.stringify(base),trial=previous.signPorts
+	const base=read(src+'/'+page),prior=JSON.stringify(base),trial=previous[field]
 	const {relations:r,res:{graph:g}}=base
 	assert.deepEqual(review(base,im),trial)
 	assert(trial.conditional&&!trial.reconstructed)
 	const overlay=project(base,trial)
 	assert.equal(JSON.stringify(base)===prior,true)
-	assert.equal(JSON.stringify(require('./score-review-graph').withSignPorts(input,previous,im))===JSON.stringify(overlay),true)
+	assert.equal(JSON.stringify(reconstruct(input,previous,im))===JSON.stringify(overlay),true)
 	assert.deepEqual(im.v,ink)
 	const symbols=r.symbols.map(s=>{
 		const q=trial.claims.find(t=>t.symbol===s.id)
 		if(!q)return s
 		assert.equal(s.kind,'becar-sau-diez')
-		return {...s,kind:q.kind,hypothesis:true,signPorts:q}
+		return {...s,kind:q.kind,hypothesis:true,[field]:q}
 	})
 	assert.deepEqual(overlay,{...base,relations:{...r,symbols}})
 	if(trial.claims.length)assert.throws(()=>project(overlay,trial))

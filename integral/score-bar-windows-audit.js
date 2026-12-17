@@ -13,7 +13,7 @@ const stats={},exposed=new Set(),recovered=new Set(),checks=new Set(),incidents=
 function count(k,n=1){stats[k]=(stats[k]||0)+n}
 for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const {input}=project(read('integral-chord-ink/'+page),im)
+	const {input}=project(read('integral-paired-tails/'+page),im)
 	const model=resolve(input,true,true)
 	const {barWindows:report}=read('score-pen-row-contact/'+page+'.review')
 	const {variables,...saved}=report

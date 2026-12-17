@@ -110,7 +110,10 @@ function withLoopArms(input,review,im){
 function withDoubleSharp(input,review,im){
 	return require('./score-double-sharp').project(withLoopArms(input,review,im),review.doubleSharp)
 }
-function project(input,review,im){
+function withChordInk(input,review,im){
 	return require('./score-chord-ink').project(withDoubleSharp(input,review,im),review.chordInk)
 }
-module.exports={project,withDoubleSharp,withLoopArms,withSignLanes,withSignPorts,withGridProfile,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-paired-tails').project(withChordInk(input,review,im),review.pairedTails)
+}
+module.exports={project,withChordInk,withDoubleSharp,withLoopArms,withSignLanes,withSignPorts,withGridProfile,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

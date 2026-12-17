@@ -2234,3 +2234,21 @@ Am comparat individual înregistrările anterioare cu cele noi. Toate cele 189 s
 La ascunderea individuală din intrarea double-sharp, `node integral/score-grid-omission-audit.js --chord-ink` regăsește 41/112 diezi față de 14/112 anterior, zero confuzii și zero recuperări pentru celelalte clase. Fără niciun exemplu păstrat, etapa nu recuperează nicio legătură ascunsă din cele 183.
 
 În primul experiment cu două exemple păstrate pe pagină, o propunere pe W38 intersecta doi diezi vecini. Un capăt era comun unor contururi căutate pentru note diferite. După excluderea revendicărilor concurente, `node integral/score-direct-ports-audit.js` verifică perechile folosite de propunerile noi și prima pereche independentă pentru fiecare număr de brațe eligibil pe fiecare pagină. În 12 experimente apar 398 de omisiuni cumulate, 74 de recuperări și 15 alte propuneri corecte, fără erori observate. Același simbol poate participa în mai multe experimente. Aceste rezultate nu se adună la scorul pe paginile intacte.
+
+### Etapa 226 — Becari cu două capete libere și traseu între punctele de prindere
+
+Dintre cele 12 relații cu tip nedecis între becar și diez, trei prezintă două capete libere opuse în cadrul portativului. Punctele lor de prindere sunt ordonate și conectate printr-un traseu al semnului. Cerneala rămâne continuă în imagine. O masă de cerneală comună nu înlocuiește traseul dintre punctele de prindere. Într-un caz de bemol din V1, ordinea capetelor singură ar fi admis o confuzie. Nu impunem existența unui ciclu închis pentru această cale. Celelalte căi de recunoaștere se păstrează.
+
+Verificarea `node integral/score-sign-ports-audit.js --paired-tails` ascunde simultan tipurile celor 191 de semne legate, păstrând segmentarea și asocierile. Regula selectează 17 becari confirmați de referință, dintre care 14 deja cunoscuți și trei noi. Pentru celelalte 174 se abține. Pe W37, W40 și W46 se modifică numai tipul și dovada asociată. Dintre cele trei semne, două au toate eșantioanele în masca de referință și unul are intersecție parțială univocă. Cele 191 de legături rămân identice.
+
+Prima variantă a regulii a confundat trei variante de diezi când am omis câte două muchii din descrierea semnului. Toate păstrau brațe libere în graful paginii. Acum orice muchie terminală omisă, incidentă la un nod al semnului sau al masei sale, oprește propunerea. `node integral/score-paired-tails-omission-audit.js` repetă testul pe toate cele 15 pagini cu imaginea și graful integral intacte. La o muchie omisă, nouă propuneri corecte din 1.716 variante, zero greșite. La două muchii omise, 17 corecte din 8.117 variante, zero greșite. Restul sunt abțineri. Acest experiment testează segmentarea incompletă, nu ștergerea fizică a cernelii.
+
+| Indicator V1 | Etapa 225 | Etapa 226 |
+| --- | ---: | ---: |
+| Becari cu tip confirmat | 46/96 | 49/96 |
+| Relații de alterație cu tip confirmat | 179/319 | 182/319 |
+| Relații cu tip încă deschis | 12 | 9 |
+| Grupuri cu toate tipurile de alterații identificate | 55/130 | 56/130 |
+| Grupuri structural complete cu trasee | 375/471 | 375/471 |
+
+Grupul suplimentar este pe W40. Nu s-au observat tipuri sau proprietari greșiți, duplicate sau identificări neverificate în inventarul evaluat. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Rezultatele sunt condiționale, iar 128 de legături de alterație încă lipsesc. Testul nu verifică propagarea efectului muzical al becarului în măsură.
