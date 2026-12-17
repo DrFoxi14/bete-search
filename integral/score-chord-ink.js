@@ -56,6 +56,7 @@ function review(input,encoded,im){
 		if(open.some(t=>t.head!==q.head&&overlap(t,q)))continue
 		if(!claims.some(t=>t.head===q.head))claims.push(q)
 	}
+	claims.push(...require('./score-direct-ports').supplement(input,encoded,im,at,refs,base,extra,claims))
 	return {claims,conditional:true,reconstructed:false}
 }
 function project(input,trial){

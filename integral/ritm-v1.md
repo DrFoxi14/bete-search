@@ -2213,3 +2213,24 @@ Toți cei trei noi au fost propuși prin cerneala capului. Controlul strict al c
 La grinzi, `node integral/score-beam-interior-audit.js` găsește 28 de perechi suplimentare cu traseu de cerneală până la o tijă legată, dintre care patru coincid cu referința. Pentru patru, capătul cade în interiorul intervalului grinzii în cadrul portativului. Trei coincid cu referința. Un caz are deja o grindă și altul participă la alternativa de steag. Rămân două ipoteze suplimentare pe W05 și W21, ambele regăsite în referință. Pe W05 traseul împarte cerneală cu portativul. Toate cele trei modele de incidență acceptă și prezența și absența fiecărui contact. Nicio legătură impusă. Acoperirea rămâne 375/471, iar inventarul duratelor este identic.
 
 Zece capete cu mai multe tije și mai multe grinzi generează 42 de perechi distincte prin produsul cartezian din evaluator. Dintre cele 28 regăsite, 26 au pixeli comuni în măști. Dintre cele 14 lipsă, una are pixeli comuni. Absența intersecției nu infirmă singură legătura. Scorul păstrează toate perechile.
+
+### Etapa 225 — Brațe directe și concurență între semne vecine
+
+Pentru cele 28 de relații lipsă de diez la care etapa 224 atingea un contur complet în mască, fiecare celulă atinsă avea un singur cap propus de căutare. Totuși, un capăt liber poate fi incident la două celule căutate pentru note diferite.
+
+În `score-direct-ports.js`, o cale suplimentară de profilare caută pe aceeași pagină două exemple de diez cu cerneală independentă și același număr de brațe libere directe pe contur. Un exemplu concurent de becar sau bemol cu aceeași structură oprește propunerea. Numărul de brațe selectează ipoteze condiționale. Nu există obligația ca orice diez să aibă această formă. Motorul verifică cerneala continuă, hârtia din interior, ordinea față de cap și bare, legătura reciprocă la tijă și concurența pentru fiecare capăt. Portativele rămân intacte.
+
+| Indicator V1 | Etapa 224 | Etapa 225 |
+| --- | ---: | ---: |
+| Diezi simpli identificați | 115/185 | 117/185 |
+| Relații de alterație confirmate | 189/319 | 191/319 |
+| Relații cu tip confirmat | 177/319 | 179/319 |
+| Grupuri cu toate alterațiile legate | 59/130 | 60/130 |
+| Grupuri cu toate tipurile | 54/130 | 55/130 |
+| Grupuri structural complete cu trasee | 375/471 | 375/471 |
+
+Am comparat individual înregistrările anterioare cu cele noi. Toate cele 189 sunt identice. Pe W27 apare un diez prin cerneala capului, pe W38 unul prin centru. Ambele au intersecție univocă, dar numai parțială, cu masca semnului. Rămân 57 de diezi fără semn cu cap prezent, cinci asocieri deschise și șase capete absente. Pe toate clasele sunt 12 legături fără tip, 128 lipsă și zero asocieri greșite, duplicate sau neverificate în proiecția evaluată. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Propunerile nu certifică înălțimea finală sau exportul.
+
+La ascunderea individuală din intrarea double-sharp, `node integral/score-grid-omission-audit.js --chord-ink` regăsește 41/112 diezi față de 14/112 anterior, zero confuzii și zero recuperări pentru celelalte clase. Fără niciun exemplu păstrat, etapa nu recuperează nicio legătură ascunsă din cele 183.
+
+În primul experiment cu două exemple păstrate pe pagină, o propunere pe W38 intersecta doi diezi vecini. Un capăt era comun unor contururi căutate pentru note diferite. După excluderea revendicărilor concurente, `node integral/score-direct-ports-audit.js` verifică perechile folosite de propunerile noi și prima pereche independentă pentru fiecare număr de brațe eligibil pe fiecare pagină. În 12 experimente apar 398 de omisiuni cumulate, 74 de recuperări și 15 alte propuneri corecte, fără erori observate. Același simbol poate participa în mai multe experimente. Aceste rezultate nu se adună la scorul pe paginile intacte.

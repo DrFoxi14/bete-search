@@ -312,10 +312,12 @@ node integral/score-loop-arms-audit.js
 node integral/score-double-sharp-test.js
 node integral/score-double-sharp-audit.js
 node integral/score-chord-ink-test.js
+node integral/score-direct-ports-test.js
 node integral/score-chord-ink-audit.js
 node integral/score-beam-interior-test.js
 node integral/score-beam-interior-audit.js
 node integral/page-accidentals-audit.js --review
+node integral/score-direct-ports-audit.js
 node integral/score-sign-cardinality-audit.js
 node integral/score-sign-comparison-audit.js
 node integral/score-grid-omission-audit.js
