@@ -1089,3 +1089,9 @@ node integral/pen-chord-gaps-audit.js
 Pe W46, portativul 5, pen-row-contour adaugă două capete fără tijă (208 și 237) fără detecții false noi. Dintre cele 22 de note întregi rămân cinci omise și două cu tijă atribuită. În intervalul 4–3 suprapunerea împiedică ordonarea monofonică. Ambele durate rămân deschise.
 
 Pe W48, pentru fiecare dintre cele trei contururi între portative, comparația cu intervalele vecine admite o lectură pe portativul inferior, în acord cu adnotarea. Rezultatul depinde de ipoteza egalității duratelor. Motorul păstrează ambiguitatea. Cele nouă comparații ritmice rămân identice. Verificarea se reproduce cu `node integral/pen-whole-contour-audit.js pen-row-contour`.
+
+### Contururi între două rânduri
+
+Pe W48, pen-space-contour adaugă capetele 132 și 134. Ambele au câte o singură plasare condiționată între separatori consecutivi verificați, fără altă notă sau pauză adnotată în interval. În primul caz presupunem că tija 142 fără cap rămâne între barele 32 și 36. În al doilea presupunem că semnul 39 este bară. Păstrăm rezultatul blocat și consemnăm ipoteza în fiecare alternativă. Nicio durată nu este înscrisă în graf.
+
+Dintre cele 22 de note întregi, 17 au acum localizare fără tijă, două au tijă atribuită și trei lipsesc. Cele 20 de întreruperi ale traseelor invalidează fiecare propunerea corespunzătoare. Cele nouă comparații ritmice nu înregistrează schimbări. Testele se rulează cu `node integral/pen-space-contour-test.js`, `node integral/score-local-test.js` și `node integral/pen-whole-contour-audit.js pen-space-contour`.

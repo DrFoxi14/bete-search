@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const stage=process.argv[2]||'pen-whole-contour'
-assert(['pen-whole-contour','pen-row-contour'].includes(stage))
+assert(['pen-whole-contour','pen-row-contour','pen-space-contour'].includes(stage))
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
@@ -35,10 +35,11 @@ for(const page of pages){
 		else if(h.stems.length)counts.withStem++
 		else counts.withoutStem++
 	}
-	if(stage==='pen-row-contour'&&b.relations.heads.some(h=>h.source==='pen-whole-contour')){
+	if(stage!=='pen-whole-contour'&&b.relations.heads.some(h=>h.source==='pen-whole-contour')){
 		const system=read('score-'+stage+'/'+page+'.systemBars').model
 		const branch=system.contours
 		for(const {head,choices} of branch.domains){
+			if(choices.length<3)continue
 			const n=byId.get(new Map(t.heads).get(head))
 			const trials=branch.adjacency.trials.filter(q=>q.head===head)
 			const supported=[]

@@ -57,3 +57,30 @@ console.log('Local order, duration constraints and voice alternatives passed')
 	model.open.push({reason:'ownership',staff:0,ref:9,range:[2,2]})
 	assert.equal(run().status,'no-neighbor')
 }
+{
+	const staves=[{id:0}],barlines=[0,1,2].map(id=>({id,U:id*10,staves:[0],hypothesis:id===1}))
+	const heads=[{id:7,staves:[0],stems:[],hypothesis:true,source:'pen-space-contour'}]
+	const stem={id:9,staff:0,x1:0,x2:0,y1:13,y2:17,heads:[],beams:[]}
+	const r={staves,barlines,heads,stems:[stem],frame:{d:[0,1]},signals:[{source:'pen-bar-choice',staff:0,bar:1}]}
+	const model={unit:'2',vars:[],independent:[],open:[{reason:'head-ownership',staff:0,ref:7,range:[5,5]},
+		{reason:'bar-or-note',staff:0,ref:1,range:[9,11]},
+		...['unplaced','chord-ownership'].map(reason=>({reason,staff:0,ref:9,range:null}))]}
+	const run=()=>{
+		const result=local(r,model)
+		assert(result.contours.unresolved.blocked.length)
+		assert.equal(result.sides.length,0)
+		return result.contours.domains[0].choices[1]
+	}
+	assert.deepEqual(run().assumptions,[{reason:'separator',bar:1},{reason:'unplaced-stem-stays-in-its-interval',stem:9,bars:[1,2]}])
+	assert.equal(run().placements[0].total,'8')
+	for(const y of [5,10,20,21,NaN]){
+		stem.y1=y
+		assert.deepEqual(run().placements,[])
+	}
+	stem.y1=13
+	stem.beams=[4]
+	assert.deepEqual(run().placements,[])
+	stem.beams=[]
+	r.signals=[]
+	assert.deepEqual(run().placements,[])
+}

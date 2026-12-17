@@ -6,8 +6,30 @@ const times=s=>[...new Set(s.options.map(o=>o.ticks))].sort((a,b)=>BigInt(a)<Big
 
 // Consecutive physical boundaries on each staff. No inferred page edges,
 // pickups, missing bars or bar membership from a neighbouring staff.
+function emptyBranch(r,bars,interval){
+	if(!interval?.reasons.includes('empty')||interval.events.length||
+		interval.reasons.some(v=>!['empty','open-ownership'].includes(v)))return null
+	const assumptions=new Map(),{staff,open}=interval
+	for(const o of open){
+		if(o.staff!==staff)return null
+		if(o.reason==='bar-or-note'&&interval.bars.includes(o.ref)&&bars.some(b=>b.id===o.ref&&b.hypothesis)&&
+			r.signals?.some(t=>t.source==='pen-bar-choice'&&t.staff===staff&&t.bar===o.ref)){
+			assumptions.set('bar'+o.ref,{reason:'separator',bar:o.ref})
+			continue
+		}
+		if(!['unplaced','chord-ownership'].includes(o.reason)||o.range!=null)return null
+		const stem=r.stems?.find(t=>t.id===o.ref&&t.staff===staff)
+		if(!stem||stem.heads.length||stem.beams.length||stem.beamCount||!r.frame?.d)return null
+		const [x,y]=r.frame.d
+		const ends=[stem.x1*x+stem.y1*y,stem.x2*x+stem.y2*y]
+		const i=bars.findIndex((b,j)=>j>0&&ends.every(u=>bars[j-1].U<u&&u<b.U))
+		if(i<1||bars[i-2]?.U===bars[i-1].U||bars[i+1]?.U===bars[i].U||interval.bars[0]===bars[i-1].id)return null
+		assumptions.set('stem'+o.ref,{reason:'unplaced-stem-stays-in-its-interval',stem:o.ref,bars:[bars[i-1].id,bars[i].id]})
+	}
+	return [...assumptions.values()]
+}
 function local(r,m){
-	const contours=(r.heads||[]).filter(h=>['pen-whole-contour','pen-row-contour'].includes(h.source)&&h.hypothesis&&!h.stems.length)
+	const contours=(r.heads||[]).filter(h=>['pen-whole-contour','pen-row-contour','pen-space-contour'].includes(h.source)&&h.hypothesis&&!h.stems.length)
 	if(!contours.length)return intervals(r,m)
 	// Preserve the unresolved model. The ordered baseline is conditional on
 	// none of these contours being events. Each head has ONE choice of owner.
@@ -39,7 +61,9 @@ function local(r,m){
 			const side=baseline.sides.find(s=>s.staff===staff&&s.bars.every((v,i)=>choice.bars[i]===v))
 			if(!side){
 				const empty=baseline.blocked.find(s=>s.staff===staff&&s.bars.every((v,i)=>choice.bars[i]===v))
-				if(empty?.reasons.length===1&&empty.reasons[0]==='empty'){
+				const assumptions=emptyBranch(r,bars,empty)
+				if(assumptions){
+					if(assumptions.length)choice.assumptions=assumptions
 					choice.placements.push({option:null,index:0,onset:'0',total:String(ticks)})
 				}
 				continue
@@ -72,7 +96,7 @@ function compareContours(baseline,domains){
 			witnesses:neighbors.map(s=>({bars:s.bars,options:s.options.flatMap((o,i)=>o.ticks===total?[i]:[])}))
 		}))
 		const status=!neighbors.length?'no-neighbor':support.some(t=>t.witnesses.every(w=>w.options.length))?'compatible':'conflict'
-		trials.push({head,staff:choice.staff,bars:choice.bars,status,support})
+		trials.push({head,staff:choice.staff,bars:choice.bars,status,support,...(choice.assumptions?{assumptions:choice.assumptions}:{})})
 	}
 	return {assumptions:['other-contours-unassigned','local-monophony','complete-adjacent-measures','constant-duration'],trials}
 }
