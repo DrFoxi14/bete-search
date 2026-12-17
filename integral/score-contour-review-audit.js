@@ -66,6 +66,7 @@ for(const page of pages){
 	result.repeatedLoop=require('./score-repeated-loop').review(require('./score-review-graph').withFrameFace(final,result,im),im)
 	result.forkSharp=require('./score-fork-sharp').review(require('./score-review-graph').withRepeatedLoop(final,result,im),im)
 	result.paperOwner=require('./score-paper-owner').review(require('./score-review-graph').withForkSharp(final,result,im),im)
+	result.opposedTails=require('./score-opposed-tails').review(require('./score-review-graph').withPaperOwner(final,result,im),im)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

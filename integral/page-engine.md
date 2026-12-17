@@ -278,3 +278,5 @@ Barele suplimentare se află în proiecția de verificare. Nu primesc o coordona
 ## Legături prin celule de hârtie după etapa 208
 
 În proiecția cumulată, `review.paperOwner` adaugă 18 legături fără să schimbe tipul semnelor existente. Dintre cele 319 legături de referință, 113 sunt confirmate. Pentru 93 tipul semnului este corect, iar pentru 20 rămâne deschis. Din 130 de grupuri cu alterații, 39 au structura și toate legăturile complete, iar 34 au și toate tipurile corecte. Aceste rezultate măsoară asocieri vizuale condiționate. Nicio pagină nu este certificată integral.
+
+Etapa 209 adaugă review.opposedTails după review.paperOwner. Proiecția păstrează legăturile existente și adaugă tipul condiționat de becar cu rădăcinile, bucla și vârfurile martor. Nu modifică imaginea, portativele, redarea sau exportul.

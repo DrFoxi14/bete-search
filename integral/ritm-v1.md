@@ -2020,3 +2020,23 @@ Pe cele 15 pagini apar 18 legături noi pe 11 pagini. Dintre ele, 15 au tipul co
 Proiecția are 113 legături confirmate din 319, cu 93 de tipuri corecte și 20 nedecise. Zero proprietari greșiți, tipuri greșite, duplicate sau legături neverificabile în auditul V1. Rămân 206 legături neacoperite, dintre care 15 fără cap localizat, 166 fără semn detectat și 25 cu semn detectat dar neatribuit. Cinci grupuri cu grinzi au acum toate legăturile cu alterațiile, iar patru dintre ele au și toate tipurile corecte. Nicio legătură nu autorizează singură schimbarea înălțimii în redare.
 
 După etapa 207 se rulează node integral/pen-paper-owner-test.js, node integral/score-paper-owner-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
+
+### Etapa 209 — Becari cu extremități ramificate
+
+O buclă simplă are două rădăcini ordonate în cadrul portativului. Toate vârfurile libere ale primului arbore preced bucla pe normala portativului, iar cele ale celui de-al doilea o urmează. O ramificare terminală conservă separarea. Orice masă incidentă, contact extern în afara portativului sau vârf ocupat lasă cazul deschis. Verificarea se aplică numai semnelor ambigue deja legate de cap. Este o dovadă condiționată de graful extras, deoarece un diez fragmentat ar putea pierde ramuri.
+
+Pe V1 două tipuri suplimentare sunt corecte. Rămân 18 tipuri deschise din 113 legături confirmate și 206 legături lipsă. Numărul de grupuri cu structură completă și cu toate alterațiile corecte trece de la 34 la 35 din 130. Cele 201 retrageri individuale de pixeli pe graf fix retrag fiecare concluzia vizată. Inventarul duratelor și rezultatele celor trei modele ritmice rămân identice.
+
+Rulare după etapa 208 cu node integral/pen-opposed-tails-test.js, node integral/score-opposed-tails-audit.js, node integral/page-accidentals-audit.js --review, node integral/score-duration-inventory.js și node integral/page-group-coverage.js --review.
+
+### Diagnostic separat al diezilor lipsă
+
+Comanda node integral/page-sharp-cells-audit.js folosește măștile exclusiv pentru evaluare. Cele 98 de relații lipsă din categoria noMark pentru diez corespund la 97 de semne distincte. Pe W46 semnul 548 are două legături de referință, cu 97 și 98. O regulă care cere un singur cap per semn trebuie să lase această situație deschisă.
+
+| Hârtie în interiorul dreptunghiului de referință | Fără ciclu local | Cu ciclu local |
+|---|---:|---:|
+| Cel puțin o celulă cu toată frontiera în mască | 40 | 41 |
+| Celule cu frontieră parțial în afara măștii | 4 | 5 |
+| Fără celulă închisă | 7 | 0 |
+
+Ciclul local cere ca fiecare muchie a nucleului unei fețe să aibă cel puțin un capăt în mască. În 44 de cazuri există o celulă în raster fără un astfel de ciclu. Această diferență justifică verificarea contururilor originale. O celulă poate fi produsă inclusiv de o intersecție cu portativul și singură nu stabilește tipul semnului.

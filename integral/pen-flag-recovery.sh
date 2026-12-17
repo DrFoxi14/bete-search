@@ -293,6 +293,8 @@ node integral/pen-fork-sharp-test.js
 node integral/score-fork-sharp-audit.js
 node integral/pen-paper-owner-test.js
 node integral/score-paper-owner-audit.js
+node integral/pen-opposed-tails-test.js
+node integral/score-opposed-tails-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js

@@ -8,7 +8,7 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {pixels}=require('./gap-mass')
 const review=process.argv.includes('--review')
-const stages=review?['gap-dot','paper-owner']:['shaft-turn','row-contact']
+const stages=review?['gap-dot','opposed-tails']:['shaft-turn','row-contact']
 const reports=[]
 const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat'}
 function indexSigns(r,g,trace,marks){

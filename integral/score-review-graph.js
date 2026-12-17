@@ -80,7 +80,10 @@ function withRepeatedLoop(input,review,im){
 function withForkSharp(input,review,im){
 	return require('./score-fork-sharp').project(withRepeatedLoop(input,review,im),review.forkSharp)
 }
-function project(input,review,im){
+function withPaperOwner(input,review,im){
 	return require('./score-paper-owner').project(withForkSharp(input,review,im),review.paperOwner)
 }
-module.exports={project,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-opposed-tails').project(withPaperOwner(input,review,im),review.opposedTails)
+}
+module.exports={project,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

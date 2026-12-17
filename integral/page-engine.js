@@ -198,6 +198,7 @@ function processPage(graph,im,onStage){
 	review.repeatedLoop=require('./score-repeated-loop').review(require('./score-review-graph').withFrameFace(input,review,im),im)
 	review.forkSharp=require('./score-fork-sharp').review(require('./score-review-graph').withRepeatedLoop(input,review,im),im)
 	review.paperOwner=require('./score-paper-owner').review(require('./score-review-graph').withForkSharp(input,review,im),im)
+	review.opposedTails=require('./score-opposed-tails').review(require('./score-review-graph').withPaperOwner(input,review,im),im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)
