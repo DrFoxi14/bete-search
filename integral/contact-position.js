@@ -16,6 +16,42 @@ function bracket(row,lines,lo,hi){
 		if(left&&right)return [left,right]
 	}
 }
+// Recheck the four-connected paper component against the original image.
+// Do not use a graph face after its ink boundary has opened.
+function sealed(face,im){
+	const w=im.width,points=new Set()
+	for(const [y,x,z] of face.runs){
+		if(y<=0||y>=im.height-1||x<=0||z>=w-1)return false
+		for(let i=x;i<=z;i++)points.add(y*w+i)
+	}
+	if(!points.size)return false
+	const seen=new Set([points.values().next().value])
+	for(const p of seen){
+		if(im.v[p])return false
+		for(const j of [p-1,p+1,p-w,p+w]){
+			if(im.v[j])continue
+			if(!points.has(j))return false
+			seen.add(j)
+		}
+	}
+	return seen.size===points.size
+}
+// A point alone only locates a band, never one staff step. An ink
+// sample or an enclosed paper face must support the observation.
+function band(h,rows,ranges,faces,im,U,V){
+	const p=[h.x,h.y],u=U(p),v=V(p)
+	const x=Math.round(h.x),y=Math.round(h.y)
+	if(!Number.isFinite(u+v)||x<0||y<0||x>=im.width||y>=im.height)return
+	const levels=rows.map(t=>t.a+t.b*u)
+	if(levels.some((t,i)=>!Number.isFinite(t)||i&&t<=levels[i-1]))return
+	const row=levels.findIndex(t=>t>=v)-1
+	if(row<0||v===levels[row+1])return
+	const sides=rows.slice(row,row+2).map(t=>bracket(t,ranges,u,u))
+	if(!sides.every(Boolean))return
+	if(im.v[y*im.width+x])return {row,sides,point:p,kind:'ink'}
+	const cells=faces.filter(f=>f.runs.some(([j,l,r])=>y===j&&l<=x&&x<=r))
+	if(cells.length===1&&sealed(cells[0],im))return {row,sides,point:p,kind:'paper',face:cells[0].id}
+}
 function review(input,im){
 	const {relations:r,res:{graph:g,lines}}=input,{d,n}=r.frame
 	const U=([x,y])=>x*d[0]+y*d[1],V=([x,y])=>x*n[0]+y*n[1]
@@ -75,6 +111,13 @@ function review(input,im){
 				space={row:i,sides:[a.sides,b.sides],...(m?{mass:m.id}:{branch})}
 			}
 		}
+		if(!indices.length&&!space){
+			const site=band(h,staff.rows,ranges,g.faces||[],im,U,V)
+			if(site){
+				const line=2*site.row
+				heads.push({head:h.id,staff:h.staff,indices:[line,line+1,line+2],band:site,support:[],unassigned:true})
+			}
+		}
 		if(indices.length||space)heads.push({head:h.id,staff:h.staff,indices:space?[2*space.row+1]:indices,
 			...(space?{space}:{}),support:base,unassigned:true})
 	}
@@ -91,4 +134,4 @@ function review(input,im){
 	return {heads,chords,conditional:true,reconstructed:false,
 		assumptions:['correct-head-ownership','complete-core-or-adjacent-row','no-ledger-extension']}
 }
-module.exports={review,bracket}
+module.exports={review,bracket,sealed,band}

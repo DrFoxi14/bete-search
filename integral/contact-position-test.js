@@ -45,3 +45,19 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]])for(const parity of [1,-1]){
 	im.v[index(xy(0,4))]=0
 	assert(!run().heads.some(t=>t.head===1&&t.indices.length===1))
 }
+const {sealed,band}=require('./contact-position')
+const im={width:9,height:9,v:new Uint8Array(81).fill(1)}
+const face={id:6,runs:[[3,3,5],[4,3,5],[5,3,5]]}
+for(const [y,x,z] of face.runs)for(let i=x;i<=z;i++)im.v[y*9+i]=0
+const ranges=new Map([0,1].map(id=>[id,{left:{u:1},right:{u:7}}]))
+const rows=[{a:2,b:0,lineIds:[0]},{a:6,b:0,lineIds:[1]}]
+const query=(x,y)=>band({x,y},rows,ranges,[face],im,p=>p[0],p=>p[1])
+assert(sealed(face,im))
+assert.equal(query(4,4).face,6)
+assert.equal(query(2,4).kind,'ink')
+assert.equal(query(4,6),undefined)
+assert.equal(query(4,7),undefined)
+im.v[9*4+2]=0
+assert.equal(query(4,4),undefined)
+ranges.delete(0)
+assert.equal(query(6,4),undefined)

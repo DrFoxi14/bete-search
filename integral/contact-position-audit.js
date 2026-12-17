@@ -5,12 +5,12 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {parse}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
-const {review}=require('./contact-position')
+const {review,sealed}=require('./contact-position')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 const totals={pages:0,main:0,small:0,covered:0,unique:0,prior:0,gained:0,stale:0,
 	unmatched:0,unmatchedUnique:0,ledger:0,ledgerUnique:0,staffConflict:0,
-	pairs:0,comparable:0,exact:0,continuations:0,cuts:0}
+	pairs:0,comparable:0,ordered:0,exact:0,bands:{ink:0,paper:0,small:0,unmatched:0,opened:0},continuations:0,cuts:0}
 const reports=[]
 for(const page of pages){
 	const input=read(src+'/'+page),before=JSON.stringify(input),g=input.res.graph
@@ -27,6 +27,24 @@ for(const page of pages){
 		const old=saved.position.heads.find(p=>p.head===h.id&&p.staff===h.staff)
 		const n=byId.get(mapping.get(h.id))
 		if(t)assert(t.staff===h.staff&&t.unassigned)
+		if(t?.band){
+			const {row,kind,sides,face}=t.band
+			assert.deepEqual(t.indices,[row*2,row*2+1,row*2+2])
+			assert(!t.support.length&&!t.space)
+			const u=h.x*input.relations.frame.d[0]+h.y*input.relations.frame.d[1]
+			assert(sides.every(([l,r])=>l.u<u&&u<r.u))
+			if(!n)totals.bands.unmatched++
+			if(kind==='paper'){
+				const f=g.faces.find(f=>f.id===face)
+				assert(sealed(f,im))
+				const [y,x]=f.runs[0],k=y*im.width+x-1
+				const opened={...im,v:im.v.slice()}
+				assert(opened.v[k])
+				opened.v[k]=0
+				assert(!sealed(f,opened))
+				totals.bands.opened++
+			}
+		}
 		if(!n){
 			totals.unmatched++
 			if(single)totals.unmatchedUnique++
@@ -45,6 +63,10 @@ for(const page of pages){
 		const truth=row!==-1?row*2:space*2-1
 		positions.set(h.id,truth)
 		totals[n.cls.endsWith('Small')?'small':'main']++
+		if(t?.band){
+			totals.bands[t.band.kind]++
+			if(n.cls.endsWith('Small'))totals.bands.small++
+		}
 		if(t){
 			totals.covered++
 			assert(t.indices.includes(truth),page+'/'+h.id)
@@ -75,6 +97,7 @@ for(const page of pages){
 		if(a===undefined||b===undefined)continue
 		totals.comparable++
 		assert(q.deltas.includes(a-b))
+		if(q.deltas.every(d=>d<0)||q.deltas.every(d=>d>0))totals.ordered++
 		if(q.deltas.length===1)totals.exact++
 	}
 	if(cuts.length){
