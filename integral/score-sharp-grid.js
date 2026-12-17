@@ -3,7 +3,7 @@ const {witness}=require('./sharp-branches')
 const {candidates}=require('./sharp-crossings')
 const {pixels}=require('./gap-mass')
 const {distinct}=require('./page-cell-profile')
-function owner(r,st,body,core){
+function owner(r,st,body,core,supports,column=false){
 	const {d,n}=r.frame
 	const U=p=>p.x*d[0]+p.y*d[1],V=p=>p.x*n[0]+p.y*n[1]
 	const staff=st.id,rows=st.rows
@@ -15,14 +15,46 @@ function owner(r,st,body,core){
 	if(!prior||!first||U(first)<=hi||first.stems.length!==1)return
 	const stem=r.stems.find(s=>s.staff===staff&&s.id===first.stems[0])
 	if(!stem?.heads.includes(first.id))return
-	const chord=hs.filter(h=>stem.heads.includes(h.id))
+	let chord=hs.filter(h=>stem.heads.includes(h.id))
 	if(chord.length!==stem.heads.length||chord.some(h=>h.stems.length!==1||h.stems[0]!==stem.id))return
+	if(column){
+		// Different stems may occupy one reading position. Require a common
+		// intersection, not just a chain of overlapping head projections.
+		let left=-Infinity,right=Infinity,extent=-Infinity
+		chord=[]
+		for(const h of hs.slice(hs.indexOf(first))){
+			const m=supports?.get(h.id)
+			if(!m){
+				if(U(h)<=extent)return
+				break
+			}
+			let l=Infinity,u=-Infinity
+			for(const [y,x,z] of m.runs){
+				const a=U({x,y}),b=U({x:z,y})
+				l=Math.min(l,a,b)
+				u=Math.max(u,a,b)
+			}
+			if(l>extent&&chord.length)break
+			left=Math.max(left,l)
+			right=Math.min(right,u)
+			extent=Math.max(extent,u)
+			if(left>=right)return
+			chord.push(h)
+		}
+		const stems=new Set(chord.map(h=>h.stems[0]))
+		if(stems.size<2)return
+		for(const id of stems){
+			const s=r.stems.find(t=>t.staff===staff&&t.id===id)
+			if(!s||s.heads.some(i=>!chord.some(h=>h.id===i)))return
+		}
+	}
 	const end=U(chord.at(-1))
 	if(hs.some(h=>!chord.includes(h)&&lo<=U(h)&&U(h)<=end))return
 	for(const b of r.barlines.filter(t=>t.staves.includes(staff))){
 		const span=Number.isFinite(b.U)?[b.U]:[U({x:b.x1,y:b.y1}),U({x:b.x2,y:b.y2})]
 		if(!span.every(Number.isFinite)||Math.min(...span)<=end&&Math.max(...span)>=lo)return
 	}
+	const through=new Map()
 	const inside=chord.filter(h=>{
 		const j=rows.findIndex(t=>t.a+t.b*U(h)>=V(h))
 		const k=j<0?rows.length-1:Math.max(1,j)
@@ -31,10 +63,28 @@ function owner(r,st,body,core){
 		const space=p=>b.a-a.a+(b.b-a.b)*U(p)
 		if(space(h)<=0||core.some(p=>space(p)<=0))return false
 		const signs=core.map(p=>offset(p)*space(h)-offset(h)*space(p))
-		return signs.some(v=>v<0)&&signs.some(v=>v>0)
+		if(signs.some(v=>v<0)&&signs.some(v=>v>0))return true
+		const mass=supports?.get(h.id)
+		if(!mass)return false
+		let lo=Infinity,hi=-Infinity
+		for(const p of core){
+			const v=offset(p,a)/space(p)
+			lo=Math.min(lo,v)
+			hi=Math.max(hi,v)
+		}
+		for(const [y,x,z] of mass.runs)for(let i=x;i<=z;i++){
+			const p={x:i,y}
+			if(space(p)<=0)continue
+			const v=offset(p,a)/space(p)
+			if(lo<v&&v<hi){
+				through.set(h.id,mass.id)
+				return true
+			}
+		}
+		return false
 	})
 	if(inside.length===1&&!r.links.accidentalHead.some(q=>q.head===inside[0].id))
-		return {head:inside[0].id,staff,stem:stem.id,prior:prior.id}
+		return {head:inside[0].id,staff,stem:inside[0].stems[0],prior:prior.id,...(column?{column:chord.map(h=>h.id)}:{}),...(through.has(inside[0].id)?{headInk:through.get(inside[0].id)}:{})}
 }
 function review(input,im){
 	const {relations:r,res:{graph:g}}=input,existing=[],open=[]

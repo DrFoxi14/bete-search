@@ -25,6 +25,11 @@ for(const page of pages){
 	assert.deepEqual(r.links.accidentalHead.slice(0,previous.links.accidentalHead.length),previous.links.accidentalHead)
 	assert.deepEqual(r.symbols.slice(0,previous.symbols.length),previous.symbols.map(s=>{
 		const next=r.symbols.find(t=>t.id===s.id)
+		if(next.islandProof){
+			assert.equal(s.kind,'semn-nedecis')
+			assert.equal(next.islandProof.reuse,s.id)
+			return {...s,kind:next.islandProof.kind,hypothesis:true,islandProof:next.islandProof}
+		}
 		if(next.signOrder){
 			assert.equal(s.kind,'becar-sau-diez')
 			return {...s,kind:next.signOrder.kind,hypothesis:true,signOrder:next.signOrder}

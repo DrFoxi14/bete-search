@@ -2338,3 +2338,20 @@ Pe W05 s-a recuperat un bemol cu bucla deschisă, pe W38 un diez fără celulă 
 Rămân șase relații fără tip, 122 de relații absente și zero tipuri sau proprietari greșiți, duplicate sau asocieri neverificate în proiecția evaluată. Cele 45 de comparații ale solverului și inventarul duratelor sunt identice. Pe W05 se completează inventarul de alterații al unui grup. Exportul muzical rămâne neschimbat.
 
 La ascunderea simultană a celor 193 de semne și legături de intrare, detectorul regăsește patru din cele 15 izolate cunoscute anterior. Varianta inițială regăsea unul. Nouă dintre cele 15 aveau graf fără zone compacte. Acest test păstrează graful de cerneală, notele și celelalte simboluri. Cele patru recuperări din test nu se adună la câștigul pe paginile intacte.
+
+### Etapa 231 — Cerneală compactă și mai multe tije în dreptul unei alterații
+
+Proiecția condițională păstrează portativul și toate traseele. Într-un desen izolat cu o singură zonă compactă urmărim capetele libere, punctele de intrare și hârtia închisă între ele. Refolosim un simbol neclasificat numai când coincid toate muchiile și toate zonele compacte. Pentru capul notei verificăm și cerneala proprie când centrul cade în afara nivelurilor semnului. La mai multe tije cerem o intersecție comună a proiecțiilor capetelor în direcția citirii, acorduri întregi și un singur cap compatibil. Acest test nu stabilește simultaneitatea muzicală.
+
+| V1, 15 pagini | Etapa 230 | Etapa 231 |
+|---|---:|---:|
+| Legături confirmate | 197/319 | 200/319 |
+| Tip și cap corecte | 191/319 | 194/319 |
+| Semne izolate nelocalizate cu cap cunoscut | 11 | 8 |
+| Grupuri cu toate alterațiile legate | 63/130 | 65/130 |
+| Grupuri cu toate tipurile | 60/130 | 62/130 |
+| Grupuri structural complete cu trasee | 375/471 | 375/471 |
+
+Toate cele 197 de înregistrări vechi coincid individual. W05 #522 este un bemol al cărui nivel intersectează cerneala capului. W37 #548 este un becar reutilizat. W40 #468 este un diez în fața a trei capete pe două tije. Cele șapte semne ale etapei de componente izolate, inclusiv cele patru anterioare, coincid integral cu măștile și relațiile de referință. Zero tipuri sau proprietari greșiți, duplicate sau legături neverificate. Rămân 119 legături absente și șase tipuri nerezolvate. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Exportul nu se schimbă.
+
+Dintre 96 de relații de becar, 55 au tip și cap corecte, cinci au doar capul corect, 28 nu au semn localizat, șapte nu au cap și una este deschisă. La W40 #480 trăsăturile depășesc intersecțiile, producând patru capete libere. La W40 #501 capetele de note și tija reciprocă sunt atribuite unor portative diferite. Numărul de capete libere descrie o variantă de desen, nu definește identitatea unui becar. Nu deducem tipul sau vocea prin simpla asemănare.

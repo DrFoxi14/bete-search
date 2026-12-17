@@ -58,27 +58,83 @@ function shape(g,b,frame,holes){
 			return {kind:'diez',via:holes.length?'crossings':'open-crossings'}
 	}
 }
+// A compact region can connect the ends without an explicit graph edge.
+// Preserve all its contacts and require the complete paper interior to
+// lie between the two distinct attachment levels.
+function compact(g,b,frame,holes){
+	if(b.masses.length!==1||!holes.length)return
+	const mass=g.masses[b.masses[0]],sites=new Set(mass.nodes)
+	const tips=b.nodes.filter(i=>g.nodes[i].kind==='end')
+	if(![2,8].includes(tips.length)||tips.some(i=>sites.has(i)))return
+	const es=b.edges.map(i=>g.edges[i])
+	const coord=([a,c])=>v=>a*v.x+c*v.y
+	const U=coord(frame.d),V=coord(frame.n)
+	tips.sort((a,c)=>V(g.nodes[a])-V(g.nodes[c]))
+	const roots=[]
+	for(const tip of tips){
+		const incident=es.filter(e=>e.a===tip||e.b===tip)
+		if(incident.length!==1)return
+		const [e]=incident
+		roots.push(e.a+e.b-tip)
+	}
+	const reached=new Set(sites)
+	for(const v of reached)for(const e of es)if(e.a===v||e.b===v)reached.add(e.a+e.b-v)
+	if(!b.nodes.every(v=>reached.has(v))||!mass.nodes.every(i=>b.nodes.includes(i)))return
+	if(tips.length===8){
+		// Two lateral pairs flank the other four ends. The central
+		// paper must be enclosed between the two remaining pairs.
+		const ordered=tips.map(i=>g.nodes[i]).sort((a,c)=>U(a)-U(c))
+		if(!(U(ordered[1])<U(ordered[2])&&U(ordered[5])<U(ordered[6])))return
+		const [a,b,c,d]=ordered.slice(2,6).sort((a,c)=>V(a)-V(c))
+		if(!(V(b)<V(c)&&Math.max(U(a),U(b))>Math.min(U(c),U(d))&&
+			Math.max(U(c),U(d))>Math.min(U(a),U(b))))return
+		if(!holes.every(h=>h.every(t=>V(b)<V(t)&&V(t)<V(c)&&U(ordered[1])<U(t)&&U(t)<U(ordered[6]))))return
+		return {kind:'diez',via:'compact-crossings',tips,roots}
+	}
+	const [a,c]=tips.map(i=>g.nodes[i]),[p,q]=roots.map(i=>g.nodes[i])
+	if(!(U(a)<U(c)&&U(p)<U(q)&&V(a)<V(p)&&V(q)<V(c)))return
+	if(!holes.every(h=>h.every(t=>V(p)<V(t)&&V(t)<V(q))))return
+	if(!holes.some(h=>h.some(t=>U(p)<U(t)&&U(t)<U(q))))return
+	return {kind:'becar',via:'compact',tips,roots}
+}
+const overlap=(s,b)=>s.edges?.some(i=>b.edges.includes(i))||s.masses?.some(i=>b.masses.includes(i))
+const same=(a,b)=>a.length===b.length&&a.every(i=>b.includes(i))
+function reusable(s,b){
+	return s.kind==='semn-nedecis'&&same(s.edges||[],b.edges)&&same(s.masses||[],b.masses)
+}
 function review(input,im){
 	const {relations:r,res:{graph:g}}=input
 	const {groups,labels}=islands(g,im)
 	const rows=new Set(r.staves.flatMap(t=>t.rows.flatMap(y=>y.lineIds)))
-	const open=[]
+	const supports=require('./chord-ink-search').supports(g,r)
+	for(const [id,m] of supports)if(!m||m.runs.some(([y,x,z])=>im.v.subarray(y*im.width+x,y*im.width+z+1).includes(0)))supports.delete(id)
+	const open=[],extra=[]
 	for(const b of groups){
-		if(b.border||b.split||!b.edges.length||b.masses.length||b.edges.some(i=>g.edges[i].lineIds.some(j=>rows.has(j))))continue
-		if(r.symbols.some(s=>s.edges?.some(i=>b.edges.includes(i))))continue
+		if(b.border||b.split||!b.edges.length||b.masses.length>1||b.edges.some(i=>g.edges[i].lineIds.some(j=>rows.has(j))))continue
+		const used=r.symbols.filter(s=>overlap(s,b))
+		if(used.length&&!(used.length===1&&reusable(used[0],b)))continue
+		if(b.masses.some(i=>g.masses[i].runs.some(([y,x,z])=>im.v.subarray(y*im.width+x,y*im.width+z+1).includes(0))))continue
 		if(!b.edges.every(i=>g.edges[i].points.every(([x,y])=>im.v[Math.round(y)*im.width+Math.round(x)])))continue
 		const vs=b.nodes.map(i=>g.nodes[i])
 		if(!vs.some(t=>t.kind==='end')||!vs.some(t=>t.kind!=='end'))continue
 		const body=inspect(b,labels,im)
 		if(!body)continue
-		const sign=shape(g,b,r.frame,body.holes)
+		const sign=b.masses.length?compact(g,b,r.frame,body.holes):shape(g,b,r.frame,body.holes)
 		if(!sign)continue
-		const core=body.holes[0]||vs
-		const matches=r.staves.map(st=>owner(r,st,body.ink,core)).filter(Boolean)
+		const core=body.holes.length?body.holes.flat():vs
+		let matches=r.staves.map(st=>owner(r,st,body.ink,core)).filter(Boolean)
+		if(!matches.length)matches=r.staves.map(st=>owner(r,st,body.ink,core,supports)).filter(Boolean)
+		if(!matches.length)matches=r.staves.map(st=>owner(r,st,body.ink,core,supports,true)).filter(Boolean)
 		if(matches.length!==1)continue
-		open.push({...sign,...matches[0],edges:b.edges,masses:b.masses,seed:b.seed,size:b.size})
+		if(used.length&&used[0].staff!==matches[0].staff)continue
+		const q={...sign,...matches[0],edges:b.edges,masses:b.masses,seed:b.seed,size:b.size}
+		if(used.length)q.reuse=used[0].id
+		if(b.masses.length||used.length||q.column||q.headInk!==undefined)extra.push(q)
+		else open.push(q)
 	}
-	return {claims:open.filter(q=>!open.some(t=>t!==q&&t.head===q.head)),conditional:true,reconstructed:false}
+	const claims=open.filter(q=>!open.some(t=>t!==q&&t.head===q.head))
+	claims.push(...extra.filter(q=>!open.some(t=>t.head===q.head)&&!extra.some(t=>t!==q&&t.head===q.head)))
+	return {claims,conditional:true,reconstructed:false}
 }
 function project(input,trial){
 	if(!trial.claims.length)return input
@@ -86,14 +142,22 @@ function project(input,trial){
 	let id=Math.max(-1,...symbols.map(t=>t.id))+1
 	for(const proof of trial.claims){
 		const {head,stem,staff,kind,edges,masses}=proof
-		if(!['diez','becar','bemol'].includes(kind)||!edges.length||masses.length||
+		if(!['diez','becar','bemol'].includes(kind)||!edges.length||
+			(masses.length&&!(masses.length===1&&((proof.via==='compact'&&kind==='becar')||
+				(proof.via==='compact-crossings'&&kind==='diez'))))||
 			!r.heads.some(t=>t.id===head&&t.staff===staff&&t.stems.length===1&&t.stems[0]===stem)||
 			!r.stems.some(t=>t.id===stem&&t.staff===staff&&t.heads.includes(head))||
-			accidentalHead.some(t=>t.head===head)||symbols.some(t=>t.edges?.some(i=>edges.includes(i))))
+			accidentalHead.some(t=>t.head===head||t.symbol===proof.reuse)||
+			symbols.some(t=>t.id!==proof.reuse&&overlap(t,proof)))
 			throw Error('Stale island sign')
 		const source='island-signs'
-		symbols.push({id,staff,kind,edges,masses,strokes:[],source,hypothesis:true,proof})
-		accidentalHead.push({symbol:id++,head,staff,source,contact:'island',hypothesis:true,proof})
+		const symbol=proof.reuse??id++
+		if(proof.reuse!==undefined){
+			const i=symbols.findIndex(t=>t.id===symbol&&t.staff===staff)
+			if(i<0||!reusable(symbols[i],proof))throw Error('Stale undecided sign')
+			symbols[i]={...symbols[i],kind,hypothesis:true,islandProof:proof}
+		}else symbols.push({id:symbol,staff,kind,edges,masses,strokes:[],source,hypothesis:true,proof})
+		accidentalHead.push({symbol,head,staff,source,contact:'island',hypothesis:true,proof})
 	}
 	return {...input,relations:{...r,symbols,links:{...r.links,accidentalHead}}}
 }
