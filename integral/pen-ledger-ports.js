@@ -3,7 +3,7 @@ const {path}=require('./ink-port-path')
 const {pixels}=require('./gap-mass')
 const {supported}=require('./anchor-cycle')
 const {primitives}=require('./pen-motifs')
-function candidates(input,im,graph=primitives(input.res)){
+function candidates(input,im,graph=primitives(input.res),single=false){
 	const {res,relations:r}=input,g=res.graph,{at}=graph
 	const U=p=>p.x*r.frame.d[0]+p.y*r.frame.d[1]
 	const V=p=>p.x*r.frame.n[0]+p.y*r.frame.n[1]
@@ -30,7 +30,7 @@ function candidates(input,im,graph=primitives(input.res)){
 			const order=nodes.every(p=>U(p)<U(h))?-1:nodes.every(p=>U(p)>U(h))?1:0
 			if(order)arms.push({edge:id,fragment:t.id,order})
 		}
-		if(arms.length!==2||arms[0].order===arms[1].order)continue
+		if(single?arms.length!==1:arms.length!==2||arms[0].order===arms[1].order)continue
 		const ids=[...new Set(arms.map(t=>t.fragment))]
 		const ts=fragments.filter(t=>ids.includes(t.id))
 		if(ts.some(t=>t.edges.some(i=>!arms.some(a=>a.edge===i))))continue
@@ -53,11 +53,17 @@ function candidates(input,im,graph=primitives(input.res)){
 			return samples.sort((a,b)=>t.order*(U({x:b[0],y:b[1]})-U({x:a[0],y:a[1]})))[0]
 		})
 		if(ends.some(p=>!p))continue
-		if(!through&&(!es.every(i=>g.edges[i].lineIds.length)||m.holes||ts.length!==2))continue
+		if(!single&&!through&&(!es.every(i=>g.edges[i].lineIds.length)||m.holes||ts.length!==2))continue
 		const centre=[m.lobes[0].x,m.lobes[0].y]
 		const envelope=pts.concat(es.flatMap(i=>g.edges[i].points.map(p=>p.map(Math.round))))
 		const routes=ends.map(p=>path(im,r.frame,envelope,p,centre))
 		if(routes.some(t=>!t))continue
+		if(single){
+			if(prior.length||!pts.every(([x,y])=>exterior(s,{x,y})===side))continue
+			const row=side<0?s.rows[0]:s.rows.at(-1)
+			const outward=p=>side*(V(p)-row.b*U(p))
+			if(!g.edges[es[0]].points.every(([x,y])=>outward({x,y})<=outward(h)))continue
+		}
 		out.push({staff:h.staff,head:h.id,mass:m.id,side,arms,through,ids,prior,routes,stem:shaft.id})
 	}
 	return out

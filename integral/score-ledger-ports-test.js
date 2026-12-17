@@ -51,6 +51,21 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]]){
 		assert.equal(review(input,im).claims.length,0)
 		mark(xy([u,-10]))
 	}
+	const arm=require('./score-ledger-arm')
+	const previous={ledgerCore:{claims:[]},ledgerPorts:{claims:[]}}
+	const one=()=>arm.review(input,im,previous).claims
+	head.pos=-3
+	assert.equal(one().length,0)
+	input.relations.unexplained=[stroke(7,[left])]
+	assert.equal(one().length,1)
+	assert.equal(one()[0].position,null)
+	previous.ledgerCore.claims.push({head:5})
+	assert.equal(one().length,0)
+	previous.ledgerCore.claims.pop()
+	head.pos=-2.5
+	assert.equal(one().length,0)
+	delete head.pos
+	assert.equal(one().length,0)
 	const arc=[xy([-8,-10]),xy([-2,-10])]
 	im.v[index(xy([-5,-10]))]=0
 	assert.equal(path(im,frame,arc,...arc),null)

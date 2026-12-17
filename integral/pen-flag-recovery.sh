@@ -234,6 +234,7 @@ node integral/score-ledger-ink-test.js
 node integral/score-ledger-core-test.js
 node integral/score-ledger-core-audit.js
 node integral/score-ledger-core-ink-test.js
+node integral/score-ledger-arm-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

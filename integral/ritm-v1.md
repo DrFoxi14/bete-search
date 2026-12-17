@@ -1635,3 +1635,19 @@ node integral/page-ink-test.js
 sh integral/page-verify.sh
 node test/pentest.js
 ```
+
+### 176. Linie suplimentară cu un singur braț vizibil
+
+Pe V1, simpla apariție a unui braț liber pe partea opusă tijei a produs contraexemple inclusiv în primul spațiu exterior. Un cap scris rapid poate avea acolo un capăt de trăsătură liber. Am renunțat la criteriul părții tijei și am confruntat ordinea brațului față de portativ cu necesarul de linii pentru treapta citită. O treaptă greșită rămâne o sursă de eroare. Nu folosim această ipoteză ca să certificăm treapta din care a fost dedusă.
+
+Pe cele 15 pagini, 8 fragmente noi au fiecare o singură mască de linie, atribuită aceluiași cap în adnotări. Cinci sunt pe W45 și trei pe W48. Patru ating criteriul de acoperire al evaluatorului, iar patru au numai acoperire parțială. Liniile găsite cresc de la 433 la 437 din 717, cu aceleași 201 detecții false. Din 428 de capete principale potrivite pe portativul corect cu linii în referință, 86 rămân fără legături față de 94 înainte. Inventarele exacte de identificatori cresc de la 232 la 240. Inventarul poate fi exact și când fragmentul acoperă doar o parte din linie.
+
+Auditul compară identitățile anterioare în ambele moduri de evaluare a tijelor. Cu graful fixat, întreruperea fiecărui braț în copia imaginii retrage asocierea în 8/8 cazuri. Testul sintetic verifică patru orientări, o treaptă lipsă, primul spațiu exterior și o revendicare concurentă. Evaluarea folosește lotul de dezvoltare.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-ledger-ports-test.js
+node integral/score-ledger-ports-audit.js
+node integral/score-ledger-core-audit.js
+node integral/score-ledger-arm-audit.js
+```

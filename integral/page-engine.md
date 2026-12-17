@@ -190,3 +190,9 @@ Pentru o singură propunere de pauză, `request.targets` este intersecția sumel
 Pentru evaluare se aplică întâi `score-ledger-ports.project(input, review.ledgerPorts)`, apoi `score-ledger-core.project(base, review.ledgerCore)`. A doua proiecție adaugă o muchie derivată pentru fiecare drum ordonat. Aceasta împiedică evaluatorul de polilinii să unească direct capetele îndepărtate ale unor muchii memorate în sensuri diferite. Toate punctele drumului sunt pixeli de cerneală. Muchiile inițiale, ordinea lor, portativele și imaginea se păstrează. Proiecția este destinată evaluatorului și nu recalculează incidența nodurilor din graful inițial.
 
 `staffChoices` păstrează alternativele de portativ. Poziția muzicală rămâne deschisă chiar când legătura cu linia este corectă. Un cap poate avea nevoie și de alte linii, iar intersectarea măștii lui nu stabilește singură dacă nota este pe linie sau în spațiul alăturat.
+
+## Braț unic al unei linii suplimentare
+
+`review.ledgerArm` corelează fragmentele rămase cu poziția provizorie a capului. În stratul de relații, un singur braț exterior portativului intră în masa capului și are un traseu de cerneală până la lob. În cadrul portativului, brațul se află la nivelul centrului sau spre portativ. În stratul muzical, prima linie suplimentară devine necesară după primul spațiu exterior. Fără o treaptă disponibilă sau cu altă linie deja propusă pentru cap, această etapă se abține.
+
+`level` exprimă poziția presupusă în spații de la rândul exterior. Unitatea se referă la portativul inițial. Ipoteza nu poate confirma independent acea poziție. Pentru evaluare, după cele două proiecții precedente se aplică `require('./score-ledger-arm').project(base, review.ledgerArm)`. Se etichetează numai fragmentul existent. Drumul către lob rămâne dovadă de contact, fără a extinde artificial lungimea liniei.

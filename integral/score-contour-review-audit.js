@@ -38,6 +38,7 @@ for(const page of pages){
 	result.position=require('./score-position').review(final,im,read('score-pen-row-contact/'+page+'.fill'),result.separated?.model||system.model,result)
 	result.ledgerPorts=require('./score-ledger-ports').review(final,im)
 	result.ledgerCore=require('./score-ledger-core').review(final,im,result.ledgerPorts)
+	result.ledgerArm=require('./score-ledger-arm').review(final,im,result)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)
