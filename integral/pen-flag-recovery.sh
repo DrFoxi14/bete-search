@@ -317,9 +317,12 @@ node integral/score-chord-ink-audit.js
 node integral/score-paired-tails-test.js
 node integral/score-tail-cycle-test.js
 node integral/score-sign-ports-audit.js --paired-tails
+node integral/score-sign-order-test.js
+node integral/score-sign-order-audit.js
 node integral/score-beam-interior-test.js
 node integral/score-beam-interior-audit.js
 node integral/page-accidentals-audit.js --review
+node integral/score-sign-order-omission-audit.js
 node integral/score-paired-tails-omission-audit.js
 node integral/score-direct-ports-audit.js
 node integral/score-sign-cardinality-audit.js

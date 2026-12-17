@@ -2271,3 +2271,25 @@ Când descrierea semnului este incompletă, motorul verifică și muchiile preze
 | 4 | 62.851 | 48 | 48 | 0 |
 
 În total sunt 345 răspunsuri corecte și 98.466 de abțineri. Variantele refolosesc aceleași semne și păstrează imaginea și graful paginii. Acest test nu măsoară recuperarea cernelii fizic absente. Rezultatele rămân condiționale și nu schimbă exportul.
+
+### Etapa 228 — Profilul scrisului pe pagină și transferul între portative
+
+Întrebarea testată este dacă un exemplu de pe aceeași pagină poate susține un alt semn cu legături interne diferite. Numărul de capete singur confundă becari, bemoli și diezi. Profilul nou păstrează ordinea capetelor ramurilor în cadrul portativului și poziția lor de o parte sau alta a nivelului notei. Pentru domeniul becar sau diez se verifică și ordinea întoarsă cu o jumătate de tură. Egalitățile se păstrează. Sunt necesare ramificare, cerneală continuă și justificarea ieșirilor din graf prin portativ. Nu se impune o direcție a trăsăturilor. Aceasta este o ipoteză condițională despre scris, fără a declara că ordinea caracterizează universal tipul.
+
+Comparația exclude aceeași notă, același simbol și eșantioanele comune de cerneală. Exemplele care își declară la rândul lor surse în dovada de profil nu votează ca martori independenți. Un conflict de tip oprește propunerea. Semnele nou propuse nu devin surse în această trecere. Grafurile de intrare și măștile de evaluare sunt separate.
+
+Pe W45, doi becari cu câte trei capete de ramuri au aceeași ordine cu un singur exemplu cunoscut de pe pagină. Toate eșantioanele celor două propuneri sunt în măștile respective. La ascunderea exemplului ambele rămân deschise. O propunere inițială pe W46 a fost retrasă deoarece o ramură liberă rămânea în afara semnului. Prima verificare PNG pornită înaintea retragerii a semnalat diferența pe W46. După corecție, comparația cu proiecția regenerată a trecut pe toate cele 15 imagini PNG.
+
+| Indicator V1 | Etapa 227 | Etapa 228 |
+| --- | ---: | ---: |
+| Becari cu tip confirmat | 51/96 | 53/96 |
+| Alterații cu tip confirmat | 184/319 | 186/319 |
+| Alterații legate fără tip confirmat | 7 | 5 |
+| Grupuri cu toate tipurile identificate | 57/130 | 58/130 |
+| Grupuri structural complete cu trasee | 375/471 | 375/471 |
+
+Toate cele 191 de legături se păstrează, 189 de înregistrări sunt identice și două primesc tipul becar. Nu s-au observat tipuri sau proprietari greșiți, duplicate sau asocieri neverificate în proiecția evaluată. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Lipsesc încă 128 de legături.
+
+La ascunderea individuală a tipurilor, metoda regăsește 25 de becari și nouă diezi din cele 184 de semne cu tip cunoscut. La ascunderea simultană a tipurilor de pe fiecare portativ în parte, regăsește 23 de becari și nouă diezi, cu rezultate pe șapte pagini. Una dintre cele două propuneri noi rezistă și acestui test. Fără exemple pe pagină metoda se abține. Testele păstrează segmentarea și proprietarii observați. Nu demonstrează generalizarea la autori nevăzuți.
+
+În experimentul separat cu tip ascuns și muchii scoase din descrierea fiecărui semn, varianta fără controlul ieșirilor confunda inclusiv bemoli cu becari. După control și verificarea ramificării, din 98.811 variante cu una până la patru muchii omise apar 30 de răspunsuri corecte și 98.781 de abțineri, fără confuzii observate. Aceste rezultate nu se adună la cele ale altor etape.

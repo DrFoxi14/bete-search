@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {review,fromPage}=require('./page-bar-feedback')
-const root='data/int-results/',dir=root+'integral-paired-tails'
+const root='data/int-results/',dir=root+'integral-sign-order'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 const counts={pages:0,paths:0,compatible:0,wrong:0,unverified:0,shared:0,assigned:0}
 for(const page of pages){
