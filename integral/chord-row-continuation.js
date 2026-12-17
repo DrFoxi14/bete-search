@@ -72,6 +72,7 @@ function review({relations,res:{graph:g}},im){
 			trials.push({x:m.x,y:m.y,stem:s.id,head:last.id,staff:s.staff,mass:m.id,root,end:v,edges:edges.map(t=>t.id),crossings})
 		}
 	}
+	trials.push(...require('./chord-through').through(g,r,at,im))
 	const candidates=trials.filter(q=>!trials.some(t=>t!==q&&(t.stem===q.stem||t.mass===q.mass)))
 	return {candidates,conditional:true,reconstructed:false}
 }

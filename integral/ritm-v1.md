@@ -2381,3 +2381,9 @@ Prima ipoteză, urmărirea identificatorului tijei dincolo de capul extrem, a du
 W38 #51 se leagă de tija #313 după două intersecții, W40 #471 de tija #184 după una. Centrele sunt în măștile respective, capetele erau absente și fiecare relație este reciprocă în adnotări. Toate localizările vechi se păstrează, fără detecții false noi. La W40 grupul grinzii #246 este complet structural. Alterația #472 rămâne nelegată. Cele 13 întreruperi ale dovezilor retrag fiecare candidatul corespunzător.
 
 În cele 45 de comparații ale solverului se extind inventarul de capete și intervalul ocupat pe direcția citirii pentru cele două tije, inclusiv intervalul contradicției de portativ pe W40. Opțiunile, duratele, contradicțiile și soluțiile se păstrează. Proiecția structurală lasă deschise umplerea, poziția muzicală și durata. Exportul nu se schimbă.
+
+### Etapa 234 — Tija traversează interiorul capului
+
+La intrare, 47 din 94 de capete absente au o tijă deja localizată. Pentru 15 există o zonă compactă cu centrul în mască. Simplul fapt că o tijă trece printr-o zonă compactă produce 19 posibilități, inclusiv întâlniri cu grinzi și steaguri. Căutăm o singură pereche de treceri prin acea zonă, pe tija comună, la noduri distincte, cu cerneală continuă și fără grinda grupului pe ramurile incidente.
+
+Pe W38 capul #78 se asociază cu tija #339. Proiecția structurală ajunge la 2449/2542 capete principale, cu 93 absente. Localizările existente și numărul de grupuri complete se păstrează. Verificarea cumulată cu etapa 233 include 16 întreruperi ale dovezilor și 45 de comparații de rezolvare. Umplerea și durata rămân deschise.
