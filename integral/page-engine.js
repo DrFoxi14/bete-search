@@ -219,6 +219,7 @@ function processPage(graph,im,onStage){
 	const afterChords=chordSearch.project(beforeChords,review.chordContinuations,im)
 	review.contactSharps=require('./chord-contact-sharp').review(afterChords,im)
 	review.contactPosition=require('./contact-position').review(afterChords,im)
+	review.chordOrder=require('./score-chord-order').review(afterChords.relations,review.contactPosition)
 	review.beamInterior=require('./score-beam-interior').review(beforeChords,im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
