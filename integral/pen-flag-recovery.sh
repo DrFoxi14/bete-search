@@ -295,6 +295,8 @@ node integral/pen-paper-owner-test.js
 node integral/score-paper-owner-audit.js
 node integral/pen-opposed-tails-test.js
 node integral/score-opposed-tails-audit.js
+node integral/page-cell-profile-test.js
+node integral/score-cell-profile-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js

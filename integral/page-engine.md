@@ -302,3 +302,13 @@ Câmpul review.writingProfile separă dicționarul, căutările și propunerile 
 Limitări. Căutarea curentă urmărește grupuri consecutive în ordinea punctelor de ramificare, legate succesiv. Nu acoperă toate subgrafurile conexe. Contactele cu masele și exemplele unice nu produc transferuri. Erorile repetate din prima trecere pot da un profil greșit. Potrivirea rămâne o ipoteză.
 
 După regenerarea review se rulează node integral/page-writing-profile-test.js, node integral/page-writing-profile-audit.js și node integral/score-writing-profile-audit.js.
+
+### Etapa 212 — Profilul celulelor din fața acordurilor
+
+Câmpul review.cellProfile compară pe aceeași pagină interogările din paper-chord-search cu semnele deja legate de capete. Profilul testează o familie de forme cu extremități libere pe ambele părți ale celulei în fiecare dintre cele două ordini ale cadrului portativului. O potrivire bipartită cere patru martori distincți. Un vârf oblic nu poate ține locul a doi martori. Se păstrează numai celule fără masă incidentă cu trasee susținute de raster, situate înainte de capul căutat. Tipul provine din exemplele locale. Datele de referință nu participă la construcție.
+
+Transferul cere două semne sursă cu mulțimi disjuncte de muchii și acordul tuturor surselor eligibile. Celulele care împart ramuri sunt reunite doar pentru aceeași notă și aceeași mulțime de extremități. Alte conflicte rămân deschise. Câmpul sharedInk indică faptul că muchiile documentează contactele, inclusiv segmente comune cu portativul. Nu sunt măști de segmentare exclusivă.
+
+Proiecția prin score-review-graph.project adaugă numai simboluri și relații condiționate. Profilul pauzelor și cel al alterațiilor se construiesc independent pe starea de după opposedTails, fără alimentare circulară. Solverul opțional al pauzelor poate fi rulat pe proiecția cumulată. Nicio ipoteză de alterație nu modifică direct o înălțime la redare.
+
+După regenerarea review se rulează node integral/page-cell-profile-test.js, node integral/score-cell-profile-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
