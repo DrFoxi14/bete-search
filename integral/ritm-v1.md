@@ -1244,3 +1244,17 @@ node integral/pen-prefix-profile-audit.js
 node integral/score-header-review-audit.js --prefix
 node integral/page-accidentals-audit.js
 ```
+
+### Proprietarul unei celule închise de alterație
+
+Între două evenimente consecutive, caut un singur semn fără legătură și fără apartenență la o armură detectată. După îndepărtarea virtuală a ramurilor terminale din graful semnului, trebuie să rămână un singur ciclu simplu susținut de imagine. Compar ordinea capului cu marginile ciclului în cadrul local al rândurilor portativului. Un singur membru al acordului trebuie să se afle între ele. Nu se modifică cerneala. La o deplasare a semnului, o interpretare reală poate rămâne nepropusă. Prezența unei note anterioare nu exclude orice schimbare de armură, deci păstrez caracterul ipotetic al relației.
+
+Pe 12 pagini se adaugă 33 de relații confirmate, dintre care șapte în acorduri. Fiecare dintre cele 33 dispare la întreruperea conturului și la atribuirea explicită într-o armură. Testul sintetic include 24 de combinații de rotație, deformare și ordine a extremităților. Graful de context al notelor se recalculează pentru a include relațiile noi. Potrivirile ritmice rămân identice.
+
+Rămân 233 de legături nepropuse. Pentru 17 lipsește potrivirea capului. Pentru 167 nu se găsește o ipoteză de alterație a cărei cerneală să intersecteze masca de referință. Alte 49 au o astfel de intersecție, insuficientă singură pentru a confirma semnul. Evaluatorul scrie identificatorii și motivul în `data/int-results/page-accidentals.json`.
+
+```sh
+node integral/pen-rim-owner-test.js
+node integral/pen-rim-owner-audit.js
+node integral/page-accidentals-audit.js
+```

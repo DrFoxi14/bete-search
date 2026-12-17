@@ -33,22 +33,22 @@ node integral/page-cli.js pagina.png rezultat.json
 
 Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
 
-Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 154 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 155 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-prefix-profile.
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-rim-owner.
 
 ```sh
 node integral/score-contour-review-audit.js
 node integral/score-crossing-review-audit.js
 sh integral/page-verify.sh
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-prefix-profile
-node integral/score-flag-domain-audit.js --pen-prefix-profile
+node integral/score-evidence-audit.js --pen-rim-owner
+node integral/score-flag-domain-audit.js --pen-rim-owner
 ```
 
-Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-prefix-profile și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-rim-owner și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 
@@ -90,3 +90,7 @@ Când există o singură atribuire a unui steag în locul unei note concurente, 
 ## Comparația lecturilor de antet
 
 Dacă motorul a propus retragerea unor note din antet, `review.header` compară inventarul anterior celor două etape cu cel final pentru modelul cu bare extinse. `units` dă unitățile de timp în ordinea celor două analize. În `intervals`, `before` și `after` păstrează lecturile locale și indicii lor admiși în `support.parallel` și `support.uniform`. Valorile nule indică lipsa unui interval ordonabil. `changed` indică modelele afectate și `uniqueAfterOnly` arată unde unicitatea apare abia după alegerea ipotezei de antet. Un avertisment se poate propaga între portative, inclusiv acolo unde `removed` este gol. Verificarea nu certifică nicio lectură muzicală și nu deduce cheia sau metrul.
+
+## Alterații și proprietari
+
+În graful final, `relations.links.accidentalHead` păstrează legăturile ipotetice dintre simbol și cap. Verificarea cu `node integral/page-accidentals-audit.js` identifică semnul din cerneală independent de nota propusă și cere legătura în ambele sensuri în adnotări. Cele 86 de legături propuse sunt confirmate din 319 de referință. Dintre ele, 70 au și tipul corect, iar 16 păstrează tipul deschis. Evaluarea nu măsoară propagarea alterațiilor în măsură.
