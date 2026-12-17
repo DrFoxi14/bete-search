@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ro">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>IDSR · Atelier de reconstrucție</title>
+	<link rel="icon" href="data:,">
+	<link rel="stylesheet" href="/style.css">
+	<script defer src="/ui.js"></script>
+</head>
+<body>
+<header>
+	<svg width="37" height="32" viewBox="0 0 37 32" fill="none" stroke="#6fe8bb" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+		<path d="M3 16v8M10 10v17M17 5v17M24 9v9M31 4v9M3 16L31 4"/>
+	</svg>
+	<b>IDSR</b><span class="subtitle">Atelier de reconstrucție</span>
+	<span class="local">● &nbsp; Motor local</span>
+	<label class="upload" for="file">＋ &nbsp;Încarcă partitură</label>
+	<input type="file" id="file" accept="image/png,image/jpeg,image/webp,application/pdf">
+</header>
+<main>
+<section>
+	<nav>
+		<select id="sample" aria-label="Pagină MUSCIMA++ V1"></select>
+		<span id="filename"></span>
+		<div id="pdf" hidden><label>Pagina <input type="number" min="1" value="1" id="page"></label> <button id="go">Arată</button></div>
+		<span class="spacer"></span>
+		<div class="tabs">
+			<button id="original">Original</button><button id="mask">Mască</button><button id="overlay" class="selected">Suprapunere</button>
+		</div>
+	</nav>
+	<div id="viewport">
+		<div id="paper"><canvas id="sheet"></canvas><canvas id="marks"></canvas></div>
+	</div>
+	<footer>
+		<button id="minus" aria-label="Micșorează">−</button><button id="fit" title="Încadrează pagina"></button><button id="plus" aria-label="Mărește">+</button>
+		<span id="dimensions"></span><span class="spacer"></span>
+		<span>Trage pagina pentru deplasare · Click pe un cap sau simbol</span>
+	</footer>
+</section>
+<aside>
+	<div class="block">
+		<div class="line"><h2>Analiză live</h2><output id="time">0,0 s</output></div>
+		<div id="status" role="status">Pregătesc pagina…</div>
+		<progress id="progress" value="0" max="1"></progress>
+		<div class="line"><code id="stage"></code><small id="counter"></small></div>
+		<button class="primary" id="run" disabled>Pornește analiza</button>
+		<details id="settings"><summary>Pregătirea imaginii</summary>
+			<select id="ink" aria-label="Polaritate"><option value="dark">Cerneală închisă</option><option value="light">Cerneală deschisă</option></select>
+			<div class="line"><label for="threshold">Prag <output id="value"></output></label><button id="auto">Automat</button></div>
+			<input id="threshold" type="range" min="0" max="254" value="127">
+			<small>Reglajul schimbă doar copia analizată și resetează rezultatul.</small>
+		</details>
+	</div>
+	<div class="block">
+		<div class="line"><h3>Straturi</h3><span id="staff"></span></div>
+		<div id="layers"></div>
+		<div id="delta"></div>
+		<div class="line"><h3>Istoric</h3><button id="last">Ultimul cadru</button></div>
+		<input id="history" type="range" min="0" max="0" value="0" aria-label="Cadru intermediar">
+		<code id="frame"></code>
+	</div>
+	<div class="block">
+		<h3>Inspector</h3>
+		<p id="info"></p>
+		<div class="notice">Fără verificare după etalon. Marcajele sunt ipoteze. O zonă nemarcată poate conține simboluri omise.</div>
+		<button id="save" disabled>Descarcă rezultatul JSON ↓</button>
+	</div>
+	<div class="block help">Poți trage aici un PNG, JPG, WebP sau PDF. Fișierul rămâne pe acest Mac. Folosește o singură pagină, cu portativele intacte.</div>
+</aside>
+</main>
+</body></html>

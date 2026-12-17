@@ -1,0 +1,85 @@
+'use strict'
+// Optional end-to-end test. Run with playwright-core available and the local server running.
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+async function test(){
+	const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
+	try{
+		const page=await browser.newPage({viewport:{width:1440,height:940}})
+		const failures=[]
+		page.on('pageerror',e=>failures.push(e.message))
+		const text=id=>page.locator('#'+id).innerText()
+		const finish=()=>page.waitForFunction(()=>document.querySelector('#run').textContent.startsWith('Reia'),null,{timeout:320000})
+		const request=page.waitForRequest(r=>r.url().includes('/analyze?'))
+		await page.goto('http://127.0.0.1:4317/?live=1')
+		const bytes=(await request).postDataBuffer()
+		const raw=require('../../tools/muscima/png').decodeGray('data/muscima-pp/images/CVC-MUSCIMA_W-40_N-19_D-ideal.png')
+		assert(bytes.equals(Buffer.from(raw.v)),'V1 pixels changed in transit')
+		await finish()
+		assert.equal(await page.locator('#save').isEnabled(),true,await text('status'))
+		console.log(await text('counter'),await text('delta'))
+		await page.locator('#history').press('Home')
+		assert.match(await text('frame'),/D5$/)
+		await page.locator('#last').click()
+		assert.match(await text('frame'),/review$/)
+		const download=page.waitForEvent('download')
+		await page.locator('#save').click()
+		const evidence=JSON.parse(require('node:fs').readFileSync(await (await download).path()))
+		assert.equal(evidence.reconstructed,false)
+		const box=await page.locator('#paper').boundingBox()
+		async function inspect(x,y,expected){
+			await page.mouse.click(box.x+x*box.width/evidence.width,box.y+y*box.height/evidence.height)
+			assert((await text('info')).includes(expected))
+		}
+		const head=evidence.graph.heads[0],sign=evidence.graph.signs.find(s=>s.paths[0]?.length)
+		await inspect(head.x,head.y,'Cap #'+head.id)
+		await inspect(...sign.paths[0][0],sign.kind)
+		const [blank,example]=await page.evaluate(()=>{
+			const canvas=document.createElement('canvas')
+			canvas.width=1800
+			canvas.height=700
+			const a=canvas.getContext('2d')
+			a.fillStyle='white'
+			a.fillRect(0,0,1800,700)
+			const blank='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAAAAADmVT4XAAAAWUlEQVR4nO3OIQEAAAACIP+f1hkWWEB6FgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBgXdgvpjDshP6Qm4AAAAASUVORK5CYII='
+			a.lineWidth=4
+			for(let j=0;j<5;j++){
+				a.beginPath()
+				a.moveTo(100,300+j*32)
+				a.lineTo(1700,300+j*32)
+				a.stroke()
+			}
+			a.fillStyle='black'
+			for(let i=0;i<6;i++){
+				const x=260+i*240,y=396-i*16
+				a.beginPath()
+				a.ellipse(x,y,21,15,-.4,0,Math.PI*2)
+				a.fill()
+				a.fillRect(x+17,y-135,4,135)
+				if(i%2===0){
+					a.lineWidth=7
+					a.beginPath()
+					a.moveTo(x+19,y-135)
+					a.lineTo(x+259,y-151)
+					a.stroke()
+				}
+			}
+			return [blank,canvas.toDataURL()]
+		})
+		for(const image of [example,blank]){
+			await page.locator('#file').setInputFiles({name:'nou.png',mimeType:'image/png',buffer:Buffer.from(image.split(',')[1],'base64')})
+			await page.locator('#run').click()
+			await finish()
+			console.log(await text('status'))
+			if(image===blank){
+				assert.match(await text('status'),/uniformă/)
+				assert(await page.locator('#save').isDisabled())
+				assert.equal(await text('headsCount'),'–')
+			}else{
+				assert.deepEqual(await Promise.all(['headsCount','stemsCount','beamsCount'].map(text)),['6','6','3'])
+			}
+		}
+		assert.deepEqual(failures,[])
+	}finally{await browser.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1})
