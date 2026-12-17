@@ -2387,3 +2387,13 @@ W38 #51 se leagă de tija #313 după două intersecții, W40 #471 de tija #184 d
 La intrare, 47 din 94 de capete absente au o tijă deja localizată. Pentru 15 există o zonă compactă cu centrul în mască. Simplul fapt că o tijă trece printr-o zonă compactă produce 19 posibilități, inclusiv întâlniri cu grinzi și steaguri. Căutăm o singură pereche de treceri prin acea zonă, pe tija comună, la noduri distincte, cu cerneală continuă și fără grinda grupului pe ramurile incidente.
 
 Pe W38 capul #78 se asociază cu tija #339. Proiecția structurală ajunge la 2449/2542 capete principale, cu 93 absente. Localizările existente și numărul de grupuri complete se păstrează. Verificarea cumulată cu etapa 233 include 16 întreruperi ale dovezilor și 45 de comparații de rezolvare. Umplerea și durata rămân deschise.
+
+### Etapa 235 — Capete desenate printr-o ramură și recontrolul alterațiilor
+
+Pe W43 autorul folosește și o singură ramură de cerneală pentru un cap de notă. Un steag de pe W21 arată local la fel. Căutăm o ramură cu extremitate între liniile exterioare ale portativului, pe partea capetelor deja legate de aceeași tijă fără grinzi. Urmărim perechile de continuări până la extremitatea liberă a tijei. Dacă traseul intră într-o zonă compactă sau se termină într-o atașare, nu îl folosim pentru această ipoteză. Ramurile de portativ rămân în dovadă. Centrul propus este un punct din traseu, fără condiții de lungime sau grosime.
+
+Cele trei ramuri W43 #206, #237 și #250 corespund unor capete absente pe tijele #633, #643 și #678. Un prim test permitea reaplicarea aceleiași ramuri. Identificatorul ramurii este acum rezervat de capul proiectat, iar o proiecție veche este respinsă la reaplicare. Un steag cu traseu liber și un cap pot rămâne ambigue în alte manuscrise. Aceste legături rămân ipoteze structurale.
+
+Reaplicăm regula existentă de asociere a alterațiilor doar pentru capetele adăugate. Pe W38 diezii #469 și #486 se leagă de capetele #51 și #78. Cele 201 relații anterioare rămân identice individual. Proiecția ajunge la 203/319 relații și 197 tipuri confirmate, cu șase tipuri deschise, 116 relații absente, zero duplicate, zero proprietari sau tipuri greșite. Diezul #472 de pe W40 rămâne deschis.
+
+Cu etapele 233–235, proiecția localizează 2452/2542 capete principale. Mai lipsesc 90. Cele șase centre noi sunt în măștile respective și au legături reciproce cu tijele de referință. Nu apar localizări false noi. Toate cele 32 de întreruperi ale dovezilor de cap retrag ipoteza afectată. Înlăturarea cernelii fiecărui diez retrage legătura. Cele 45 de comparații de rezolvare păstrează opțiunile și soluțiile ritmice. Umplerea, poziția muzicală și durata capetelor adăugate rămân deschise în proiecție.

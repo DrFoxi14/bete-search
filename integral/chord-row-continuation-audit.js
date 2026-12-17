@@ -11,7 +11,7 @@ const root='data/int-results/',src=root+'integral-island-signs'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 const dest=root+'integral-chord-continuations'
 fs.mkdirSync(dest,{recursive:true})
-const totals={pages:0,main:0,missing:0,candidates:0,cuts:0,crossings:0,solverChecks:0}
+const totals={pages:0,main:0,missing:0,candidates:0,cuts:0,crossings:0,solverChecks:0,signs:0}
 for(const page of pages){
 	const input=read(src+'/'+page),before=JSON.stringify(input)
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
@@ -34,11 +34,11 @@ for(const page of pages){
 		assert(stem?.cls==='stem'&&head.out.includes(stem.id)&&stem.in.includes(head.id))
 		assert(metrics.clefTruth.some(t=>t.staff===q.staff&&head.out.includes(t.gt)))
 		totals.candidates++
-		console.log(page,head.id,stem.id,q.mass)
+		console.log(page,head.id,stem.id,q.mass??q.branch)
 		function cut(points){
 			const copy={...im,v:im.v.slice()}
 			for(const [x,y] of points)copy.v[Math.round(y)*im.width+Math.round(x)]=0
-			assert(!review(input,copy).candidates.some(t=>t.mass===q.mass))
+			assert(!review(input,copy).candidates.some(t=>q.via==='leaf'?t.branch===q.branch:t.mass===q.mass))
 			totals.cuts++
 		}
 		for(const i of q.edges)cut(g.edges[i].points)
@@ -46,9 +46,21 @@ for(const page of pages){
 			totals.crossings++
 			for(const i of c.arms)cut(g.edges[i].points.slice(1,-1))
 		}
-		cut(g.masses[q.mass].runs.map(([y,x])=>[x,y]))
+		if(q.mass!==undefined)cut(g.masses[q.mass].runs.map(([y,x])=>[x,y]))
 	}
 	const next=project(input,result,im)
+	const old=input.relations.links.accidentalHead,links=next.relations.links.accidentalHead
+	assert.deepEqual(links.slice(0,old.length),old)
+	for(const q of links.slice(old.length)){
+		const h=next.relations.heads.find(h=>h.id===q.head)
+		assert(h?.source==='chord-row-continuation'&&h.hypothesis&&q.hypothesis)
+		const sign=next.relations.symbols.find(s=>s.id===q.symbol)
+		const copy={...im,v:im.v.slice()}
+		for(const i of sign.edges)for(const [x,y] of g.edges[i].points)copy.v[Math.round(y)*im.width+Math.round(x)]=0
+		const reduced=project(input,review(input,copy),copy)
+		assert(!reduced.relations.links.accidentalHead.some(t=>t.symbol===q.symbol))
+		totals.signs++
+	}
 	if(result.candidates.length)assert.throws(()=>project(next,result,im),/Stale/)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(next))
 	fs.copyFileSync(src+'/'+page+'.meta.json',dest+'/'+page+'.meta.json')

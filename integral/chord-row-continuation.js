@@ -74,6 +74,9 @@ function review({relations,res:{graph:g}},im){
 	}
 	trials.push(...require('./chord-through').through(g,r,at,im))
 	const candidates=trials.filter(q=>!trials.some(t=>t!==q&&(t.stem===q.stem||t.mass===q.mass)))
+	const leaves=require('./chord-leaf').leaves(g,r,at,im)
+	candidates.push(...leaves.filter(q=>!trials.some(t=>t.stem===q.stem)&&
+		!leaves.some(t=>t!==q&&(t.stem===q.stem||t.branch===q.branch))))
 	return {candidates,conditional:true,reconstructed:false}
 }
 // Structural hypotheses only. Revalidate against the original ink, even
@@ -88,7 +91,12 @@ function project(input,result,im){
 		const {staff,stem,mass,x,y}=proof,id=next++
 		const size=[r.frame.d,r.frame.n].map(([a,b])=>{
 			let lo=Infinity,hi=-Infinity
-			for(const [y,x,z] of g.masses[mass].runs){
+			if(proof.via==='leaf'){
+				for(const [x,y] of g.edges[proof.branch].points){
+					lo=Math.min(lo,a*x+b*y)
+					hi=Math.max(hi,a*x+b*y)
+				}
+			}else for(const [y,x,z] of g.masses[mass].runs){
 				lo=Math.min(lo,a*x+b*y,a*z+b*y)
 				hi=Math.max(hi,a*x+b*y,a*z+b*y)
 			}
@@ -100,6 +108,12 @@ function project(input,result,im){
 			alternatives:[{fill:'plin'},{fill:'gol'}],hypothesis:true,proof,source:'chord-row-continuation'})
 		headStem.push({headId:id,stemId:stem,hypothesis:true,source:'chord-row-continuation'})
 	}
-	return {...input,relations:{...r,heads,stems,links:{...r.links,headStem}}}
+	const extended={...input,relations:{...r,heads,stems,links:{...r.links,headStem}}}
+	// The chord changed. Repeat the same ownership query for its new
+	// members and leave all previously established associations intact.
+	const lanes=require('./score-sign-lanes')
+	const added=new Set(heads.slice(r.heads.length).map(h=>h.id))
+	const claims=lanes.candidates(extended,im).filter(q=>added.has(q.head))
+	return lanes.project(extended,{claims})
 }
 module.exports={review,passage,project}
