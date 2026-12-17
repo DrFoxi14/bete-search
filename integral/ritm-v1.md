@@ -1309,3 +1309,21 @@ node integral/score-staff-ownership-test.js
 node integral/score-staff-ownership-audit.js
 sh integral/page-verify.sh
 ```
+
+### Pauze legate prin liniile portativului
+
+Pe W48 o bifurcație cu două capete libere intră în prima dintre trei linii consecutive. Traseul comun cu linia centrală se desparte și ajunge la a treia linie. Pe aceeași linie centrală apare un braț terminal deasupra ei. Pe W43 o buclă închisă și ramuri terminale împart o joncțiune cu linia centrală. Traseul vecin trece la linia următoare și are un capăt într-o masă comună cu o ramură liberă. Prelungirea de după a doua trecere rămâne explicită în dovadă, cu apartenență deschisă.
+
+Pentru nota de pe W43, două trăsături pornesc din aceeași bifurcație și întâlnesc aceeași linie de portativ în puncte distincte. Una se termină liber, cealaltă continuă până la o ramificație pe linia capului. În primul experiment, segmentul tijei includea cotul către cap. Traseul era confirmat, dar segmentul ieșea din cerneală. Acum segmentul și traseul tijei se încheie la capătul primitivei comune, iar contactul cu capul păstrează restul muchiilor. Nu s-au modificat evaluatorii.
+
+Pe V1 sunt confirmate patru pauze, un cap, o tijă, legătura lor și un steag de optime în ambele evaluări. Nicio potrivire urmărită nu se pierde. Cele 33 de întreruperi individuale ale muchiilor retrag fiecare propunerea corespunzătoare. Sunt păstrate și citirile fără atribuire ale pauzelor, precum și varianta fără steag. În modelul cu toate evenimentele enumerate trebuie aleasă o durată activă pentru fiecare. Unicitatea în acest model rămâne condiționată.
+
+Cu bare extinse, 114 din 190 de intervale ordonabile admit referința. Din 43 de lecturi locale unice sunt confirmate 39, cu 199 de evenimente. Alte 213 intervale sunt blocate. Pe W48, între barele 42 și 3, pauzele de doime și pătrime urmate de o pătrime dau 32 de unități din câte 8 per pătrime. Lectura este confirmată local. Pe W43, între barele 1 și 2, portativul 0 admite 72 sau 64 de unități din câte 16 per pătrime. Referința confirmă a doua variantă. Portativul 1 admite doar 24 sau 40. Adnotările includ acolo încă o notă cu steag și o pauză etichetată restWhole. Nu se impune o durată pentru închiderea ecuației. Niciuna dintre cele două lecturi locale recuperate nu trece modelul cu durată uniformă pe întregul lanț.
+
+```sh
+node integral/pen-rest-assembly-test.js
+node integral/pen-rest-assembly-audit.js
+node integral/page-retention-audit.js pen-ledger-branch pen-rest-assembly
+node integral/score-flag-domain-audit.js --pen-rest-assembly
+sh integral/page-verify.sh
+```

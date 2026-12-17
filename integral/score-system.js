@@ -249,7 +249,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				for(const [y,x,z] of m.runs)points.push(U({x,y}),U({x:z,y}))
 			}
 		}
-		if(t.source==='pen-rest-split-tip'||t.source==='pen-flat-ports'||t.source==='pen-rest-twins'||t.source==='pen-row-echo'||t.source==='pen-row-voices'||t.source==='pen-rest-junction'||t.source==='pen-gap-turn'||t.source==='pen-row-arc'||t.source==='pen-row-span'||t.source==='pen-rest-fork'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
+		if(t.source==='pen-rest-assembly'||t.source==='pen-rest-split-tip'||t.source==='pen-flat-ports'||t.source==='pen-rest-twins'||t.source==='pen-row-echo'||t.source==='pen-row-voices'||t.source==='pen-rest-junction'||t.source==='pen-gap-turn'||t.source==='pen-row-arc'||t.source==='pen-row-span'||t.source==='pen-rest-fork'||t.source==='pen-rest-walk'||t.source==='pen-rest-row'||t.source==='pen-page-profile'||t.source==='pen-row-events'||t.source==='pen-rest-three-rows'||t.source==='pen-group-review'||t.source==='pen-quarter-fork'&&!t.competingNote){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}

@@ -15,8 +15,8 @@ for(const page of pages){
 	const before=read('score-pen-row-contour/'+page+'.systemBars')
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
 	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
-	const final=read('integral-pen-ledger-branch/'+page),r=final.relations
-	const system=read('score-pen-ledger-branch/'+page+'.systemBars')
+	const final=read('integral-pen-rest-assembly/'+page),r=final.relations
+	const system=read('score-pen-rest-assembly/'+page+'.systemBars')
 	const result=reconcile(responses,r,system)
 	if(r.signals.some(t=>t.source==='pen-header-column'||t.source==='pen-clef-column')){
 		const {snapshot,compare}=require('./score-header-review')
@@ -28,9 +28,9 @@ for(const page of pages){
 		const snap=k=>snapshot(read('score-'+k+'/'+page+'.fill'),read('score-'+k+'/'+page+'.systemBars').model)
 		result.prefix=compare(snap('pen-clef-column'),snap('pen-prefix-profile'),r.signals,['pen-prefix-profile'])
 	}
-	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-ledger-branch/'+page+'.fill'),system.model)
-	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-ledger-branch/'+page+'.fill'),system.model)
-	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-ledger-branch/'+page+'.fill'))
+	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-rest-assembly/'+page+'.fill'),system.model)
+	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-rest-assembly/'+page+'.fill'),system.model)
+	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-rest-assembly/'+page+'.fill'))
 	counts.pages++
 	for(const q of result.requests){
 		counts[q.reason==='empty'?'empty':'deficit']++
@@ -41,13 +41,13 @@ for(const page of pages){
 			assert.equal(matched.length,1)
 			assert.equal(h.duration,null)
 			assert(q.bars.length===2&&h.staves.includes(q.staff))
-			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-ledger-branch',{ledgerIds:[]})
+			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-rest-assembly',{ledgerIds:[]})
 			assert(metrics.clefTruth.some(t=>t.staff===q.staff&&t.strict&&matched[0].out.includes(t.gt)))
 			counts.answers++
 			if(a.placements.length)counts.placed++
 		}
 	}
-	fs.writeFileSync('data/int-results/score-pen-ledger-branch/'+page+'.review.json',JSON.stringify(result))
+	fs.writeFileSync('data/int-results/score-pen-rest-assembly/'+page+'.review.json',JSON.stringify(result))
 }
 assert.equal(counts.pages,15)
 console.log(counts)
