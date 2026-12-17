@@ -1536,3 +1536,34 @@ node integral/page-ink-test.js
 sh integral/page-verify.sh
 node test/pentest.js
 ```
+
+## 172 · Poziții pe portativ și intervale diatonice
+
+Pe W‑27, capul 53 se află pe rândul central, iar 54 în spațiul imediat deasupra. Prima joncțiune are bucla pe traseul comun cu rândul. Cealaltă are o ramificație între rânduri consecutive și atinge rândul vecin. Verificarea folosește din nou cerneala originală și legăturile cu tijele. Ambele poziții corespund relațiilor explicite din adnotări. Rezultă o urcare de o treaptă diatonică dacă se păstrează aceeași cheie. Pentru cheia Do, cele cinci ancore testate dau F3–G3, A3–B3, C4–D4, E4–F4 sau G4–A4. Referința identifică simbolul cheii fără să precizeze ancora. Nicio variantă nu este exportată automat.
+
+Pe graful anterior proiecției, pentru un cap cu masă identificată univoc verificăm pixelii, rândurile portativului și existența unor probe de cerneală de ambele părți pe direcția rândului. Atingerea unei linii este compatibilă și cu un cap din spațiul vecin. Printre cazurile comparabile cu traversare, 428 au poziția pe acel rând și 251 au altă poziție. Alte două cazuri au linii suplimentare. Nici separarea lobilor prin rând nu este suficientă, cu 109 potriviri și 13 nepotriviri dintre traversările cu lobi de ambele părți. De aceea păstrăm și spațiile adiacente. O masă completă cuprinsă între două rânduri, fără contact cu traseele care o încadrează, propune spațiul. Pentru o masă divizată sau o ipoteză păstrăm și rândurile adiacente.
+
+| Audit pe 15 pagini | Număr |
+|---|---:|
+| Capete cu propuneri de poziție | 985 |
+| Fără corespondent, inclusiv șase cu propunere unică | 24 |
+| Cu linii suplimentare, în afara comparației | 2 |
+| Cu rând sau spațiu de referință în domeniu | 959 din 959 comparabile |
+| Poziții unice confirmate | 207 din 207 comparabile |
+| Diferențe între perechi de capete cu referința admisă | 200 din 200 comparabile |
+| Diferențe unice confirmate | 14 din 14 comparabile |
+
+Cele 207 poziții erau deja corecte în câmpul geometric anterior. Noua verificare nu se adună la numărul de note recuperate. Dintre cele 959 de capete comparabile, unul este mic. Două dintre cele 202 perechi propuse nu au putut fi verificate. Auditul diferențelor verifică pozițiile capetelor, fără a certifica ordinea completă în voce.
+
+### Linii suplimentare
+
+Din 487 de capete principale cu linii suplimentare, 29 lipsesc și 30 nu au portativul corect confirmat. Din restul de 428, 120 nu au poziție numerică. Pentru 217 sunt detectate global toate liniile lor de referință. Separat, examinarea relațiilor cap–linie găsește 142 fără legături, 51 cu cel puțin un fragment care nu atinge exact o mască de linie, 54 cu inventar incomplet și 181 cu inventar complet prin contact. În 65 din aceste 181 de cazuri mai multe fragmente ating aceeași mască. Contactul cu o mască este doar un diagnostic. Nu justifică singur identificarea unei linii sau atribuirea ei unui cap.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-row-forks-audit.js
+node integral/score-position-test.js
+node integral/score-position-audit.js
+node integral/score-ledger-position-audit.js
+sh integral/page-verify.sh
+```

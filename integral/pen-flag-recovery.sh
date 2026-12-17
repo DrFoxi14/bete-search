@@ -225,6 +225,9 @@ node integral/score-empty-boundary-audit.js
 node integral/pen-row-forks-test.js
 node integral/score-row-forks-audit.js
 node integral/score-bar-cells-audit.js
+node integral/score-position-test.js
+node integral/score-position-audit.js
+node integral/score-ledger-position-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
