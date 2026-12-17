@@ -69,3 +69,9 @@ diferențele de poziție disponibile față de evenimentele vecine. Un pas
 Direcția se citește de la primul număr afișat la al doilea. Mai multe
 valori indică alternative. Pozițiile sunt condiționate de identificarea
 portativului și de legăturile dintre capete și tije.
+
+Pe W43, **Compară capetele din acorduri** trece prin capetele cu relații
+între evenimente adiacente. Cercurile mov marchează capetele comparate.
+Săgeata indică ordinea comparației. Dacă toate diferențele au același
+semn, inspectorul arată direcția lor comună. O direcție comună nu
+stabilește o legătură de voce.

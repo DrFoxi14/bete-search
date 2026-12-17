@@ -10,6 +10,9 @@ function view({relations:r,res},review){
 	for(const p of review?.coreRow.proposals||[]){
 		divided.set(p.head,{...p,sharedPaths:p.paths.map(t=>t.points)})
 	}
+	for(const p of review?.outerRow.proposals||[]){
+		divided.set(p.head,{...p,outer:true,sharedPaths:p.paths.map(t=>t.points)})
+	}
 	const white=new Map(review?.whiteBand.proposals.map(p=>[p.head,p]))
 	const spaces=new Map(review?.spaceCut.proposals.map(p=>[p.head,p]))
 	const segment=({id,x1,y1,x2,y2,heads,stems,beams,lineIds})=>{
@@ -28,7 +31,7 @@ function view({relations:r,res},review){
 			paths:(edges||[]).map(i=>res.graph.edges[i]?.points).filter(Boolean)
 		})),
 		signals:r.signals.map(({kind,heads,stems,note})=>({kind,heads,stems,note})),
-		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow,spaceCut:review?.spaceCut,whiteBand:review?.whiteBand,staffSteps:review?.staffSteps
+		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow,spaceCut:review?.spaceCut,whiteBand:review?.whiteBand,chordOrder:review?.outerRow.chordOrder,staffSteps:review?.staffSteps
 	}
 }
 function report(name,g,review){
@@ -52,7 +55,7 @@ async function run(){
 	for(const [module,key] of [['chord-row-continuation','chordContinuations'],['chord-contact-sharp','contactSharps'],['chord-ledger-span','ledgerSpans']]){
 		g=require('../'+module).project(g,q[key],im)
 	}
-	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow,spaceCut:out.spaceCut,whiteBand:out.whiteBand,staffSteps:out.staffSteps})
+	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow,spaceCut:out.spaceCut,whiteBand:out.whiteBand,outerRow:out.outerRow,staffSteps:out.staffSteps})
 }
 run().catch(e=>{
 	if(!['Uniform','Unresolved sweep axis'].includes(e.message))console.error(String(e.stack).slice(0,800))

@@ -4086,3 +4086,44 @@ exhaustivă pentru 2.048 de grafuri cu domenii finite, inclusiv cicluri.
 `node integral/score-staff-steps-audit.js` verifică V1 din rezultatele
 intermediare. `node integral/page-engine-audit.js --png` verifică
 integrarea pornind de la imagini.
+
+### Marginea portativului și comparații cu acorduri
+
+`outer-row.js` verifică un punct de cap plin încă nelocalizat. Caută
+eșantionul chiar pe prima sau ultima linie, cu o continuare conexă în
+ambele sensuri, o tijă reciprocă și fără linie suplimentară atribuită.
+Cele cinci poziții suplimentare de pe V1 coincid cu referința. Ștergerea
+pixelului de contact din copia imaginii invalidează fiecare dovadă.
+Acoperirea condiționată ajunge la 525 din 2.002 poziții comparabile.
+
+`chord-displacement.js` compară ranguri pentru două acorduri complete
+cu același număr de capete, în componente independente. Pentru fiecare
+pereche de poziții de la un rang reține dacă există o atribuire cu
+deplasare comună sau cu deplasări diferite până la acel rang. Ambele
+pot fi posibile. Comparația nu atribuie voci. Dacă lipsesc poziții,
+se afișează numai comparațiile disponibile între capete.
+
+Pe V1 există 28 de perechi de evenimente cu acorduri analizabile,
+24 parțiale. În 56 de comparații între capete se verifică atât pozițiile
+cât și legăturile cu tijele. Una are diferență unică, iar în 19 semnul
+diferenței este fix. La cele două perechi de acorduri pentru care se
+poate testa deplasarea comună rămân posibile și alte deplasări.
+
+Pentru evenimentele cu un cap, 510 din 531 de perechi au ambele poziții
+comparabile. Toate admit diferența corectă, 69 au o singură diferență
+și 189 au semn fix, inclusiv egalitatea. Verificarea suplimentară a
+ambelor legături cap–tijă confirmă 503 perechi, dintre care 68 cu
+diferență unică și 186 cu semn fix. Cele 21 de perechi fără ambele
+poziții comparabile nu au nicio diferență unică.
+
+**Limită observată.** Cele șapte perechi cu poziții comparabile și
+legături neconfirmate implică cinci tije fără corespondent în evaluator.
+Pe W05 tija 115 și pe W40 tija 93 nu au niciun eșantion de linie în
+masca tijei de referință. Pentru celelalte trei există suprapunere,
+insuficientă pentru a certifica întregul traseu. O diferență corectă
+între poziții poate coexista cu o tijă greșită.
+
+Verificări prin `node integral/outer-row-test.js`,
+`node integral/chord-displacement-test.js` (4.099 de cazuri),
+`node integral/score-staff-steps-test.js` și
+`node integral/score-staff-steps-audit.js`.

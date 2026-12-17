@@ -73,8 +73,22 @@ $('inspectWhite').onclick=()=>{
 	}
 }
 $('inspectSpace').onclick=()=>inspect('spaceProof')
+function describeSteps(deltas){
+	if(!deltas.length)return 'conflict între poziții'
+	if(deltas.every(x=>x===0))return 'aceeași poziție'
+	if(deltas.every(x=>x>0)||deltas.every(x=>x<0)){
+		const distance=deltas.map(Math.abs).sort((a,b)=>a-b)
+		return (deltas[0]>0?'în jos':'în sus')+' · '+distance.join(', ')+(distance.length===1&&distance[0]===1?' pas':' pași')
+	}
+	return 'variante în pași (+ în jos) '+deltas.join(', ')
+}
+function chordSites(g){
+	const ids=new Set(g?.staffSteps?.chords.flatMap(t=>t.comparisons.flatMap(p=>p.heads)))
+	return g?.heads.filter(h=>ids.has(h.id))||[]
+}
+$('inspectChord').onclick=()=>inspect('chord')
 function inspect(proof){
-	const list=current().graph.heads.filter(h=>h[proof])
+	const list=proof==='chord'?chordSites(current().graph):current().graph.heads.filter(h=>h[proof])
 	if(!list.length)return
 	selected=list[(list.indexOf(selected)+1)%list.length]
 	$('heads').checked=true
@@ -88,6 +102,9 @@ function draw(){
 	const c=$('marks').getContext('2d')
 	c.clearRect(0,0,source.width,source.height)
 	const g=current()?.graph
+	const chordCount=chordSites(g).length
+	$('inspectChord').hidden=!chordCount
+	if(chordCount)$('inspectChord').textContent='Compară capetele din acorduri ('+chordCount+') →'
 	const count=g?.heads.filter(h=>h.rowProof).length
 	const spaces=g?.spaceCut?.proposals.length
 	const whiteCount=g?.whiteBand?.proposals.length
@@ -101,6 +118,7 @@ function draw(){
 	if(mode==='white')return describeWhite()
 	$('hint').textContent='Trage pagina pentru deplasare · Click pe un cap sau simbol'
 	if(!g||mode!=='overlay')return
+	const peers=new Set()
 	const sign=selected?.paths?selected:null
 	const stems=new Set(sign?g.heads.filter(h=>sign.heads.includes(h.id)).flatMap(h=>h.stems):selected?.stems)
 	const beams=g.beams.filter(b=>b.stems?.some(id=>stems.has(id)))
@@ -115,8 +133,21 @@ function draw(){
 		for(const step of g.staffSteps?.steps||[]){
 			const [a,b]=step.heads
 			if(a!==h.id&&b!==h.id)continue
-			const values=step.deltas.map(x=>x===0?'același pas':Math.abs(x)+(x>0?' în jos':' în sus'))
-			intervals.push('Între #'+a+' și #'+b+' · pași de portativ posibili în ordinea scrisă · '+values.join(', '))
+			intervals.push('#'+a+' → #'+b+' · '+describeSteps(step.deltas))
+		}
+		for(const block of g.staffSteps?.chords||[]){
+			const pairs=block.comparisons.filter(t=>t.heads.includes(h.id))
+			if(!pairs.length)continue
+			intervals.push('Comparație între evenimente'+(block.partial?' · poziții incomplete':'')+' · voce nedeterminată')
+			for(const {heads:[a,b],deltas} of pairs){
+				peers.add(a===h.id?b:a)
+				intervals.push('#'+a+' → #'+b+' · '+describeSteps(deltas))
+			}
+			const t=block.translation
+			if(!t)continue
+			if(t.conflict)intervals.push('Pozițiile celor două acorduri sunt incompatibile.')
+			else if(!t.shifts.length)intervals.push('Acordurile au intervale interne diferite.')
+			else intervals.push('Deplasare comună în pași (+ în jos) '+t.shifts.join(', ')+(t.canDiffer?' · sunt posibile și deplasări diferite.':' · aceeași pentru toate capetele.'))
 		}
 		for(const group of g.staffSteps?.components||[]){
 			const i=group.heads.indexOf(h.id)
@@ -135,7 +166,7 @@ function draw(){
 				intervals.push('Conflict cu pozițiile anterioare la pasul '+p.index+'. Propunerea nu a fost aplicată.')
 			}
 		}
-		for(const group of g.whiteBand?.chordOrder.groups||[]){
+		for(const group of g.chordOrder?.groups||g.whiteBand?.chordOrder.groups||[]){
 			if(!group.heads.includes(h.id))continue
 			if(group.conflict){intervals.push('Ordinea capetelor contrazice pozițiile propuse.');continue}
 			for(const {i,j,deltas} of group.pairs){
@@ -156,6 +187,7 @@ function draw(){
 				'Legat prin grindă de capul #'+h.whiteProof.links[0].anchor+(h.whiteProof.links[0].anchorMass!==undefined?' cu pată proprie.':' cu poziție unică.')):
 			h.spaceProof?.enclosure?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Patru contacte distincte leagă aceeași pată de liniile vecine. Sunt marcate cu galben.':
 			h.spaceProof?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Segmentele turcoaz indică hârtia liberă dintre cap și liniile marcate cu galben.':
+			h.rowProof?.outer?'Poziție condiționată '+h.rowProof.index+' · linia exterioară marcată cu galben trece prin punctul capului și continuă de ambele părți.':
 			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
 			h.rowProof?.end?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' traversează punctul capului. Tija se termină la contactul roz. Cele două contacte ale liniei sunt galbene.':
 			h.rowProof?.lobes?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' trece prin punctul capului plin. Lobii de cerneală sunt de ambele părți.':
@@ -193,6 +225,21 @@ function draw(){
 		c.beginPath()
 		c.arc(x,y,1.8*unit,0,Math.PI*2)
 		c.fill()
+	}
+	if(peers.size&&$('heads').checked){
+		c.save()
+		c.strokeStyle='#693dcc'
+		c.fillStyle='#452196'
+		c.font='bold '+(12*unit)+'px sans-serif'
+		c.lineWidth=2*unit
+		for(const p of g.heads)if(peers.has(p.id)){
+			const radius=Math.max(11,5*unit)
+			c.beginPath()
+			c.arc(p.x,p.y,radius,0,2*Math.PI)
+			c.stroke()
+			c.fillText('#'+p.id,p.x+radius,p.y-radius)
+		}
+		c.restore()
 	}
 	if((selected?.spaceProof||selected?.whiteProof)&&$('heads').checked){
 		const proof=selected.spaceProof||selected.whiteProof

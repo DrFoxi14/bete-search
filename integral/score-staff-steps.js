@@ -63,27 +63,42 @@ function network(domains,groups){
 function review(r,position,layers,m,model){
 	const sites=new Map(position.heads.map(p=>[p.head,p]))
 	for(const layer of layers)for(const p of layer.proposals)sites.set(p.head,{staff:p.staff,indices:[p.index]})
-	const {get,differences,components}=network(new Map([...sites].map(([id,t])=>[id,t.indices])),layers.at(-1).chordOrder.groups)
-	const steps=[],seen=new Set(),heads=new Map(r.heads.map(h=>[h.id,h])),stems=new Map(r.stems.map(s=>[s.id,s]))
+	const net=network(new Map([...sites].map(([id,t])=>[id,t.indices])),layers.at(-1).chordOrder.groups)
+	const {get,differences,components}=net
+	const chords=[],steps=[],seen=new Set(),heads=new Map(r.heads.map(h=>[h.id,h])),stems=new Map(r.stems.map(s=>[s.id,s]))
 	for(const side of model.sides){
 		const path=side.events.map(id=>({id,v:m.vars[id]})).sort((a,b)=>a.v.lo-b.v.lo)
 		for(let i=1;i<path.length;i++){
 			const a=path[i-1],b=path[i]
 			if(!(a.v.hi<b.v.lo))continue
 			const pair=[a,b].map(({v})=>{
-				if(v.kind!=='stem'||v.heads?.length!==1)return
-				const h=heads.get(v.heads[0]),s=stems.get(v.ref)
-				if(h?.staff!==side.staff||sites.get(h.id)?.staff!==side.staff||s?.heads.length!==1)return
-				if(s.heads[0]===h.id&&h.stems.includes(s.id)&&get(h.id)?.length)return h.id
+				if(v.kind!=='stem'||!v.heads?.length)return
+				const s=stems.get(v.ref)
+				if(!s||s.heads.length!==v.heads.length||!s.heads.every(id=>v.heads.includes(id)))return
+				if(!s.heads.every(id=>heads.get(id)?.staff===side.staff&&heads.get(id).stems.includes(s.id)))return
+				return s
 			})
-			if(pair.includes(undefined)||pair[0]===pair[1])continue
+			const [left,right]=pair
+			if(!left||!right||left.heads.some(id=>right.heads.includes(id)))continue
 			const key=JSON.stringify([side.staff,side.bars,a.id,b.id])
 			if(seen.has(key))continue
 			seen.add(key)
-			steps.push({staff:side.staff,bars:side.bars,events:[a.id,b.id],heads:pair,deltas:differences(...pair)})
+			const context={staff:side.staff,bars:side.bars,events:[a.id,b.id]}
+			const eligible=id=>sites.get(id)?.staff===side.staff&&get(id)?.length
+			const chord=left.heads.length>1||right.heads.length>1
+			const comparisons=[]
+			for(const x of left.heads.filter(eligible))for(const y of right.heads.filter(eligible)){
+				const t={heads:[x,y],deltas:differences(x,y)}
+				if(chord)comparisons.push(t)
+				else steps.push({...context,...t})
+			}
+			if(!chord||!comparisons.length)continue
+			const partial=comparisons.length!==left.heads.length*right.heads.length
+			const translation=partial?undefined:require('./chord-displacement').compare(left,right,layers.at(-1).chordOrder.groups,net)
+			chords.push({...context,stems:[left.id,right.id],comparisons,partial,...(translation?{translation}:{})})
 		}
 	}
-	return {conditional:true,reconstructed:false,components,steps,
+	return {conditional:true,reconstructed:false,components,steps,chords,
 		assumptions:['valid-staff-sites','ordered-distinct-chord-sites','observed-event-order-only']}
 }
 module.exports={reduce,network,review}
