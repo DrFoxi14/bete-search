@@ -174,6 +174,7 @@ function processPage(graph,im,onStage){
 	review.ledgerChain=require('./score-ledger-chain').review(input,im,review)
 	review.ledgerOrder=require('./score-ledger-order').review(input,im,review)
 	review.dividedChord=require('./score-divided-chord').review(input,im,review,m)
+	review.chordRings=require('./score-chord-rings').review(input,im,m)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

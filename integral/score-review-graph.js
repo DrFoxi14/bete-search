@@ -1,6 +1,6 @@
 'use strict'
 // Explicit evaluation view. Do not copy timing choices into the score.
-function project(input,review){
+function beforeRings(input,review){
 	let graph=input
 	for(const [stage,key] of [
 		['ports','ledgerPorts'],['core','ledgerCore'],['arm','ledgerArm'],
@@ -10,4 +10,7 @@ function project(input,review){
 	for(const q of review.rowForks.proposals)graph=require('./score-row-forks').project(graph,q)
 	return graph
 }
-module.exports={project}
+function project(input,review){
+	return require('./score-chord-rings').project(beforeRings(input,review),review.chordRings)
+}
+module.exports={project,beforeRings}

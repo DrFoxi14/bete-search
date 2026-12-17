@@ -42,6 +42,7 @@ for(const page of pages){
 	result.ledgerChain=require('./score-ledger-chain').review(final,im,result)
 	result.ledgerOrder=require('./score-ledger-order').review(final,im,result)
 	result.dividedChord=require('./score-divided-chord').review(final,im,result,read('score-pen-row-contact/'+page+'.fill'))
+	result.chordRings=require('./score-chord-rings').review(final,im,read('score-pen-row-contact/'+page+'.fill'))
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

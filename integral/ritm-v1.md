@@ -1708,3 +1708,22 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+### 180. Două contururi comune la extremitatea unei tije
+
+Pe W40, fețele 83 și 63 închid golurile a două capete, iar fața 70 ocupă spațiul dintre contururi și tijă. Capetele corespund notelor 105 și 104 în spațiile cu indicii 3 și 2 de sus în jos. Împart tija 22 cu nota 106. Singura opțiune păstrată pentru această tijă are 16 unități la 8 unități pe pătrime și corespunde valorii scrise pentru fiecare dintre cele trei note simultane. Legăturile de prelungire nu au fost reconstruite în acest pas.
+
+Proiecția cumulată pe 15 pagini trece de la 2441 la 2443 capete principale găsite din 2542, cu aceleași 159 de detecții false. Relațiile cap–tijă prin segment cresc de la 2418 la 2420 din 2540. Rămâne o atribuire falsă verificabilă. Potrivirile individuale vechi sunt păstrate în ambele moduri ale evaluatorului. Un singur acord din V1 îndeplinește condițiile. Întreruperile pe cele nouă muchii și alterarea celor trei regiuni de hârtie retrag fiecare propunerea pe graful fixat. Testul sintetic acoperă 24 de combinații de orientare, sens și deformare, inclusiv refuzul unei muchii revendicate de un simbol și al unei joncțiuni fără continuitate.
+
+Inventarul complet al celor 99 de capete lipsă consideră toate tijele adnotate pentru fiecare cap. Două capete nu au tijă în referință, iar 45 nu au nicio tijă potrivită. Pentru celelalte 52, șase nu au capete asociate tijelor găsite, 17 au doar asocieri fără corespondent, două au asocieri mixte și 27 au doar asocieri cu capete potrivite. Un cap potrivit nu certifică relația cu tija. Inventarul este exclusiv pentru audit. Nu intră în detector.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-divided-chord-audit.js
+node integral/score-chord-rings-test.js
+node integral/score-chord-rings-audit.js
+node integral/score-missing-heads-audit.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

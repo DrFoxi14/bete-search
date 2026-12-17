@@ -226,3 +226,9 @@ const projected = require('./integral/score-review-graph').project(result.graph,
 ```
 
 Această vedere combină etapele de linii suplimentare, separarea acordului și propunerile din `rowForks`. Se folosește doar la evaluarea ipotezelor. Nu recalculează măsurile ori exportul și păstrează graful de bază.
+
+## Contururi închise la capătul opus al tijei
+
+`review.chordRings` caută continuarea unui acord care are deja un cap gol. Două circuite împart o singură joncțiune. Între ele și continuarea tijei se închide o regiune de hârtie. Eliminarea ramurilor terminale se face local pe copia mulțimii de muchii a unei regiuni, fără modificarea grafului sau a imaginii. Verificarea urmărește conectivitatea cernelii pe toate muchiile folosite.
+
+`parts[].space` este indicele spațiului dintre rânduri, începând de la zero, dacă întreaga regiune este cuprinsă între aceleași două rânduri. În caz contrar rămâne null. `readings` păstrează opțiunile ritmice ale unei singure tije pentru întregul acord. Proiecția cumulată din `score-review-graph.project` include și aceste ipoteze. Pentru reproducerea etapei anterioare se folosește `beforeRings`. Niciuna nu stabilește automat înălțimea absolută sau durata de redare peste legături.

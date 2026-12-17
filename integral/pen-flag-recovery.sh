@@ -241,6 +241,9 @@ node integral/score-ledger-order-test.js
 node integral/score-ledger-order-audit.js
 node integral/score-divided-chord-test.js
 node integral/score-divided-chord-audit.js
+node integral/score-chord-rings-test.js
+node integral/score-chord-rings-audit.js
+node integral/score-missing-heads-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

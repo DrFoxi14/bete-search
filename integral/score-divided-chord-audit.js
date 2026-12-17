@@ -27,7 +27,7 @@ for(const page of pages){
 	assert.equal(g,base.res.graph)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(overlay))
 	fs.copyFileSync(src+'/'+page+'.meta.json',dest+'/'+page+'.meta.json')
-	const full=require('./score-review-graph').project(input,previous)
+	const full=require('./score-review-graph').beforeRings(input,previous)
 	fs.writeFileSync(combined+'/'+page+'.json',JSON.stringify(full))
 	fs.copyFileSync(src+'/'+page+'.meta.json',combined+'/'+page+'.meta.json')
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
