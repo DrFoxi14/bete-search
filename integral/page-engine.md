@@ -280,3 +280,13 @@ Barele suplimentare se află în proiecția de verificare. Nu primesc o coordona
 În proiecția cumulată, `review.paperOwner` adaugă 18 legături fără să schimbe tipul semnelor existente. Dintre cele 319 legături de referință, 113 sunt confirmate. Pentru 93 tipul semnului este corect, iar pentru 20 rămâne deschis. Din 130 de grupuri cu alterații, 39 au structura și toate legăturile complete, iar 34 au și toate tipurile corecte. Aceste rezultate măsoară asocieri vizuale condiționate. Nicio pagină nu este certificată integral.
 
 Etapa 209 adaugă review.opposedTails după review.paperOwner. Proiecția păstrează legăturile existente și adaugă tipul condiționat de becar cu rădăcinile, bucla și vârfurile martor. Nu modifică imaginea, portativele, redarea sau exportul.
+
+### Etapa 210 — Frontiere ordonate pe rasterul intact
+
+Câmpul review.paperCircuits păstrează pentru fiecare față conturul exterior și toate insulele. O latură este specificată de pixelul de hârtie și direcția către cerneală. La un contact diagonal, traseul urmărește același cadran de hârtie, respectând convenția hârtie 4-conexă și cerneală 8-conexă. Codarea păstrează pixelul inițial și șirul direcțiilor exterioare. Decodarea folosește lățimea originală a imaginii. Axele rasterului descriu adrese de pixeli exclusiv.
+
+Pentru căutarea în a doua trecere, se apelează `require('./paper-chord-search').fromPage(output,im)` cu rezultatul processPage și imaginea sa originală. Modulul caută în proiecția condiționată. Fiecare interogare conține portativul, fața, primul cap întâlnit după frontieră și membrul acordului al cărui nivel traversează conturul exterior. Sunt păstrate alternativele. Căutarea nu modifică relațiile, durata, redarea sau exportul. Intersecția nivelului cu intervalul exterior poate cădea pe o insulă sau în afara unei forme concave. Un cap de notă poate avea și el un contur închis.
+
+Verificarea independentă reconstruiește exteriorul din toate marginile imaginii și compară laturile decodate cu fiecare vecinătate din raster. Pe V1 sunt 35.588.123 pixeli interiori de hârtie în 10.679 de fețe, 446 de circuite de insule și 3.188.600 de laturi. Verificarea exhaustivă a celor 218 măști de hârtie 4-conexe din grila 3×3 include contactele diagonale. Testul relațiilor rotește împreună acordul, portativul și bara.
+
+După etapa 209 și regenerarea prin node integral/score-contour-review-audit.js se rulează node integral/ink-paper-circuits-test.js, node integral/ink-paper-circuits-audit.js și node integral/paper-chord-search-audit.js.

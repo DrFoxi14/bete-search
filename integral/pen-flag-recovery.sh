@@ -296,6 +296,9 @@ node integral/score-paper-owner-audit.js
 node integral/pen-opposed-tails-test.js
 node integral/score-opposed-tails-audit.js
 node integral/page-accidentals-audit.js --review
+node integral/ink-paper-circuits-test.js
+node integral/ink-paper-circuits-audit.js
+node integral/paper-chord-search-audit.js
 node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js
 node integral/score-triplets-audit.js --separated

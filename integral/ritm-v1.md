@@ -2040,3 +2040,18 @@ Comanda node integral/page-sharp-cells-audit.js folosește măștile exclusiv pe
 | Fără celulă închisă | 7 | 0 |
 
 Ciclul local cere ca fiecare muchie a nucleului unei fețe să aibă cel puțin un capăt în mască. În 44 de cazuri există o celulă în raster fără un astfel de ciclu. Această diferență justifică verificarea contururilor originale. O celulă poate fi produsă inclusiv de o intersecție cu portativul și singură nu stabilește tipul semnului.
+
+### Etapa 210 — Acoperirea căutării dinspre acord
+
+Dintre cele 412 propuneri de perechi față–cap, 142 au întreaga frontieră exterioară în masca unei alterații legate reciproc de capul corespunzător în MuNG. Pot exista mai multe fețe pentru aceeași relație. Celelalte 270 nu îndeplinesc verificarea strictă. Nicio propunere nu este promovată automat.
+
+| Relații fără semn detectat | Total | Cu frontieră în mască | Regăsite în propuneri | Dintre acestea fără ciclu local pe fețele respective |
+|---|---:|---:|---:|---:|
+| Diez | 98 | 82 | 40 | 15 |
+| Becar | 36 | 26 | 15 | 3 |
+| Bemol | 26 | 18 | 12 | 4 |
+| Dublu diez | 6 | 0 | 0 | 0 |
+
+Ultima coloană caută cicluri doar pe fețele cu frontieră exterioară integral susținută de mască. Etapa 209 verifica orice față vecină. Numărătoarea de aici folosește relații, inclusiv cele două ale aceluiași diez. Cele 67 de relații aflate în lista de căutare nu cresc bilanțul de 113 legături confirmate și 95 de tipuri corecte.
+
+Aceeași analiză găsește frontiere integral în mască la 73/2365 capete pline, 93/155 capete de doime, 14/22 capete de notă întreagă și 34/703 grinzi. O celulă singură nu justifică deducerea duratei.
