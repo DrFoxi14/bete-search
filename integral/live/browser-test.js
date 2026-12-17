@@ -77,6 +77,12 @@ async function test(){
 			}
 			assert((await text('info')).includes(message))
 		}
+		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-07')))})
+		await finish()
+		await page.locator('#inspectWhite').click()
+		await page.waitForFunction(()=>document.querySelector('#info').textContent.includes('Vezi legăturile'))
+		await page.locator('#overlay').click()
+		assert.match(await text('info'),/capăt liber/)
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800

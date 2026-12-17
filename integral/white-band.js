@@ -56,7 +56,8 @@ function observe(input,im,prior){
 // The white component locates a site, but rests and flags occupy spaces too.
 // Use only evidence that predates the white pass. A new claim cannot
 // bootstrap its own support through a cycle of beam links.
-function support(input,im,h,anchors){
+function owner(input,im,h){
+	if(!Number.isFinite(h.x+h.y))return
 	const {relations:r,res:{graph:g}}=input
 	const contains=(m,p)=>m.runs.some(([y,x,z])=>y===Math.round(p.y)&&x<=Math.round(p.x)&&Math.round(p.x)<=z)
 	const masses=g.masses.filter(m=>contains(m,h))
@@ -68,6 +69,10 @@ function support(input,im,h,anchors){
 			return true
 		}))mass=m.id
 	}
+	return mass
+}
+function support(input,im,h,anchors){
+	const r=input.relations,mass=owner(input,im,h)
 	const links=[]
 	for(const stem of r.stems){
 		if(!h.stems.includes(stem.id)||!stem.heads.includes(h.id))continue
@@ -77,8 +82,10 @@ function support(input,im,h,anchors){
 				if(other===stem||!beam.stems.includes(other.id)||!other.beams.includes(beam.id))continue
 				for(const id of other.heads){
 					const p=r.heads.find(p=>p.id===id)
-					if(id===h.id||!anchors.has(id)||p?.staff!==h.staff||!p.stems.includes(other.id))continue
-					links.push({stem:stem.id,beam:beam.id,other:other.id,anchor:id})
+					if(id===h.id||p?.staff!==h.staff||!p.stems.includes(other.id))continue
+					const anchorMass=anchors.has(id)?undefined:owner(input,im,p)
+					if(!anchors.has(id)&&anchorMass===undefined)continue
+					links.push({stem:stem.id,beam:beam.id,other:other.id,anchor:id,anchorMass})
 				}
 			}
 		}
@@ -97,12 +104,16 @@ function review(input,im,prior,paper,core,space){
 		if(anchors.has(t.head))continue
 		const h=input.relations.heads.find(p=>p.id===t.head)
 		const proof=support(input,im,h,anchors)
-		if(proof.mass===undefined&&!proof.links.length){unresolved.push(t);continue}
+		if(proof.mass===undefined&&!proof.links.length){
+			const end=require('./white-terminal').terminal(input,im,h,t)
+			if(!end){unresolved.push(t);continue}
+			proof.terminal=end
+		}
 		proposals.push({...t,...proof})
 		apply(t)
 	}
 	const chordOrder=require('./score-chord-order').review(input.relations,{heads:[...heads.values()]})
 	return {conditional:true,reconstructed:false,proposals,unresolved,conflicts,chordOrder,
-		assumptions:['correct-staff-and-rows','closed-paper-band','correct-head-mass-or-beam-ownership']}
+		assumptions:['correct-staff-and-rows','closed-paper-band','correct-head-mass-beam-or-terminal-ownership']}
 }
-module.exports={observe,support,review}
+module.exports={observe,owner,support,review}

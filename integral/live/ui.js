@@ -136,7 +136,9 @@ function draw(){
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
-			h.whiteProof?'Poziție condiționată '+h.whiteProof.index+' · regiunea albă #'+h.whiteProof.region+' încadrează capul. '+(h.whiteProof.mass!==undefined?'Pată proprie de cerneală.':'Legat prin grindă de capul #'+h.whiteProof.links[0].anchor+'.'):
+			h.whiteProof?'Poziție condiționată '+h.whiteProof.index+' · regiunea albă #'+h.whiteProof.region+' încadrează capul. '+(h.whiteProof.mass!==undefined?'Pată proprie de cerneală.':
+				h.whiteProof.terminal?'Traseul roz leagă punctul capului de un capăt liber al tijei #'+h.whiteProof.terminal.stem+'.':
+				'Legat prin grindă de capul #'+h.whiteProof.links[0].anchor+(h.whiteProof.links[0].anchorMass!==undefined?' cu pată proprie.':' cu poziție unică.')):
 			h.spaceProof?.enclosure?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Patru contacte distincte leagă aceeași pată de liniile vecine. Sunt marcate cu galben.':
 			h.spaceProof?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Segmentele turcoaz indică hârtia liberă dintre cap și liniile marcate cu galben.':
 			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
@@ -179,6 +181,14 @@ function draw(){
 	}
 	if((selected?.spaceProof||selected?.whiteProof)&&$('heads').checked){
 		const proof=selected.spaceProof||selected.whiteProof
+		if(proof.terminal){
+			c.strokeStyle='#ff408d'
+			c.lineWidth=2*unit
+			c.beginPath()
+			proof.terminal.path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
+			c.stroke()
+			mark(proof.terminal.path.at(-1),'#ff408d')
+		}
 		for(const p of proof.enclosure?.ports.flat()||[])mark(p,'#ffb300')
 		for(const path of proof.cuts){
 			for(const [pixels,color] of [[path.paper,'#00b8a2'],[path.row,'#ffb300']]){

@@ -9,7 +9,7 @@ const {review}=require('./white-band')
 const {cut}=require('./space-cut')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
-const stats={pages:0,comparable:0,prior:0,verified:0,mass:0,linkOnly:0,unresolved:0,unresolvedCorrect:0,
+const stats={pages:0,comparable:0,prior:0,verified:0,mass:0,linkOnly:0,terminal:0,anchorMass:0,tipCuts:0,anchorCuts:0,unresolved:0,unresolvedCorrect:0,
 	unmatched:[],conflicts:0,opened:0,cuts:0,intervals:0,unique:0}
 for(const page of pages){
 	const input=read(src+'/'+page),prior=read(root+'score-pen-row-contact/'+page+'.review').contactPosition
@@ -76,8 +76,41 @@ for(const page of pages){
 		assert(!opened.unresolved.some(t=>t.head===p.head))
 		stats.opened++
 		if(p.mass!==undefined)stats.mass++
-		else{assert(p.links.length);stats.linkOnly++}
-		for(const link of p.links)assert(!result.proposals.some(t=>t.head===link.anchor))
+		else if(p.terminal){
+			const {tip,route,contact,path}=p.terminal,g=input.res.graph
+			assert(g.nodes[tip].degree===1&&route.length&&path.length)
+			assert(path.every(([x,y])=>im.v[y*im.width+x]))
+			let node=tip
+			for(const id of route){
+				const edge=g.edges[id]
+				assert(edge.a===node||edge.b===node)
+				node=edge.a===node?edge.b:edge.a
+			}
+			assert.equal(node,contact)
+			const remove={...im,v:im.v.slice()}
+			const [tx,ty]=path.at(-1)
+			remove.v[ty*im.width+tx]=0
+			const alternative=require('./white-terminal').terminal(input,remove,h,p)
+			assert(!alternative||alternative.tip!==tip)
+			stats.tipCuts++
+			stats.terminal++
+		}else{
+			assert(p.links.length)
+			if(p.links.every(t=>t.anchorMass!==undefined))stats.anchorMass++
+			else stats.linkOnly++
+		}
+		for(const link of p.links){
+			if(link.anchorMass===undefined)assert(!result.proposals.some(t=>t.head===link.anchor))
+			else{
+				const anchor=input.relations.heads.find(h=>h.id===link.anchor)
+				assert.equal(require('./white-band').owner(input,im,anchor),link.anchorMass)
+				const remove={...im,v:im.v.slice()}
+				remove.v[Math.round(anchor.y)*im.width+Math.round(anchor.x)]=0
+				const altered=require('./white-band').support(input,remove,h,new Set())
+				assert(!altered.links.some(t=>t.anchor===link.anchor))
+				stats.anchorCuts++
+			}
+		}
 	}
 	for(const p of result.unresolved){
 		stats.unresolved++

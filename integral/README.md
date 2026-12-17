@@ -3968,3 +3968,41 @@ detectorul de cerneală.
 Testele sunt `node integral/white-map-test.js`, `node integral/white-map-audit.js`,
 `node integral/white-band-test.js`, `node integral/white-band-audit.js` și
 `node integral/page-engine-audit.js --png`.
+
+### Confirmarea unei poziții prin capătul tijei sau altă pată din grup
+
+În grupul celor 74 de semne încă neconfirmate de prima trecere prin
+regiunile albe, fiecare dintre cele patru confuzii avea un contact cu
+portativul. Acest contact singur nu justifică interpretarea de notă.
+
+În `white-terminal.js` verificăm dacă un capăt liber al traseului asociat
+tijei e legat prin cerneală de punctul capului în interiorul aceluiași
+spațiu. Căutarea nu poate vizita punctele altor capete. Urmărim apoi
+muchiile tijei până la o joncțiune cu una dintre cele două linii observate.
+Verificăm conexitatea tuturor eșantioanelor pe imaginea originală.
+Inspectorul desenează cu roz drumul dintre punctul capului și capătul liber.
+O altă confirmare posibilă folosește un cap legat reciproc prin grindă
+care are o masă exclusivă de cerneală. Poziția acestuia poate fi încă
+ambiguă. Dovada folosește apartenența la masă înainte de trecerea prin
+regiunile albe. Două deducții noi nu se pot susține reciproc.
+
+Pe V1 s-au adăugat 29 de poziții, 14 printr-o altă masă și 15 prin
+capătul liber. Trei cazuri cu ambele dovezi sunt numărate o singură dată,
+la masă. Totalul devine 508 poziții unice verificate dintre 2.002
+comparabile. Toate cele 47 de poziții din etapa hârtiei au referință
+directă și coincid cu aceasta. În 47 de deschideri spre margine cu
+secțiunile locale păstrate și 94 de umpleri separate ale golurilor,
+propunerea corespunzătoare dispare. În 15 întreruperi ale capătului liber
+și 42 de întreruperi ale legăturilor cu o masă, dovada vizată dispare.
+Pot rămâne alte dovezi pentru același cap.
+
+**Limite.** O linie identificată greșit, o pată atribuită altui semn sau
+o unire accidentală de cerneală în același spațiu poate produce o
+interpretare greșită. Cele 45 de cazuri rămase includ 41 de poziții care
+coincid cu referința, un steag și trei pauze. Cele patru localizări false
+inițiale sunt încă prezente în graful de cerneală. Rezultatele pe V1 nu
+măsoară reușita pe autori noi.
+
+Verificări prin `node integral/white-terminal-test.js`,
+`node integral/white-band-test.js`, `node integral/white-band-audit.js`
+și `node integral/page-engine-audit.js --png`.
