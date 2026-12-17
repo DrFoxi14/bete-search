@@ -17,11 +17,11 @@ flag-review row-events beam-end flag-pair group-review quarter-fork port-path fl
 flag-return-row row-arc gap-return group-arm beam-seat row-turn rest-fork row-span row-hook
 row-ownership row-pair row-fork row-curl curl-levels row-rest-domain bar-link shaft-end row-circuit
 interstaff-mark radial-mark row-stack row-bridge-rest bar-chain gap-turn cross-sign fork-turn
-row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip row-incidence dot-exterior chord-loops chord-arms beam-interior beam-return row-pivot ledger-pivot shared-axis axis-hook whole-contour row-contour space-contour mass-contour exterior-contour rim-stem pocket-rim return-chord ledger-chord row-chord-dots branch-repeat detached-profile detached-conflict header-column clef-column
+row-bend loose-fork beam-cell opposed-tip flag-window paired-leaves flag-return-mass flat-neighbor bar-overlap flag-joint flag-return-tip flag-stitch flag-shared-end flag-bundle flag-crossing head-junction flag-open-arm flag-ownership bar-components bar-ports bar-row-ends beam-fringe rest-junction exterior-sign beam-witness group-fill beam-splice beam-row-gap exterior-cycles flag-polarity flag-row-return row-voices row-echo row-loop rest-twins flat-ports rest-split-tip row-incidence dot-exterior chord-loops chord-arms beam-interior beam-return row-pivot ledger-pivot shared-axis axis-hook whole-contour row-contour space-contour mass-contour exterior-contour rim-stem pocket-rim return-chord ledger-chord row-chord-dots branch-repeat detached-profile detached-conflict header-column clef-column prefix-profile
 `.trim().split(/\s+/)
 const duplicate=stages.find((k,i)=>stages.indexOf(k)!==i)
 if(duplicate)throw Error('Duplicate page stage pen-'+duplicate)
-const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint rest-junction beam-row-gap row-echo rest-twins flat-ports rest-split-tip chord-arms beam-interior beam-return row-pivot ledger-pivot exterior-contour rim-stem detached-profile detached-conflict header-column'.split(' '))
+const checkpoints=new Set('anchor chord lenses common return-cell prefix prefix-chain flag-incidence mass-fill row-events beam-end group-review shared-voices open-cell flat-neighbor bar-overlap flag-joint rest-junction beam-row-gap row-echo rest-twins flat-ports rest-split-tip chord-arms beam-interior beam-return row-pivot ledger-pivot exterior-contour rim-stem detached-profile detached-conflict header-column clef-column'.split(' '))
 const pen=k=>require('./pen-'+k)
 const wire=x=>JSON.parse(JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v))
 function voices(m,r){
@@ -114,7 +114,7 @@ function processPage(graph,im,onStage){
 		motifs[k]=wire({...found,readings:pen('motifs').readings(found)})
 	}
 	const previous=k=>history.get(k)
-	let responses=[],beforeHeader
+	let responses=[],beforeHeader,beforePrefix
 	for(const k of stages){
 		if(k==='header-column')beforeHeader=structuredClone(input.relations)
 		const review=k==='space-contour'?contourReview.review(input,im,wire(resolve(input,true,true))):
@@ -131,6 +131,10 @@ function processPage(graph,im,onStage){
 			const strict=wire(resolve(input,false,false)),fill=wire(resolve(input,true,true))
 			const {result}=explain(input.relations,strict,fill,previous,k!=='anchor',!['anchor','chord'].includes(k))
 			history.set('pen-'+k,wire(result))
+			if(k==='clef-column'){
+				const system=require('./score-system-bars').systemBars(input,im,fill)
+				beforePrefix=require('./score-header-review').snapshot(fill,system.model)
+			}
 		}
 		onStage?.(k,input)
 	}
@@ -150,7 +154,11 @@ function processPage(graph,im,onStage){
 		const prior={...input,relations:beforeHeader}
 		const fill=wire(resolve(prior,true,true))
 		const system=require('./score-system-bars').systemBars(prior,im,fill)
-		review.header=compare(snapshot(fill,system.model),snapshot(m,systemBars.model),r.signals)
+		review.header=compare(snapshot(fill,system.model),beforePrefix,r.signals)
+	}
+	if(r.signals.some(t=>t.source==='pen-prefix-profile')){
+		const {snapshot,compare}=require('./score-header-review')
+		review.prefix=compare(beforePrefix,snapshot(m,systemBars.model),r.signals,['pen-prefix-profile'])
 	}
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)
 	review.crossing=require("./score-crossing-review").crossingReview(input,im,m)

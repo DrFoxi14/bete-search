@@ -25,8 +25,8 @@ function signatures(side,scale,key){
 	})))
 	return [...new Set(values)].sort()
 }
-function compare(before,after,signals){
-	const hypotheses=signals.filter(t=>['pen-header-column','pen-clef-column'].includes(t.source))
+function compare(before,after,signals,sources=['pen-header-column','pen-clef-column']){
+	const hypotheses=signals.filter(t=>sources.includes(t.source))
 	const stems=hypotheses.flatMap(t=>t.prior.stems.map(s=>s.id))
 	const key=t=>[t.staff,...t.bars].join('/')
 	const old=new Map(before.sides.map(s=>[key(s),s])),now=new Map(after.sides.map(s=>[key(s),s]))

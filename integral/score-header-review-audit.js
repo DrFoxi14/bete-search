@@ -4,14 +4,15 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {snapshot,compare}=require('./score-header-review')
 const read=(stage,k)=>JSON.parse(fs.readFileSync('data/int-results/score-pen-'+stage+'/'+k+'.json'))
-const stages=['detached-conflict','clef-column']
+const prefix=process.argv.includes('--prefix')
+const stages=prefix?['clef-column','prefix-profile']:['detached-conflict','clef-column']
 const reports=stages.map(k=>read(k,'system-bars-local-audit').reports)
 const stats={pages:0,changed:0,local:[0,0],parallel:[0,0],uniform:[0,0]}
 for(const page of pages){
 	const [a,b]=stages.map(k=>snapshot(read(k,page+'.fill'),read(k,page+'.systemBars').model))
-	const signals=JSON.parse(fs.readFileSync('data/int-results/integral-pen-clef-column/'+page+'.json')).relations.signals
-	const delta=compare(a,b,signals)
-	const saved=read(stages[1],page+'.review').header
+	const signals=JSON.parse(fs.readFileSync('data/int-results/integral-pen-prefix-profile/'+page+'.json')).relations.signals
+	const delta=compare(a,b,signals,prefix?['pen-prefix-profile']:undefined)
+	const saved=process.argv.includes('--preview')?undefined:read('prefix-profile',page+'.review')[prefix?'prefix':'header']
 	if(!process.argv.includes('--preview'))assert.deepEqual(saved,delta.stems.length?delta:undefined)
 	stats.pages++
 	stats.changed+=delta.intervals.length

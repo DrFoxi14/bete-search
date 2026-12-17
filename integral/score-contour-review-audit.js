@@ -15,16 +15,21 @@ for(const page of pages){
 	const before=read('score-pen-row-contour/'+page+'.systemBars')
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
 	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
-	const final=read('integral-pen-clef-column/'+page),r=final.relations
-	const system=read('score-pen-clef-column/'+page+'.systemBars')
+	const final=read('integral-pen-prefix-profile/'+page),r=final.relations
+	const system=read('score-pen-prefix-profile/'+page+'.systemBars')
 	const result=reconcile(responses,r,system)
 	if(r.signals.some(t=>t.source==='pen-header-column'||t.source==='pen-clef-column')){
 		const {snapshot,compare}=require('./score-header-review')
 		const snap=k=>snapshot(read('score-'+k+'/'+page+'.fill'),read('score-'+k+'/'+page+'.systemBars').model)
 		result.header=compare(snap('pen-detached-conflict'),snap('pen-clef-column'),r.signals)
 	}
-	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-clef-column/'+page+'.fill'),system.model)
-	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-clef-column/'+page+'.fill'))
+	if(r.signals.some(t=>t.source==='pen-prefix-profile')){
+		const {snapshot,compare}=require('./score-header-review')
+		const snap=k=>snapshot(read('score-'+k+'/'+page+'.fill'),read('score-'+k+'/'+page+'.systemBars').model)
+		result.prefix=compare(snap('pen-clef-column'),snap('pen-prefix-profile'),r.signals,['pen-prefix-profile'])
+	}
+	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-prefix-profile/'+page+'.fill'),system.model)
+	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-prefix-profile/'+page+'.fill'))
 	counts.pages++
 	for(const q of result.requests){
 		counts[q.reason==='empty'?'empty':'deficit']++
@@ -35,13 +40,13 @@ for(const page of pages){
 			assert.equal(matched.length,1)
 			assert.equal(h.duration,null)
 			assert(q.bars.length===2&&h.staves.includes(q.staff))
-			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-clef-column',{ledgerIds:[]})
+			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-prefix-profile',{ledgerIds:[]})
 			assert(metrics.clefTruth.some(t=>t.staff===q.staff&&t.strict&&matched[0].out.includes(t.gt)))
 			counts.answers++
 			if(a.placements.length)counts.placed++
 		}
 	}
-	fs.writeFileSync('data/int-results/score-pen-clef-column/'+page+'.review.json',JSON.stringify(result))
+	fs.writeFileSync('data/int-results/score-pen-prefix-profile/'+page+'.review.json',JSON.stringify(result))
 }
 assert.equal(counts.pages,15)
 console.log(counts)

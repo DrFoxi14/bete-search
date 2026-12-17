@@ -4,6 +4,11 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 	const result=evidence(strict,fill),retired=[]
 	if(keepPrevious){
 		if(hasTurns){
+			for(const t of r.signals.filter(t=>t.source==='pen-prefix-profile')){
+				const event=history('pen-clef-column').find(e=>e.stem===t.proof.stem)
+				if(!event||!event.heads.includes(t.proof.head))throw Error('Missing competing prefix event')
+				retired.push({symbol:t.symbol,head:t.proof.head,event,source:t.source})
+			}
 			for(const t of r.signals.filter(t=>t.source==='pen-clef-column')){
 				const prior=history('pen-header-column')
 				for(const id of t.proof.stems){

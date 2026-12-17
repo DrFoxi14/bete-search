@@ -1229,3 +1229,18 @@ node integral/pen-clef-column-audit.js
 node integral/score-header-review-audit.js
 node integral/page-retention-audit.js pen-header-column pen-clef-column
 ```
+
+### Alterații cu ramificații repetate
+
+În masa de cerneală a unui presupus cap, contractez arborele joncțiunilor aceleiași trăsături. Caut patru brațe distincte și un singur cap următor pe aceeași treaptă, înainte de orice bară. Cer repetarea structurii pe o altă treaptă a aceluiași portativ. Un profil repetat poate aparține și unor note reale. Motorul păstrează starea anterioară și compară variantele în `review.prefix`, separat de antet, fără a modifica înălțimea.
+
+Pe W27 legăturile noi sunt 351 spre 109 și 350 spre 106. Referința arată doi diezi. Motorul lasă tipul deschis. Întreruperea fiecăreia dintre cele nouă muchii anulează propunerea corespunzătoare. Pe portativul 4 între barele 2 și 4, cele șapte evenimente devin cinci. Din 16 lecturi locale fără potrivire rămân patru, inclusiv cea adnotată. Sincronizarea încă nu rezolvă intervalul. Potrivirile locale ajung la 110/190. Nicio lectură nouă nu devine unică.
+
+Evaluarea separată a legăturilor folosește măștile semnelor înainte de verificarea relației cu nota. Există 319 relații adnotate între alterații și capete, dintre care 302 au capul regăsit. Se confirmă 53 de legături propuse, dintre care 44 cu tipul corect și nouă cu tipul deschis. Aceasta nu verifică propagarea alterației până la sfârșitul măsurii.
+
+```sh
+node integral/pen-prefix-profile-test.js
+node integral/pen-prefix-profile-audit.js
+node integral/score-header-review-audit.js --prefix
+node integral/page-accidentals-audit.js
+```
