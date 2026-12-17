@@ -1,12 +1,11 @@
 'use strict'
 const {decode,rim}=require('./ink-paper-circuits')
 // Retrieval only. Preserve every competing cell, chord member and staff.
-function search(r,encoded,w){
-	const {d,n}=r.frame
+function boundaries(r,encoded,w){
+	const {d}=r.frame
 	const along=p=>p.x*d[0]+p.y*d[1]
-	const level=p=>p.x*n[0]+p.y*n[1]
 	const point=k=>({x:k%w,y:Math.floor(k/w)})
-	const cells=encoded.map(({face,loops})=>{
+	return encoded.map(({face,loops})=>{
 		const path=decode(loops.find(t=>t.outer),w)
 		let left=Infinity,right=-Infinity
 		for(const k of rim(path,w)){
@@ -16,6 +15,12 @@ function search(r,encoded,w){
 		}
 		return {face,left,right,sides:path.sides}
 	})
+}
+function query(r,cells,w){
+	const {d,n}=r.frame
+	const along=p=>p.x*d[0]+p.y*d[1]
+	const level=p=>p.x*n[0]+p.y*n[1]
+	const point=k=>({x:k%w,y:Math.floor(k/w)})
 	const queries=[]
 	for(const {id:staff,rows} of r.staves){
 		if(rows.length<2)continue
@@ -53,8 +58,11 @@ function search(r,encoded,w){
 	}
 	return {queries,conditional:true,reconstructed:false}
 }
+function search(r,encoded,w){
+	return query(r,boundaries(r,encoded,w),w)
+}
 function fromPage({graph,review},im){
 	const {relations}=require('./score-review-graph').project(graph,review,im)
 	return search(relations,review.paperCircuits,im.width)
 }
-module.exports={search,fromPage}
+module.exports={search,fromPage,boundaries,query}

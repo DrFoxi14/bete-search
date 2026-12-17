@@ -202,6 +202,7 @@ function processPage(graph,im,onStage){
 	review.paperCircuits=require("./ink-paper-circuits").encode(input.res.graph,im)
 	review.writingProfile=require('./page-writing-profile').profile(require('./score-review-graph').withOpposedTails(input,review,im),im)
 	review.cellProfile=require('./page-cell-profile').profile(require('./score-review-graph').withOpposedTails(input,review,im),review.paperCircuits,im)
+	review.splitCells=require('./page-split-cells').review(require('./score-review-graph').withCellProfile(input,review,im),review.paperCircuits,im,review.cellProfile)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

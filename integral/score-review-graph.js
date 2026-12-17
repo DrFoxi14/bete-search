@@ -86,7 +86,10 @@ function withPaperOwner(input,review,im){
 function withOpposedTails(input,review,im){
 	return require('./score-opposed-tails').project(withPaperOwner(input,review,im),review.opposedTails)
 }
-function project(input,review,im){
+function withCellProfile(input,review,im){
 	return require('./score-cell-profile').project(withOpposedTails(input,review,im),review.cellProfile)
 }
-module.exports={project,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-cell-profile').project(withCellProfile(input,review,im),review.splitCells,'split-cells')
+}
+module.exports={project,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

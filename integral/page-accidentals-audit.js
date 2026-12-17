@@ -11,7 +11,7 @@ const totals={pages:0,reference:0,ownersFound:0,links:0,confirmed:0,typed:0,unty
 const review=process.argv.includes('--review')
 const reports=[],missingByClass={}
 for(const page of pages){
-	const dir='data/int-results/integral-'+(review?'cell-profile':'pen-row-contact')
+	const dir='data/int-results/integral-'+(review?'split-cells':'pen-row-contact')
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,dir,trace)

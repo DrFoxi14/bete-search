@@ -80,11 +80,8 @@ function profile(input,encoded,im,omit=new Set()){
 	const shapes=refs.length?exemplars(input,encoded,im,symbols,refs):[]
 	const claims=[]
 	for(const q of open){
-		const anchors=refs.filter(t=>!t.edges.some(i=>q.edges.includes(i)))
-		if(!anchors.length)continue
-		const sources=[...anchors,...shapes.filter(t=>!t.edges.some(i=>q.edges.includes(i)))]
-		if(new Set(sources.map(t=>t.kind)).size!==1)continue
-		if(!anchors.some(a=>sources.some(b=>a.symbol!==b.symbol&&!a.edges.some(i=>b.edges.includes(i)))))continue
+		const sources=corroborate(q,{refs,shapes})
+		if(!sources)continue
 		const siblings=open.filter(t=>t.head===q.head||t.edges.some(i=>q.edges.includes(i)))
 		if(siblings.some(t=>t.head!==q.head||t.tips.join()!==q.tips.join())||siblings[0]!==q)continue
 		claims.push({staff:q.staff,head:q.head,kind:sources[0].kind,faces:siblings.map(t=>t.face),
@@ -92,4 +89,12 @@ function profile(input,encoded,im,omit=new Set()){
 	}
 	return {refs,shapes,open,claims,conditional:true,reconstructed:false}
 }
-module.exports={distinct,observations,profile}
+function corroborate(q,{refs,shapes}){
+	const anchors=refs.filter(t=>!t.edges.some(i=>q.edges.includes(i)))
+	if(!anchors.length)return
+	const sources=[...anchors,...shapes.filter(t=>!t.edges.some(i=>q.edges.includes(i)))]
+	if(new Set(sources.map(t=>t.kind)).size!==1)return
+	if(!anchors.some(a=>sources.some(b=>a.symbol!==b.symbol&&!a.edges.some(i=>b.edges.includes(i)))))return
+	return sources
+}
+module.exports={distinct,observations,profile,corroborate}

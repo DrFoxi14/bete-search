@@ -320,3 +320,11 @@ Profilul celulelor păstrează în refs semnele care au deja o legătură cu un 
 O propunere are nevoie de un exemplu din refs și de o a doua observație cu muchii independente, din refs sau shapes. Toate tipurile eligibile trebuie să concorde. Un semn dintr-un fragment de armură poate susține forma fără să transfere tonalitatea sau o atribuire la un cap. Când lipsesc exemplele din refs nu se emite nimic. Profilul exclusiv vizual ar confunda inclusiv un becar pe W40 cu un diez.
 
 Testul sintetic verifică o formă fără legătură, inclusiv cazul când extremitățile sunt conectate printr-o masă de cerneală. Se verifică absența alternativei când dispare exemplul contextual, când se întrerupe conexiunea sau când tipurile sunt în conflict. Procedura de verificare continuă cu comenzile etapei 212 și cu node integral/page-cell-gaps-audit.js după auditul alterațiilor.
+
+### Etapa 214 — Celule separate de cerneală comună
+
+Câmpul review.splitCells păstrează perechi de celule care au în comun o muchie sau o masă și se suprapun în ordinea de citire. Modulul paper-chord-search aplică aceeași căutare de acorduri pentru o celulă și pentru pereche. Se păstrează doar perechile care, împreună, încadrează nivelul unui cap inaccesibil celulelor individuale pentru acea relație. Cele două contururi rămân separate în raster. Motorul verifică suportul 8-conex pe muchiile, nodurile și masele incidente și caută patru extremități distincte care înconjoară ansamblul.
+
+O pereche în conflict cu o altă propunere pe cap, muchie sau masă rămâne deschisă. Tipul provine exclusiv din profilul paginii construit anterior, cu un exemplu contextual și o confirmare independentă. Relațiile nou propuse nu devin propriile surse. Proiecția marchează cerneala ca partajată, păstrează simbolurile și asocierile precedente și nu schimbă redarea.
+
+După etapa 213 și regenerarea review se rulează node integral/page-split-cells-test.js, node integral/score-split-cells-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review, node integral/score-duration-inventory.js și node integral/page-cell-gaps-audit.js. Testul sintetic verifică rotații și reflexii, pierderea suportului comun, un proprietar deja atribuit, absența unui exemplu și dezacordul surselor.
