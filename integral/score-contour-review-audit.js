@@ -40,6 +40,7 @@ for(const page of pages){
 	result.ledgerCore=require('./score-ledger-core').review(final,im,result.ledgerPorts)
 	result.ledgerArm=require('./score-ledger-arm').review(final,im,result)
 	result.ledgerChain=require('./score-ledger-chain').review(final,im,result)
+	result.ledgerOrder=require('./score-ledger-order').review(final,im,result)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

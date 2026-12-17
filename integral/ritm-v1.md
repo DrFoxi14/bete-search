@@ -1669,3 +1669,23 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+### 178. Atribuiri concurente la marginea portativului
+
+Pe cele 15 pagini V1, proiecția revizuiește opt fragmente. Din cele 612 perechi cap–linie așteptate pentru capete principale potrivite pe portativul corect, păstrează individual 440/440 perechi corecte anterioare. Atribuirile distincte greșite cu mască univocă scad de la 4 la 0, iar 172 de relații lipsesc în continuare. Acest zero exclude capetele nepotrivite, portativele greșite, fragmentele fără mască și cele cu măști multiple. Fragmentele fără proprietar cresc de la unu la șapte. Detectarea liniilor rămâne la 439/717 cu 201 false.
+
+- W38. Ambele brațe ale liniei 690 indică acum capul exterior. Unul îl includea deja. Numărul de perechi corecte distincte rămâne același.
+- W40. Fragmentul 203 corespunde liniei 114 a capului 132. Referința îl plasează pe portativul 1, iar motorul pe 0. Poziția lipsește, deci păstrăm numai alternativa cu portativele 0 și 1. Un audit inițial a depistat că atribuirea directă ar fi mutat eroarea în afara subsetului verificat.
+- W43. Fragmentul 186 de pe continuarea tijei nu mai revendică nota interioară. Traversările deja găsite rămân disponibile separat.
+- W46. Referința are două doimi cu punct pe aceeași tijă. Motorul păstrează încă un singur cap. Cele patru fragmente rămân suspendate. Nici separarea capetelor, nici atribuirea punctelor nu este rezolvată.
+
+Cele 24 de configurații sintetice combină patru orientări, ambele margini și trei deformări. În 18 verificări asupra propunerilor V1, întreruperea cernelii pe fragment ori pe componentele izolate retrage modificarea afectată, cu graful fixat. Unele întreruperi ale aceleiași componente sunt verificate pentru mai multe fragmente.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-ledger-order-test.js
+node integral/score-ledger-order-audit.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

@@ -202,3 +202,13 @@ Pentru evaluare se aplică întâi `score-ledger-ports.project(input, review.led
 `review.ledgerChain` reia dovada unei continuări a tijei din `acord-ambiguu`. Verifică traseul în imagine, legătura dintre joncțiuni și ordinea alternantă a traversărilor și a capetelor în exteriorul portativului. Cele două capete libere ale fiecărei traversări încadrează în ordinea de citire toate capetele de notă deservite. Dacă se întrerupe traseul sau o altă interpretare ocupă traversarea, întreaga propunere se retrage.
 
 `lines[].heads` și `notes[].lines` dau cele două sensuri ale relației. `evidence` păstrează muchiile folosite. Aplicați `require('./score-ledger-chain').project(base, review.ledgerChain)` după proiecția brațelor unice. Acordul inițial rămâne ipotetic. O atribuire anterioară concurentă pe o altă muchie poate supraviețui în graf. Proiecția nu certifică înălțimea și nu schimbă durata.
+
+## Revizuirea proprietarului unei linii
+
+`review.ledgerOrder` păstrează în `prior` proprietarii inițiali și în `owners` candidații fizici. Se examinează conflicte în care poziția provizorie a capului interior nu cere o linie. Condiția singură nu justifică retragerea unei atribuiri.
+
+- `outer-crossing` cere un singur cap dincolo de fragment pe aceeași tijă și încă o traversare exterioară asociată acelui cap.
+- `shaft-overlap` marchează suprapunerea cu dovada lanțului din acord în afara brațelor traversărilor.
+- `divided-dots` semnalează componente izolate concurente de o parte și de alta a ultimului rând. Capătul tijei este în interior, centrul capului în exterior și toate fragmentele atribuite sunt dincolo de centru. Nu se presupune că ambele componente sunt puncte de prelungire.
+
+Aplicați `require('./score-ledger-order').project(base, review.ledgerOrder)` după proiecția lanțurilor. Când poziția capului candidat lipsește, acesta rămâne doar în `ledgerAlternatives`, cu portativele posibile. Un fragment suspendat păstrează clasa fizică și cerneala. Pozițiile, duratele, graful de bază și fișierul muzical rămân neschimbate.
