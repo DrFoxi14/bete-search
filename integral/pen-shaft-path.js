@@ -98,4 +98,4 @@ function paths({res,relations:r},im,ports=false){
 	}
 	return results
 }
-module.exports={paths}
+module.exports={paths,join}

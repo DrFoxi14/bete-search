@@ -182,3 +182,11 @@ Pentru o singură propunere de pauză, `request.targets` este intersecția sumel
 `merged` descrie reuniri suplimentare pe un traseu comun, iar `deferred` păstrează conflictele de proprietar sau de reunire. Pentru fiecare cap din `groups`, `units` este o partiție a fragmentelor fizice în ipoteza analizată. Trăsăturile individuale rămân disponibile. O unitate cu mai multe fragmente se numără o singură dată. Lista de unități poate fi incompletă ori poate conține alte erori ale grafului de bază. Nu se transformă automat în distanță muzicală.
 
 `staffChoices` include portativul inițial și portativele care încadrează capul. În cazul unei atribuiri între portative, `side` se referă numai la portativul inițial. La schimbarea portativului trebuie recalculat sensul. `unassigned` rămâne posibil și `position` rămâne null.
+
+## Linii suplimentare incluse în cerneala capului
+
+`review.ledgerCore.claims` conține trasee suplimentare pentru capete care nu au primit o linie în `review.ledgerPorts`. Fiecare propunere păstrează `component` cu muchiile examinate, `edges` cu drumul prin graf, `tips` cu extremitățile și `pixels` cu drumul în imagine. Câmpul `root` indică joncțiunea cu tija pentru capetele lipite. În absența acestuia, capul a fost examinat într-o componentă separată de capătul tijei. Câmpurile `through` și `common` raportează continuitatea prin noduri și traseele primitive comune.
+
+Pentru evaluare se aplică întâi `score-ledger-ports.project(input, review.ledgerPorts)`, apoi `score-ledger-core.project(base, review.ledgerCore)`. A doua proiecție adaugă o muchie derivată pentru fiecare drum ordonat. Aceasta împiedică evaluatorul de polilinii să unească direct capetele îndepărtate ale unor muchii memorate în sensuri diferite. Toate punctele drumului sunt pixeli de cerneală. Muchiile inițiale, ordinea lor, portativele și imaginea se păstrează. Proiecția este destinată evaluatorului și nu recalculează incidența nodurilor din graful inițial.
+
+`staffChoices` păstrează alternativele de portativ. Poziția muzicală rămâne deschisă chiar când legătura cu linia este corectă. Un cap poate avea nevoie și de alte linii, iar intersectarea măștii lui nu stabilește singură dacă nota este pe linie sau în spațiul alăturat.

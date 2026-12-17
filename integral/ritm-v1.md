@@ -1601,3 +1601,37 @@ node integral/page-ink-test.js
 sh integral/page-verify.sh
 node test/pentest.js
 ```
+
+## 175 · Liniile ascunse în componentele capetelor
+
+Dintre cele 124 de capete fără legături rămase la etapa 174 pe portativele corecte, 49 nu aveau nici măcar o muchie din lista trăsăturilor disponibile care să atingă măștile liniilor lor. Graful inițial păstra însă trasee deja asociate cu desenul capului. Verificarea acestora a recuperat câte o linie pentru 30 dintre cele 49 de capete.
+
+Pentru capetele desprinse, componenta de cerneală trebuie să rămână în exteriorul portativului. Capătul opus al tijei trebuie să ajungă cel puțin la marginea acestuia. În arborele componentei, extremitățile de pe direcția rândurilor încadrează celelalte ramuri, iar traseul dintre ele este confirmat prin continuările din noduri sau printr-o primitivă comună. Pentru capetele lipite urmărim arborele de la joncțiunea cu tija. Cerem o ramură distinctă de drumul dintre extremități și un singur cap exterior extrem în acord. Orice competiție între propuneri pentru aceeași muchie sau același cap suspendă selecția.
+
+### Ipoteze infirmate
+
+Pe W‑21 o literă dintr-un tril producea aceeași bifurcație ca un cap desprins, însă ambele capete ale presupusei tije rămâneau în afara portativului. Cerința ca tija însăși să înceapă în exterior și să traverseze marginea excludea și note reale. Am păstrat testul asupra relației dintre cap și extremitatea opusă a tijei. Pentru capetele lipite, două brațe fără dovada unei ramuri separate au produs candidați falși pe W‑05 și W‑43. În plus, la acorduri era posibilă atribuirea aceleiași linii mai multor capete fără justificare.
+
+| Evaluare V1 | Etapa 174 | Etapa 175 |
+|---|---:|---:|
+| Linii suplimentare detectate din 717 | 402 | 433 |
+| Trăsături false | 201 | 201 |
+| Capete fără legături dintre cele 428 cu portativ corect | 124 | 94 |
+| Inventare complete prin contact cu măștile | 203 | 232 |
+
+Pe opt pagini apar 22 de trasee prin capete desprinse și nouă prin capete lipite. Toate cele 31 de trasee au câte o singură mască de linie atinsă, legată în referință de capul asociat. Pentru două trasee, unele muchii individuale nu ating masca. Lista de linii noi confirmate de evaluator coincide cu cele 31 de măști. Atribuirile anterioare de capete, tije și grinzi și lista de erori la linii rămân identice în ambele moduri de evaluare.
+
+Pe W‑07, capul 92 corespunde capului adnotat 65. Linia 540 este asociată corect. Portativul inițial 2 este greșit, iar 3 se află între alternativele păstrate. Cazul rămâne în afara indicatorilor condiționați de portativul corect. Rezultatele nu certifică înălțimea.
+
+Pe V1, întreruperea individuală a cernelii pe 86 de muchii ale componentelor desprinse și 38 de muchii ale componentelor lipite retrage propunerile afectate. Testul lucrează cu graful fixat și izolează tija investigată. Cele 24 de configurații sintetice combină patru orientări, trei deformări și cele două tipuri de legătură. Se verifică traseele pixel cu pixel, întreruperile și refuzul atribuirii în cazurile ambigue.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-ledger-ports-audit.js
+node integral/score-ledger-core-test.js
+node integral/score-ledger-core-audit.js
+node integral/score-ledger-core-ink-test.js
+node integral/page-ink-test.js
+sh integral/page-verify.sh
+node test/pentest.js
+```
