@@ -32,7 +32,10 @@ function withWholeOwner(input,review,im){
 function withBeamOwner(input,review,im){
 	return require('./score-gap-staff').project(withWholeOwner(input,review,im),review.beamOwner,'beam')
 }
-function project(input,review,im){
+function withGapContact(input,review,im){
 	return require('./score-gap-staff').project(withBeamOwner(input,review,im),review.gapContact)
 }
-module.exports={project,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-gap-ledger').project(withGapContact(input,review,im),review.gapLedger)
+}
+module.exports={project,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

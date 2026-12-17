@@ -1821,3 +1821,11 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+## 189. Linii suplimentare libere între portative
+
+Traseul trebuie să aibă două extremități libere, să încadreze capul în ordinea scrierii și să se afle între acesta și rândul exterior al portativului vecin. Se cer alte tije de pe portativul inițial cu capete pe cel vecin, prin aceeași grindă sau de ambele părți în ordinea scrierii. Un traseu revendicat de mai multe capete se păstrează deschis. Relația cu linia nu schimbă portativul notei.
+
+Pe 15 pagini V1 apar șase trasee pe W40, toate confirmate de măștile liniilor și de legăturile cu capetele. Ambele moduri de potrivire păstrează toate liniile anterioare. Acoperirea crește de la 441 la 447 din 717, cu aceleași 201 detecții false. Întreruperea individuală a cernelii retrage toate cele șase propuneri. Testul sintetic include și trasee care trec de partea opusă a capului și refuzul unui contact suplimentar.
+
+După etapa 188 se rulează `node integral/pen-gap-ledger-test.js` și `node integral/score-gap-ledger-audit.js`.

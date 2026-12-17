@@ -260,6 +260,8 @@ node integral/pen-beam-owner-test.js
 node integral/score-gap-staff-audit.js --beam-owner
 node integral/pen-gap-contact-test.js
 node integral/score-gap-staff-audit.js --gap-contact
+node integral/pen-gap-ledger-test.js
+node integral/score-gap-ledger-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

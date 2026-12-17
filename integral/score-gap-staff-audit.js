@@ -10,7 +10,7 @@ const [key,mode,compose,from,to]={
 	'--gap-staff':['gapStaff','gap','withGapStaff','staff-chain','gap-staff'],
 	'--row-entry':['rowEntry','entry','withRowEntry','gap-staff','row-entry'],
 	'--beam-owner':['beamOwner','beam','withBeamOwner','whole-owner','beam-owner'],
-	'--gap-contact':['gapContact','gap','project','beam-owner','gap-contact']
+	'--gap-contact':['gapContact','gap','withGapContact','beam-owner','gap-contact']
 }[process.argv[2]||'--gap-staff']
 const beam=mode==='beam',entered=mode==='entry',contact=key==='gapContact'
 const {project}=require('./score-gap-staff')
