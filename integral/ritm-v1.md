@@ -1178,3 +1178,17 @@ Verificarea prin enumerare independentă acoperă 378 de configurații mici. Aud
 node integral/score-voice-forks-test.js
 node integral/score-voice-forks-audit.js
 ```
+
+### Profilul relațiilor din grupuri cu grindă
+
+Pentru o tijă fără cap, prima trecere citește de pe celelalte tije ale grupului partea și ordinea capetelor față de extremități în cadrul portativului. Dacă martorii diferă, regula se abține. A doua trecere caută o singură trăsătură liberă în acea ordine, până la următorul eveniment sau următoarea bară. Poate traversa un rând la o joncțiune cu două brațe libere. Nu se desenează o legătură peste gol. Ipoteza păstrează starea tijei, martorii și muchiile. Umplerea și durata rămân deschise. Profilul aparține grupului, nu caracterizează încă toate formele de pe pagină.
+
+Pe V1, trei martori de pe W33 susțin capul 380 al tijei 385. Ambele evaluări confirmă masca și relația. Totalul crește la 2433 capete principale cu 176 false. Întreruperea trăsăturii anulează ipoteza. Extinderea anterioară a regulii pentru ramuri repetate pe tije diferite ar fi propus o detecție falsă pe W21 și a fost respinsă.
+
+Cu bare extinse, intervalele ordonabile cresc de la 183 la 190. Lectura de referință este prezentă local în 109 față de 106, iar după verificarea paralelă în 100 față de 97. Cele trei noi potriviri se află pe portativul 1 din W33, între barele 14–8, 9–6 și 6–10. Patru intervale ordonabile noi rămân fără potrivire. Cele 36 de lecturi locale unice corecte și cele șapte greșite rămân aceleași. Controlul vocilor examinează acum 2999 de lecturi seriale și 17177 de distribuiri.
+
+```sh
+node integral/pen-detached-profile-test.js
+node integral/pen-chord-extension-audit.js pen-detached-profile
+node integral/page-retention-audit.js pen-branch-repeat pen-detached-profile
+```

@@ -15,7 +15,7 @@ function summarize(outDir,useInkPaths=false){
 	}
 	return sums
 }
-const out='data/int-results/integral-pen-branch-repeat'
+const out='data/int-results/integral-pen-detached-profile'
 console.table(summarize('data/muscima-pp/out/D5'))
 console.table(summarize(out))
 console.table(summarize(out,true))

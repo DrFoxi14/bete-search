@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const stage=process.argv[2]
-assert(['pen-chord-loops','pen-chord-arms','pen-branch-repeat'].includes(stage))
+assert(['pen-chord-loops','pen-chord-arms','pen-branch-repeat','pen-detached-profile'].includes(stage))
 const {candidates,apply}=require('./'+stage)
 const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
