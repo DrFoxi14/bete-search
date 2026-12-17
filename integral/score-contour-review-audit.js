@@ -81,6 +81,7 @@ for(const page of pages){
 	result.pairedTails=require('./score-paired-tails').review(require('./score-review-graph').withChordInk(final,result,im),im)
 	result.signOrder=require('./score-sign-order').review(require('./score-review-graph').withPairedTails(final,result,im),im)
 	result.islandSigns=require('./score-island-signs').review(require('./score-review-graph').withSignOrder(final,result,im),im)
+	result.chordContinuations=require('./chord-row-continuation').review(require('./score-review-graph').project(final,result,im),im)
 	result.beamInterior=require('./score-beam-interior').review(require('./score-review-graph').project(final,result,im),im)
 	result.barWindows=require('./score-bar-windows').fromPage({graph:final,review:result},im)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)

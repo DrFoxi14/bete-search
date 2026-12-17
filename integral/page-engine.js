@@ -213,6 +213,7 @@ function processPage(graph,im,onStage){
 	review.pairedTails=require('./score-paired-tails').review(require('./score-review-graph').withChordInk(input,review,im),im)
 	review.signOrder=require('./score-sign-order').review(require('./score-review-graph').withPairedTails(input,review,im),im)
 	review.islandSigns=require('./score-island-signs').review(require('./score-review-graph').withSignOrder(input,review,im),im)
+	review.chordContinuations=require('./chord-row-continuation').review(require('./score-review-graph').project(input,review,im),im)
 	review.beamInterior=require('./score-beam-interior').review(require('./score-review-graph').project(input,review,im),im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)

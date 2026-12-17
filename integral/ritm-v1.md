@@ -2365,3 +2365,19 @@ Pe W40 #501 becarul se leagă de capul #298. Masca coincide integral. Cele 200 d
 Patru schimbări de portativ și două întreruperi ale legăturilor cu grinda retrag fiecare asocierea și invalidează dovada anterioară. O primă versiune renumerota diezul #468. Rezultatele care depind de consens se adaugă acum la final.
 
 Unanimitatea este relativă la graful detectat. Referința arată și un al treilea cap #471 pe tija #184 a becarului, absent din graf. Acesta nu intră în rezultatele etapei. Nici portativul unei voci, nici completitudinea unui acord nu se pot deduce doar din această verificare.
+
+### Etapa 233 — Continuarea tijei prin intersecții cu portativul
+
+Prima ipoteză, urmărirea identificatorului tijei dincolo de capul extrem, a dus și la o cheie, o pauză și un steag. În graful de relații cerem o succesiune de noduri cu patru ramuri. La fiecare nod, ramura opusă în ordinea circulară continuă traseul. Celelalte două ramuri aparțin aceleiași linii de portativ și o continuă în ambele sensuri. Toate ramurile, inclusiv cele ale portativului, au nevoie de cerneală continuă în imaginea originală. Unicitatea se verifică atât pentru tijă cât și pentru zona de cerneală. Această situație acoperă o familie de intersecții. Ramurile fuzionate sau lipsă pot împiedica demonstrația.
+
+| V1, proiecție structurală | Etapa 232 | Etapa 233 |
+|---|---:|---:|
+| Capete principale localizate | 2446/2542 | 2448/2542 |
+| Capete principale absente | 96 | 94 |
+| Grupuri complete fără trasee suplimentare | 373/471 | 374/471 |
+| Grupuri complete cu trasee | 375/471 | 376/471 |
+| Grupuri cu toate alterațiile identificate | 62/130 | 62/130 |
+
+W38 #51 se leagă de tija #313 după două intersecții, W40 #471 de tija #184 după una. Centrele sunt în măștile respective, capetele erau absente și fiecare relație este reciprocă în adnotări. Toate localizările vechi se păstrează, fără detecții false noi. La W40 grupul grinzii #246 este complet structural. Alterația #472 rămâne nelegată. Cele 13 întreruperi ale dovezilor retrag fiecare candidatul corespunzător.
+
+În cele 45 de comparații ale solverului se extind inventarul de capete și intervalul ocupat pe direcția citirii pentru cele două tije, inclusiv intervalul contradicției de portativ pe W40. Opțiunile, duratele, contradicțiile și soluțiile se păstrează. Proiecția structurală lasă deschise umplerea, poziția muzicală și durata. Exportul nu se schimbă.
