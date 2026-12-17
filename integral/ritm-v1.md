@@ -1952,3 +1952,11 @@ Pe W38 grinda 371 și legătura ei sunt recuperate. Pe 15 pagini sunt 658 grinzi
 Enumerarea tuturor soluțiilor de incidență ale grupului cu patru tije și opt capete trece de la zero soluții compatibile din trei la una din patru. Compatibilitatea include umplerea, grinzile, nivelurile de steag și punctele tuturor capetelor simultan. Doar auditul cunoaște referința. Ambiguitatea muzicală persistă. Pe V1 sunt 1434 valori nominale unice compatibile și 862 ambigue compatibile. Lipsesc în continuare 100. Testul sintetic verifică 24 de configurații și controale negative. Pe graful fixat retragerea oricăruia dintre cele 117 puncte verificate suprimă ipoteza.
 
 După etapa 200 se rulează node integral/pen-boundary-hook-test.js, node integral/score-boundary-hook-audit.js și node integral/score-duration-inventory.js.
+
+## 202. Trasee de sistem cu incidențe incomplete
+
+O primitivă nerevendicată traversează mai multe portative din același sistem. Pe fiecare trebuie să existe contacte distincte cu rânduri diferite. Lista ordonată obținută pe cerneală, prin vecinătatea rândurilor și nodurile cu apartenență univocă, trebuie să coincidă cu incidențele din graf. Traseul este verificat eșantion cu eșantion în original. Nu se prelungește nicio linie. Contactele lipsă rămân explicite și nu se atribuie coordonata U folosită de solver pentru delimitarea măsurilor.
+
+Pe W07 sunt recuperate bara 561 și 7 contacte din 10. Toate cele 623 de eșantioane sunt în mască. Pe W38 bara 611 are 39 de contacte din 40 și 3073 din 3099 eșantioane în mască. Între extremitatea traseului și ultimul rând există hârtie albă. V1 trece de la 299 la 301 bare localizate din 309 cu aceleași 5 false. W07 are 17 din 17 cu zero false. Cele trei modele ale solverului rămân identice. Testul sintetic acoperă 24 de configurații și controale negative. Auditul pe graful fixat retrage individual 40 de pixeli din traseele analizate.
+
+După etapa 201 se rulează node integral/pen-system-trace-test.js, node integral/score-system-trace-audit.js și node integral/score-duration-inventory.js.
