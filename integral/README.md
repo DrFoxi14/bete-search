@@ -3879,3 +3879,43 @@ cinci înainte. Datele de explorare și verificare sunt aceleași.
   ale punctului capului retrag propunerea asociată pe copii ale imaginii.
 - În inspectorul local, **Vezi capetele între linii** parcurge propunerile.
   Galben marchează segmentele liniilor, turcoaz marchează hârtia observată.
+
+### Contactele cu tija și cu două linii consecutive
+
+`row-terminal.js` verifică un cap plin prin care trece un traseu conex al
+liniei, inclusiv prin punctul atribuit capului. În lipsa lobilor separați
+de linie, masa trebuie să aibă exact trei ramuri exterioare prin trei noduri
+distincte. Două continuă portativul. A treia aparține tijei asociate în
+ambele sensuri cu acest cap. Toate punctele de contact trebuie să fie legate
+prin cerneala masei. Modelul adaugă 15 poziții pe șase pagini V1. În
+inspector, contactul cu tija este roz, cele ale liniei sunt galbene.
+
+`space-ports.js` verifică separat o masă cu patru contacte distincte,
+câte două pe fiecare dintre liniile consecutive care încadrează punctul
+capului. Verificarea de conexitate folosește exclusiv masa și punctele
+de contact. Dintre cele 15 cazuri inițiale, 12 au această dovadă pe
+cinci pagini. Cele 12 poziții sunt între linii. Inspectorul marchează
+toate cele patru contacte cu galben.
+
+Totalul condiționat verificat pe V1 crește de la 434 la 461 dintre cele
+2.002 poziții comparabile. În intervalele din acorduri, 8 din 76 sunt
+unice. Verificarea pe aceleași manuscrise folosite în explorare nu
+stabilește corectitudinea pe manuscrise noi.
+
+**Ambiguități și verificări negative**
+
+- Un singur gol între cap și linia atinsă a produs două propuneri suplimentare,
+  însă nu dovedește ce se întâmplă de partea cealaltă. Cele două observații
+  rămân separat în `spaceCut.unresolved`. Nu restrâng pozițiile.
+- În 28 din 204 umpleri ale unui gol, poziția rămâne susținută prin cele
+  patru contacte. Auditul recalculează această dovadă pe original și cere
+  identitate cu cea din copia modificată. În celelalte 176 poziția este
+  retrasă. Eliminarea contactelor ambelor linii retrage propunerea.
+- Întreruperea individuală a fiecărei ramuri retrage propunerea în cele
+  45 de probe pentru tije și 48 de probe pentru spațiile noi. O pată
+  formată din mai multe semne poate simula aceste relații. Apartenența
+  la un singur cap rămâne o ipoteză.
+- Teste locale prin `node integral/contact-ownership-test.js`,
+  `node integral/paper-row-audit.js --core`,
+  `node integral/paper-row-audit.js --space` și
+  `node integral/page-engine-audit.js --png`.

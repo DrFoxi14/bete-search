@@ -9,9 +9,9 @@ const space=process.argv.includes('--space'),core=space||process.argv.includes('
 const {review}=require(space?'./space-cut':core?'./core-row':'./paper-row')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
-const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,closedGaps:0,portCuts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
+const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,enclosures:0,singleSide:0,independent:0,closedGaps:0,portCuts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
 const distribution=[]
-const experiments={contact:[0,0,0],split:[0,0,0],observed:[0,0,0],interlaced:[0,0,0]}
+const experiments={contact:[0,0,0],split:[0,0,0],observed:[0,0,0],interlaced:[0,0,0],terminal:[0,0,0]}
 for(const page of pages){
 	const input=read(src+'/'+page),saved=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
@@ -23,6 +23,7 @@ for(const page of pages){
 	assert.equal(snapshot,JSON.stringify([input,prior]))
 	assert.deepEqual(ink,im.v)
 	counts.conflicts+=result.conflicts.length
+	if(space)counts.singleSide+=result.unresolved.length
 	assert(!result.chordOrder.groups.some(t=>t.conflict))
 	const trace={},ev=evalPage(page,src,trace),mapping=new Map(trace.heads)
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
@@ -33,7 +34,19 @@ for(const page of pages){
 			const h=input.relations.heads.find(h=>h.id===t.head)
 			const k=Math.round(h.x)+im.width*Math.round(h.y)
 			if(space){
-				assert(h.hollow===false&&im.v[k]&&t.cuts.length===2)
+				assert(h.hollow===false&&im.v[k])
+				if(t.enclosure){
+					counts.enclosures++
+					assert.equal(t.enclosure.ports.length,4)
+					for(const port of t.enclosure.ports){
+						const copy={...im,v:im.v.slice()}
+						for(const [x,y] of port)copy.v[y*im.width+x]=0
+						const reduced=review(input,copy,prior,paper,filled)
+						assert(!reduced.proposals.some(q=>q.head===t.head))
+						counts.portCuts++
+					}
+				}
+				else assert.equal(t.cuts.length,2)
 				for(const path of t.cuts){
 					const copy={...im,v:im.v.slice()}
 					for(const [x,y] of path.paper){
@@ -41,15 +54,30 @@ for(const page of pages){
 						copy.v[y*im.width+x]=255
 					}
 					const reduced=review(input,copy,prior,paper,filled)
-					assert(!reduced.proposals.some(q=>q.head===t.head))
+					const other=reduced.proposals.find(q=>q.head===t.head)
+					if(other){
+						assert(t.cuts.length===2&&other.index===t.index&&other.enclosure)
+						assert.deepEqual(t.contacts,other.contacts)
+						const graph=input.res.graph
+						const evidence=require('./space-ports').bracket(h,graph.masses[t.mass],graph,t.contacts,im)
+						assert.deepEqual(other.enclosure,evidence)
+						for(const port of other.enclosure.ports)for(const [x,y] of port)assert(im.v[y*im.width+x])
+						counts.independent++
+					}
 					counts.closedGaps++
 				}
+				const erased={...im,v:im.v.slice()}
+				for(const contact of t.contacts)for(const id of contact.nodes){
+					for(const [x,y] of input.res.graph.nodes[id].pixels)erased.v[y*im.width+x]=0
+				}
+				assert(!review(input,erased,prior,paper,filled).proposals.some(q=>q.head===t.head))
 				opened.v[k]=0
 				continue
 			}
 			assert(!h.hollow&&im.v[k]&&(t.paths.length||t.interlaced))
-			if(t.interlaced){
-				for(const port of t.interlaced.ports){
+			if(t.interlaced||t.end){
+				const ports=t.end?[...t.end.row,t.end.shaft]:t.interlaced.ports
+				for(const port of ports){
 					const [x,y]=port.pixels[0],key=im.width*y+x
 					const copy={...im,v:im.v.slice()}
 					assert(copy.v[key])
@@ -88,7 +116,7 @@ for(const page of pages){
 			const b=old.support[0],slot=!known?2:b.row===row?0:1
 			experiments.contact[slot]++
 			if(b.split)experiments.split[slot]++
-			if(p)experiments[p.interlaced?'interlaced':'observed'][slot]++
+			if(p)experiments[p.end?'terminal':p.interlaced?'interlaced':'observed'][slot]++
 			if(p?.interlaced)report.interlaced++
 			if(b.split&&!p){
 				report.unresolved++
@@ -133,13 +161,14 @@ for(const page of pages){
 }
 console.log(counts)
 if(space){
-	assert.equal(counts.closedGaps,2*counts.proposed)
+	assert.equal(counts.closedGaps,2*(counts.proposed-counts.enclosures))
+	assert.equal(counts.portCuts,4*counts.enclosures)
 	console.table(distribution)
 }
 else if(core){
 	console.log(experiments)
 	console.table(distribution)
-	assert.equal(counts.portCuts,2*experiments.interlaced[0])
+	assert.equal(counts.portCuts,2*experiments.interlaced[0]+3*experiments.terminal[0])
 }
 assert.equal(counts.pages,pages.length)
 assert.equal(counts.verified,counts.proposed)

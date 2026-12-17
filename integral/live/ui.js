@@ -99,6 +99,14 @@ function draw(){
 		const h=selected,signs=g.signs.filter(s=>s.heads.includes(h.id))
 		const issues=g.signals.filter(t=>t.heads?.includes(h.id)||t.stems?.some(id=>stems.has(id)))
 		const intervals=[]
+		if(g.spaceCut?.unresolved.some(p=>p.head===h.id)){
+			intervals.push('Hârtia separă capul de o singură linie. Poziția rămâne deschisă.')
+		}
+		for(const review of [g.paperRow,g.coreRow,g.spaceCut]){
+			for(const p of review?.conflicts||[])if(p.head===h.id){
+				intervals.push('Conflict cu pozițiile anterioare la pasul '+p.index+'. Propunerea nu a fost aplicată.')
+			}
+		}
 		for(const group of g.spaceCut?.chordOrder.groups||[]){
 			if(!group.heads.includes(h.id))continue
 			if(group.conflict){intervals.push('Ordinea capetelor contrazice pozițiile propuse.');continue}
@@ -112,8 +120,10 @@ function draw(){
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
+			h.spaceProof?.enclosure?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Patru contacte distincte leagă aceeași pată de liniile vecine. Sunt marcate cu galben.':
 			h.spaceProof?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Segmentele turcoaz indică hârtia liberă dintre cap și liniile marcate cu galben.':
 			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
+			h.rowProof?.end?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' traversează punctul capului. Tija se termină la contactul roz. Cele două contacte ale liniei sunt galbene.':
 			h.rowProof?.lobes?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' trece prin punctul capului plin. Lobii de cerneală sunt de ambele părți.':
 			h.rowProof?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' separă două regiuni închise. Porțiunea comună este marcată cu galben.':
 			h.positions?.length?'Poziții posibile '+h.positions.join(', ')+' (0 = prima linie, pas în jos)':'Poziție nedecisă',
@@ -144,7 +154,14 @@ function draw(){
 		}
 	}
 	c.globalAlpha=1
+	const mark=([x,y],color)=>{
+		c.fillStyle=color
+		c.beginPath()
+		c.arc(x,y,1.8*unit,0,Math.PI*2)
+		c.fill()
+	}
 	if(selected?.spaceProof&&$('heads').checked){
+		for(const p of selected.spaceProof.enclosure?.ports.flat()||[])mark(p,'#ffb300')
 		for(const path of selected.spaceProof.cuts){
 			for(const [pixels,color] of [[path.paper,'#00b8a2'],[path.row,'#ffb300']]){
 				c.fillStyle=color
@@ -157,14 +174,13 @@ function draw(){
 		c.lineWidth=2*unit
 		const proof=selected.rowProof.interlaced
 		if(proof){
-			const mark=([x,y],color)=>{
-				c.fillStyle=color
-				c.beginPath()
-				c.arc(x,y,1.8*unit,0,Math.PI*2)
-				c.fill()
-			}
 			for(const port of proof.ports)for(const p of port.pixels)mark(p,'#ffb300')
 			for(const span of proof.spans)for(const p of span.lobes)mark(p,'#ff408d')
+		}
+		const end=selected.rowProof.end
+		if(end){
+			for(const port of end.row)for(const p of port.pixels)mark(p,'#ffb300')
+			for(const p of end.shaft.pixels)mark(p,'#ff408d')
 		}
 		for(const path of selected.rowProof.sharedPaths){
 			c.beginPath()

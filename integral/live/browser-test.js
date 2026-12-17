@@ -50,6 +50,17 @@ async function test(){
 		assert(found)
 		await page.locator('#inspectSpace').click()
 		assert.match(await text('info'),/hârtia liberă/)
+		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-45')))})
+		await finish()
+		for(const [id,message] of [['inspectSpace','Patru contacte'],['inspectRow','Tija se termină']]){
+			const button=page.locator('#'+id)
+			const n=Number((await button.innerText()).match(/\d+/)[0])
+			for(let i=0;i<n;i++){
+				await button.click()
+				if((await text('info')).includes(message))break
+			}
+			assert((await text('info')).includes(message))
+		}
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800

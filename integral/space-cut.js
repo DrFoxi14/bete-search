@@ -1,4 +1,5 @@
 'use strict'
+const {bracket,single}=require('./space-ports')
 // Walk the raster cells intersected by the ray from the observed site in
 // staff coordinates. Half-integers are pixel boundaries. Never skip a
 // crossed cell. At a corner only the diagonally entered cell has interior.
@@ -76,8 +77,18 @@ function observe(input,im,prior){
 		})
 		if(!distinct.length)continue
 		const cuts=pair.map((row,k)=>cut(h,n,k?1:-1,im,samples(row)))
-		if(!cuts.every(Boolean))continue
-		out.push({head:h.id,staff:h.staff,mass:m.id,index:2*i-1,cuts,contacts:distinct})
+		const index=2*i-1,base={head:h.id,staff:h.staff,mass:m.id,index,contacts:distinct}
+		if(cuts.every(Boolean)){
+			out.push({...base,cuts})
+			continue
+		}
+		const enclosure=bracket(h,m,g,distinct,im)
+		if(enclosure){
+			out.push({...base,cuts:[],enclosure})
+			continue
+		}
+		const side=contacts.length===1&&single(t,index,cuts,distinct)
+		if(side)out.push({...base,cuts:[cuts[side.facing]],side})
 	}
 	return out
 }
@@ -85,14 +96,15 @@ function review(input,im,prior,paper,core){
 	const domains=new Map(prior.heads.map(t=>[t.head,t]))
 	const apply=t=>domains.set(t.head,{head:t.head,staff:t.staff,indices:[t.index],unassigned:true})
 	for(const t of [...paper.proposals,...core.proposals])apply(t)
-	const proposals=[],conflicts=[]
+	const proposals=[],conflicts=[],unresolved=[]
 	for(const t of observe(input,im,prior)){
 		const d=domains.get(t.head)
 		if(!d.indices.includes(t.index))conflicts.push(t)
+		else if(t.side)unresolved.push(t)
 		else if(d.indices.length>1){proposals.push(t);apply(t)}
 	}
 	const chordOrder=require('./score-chord-order').review(input.relations,{heads:[...domains.values()]})
-	return {conditional:true,reconstructed:false,proposals,conflicts,chordOrder,
-		assumptions:['unique-mass-owner','intact-filled-core','correct-adjacent-rows','paper-separates-note-from-both-rows']}
+	return {conditional:true,reconstructed:false,proposals,conflicts,unresolved,chordOrder,
+		assumptions:['unique-mass-owner','intact-filled-core','correct-adjacent-rows','correct-row-contact-ownership','observed-paper-or-enclosing-contacts']}
 }
 module.exports={cut,observe,review}
