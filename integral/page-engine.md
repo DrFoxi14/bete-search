@@ -212,3 +212,17 @@ Pentru evaluare se aplică întâi `score-ledger-ports.project(input, review.led
 - `divided-dots` semnalează componente izolate concurente de o parte și de alta a ultimului rând. Capătul tijei este în interior, centrul capului în exterior și toate fragmentele atribuite sunt dincolo de centru. Nu se presupune că ambele componente sunt puncte de prelungire.
 
 Aplicați `require('./score-ledger-order').project(base, review.ledgerOrder)` după proiecția lanțurilor. Când poziția capului candidat lipsește, acesta rămâne doar în `ledgerAlternatives`, cu portativele posibile. Un fragment suspendat păstrează clasa fizică și cerneala. Pozițiile, duratele, graful de bază și fișierul muzical rămân neschimbate.
+
+## Acorduri cu două capete goale și puncte distincte
+
+`review.dividedChord` reia conflictele `divided-dots` și caută în aceeași masă două perechi de regiuni închise de hârtie. Prima pereche are o muchie comună pe rândul exterior al portativului, a doua pe un fragment al liniei suplimentare. Perechile sunt ordonate, disjuncte și au o porțiune comună în proiecția pe direcția de citire. O asociere concurentă suspendă propunerea. În fiecare pereche, `point` este un eșantion de cerneală de pe muchia comună. La un cap gol, punctul poate aparține portativului în interiorul conturului.
+
+`parts` leagă fiecare cap de fețe, muchie și componenta izolată din dreapta. `readings` păstrează variantele compatibile cu domeniul ritmic al tijei. Punctele aparțin unor note simultane, astfel încât durata se numără o singură dată. Înălțimea și durata rămân deschise.
+
+Pentru evaluarea cumulată, pe rezultatul funcției `processPage` se poate apela:
+
+```js
+const projected = require('./integral/score-review-graph').project(result.graph, result.review)
+```
+
+Această vedere combină etapele de linii suplimentare, separarea acordului și propunerile din `rowForks`. Se folosește doar la evaluarea ipotezelor. Nu recalculează măsurile ori exportul și păstrează graful de bază.

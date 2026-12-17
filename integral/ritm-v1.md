@@ -1689,3 +1689,22 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+### 179. Două capete goale unite și două puncte
+
+Pe W46, fețele 287 și 299 sunt separate de o muchie a ultimului rând. Fețele 305 și 308 sunt separate de o muchie a fragmentului 357. Cele două capete proiectate corespund adnotărilor 56 și 57. Ambele au tija 316, cu punctele 625 și 626 în ordinea capetelor. Al doilea cap are linia 713. Primul centru este pe cerneala portativului în golul notei. Auditul verifică pentru fiecare regiune închisă contactul cu masca adnotată a conturului și verifică distinct proprietarii punctelor.
+
+Durata de referință este 12 unități la 4 unități pe pătrime. Domeniul tijei permite încă 8 sau 12 unități. Citirea punctată corespunde referinței, dar nu este impusă de măsură. Numărul punctelor detectate rămâne 170 deoarece ambele componente erau deja în semnalul inițial.
+
+În proiecția pornită de la etapa 178, capetele găsite cresc de la 2438 la 2439, cu aceleași 159 detecții false. Relațiile cap–tijă cresc de la 2415 la 2416, cu aceeași eroare verificabilă. Prin aplicarea cumulată și a ipotezelor W27 se obțin pe cele 15 pagini 2441/2542 capete, 2267/2337 tije prin segment, 2418/2540 legături cap–tijă și 439/717 linii suplimentare. Prin trasee se obțin 2272 tije și 2421 legături cap–tijă. Numărătorile sunt condiționate de proiecție.
+
+Un singur caz V1 îndeplinește condițiile. În opt perturbări pe graful fixat, modificarea unui pixel din fiecare față, punct sau muchie comună retrage propunerea. Testul sintetic acoperă 24 de combinații de orientare, deformare și margine de portativ, inversarea ordinii componentelor, lipsa unei muchii comune și un domeniu ritmic restrâns.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-divided-chord-test.js
+node integral/score-divided-chord-audit.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

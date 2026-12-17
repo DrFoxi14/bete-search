@@ -1,0 +1,13 @@
+'use strict'
+// Explicit evaluation view. Do not copy timing choices into the score.
+function project(input,review){
+	let graph=input
+	for(const [stage,key] of [
+		['ports','ledgerPorts'],['core','ledgerCore'],['arm','ledgerArm'],
+		['chain','ledgerChain'],['order','ledgerOrder']
+	])graph=require('./score-ledger-'+stage).project(graph,review[key])
+	graph=require('./score-divided-chord').project(graph,review.dividedChord)
+	for(const q of review.rowForks.proposals)graph=require('./score-row-forks').project(graph,q)
+	return graph
+}
+module.exports={project}
