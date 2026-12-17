@@ -1651,3 +1651,21 @@ node integral/score-ledger-ports-audit.js
 node integral/score-ledger-core-audit.js
 node integral/score-ledger-arm-audit.js
 ```
+
+### 177. Traversări succesive ale aceleiași tije
+
+Pe W43, graful păstra deja acordul candidat și traseele traversărilor, fără legături între traversări și notele exterioare. Prima linie deservește două note, a doua doar nota extremă. Pe cele 15 pagini, proiecția trece de la 437 la 439 de linii din 717, cu aceleași 201 detecții false. Din cele 428 de capete evaluate cu linii necesare, rămân 84 fără legături și 242 cu inventar exact. Există un singur lanț eligibil în V1. Întreruperile individuale pe cele 12 muchii retrag propunerea pe graful fixat. Testul sintetic acoperă 24 de combinații de orientare, deformare și sens de memorare a muchiilor.
+
+Auditul separat al atribuirilor include toate capetele principale potrivite pe portativul corect, inclusiv cele fără linii necesare. O relație distinctă cere ca fragmentul să atingă masca unei singure linii și adnotarea capului să indice acea linie. Din 612 relații așteptate, numărul celor corecte crește de la 437 la 440. Rămân 172 lipsă și 4 atribuiri distincte greșite. Separat, 174 de fragmente repetă o pereche deja numărată, 83 nu ating o mască de linie și 3 ating mai multe. Alte 105 atribuiri nu au un cap principal potrivit și 17 au portativul greșit. Un fragment nu are proprietar. Indicatorii pe fragmente nu se adună cu cei pe linii fizice.
+
+Cele patru conflicte apar pe W38, W40, W43 și W46. Pe W43, fragmentul 186 de pe continuarea tijei rămâne atribuit capului 4, chiar dacă atinge linia 398 a capetelor 223 și 224. Toate cele patru conflicte apar la poziții provizorii care nu cer linii. Retragerea după poziție ar pierde și 37 de perechi corecte, dintre care trei în acorduri. Păstrăm contradicția pentru verificarea proprietății și a poziției.
+
+```sh
+node integral/pen-chord-arms-test.js
+node integral/score-contour-review-audit.js
+node integral/score-ledger-chain-audit.js
+node integral/score-ledger-links-audit.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

@@ -196,3 +196,9 @@ Pentru evaluare se aplică întâi `score-ledger-ports.project(input, review.led
 `review.ledgerArm` corelează fragmentele rămase cu poziția provizorie a capului. În stratul de relații, un singur braț exterior portativului intră în masa capului și are un traseu de cerneală până la lob. În cadrul portativului, brațul se află la nivelul centrului sau spre portativ. În stratul muzical, prima linie suplimentară devine necesară după primul spațiu exterior. Fără o treaptă disponibilă sau cu altă linie deja propusă pentru cap, această etapă se abține.
 
 `level` exprimă poziția presupusă în spații de la rândul exterior. Unitatea se referă la portativul inițial. Ipoteza nu poate confirma independent acea poziție. Pentru evaluare, după cele două proiecții precedente se aplică `require('./score-ledger-arm').project(base, review.ledgerArm)`. Se etichetează numai fragmentul existent. Drumul către lob rămâne dovadă de contact, fără a extinde artificial lungimea liniei.
+
+## Linii comune în acorduri
+
+`review.ledgerChain` reia dovada unei continuări a tijei din `acord-ambiguu`. Verifică traseul în imagine, legătura dintre joncțiuni și ordinea alternantă a traversărilor și a capetelor în exteriorul portativului. Cele două capete libere ale fiecărei traversări încadrează în ordinea de citire toate capetele de notă deservite. Dacă se întrerupe traseul sau o altă interpretare ocupă traversarea, întreaga propunere se retrage.
+
+`lines[].heads` și `notes[].lines` dau cele două sensuri ale relației. `evidence` păstrează muchiile folosite. Aplicați `require('./score-ledger-chain').project(base, review.ledgerChain)` după proiecția brațelor unice. Acordul inițial rămâne ipotetic. O atribuire anterioară concurentă pe o altă muchie poate supraviețui în graf. Proiecția nu certifică înălțimea și nu schimbă durata.

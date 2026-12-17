@@ -171,6 +171,7 @@ function processPage(graph,im,onStage){
 	review.ledgerPorts=require('./score-ledger-ports').review(input,im)
 	review.ledgerCore=require('./score-ledger-core').review(input,im,review.ledgerPorts)
 	review.ledgerArm=require('./score-ledger-arm').review(input,im,review)
+	review.ledgerChain=require('./score-ledger-chain').review(input,im,review)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

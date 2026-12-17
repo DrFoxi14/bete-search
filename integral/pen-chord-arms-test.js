@@ -68,6 +68,25 @@ for(const reverse of [false,true])for(const lean of [-1,0,1])for(let turn=0;turn
 	assert.equal(relations.signals[0].prior.heads[0].duration,1)
 	assert.deepEqual(candidates(input,im),[])
 	assert.deepEqual(res,before)
+	const chain=require('./score-ledger-chain')
+	const previous={ledgerPorts:{claims:[]},ledgerArm:{claims:[]}}
+	const read=(image=im)=>chain.review(input,image,previous)
+	for(const node of nodes)node.degree=edges.filter(e=>e.a===node.id||e.b===node.id).length
+	relations.unexplained=proofs[0].heads.map((h,id)=>({id,edges:h.cross,kind:'trăsătură'}))
+	const trial=read()
+	assert.equal(trial.claims.length,1)
+	const view=chain.project(input,trial)
+	assert.deepEqual(view.relations.unexplained.map(t=>t.ledgerHeads),[[1,2],[2]])
+	assert(relations.unexplained.every(t=>!t.class))
+	assert.deepEqual(read(broken).claims,[])
+	previous.ledgerPorts.claims.push({ids:[0]})
+	assert.deepEqual(read().claims,[])
+	previous.ledgerPorts.claims.pop()
+	relations.symbols.push({edges:[3]})
+	assert.deepEqual(read().claims,[])
+	relations.symbols.pop()
+	nodes[b].through=[]
+	assert.deepEqual(read().claims,[])
 	cases++
 }
 console.log({cases})
