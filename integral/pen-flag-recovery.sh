@@ -327,6 +327,7 @@ node integral/score-paired-tails-omission-audit.js
 node integral/score-direct-ports-audit.js
 node integral/score-sign-cardinality-audit.js
 node integral/score-sign-comparison-audit.js
+node integral/score-sign-contact-audit.js
 node integral/score-grid-omission-audit.js
 node integral/score-grid-omission-audit.js --loop-arms
 node integral/score-grid-omission-audit.js --chord-ink

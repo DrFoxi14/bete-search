@@ -11,7 +11,7 @@ const {pixels}=require('./gap-mass')
 const root='data/int-results/',src=root+'integral-sign-ports',dest=root+'integral-sign-lanes'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
-const totals={pages:0,linked:0,abstain:0,restored:0,adjacent:0,added:0,full:0,partial:0,solverChecks:0,byKind:{}}
+const totals={pages:0,linked:0,abstain:0,restored:0,adjacent:0,header:0,headerFull:0,added:0,full:0,partial:0,solverChecks:0,byKind:{}}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
@@ -61,6 +61,21 @@ for(const page of pages){
 		if(sign.kind==='becar-sau-diez')assert(['accidentalNatural','accidentalSharp'].includes(n.cls))
 		else assert.equal(n.cls,{becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat'}[sign.kind])
 		assert(h?.cls.startsWith('notehead')&&h.out.includes(n.id)&&n.in.includes(h.id))
+		if(q.header){
+			totals.header++
+			if(pts.every(p=>inside(n,p)))totals.headerFull++
+			assert.equal(q.prior,null)
+			assert.equal(q.origin,q.staff)
+			const noHeader={...base,relations:{...r,keyFragments:[]}}
+			assert(!review(noHeader,im).claims.some(t=>t.symbol===q.symbol))
+			for(const staff of q.header.staves){
+				const cut={...im,v:im.v.slice()}
+				for(const f of r.keyFragments.filter(f=>f.staff===staff))
+					for(const m of f.members)for(const i of m.rim||[])for(const [x,y] of g.edges[i].points)
+						cut.v[Math.round(y)*im.width+Math.round(x)]=0
+				assert(!review(base,cut).claims.some(t=>t.symbol===q.symbol&&t.header?.staves.includes(staff)))
+			}
+		}
 		totals.added++
 		totals.byKind[sign.kind]=(totals.byKind[sign.kind]||0)+1
 		totals[pts.every(p=>inside(n,p))?'full':'partial']++

@@ -1,6 +1,30 @@
 'use strict'
 const {pixels}=require('./gap-mass')
 const kinds=new Set(['becar','diez','becar-sau-diez','bemol'])
+// A repeated prefix bounds a search for the first chord. It does not
+// prove that the key signature ends here. Keep this reading conditional.
+function prefix(r,graph,im,staff,lo){
+	const fragments=r.keyFragments||[]
+	const index=id=>r.staves.findIndex(t=>t.id===id)
+	const k=index(staff)
+	for(const f of fragments)for(const peer of f.peers||[]){
+		const g=fragments.find(t=>t.staff===peer&&t.peers?.includes(f.staff))
+		if(!g||!f.members.length||f.members.length!==g.members.length)continue
+		const a=index(f.staff),b=index(peer)
+		if(a<0||b<=a||k<a||k>b)continue
+		if(![f,g].every(t=>t.members.every(m=>{
+			const sign=r.symbols.find(s=>s.id===m.symbol&&s.staff===t.staff)
+			return sign?.kind==='diez'&&m.rim?.length&&!r.links.accidentalHead.some(u=>u.symbol===m.symbol)&&
+				m.rim.every(i=>sign.edges.includes(i)&&graph.edges[i].points.every(([x,y])=>im.v[Math.round(y)*im.width+Math.round(x)]))
+		})))continue
+		if(!f.members.every((m,i)=>{
+			const n=g.members[i]
+			return m.left<=n.right&&n.left<=m.right&&m.right<lo&&n.right<lo
+		}))continue
+		if(fragments.some(t=>a<=index(t.staff)&&index(t.staff)<=b&&t.members.some(m=>!(m.right<lo))))continue
+		return {staves:[f.staff,peer],members:[f,g].map(t=>t.members.map(m=>m.symbol))}
+	}
+}
 function candidates({relations:r,res:{graph:g}},im){
 	const {d,n}=r.frame
 	const U=p=>p.x*d[0]+p.y*d[1],V=p=>p.x*n[0]+p.y*n[1]
@@ -46,7 +70,9 @@ function candidates({relations:r,res:{graph:g}},im){
 			})
 			if(bars.some(([a,b])=>!Number.isFinite(a+b)||a<=end&&b>=lo))continue
 			const before=bars.filter(([,b])=>b<lo)
-			if(!prior&&!before.some(([,b])=>before.some(([a])=>b<a)))continue
+			const opening=!prior&&!before.some(([,b])=>before.some(([a])=>b<a))
+			const header=opening&&st===origin&&prefix(r,g,im,staff,lo)
+			if(opening&&(!header||hs[0]!==first))continue
 			function crosses(h){
 				const j=st.rows.findIndex(t=>offset(h,t)<=0),k=j<0?st.rows.length-1:Math.max(1,j)
 				const a=st.rows[k-1],b=st.rows[k],space=p=>offset(p,a)-offset(p,b)
@@ -60,7 +86,7 @@ function candidates({relations:r,res:{graph:g}},im){
 			const [h]=matches
 			if(st!==origin&&lane(h,st)!==lane(core[0],st))continue
 			options.push({symbol:s.id,origin:s.staff,staff,head:h.id,stem:stem.id,prior:prior?.id??null,
-				before,core:core.map(t=>t.id),slice:slice.map(t=>t.id)})
+				...(header?{header}:{}),before,core:core.map(t=>t.id),slice:slice.map(t=>t.id)})
 		}
 		if(options.length===1)out.push(options[0])
 	}

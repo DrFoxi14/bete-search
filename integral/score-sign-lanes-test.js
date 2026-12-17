@@ -38,6 +38,31 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]])for(const parity of [-1,1]){
 	assert.equal(next.relations.symbols[0].staff,0)
 	assert.equal(alt.relations.symbols[0].staff,1)
 	assert.throws(()=>project(next,trial))
+	// The first note may be preceded by an aligned, repeated prefix.
+	const staves=[staff(1,-16),staff(0,-3),staff(2,10)]
+	const markers=[1,2].map((id,i)=>{
+		const {x,y}=pt(-8,i?10:-16)
+		im.v[x+y*im.width]=1
+		nodes.push({id:nodes.length,kind:"end",x,y})
+		graph.edges.push({a:nodes.length-1,b:nodes.length-1,points:[[x,y]]})
+		return {id,staff:id,kind:'diez',edges:[id]}
+	})
+	const keyFragments=markers.map(({id})=>({staff:id,peers:[3-id],
+		members:[{symbol:id,rim:[id],left:bar(-9).U,right:bar(-7).U}]}))
+	const opening={staves,symbols:[sign,...markers],heads:[h],keyFragments}
+	assert.deepEqual(run(opening),[1])
+	assert.deepEqual(run({...opening,staves:[staves[1],staves[0],staves[2]]}),[])
+	assert.deepEqual(run({...opening,barlines:[bar(4)]}),[])
+	assert.deepEqual(run({...opening,keyFragments:[keyFragments[0]]}),[])
+	assert.deepEqual(run({...opening,keyFragments:[keyFragments[0],{...keyFragments[1],peers:[]}]}),[])
+	const member=keyFragments[1].members[0]
+	for(const [left,right] of [[-5,-3],[-9,1]]){
+		const shifted={...keyFragments[1],members:[{...member,left:bar(left).U,right:bar(right).U}]}
+		assert.deepEqual(run({...opening,keyFragments:[keyFragments[0],shifted]}),[])
+	}
+	const [[x,y]]=graph.edges[1].points
+	im.v[x+y*im.width]=0
+	assert.deepEqual(run(opening),[])
 	im.v[24*49+24]=0
 	assert.deepEqual(run(),[])
 }

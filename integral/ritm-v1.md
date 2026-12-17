@@ -2293,3 +2293,26 @@ Toate cele 191 de legături se păstrează, 189 de înregistrări sunt identice 
 La ascunderea individuală a tipurilor, metoda regăsește 25 de becari și nouă diezi din cele 184 de semne cu tip cunoscut. La ascunderea simultană a tipurilor de pe fiecare portativ în parte, regăsește 23 de becari și nouă diezi, cu rezultate pe șapte pagini. Una dintre cele două propuneri noi rezistă și acestui test. Fără exemple pe pagină metoda se abține. Testele păstrează segmentarea și proprietarii observați. Nu demonstrează generalizarea la autori nevăzuți.
 
 În experimentul separat cu tip ascuns și muchii scoase din descrierea fiecărui semn, varianta fără controlul ieșirilor confunda inclusiv bemoli cu becari. După control și verificarea ramificării, din 98.811 variante cu una până la patru muchii omise apar 30 de răspunsuri corecte și 98.781 de abțineri, fără confuzii observate. Aceste rezultate nu se adună la cele ale altor etape.
+
+### Etapa 229 — Primul acord și fragmentele repetate de armură
+
+Din 128 de legături absente la intrare, pentru șase existau atât o notă, cât și o alterație intersectând masca. Acceptarea directă a primului acord fără verificarea antetului ar fi adăugat patru asocieri. Două sunt confirmate, una intersectează două măști, iar alta are proprietarul greșit. Pe W38, două relații suplimentare de referință pentru același diez implică note dintr-un acord anterior semnului. Aceste relații rămân deschise.
+
+Când nu există o notă anterioară sau două bare distincte, noua căutare verifică dacă primul acord urmează unui fragment de armură repetat. Două portative trebuie să se indice reciproc, să aibă fragmente de aceeași cardinalitate, cu cerneală verificată și intervale de proiecție suprapuse pentru membrii corespunzători. Căutarea include portativele dintre ele. Semnul candidat trebuie să urmeze fragmentelor din acel interval, iar nucleul lui trebuie să cuprindă nivelul unei singure note din primul acord legat reciproc de tijă. Nu se certifică armura și nu se exclude posibilitatea continuării ei.
+
+Pe W04 apar două asocieri suplimentare confirmate, una cu eșantioane integral în mască și una cu intersecție parțială univocă. Una are tipul diez. Cealaltă rămâne între becar și diez. Toate cele 191 de înregistrări precedente se păstrează. Rezultatul este 193/319 asocieri, 187 tipuri confirmate și șase deschise. Zero tipuri sau proprietari greșiți, duplicate sau asocieri neverificate în proiecția evaluată. Acoperirea grupurilor cu toate alterațiile asociate crește de la 60 la 62 din 130 și a celor cu toate tipurile de la 58 la 59. Structura rămâne 375/471.
+
+Etapa de asociere, luată separat, regăsește 147 dintre cele 163 de legături de intrare ascunse pe rând și se abține pentru 16. Cele două propuneri noi dispar fără fragmente și nu mai pot folosi o pereche dacă ștergem cerneala conturului unuia dintre martori. Cele 45 de comparații ale solverului sunt identice. Acesta este un test al ipotezelor condiționale, fără modificarea exportului.
+
+#### Contactul fizic al semnelor
+
+`node integral/score-sign-contact-audit.js` compară pixelii vecini în opt direcții cu măștile liniilor de portativ, exclusiv în evaluare. Numără relații de referință. O mască poate avea mai multe note. Coloana pentru alte contacte include și semne care ating simultan linii de portativ.
+
+| Situație | Izolate | Contact exterior numai cu portativul | Alte contacte | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Legătură confirmată | 15 | 154 | 24 | 193 |
+| Cap prezent, semn absent | 15 | 70 | 22 | 107 |
+| Cap absent | 2 | 11 | 2 | 15 |
+| Componente prezente, legătură absentă | 0 | 3 | 1 | 4 |
+
+Cele 15 semne izolate fără identificare sunt fiecare o singură componentă de cerneală. Toate au muchii în graf. Patru nu au nicio celulă de hârtie incidentă detectată, inclusiv un diez și trei bemoli. Această observație motivează căutarea pornind de la componente întregi, inclusiv cele fără ciclu. Nu implică lipsa fizică a contururilor și nu certifică tipul vreunui semn suplimentar.
