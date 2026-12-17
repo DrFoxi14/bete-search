@@ -1727,3 +1727,25 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+### 181. Două capete atribuite unor semne desprinse
+
+Pe W43, capul 83 ocupa componenta punctului 391. Ramura tijei trece prin rândul central al portativului. Poziția propusă atinge masca notei 98, iar tija și punctul sunt legate explicit de această notă în adnotare. Pentru 16 unități pe pătrime, modelul inițial admitea doar 8 unități. După mutare admite 8 și 12. Referința confirmă optimea cu punct, dar sistemul de ecuații nu elimină alternativa simplă.
+
+Pe W01, capul 138 ocupa cifra 7 a unui grup. Cerneala componentei se întinde peste alte note ale grupului. Ea rămâne separată de extremitatea liberă a tijei care traversează linia suplimentară. Noua ancoră este în masca notei 60. Adnotările confirmă tija, linia suplimentară și o grindă comună. Motorul nu citește cifra și nu aplică un raport de septolet. Valorile nominale nu stabilesc durata de redare.
+
+Proiecția cumulată pe V1 trece de la 2443 la 2445 capete din 2542, cu 157 false față de 159. Relațiile cap–tijă prin segment cresc de la 2420 la 2422, cu o eroare și 179 neverificabile. Prin trasee se regăsesc 2425 de relații, cu o eroare și 174 neverificabile. Punctele cresc de la 170 la 171 din 212 cu aceleași 15 false. Toate potrivirile anterioare ale capetelor sunt păstrate. Au rămas 97 de capete lipsă.
+
+Pe graful fixat, 11 întreruperi ale cernelii retrag fiecare propunerea corespunzătoare. Cele 48 de verificări sintetice combină orientări și deformări, refuzul componentelor deja revendicate, al unei ramuri fără continuitate și al unui semn de grup care ajunge să atingă tija. Fiecare mecanism are un singur exemplu pozitiv în lotul de dezvoltare.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-chord-rings-audit.js
+node integral/score-dot-displacement-test.js
+node integral/pen-group-displacement-test.js
+node integral/score-dot-displacement-audit.js
+node integral/score-missing-heads-audit.js --displaced
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

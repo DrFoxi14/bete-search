@@ -244,6 +244,10 @@ node integral/score-divided-chord-audit.js
 node integral/score-chord-rings-test.js
 node integral/score-chord-rings-audit.js
 node integral/score-missing-heads-audit.js
+node integral/score-dot-displacement-test.js
+node integral/pen-group-displacement-test.js
+node integral/score-dot-displacement-audit.js
+node integral/score-missing-heads-audit.js --displaced
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

@@ -10,7 +10,10 @@ function beforeRings(input,review){
 	for(const q of review.rowForks.proposals)graph=require('./score-row-forks').project(graph,q)
 	return graph
 }
-function project(input,review){
+function withRings(input,review){
 	return require('./score-chord-rings').project(beforeRings(input,review),review.chordRings)
 }
-module.exports={project,beforeRings}
+function project(input,review){
+	return require('./score-dot-displacement').project(withRings(input,review),review.dotDisplacement)
+}
+module.exports={project,beforeRings,withRings}

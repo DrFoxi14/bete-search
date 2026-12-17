@@ -5,7 +5,8 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const src='data/int-results/integral-chord-rings'
+const displaced=process.argv.includes('--displaced')
+const src='data/int-results/integral-'+(displaced?'dot-displacement':'chord-rings')
 for(const useInkPaths of [false,true]){
 	const stats={pages:0,missing:0,noStemInReference:0,noMatchedStem:0,empty:0,unmatchedOnly:0,mixed:0,matchedOnly:0}
 	const records=[]
@@ -31,6 +32,6 @@ for(const useInkPaths of [false,true]){
 	}
 	console.log({useInkPaths,...stats})
 	assert.equal(stats.pages,15)
-	assert.equal(stats.missing,99)
-	fs.writeFileSync('data/int-results/chord-missing-'+(useInkPaths?'paths':'segments')+'.json',JSON.stringify(records,null,'\t'))
+	assert.equal(stats.missing,displaced?97:99)
+	fs.writeFileSync('data/int-results/'+(displaced?'displaced':'chord')+'-missing-'+(useInkPaths?'paths':'segments')+'.json',JSON.stringify(records,null,'\t'))
 }
