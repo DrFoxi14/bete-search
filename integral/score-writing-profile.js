@@ -33,10 +33,13 @@ function intervals(model,r,added){
 		return {...info,unit:String(model.unit),rest:totals('rest'),unassigned:totals('unassigned')}
 	})
 }
-function fromPage({graph,review},im){
+function prepared({graph,review},im){
 	const base=require('./score-review-graph').project(graph,review,im)
-	const trial=project(base,im)
-	const model=resolve(trial.input,true,true)
-	return {conditional:true,reconstructed:false,added:trial.added,model,intervals:intervals(model,base.relations,trial.added)}
+	return project(base,im)
 }
-module.exports={project,fromPage}
+function fromPage(output,im){
+	const trial=prepared(output,im)
+	const model=resolve(trial.input,true,true)
+	return {conditional:true,reconstructed:false,added:trial.added,model,intervals:intervals(model,trial.input.relations,trial.added)}
+}
+module.exports={project,prepared,fromPage}

@@ -58,4 +58,4 @@ function candidates({relations:r,res},im){
 	}
 	return out.filter(q=>q.peers.some(p=>!out.some(t=>t.stem===p.stem)))
 }
-module.exports={candidates}
+module.exports={candidates,connection}

@@ -309,6 +309,10 @@ node integral/page-writing-profile-audit.js
 node integral/score-writing-profile-audit.js
 node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js
+node integral/score-bar-windows-test.js
+node integral/score-bar-windows-audit.js
+node integral/score-bar-omission-audit.js
+node integral/page-bar-feedback-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
