@@ -174,3 +174,11 @@ Pentru o singură propunere de pauză, `request.targets` este intersecția sumel
 `steps` leagă evenimentele vecine cu un singur cap din intervalele ordonate. O valoare pozitivă în `deltas` înseamnă o urcare în trepte diatonice. Aceste diferențe presupun continuitatea cheii și nu stabilesc vocea. La compunerea diferențelor trebuie păstrată aceeași alegere pentru fiecare cap comun.
 
 `anchors` enumeră rândurile de referință posibile pentru simbolurile de cheie disponibile. Pentru o ancoră comună, indicele diatonic al fiecărui cap este `origin - index`, cu C4 la 28. În `forks`, câmpul `proposal` indică perechea din `review.rowForks.proposals`, iar `spellings` enumeră numele posibile în aceeași cheie. Lipsa unui simbol lasă lista goală. Cheia activă, schimbările de cheie, transpoziția, armura și alterațiile trebuie rezolvate separat. Rezultatul nu emite înălțimi MIDI.
+
+## Legături cu liniile suplimentare
+
+`review.ledgerPorts` păstrează o proiecție condiționată. Fiecare element din `claims` leagă un cap și o tijă de identificatorii trăsăturilor din `ids`. Câmpul `prior` arată care aveau deja rol de linie suplimentară. La traversările prin masa capului, `routes` conține două trasee de pixeli până la același lob. La intersecțiile cu tija, `joint` și `chain` indică nodul și muchiile folosite. Funcția `score-ledger-ports.project(input,trial)` permite evaluarea separată a atribuirilor fără să modifice intrarea.
+
+`merged` descrie reuniri suplimentare pe un traseu comun, iar `deferred` păstrează conflictele de proprietar sau de reunire. Pentru fiecare cap din `groups`, `units` este o partiție a fragmentelor fizice în ipoteza analizată. Trăsăturile individuale rămân disponibile. O unitate cu mai multe fragmente se numără o singură dată. Lista de unități poate fi incompletă ori poate conține alte erori ale grafului de bază. Nu se transformă automat în distanță muzicală.
+
+`staffChoices` include portativul inițial și portativele care încadrează capul. În cazul unei atribuiri între portative, `side` se referă numai la portativul inițial. La schimbarea portativului trebuie recalculat sensul. `unassigned` rămâne posibil și `position` rămâne null.

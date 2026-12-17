@@ -1567,3 +1567,37 @@ node integral/score-position-audit.js
 node integral/score-ledger-position-audit.js
 sh integral/page-verify.sh
 ```
+
+## 173–174 · Linii suplimentare prin cap și peste tijă
+
+Am urmărit două situații în graful complet. În prima, două brațe libere ies din masa unui cap în părți opuse pe direcția portativului. Fiecare are pixeli exteriori și un drum prin cerneala originală până la același lob. În a doua, o linie traversează o tijă între marginea portativului și un singur cap exterior. La acorduri, regula lasă proprietarul deschis dacă mai multe capete sunt dincolo de intersecție. Pentru o traversare recunoscută anterior se verifică din nou traseul către marginea portativului în contextul atribuirii actuale.
+
+| Evaluare V1 | Înainte | Cu proiecția |
+|---|---:|---:|
+| Linii suplimentare găsite din 717 | 387 | 402 |
+| Trăsături false | 201 | 201 |
+| Capete fără legături din cele 428 cu portativ corect | 142 | 124 |
+| Inventare complete prin contact cu măștile | 181 | 203 |
+| Inventare complete cu fragmente duplicate | 65 | 55 |
+
+Cele 53 de propuneri cuprind 27 de atribuiri pentru linii existente, 16 ipoteze noi și 10 reuniri de fragmente deja etichetate. Pentru fiecare propunere, mulțimea măștilor de linie atinse prin eșantioanele originale conține o singură linie legată de capul de referință. În două cazuri de pe W‑47 numai un braț atinge masca. Din cele 16 ipoteze noi, 15 adaugă linii la numărul găsit de evaluator. Pe W‑01, linia 385 este atinsă de ambele fragmente, dar nu aduce o localizare nouă. Nu completăm artificial eșantioanele dintre fragmente. Evaluatorul păstrează toate liniile detectate anterior și lista erorilor fizice rămâne identică.
+
+Pe W‑40, pentru două legături cap–linie portativul inițial diferă de cel adnotat. În ambele cazuri, alternativa corectă apare în lista portativelor posibile. Legătura locală nu rezolvă proprietarul. Aceste propuneri nu atribuie înălțimi.
+
+### Reuniri și contraexemple
+
+Un traseu și o joncțiune comune au fost insuficiente pe W‑05. Pentru capul 118, trăsăturile 804 și 805 ating liniile diferite 543 și 544. Acum cerem capete libere pe părți opuse și verificăm fie tija care traversează nodul, fie drumurile prin masa aceluiași cap. Conflictele între portative și suprapunerile cu alte reuniri rămân deschise.
+
+Etapa suplimentară reunește 70 de fragmente în 26 de grupuri și amână patru propuneri. Fiecare reunire acceptată are aceeași linie de referință pentru toate fragmentele sale. La cele 203 inventare complete, înainte de grupare există 73 de inventare cu duplicate. După grupare rămân 55. Dintre cele 65 inițiale sunt rezolvate 15. Celelalte cinci rămase până la 55 aparțin inventarelor devenite complete în această etapă.
+
+Probele sintetice verifică patru orientări, întreruperi și apariția unui al doilea proprietar. Pe grafurile V1 fixate, eliminarea individuală a câte unui pixel din fiecare muchie testată retrage propunerea corespunzătoare în 40 de probe pe brațe, 151 pe traversări și 83 pe reuniri. Nu reextragem scheletul după fiecare perturbare.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-ledger-ports-test.js
+node integral/score-ledger-ports-audit.js
+node integral/score-ledger-ink-test.js
+node integral/page-ink-test.js
+sh integral/page-verify.sh
+node test/pentest.js
+```

@@ -228,6 +228,9 @@ node integral/score-bar-cells-audit.js
 node integral/score-position-test.js
 node integral/score-position-audit.js
 node integral/score-ledger-position-audit.js
+node integral/score-ledger-ports-test.js
+node integral/score-ledger-ports-audit.js
+node integral/score-ledger-ink-test.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
