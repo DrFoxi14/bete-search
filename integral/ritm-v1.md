@@ -2155,3 +2155,25 @@ Pe toate cele 15 pagini V1 apar șase dubli diezi cu legătură reciprocă în a
 Verificarea prin simpla rotunjire a tuturor eșantioanelor nu confirmă continuitatea la cinci din șase. Interpolarea verificată pe imagine ajută la patru. În celălalt caz coordonata subpixel a capătului se rotunjește pe hârtie albă. Pixelul original al nodului aparține traseului de cerneală. Verificarea finală folosește pixelii nodurilor și eșantioanele interioare ale fiecărei muchii. La patru semne toate punctele verificate se află în mască și la două numai o parte. În 24 de teste, suprimarea cernelii interioare a câte unui braț, fără a atinge nodurile sau celelalte brațe, retrage propunerea. Aceste intervenții folosesc copii și păstrează segmentarea.
 
 Cele 177 de legături anterioare se păstrează. Rezultatul ajunge la 183/319 legături și 171/319 cu tip confirmat, cu 12 tipuri deschise și 136 de relații lipsă. Auditul nu găsește proprietari sau tipuri greșite, duplicate ori legături neverificate. Cele șase capete nu intră în grupurile cu grinzi evaluate. Rezultatele pe grupuri sunt identice în ambele moduri, inclusiv 375/471 complete structural cu trasee de cerneală. Cele 45 de comparații ale solverului, inventarul duratelor, Pen Test, P9 și P10 păstrează referințele. Nu se deduce o înălțime sonoră și nu se schimbă exportul.
+
+### Etapa 222 — Ce diferențiază semnele recuperate de cele omise
+
+Comanda `node integral/score-sign-comparison-audit.js` compară pe V1 aceleași observații în cazurile cu tip cunoscut și în cele omise. Rulează după auditul de alterații cu `--review`. Regăsește identice în proiecția doubleSharp cele 177 de legături și toate simbolurile din loopArms. Diferența este de șase relații noi de dublu diez pe W38. Se numără relații, inclusiv cele multiple asociate aceluiași semn.
+
+| Clasă | Referință | Tip corect | Legat fără tip | Cap absent | Semn absent cu cap prezent | Ambele prezente, fără legătură |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Diez | 185 | 112 | 0 | 6 | 62 | 5 |
+| Becar | 96 | 44 | 12 | 7 | 32 | 1 |
+| Bemol | 32 | 9 | 0 | 2 | 21 | 0 |
+| Dublu diez | 6 | 6 | 0 | 0 | 0 | 0 |
+
+În toate cele 62 de cazuri de diez fără semn, capul detectat are legătură reciprocă cu o tijă din graf. Această verificare nu validează identitatea tijei față de referință. În 41 există cel puțin patru capete libere în masca semnului. Comparația de mai jos urmărește accesibilitatea lor prin căutarea dinspre acord.
+
+| Observație exclusivă pe diezi simpli | Cu tip corect | Cu cap prezent, fără semn |
+| --- | ---: | ---: |
+| Niciun contur complet în masca semnului | 11 | 14 |
+| Există contur, căutarea dinspre acord nu îl asociază cu acest cap | 22 | 32 |
+| Căutarea ajunge la contur, sub patru capete libere direct incidente în mască | 14 | 9 |
+| Căutarea ajunge la contur și cel puțin patru capete libere direct incidente în mască | 65 | 7 |
+
+Un capăt liber este numărat direct dacă este incident printr-o muchie la un nod sau o masă de pe frontiera celulei. Sunt comparate observații, fără a deduce cauzalitate sau o condiție obligatorie de identitate. Alte căi ale motorului pot recupera semne fără contur. La becari, căutarea atinge conturul pentru 15/44 cu tip cunoscut și 11/32 fără semn. Acest criteriu singur nu îi separă. La bemoli proporțiile sunt 6/9 și 7/21. Măștile sunt folosite exclusiv în audit. Rezultatele pe fiecare relație sunt în `data/int-results/sign-comparison.json`.

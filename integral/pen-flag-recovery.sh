@@ -313,6 +313,7 @@ node integral/score-double-sharp-test.js
 node integral/score-double-sharp-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-sign-cardinality-audit.js
+node integral/score-sign-comparison-audit.js
 node integral/score-grid-omission-audit.js
 node integral/score-grid-omission-audit.js --loop-arms
 node integral/ink-paper-circuits-test.js
