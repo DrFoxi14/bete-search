@@ -56,7 +56,10 @@ function withCrossedFill(input,review,im){
 function withFoldedMark(input,review,im){
 	return require('./score-folded-mark').project(withCrossedFill(input,review,im),review.foldedMark)
 }
-function project(input,review,im){
+function withGapDot(input,review,im){
 	return require('./score-gap-dot').project(withFoldedMark(input,review,im),review.gapDot)
 }
-module.exports={project,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-boundary-beam').project(withGapDot(input,review,im),review.boundaryBeam)
+}
+module.exports={project,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

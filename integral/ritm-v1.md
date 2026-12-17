@@ -1924,3 +1924,11 @@ Pe W40, capetele 99 și 100 ale tijei 99 au acum ca variante pătrimea și doime
 Auditul separat duration-components.json compară pe aceeași ramură umplerea, numărul de grinzi, nivelul steagului și numărul punctelor. Când există o ramură cu durată egală, diferențele se raportează doar pentru ramurile cu acea durată. Altfel se păstrează diferențele minimale prin incluziune. Din 2396 de capete comparabile, 110 nu au o ramură compatibilă pe toate cele patru componente. Diferențele sunt 64 la grinzi, 10 la steaguri, 19 la puncte, 8 la umplere, 8 la grinzi și steaguri, una la grinzi și puncte. Șase dintre cele opt confuzii grindă–steag au durata nominală corectă. Acordul celor patru valori nu dovedește identitatea traseelor, apartenența la voce sau poziția în măsură.
 
 Verificări după etapa 197 cu node integral/score-shared-duration-test.js, node integral/score-equations-test.js, node integral/score-contour-review-audit.js și node integral/score-duration-inventory.js.
+
+## 199. O singură alegere pentru grinda în conflict cu bara
+
+Pe W38 aceeași linie susține o bară de sistem și face parte dintr-o grindă compusă. Ipoteza separată cere revendicarea liniei în dovada barei, în semnalul de conflict și în grindă, cu incidențe reciproce între grindă și tije. Tijele care au doar această grindă pot rămâne fără ea. Ecuația folosește o singură variabilă pentru toți membrii. Măsurile afectate rămân deschise.
+
+Primul experiment schimba domeniile în modul de revizuire a umplerii și a fost respins de score-fill-audit. Varianta separată păstrează modurile originale. În ambele evaluări V1, prin segmente și prin trasee, două numărători greșite de grinzi admit acum valoarea corectă, fără schimbări de localizare. Pe W38 capetele 20 și 21 recâștigă pătrimea, 24 și 25 trec de la o durată corectă unică la două variante inclusiv cea corectă, iar 14 și 15 încă necesită un steag dublu. Nu rezultă o decizie de export.
+
+Inventarul V1 are 1432 valori unice compatibile, 862 ambigue compatibile și 102 absente. Pe cele patru componente simultan rămân 108 nepotriviri. După etapa 198 se rulează node integral/score-boundary-beam-test.js, node integral/score-boundary-beam-audit.js și node integral/score-duration-inventory.js.

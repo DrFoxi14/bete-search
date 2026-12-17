@@ -190,6 +190,7 @@ function processPage(graph,im,onStage){
 	review.crossedFill=require('./score-crossed-fill').review(require('./score-review-graph').withIsolatedOwner(input,review,im),im)
 	review.foldedMark=require('./score-folded-mark').review(require('./score-review-graph').withCrossedFill(input,review,im),im)
 	review.gapDot=require('./score-gap-dot').review(require('./score-review-graph').withFoldedMark(input,review,im),im)
+	review.boundaryBeam=require('./score-boundary-beam').review(require('./score-review-graph').withGapDot(input,review,im))
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

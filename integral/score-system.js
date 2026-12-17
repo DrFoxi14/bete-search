@@ -131,6 +131,7 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const dots=signals.filter(t=>dotKinds.has(t.kind))
 		if([...flags,...dots].some(t=>t.stems?.length!==1||t.stems[0]!==s.id))block(s.staff,'shared-mark',s.id,points)
 		const alternatives=s.alternatives||[]
+		if(signals.some(t=>t.source==='pen-boundary-beam'))block(s.staff,'beam-or-boundary',s.id,points)
 		const counts=sorted([s.beamCount,...(splices.has(s.id)||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id)?[1]:[]),...alternatives.filter(a=>a.source!=='steag').map(a=>a.beamCount)].filter(n=>Number.isSafeInteger(n)&&n>=0))
 		const options=[...counts.map(n=>[n,0]),...sorted(flags.flatMap(t=>[t.flags,t.priorLevel]).filter(n=>Number.isSafeInteger(n)&&n>0)).map(n=>[0,n])]
 		const choices=[]
