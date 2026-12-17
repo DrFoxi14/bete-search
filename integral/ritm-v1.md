@@ -1192,3 +1192,17 @@ node integral/pen-detached-profile-test.js
 node integral/pen-chord-extension-audit.js pen-detached-profile
 node integral/page-retention-audit.js pen-branch-repeat pen-detached-profile
 ```
+
+### Când un cap separat fusese interpretat drept tijă
+
+O trăsătură cu două extremități libere trece printr-un rând al portativului. Dacă ambele brațe sunt deja atribuite unei tije fără grindă, testez și graful fără acea pereche cap–tijă. Cer continuitatea celor două brațe prin joncțiune, o singură atribuire posibilă prin profilul grupului și martori pe ambele părți ale tijei fără cap. Alternativa inițială rămâne în semnal, iar evenimentul ei ritmic în `score.retired`. Această ipoteză poate confunda o voce independentă cu o trăsătură separată.
+
+Pe W33 sunt recuperate capul 473 și relația cu tija 489. Adnotările confirmă că centrul vechiului cap era în cifra 3 a unui triolet. Motorul nu deduce trioletul din acest rezultat. Ambele moduri de evaluare pierd o detecție falsă de cap și una de tijă, fără pierderea vreunei potriviri anterioare. Întreruperea fiecăreia dintre cele patru muchii anulează propunerea. Numărul observațiilor ritmice de control disponibile crește la 1947, fără excluderi. Numărul de intervale cu potrivire locală rămâne 109 din 190.
+
+`node integral/page-confusions-audit.js` verifică separat toate centrele capetelor false. Din 175, 146 au cel puțin o tijă falsă asociată. În 104 cazuri centrul și extremitățile unei astfel de tije aparțin unei măști comune din referință. Printre centre se găsesc 29 pe etichete de text, 22 pe alterații, 17 pe pauze, 14 pe cifre și 14 pe chei. Clasele se pot suprapune. 38 de centre nu apar în nicio mască după excluderea adnotărilor de portativ. Suprapunerea nu stabilește singură identitatea muzicală și nicio mască de referință nu este citită în analiza paginii.
+
+```sh
+node integral/pen-detached-profile-test.js
+node integral/pen-detached-conflict-audit.js
+node integral/page-retention-audit.js pen-detached-profile pen-detached-conflict
+```
