@@ -206,6 +206,7 @@ function processPage(graph,im,onStage){
 	review.sharpGrid=require('./score-sharp-grid').review(require('./score-review-graph').withSplitCells(input,review,im),im)
 	review.gridProfile=require('./score-grid-profile').review(require('./score-review-graph').withSharpGrid(input,review,im),im)
 	review.signPorts=require('./score-sign-ports').review(require('./score-review-graph').withGridProfile(input,review,im),im)
+	review.signLanes=require('./score-sign-lanes').review(require('./score-review-graph').withSignPorts(input,review,im),im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)

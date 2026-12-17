@@ -305,7 +305,10 @@ node integral/score-grid-profile-test.js
 node integral/score-sharp-grid-audit.js --profile
 node integral/score-sign-ports-test.js
 node integral/score-sign-ports-audit.js
+node integral/score-sign-lanes-test.js
+node integral/score-sign-lanes-audit.js
 node integral/page-accidentals-audit.js --review
+node integral/score-sign-cardinality-audit.js
 node integral/score-grid-omission-audit.js
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js

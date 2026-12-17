@@ -356,3 +356,9 @@ Se rulează `node integral/score-grid-profile-test.js`, `node integral/score-sha
 După gridProfile, signPorts construiește o hartă locală a incidențelor pentru fiecare semn legat. Porturile originale se păstrează la contractarea maselor în această hartă. Ramurile terminale se urmăresc până la corpul ciclic. Pentru ipoteza de becar, două porturi în ordine opusă susțin câte o singură ramură care trece dincolo de corp. Pentru ipoteza de diez, cel puțin două celule au fiecare capete directe distincte în jurul lor, aparținând aceluiași semn. În caz de conflict se păstrează ambiguitatea. Proiecția păstrează legăturile, graful și imaginea originale.
 
 Testul `node integral/score-sign-ports-test.js` verifică rotații, reflexii, ramificarea înainte și după ieșirea din corp, mase comune și întreruperea cernelii. După auditul gridProfile se rulează `node integral/score-sign-ports-audit.js` pentru controlul cu tip ascuns și comparația celor trei modele pe fiecare pagină.
+
+### Proprietarul semnului în acord și între portative
+
+După signPorts, signLanes verifică primul acord de după semn, inclusiv capetele altor voci care se suprapun în ordinea scrierii. Un singur cap din interval trebuie să traverseze nivelul corpului semnului și să aparțină acordului printr-o legătură reciprocă cu tija. Se cere o notă precedentă sau două bare distincte în amonte și nicio bară intervenită. Pentru un semn exterior se verifică și portativul vecin, fără a sări peste alt portativ. Conflictele rămân neatribuite. Proiecția păstrează portativul inițial în dovadă.
+
+Se rulează `node integral/score-sign-lanes-test.js` și `node integral/score-sign-lanes-audit.js` după auditul signPorts. După `node integral/page-accidentals-audit.js --review`, comanda `node integral/score-sign-cardinality-audit.js` separă semnele distincte de relațiile cu capetele și scrie situațiile multiple în `data/int-results/sign-cardinality.json`.
