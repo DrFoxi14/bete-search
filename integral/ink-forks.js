@@ -47,7 +47,7 @@ function holes(pixels,w){
 	}
 	return 1-corners.size+sides-pixels.length
 }
-function islands({width:w,height:h,v},{d,n},windows){
+function islands({width:w,height:h,v},{d,n},windows,inventory=[]){
 	const seen=new Uint8Array(v.length),found=[]
 	function neighbors(k){
 		const x=k%w,y=Math.floor(k/w),out=[]
@@ -73,6 +73,7 @@ function islands({width:w,height:h,v},{d,n},windows){
 			}
 		}
 		const bounds={k,lo,hi,top,bottom}
+		inventory.push(bounds)
 		if(windows.some(f=>f(bounds)))found.push({...bounds,holes:holes(queue,w),cuts:cuts(points,neighbors)})
 	}
 	return found

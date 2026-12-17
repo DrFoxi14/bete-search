@@ -27,3 +27,29 @@ for(const flip of [false,true]){
 	for(let x=0;x<=4;x++)im.v[index(x,3)]=0
 	assert(!read().some(t=>t.before===3&&t.after===1))
 }
+const {fragments}=require('./score-triplets')
+const marks=[{beam:1,staff:0,pixel:0,holes:0,neighbors:[],stems:[2,0,1]}]
+const vars=[0,1,2].map(ref=>({kind:'stem',ref,staff:0,lo:ref,hi:ref,heads:[ref],retained:[0],choices:[{count:1,ticks:'4'}]}))
+vars.push({kind:'beam',ref:1,retained:[1]})
+const rows=[0,1,2].map(id=>({terms:[{id},{id:3,values:['0','-1']}]}))
+const run=()=>fragments({vars},marks,rows)
+const group=run()[0]
+assert.equal(group.origin,null)
+assert.deepEqual(group.ordinary.sequence.map(e=>e.onset),['0','12','24'])
+assert.deepEqual(group.triplet.sequence.map(e=>e.onset),['0','8','16'])
+for(const extra of [{pixel:0,beam:2},{pixel:1,beam:1}]){
+	marks.push({...marks[0],...extra})
+	assert.deepEqual(run(),[])
+	marks.pop()
+}
+vars[3].retained.push(0)
+assert.deepEqual(run(),[])
+vars[3].retained.pop()
+vars[0].hi=1
+assert.deepEqual(run(),[])
+vars[0].hi=0
+vars[1].choices.push({count:2,ticks:'2'})
+vars[1].retained.push(1)
+assert.deepEqual(run(),[])
+vars[1].retained=[]
+assert.deepEqual(run(),[])

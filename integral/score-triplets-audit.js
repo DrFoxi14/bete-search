@@ -10,7 +10,7 @@ const stage='pen-row-contact',root='data/int-results/',dir=root+'score-'+stage+'
 const read=k=>JSON.parse(fs.readFileSync(dir+k+'.json'))
 const {reports}=read('system-bars-local-audit')
 const {tupleReferences}=read('system-bars-tuple-reference')
-const stats={pages:0,tuples:0,withThree:0,threeHeads:0,recovered:0,marks:0,digits:0,linked:0,local:0,localLinked:0,checked:0,exclusive:0,excluded:0}
+const stats={pages:0,shared:0,fragments:0,confirmed:0,tuples:0,withThree:0,threeHeads:0,recovered:0,marks:0,digits:0,linked:0,local:0,localLinked:0,checked:0,exclusive:0,excluded:0}
 const outcomes=[],misses={}
 assert.equal(pages.length,15)
 for(const page of pages){
@@ -42,10 +42,45 @@ for(const page of pages){
 		if(hits.length===1)stats.linked++
 		return hits.length===1?hits[0]:null
 	})
+	for(const [i,t] of result.marks.entries())if(t.arms){
+		stats.shared++
+		const group=matches[i]
+		assert(group,'Unconfirmed shared row proposal')
+		const digit=group.out.map(j=>gt.byId.get(j)).find(n=>n.cls==='numeral3'&&
+			t.arms.every(k=>maskAt(n,k%width,Math.floor(k/width))))
+		assert(digit,'Arms belong to different signs')
+		const staffLine=gt.nodes.some(n=>n.cls==='staffLine'&&t.ports.every(([x,y])=>maskAt(n,Math.round(x),Math.round(y))))
+		assert(staffLine,'Unconfirmed through path')
+	}
+	for(const f of result.fragments){
+		stats.fragments++
+		assert.equal(f.origin,null)
+		const group=matches[f.mark]
+		if(!group)continue
+		const ids=f.triplet.sequence.map(e=>heads.get(m.vars[e.id].heads[0]))
+		const expected=group.in.slice().sort((i,j)=>gt.byId.get(i).left-gt.byId.get(j).left)
+		if(ids.join()!==expected.join())continue
+		const beams=new Map(trace.beams).get(result.marks[f.mark].beam)
+		let valid=beams?.length===1&&ids.every(id=>gt.byId.get(id).out.includes(beams[0]))
+		for(const [timeline,factor] of [[f.ordinary,3n],[f.triplet,2n]]){
+			let time=0n
+			for(const [j,e] of timeline.sequence.entries()){
+				const n=gt.byId.get(ids[j])
+				if(!n.out.includes(stems.get(m.vars[e.id].ref)))valid=false
+				if(BigInt(e.onset)!==time||BigInt(e.ticks)!==duration(gt,n.id,m.unit)*factor)valid=false
+				time+=BigInt(e.ticks)
+			}
+			assert.equal(time,BigInt(timeline.ticks))
+		}
+		if(valid)stats.confirmed++
+		else console.log('unconfirmed timing',page,group.id)
+	}
 	stats.recovered+=threeHeads.filter(n=>matches.includes(n)).length
 	for(const n of threeHeads.filter(q=>!matches.includes(q))){
 		const owners=n.in.map(id=>trace.stems.filter(([,g])=>gt.byId.get(id).out.includes(g)).map(([i])=>i))
-		const reason=owners.some(a=>!a.length)?'missingStem':!trace.beams.some(([,ids])=>ids.some(i=>n.in.every(j=>gt.byId.get(j).out.includes(i))))?'missingBeam':
+		const common=gt.byId.get(n.in[0]).out.filter(i=>gt.byId.get(i).cls==='beam'&&n.in.every(j=>gt.byId.get(j).out.includes(i)))
+		const reason=owners.some(a=>!a.length)?'missingStem':!common.length?'noCommonReferenceBeam':
+			!trace.beams.some(([,ids])=>ids.some(i=>common.includes(i)))?'missingBeam':
 			!readGraph().beams.some(b=>b.stems.length===3&&owners.every(a=>a.some(i=>b.stems.includes(i))))?'membership':'markOrPlacement'
 		misses[reason]=(misses[reason]||0)+1
 	}
@@ -107,6 +142,7 @@ for(const page of pages){
 		stats.excluded+=all.length-accepted.length
 	}
 }
+assert.equal(stats.confirmed,stats.fragments,'Unverified timing fragment')
 const affected=new Set(tupleReferences.map(q=>q.side))
 const retained=outcomes.filter(t=>t.valid.length).length
 assert.equal(retained,affected.size,'A nominal match with a tuplet lacks a supported timing')

@@ -33,8 +33,34 @@ function assignments(sets){
 	visit(0)
 	return out
 }
-function triplets(r,im,m,model){
-	const marks=witnesses(r,im)
+// Durations relative to the first stem, independent of bar ownership.
+// A shared sign or competing sign remains in the full ownership search.
+function fragments(m,marks,rows){
+	const out=[]
+	for(const [mark,t] of marks.entries()){
+		if(t.holes||t.neighbors.length||marks.some(q=>q!==t&&(q.beam===t.beam||q.pixel===t.pixel)))continue
+		const beam=m.vars.findIndex(v=>v.kind==='beam'&&v.ref===t.beam)
+		if(beam<0||!m.vars[beam].retained?.length)continue
+		const ids=t.stems.map(i=>m.vars.findIndex(v=>v.kind==='stem'&&v.ref===i))
+		if(ids.some(i=>i<0||m.vars[i].staff!==t.staff||m.vars[i].heads.length!==1))continue
+		ids.sort((a,b)=>m.vars[a].lo-m.vars[b].lo)
+		if(ids.some((i,j)=>j&&!(m.vars[ids[j-1]].hi<m.vars[i].lo)))continue
+		const events=[]
+		for(const id of ids){
+			const v=m.vars[id],levels=v.retained?.map(i=>v.choices[i])
+			if(!levels?.length||levels.some(q=>!q.count||q.unlinked||q.revise?.length||q.flag||q.hollow||q.d))break
+			const term=rows.find(row=>row.terms[0].id===id)?.terms.slice(1).find(q=>q.id===beam)
+			if(!term||!m.vars[beam].retained.every(i=>BigInt(term.values[i])<0n))break
+			if(!levels.every(q=>q.ticks===levels[0].ticks&&BigInt(q.ticks)>0n))break
+			events.push({id,ticks:levels[0].ticks})
+		}
+		if(events.length!==3||!events.every(e=>e.ticks===events[0].ticks))continue
+		out.push({mark,origin:null,ordinary:timeline(events,[]),triplet:timeline(events,[{events:ids}])})
+	}
+	return out
+}
+function triplets(r,im,m,model,lines){
+	const marks=witnesses(r,im,lines)
 	const rows=m.rows.filter(t=>t.kind==='incidence'),sides=[]
 	for(const [index,s] of model.sides.entries()){
 		const groups=[]
@@ -98,7 +124,7 @@ function triplets(r,im,m,model){
 		visit(0)
 		components.push({indices,choices})
 	}
-	return {conditional:true,reconstructed:false,unit:String(BigInt(m.unit)*3n),marks,sides,components,
+	return {conditional:true,reconstructed:false,unit:String(BigInt(m.unit)*3n),marks,sides,components,fragments:fragments(m,marks,rows),
 		assumptions:['local-monophony','complete-listed-events','isolated-mark-may-be-three','equal-beamed-triplet-in-time-of-two','one-owner-per-mark']}
 }
-module.exports={triplets,timeline,assignments}
+module.exports={triplets,timeline,assignments,fragments}

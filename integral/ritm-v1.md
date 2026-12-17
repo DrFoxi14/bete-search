@@ -1406,3 +1406,21 @@ node integral/score-triplets-test.js
 node integral/score-triplets-audit.js
 sh integral/page-verify.sh
 ```
+
+### Cifre cu cerneală comună pe portativ
+
+În fereastra deschisă între tijele exterioare se urmăresc toate traseele de cerneală care trec prin ambele limite și nu ies prin celelalte laturi. Pagina rămâne intactă. La separarea în trei componente pe partea de început, una continuă până la limită, iar celelalte două formează ramuri. Dacă acestea se află de aceeași parte a rândului, se cere ca deschiderile spre început să preceadă toate deschiderile spre sfârșit. Regula identifică ipoteze. Un ornament cu ramuri în ambele sensuri pe W07 a invalidat versiunea care accepta orice alternanță. Două eșantioane ale aceluiași rând trebuie să aparțină traseului, înainte și după semn.
+
+Pe W45, adnotările confirmă ambele ramuri ale fiecărei cifre și rândul aferent pentru grupurile 775, 776 și 777. Cele trei asocieri suplimentare duc acoperirea la 18 din 25. Dintre cele 26 de propuneri vizuale, 19 ating cifre 3 și 18 au și cele trei tije corecte. Cele opt propuneri neconfirmate rămân vizibile. Intervalele delimitate folosesc cinci asocieri posibile, dintre care patru confirmate. Verificarea vecinilor care trec de capetele grupului a eliminat lectura unui cap ca cifră pe W33. Cifra dintre două portative rămâne disputată.
+
+Pentru nouă fragmente pe W33 și W45 se verifică separat cifra, cele trei capete în ordine, tijele, grinda comună și duratele sub ambele ipoteze. Toate nouă trec testul. Pe W45 la 24 de unități per pătrime, pentru 775 rezultă duratele relative 6, 6, 6 sau 4, 4, 4. Pentru fiecare dintre 776 și 777 rezultă 12, 12, 12 sau 8, 8, 8. Aceste calcule nu rezolvă apartenența la măsură. Numărul potrivirilor nominale locale rămâne 115 din 190.
+
+Din cele șapte grupuri rămase, patru au probleme de localizare sau asociere a cifrei, iar două nu au exact cele trei tije pe o grindă detectată. În al șaptelea caz, W45 grupul 767, referința leagă capetele 53 și 54 de grinda 341 și nu leagă capul 52 de nicio grindă. Eticheta anterioară de grindă lipsă confunda această situație cu ratarea detectorului. Raportul o separă acum prin `noCommonReferenceBeam`.
+
+```sh
+node integral/ink-through-test.js
+node integral/score-triplets-test.js
+node integral/score-contour-review-audit.js
+node integral/score-triplets-audit.js
+sh integral/page-verify.sh
+```
