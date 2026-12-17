@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {review,paths,branch}=require('./score-beam-interior')
-const root='data/int-results/',dir=root+'integral-sign-order'
+const root='data/int-results/',dir=root+'integral-island-signs'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 const totals={pages:0,paths:0,matched:0,inside:0,insideMatched:0,conditional:0,newPairs:0,ambiguousHeads:0,derived:0,missing:0,missingOverlap:0,foundOverlap:0}
 const reports=[]

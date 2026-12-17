@@ -2316,3 +2316,25 @@ Etapa de asociere, luată separat, regăsește 147 dintre cele 163 de legături 
 | Componente prezente, legătură absentă | 0 | 3 | 1 | 4 |
 
 Cele 15 semne izolate fără identificare sunt fiecare o singură componentă de cerneală. Toate au muchii în graf. Patru nu au nicio celulă de hârtie incidentă detectată, inclusiv un diez și trei bemoli. Această observație motivează căutarea pornind de la componente întregi, inclusiv cele fără ciclu. Nu implică lipsa fizică a contururilor și nu certifică tipul vreunui semn suplimentar.
+
+### Etapa 230 — Desenul integral al alterațiilor izolate
+
+Stratul de cerneală urmărește componentele de pixeli legate inclusiv pe diagonală și regiunile de hârtie conectate prin laturi. Verifică dacă o regiune albă ajunge la exterior, inclusiv printr-o porțiune de margine deja vizitată. Această verificare a eliminat bucle false observate în prototip. Păstrează portativele și nu consultă măștile MUSCIMA++.
+
+Stratul de relații analizează componente întregi pe care graful le reprezintă fără zone compacte de cerneală. O ramură care se întoarce spre punctul de plecare poate susține un bemol și când bucla nu se închide. Patru trăsături cu opt capete grupate pe părți opuse pot susține un diez chiar dacă cerneala se întâlnește în interior. Pentru un ciclu cu două capete, poziția punctelor de prindere față de hârtia închisă diferențiază o întoarcere pe aceeași parte de două prelungiri opuse. Aceste dovezi sunt condiționale. Căutarea cere o singură asociere între componentă și un cap al acordului următor, cu tijă reciprocă, fără bară de măsură interpusă. Respinge componentele care ating marginea imaginii, portativele identificate sau semnele deja rezervate.
+
+Pe W05 s-a recuperat un bemol cu bucla deschisă, pe W38 un diez fără celulă centrală, pe W45 un becar și pe W48 un bemol cu buclă închisă. În toate cele patru cazuri, parcurgerea independentă a cernelii de la pixelul inițial a regăsit exact masca de referință, iar tipul și legătura reciprocă la cap corespund. Înlăturarea cernelii componentei în copia de test retrage asocierea. Toate cele 193 de înregistrări anterioare rămân identice.
+
+| Indicator V1 | Etapa 229 | Etapa 230 |
+| --- | ---: | ---: |
+| Alterații asociate | 193/319 | 197/319 |
+| Alterații cu tip confirmat | 187/319 | 191/319 |
+| Cap prezent fără semn recunoscut | 107 | 103 |
+| Dintre acestea, izolate | 15 | 11 |
+| Grupuri cu toate alterațiile legate | 62/130 | 63/130 |
+| Grupuri cu toate tipurile | 59/130 | 60/130 |
+| Grupuri structural complete cu trasee | 375/471 | 375/471 |
+
+Rămân șase relații fără tip, 122 de relații absente și zero tipuri sau proprietari greșiți, duplicate sau asocieri neverificate în proiecția evaluată. Cele 45 de comparații ale solverului și inventarul duratelor sunt identice. Pe W05 se completează inventarul de alterații al unui grup. Exportul muzical rămâne neschimbat.
+
+La ascunderea simultană a celor 193 de semne și legături de intrare, detectorul regăsește patru din cele 15 izolate cunoscute anterior. Varianta inițială regăsea unul. Nouă dintre cele 15 aveau graf fără zone compacte. Acest test păstrează graful de cerneală, notele și celelalte simboluri. Cele patru recuperări din test nu se adună la câștigul pe paginile intacte.

@@ -319,6 +319,8 @@ node integral/score-tail-cycle-test.js
 node integral/score-sign-ports-audit.js --paired-tails
 node integral/score-sign-order-test.js
 node integral/score-sign-order-audit.js
+node integral/score-island-signs-test.js
+node integral/score-island-signs-audit.js
 node integral/score-beam-interior-test.js
 node integral/score-beam-interior-audit.js
 node integral/page-accidentals-audit.js --review

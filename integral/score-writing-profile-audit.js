@@ -10,7 +10,7 @@ const read=k=>JSON.parse(fs.readFileSync(root+k+'.json'))
 let added=0,constrained=0
 for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const base=read('integral-sign-order/'+page),prior=JSON.stringify(base.relations)
+	const base=read('integral-island-signs/'+page),prior=JSON.stringify(base.relations)
 	const trial=project(base,im)
 	assert.equal(JSON.stringify(base.relations)===prior,true)
 	if(!trial.added.length)continue

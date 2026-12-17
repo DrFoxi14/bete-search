@@ -12,7 +12,7 @@ for(const page of pages){
 	const {width:w,height:h,v}=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const {nodes}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const lines=new Uint8Array(v.length)
-	const {res:{graph:g}}=JSON.parse(fs.readFileSync('data/int-results/integral-sign-order/'+page+'.json'))
+	const {res:{graph:g}}=JSON.parse(fs.readFileSync('data/int-results/integral-island-signs/'+page+'.json'))
 	const key=([x,y])=>Math.round(x)+w*Math.round(y)
 	function each(n,fn){
 		for(let i=0;i<n.mask.length;i++)if(n.mask[i]){

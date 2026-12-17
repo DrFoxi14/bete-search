@@ -7,7 +7,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {duration}=require('./score-duration-reference')
 const {resolve}=require('./score-system')
-const root='data/int-results/',src=root+'integral-sign-order'
+const root='data/int-results/',src=root+'integral-island-signs'
 const records=[],components=[]
 for(const page of pages){
 	const input=JSON.parse(fs.readFileSync(src+'/'+page+'.json'))
