@@ -1898,3 +1898,13 @@ Pe W27 toate eșantioanele celor șase muchii ale semnului apar în masca pauzei
 W27 este prima pagină cu toate cele 154 de capete principale regăsite și zero capete false în proiecția de revizuire. Sunt 153 legături cap–tijă prin segment, 154 prin traseu. Pentru tija 121, segmentul drept trece doar parțial prin masca tijei 273. Rămân 11 umpleri ambigue, o grindă și un punct lipsă. Grinda de referință 330 are o singură incidență adnotată, deși traseul comun cu rândul exterior ajunge la două tije. Aceste constatări nu certifică reconstrucția întregii pagini.
 
 După etapa 194 se rulează `node integral/pen-folded-mark-test.js` și `node integral/score-folded-mark-audit.js`.
+
+## 196. Punct în același spațiu dintre portative
+
+În cazul unei note cu două portative candidate, traversările tijei susțin portativul selectat. Masa izolată trebuie să urmeze capului, în același spațiu dintre portative, fără alt cap sau bară între ele. Fără verificarea spațiului, alte două asocieri ar fi greșite. Ambele lecturi ritmice rămân prezente.
+
+Pe W27 masa 33, toate cele 46 de eșantioane, se află în masca punctului de prelungire 334 al notei 36. Valorile sunt 4 și 6 unități din 4 pe pătrime, iar a doua corespunde referinței. Pe V1 numărul punctelor găsite crește de la 171 la 172 din 212 cu aceleași 14 false. Pe W27 sunt 4 din 4 cu zero false. Auditul retrage fiecare eșantion separat pe graful fixat. Testul sintetic verifică 24 de configurații și situațiile cu un alt portativ, o altă notă sau o bară interpusă.
+
+Inventarul de durate folosește potrivirea tijelor prin traseu și valorile nominale scrise, înainte de efectul tupletelor. Se verifică existența duratei în domeniul independent al incidențelor. Un domeniu cu o singură valoare compatibilă nu certifică evenimentul, înălțimea, vocea sau ordinea în măsură.
+
+După etapa 195 se rulează `node integral/pen-gap-dot-test.js`, `node integral/score-gap-dot-audit.js` și `node integral/score-duration-inventory.js`.
