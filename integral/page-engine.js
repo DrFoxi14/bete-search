@@ -204,6 +204,7 @@ function processPage(graph,im,onStage){
 	review.cellProfile=require('./page-cell-profile').profile(require('./score-review-graph').withOpposedTails(input,review,im),review.paperCircuits,im)
 	review.splitCells=require('./page-split-cells').review(require('./score-review-graph').withCellProfile(input,review,im),review.paperCircuits,im,review.cellProfile)
 	review.sharpGrid=require('./score-sharp-grid').review(require('./score-review-graph').withSplitCells(input,review,im),im)
+	review.gridProfile=require('./score-grid-profile').review(require('./score-review-graph').withSharpGrid(input,review,im),im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)

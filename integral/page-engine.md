@@ -344,3 +344,9 @@ După regenerarea review și a inventarului de durate se rulează node integral/
 După splitCells, sharpGrid caută celule cu ramuri distincte în cerneala originală. Folosește ordinea pe portativ și apartenența la tijă pentru a cere un singur cap compatibil în acord. O bară intervenită, un acord ambiguu sau un conflict de proprietate blochează asocierea. Pozițiile ramurilor și ordinea furnizează ipoteze de revizie. Portativul este păstrat. Identificatorii traseelor și ciclurile cu patru joncțiuni sunt auditate separat prin sharp-incidence.js.
 
 Se rulează `node integral/score-sharp-grid-test.js` și, după regenerarea proiecției splitCells, `node integral/score-sharp-grid-audit.js`. Al doilea script compară proprietarul cu adnotarea după identificarea semnului, verifică păstrarea grafului de intrare și compară toate cele trei rezolvări pe pagină.
+
+### Profilul celulelor cu ramuri
+
+După sharpGrid, gridProfile verifică existența a patru capete libere distincte în jurul unei celule, direct sau printr-o joncțiune intermediară. Extinderea nu urmează traseele indexate ca portativ. Se păstrează conturul, capetele, joncțiunile, cele două exemple și identitatea tijei. Numai propunerile fără conflicte de cerneală sau de proprietar ajung în revizia condițională.
+
+Se rulează `node integral/score-grid-profile-test.js`, `node integral/score-sharp-grid-audit.js --profile`, `node integral/page-accidentals-audit.js --review` și `node integral/score-grid-omission-audit.js` după auditul sharpGrid. Ultimul test folosește adnotările exclusiv pentru verificare.

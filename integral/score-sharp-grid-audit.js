@@ -3,20 +3,23 @@
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
-const {review,project}=require('./score-sharp-grid')
+const profile=process.argv.includes('--profile')
+const {review}=profile?require('./score-grid-profile'):require('./score-sharp-grid')
+const project=profile?(base,trial)=>require('./score-cell-profile').project(base,trial,'grid-profile'):require('./score-sharp-grid').project
+const replay=require('./score-review-graph')[profile?'project':'withSharpGrid']
 const {resolve,models}=require('./score-system')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {pixels}=require('./gap-mass')
-const root='data/int-results/',src=root+'integral-split-cells',dest=root+'integral-sharp-grid'
+const root='data/int-results/',src=root+(profile?'integral-sharp-grid':'integral-split-cells'),dest=root+(profile?'integral-grid-profile':'integral-sharp-grid')
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
 const totals={pages:0,claims:0,confirmed:0,full:0,partial:0,solverChecks:0,carrierGrids:0,isolatedCycles:0}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
-	const base=read(src+'/'+page),prior=JSON.stringify(base),trial=previous.sharpGrid
+	const base=read(src+'/'+page),prior=JSON.stringify(base),trial=profile?previous.gridProfile:previous.sharpGrid
 	assert.deepEqual(review(base,im),trial,page)
 	assert(trial.conditional&&!trial.reconstructed)
 	const overlay=project(base,trial),r=overlay.relations
@@ -24,7 +27,7 @@ for(const page of pages){
 	totals.carrierGrids+=incidence.inspect(overlay).length
 	totals.isolatedCycles+=incidence.cycles(overlay.res.graph).length
 	assert.equal(JSON.stringify(base)===prior,true,page+'/mutation')
-	assert.equal(JSON.stringify(require('./score-review-graph').project(input,previous,im))===JSON.stringify(overlay),true,page+'/projection')
+	assert.equal(JSON.stringify(replay(input,previous,im))===JSON.stringify(overlay),true,page+'/projection')
 	assert.deepEqual(im.v,ink,page+'/ink')
 	const links=base.relations.links.accidentalHead,symbols=base.relations.symbols
 	const added=r.links.accidentalHead.slice(links.length)

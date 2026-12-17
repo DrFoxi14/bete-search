@@ -301,7 +301,10 @@ node integral/page-split-cells-test.js
 node integral/score-split-cells-audit.js
 node integral/score-sharp-grid-test.js
 node integral/score-sharp-grid-audit.js
+node integral/score-grid-profile-test.js
+node integral/score-sharp-grid-audit.js --profile
 node integral/page-accidentals-audit.js --review
+node integral/score-grid-omission-audit.js
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js
 node integral/paper-chord-search-audit.js
