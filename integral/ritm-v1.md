@@ -1475,3 +1475,32 @@ node integral/score-owner-ink-test.js
 node integral/score-owner-join-audit.js
 sh integral/page-verify.sh
 ```
+
+## 169–170 · Pauze, repetări și note întregi
+
+Pe cele 15 pagini, din cele 126 de intervale rămase după analiza condiționată a 277 de intervale, 40 nu au evenimente. Le analizăm separat. Rezultatele de mai jos nu se adună la cele 157 de potriviri nominale.
+
+| Ipoteză sau situație | Intervale | Verificare |
+|---|---:|---|
+| Pauză de măsură | 12 | Toate punctele inițiale ating măști restWhole pe portativul corect. 9 trec delimitarea și inventarul strict. |
+| Notă întreagă fără punct | 12 | Toate cele 12 capete corespund pe W‑48, inclusiv portativul și inventarul între delimitatori. Două păstrează o obiecție privind bara. |
+| Repetare | 1 | Pe W‑33, ambele puncte și nodurile traseului comun se află în masca repeat1Bar. |
+| Același separator la ambele limite | 13 | Diagnostic prin adnotări, inclusiv două trasee peste aceeași bară în unul dintre intervale. |
+| Delimitare neverificată | 1 | Pe W‑05 lipsește legătura necesară cu separatorul. |
+| Evenimente ratate | 1 | Pe W‑27, portativul 2, barele 8 și 2, rămân capetele 53 și 54 și pauza de pătrime 371. |
+
+Pe W‑27, două dintre pauze preced primul separator adnotat al portativului. Pe W‑38, 536 și 541 au aceeași mască, poziție și atribuire. Nu le-am comasat în evaluare. Din cele nouă pauze cu delimitări stricte, una păstrează alternativa bară sau notă. Pentru șase dintre celelalte opt, intersecția cere 12 unități de timp la patru unități pe pătrime. Durata reală rămâne deschisă.
+
+Pe W‑48 conturul 156 poate aparține portativului 0 sau 1. Sub ipoteza de acoperire cu câte un eveniment, al doilea interval necesită conturul, iar primului îi rămâne pauza. Testul exhaustiv compară potrivirea cu enumerarea pe toate cele 4096 de triple de domenii construite din trei capete și opțiunea unei pauze locale. Sunt permise inclusiv domenii vide. Nu utilizăm distanța dintre bare pentru a declara un separator dublu. Intervalul ratat pe W‑27 arată de ce absența evenimentelor detectate nu demonstrează identitatea limitelor.
+
+Verificarea prin rotații a traseului folosește cele patru orientări ale unei grile, cu întreruperi independente pe ambele părți. Pen Test al motorului original rămâne identic cu referința. Amprenta întregului rezultat experimental include noile câmpuri de revizuire și se schimbă la adăugarea lor. Testul pe imagine anonimă verifică repetabilitatea și păstrarea pixelilor.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/ink-row-route-test.js
+node integral/score-single-event-test.js
+node integral/score-empty-rest-audit.js
+node integral/score-empty-boundary-audit.js
+node integral/page-ink-test.js
+sh integral/page-verify.sh
+```
