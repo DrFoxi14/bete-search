@@ -6,7 +6,7 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const profile=process.argv.includes('--profile')
 const {review}=profile?require('./score-grid-profile'):require('./score-sharp-grid')
 const project=profile?(base,trial)=>require('./score-cell-profile').project(base,trial,'grid-profile'):require('./score-sharp-grid').project
-const replay=require('./score-review-graph')[profile?'project':'withSharpGrid']
+const replay=require('./score-review-graph')[profile?'withGridProfile':'withSharpGrid']
 const {resolve,models}=require('./score-system')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {decodeGray}=require('../tools/muscima/png')

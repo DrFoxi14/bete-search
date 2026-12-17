@@ -303,6 +303,8 @@ node integral/score-sharp-grid-test.js
 node integral/score-sharp-grid-audit.js
 node integral/score-grid-profile-test.js
 node integral/score-sharp-grid-audit.js --profile
+node integral/score-sign-ports-test.js
+node integral/score-sign-ports-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-grid-omission-audit.js
 node integral/ink-paper-circuits-test.js

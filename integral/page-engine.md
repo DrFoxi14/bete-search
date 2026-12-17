@@ -350,3 +350,9 @@ Se rulează `node integral/score-sharp-grid-test.js` și, după regenerarea proi
 După sharpGrid, gridProfile verifică existența a patru capete libere distincte în jurul unei celule, direct sau printr-o joncțiune intermediară. Extinderea nu urmează traseele indexate ca portativ. Se păstrează conturul, capetele, joncțiunile, cele două exemple și identitatea tijei. Numai propunerile fără conflicte de cerneală sau de proprietar ajung în revizia condițională.
 
 Se rulează `node integral/score-grid-profile-test.js`, `node integral/score-sharp-grid-audit.js --profile`, `node integral/page-accidentals-audit.js --review` și `node integral/score-grid-omission-audit.js` după auditul sharpGrid. Ultimul test folosește adnotările exclusiv pentru verificare.
+
+### Tipizarea semnelor deja legate
+
+După gridProfile, signPorts construiește o hartă locală a incidențelor pentru fiecare semn legat. Porturile originale se păstrează la contractarea maselor în această hartă. Ramurile terminale se urmăresc până la corpul ciclic. Pentru ipoteza de becar, două porturi în ordine opusă susțin câte o singură ramură care trece dincolo de corp. Pentru ipoteza de diez, cel puțin două celule au fiecare capete directe distincte în jurul lor, aparținând aceluiași semn. În caz de conflict se păstrează ambiguitatea. Proiecția păstrează legăturile, graful și imaginea originale.
+
+Testul `node integral/score-sign-ports-test.js` verifică rotații, reflexii, ramificarea înainte și după ieșirea din corp, mase comune și întreruperea cernelii. După auditul gridProfile se rulează `node integral/score-sign-ports-audit.js` pentru controlul cu tip ascuns și comparația celor trei modele pe fiecare pagină.

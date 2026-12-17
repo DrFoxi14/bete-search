@@ -95,7 +95,10 @@ function withSplitCells(input,review,im){
 function withSharpGrid(input,review,im){
 	return require('./score-sharp-grid').project(withSplitCells(input,review,im),review.sharpGrid)
 }
-function project(input,review,im){
+function withGridProfile(input,review,im){
 	return require('./score-cell-profile').project(withSharpGrid(input,review,im),review.gridProfile,'grid-profile')
 }
-module.exports={project,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-sign-ports').project(withGridProfile(input,review,im),review.signPorts)
+}
+module.exports={project,withGridProfile,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
