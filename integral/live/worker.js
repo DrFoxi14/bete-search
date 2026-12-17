@@ -2,7 +2,8 @@
 const {fromInk}=require('../page-ink')
 const {processPage,stages}=require('../page-engine')
 const count=require('../page-sequence').sequence.length+stages.length+2
-let step=0,previous=''
+const issues=[]
+let step=0,previous='',pixelFactor=1
 function view({relations:r,res},review){
 	const positions=new Map(review?.contactPosition.heads.map(h=>[h.head,h.indices]))
 	const divided=new Map(review?.paperRow.proposals.map(p=>[p.head,{...p,
@@ -40,16 +41,18 @@ function report(name,g,review){
 	const values=[r.heads.length,r.stems.length,r.beams.length,r.barlines.length,r.symbols.length]
 	const frame=step<=2||step%25===0||step>=count-1||previous!==values.join()
 	previous=values.join()
-	process.stdout.write(JSON.stringify({step,count,name,
+	process.stdout.write(JSON.stringify({step,count,name,issues,pixelFactor,
 		values,
-		graph:frame?view(g,review):undefined})+'\n')
+		graph:frame?require('./grid-view').projectView(view(g,review),pixelFactor):undefined})+'\n')
 }
 async function run(){
 	const data=[]
 	for await(const b of process.stdin)data.push(b)
-	const im={width:+process.argv[2],height:+process.argv[3],v:new Uint8Array(Buffer.concat(data))}
+	const raw={width:+process.argv[2],height:+process.argv[3],v:new Uint8Array(Buffer.concat(data))}
+	const {image:im,factor}=require('../pixel-grid').grid(raw)
+	pixelFactor=factor
 	if(!im.v.includes(255)||!im.v.includes(0))throw Error('Uniform')
-	const out=processPage(fromInk(im,report),im,report)
+	const out=processPage(fromInk(im,report,'page',issue=>issues.push(issue)),im,report)
 	const q=out.review
 	let g=require('../score-review-graph').project(out.graph,q,im)
 	for(const [module,key] of [['chord-row-continuation','chordContinuations'],['chord-contact-sharp','contactSharps'],['chord-ledger-span','ledgerSpans']]){

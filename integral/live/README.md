@@ -75,3 +75,40 @@ Pe W43, **Compară capetele din acorduri** trece prin capetele cu relații
 Săgeata indică ordinea comparației. Dacă toate diferențele au același
 semn, inspectorul arată direcția lor comună. O direcție comună nu
 stabilește o legătură de voce.
+
+## Verificarea importului și a detecției
+
+La grupare ambiguă, `sweep-groups.js` calculează primul și ultimul rang
+posibil al fiecărui traseu în ordinea parțială observată. Numai traseele
+cu grup invariabil pot justifica prelungirea unei tije prin continuitate.
+Lipsa unei axe de parcurgere rămâne o eroare explicită.
+
+Calea `binaryInk` din C++ păstrează coordonatele și pixelii măștii deja
+binarizate. Fluxul obișnuit pentru imagini în tonuri de gri rămâne separat.
+Pentru copii multiplicate exact, `pixel-grid.js` verifică toate tranzițiile
+și fiecare pixel înainte de a folosi grila comună. O singură diferență
+poate invalida grila. Originalul rămâne disponibil. În răspuns,
+`pixelFactor` indică raportul dintre grila de afișare și cea de calcul.
+Marcajele vizibile sunt reproiectate la centrele blocurilor originale.
+Datele interne ale dovezilor rămân pe grila de calcul.
+
+- `node integral/live/import-test.js --large` verifică o grupare ambiguă
+  și jumătatea stângă din prima pagină V1 la două rezoluții. Numără separat
+  centrele din dreptunghiurile adnotate integral în fragment, fără toleranță.
+  Aceasta este o verificare de localizare. Nu validează durate sau înălțimi.
+- `node integral/live/detection-audit.js` compară stadiul D5 și graful
+  de după verificările de acorduri pe toate paginile V1. Proiecția finală
+  a liniilor suplimentare nu modifică obiectele numărate aici. Sunt incluse
+  și ipotezele. Evaluatorul numără separat capetele principale găsite și
+  localizările fără corespondent între capetele principale sau mici.
+  D5 este primul stadiu al aceleiași aplicații.
+- `node integral/binary-ink-test.js`, `node integral/pixel-grid-test.js`
+  și `node integral/sweep-groups-test.js` verifică măștile, grila și ordinea.
+  După modificarea surselor C++ este necesar `sh port/cpp17/build.sh`.
+
+În graful V1 verificat la 17 decembrie, motorul ratează 90 din 2.542 de
+capete principale, 70 din 2.337 de tije, 45 din 703 grinzi și 6 din
+309 bare. Evaluatorul raportează respectiv 142, 148, 14 și 5 localizări
+false. Din 2.540 de legături cap–tijă sunt recuperate 2.429. Există o
+legătură greșită și 164 neverificabile. Aceste rezultate nu măsoară
+calitatea reconstrucției integrale pe o partitură nouă.

@@ -17,6 +17,7 @@ struct Prep { F32 gray; int w = 0, h = 0; double f = 1, fx = 1, fy = 1; Opts o; 
 Prep prepare(const Image& image) {
 	Prep P;
 	Opts& o = P.o; // DEFAULTS
+	o.binaryInk = image.binaryInk;
 	int w = image.width, h = image.height;
 	P.gray = image.hasGray ? image.gray : toGray(image.rgba, w, h);
 	if (o.maxWidthAuto || !(o.maxWidth > 0)) o.maxWidth = js::max2(3 * o.minWidth, js::orv(o.maxWidthFrac, 0.2) * js::min2(w, h));
@@ -33,6 +34,9 @@ Prep prepare(const Image& image) {
 			f = 1; P.si.budgetExceeded = true;
 			P.si.reason = thinT ? "rezoluția originală: cele mai subțiri trăsături au ~" + js::toFixed(thin, 1) + " px, o micșorare le-ar duce sub " + js::numToString(o.minStrokePx) + " px"
 				: "rezoluția originală: grosimea trăsăturilor fine nu s-a putut măsura, deci nu se micșorează";
+		} else if (image.binaryInk) {
+			f = 1; P.si.budgetExceeded = true;
+			P.si.reason = "rezoluția originală pentru masca binară";
 		} else {
 			P.si.budgetExceeded = f < fBudget;
 			P.si.reason = "micșorată de " + js::toFixed(f, 2) + "× (buget " + js::toFixed(o.maxPixels / 1e6, 1) + " MP; cele mai subțiri trăsături ~" + js::toFixed(thin, 1) + " px → ~" + js::toFixed(thin / f, 1) + " px)";
@@ -153,11 +157,29 @@ Result detect(const Image& image) {
 	GroupRes gr = groupStage(gray, w, h, det, ol);
 	std::vector<LineP> lines = gr.lines;
 	InkModelP model = inkModel(gray, w, h, det.noise, det.pol, tileOf(ol, w, h, &det), 0);
+	// Binary input already specifies the paper and ink sets. No resampling,
+	// local rethresholding or rasterization of inferred axes may change them.
+	if (image.binaryInk) {
+		const int W = w + 2, H = h + 2;
+		if (!model) {
+			model = std::make_shared<InkModel>();
+			model->gray = &gray; model->w = w; model->h = h;
+			model->W = W; model->H = H;
+			model->m.assign((size_t)W * H, 0);
+			model->dt = F32((size_t)W * H);
+			model->T = model->tx = model->ty = 1;
+			model->Pm = F32(1); model->Pm[0] = 1;
+		}
+		auto& mask = model->m;
+		for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x)
+			mask[(size_t)(y + 1) * W + x + 1] = gray[(size_t)y * w + x] == 0;
+		chamferDT(W, H, [&](int i) { return mask[i] != 0; }, model->dt);
+	}
 	if (model) model->grayKeep = grayP;
 	const std::vector<LineP> extra = peelPass(gray, w, h, lines, ol, det.noise, model.get());
 	lines.insert(lines.end(), extra.begin(), extra.end());
 	// (P9 · 2a) axa primitivelor validate intră în mască acolo unde pragul ei a pierdut trăsăturile sub-pixel
-	if (model) inkAxes(*model, lines, ol.noiseLow * det.noise);
+	if (model && !image.binaryInk) inkAxes(*model, lines, ol.noiseLow * det.noise);
 	const double p95 = widthP95(&det), skMaxWidth = p95 > 0 ? js::min2(ol.maxWidth, js::max2(3 * PX, 2 * p95)) : ol.maxWidth;
 	Opts os = ol; os.skMaxWidth = skMaxWidth;
 	SkRes sk = skeletonPass(gray, w, h, lines, os, det.noise, det.pol, model.get());

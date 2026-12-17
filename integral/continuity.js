@@ -35,8 +35,9 @@ function advance(input,im,step,sweep){
 		}
 		return rows.some(([a,c])=>a<=U(b)&&U(b)<=c)
 	}
-	if(flip===null||!groups)throw Error('Ambiguous staff grouping for '+p)
-	const groupOf=new Map(groups.flatMap((g,i)=>g.paths.map(j=>[lines[j],i])))
+	if(flip===null)throw Error('Unresolved sweep axis')
+	const groupOf=groups?new Map(groups.flatMap((g,i)=>g.paths.map(j=>[lines[j],i]))):
+		require('./sweep-groups').fixedGroups(lines)
 	const chords=require('./chords')(input,im)
 	const {heads,bridges}=require('./contacts')(input,im,{flip,lines})
 	const changes=[]
@@ -54,7 +55,7 @@ function advance(input,im,step,sweep){
 		const more=lines.filter(t=>!staff.includes(t)&&pts.some(q=>d*(V(q)-V(b))>0&&on(t,q)))
 		if(!staff.length||!more.length||!walk(b,c)||!walk(a,b))continue
 		if(s.heads.some(id=>r.heads.find(h=>h.id===id).stems.length!==1))continue
-		if(new Set([...staff,...more].map(l=>groupOf.get(l))).size!==1)continue
+		if(![...staff,...more].every(l=>groupOf.has(l)&&groupOf.get(l)===groupOf.get(staff[0])))continue
 		const fresh=more.some(t=>!pts.some(q=>d*(V(q)-V(b))<=0&&on(t,q)))
 		if(!fresh&&s.heads.length===1&&!chords.some(z=>z.id===s.id))continue
 		if(s.x1===b[0]&&s.y1===b[1]){s.x1=c[0];s.y1=c[1]}

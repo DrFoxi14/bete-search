@@ -252,9 +252,12 @@ int batch() {
 			std::vector<uint8_t> buf(nb);
 			if (std::fread(buf.data(), 1, nb, stdin) != nb) throw std::runtime_error("cererea: imaginea e mai scurtă decât width·height·4 octeți");
 			payloadRead = true;
+			bool binaryInk = false;
 			if (const io::JV* o = h.get("opts")) {
 				if (o->kind != io::JV::Obj) throw std::runtime_error("cererea: \"opts\" trebuie să fie un obiect");
-				if (!o->o.empty()) throw std::runtime_error("neportat: opțiunea \"" + o->o[0].first + "\" (D-C3: doar calea DEFAULTS)");
+				const auto* flag = o->get("binaryInk");
+				if (flag && o->o.size() == 1 && flag->kind == io::JV::Bool) binaryInk = flag->b;
+				else if (!o->o.empty()) throw std::runtime_error("neportat: opțiunea \"" + o->o[0].first + "\" (D-C3: doar calea DEFAULTS)");
 			}
 			const io::JV* wnt = h.get("want");
 			if (wnt && wnt->kind != io::JV::Arr) throw std::runtime_error("cererea: \"want\" trebuie să fie un tablou");
@@ -273,6 +276,11 @@ int batch() {
 					float f; std::memcpy(&f, &u, 4); img.gray.v[i] = f;
 				}
 			} else img.rgba = std::move(buf);
+			if (binaryInk) {
+				if (!img.hasGray) throw std::runtime_error("binaryInk requires gray-f32le");
+				for (float x : img.gray.v) if (x != 0 && x != 1) throw std::runtime_error("binaryInk requires 0 or 1");
+				img.binaryInk = true;
+			}
 			const lines::Result R = lines::detect(img);
 			j.beginObj(); writeId(j, id); j.kb("ok", true);
 			j.key("res"); j.beginObj();

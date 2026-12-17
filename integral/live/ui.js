@@ -394,7 +394,8 @@ async function run(){
 			}
 		}
 		if(frames.at(-1)?.name!=='review')throw Error('Flux întrerupt. Rezultat incomplet.')
-		$('status').textContent='Analiză încheiată · ipoteze neverificate'
+		const grouping=frames.at(-1).issues?.find(t=>t.kind==='ambiguous-groups')
+		$('status').textContent=grouping?'Grupare ambiguă · '+grouping.fixed+' din '+grouping.total+' trasee cu grup determinat · ipoteze neverificate':'Analiză încheiată · ipoteze neverificate'
 		$('save').disabled=false
 	}catch(e){
 		if(controller===job)$('status').textContent=job.signal.aborted?'Oprit · rezultat incomplet':e.message

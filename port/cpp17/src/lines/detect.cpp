@@ -389,7 +389,7 @@ Det detectStage(const F32& gray, int w, int h, Opts& o) {
 	Det det;
 	std::vector<double> sample;
 	for (int i = 0; i < N; i += std::max(1, js::toInt32((double)N / 20000))) sample.push_back(gray[i]);
-	const int pol = median(sample) >= 0.5 ? 1 : -1;
+	const int pol = (o.binaryInk || median(sample) >= 0.5) ? 1 : -1;
 	const std::vector<double> scales = scaleList(o.minWidth, o.maxWidth);
 	for (double s : scales) scanRidgeScale(gray, w, h, s, pol, o.thrLow, acc, buf, noise, o.noiseLow);
 	PointsP& P = det.P; GridG& G = det.G;

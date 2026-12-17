@@ -27,6 +27,7 @@ struct Image {
 	js::F32 gray;              // 0 = negru … 1 = alb (Float32Array), sau gol dacă intrarea e RGBA
 	std::vector<uint8_t> rgba; // RGBA8, rând cu rând (image.data)
 	bool hasGray = false;
+	bool binaryInk = false;
 };
 
 // ------------------------------------------------------------------ punctul unui lanț (obiectul JS { x, y, nx, … })
@@ -78,6 +79,7 @@ struct Opts {
 	double minAspect = 2, straightTol = 0.75, cornerAngle = 35, maxTurn = 30;
 	bool commonInk = false;
 	double maxPixels = 6e6;
+	bool binaryInk = false;
 	bool inkRef = true;
 	double minStrokePx = 2;
 	bool autoNoise = true, innerDetail = false, peel = true, skeleton = true;
