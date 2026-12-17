@@ -194,6 +194,7 @@ function processPage(graph,im,onStage){
 	review.tipPair=require('./score-tip-pair').review(require('./score-review-graph').withBoundaryBeam(input,review,im),im)
 	review.boundaryHook=require('./score-boundary-hook').review(require('./score-review-graph').withTipPair(input,review,im),im)
 	review.systemTrace=require('./score-system-trace').review(require('./score-review-graph').withBoundaryHook(input,review,im),im)
+	review.frameFace=require('./score-frame-face').review(require('./score-review-graph').withSystemTrace(input,review,im),im)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

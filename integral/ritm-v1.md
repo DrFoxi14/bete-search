@@ -1968,3 +1968,11 @@ Prima explicație propusă pentru W45 a fost infirmată. Capul 84 și tija 88 di
 Candidatul se află între două bare ale aceluiași portativ. Traseul susținut integral de cerneală trebuie să atingă rândurile exterioare și să aibă contact interior. Ordinea citită în imagine trebuie să coincidă cu cea din graf. Referințele celor două bare vecine sunt distincte de bara nouă. Pe W45 fiecare dintre cele 209 eșantioane se află în masca 543. Contactul cu al doilea rând nu este demonstrat.
 
 Pe V1 rezultă 302 bare găsite din 309 cu aceleași 5 false. Testul sintetic adaugă 8 configurații pentru bara interioară. Auditul total include 47 de întreruperi separate ale traseelor pe graful fixat. Inventarul celor 2446 de capete și toate cele trei modele de rezolvare rămân identice cu cele de dinaintea recuperării celor trei bare. Se repetă verificările etapei 202.
+
+## 204. Contur închis pe marginea portativului
+
+Când un cap gol are poziție contradictorie, se verifică dacă primitiva tijei formează o cale unică pe marginea aceleiași fețe între rândurile exterioare. Capătul atribuit capului trebuie să fie la una dintre cele două incidențe. Celelalte capete se află de aceeași parte. Calea este susținută în întregime de cerneală. Lectura inițială trece în istoric, iar conflictul rămâne deschis în toate cele trei modele muzicale.
+
+Pe W04, 138 dintre 139 de eșantioane se află în masca barei 369. Pagina are 26 din 26 de bare și zero false. V1 are 303 din 309 și 5 false. Proiecția retrage capul fals 26 și tija falsă 25, păstrând toate localizările corecte și inventarul duratelor. Rămân 144 capete false și 150 tije false prin segmente. Verificarea pe graful fixat retrage individual 123 de pixeli. Testul sintetic acoperă 24 de configurații și controale negative.
+
+După etapa 203 se rulează node integral/pen-frame-face-test.js, node integral/score-frame-face-audit.js și node integral/score-duration-inventory.js.

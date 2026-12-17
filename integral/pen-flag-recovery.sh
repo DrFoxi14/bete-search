@@ -285,6 +285,8 @@ node integral/pen-boundary-hook-test.js
 node integral/score-boundary-hook-audit.js
 node integral/pen-system-trace-test.js
 node integral/score-system-trace-audit.js
+node integral/pen-frame-face-test.js
+node integral/score-frame-face-audit.js
 node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js
 node integral/score-triplets-audit.js --separated
