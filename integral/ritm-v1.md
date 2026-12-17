@@ -1290,3 +1290,22 @@ node integral/page-group-coverage.js
 node integral/page-contact-audit.js
 sh integral/page-verify.sh
 ```
+
+### Capete pe ramuri exterioare și conflicte între portative
+
+Două lecturi locale unice aveau câte un cap plasat pe o porțiune greșită a traseului. Pe W04 o masă la capătul tijei este legată de o ramificație cu trei brațe. Două brațe continuă linia suplimentară, al treilea intră în masa capului. Pe W33 cele trei brațe formează o componentă detașată. Capătul liber al traseului de la grindă se află între capul propus anterior și joncțiune, în interiorul deschiderii brațelor. Nu se traversează alt rând de portativ. În ambele cazuri există o singură asociere candidată. Localizarea rămâne ipotetică, cu observația inițială păstrată. Nicio trăsătură nu se șterge și nu se trasează o conexiune prin hârtie.
+
+Ambele puncte propuse sunt în măștile capetelor pline cu tija și linia suplimentară adnotate. Cele șase întreruperi individuale ale brațelor anulează propunerile respective. Prin segment și prin traseu se câștigă două capete principale și două relații cap–tijă, se retrag două localizări false și se păstrează toate potrivirile urmărite. Un grup cu grinzi devine complet structural. Cu bare extinse, 112 din 190 de intervale ordonabile includ lectura de referință. Sunt confirmate 38 din 44 de lecturi locale unice, cu 196 de evenimente față de 189. Ramura condiționată de steag ajunge la 114 din 192. Fiecare dintre cele nouă comparații ritmice câștigă două potriviri fără pierderi.
+
+Pe V1 apar 56 de tije pentru care cel puțin un cap indică alt portativ. În nouă intervale ordonabile de pe portativul capetelor există evenimente concurente. Trei cazuri sunt blocate de acorduri împărțite sau legături externe. Celelalte șase permit verificarea unei voci separate prin ecuațiile de incidență comune. Se verifică ipoteza mutării evenimentelor, fără a le aduna de două ori. Nu se modifică modelul inițial. În niciunul dintre cele șase cazuri durata vocii nu coincide cu o durată locală disponibilă.
+
+Pe W40, portativul 6 între barele 8 și 9, cele patru evenimente ale vocii propuse au capete, tije, portativ și durate confirmate individual. Ele însumează 16 unități față de 24 în lectura locală, cu 8 unități per pătrime. Diferența rămâne deschisă. Celelalte cinci variante nu au confirmare integrală. Auditul nu certifică ordinea vocilor, simultaneitatea sau întregul inventar al măsurii.
+
+```sh
+node integral/pen-ledger-branch-test.js
+node integral/pen-ledger-branch-audit.js
+node integral/page-retention-audit.js pen-level-projection pen-ledger-branch
+node integral/score-staff-ownership-test.js
+node integral/score-staff-ownership-audit.js
+sh integral/page-verify.sh
+```
