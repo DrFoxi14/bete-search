@@ -10,6 +10,7 @@ function view({relations:r,res},review){
 	for(const p of review?.coreRow.proposals||[]){
 		divided.set(p.head,{...p,sharedPaths:p.paths.map(t=>t.points)})
 	}
+	const spaces=new Map(review?.spaceCut.proposals.map(p=>[p.head,p]))
 	const segment=({id,x1,y1,x2,y2,heads,stems,beams,lineIds})=>{
 		const paths=[x1,y1,x2,y2].every(Number.isFinite)?undefined:
 			(lineIds||[]).map(i=>res.lines.find(l=>l.id===i)?.points).filter(Boolean)
@@ -19,14 +20,14 @@ function view({relations:r,res},review){
 	return {
 		staves:r.staves.length,
 		heads:r.heads.map(({id,x,y,staff,stems,source})=>({id,x,y,staff,stems,source,positions:positions.get(id),
-			paperRow:divided.get(id)?.pairs?divided.get(id):undefined,rowProof:divided.get(id)})),
+			paperRow:divided.get(id)?.pairs?divided.get(id):undefined,rowProof:divided.get(id),spaceProof:spaces.get(id)})),
 		stems:r.stems.map(segment),beams:r.beams.map(segment),bars:r.barlines.map(segment),
 		signs:r.symbols.map(({id,kind,edges,note})=>({
 			id,kind,note,heads:links.filter(l=>l.symbol===id).map(l=>l.head),
 			paths:(edges||[]).map(i=>res.graph.edges[i]?.points).filter(Boolean)
 		})),
 		signals:r.signals.map(({kind,heads,stems,note})=>({kind,heads,stems,note})),
-		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow
+		ledger:review?.ledgerSpans.claims,paperRow:review?.paperRow,coreRow:review?.coreRow,spaceCut:review?.spaceCut
 	}
 }
 function report(name,g,review){
@@ -50,7 +51,7 @@ async function run(){
 	for(const [module,key] of [['chord-row-continuation','chordContinuations'],['chord-contact-sharp','contactSharps'],['chord-ledger-span','ledgerSpans']]){
 		g=require('../'+module).project(g,q[key],im)
 	}
-	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow})
+	report('review',g,{...q,paperRow:out.paperRow,coreRow:out.coreRow,spaceCut:out.spaceCut})
 }
 run().catch(e=>{
 	if(!['Uniform','Unresolved sweep axis'].includes(e.message))console.error(String(e.stack).slice(0,800))

@@ -48,6 +48,8 @@ async function test(){
 			if((await text('info')).includes('Contactele liniei')){found=true;break}
 		}
 		assert(found)
+		await page.locator('#inspectSpace').click()
+		assert.match(await text('info'),/hârtia liberă/)
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800

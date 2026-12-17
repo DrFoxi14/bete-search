@@ -5,11 +5,11 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
-const core=process.argv.includes('--core')
-const {review}=require(core?'./core-row':'./paper-row')
+const space=process.argv.includes('--space'),core=space||process.argv.includes('--core')
+const {review}=require(space?'./space-cut':core?'./core-row':'./paper-row')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
-const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,portCuts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
+const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,closedGaps:0,portCuts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
 const distribution=[]
 const experiments={contact:[0,0,0],split:[0,0,0],observed:[0,0,0],interlaced:[0,0,0]}
 for(const page of pages){
@@ -17,7 +17,8 @@ for(const page of pages){
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
 	const prior=saved.contactPosition,snapshot=JSON.stringify([input,prior])
 	const paper=core?require('./paper-row').review(input,im,prior):null
-	const result=review(input,im,prior,paper)
+	const filled=space?require('./core-row').review(input,im,prior,paper):null
+	const result=review(input,im,prior,paper,filled)
 	assert(result.conditional&&!result.reconstructed)
 	assert.equal(snapshot,JSON.stringify([input,prior]))
 	assert.deepEqual(ink,im.v)
@@ -31,6 +32,21 @@ for(const page of pages){
 		if(core){
 			const h=input.relations.heads.find(h=>h.id===t.head)
 			const k=Math.round(h.x)+im.width*Math.round(h.y)
+			if(space){
+				assert(h.hollow===false&&im.v[k]&&t.cuts.length===2)
+				for(const path of t.cuts){
+					const copy={...im,v:im.v.slice()}
+					for(const [x,y] of path.paper){
+						assert(!im.v[y*im.width+x])
+						copy.v[y*im.width+x]=255
+					}
+					const reduced=review(input,copy,prior,paper,filled)
+					assert(!reduced.proposals.some(q=>q.head===t.head))
+					counts.closedGaps++
+				}
+				opened.v[k]=0
+				continue
+			}
 			assert(!h.hollow&&im.v[k]&&(t.paths.length||t.interlaced))
 			if(t.interlaced){
 				for(const port of t.interlaced.ports){
@@ -53,22 +69,22 @@ for(const page of pages){
 		assert(im.v[k])
 		opened.v[k]=0
 	}
-	const cut=review(input,opened,prior,paper)
+	const cut=review(input,opened,prior,paper,filled)
 	for(const t of result.proposals){
 		assert(!cut.proposals.some(p=>p.head===t.head))
 		counts.cuts++
 	}
 	const positions=new Map()
-	const report={page,interlaced:0,unresolved:0,opposing:0}
+	const report=space?{page,space:0,split:0}: {page,interlaced:0,unresolved:0,opposing:0}
 	for(const h of input.relations.heads){
 		const p=result.proposals.find(t=>t.head===h.id),old=prior.heads.find(t=>t.head===h.id)
 		const n=byId.get(mapping.get(h.id))
 		const st=ev.clefTruth.find(s=>s.staff===h.staff&&s.strict&&n?.out.includes(s.gt))
 		const cells=st?byId.get(st.gt).out.map(i=>byId.get(i)):[]
 		const index=cls=>cells.filter(p=>p.cls===cls).sort((a,b)=>a.top-b.top).findIndex(p=>n.out.includes(p.id))
-		const row=index('staffLine'),space=index('staffSpace')
-		const known=row!==-1||space!==-1
-		if(core&&!h.hollow&&old?.indices.length>1&&old.support.length===1&&old.support[0].kind==='line'){
+		const row=index('staffLine'),spaceIndex=index('staffSpace')
+		const known=row!==-1||spaceIndex!==-1
+		if(core&&!space&&!h.hollow&&old?.indices.length>1&&old.support.length===1&&old.support[0].kind==='line'){
 			const b=old.support[0],slot=!known?2:b.row===row?0:1
 			experiments.contact[slot]++
 			if(b.split)experiments.split[slot]++
@@ -79,12 +95,16 @@ for(const page of pages){
 				if(slot===1)report.opposing++
 			}
 		}
+		if(space&&p){
+			report.space++
+			if(old.support.some(b=>b.kind==='line'&&b.split))report.split++
+		}
 		if(!known){if(p)counts.unknown++;continue}
 		counts.comparable++
-		const truth=row!==-1?row*2:space*2-1
+		const truth=row!==-1?row*2:spaceIndex*2-1
 		positions.set(h.id,truth)
-		const hollow=paper?.proposals.find(t=>t.head===h.id)
-		if(hollow){assert(!p&&hollow.index===truth);counts.prior++}
+		const previous=paper?.proposals.find(t=>t.head===h.id)||filled?.proposals.find(t=>t.head===h.id)
+		if(previous){assert(!p&&previous.index===truth);counts.prior++}
 		else if(old?.indices.length===1){assert.equal(old.indices[0],truth);counts.prior++}
 		for(const group of result.chordOrder.groups){
 			const i=group.heads.indexOf(h.id)
@@ -96,7 +116,7 @@ for(const page of pages){
 		counts[!old?'new':old.indices.length===1?'already':'refined']++
 	}
 	for(const group of result.chordOrder.groups){
-		const before=(paper||saved).chordOrder.groups.find(t=>t.stem===group.stem)
+		const before=(filled||paper||saved).chordOrder.groups.find(t=>t.stem===group.stem)
 		for(const {i,j,deltas} of group.pairs){
 			const a=group.heads[i],b=group.heads[j]
 			counts.chordPairs++
@@ -112,7 +132,11 @@ for(const page of pages){
 	counts.pages++
 }
 console.log(counts)
-if(core){
+if(space){
+	assert.equal(counts.closedGaps,2*counts.proposed)
+	console.table(distribution)
+}
+else if(core){
 	console.log(experiments)
 	console.table(distribution)
 	assert.equal(counts.portCuts,2*experiments.interlaced[0])

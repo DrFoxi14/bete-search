@@ -63,8 +63,11 @@ viewport.onpointerup=e=>{
 	}
 	draw()
 }
-$('inspectRow').onclick=()=>{
-	const list=current().graph.heads.filter(h=>h.rowProof)
+$('inspectRow').onclick=()=>inspect('rowProof')
+$('inspectSpace').onclick=()=>inspect('spaceProof')
+function inspect(proof){
+	const list=current().graph.heads.filter(h=>h[proof])
+	if(!list.length)return
 	selected=list[(list.indexOf(selected)+1)%list.length]
 	$('heads').checked=true
 	show('overlay')
@@ -78,6 +81,9 @@ function draw(){
 	c.clearRect(0,0,source.width,source.height)
 	const g=current()?.graph
 	const count=g?.heads.filter(h=>h.rowProof).length
+	const spaces=g?.spaceCut?.proposals.length
+	$('inspectSpace').hidden=!spaces
+	if(spaces)$('inspectSpace').textContent='Vezi capetele între linii ('+spaces+') →'
 	$('inspectRow').hidden=!count
 	if(count)$('inspectRow').textContent='Vezi capetele traversate de linii ('+count+') →'
 	$('info').textContent=g?g.signals.length+' semnale în graf. Selectează un cap sau un simbol pentru a-i vedea legăturile.':'Încarcă o pagină sau alege un exemplu din V1.'
@@ -93,7 +99,7 @@ function draw(){
 		const h=selected,signs=g.signs.filter(s=>s.heads.includes(h.id))
 		const issues=g.signals.filter(t=>t.heads?.includes(h.id)||t.stems?.some(id=>stems.has(id)))
 		const intervals=[]
-		for(const group of g.coreRow?.chordOrder.groups||[]){
+		for(const group of g.spaceCut?.chordOrder.groups||[]){
 			if(!group.heads.includes(h.id))continue
 			if(group.conflict){intervals.push('Ordinea capetelor contrazice pozițiile propuse.');continue}
 			for(const {i,j,deltas} of group.pairs){
@@ -106,6 +112,7 @@ function draw(){
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
+			h.spaceProof?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Segmentele turcoaz indică hârtia liberă dintre cap și liniile marcate cu galben.':
 			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
 			h.rowProof?.lobes?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' trece prin punctul capului plin. Lobii de cerneală sunt de ambele părți.':
 			h.rowProof?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' separă două regiuni închise. Porțiunea comună este marcată cu galben.':
@@ -137,6 +144,14 @@ function draw(){
 		}
 	}
 	c.globalAlpha=1
+	if(selected?.spaceProof&&$('heads').checked){
+		for(const path of selected.spaceProof.cuts){
+			for(const [pixels,color] of [[path.paper,'#00b8a2'],[path.row,'#ffb300']]){
+				c.fillStyle=color
+				for(const [x,y] of pixels)c.fillRect(x-unit/2,y-unit/2,1+unit,1+unit)
+			}
+		}
+	}
 	if(selected?.rowProof&&$('heads').checked){
 		c.strokeStyle='#ffae00'
 		c.lineWidth=2*unit

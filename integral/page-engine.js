@@ -222,6 +222,7 @@ function processPage(graph,im,onStage){
 	review.chordOrder=require('./score-chord-order').review(afterChords.relations,review.contactPosition)
 	const paperRow=require('./paper-row').review(afterChords,im,review.contactPosition)
 	const coreRow=require('./core-row').review(afterChords,im,review.contactPosition,paperRow)
+	const spaceCut=require('./space-cut').review(afterChords,im,review.contactPosition,paperRow,coreRow)
 	review.ledgerSpans=require('./chord-ledger-span').review(afterChords,im)
 	review.beamInterior=require('./score-beam-interior').review(beforeChords,im)
 	review.barWindows=require('./score-bar-windows').fromPage({graph:input,review:review},im)
@@ -229,7 +230,7 @@ function processPage(graph,im,onStage){
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)
 	review.crossing=require("./score-crossing-review").crossingReview(input,im,m)
-	return {conditional:true,reconstructed:false,graph:input,review,paperRow,coreRow,score:wire({...score,systemBars,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
+	return {conditional:true,reconstructed:false,graph:input,review,paperRow,coreRow,spaceCut,score:wire({...score,systemBars,local:require('./score-local').local(r,m),voices:v,ordered:o,evidence:result,retired,
 		shared:r.signals.filter(t=>t.source==='pen-shared-voices').map(t=>require('./score-shared-voices').solve(m,t.proof)),
 		coexist:chains,'gap-voices':gap,'note-context':require('./score-note-context').review(input,wire(result),m,v),
 		partial:{results,unit:m.unit,conditional:true,reconstructed:false,

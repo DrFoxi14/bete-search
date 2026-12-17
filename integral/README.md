@@ -3842,3 +3842,40 @@ independentă pe alte manuscrise.
 - `node integral/page-engine-audit.js --png` verifică toate cele 15 pagini
   din imaginile originale, inclusiv graful, integritatea cernelii și
   comparația celor 14 rezultate muzicale cu versiunile salvate.
+
+### Hârtia dintre cap și liniile vecine
+
+`processPage(...).spaceCut` verifică un cap deja identificat drept plin.
+Punctul trebuie să aparțină unei singure mase, iar masa să aibă un singur
+cap. Graful trebuie să lege două contacte distincte ale masei de aceeași
+linie vecină. În cadrul portativului, urmărim celulele rasterului de la
+punctul capului în ambele sensuri ale normalei până la eșantioanele reale
+ale celor două linii consecutive. În fiecare sens cerem în ordine cerneală,
+hârtie și din nou cerneală. Orice întrerupere suplimentară respinge martorul.
+Nu înlăturăm liniile de portativ. Traversarea rasterului nu presupune o
+lățime a golului sau o grosime a trăsăturii.
+
+O primă probă cu punctele estimate ale liniilor a inclus patru poziții
+greșite și două fără referință directă. Chiar și verificând traseele reale,
+acceptarea unei singure joncțiuni pentru ambele contacte și a unui cap cu
+umplere nerezolvată permitea o poziție greșită. Aceste ipoteze au fost
+respinse. Eșantioanele provin din portativul detectat, iar apartenența
+masei și identificarea rândurilor rămân condiții explicite. O întrerupere
+a cernelii în interiorul unui cap poate imita hârtia dintre cap și linie.
+Variantele inițiale sunt păstrate separat.
+
+Pe V1, 102 poziții dintre liniile portativului coincid cu referința directă
+pe 11 pagini. Una aparține celor 69 de cazuri cu lobi de ambele părți
+rămase după verificarea contactelor. Celelalte 101 aparțin altor cazuri.
+Totalul pozițiilor unice verificate crește de la 332 la 434 dintre cele
+2.002 comparabile. În acorduri, trei intervale au mai puține variante.
+Șapte dintre cele 76 de intervale comparabile sunt acum unice, față de
+cinci înainte. Datele de explorare și verificare sunt aceleași.
+
+- `node integral/space-cut-test.js` verifică orientări și reflexii, trecerea
+  prin colțul pixelilor, ocluzii, conflicte și mase comune.
+- `node integral/paper-row-audit.js --space` verifică propunerile pe V1.
+  Toate cele 204 umpleri separate ale golurilor și toate cele 102 eliminări
+  ale punctului capului retrag propunerea asociată pe copii ale imaginii.
+- În inspectorul local, **Vezi capetele între linii** parcurge propunerile.
+  Galben marchează segmentele liniilor, turcoaz marchează hârtia observată.
