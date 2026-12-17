@@ -4,6 +4,14 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 	const result=evidence(strict,fill),retired=[]
 	if(keepPrevious){
 		if(hasTurns){
+			for(const t of r.signals.filter(t=>t.source==='pen-header-column')){
+				const prior=history('pen-detached-conflict')
+				for(const [i,m] of t.proof.marks.entries()){
+					const event=prior.find(e=>e.stem===m.stem)
+					if(!event||!event.heads.includes(m.head))throw Error('Missing opening event')
+					retired.push({head:m.head,symbol:t.symbols[i],event,source:t.source})
+				}
+			}
 			for(const t of r.signals.filter(t=>t.source==='pen-detached-conflict')){
 				const event=history('pen-detached-profile').find(e=>e.stem===t.proof.other)
 				if(!event||!event.heads.includes(t.proof.head))throw Error('Missing competing detached event')

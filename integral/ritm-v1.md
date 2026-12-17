@@ -1206,3 +1206,11 @@ node integral/pen-detached-profile-test.js
 node integral/pen-detached-conflict-audit.js
 node integral/page-retention-audit.js pen-detached-profile pen-detached-conflict
 ```
+
+### Coloana comună a indicațiilor de măsură
+
+O ipoteză de antet din prima trecere trebuie să se regăsească în graful curent. Cer contact cu câte un singur rând, o pereche pe părți opuse ale rândului central, repetiție pe alt portativ și aceeași poziție de rând față de centru, în oglindă pentru partea inferioară. Verific masa și ramura incidentă în imagine. Celelalte extensii ale presupusei tije nu se atribuie automat semnului. În `semn-antet` valoarea cifrei rămâne nedeterminată. Ipotezele concurente se păstrează în semnal și în `score.retired`.
+
+Pe W27 toate cele patru centre și ambele extremități ale fiecărei tije sunt în măștile cifrelor și ale indicațiilor de măsură. Eliminarea celor patru perechi false păstrează potrivirile anterioare în ambele evaluări. Întreruperea fiecărei ramuri și introducerea fiecărei legături active cu o grindă opresc propunerea. Verificare prin `node integral/pen-header-column-audit.js` și `node integral/page-retention-audit.js pen-detached-conflict pen-header-column`.
+
+Atenție la portativul 3 din W27 între barele 0 și 7. Două lecturi locale greșite devin una greșită când se retrag cele două cifre. Niciuna nu admite sincronizare paralelă sau uniformă. În modelul cu bare extinse, 109/190 au potrivire locală, 36 din 44 de lecturi unice sunt corecte. O lectură unică în acest model condiționat nu certifică reconstrucția.
