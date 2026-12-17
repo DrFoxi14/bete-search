@@ -338,3 +338,9 @@ Câmpul windows păstrează intervalele maximale compatibile cu o durată comun�
 inspect identifică traseele deja indexate între bare și calculează durata necesară dacă diferența ar proveni dintr-un singur eveniment. Aceasta este o întrebare pentru analiza vizuală. Nicio valoare nu este introdusă în domeniul unei note. Apelul `require('./page-bar-feedback').fromPage(output,im)` urmărește pe grinzile existente conexiunile către capetele tijelor când una dintre ipoteze cere înjumătățirea duratei. Raportează explicit contactele comune cu portativul. Toate observațiile rămân neatribuite.
 
 După regenerarea review și a inventarului de durate se rulează node integral/score-bar-windows-test.js, node integral/score-bar-windows-audit.js, node integral/score-bar-omission-audit.js și node integral/page-bar-feedback-audit.js.
+
+### Revizia diezilor
+
+După splitCells, sharpGrid caută celule cu ramuri distincte în cerneala originală. Folosește ordinea pe portativ și apartenența la tijă pentru a cere un singur cap compatibil în acord. O bară intervenită, un acord ambiguu sau un conflict de proprietate blochează asocierea. Pozițiile ramurilor și ordinea furnizează ipoteze de revizie. Portativul este păstrat. Identificatorii traseelor și ciclurile cu patru joncțiuni sunt auditate separat prin sharp-incidence.js.
+
+Se rulează `node integral/score-sharp-grid-test.js` și, după regenerarea proiecției splitCells, `node integral/score-sharp-grid-audit.js`. Al doilea script compară proprietarul cu adnotarea după identificarea semnului, verifică păstrarea grafului de intrare și compară toate cele trei rezolvări pe pagină.
