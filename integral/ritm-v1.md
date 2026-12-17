@@ -1749,3 +1749,23 @@ sh integral/page-verify.sh
 node integral/page-ink-test.js
 node test/pentest.js
 ```
+
+### 182. Acord pe portativul vecin și discrepanță de adnotare
+
+Pe W40, capetele 57, 58 și 59 corespund adnotărilor 308, 309 și 310. Toate indică portativul 601 și grinda 249. Numai 309 și 310 indică explicit tija 176. Capul 308 nu indică nicio tijă. Motorul păstrează legătura candidat 57–60 pe baza continuității cernelii. Evaluatorul o numără în continuare drept greșită. Această discrepanță nu dovedește o eroare a adnotatorului. Nici referința, nici evaluatorul nu au fost modificate.
+
+În proiecția condiționată, acordul trece pe portativul 4, numerotat de la zero. Cele trei valori scrise coincid cu singura opțiune ritmică locală, 4 unități din 8 pe pătrime. Înălțimea capului 57 rămâne deschisă. Brațele liniilor 382 și 383 sunt atribuite lui 57, iar 383 rămâne și la 58. Adnotarea indică 383 inclusiv pentru 59. Această relație nu se deduce din traseul până la rândul exterior și nu a fost adăugată.
+
+Pe cele 15 pagini, capetele principale potrivite și pe portativul corect cresc de la 2414 la 2415 din 2445 localizate. Din cele 30 rămase, 26 au alt portativ decât cel de referință, iar patru au portativ nedeterminat. Liniile recuperate cresc de la 439 la 440 cu brațele și la 441 din 717 cu traseele interioare, păstrând cele 201 detecții false. Toți cei 63 de pixeli ai celor două trasee interioare se află în cerneală și în măștile liniilor respective. Celelalte rezultate de detecție și relațiile cap–tijă și tijă–grindă rămân identice în ambele moduri ale evaluatorului.
+
+Un singur acord din V1 îndeplinește condițiile. Întreruperea individuală pe nouă muchii retrage propunerea pe graful fixat. Testul sintetic verifică 24 de configurații rotite, deformate și cu direcții opuse, plus refuzul unei discontinuități și al lipsei legăturii prin masă.
+
+```sh
+node integral/score-contour-review-audit.js
+node integral/score-dot-displacement-audit.js
+node integral/pen-staff-chain-test.js
+node integral/score-staff-chain-audit.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

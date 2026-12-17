@@ -13,7 +13,11 @@ function beforeRings(input,review){
 function withRings(input,review){
 	return require('./score-chord-rings').project(beforeRings(input,review),review.chordRings)
 }
-function project(input,review){
+function withDisplacements(input,review){
 	return require('./score-dot-displacement').project(withRings(input,review),review.dotDisplacement)
 }
-module.exports={project,beforeRings,withRings}
+function project(input,review,im){
+	const graph=require('./score-staff-chain').project(withDisplacements(input,review),review.staffChain)
+	return im?require('./score-staff-chain-ink').render(graph,review.staffChain,im):graph
+}
+module.exports={project,beforeRings,withRings,withDisplacements}

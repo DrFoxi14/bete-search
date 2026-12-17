@@ -248,6 +248,8 @@ node integral/score-dot-displacement-test.js
 node integral/pen-group-displacement-test.js
 node integral/score-dot-displacement-audit.js
 node integral/score-missing-heads-audit.js --displaced
+node integral/pen-staff-chain-test.js
+node integral/score-staff-chain-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix
