@@ -179,6 +179,7 @@ function processPage(graph,im,onStage){
 	review.staffChain=require('./score-staff-chain').review(input,im)
 	review.gapStaff=require('./score-gap-staff').review(input,im)
 	review.rowEntry=require('./score-gap-staff').rowEntry(input,im)
+	review.wholeOwner=require('./score-whole-owner').review(require('./score-review-graph').withRowEntry(input,review,im),review.emptyRest)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

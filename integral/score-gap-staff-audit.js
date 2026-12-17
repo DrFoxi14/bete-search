@@ -9,7 +9,7 @@ const {duration}=require('./score-duration-reference')
 const entered=process.argv.includes('--row-entry')
 const {project}=require('./score-gap-staff')
 const review=require('./score-gap-staff')[entered?'rowEntry':'review']
-const recompose=require('./score-review-graph')[entered?'project':'withGapStaff']
+const recompose=require('./score-review-graph')[entered?'withRowEntry':'withGapStaff']
 const root='data/int-results/',src=root+(entered?'integral-gap-staff':'integral-staff-chain')
 const dest=root+(entered?'integral-row-entry':'integral-gap-staff')
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))

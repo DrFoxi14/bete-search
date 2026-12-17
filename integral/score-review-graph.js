@@ -23,7 +23,10 @@ function withStaffChain(input,review,im){
 function withGapStaff(input,review,im){
 	return require('./score-gap-staff').project(withStaffChain(input,review,im),review.gapStaff)
 }
-function project(input,review,im){
+function withRowEntry(input,review,im){
 	return require('./score-gap-staff').project(withGapStaff(input,review,im),review.rowEntry,true)
 }
-module.exports={project,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-whole-owner').project(withRowEntry(input,review,im),review.wholeOwner)
+}
+module.exports={project,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

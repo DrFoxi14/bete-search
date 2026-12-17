@@ -1785,3 +1785,13 @@ Pentru o legătură reciprocă unică deja semnalată prin gol, capul trebuie s�
 Pe W33 sunt cinci propuneri. Pe întregul V1 crește de la 2425 la 2430 numărul capetelor localizate și atribuite portativului de referință din 2445 localizate. Toate cele cinci legături cap–tijă sunt confirmate în ambele moduri ale evaluatorului. Toate cinci păstrează o durată compatibilă, trei au câte două opțiuni. Poziția și durata rămân deschise. Detecțiile și relațiile auditate rămân identice. Testul întrerupe separat 22 de trasee pe graful fixat și verifică 24 de configurații sintetice.
 
 După etapa 183 se rulează `node integral/pen-row-entry-test.js` și `node integral/score-gap-staff-audit.js --row-entry`.
+
+## 185–186. Atribuire comună a contururilor fără tijă
+
+Pentru fiecare contur gol fără portativ se cer două bare consecutive care cuprind toate traseele conturului pe fiecare portativ candidat. O alternativă fără limite verificate păstrează problema deschisă. În ipoteza unei singure voci cu o notă întreagă ce umple măsura, evenimentele deja prezente exclud măsura. Se fixează pe rând fiecare alegere și se caută un cuplaj care atribuie contururile rămase unor măsuri distincte. Numai alegerea comună tuturor soluțiilor intră în proiecția condiționată. Polifonia, acordurile, măsurile mai lungi și erorile de delimitare pot invalida premisele. Nu se certifică metrul, durata sau înălțimea.
+
+Pe W48 trei dintre patru atribuiri sunt unice folosind capetele și simbolurile detectate. Pentru a patra, ambele măsuri par libere. Analiza separată a pauzelor găsește însă o singură pauză de măsură candidată pe portativul superior între aceleași bare, fără indiciu de repetiție. Dintre cei 40 de pixeli ai traseului, 36 apar în masca pauzei întregi. Întreruperea separată a fiecăreia dintre cele trei muchii retrage dovada, iar fără ea ambele atribuiri redevin posibile.
+
+Proiecția cumulată pe V1 crește de la 2430 la 2433 și apoi la 2434 de capete principale pe portativul de referință din 2445 localizate. Toate cele patru sunt note întregi în adnotări. Cele 11 diferențe rămase sunt atribuiri greșite. Ambele moduri de potrivire păstrează aceleași detecții și relații auditate. Cuplajul este verificat față de enumerare exhaustivă pentru toate cele 512 grafuri bipartite de dimensiune 3 pe 3.
+
+După etapa 184 se rulează `node integral/score-whole-owner-test.js` și `node integral/score-whole-owner-audit.js`.

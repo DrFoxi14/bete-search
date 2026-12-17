@@ -47,6 +47,7 @@ for(const page of pages){
 	result.staffChain=require('./score-staff-chain').review(final,im)
 	result.gapStaff=require('./score-gap-staff').review(final,im)
 	result.rowEntry=require('./score-gap-staff').rowEntry(final,im)
+	result.wholeOwner=require('./score-whole-owner').review(require('./score-review-graph').withRowEntry(final,result,im),result.emptyRest)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)
