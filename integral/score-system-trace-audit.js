@@ -11,7 +11,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const root='data/int-results/',src=root+'integral-boundary-hook',dest=root+'integral-system-trace'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
-const totals={pages:0,claims:0,cuts:0,found:0,fp:0,gt:0}
+const totals={pages:0,interior:0,claims:0,cuts:0,found:0,fp:0,gt:0}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
@@ -46,7 +46,20 @@ for(const page of pages){
 		const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 		const refs=before.bars.gtMissed.filter(n=>!after.bars.gtMissed.some(t=>t.id===n.id)).map(n=>gt.byId.get(n.id))
 		for(const q of trial.claims){
-			totals.claims++
+			if(q.bracketingBars){
+				totals.interior++
+				assert.equal(q.staves.length,1)
+				const owners=q.bracketingBars.map(id=>{
+					const b=base.relations.barlines.find(t=>t.id===id)
+					const mid=[Math.round((b.x1+b.x2)/2),Math.round((b.y1+b.y2)/2)]
+					const hits=gt.nodes.filter(n=>n.cls==='barline'&&maskAt(n,...mid))
+					assert.equal(hits.length,1)
+					return hits[0].id
+				})
+				assert.equal(new Set([...owners,...refs.map(n=>n.id)]).size,owners.length+refs.length)
+				const independent={...base,relations:{...base.relations,heads:[]}}
+				assert.deepEqual(review(independent,im),trial)
+			}else totals.claims++
 			const l=base.res.lines.find(l=>l.id===q.line)
 			const pts=sampled(l).points
 			const hits=refs.map(n=>pts.filter(([x,y])=>maskAt(n,Math.round(x),Math.round(y))).length)
@@ -68,4 +81,5 @@ for(const page of pages){
 	}
 }
 assert.equal(totals.claims,2)
+assert.equal(totals.interior,1)
 console.log(totals)

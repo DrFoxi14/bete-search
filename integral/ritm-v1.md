@@ -1960,3 +1960,11 @@ O primitivă nerevendicată traversează mai multe portative din același sistem
 Pe W07 sunt recuperate bara 561 și 7 contacte din 10. Toate cele 623 de eșantioane sunt în mască. Pe W38 bara 611 are 39 de contacte din 40 și 3073 din 3099 eșantioane în mască. Între extremitatea traseului și ultimul rând există hârtie albă. V1 trece de la 299 la 301 bare localizate din 309 cu aceleași 5 false. W07 are 17 din 17 cu zero false. Cele trei modele ale solverului rămân identice. Testul sintetic acoperă 24 de configurații și controale negative. Auditul pe graful fixat retrage individual 40 de pixeli din traseele analizate.
 
 După etapa 201 se rulează node integral/pen-system-trace-test.js, node integral/score-system-trace-audit.js și node integral/score-duration-inventory.js.
+
+## 203. Bară interioară pe un singur portativ
+
+Prima explicație propusă pentru W45 a fost infirmată. Capul 84 și tija 88 din stânga barei provin din cheia Do 528. Această eroare rămâne deschisă. Condiția privind notele vecine a fost eliminată. Verificarea dă același rezultat chiar când se retrag toate capetele din graf.
+
+Candidatul se află între două bare ale aceluiași portativ. Traseul susținut integral de cerneală trebuie să atingă rândurile exterioare și să aibă contact interior. Ordinea citită în imagine trebuie să coincidă cu cea din graf. Referințele celor două bare vecine sunt distincte de bara nouă. Pe W45 fiecare dintre cele 209 eșantioane se află în masca 543. Contactul cu al doilea rând nu este demonstrat.
+
+Pe V1 rezultă 302 bare găsite din 309 cu aceleași 5 false. Testul sintetic adaugă 8 configurații pentru bara interioară. Auditul total include 47 de întreruperi separate ale traseelor pe graful fixat. Inventarul celor 2446 de capete și toate cele trei modele de rezolvare rămân identice cu cele de dinaintea recuperării celor trei bare. Se repetă verificările etapei 202.

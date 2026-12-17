@@ -1,8 +1,17 @@
 'use strict'
 const {sampled}=require('./anchor-cycle')
 const only=a=>a.length===1?a[0]:undefined
+// Preserve the order of boundary candidates in the staff frame.
+function brackets(r,l,staff){
+	const us=l.points.map(([x,y])=>x*r.frame.d[0]+y*r.frame.d[1])
+	const lo=Math.min(...us),hi=Math.max(...us)
+	const bars=r.barlines.filter(b=>b.staves.includes(staff)&&Number.isFinite(b.U)).sort((a,b)=>a.U-b.U)
+	if(bars.some(b=>lo<=b.U&&b.U<=hi))return
+	const left=bars.findLast(b=>b.U<lo),right=bars.find(b=>b.U>hi)
+	if(left&&right)return [left.id,right.id]
+}
 function candidates({relations:r,res},im){
-	const systems=r.systems.filter(y=>y.staves.length>1)
+	const systems=r.systems
 	if(!systems.length)return []
 	const g=res.graph,labels=new Map(),edges=new Map(),at=g.nodes.map(()=>new Set())
 	for(const s of r.staves)for(const [i,row] of s.rows.entries())for(const id of row.lineIds)labels.set(id,s.id+'/'+i)
@@ -34,6 +43,12 @@ function candidates({relations:r,res},im){
 		if(!system)continue
 		const names=system.staves.flatMap(id=>r.staves.find(s=>s.id===id).rows.map((_,j)=>id+'/'+j))
 		if([...hits].some(k=>!names.includes(k)))continue
+		let bracketingBars
+		if(system.staves.length===1){
+			if(!hits.has(names[0])||!hits.has(names.at(-1))||!names.slice(1,-1).some(k=>hits.has(k)))continue
+			bracketingBars=brackets(r,l,system.staves[0])
+			if(!bracketingBars)continue
+		}
 		const trace=sampled(l).points.map(key)
 		if(!trace.length||!trace.every(k=>im.v[k]))continue
 		if(!raster.size)for(const row of res.lines)if(labels.has(row.id)){
@@ -53,7 +68,7 @@ function candidates({relations:r,res},im){
 		const expected=names.filter(k=>hits.has(k))
 		if(marks[0]!==expected[0])marks.reverse()
 		if(marks.length!==expected.length||marks.some((k,i)=>k!==expected[i]))continue
-		out.push({line:l.id,system:system.id,staves:system.staves,marks,missing:names.filter(k=>!hits.has(k)),edges:es.map(e=>e.id)})
+		out.push({...(bracketingBars?{bracketingBars}:{}),line:l.id,system:system.id,staves:system.staves,marks,missing:names.filter(k=>!hits.has(k)),edges:es.map(e=>e.id)})
 	}
 	return out.filter(q=>!out.some(t=>t!==q&&t.edges.some(i=>q.edges.includes(i))))
 }
