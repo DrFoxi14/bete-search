@@ -2195,3 +2195,21 @@ După controlul formei și eliminarea conflictelor apar șase asocieri noi cu ti
 Cele 183 de relații anterioare se păstrează. Rezultatul este 189/319 legături și 177/319 cu tip confirmat, cu 12 tipuri deschise și 130 de relații absente. Zero proprietari sau tipuri greșite, duplicate ori asocieri neverificate în inventarul evaluat. Grupurile cu toate alterațiile asociate cresc de la 57 la 59 din 130 și cele cu toate tipurile de la 52 la 54. Câștigurile sunt pe W37 și W45. Acoperirea structurală cu trasee de cerneală rămâne 375/471. Cele 45 de comparații ale solverului, inventarul nominal al duratelor, Pen Test, P9 și P10 sunt identice cu referințele.
 
 La omiterea individuală a celor 183 de semne și legături anterioare, etapa regăsește 14 dintre cei 112 diezi, fără confuzii observate. Nu regăsește celelalte tipuri ascunse. La omiterea simultană a tuturor celor 183 nu regăsește niciunul dintre ele. Pentru diezi sunt necesare exemple independente pe pagină. Rezultatele rămân condiționale și nu modifică exportul.
+
+### Etapa 224 — Căutare, contact și interpretări concurente
+
+Pe V1, `node integral/score-sign-comparison-audit.js` compară legăturile noi cu cele păstrate după etapa 223. Cele 183 de relații inițiale sunt identice. Din 185 de diezi simpli legați în referință, 112 erau identificați și trei au fost adăugați. La șase lipsește capul, la cinci lipsește legătura dintre componentele prezente și la 59 lipsește semnul deși capul există.
+
+| Prima cale care atinge conturul integral în mască | 112 anteriori | 3 noi | 59 fără semn |
+| --- | ---: | ---: | ---: |
+| Centru | 79 | 0 | 16 |
+| Celule cu margine comună | 3 | 0 | 3 |
+| Cerneala capului | 13 | 2 | 9 |
+| Există contur, dar căutarea nu atinge unul complet în mască | 6 | 1 | 17 |
+| Niciun contur integral în mască | 11 | 0 | 14 |
+
+Toți cei trei noi au fost propuși prin cerneala capului. Controlul strict al conturului complet diferă de identificarea semnului prin intersecție univocă. Pentru 28 dintre cei 59, căutarea extinsă atinge deja conturul. Rămân de separat conflictele de proprietar și de identificare a formei. Observațiile folosesc măștile exclusiv în audit.
+
+La grinzi, `node integral/score-beam-interior-audit.js` găsește 28 de perechi suplimentare cu traseu de cerneală până la o tijă legată, dintre care patru coincid cu referința. Pentru patru, capătul cade în interiorul intervalului grinzii în cadrul portativului. Trei coincid cu referința. Un caz are deja o grindă și altul participă la alternativa de steag. Rămân două ipoteze suplimentare pe W05 și W21, ambele regăsite în referință. Pe W05 traseul împarte cerneală cu portativul. Toate cele trei modele de incidență acceptă și prezența și absența fiecărui contact. Nicio legătură impusă. Acoperirea rămâne 375/471, iar inventarul duratelor este identic.
+
+Zece capete cu mai multe tije și mai multe grinzi generează 42 de perechi distincte prin produsul cartezian din evaluator. Dintre cele 28 regăsite, 26 au pixeli comuni în măști. Dintre cele 14 lipsă, una are pixeli comuni. Absența intersecției nu infirmă singură legătura. Scorul păstrează toate perechile.

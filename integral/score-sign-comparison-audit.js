@@ -14,15 +14,17 @@ const {reports,totals}=require('../data/int-results/page-accidentals-review.json
 const counts={},details=[]
 let retained=0
 for(const page of pages){
-	const {width:w}=decodeGray('data/muscima-pp/images/'+page+'.png')
+	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
+	const w=im.width
 	const read=k=>JSON.parse(fs.readFileSync(root+k+'/'+page+'.json'))
 	const {relations:r,res:{graph:g}}=read('integral-chord-ink')
-	const old=read('integral-double-sharp').relations
+	const prior=read('integral-double-sharp'),old=prior.relations
 	assert.deepEqual(r.links.accidentalHead.slice(0,old.links.accidentalHead.length),old.links.accidentalHead)
 	assert.deepEqual(r.symbols.slice(0,old.symbols.length),old.symbols)
 	retained+=old.links.accidentalHead.length
 	const {paperCircuits}=JSON.parse(fs.readFileSync(root+'score-pen-row-contact/'+page+'.review.json'))
 	const {queries}=search(r,paperCircuits,w)
+	const {extra}=require('./chord-ink-search').search(prior,paperCircuits,w,im)
 	const rims=paperCircuits.map(({loops})=>rim(decode(loops.find(t=>t.outer),w),w))
 	const trace={}
 	evalPage(page,dir,trace)
@@ -57,15 +59,21 @@ for(const page of pages){
 			})
 			const direct=Math.max(0,...onBoundary)
 			const stem=r.heads.some(t=>owners.get(t.id)===h.id&&t.stems.some(i=>r.stems.some(s=>s.id===i&&s.heads.includes(t.id))))
+			const more=extra.filter(q=>owners.get(q.head)===h.id&&q.faces.every(i=>cells.some(t=>t.face===i)))
+			const via=queried?'center':more.some(q=>q.via==='joint')?'joint':more.length?'ink':cells.length?'unreached':'noRim'
+			const added=r.links.accidentalHead.slice(old.links.accidentalHead.length).some(t=>t.symbol===record?.symbol&&t.head===record.head)
+			const tally=row[added?'added':'other']??={}
+			tally[via]=(tally[via]||0)+1
 			row.total++
 			row.closed+=Number(cells.length>0)
 			row.queried+=Number(queried)
 			row.fourEnds+=Number(tips>=4)
 			row.stem+=Number(stem)
-			details.push({page,mark:n.id,head:h.id,kind:n.cls,state,tips,cells:cells.length,queried,direct,stem})
+			details.push({page,mark:n.id,head:h.id,kind:n.cls,state,tips,cells:cells.length,queried,direct,stem,via,added})
 		}
 	}
 }
+assert.equal(details.filter(t=>t.added).length,totals.confirmed-retained)
 assert.equal(details.length,totals.reference)
 assert.equal(details.filter(t=>t.state==='typed').length,totals.typed)
 assert.equal(details.filter(t=>['typed','untyped'].includes(t.state)).length,totals.confirmed)

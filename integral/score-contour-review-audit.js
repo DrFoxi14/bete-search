@@ -78,6 +78,7 @@ for(const page of pages){
 	result.loopArms=require('./score-loop-arms').review(require('./score-review-graph').withSignLanes(final,result,im),result.paperCircuits,im)
 	result.doubleSharp=require('./score-double-sharp').review(require('./score-review-graph').withLoopArms(final,result,im),im)
 	result.chordInk=require('./score-chord-ink').review(require('./score-review-graph').withDoubleSharp(final,result,im),result.paperCircuits,im)
+	result.beamInterior=require('./score-beam-interior').review(require('./score-review-graph').project(final,result,im),im)
 	result.barWindows=require('./score-bar-windows').fromPage({graph:final,review:result},im)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
