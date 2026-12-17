@@ -8,9 +8,10 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {pixels}=require('./gap-mass')
 const names={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalFlat'}
 const totals={pages:0,reference:0,ownersFound:0,links:0,confirmed:0,typed:0,untyped:0,wrongType:0,wrongOwner:0,unverified:0,duplicate:0}
+const review=process.argv.includes('--review')
 const reports=[],missingByClass={}
 for(const page of pages){
-	const dir='data/int-results/integral-pen-row-contact'
+	const dir='data/int-results/integral-'+(review?'fork-sharp':'pen-row-contact')
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,dir,trace)
@@ -75,5 +76,11 @@ assert.equal(totals.pages,15)
 assert.equal(totals.links,totals.confirmed+totals.wrongOwner+totals.unverified+totals.duplicate)
 assert.equal(totals.confirmed,totals.typed+totals.untyped+totals.wrongType)
 assert.equal(Object.values(missingByClass).flatMap(Object.values).reduce((a,b)=>a+b,0),totals.reference-totals.confirmed)
+if(review){
+	assert.equal(totals.wrongOwner,0)
+	assert.equal(totals.wrongType,0)
+	assert.equal(totals.duplicate,0)
+	assert.equal(totals.unverified,0)
+}
 console.log(totals,missingByClass)
-fs.writeFileSync('data/int-results/page-accidentals.json',JSON.stringify({totals,missingByClass,reports}))
+fs.writeFileSync('data/int-results/page-accidentals'+(review?'-review':'')+'.json',JSON.stringify({totals,missingByClass,reports}))

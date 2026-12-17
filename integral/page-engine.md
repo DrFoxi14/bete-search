@@ -270,3 +270,7 @@ Pentru a reproduce rezultatele din tabel, transmite proiecției imaginea origina
 Verificarea `node integral/page-group-coverage.js --review` compară proiecția de la etapa 196 cu cea actuală. Pe fiecare dintre cele 471 de grupuri se controlează păstrarea structurii complete și a legăturilor cu alterațiile deja corecte. Prin segment sunt 373 grupuri complete structural. Prin traseu sunt 375. În ambele evaluări, 29 din cele 130 de grupuri care au alterații păstrează simultan structura completă, atribuirea și tipul corect al tuturor alterațiilor.
 
 Barele suplimentare se află în proiecția de verificare. Nu primesc o coordonată U care să închidă o măsură. Pentru interpretările retrase din proiecție, semnalele păstrează dovezile anterioare. Inventarul celor 2446 de capete corecte are 1434 valori nominale unice compatibile, 862 ambigue compatibile și 100 absente. Alte 29 de legături rămân neclare, iar cele 21 de note întregi sunt în afara domeniilor tijelor. Nicio pagină nu este certificată integral.
+
+## Alterațiile după etapa 207
+
+În proiecția cumulată, `review.forkSharp` adaugă trei ipoteze de diez, cu dovezile de cerneală și referințele interne către cap și tijă. Auditul `node integral/page-accidentals-audit.js --review` confirmă 95 de legături din 319. Dintre acestea, 78 au tipul corect și 17 au tipul deschis. Toate cele 95 au capul corect. Din 130 de grupuri cu alterații, 34 au structura și toate legăturile complete, iar 30 au și toate tipurile corecte. Nicio pagină nu este certificată integral.

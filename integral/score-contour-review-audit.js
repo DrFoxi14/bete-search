@@ -64,6 +64,7 @@ for(const page of pages){
 	result.systemTrace=require('./score-system-trace').review(require('./score-review-graph').withBoundaryHook(final,result,im),im)
 	result.frameFace=require('./score-frame-face').review(require('./score-review-graph').withSystemTrace(final,result,im),im)
 	result.repeatedLoop=require('./score-repeated-loop').review(require('./score-review-graph').withFrameFace(final,result,im),im)
+	result.forkSharp=require('./score-fork-sharp').review(require('./score-review-graph').withRepeatedLoop(final,result,im),im)
 	result.flagSync=require('./score-flag-sync').flagSync(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.staffOwnership=require('./score-staff-ownership').ownership(r,read('score-pen-row-contact/'+page+'.fill'),system.model)
 	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-row-contact/'+page+'.fill'),system.model)

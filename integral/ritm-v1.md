@@ -1996,3 +1996,15 @@ Grupul W38 cu grinzile 370 și 371 și capetele 40, 42, 54 și 55 trece controlu
 În etapele 204 și 205 verificarea unei alterații existente folosește acum câmpul head al legăturii accidentalHead. Cele trei capete retrase nu aveau asemenea legături. Testele sintetice includ acum explicit controale negative cu acest câmp.
 
 Se repetă testele și auditurile etapelor 201–205, apoi node integral/score-duration-inventory.js și node integral/page-group-coverage.js --review. Comparația grupurilor verifică fiecare grup anterior complet, inclusiv nivelurile de legare și tipizare a alterațiilor.
+
+## 207. Diezuri cu o celulă închisă și ramuri libere
+
+Pe marginea unei fețe se caută un circuit cu patru joncțiuni. Fiecare are ramuri externe. Două joncțiuni adiacente au fiecare două capete libere. Muchiile sunt verificate prin conectivitatea pixelilor originali. Se pot include eșantioanele dintre vârfurile grafului doar dacă traseul rămâne integral pe cerneală. O interpolare impusă global respingea cele două semne de pe W38 chiar când eșantioanele inițiale erau deja conectate.
+
+Celula precedă acordul și intersectează nivelul unui singur cap în cadrul local al portativului. O revendicare concurentă asupra capului ori a muchiilor blochează propunerea. Semnul și legătura sunt ipoteze explicite. Nu se actualizează tonalitatea sau redarea.
+
+Pe W38, referințele 435 și 436 sunt legate de capetele 42 și 54. Pe W46, referința 542 este legată de capul 57. În măștile respective cad 162 din 162, 158 din 164 și 187 din 190 de eșantioane. Cele trei legături au proprietarul și tipul corecte. Grupul W38 cu grinzile 370 și 371 are acum și cele patru alterații verificate. Testele includ 24 de configurații sintetice și întreruperea individuală a 489 de pixeli pe graful fixat.
+
+Auditul pe toate cele 15 pagini trece de la 92 la 95 de legături confirmate din 319 și de la 75 la 78 de tipuri confirmate. Celelalte 17 legături sunt netipizate. Zero atribuiri greșite, tipuri greșite, duplicate sau legături neverificabile în această proiecție. Rămân 224 de legături neacoperite. Dintre ele, 15 nu au cap localizat, 166 nu au semn detectat și 43 au un semn fără legătură demonstrată. Inventarul nominal al duratelor este identic cu etapa 201.
+
+După etapa 206 se rulează node integral/pen-fork-sharp-test.js, node integral/score-fork-sharp-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
