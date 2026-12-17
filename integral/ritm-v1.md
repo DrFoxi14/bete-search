@@ -1131,3 +1131,9 @@ Pe W40, adnotarea 308 nu are legătură cu tija 176 deși măștile lor au 141 d
 Pentru capul 174 și capul terminal 183 există patru perechi de durate în unități de un sfert de pătrime. Bucla poate dura 16 sau 24 de unități, iar capul terminal 8 sau 12. Perechea 24 și 12 corespunde adnotărilor 244 și 245. Verificarea arată că toate eșantioanele celor patru ramuri aparțin măștii punctului 699. Punctul terminal are masă proprie în masca 700. Întreruperea oricăreia dintre cele opt muchii de suport elimină propunerea. Acest rezultat nu certifică ordinea, vocile, măsura sau alegerea unică a duratelor. Evaluatorul comun al punctelor folosește doar mase, deci rămâne la 168/212. Cazul 699 se raportează separat.
 
 Pe V1, dintre 22 de note întregi, 20 sunt localizate ca goale fără tijă, una are o astfel de interpretare în ramura condiționată și una lipsește. Pentru reproducere se rulează `node integral/score-contour-review-audit.js`, `node integral/score-crossing-review-test.js` și `node integral/score-crossing-review-audit.js`. Ultima comandă verifică separat și legăturile cap–tijă în dezacord cu adnotările.
+
+### Acorduri cu ramură care revine pe portativ
+
+Pe W43, pen-return-chord adaugă două tije (437, 475), fiecare cu ambele capete și legăturile lor. Nu apar detecții false noi. Toate cele 32 de întreruperi separate ale traseelor invalidează propunerea corespunzătoare. Testul sintetic verifică 48 de transformări și inversări, inclusiv cazurile cu traseu deja atribuit unei bare sau unui simbol.
+
+În intervalul 7–9 pe portativul 3 din W43, 32 de lecturi locale includ acum referința. Singura lectură sincronizată este greșită. Portativului 2 îi lipsește un acord. Modelul cu bare extinse ajunge la 105/183 potriviri locale, iar ramura de steag la 107/185. Numărul lecturilor locale unice confirmate rămâne 36 din 43. Verificări prin `node integral/pen-return-chord-test.js` și `node integral/pen-return-chord-audit.js`.
