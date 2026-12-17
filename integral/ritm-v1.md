@@ -1976,3 +1976,13 @@ Când un cap gol are poziție contradictorie, se verifică dacă primitiva tijei
 Pe W04, 138 dintre 139 de eșantioane se află în masca barei 369. Pagina are 26 din 26 de bare și zero false. V1 are 303 din 309 și 5 false. Proiecția retrage capul fals 26 și tija falsă 25, păstrând toate localizările corecte și inventarul duratelor. Rămân 144 capete false și 150 tije false prin segmente. Verificarea pe graful fixat retrage individual 123 de pixeli. Testul sintetic acoperă 24 de configurații și controale negative.
 
 După etapa 203 se rulează node integral/pen-frame-face-test.js, node integral/score-frame-face-audit.js și node integral/score-duration-inventory.js.
+
+## 205. Bucle repetate pe portative diferite
+
+Pe W45, două perechi cap–tijă provin din două chei Do diferite. O buclă de pe rând este legată de o masă cu ramificații prin tija presupusă. Modelul se repetă pe alt portativ. Doar ipoteza concurentă suspendă cele două evenimente și păstrează observațiile inițiale în istoric. Repetarea formei este insuficientă pentru a atribui o cheie sau înălțimi.
+
+Verificarea prin segment și traseu confirmă retragerea a două capete false și două tije false. Pe V1 rămân 142 capete false și 148 tije false prin segment. Din 61 și 74 de eșantioane, 53 și respectiv 68 ating măștile cheilor. Testul sintetic verifică 24 de configurații și controale negative. Pe graful fixat retragerea separată a 116 pixeli suprimă ipoteza.
+
+Inventarul a detectat și o coliziune între identificatorii de cap și cei de tijă la raportarea conflictelor. Pentru etapele 204 și 205 se păstrează referința tijei retrase. Inventarul celor 2446 de capete corecte este din nou identic cu etapa 201.
+
+După etapa 204 se rulează node integral/pen-repeated-loop-test.js, node integral/score-repeated-loop-audit.js, node integral/score-duration-inventory.js și node integral/page-group-coverage.js --review.

@@ -7,7 +7,8 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {pixels}=require('./gap-mass')
-const stages=['shaft-turn','row-contact']
+const review=process.argv.includes('--review')
+const stages=review?['gap-dot','repeated-loop']:['shaft-turn','row-contact']
 const reports=[]
 const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat'}
 function indexSigns(r,g,trace,marks){
@@ -38,7 +39,7 @@ function boundary(c,r,trace){
 	return {extraStem,beamMultiplicity,extraBeam,conflicts}
 }
 function check(page,stage,refs,nodes,byId,useInkPaths){
-	const dir='data/int-results/integral-pen-'+stage,trace={}
+	const dir='data/int-results/integral-'+(review?'':'pen-')+stage,trace={}
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const e=evalPage(page,dir,trace,{useInkPaths})
 	const marks=nodes.filter(n=>n.cls.startsWith('accidental'))
@@ -78,4 +79,4 @@ for(const mode of [false,true])for(const stage of ['before','after']){
 	console.log({mode,stage,total:a.length,complete:count(a,'structure'),signed:signed.length,
 		signedComplete:count(signed,'structure'),signedLinked:count(signed,'linked'),signedTyped:count(signed,'typed')})
 }
-fs.writeFileSync('data/int-results/page-group-coverage.json',JSON.stringify({stages,reports}))
+fs.writeFileSync('data/int-results/page-group-coverage'+(review?'-review':'')+'.json',JSON.stringify({stages,reports}))

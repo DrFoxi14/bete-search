@@ -71,7 +71,10 @@ function withBoundaryHook(input,review,im){
 function withSystemTrace(input,review,im){
 	return require('./score-system-trace').project(withBoundaryHook(input,review,im),review.systemTrace)
 }
-function project(input,review,im){
+function withFrameFace(input,review,im){
 	return require('./score-frame-face').project(withSystemTrace(input,review,im),review.frameFace)
 }
-module.exports={project,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-repeated-loop').project(withFrameFace(input,review,im),review.repeatedLoop)
+}
+module.exports={project,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

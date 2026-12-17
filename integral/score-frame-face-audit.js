@@ -20,7 +20,7 @@ for(const page of pages){
 	assert(trial.conditional&&!trial.reconstructed)
 	const overlay=project(base,trial),gain=trial.claims.length
 	assert.equal(JSON.stringify(base.relations)===prior,true)
-	assert.equal(JSON.stringify(require('./score-review-graph').project(input,previous,im))===JSON.stringify(overlay),true)
+	assert.equal(JSON.stringify(require('./score-review-graph').withFrameFace(input,previous,im))===JSON.stringify(overlay),true)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(overlay))
 	fs.copyFileSync(src+'/'+page+'.meta.json',dest+'/'+page+'.meta.json')
 	totals.pages++
@@ -55,7 +55,7 @@ for(const page of pages){
 			assert.deepEqual(prior.stems,[base.relations.stems.find(s=>s.id===q.stem)])
 			for(const m of models){
 				const model=resolve(overlay,m.allowUnlinked,m.reviewFill)
-				assert(!model.reconstructed&&model.open.some(t=>t.staff===q.staff&&t.reason==='frame-or-head'&&t.ref===q.head))
+				assert(!model.reconstructed&&model.open.some(t=>t.staff===q.staff&&t.reason==='frame-or-head'&&t.ref===q.stem))
 				assert(!model.vars.some(t=>t.kind==='stem'&&t.ref===q.stem))
 			}
 			const pts=q.edges.flatMap(i=>sampled(base.res.graph.edges[i]).points)

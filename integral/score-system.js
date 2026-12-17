@@ -14,9 +14,13 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
 		open.push({staff,reason,ref,range})
 	}
+	for(const t of r.signals)if(t.source==='pen-repeated-loop'){
+		const [head]=t.prior.heads
+		block(head.staff,'loop-or-head',t.prior.stems[0].id,[U(head)])
+	}
 	for(const t of r.signals)if(t.source==='pen-frame-face'){
 		const [head]=t.prior.heads
-		block(head.staff,'frame-or-head',head.id,[U(head)])
+		block(head.staff,'frame-or-head',t.prior.stems[0].id,[U(head)])
 	}
 	for(const t of r.signals)if(t.source==='pen-crossed-fill'){
 		const [stem]=t.prior.stems
