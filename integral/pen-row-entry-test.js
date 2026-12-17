@@ -26,10 +26,10 @@ for(const d of [[1,0],[0,1],[-1,0],[0,-1]])for(const sign of [-1,1])for(const le
 	base.res.lines=[0,1].map(id=>({id,points:edges.filter(e=>e.lineIds[0]===id).flatMap(e=>e.points)}))
 	const claims=candidates(base,im)
 	assert.deepEqual(claims.map(q=>q.staff),[1-staff])
-	const copy=project(base,{claims},true)
+	const copy=project(base,{claims},'entry')
 	assert.equal(copy.relations.heads[0].staff,1-staff)
 	assert.equal(r.heads[0].staff,staff)
-	assert.throws(()=>project(copy,{claims},true),/Stale/)
+	assert.throws(()=>project(copy,{claims},'entry'),/Stale/)
 	const reject=()=>assert.deepEqual(candidates(base,im),[])
 	nodes[0].masses=[1]
 	reject()

@@ -6,23 +6,30 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {decodeGray}=require('../tools/muscima/png')
 const {parse}=require('../tools/muscima/mung')
 const {duration}=require('./score-duration-reference')
-const entered=process.argv.includes('--row-entry')
+const [key,mode,compose,from,to]={
+	'--gap-staff':['gapStaff','gap','withGapStaff','staff-chain','gap-staff'],
+	'--row-entry':['rowEntry','entry','withRowEntry','gap-staff','row-entry'],
+	'--beam-owner':['beamOwner','beam','withBeamOwner','whole-owner','beam-owner'],
+	'--gap-contact':['gapContact','gap','project','beam-owner','gap-contact']
+}[process.argv[2]||'--gap-staff']
+const beam=mode==='beam',entered=mode==='entry',contact=key==='gapContact'
 const {project}=require('./score-gap-staff')
-const review=require('./score-gap-staff')[entered?'rowEntry':'review']
-const recompose=require('./score-review-graph')[entered?'withRowEntry':'withGapStaff']
-const root='data/int-results/',src=root+(entered?'integral-gap-staff':'integral-staff-chain')
-const dest=root+(entered?'integral-row-entry':'integral-gap-staff')
+const review=require('./score-gap-staff')[key==='gapStaff'?'review':key]
+const recompose=require('./score-review-graph')[compose]
+const root='data/int-results/',src=root+'integral-'+from,dest=root+'integral-'+to
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
 fs.mkdirSync(dest,{recursive:true})
+const conflicts=[]
 const stats={pages:0,claims:0,cuts:0,prior:0,correct:0,wrong:0,unknown:0,compatible:0,disputed:0}
 for(const page of pages){
 	const input=read(root+'integral-pen-row-contact/'+page),previous=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const trial=entered?previous.rowEntry:previous.gapStaff
-	assert.deepEqual(review(input,im),trial)
+	const trial=previous[key]
+	const source=beam||contact?read(src+'/'+page):input
+	assert.deepEqual(review(source,im),trial)
 	assert(trial.conditional&&!trial.reconstructed)
 	const base=read(src+'/'+page),prior=JSON.stringify(base.relations)
-	const overlay=project(base,trial,entered),r=overlay.relations,g=overlay.res.graph
+	const overlay=project(base,trial,mode),r=overlay.relations,g=overlay.res.graph
 	assert.equal(JSON.stringify(base.relations)===prior,true)
 	assert.equal(JSON.stringify(recompose(input,previous,im))===JSON.stringify(overlay),true)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(overlay))
@@ -54,12 +61,31 @@ for(const page of pages){
 		for(const q of trial.claims){
 			const stem=new Map(trace.stems).get(q.stem),s=r.stems.find(s=>s.id===q.stem)
 			const n=gt.byId.get(ref.get(q.head))
-			assert.equal(s.staff,q.staff)
+			assert.equal(s.staff,beam?q.original:q.staff)
 			assert.equal(q.duration,null)
 			assert.equal(q.position,null)
 			assert(onStaff(n,q.staff))
 			assert(n.out.includes(stem))
+			if(contact)for(const id of q.beams)assert(new Map(trace.beams).get(id)?.some(i=>n.out.includes(i)))
 			if(useInkPaths)continue
+			if(beam){
+				assert(q.conflicts.some(t=>t.reason==='chord-ownership'&&t.staff===q.original))
+				const peers=q.peers.filter(t=>new Map(trace.beams).get(t.beam)?.some(i=>n.out.includes(i)&&
+					t.heads.every(j=>gt.byId.get(ref.get(j))?.out.includes(i))))
+				if(!peers.length)conflicts.push([page,q.head])
+				for(const t of q.peers){
+					for(const id of t.heads)assert(onStaff(gt.byId.get(ref.get(id)),q.staff))
+					for(const i of t.path){
+						const pts=g.edges[i].points,[x,y]=pts[Math.floor(pts.length/2)].map(Math.round)
+						const k=y*im.width+x,ink=im.v[k]
+						assert(ink)
+						im.v[k]=0
+						const retained=review(source,im).claims.find(a=>a.stem===q.stem)
+						assert(!retained?.peers.some(a=>a.stem===t.stem))
+						im.v[k]=ink
+					}
+				}
+			}
 			stats.claims++
 			const ticks=String(duration(gt,n.id,Number(q.unit)))
 			if(q.readings.some(v=>v.ticks===ticks))stats.compatible++
@@ -69,7 +95,7 @@ for(const page of pages){
 				const k=y*im.width+x,ink=im.v[k]
 				assert(ink)
 				im.v[k]=0
-				assert(!review(input,im).claims.some(t=>t.stem===q.stem))
+				assert(!review(source,im).claims.some(t=>t.stem===q.stem))
 				im.v[k]=ink
 				stats.cuts++
 			}
@@ -77,5 +103,11 @@ for(const page of pages){
 	}
 }
 console.log(stats)
-if(!entered)assert.deepEqual(stats,{pages:15,claims:10,cuts:11,prior:2415,correct:2425,wrong:20,unknown:0,compatible:9,disputed:1})
+if(beam){
+	console.log(conflicts)
+	assert.equal(conflicts.length,2)
+	assert.deepEqual(stats,{pages:15,claims:4,cuts:8,prior:2434,correct:2438,wrong:7,unknown:0,compatible:3,disputed:1})
+}
+else if(contact)assert.deepEqual(stats,{pages:15,claims:3,cuts:5,prior:2438,correct:2441,wrong:4,unknown:0,compatible:3,disputed:0})
+else if(!entered)assert.deepEqual(stats,{pages:15,claims:10,cuts:11,prior:2415,correct:2425,wrong:20,unknown:0,compatible:9,disputed:1})
 else assert.deepEqual(stats,{pages:15,claims:5,cuts:22,prior:2425,correct:2430,wrong:15,unknown:0,compatible:5,disputed:0})

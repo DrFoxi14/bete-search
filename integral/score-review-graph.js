@@ -24,9 +24,15 @@ function withGapStaff(input,review,im){
 	return require('./score-gap-staff').project(withStaffChain(input,review,im),review.gapStaff)
 }
 function withRowEntry(input,review,im){
-	return require('./score-gap-staff').project(withGapStaff(input,review,im),review.rowEntry,true)
+	return require('./score-gap-staff').project(withGapStaff(input,review,im),review.rowEntry,'entry')
 }
-function project(input,review,im){
+function withWholeOwner(input,review,im){
 	return require('./score-whole-owner').project(withRowEntry(input,review,im),review.wholeOwner)
 }
-module.exports={project,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function withBeamOwner(input,review,im){
+	return require('./score-gap-staff').project(withWholeOwner(input,review,im),review.beamOwner,'beam')
+}
+function project(input,review,im){
+	return require('./score-gap-staff').project(withBeamOwner(input,review,im),review.gapContact)
+}
+module.exports={project,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

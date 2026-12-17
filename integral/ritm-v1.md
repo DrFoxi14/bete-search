@@ -1795,3 +1795,29 @@ Pe W48 trei dintre patru atribuiri sunt unice folosind capetele și simbolurile 
 Proiecția cumulată pe V1 crește de la 2430 la 2433 și apoi la 2434 de capete principale pe portativul de referință din 2445 localizate. Toate cele patru sunt note întregi în adnotări. Cele 11 diferențe rămase sunt atribuiri greșite. Ambele moduri de potrivire păstrează aceleași detecții și relații auditate. Cuplajul este verificat față de enumerare exhaustivă pentru toate cele 512 grafuri bipartite de dimensiune 3 pe 3.
 
 După etapa 184 se rulează `node integral/score-whole-owner-test.js` și `node integral/score-whole-owner-audit.js`.
+
+## 187. Brațele liniilor și grinda comună
+
+Pe V1 simpla ordine a trăsăturilor marcate drept linii suplimentare ar produce 26 de propuneri. Cinci ar ajuta, 19 ar schimba o atribuire corectă și două nu au corespondent verificabil. Ipoteza restrânsă cere brațe pe părți opuse care intră prin puncte distincte în masa capului, o altă tijă cu capetele pe portativul vecin și traseu de cerneală între capetele libere pe grinda comună. Portativul tijei este păstrat. Conflictul de apartenență se caută atât la portativul capului cât și la cel al tijei.
+
+Pe W40 toate cele patru portative propuse coincid cu referința. Numărul cumulat crește de la 2434 la 2438 din 2445. Toate cele patru au conflict de apartenență cu tija, iar pentru capetele 26 și 54 adnotarea nu susține legătura comună prin grindă cu vecinii folosiți. La grinda 241, vecinul adnotat este capul mic 497 în locul celui principal 276. La grinda 249, adnotarea nu include capul 314. Numai trei liste de durate din patru conțin durata de referință. Nicio durată nu este afirmată. Auditul întrerupe opt brațe și fiecare muchie din fiecare traseu prin grindă.
+
+## 188. Contactul cu rândul exterior
+
+Pentru o legătură de graf fără extremitate de cap declarată, se verifică dacă traseul tijei între portative are vreo continuare printr-o intersecție cu un rând al portativului de origine. În absența traversării se cere fie o întâlnire cu rândul exterior care continuă prin nod, fie o grindă incidentă comună cu o altă tijă aflată în aceeași situație. Ipoteza depinde de vizibilitatea traversărilor în graf. O întrerupere în scris le poate ascunde.
+
+Pe W43 cele trei atribuiri, legăturile cu tijele și cele trei incidențe cu grinzile coincid cu adnotările. Toate trei includ durata de referință. Două au câte două opțiuni. Cele cinci întreruperi separate retrag ipotezele. Ambele verificări sintetice din etapele 187 și 188 includ câte 24 de configurații.
+
+Pe 15 pagini, ambele moduri de potrivire păstrează detecțiile și relațiile auditate. În proiecția cumulată, 2441 dintre 2445 de capete principale localizate sunt pe portativul corect. Cele patru diferențe rămase sunt pe W40, capetele 27, 28, 132 și 134. Cele 97 de capete nelocalizate nu intră în acest numitor.
+
+O explorare separată a traseelor cu două extremități libere care încadrează capul între portative găsește și legături de expresie, tenuto și paranteze de triolet. Chiar pe W40 liniile suplimentare 361 și 1103 din graf corespund unor capete deja pe portativul corect, 25 și 86. Simplul fapt că o asemenea linie este între cap și portativul vecin nu autorizează mutarea.
+
+```sh
+node integral/pen-beam-owner-test.js
+node integral/score-gap-staff-audit.js --beam-owner
+node integral/pen-gap-contact-test.js
+node integral/score-gap-staff-audit.js --gap-contact
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```
