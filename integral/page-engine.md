@@ -250,3 +250,7 @@ Această vedere combină etapele de linii suplimentare, separarea acordului și 
 Tabelul de la început descrie motorul înainte de aplicarea revizuirilor. Pe aceleași 15 pagini, proiecția cumulată cu imaginea originală și evaluarea tijelor prin segment găsește 2445 capete principale (157 false), 2267 tije (161 false), 657 grinzi (15 false), 299 bare (5 false) și 441 linii suplimentare (201 false). Recuperează 2422 relații cap–tijă și 1733 relații tijă–grindă. Sunt complete structural 372 din 471 de grupuri cu grinzi. Din 130 de grupuri cu alterații, 29 îndeplinesc simultan criteriile de structură completă, legare și tip al tuturor alterațiilor.
 
 `review.gapStaff` păstrează cele două atribuiri și rezultatul recalculării ritmice. Aceste propuneri nu autorizează exportul. Detalii în [auditul ritmic](ritm-v1.md).
+
+## Actualizare după etapa 192
+
+În proiecția condiționată cu imaginea originală, evaluarea prin segment găsește 2446 din 2542 de capete principale, 2423 de legături cap–tijă și 450 din 717 linii suplimentare. Cele 2446 de capete corespund unor adnotări distincte pe portativele corecte. Rămân 96 de capete lipsă, 157 de detecții false de cap și 201 de detecții false de linie suplimentară. Nu se certifică pozițiile pe portativ, duratele sau paginile întregi. [Detaliile verificărilor și conflictele rămase](ritm-v1.md) sunt separate de rezultatele brute ale motorului.

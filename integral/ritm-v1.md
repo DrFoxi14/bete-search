@@ -1847,3 +1847,26 @@ Pentru o linie liberă confirmată de etapa 189, se cer tije vecine de ambele p�
 Pe W40 se recuperează două atribuiri și o linie, cu cele patru relații cap–linie confirmate. Pentru una dintre note rămân două durate, pentru cealaltă una singură. În ambele cazuri există o variantă compatibilă. Pe cele 15 pagini rezultă 2445 de capete pe portativul corect din 2446 localizate și 449 de linii suplimentare din 717 cu aceleași 201 false. Auditul compară ambele moduri și întrerupe șase muchii. Testul sintetic verifică 24 de configurații.
 
 După etapa 190 se rulează `node integral/pen-gap-stack-test.js` și `node integral/score-gap-stack-audit.js`.
+
+## 192. Tijă între două mase de pe portative diferite
+
+Într-o relație cu două capete, prima masă are o continuare a rândului exterior prin ea. De la capătul din această masă se urmăresc continuările tijei până în a doua masă. Identificatorii trăsăturilor sunt verificați pe eșantioanele interioare ale muchiilor. Un drum în cerneală prin a doua masă trebuie să ajungă la ieșirea aceleiași tije spre rândul exterior al portativului vecin. Acolo se cer continuări distincte pentru tijă și rând. Se păstrează portativul capului inițial. Două brațe libere în părți opuse la intersecția din a doua masă furnizează o ipoteză de linie suplimentară.
+
+Pe W40 capul 132 este asociat portativului inferior. Cele două capete, 23 și 132, corespund adnotărilor 505 și 56 care indică tija 21, dar portativele 597 și 598. Linia suplimentară 116 este regăsită. Ipoteza anterioară de steag triplu folosește o parte din aceleași trăsături. Conflictul de apartenență al acordului și cele două durate, 8 și 1 unități din 8 pe pătrime, rămân explicite. Doar prima coincide cu referința. Nu se exportă un eveniment rezolvat.
+
+În proiecția cumulată, pe fiecare dintre cele 15 pagini și în ambele moduri ale evaluatorului, fiecare cap principal potrivit are un identificator de referință distinct și portativul corect, 2446 din 2446 localizate. Acesta este un rezultat condiționat de ipotezele precedente. Din 2542 de capete principale lipsesc încă 96, iar evaluatorul numără separat 157 de capete false. Liniile suplimentare cresc de la 449 la 450 din 717, cu 201 false. Întreruperile individuale pe nouă muchii retrag propunerea pe graful fixat. Testul sintetic verifică 24 de configurații și întreruperea traseului interior.
+
+### Inventarul cazurilor nerezolvate
+
+În modul de evaluare prin segment, 129 dintre cele 157 de capete false au numai tije nepotrivite cu referința, 17 au cel puțin o tijă potrivită dar niciun alt cap potrivit pe ea, iar 11 împart tija cu un cap potrivit. Clasificarea evaluatorului indică 45 de caractere, 25 de alterații, 19 pauze și 12 cifre. Valorile descriu suprapunerea cu adnotările și nu stabilesc singure cauza.
+
+Dintre cele 96 de capete lipsă, 45 nu au o tijă de referință regăsită și două nu au nicio tijă în referință. Pentru restul, șase au tija goală în graf, 15 au numai capete nepotrivite, iar 28 au cel puțin un cap potrivit pe tija comună. W43, W37, W46 și W07 însumează 69 de lipsuri. Pe W27 sunt localizate toate cele 154 de capete principale, cu trei detecții false pe un diez și o pauză de pătrime.
+
+```sh
+node integral/pen-staff-bridge-test.js
+node integral/score-staff-bridge-audit.js
+node integral/score-ownership-inventory.js
+sh integral/page-verify.sh
+node integral/page-ink-test.js
+node test/pentest.js
+```

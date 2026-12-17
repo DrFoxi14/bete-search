@@ -266,6 +266,9 @@ node integral/pen-gap-chord-test.js
 node integral/score-gap-chord-audit.js
 node integral/pen-gap-stack-test.js
 node integral/score-gap-stack-audit.js
+node integral/pen-staff-bridge-test.js
+node integral/score-staff-bridge-audit.js
+node integral/score-ownership-inventory.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

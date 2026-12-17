@@ -41,7 +41,10 @@ function withGapLedger(input,review,im){
 function withGapChord(input,review,im){
 	return require('./score-gap-chord').project(withGapLedger(input,review,im),review.gapChord,im)
 }
-function project(input,review,im){
+function withGapStack(input,review,im){
 	return require('./score-gap-stack').project(withGapChord(input,review,im),review.gapStack)
 }
-module.exports={project,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-staff-bridge').project(withGapStack(input,review,im),review.staffBridge)
+}
+module.exports={project,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
