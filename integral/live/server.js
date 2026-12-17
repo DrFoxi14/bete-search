@@ -6,7 +6,7 @@ const {spawn,execFile}=require('node:child_process')
 process.chdir(path.resolve(__dirname,'../..'))
 const pages=require('../../data/muscima-pp/splits.json').waves.v1.pages
 const host='127.0.0.1:4317',url='http://'+host
-const types={'/':'text/html','/ui.js':'text/javascript','/style.css':'text/css'}
+const types={'/white-ui.js':'text/javascript','/white-map.js':'text/javascript','/white-worker.js':'text/javascript','/':'text/html','/ui.js':'text/javascript','/style.css':'text/css'}
 const when=process.argv[2]
 const due=Date.parse(when)
 const marker='data/int-results/demo-open-'+due
@@ -37,7 +37,7 @@ const server=http.createServer(async(req,res)=>{
 			}
 			if(Object.hasOwn(types,p)){
 				res.setHeader('Content-Type',types[p]+'; charset=utf-8')
-				return res.end(fs.readFileSync(path.join(__dirname,p==='/'?'index.html':p)))
+				return res.end(fs.readFileSync(path.join(__dirname,p==='/'?'index.html':p==='/white-map.js'?'../white-map.js':p)))
 			}
 			if(/^\/sample\/\d+$/.test(p)&&pages[+p.slice(8)]){
 				res.setHeader('Content-Type','image/png')

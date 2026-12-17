@@ -47,6 +47,7 @@ viewport.onpointercancel=()=>{drag=null}
 viewport.onpointerup=e=>{
 	const moved=!drag||Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4
 	drag=null
+	if(!moved&&mode==='white')return selectWhite(e)
 	if(moved||mode!=='overlay'||!current())return
 	const box=$('paper').getBoundingClientRect()
 	let distance=14
@@ -64,6 +65,13 @@ viewport.onpointerup=e=>{
 	draw()
 }
 $('inspectRow').onclick=()=>inspect('rowProof')
+$('inspectWhite').onclick=()=>{
+	inspect('whiteProof')
+	if(selected?.whiteProof){
+		region=selected.whiteProof.region
+		show('white')
+	}
+}
 $('inspectSpace').onclick=()=>inspect('spaceProof')
 function inspect(proof){
 	const list=current().graph.heads.filter(h=>h[proof])
@@ -82,11 +90,16 @@ function draw(){
 	const g=current()?.graph
 	const count=g?.heads.filter(h=>h.rowProof).length
 	const spaces=g?.spaceCut?.proposals.length
+	const whiteCount=g?.whiteBand?.proposals.length
+	$('inspectWhite').hidden=!whiteCount
+	if(whiteCount)$('inspectWhite').textContent='Vezi dovada din hârtie ('+whiteCount+') →'
 	$('inspectSpace').hidden=!spaces
 	if(spaces)$('inspectSpace').textContent='Vezi capetele între linii ('+spaces+') →'
 	$('inspectRow').hidden=!count
 	if(count)$('inspectRow').textContent='Vezi capetele traversate de linii ('+count+') →'
 	$('info').textContent=g?g.signals.length+' semnale în graf. Selectează un cap sau un simbol pentru a-i vedea legăturile.':'Încarcă o pagină sau alege un exemplu din V1.'
+	if(mode==='white')return describeWhite()
+	$('hint').textContent='Trage pagina pentru deplasare · Click pe un cap sau simbol'
 	if(!g||mode!=='overlay')return
 	const sign=selected?.paths?selected:null
 	const stems=new Set(sign?g.heads.filter(h=>sign.heads.includes(h.id)).flatMap(h=>h.stems):selected?.stems)
@@ -102,12 +115,15 @@ function draw(){
 		if(g.spaceCut?.unresolved.some(p=>p.head===h.id)){
 			intervals.push('Hârtia separă capul de o singură linie. Poziția rămâne deschisă.')
 		}
-		for(const review of [g.paperRow,g.coreRow,g.spaceCut]){
+		if(g.whiteBand?.unresolved.some(p=>p.head===h.id)){
+			intervals.push('Regiunea albă localizează semnul. Identitatea de cap nu are confirmare independentă.')
+		}
+		for(const review of [g.paperRow,g.coreRow,g.spaceCut,g.whiteBand]){
 			for(const p of review?.conflicts||[])if(p.head===h.id){
 				intervals.push('Conflict cu pozițiile anterioare la pasul '+p.index+'. Propunerea nu a fost aplicată.')
 			}
 		}
-		for(const group of g.spaceCut?.chordOrder.groups||[]){
+		for(const group of g.whiteBand?.chordOrder.groups||[]){
 			if(!group.heads.includes(h.id))continue
 			if(group.conflict){intervals.push('Ordinea capetelor contrazice pozițiile propuse.');continue}
 			for(const {i,j,deltas} of group.pairs){
@@ -120,6 +136,7 @@ function draw(){
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
+			h.whiteProof?'Poziție condiționată '+h.whiteProof.index+' · regiunea albă #'+h.whiteProof.region+' încadrează capul. '+(h.whiteProof.mass!==undefined?'Pată proprie de cerneală.':'Legat prin grindă de capul #'+h.whiteProof.links[0].anchor+'.'):
 			h.spaceProof?.enclosure?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Patru contacte distincte leagă aceeași pată de liniile vecine. Sunt marcate cu galben.':
 			h.spaceProof?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Segmentele turcoaz indică hârtia liberă dintre cap și liniile marcate cu galben.':
 			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
@@ -160,9 +177,10 @@ function draw(){
 		c.arc(x,y,1.8*unit,0,Math.PI*2)
 		c.fill()
 	}
-	if(selected?.spaceProof&&$('heads').checked){
-		for(const p of selected.spaceProof.enclosure?.ports.flat()||[])mark(p,'#ffb300')
-		for(const path of selected.spaceProof.cuts){
+	if((selected?.spaceProof||selected?.whiteProof)&&$('heads').checked){
+		const proof=selected.spaceProof||selected.whiteProof
+		for(const p of proof.enclosure?.ports.flat()||[])mark(p,'#ffb300')
+		for(const path of proof.cuts){
 			for(const [pixels,color] of [[path.paper,'#00b8a2'],[path.row,'#ffb300']]){
 				c.fillStyle=color
 				for(const [x,y] of pixels)c.fillRect(x-unit/2,y-unit/2,1+unit,1+unit)
@@ -190,12 +208,14 @@ function draw(){
 	}
 }
 function show(m){
+	if(m==='white'&&!ready)return
 	mode=m
-	for(const id of ['original','mask','overlay'])$(id).classList.toggle('selected',m===id)
-	$('sheet').getContext('2d').drawImage(m==='mask'||(m==='overlay'&&$('sample').value!=='')?copy:source,0,0)
+	for(const id of ['original','mask','white','overlay'])$(id).classList.toggle('selected',m===id)
+	$('sheet').getContext('2d').drawImage(m==='white'||m==='mask'||(m==='overlay'&&$('sample').value!=='')?copy:source,0,0)
+	if(m==='white')requestWhite()
 	draw()
 }
-for(const id of ['original','mask','overlay'])$(id).onclick=()=>show(id)
+for(const id of ['original','mask','white','overlay'])$(id).onclick=()=>show(id)
 function reset(){
 	controller?.abort()
 	controller=null
@@ -214,6 +234,7 @@ function reset(){
 	draw()
 }
 function convert(){
+	clearWhite()
 	if(!ready)return
 	reset()
 	const cut=+$('threshold').value,dark=$('ink').value==='dark'
@@ -335,6 +356,7 @@ async function rgba(canvas,c){
 }
 async function load(file,auto=false){
 	const id=++loadId
+	clearWhite()
 	ready=false
 	reset()
 	$('status').textContent='Deschid pagina…'

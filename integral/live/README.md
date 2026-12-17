@@ -49,3 +49,16 @@ O deschidere reușită e consemnată în data/int-results, fără datele paginii
   PNG-ul decodat direct. Rezultatul depinde de browser. Dacă VideoFrame nu
   permite citirea RGBA, interfața folosește getImageData, care poate modifica
   valori în unele configurații de protecție a confidențialității.
+
+## Hârtie
+
+Selectează **Hârtie** pentru a calcula regiunile albe independent de citirea
+muzicală. Click într-o regiune pentru a o vedea integral în verde. Inspectorul
+arată aria în pixeli și dacă regiunea atinge marginea paginii. Culorile de
+fundal se repetă. Două zone cu aceeași culoare nu sunt neapărat legate.
+Schimbarea măștii invalidează harta.
+
+Pe exemplul W‑01, după analiză, **Vezi dovada din hârtie** selectează
+regiunea unei propuneri noi și marchează capul cu un cerc roz.
+**Suprapunere** afișează legătura cu pata de cerneală sau cu altă notă.
+Același calcul se aplică și paginilor încărcate de utilizator.

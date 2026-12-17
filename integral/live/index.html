@@ -6,6 +6,7 @@
 	<title>IDSR · Atelier de reconstrucție</title>
 	<link rel="icon" href="data:,">
 	<link rel="stylesheet" href="/style.css">
+	<script defer src="/white-ui.js"></script>
 	<script defer src="/ui.js"></script>
 </head>
 <body>
@@ -26,7 +27,7 @@
 		<div id="pdf" hidden><label>Pagina <input type="number" min="1" value="1" id="page"></label> <button id="go">Arată</button></div>
 		<span class="spacer"></span>
 		<div class="tabs">
-			<button id="original">Original</button><button id="mask">Mască</button><button id="overlay" class="selected">Suprapunere</button>
+			<button id="original">Original</button><button id="mask">Mască</button><button id="white">Hârtie</button><button id="overlay" class="selected">Suprapunere</button>
 		</div>
 	</nav>
 	<div id="viewport">
@@ -35,7 +36,7 @@
 	<footer>
 		<button id="minus" aria-label="Micșorează">−</button><button id="fit" title="Încadrează pagina"></button><button id="plus" aria-label="Mărește">+</button>
 		<span id="dimensions"></span><span class="spacer"></span>
-		<span>Trage pagina pentru deplasare · Click pe un cap sau simbol</span>
+		<span id="hint">Trage pagina pentru deplasare · Click pe un cap sau simbol</span>
 	</footer>
 </section>
 <aside>
@@ -64,6 +65,7 @@
 		<h3>Inspector</h3>
 		<button hidden id="inspectRow"></button>
 		<button hidden id="inspectSpace"></button>
+		<button hidden id="inspectWhite"></button>
 		<p id="info"></p>
 		<div class="notice">Fără verificare după etalon. Marcajele sunt ipoteze. O zonă nemarcată poate conține simboluri omise.</div>
 		<button id="save" disabled>Descarcă rezultatul JSON ↓</button>

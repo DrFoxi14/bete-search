@@ -50,6 +50,7 @@ for(const [i,page] of pages.entries()){
 	check(out.paperRow,require('./paper-row').review(contacts,im,saved.contactPosition),page+'/paper-row')
 	check(out.coreRow,require('./core-row').review(contacts,im,saved.contactPosition,out.paperRow),page+'/core-row')
 	check(out.spaceCut,require('./space-cut').review(contacts,im,saved.contactPosition,out.paperRow,out.coreRow),page+'/space-cut')
+	check(out.whiteBand,require('./white-band').review(contacts,im,saved.contactPosition,out.paperRow,out.coreRow,out.spaceCut),page+'/white-band')
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)

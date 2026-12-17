@@ -3919,3 +3919,52 @@ stabilește corectitudinea pe manuscrise noi.
   `node integral/paper-row-audit.js --core`,
   `node integral/paper-row-audit.js --space` și
   `node integral/page-engine-audit.js --png`.
+
+### Harta hârtiei pe întreaga pagină
+
+`white-map.js` etichetează direct fiecare pixel de hârtie din masca intactă.
+Hârtia comunică prin laturi, cerneala prin laturi sau colțuri. O regiune
+care atinge marginea paginii este deschisă. Analiza nu cere informații
+muzicale și se poate inspecta separat în [atelier](live/README.md).
+
+Pe cele 15 pagini V1, harta cuprinde 87.571.951 de pixeli de hârtie,
+10.679 de regiuni închise și 15 regiuni la margine. Fiecare regiune
+închisă coincide pixel cu pixel cu o față a grafului existent. Câștigul
+vine din verificarea legăturii dintre porțiunile de hârtie observate
+separat lângă un cap.
+
+În `white-band.js`, ambele separări de liniile consecutive trebuie să
+aparțină aceleiași regiuni închise. Verificăm că întreaga regiune rămâne
+între aceleași două linii în cadrul portativului. Pentru fiecare segment
+de pixeli al regiunii ajunge verificarea extremităților, deoarece ecuațiile
+rândurilor sunt afine. Capul plin trebuie sprijinit fie de o masă proprie
+de cerneală, fie de relații reciproce printr-o grindă către un alt cap
+de pe același portativ cu poziție deja unică înaintea acestei treceri.
+Două ipoteze noi nu se pot valida reciproc.
+
+**Ce a infirmat experimentul**
+
+Prima variantă, bazată pe comunicarea zonelor albe, a dat trei poziții
+greșite. După verificarea întregii regiuni și a tipului de cap, 88 de
+poziții coincideau cu referința, dar patru puncte erau pe alte simboluri.
+Unul era pe un steag de optime, unul pe o pauză de optime și două pe pauze
+de pătrime. O regiune albă poate localiza semnul fără să-i stabilească
+identitatea. Cele patru ipoteze inițiale de cap rămân de corectat în
+detectorul de cerneală.
+
+**Rezultate pe V1**
+
+- 18 poziții noi verificate pe opt pagini, dintre care șase cu masă proprie
+  și 12 susținute prin grindă. Se ajunge de la 461 la 479 de poziții unice
+  verificate dintre 2.002 comparabile. Nicio propunere nouă fără referință.
+- 74 de cazuri rămân în `whiteBand.unresolved`. Sunt cele patru confuzii și
+  70 de poziții care coincid cu referința fără confirmarea independentă cerută.
+- Pe copii ale celor 18 cazuri, deschiderea către marginea paginii cu ambele
+  secțiuni locale păstrate identic retrage toate cele 18 propuneri. Umplerea
+  separată a fiecărei zone albe retrage propunerile în toate cele 36 de probe.
+- Verificăm pe datele de explorare V1. Nu deducem o rată de reușită pentru
+  manuscrise noi. O ruptură în cerneală poate schimba conectivitatea globală.
+
+Testele sunt `node integral/white-map-test.js`, `node integral/white-map-audit.js`,
+`node integral/white-band-test.js`, `node integral/white-band-audit.js` și
+`node integral/page-engine-audit.js --png`.

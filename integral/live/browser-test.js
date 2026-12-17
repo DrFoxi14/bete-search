@@ -15,6 +15,18 @@ async function test(){
 		const bytes=(await request).postDataBuffer()
 		const raw=require('../../tools/muscima/png').decodeGray('data/muscima-pp/images/CVC-MUSCIMA_W-40_N-19_D-ideal.png')
 		assert(bytes.equals(Buffer.from(raw.v)),'V1 pixels changed in transit')
+		const {regions,labels}=require('../white-map').mapPaper(raw)
+		await page.locator('#white').click()
+		await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('Selectează o regiune'))
+		assert((await text('info')).includes(regions.filter(r=>!r.border).length+' regiuni închise'))
+		const rect=await page.locator('#paper').boundingBox()
+		for(const border of [true,false]){
+			const cell=regions.filter(r=>r.border===border).sort((a,b)=>b.area-a.area)[0]
+			const k=labels.indexOf(cell.id)
+			await page.mouse.click(rect.x+(k%raw.width+.5)*rect.width/raw.width,rect.y+(Math.floor(k/raw.width)+.5)*rect.height/raw.height)
+			assert((await text('hint')).includes('Regiunea #'+cell.id+' · '),await text('hint'))
+		}
+		await page.locator('#overlay').click()
 		await finish()
 		assert.equal(await page.locator('#save').isEnabled(),true,await text('status'))
 		console.log(await text('counter'),await text('delta'))
@@ -50,6 +62,10 @@ async function test(){
 		assert(found)
 		await page.locator('#inspectSpace').click()
 		assert.match(await text('info'),/hârtia liberă/)
+		await page.locator('#inspectWhite').click()
+		await page.waitForFunction(()=>document.querySelector('#info').textContent.includes('Vezi legăturile'))
+		await page.locator('#overlay').click()
+		assert.match(await text('info'),/regiunea albă/)
 		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-45')))})
 		await finish()
 		for(const [id,message] of [['inspectSpace','Patru contacte'],['inspectRow','Tija se termină']]){
