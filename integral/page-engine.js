@@ -183,6 +183,7 @@ function processPage(graph,im,onStage){
 	review.beamOwner=require('./score-gap-staff').beamOwner(require('./score-review-graph').withWholeOwner(input,review,im),im)
 	review.gapContact=require('./score-gap-staff').gapContact(require('./score-review-graph').withBeamOwner(input,review,im),im)
 	review.gapLedger=require('./score-gap-ledger').review(require('./score-review-graph').withGapContact(input,review,im),im)
+	review.gapChord=require('./score-gap-chord').review(require('./score-review-graph').withGapLedger(input,review,im),im,review.gapLedger)
 	review.flagSync=require('./score-flag-sync').flagSync(r,m,systemBars.model)
 	review.staffOwnership=require('./score-staff-ownership').ownership(r,m,systemBars.model)
 	review.voiceForks=require('./score-voice-forks').forks(m,systemBars.model)

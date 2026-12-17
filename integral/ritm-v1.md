@@ -1829,3 +1829,13 @@ Traseul trebuie să aibă două extremități libere, să încadreze capul în o
 Pe 15 pagini V1 apar șase trasee pe W40, toate confirmate de măștile liniilor și de legăturile cu capetele. Ambele moduri de potrivire păstrează toate liniile anterioare. Acoperirea crește de la 441 la 447 din 717, cu aceleași 201 detecții false. Întreruperea individuală a cernelii retrage toate cele șase propuneri. Testul sintetic include și trasee care trec de partea opusă a capului și refuzul unui contact suplimentar.
 
 După etapa 188 se rulează `node integral/pen-gap-ledger-test.js` și `node integral/score-gap-ledger-audit.js`.
+
+## 190. Acord cu două mase legate de un braț de linie
+
+În interiorul regiunii delimitate de cap și de linia liberă din etapa 189, un braț al capului cunoscut ajunge într-o a doua masă fără gol. Două brațe cu același identificator de trăsătură ies din această masă în părți opuse. Se cer trasee de cerneală de la intrare la ambele brațe. Cele două capete pot forma un acord pe tija comună, cu linia liberă și linia prin masa interioară comune ambelor note. Atribuirea la portativul vecin și interpretarea de acord sunt condiționate. Umplerea capului nou, pozițiile și durata rămân neafirmate.
+
+În proiecția V1, pe W40 cele două capete au corespondentele 278 și 530, tija 544, liniile 364 și 365 și portativul 599. Singura durată locală coincide cu valoarea adnotată pentru ambele note. Întreruperea individuală pe cele patru muchii retrage propunerea. Testul sintetic acoperă 24 de configurații rotite, inversate sau deformate și verifică și refuzul unor brațe fără trăsătură comună.
+
+Pe 15 pagini, capetele cresc de la 2445 la 2446 din 2542 cu aceleași 157 false. Relațiile cap–tijă cresc de la 2422 la 2423 prin segment, păstrând conflictul anterior. Liniile suplimentare cresc de la 447 la 448 cu aceleași 201 false. Toate potrivirile anterioare se păstrează în ambele moduri. Din cele 2446 de capete principale regăsite, 2443 au portativul corect. Cele trei diferențe sunt 27, 132 și 134 pe W40.
+
+După etapa 189 se rulează `node integral/pen-gap-chord-test.js` și `node integral/score-gap-chord-audit.js`.
