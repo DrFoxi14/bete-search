@@ -362,3 +362,9 @@ Testul `node integral/score-sign-ports-test.js` verifică rotații, reflexii, ra
 După signPorts, signLanes verifică primul acord de după semn, inclusiv capetele altor voci care se suprapun în ordinea scrierii. Un singur cap din interval trebuie să traverseze nivelul corpului semnului și să aparțină acordului printr-o legătură reciprocă cu tija. Se cere o notă precedentă sau două bare distincte în amonte și nicio bară intervenită. Pentru un semn exterior se verifică și portativul vecin, fără a sări peste alt portativ. Conflictele rămân neatribuite. Proiecția păstrează portativul inițial în dovadă.
 
 Se rulează `node integral/score-sign-lanes-test.js` și `node integral/score-sign-lanes-audit.js` după auditul signPorts. După `node integral/page-accidentals-audit.js --review`, comanda `node integral/score-sign-cardinality-audit.js` separă semnele distincte de relațiile cu capetele și scrie situațiile multiple în `data/int-results/sign-cardinality.json`.
+
+### Ramuri pe contururile din fața acordului
+
+Etapa loopArms urmează după signLanes. Graful inițial și circuitele de hârtie sunt citite fără modificare. Se verifică prezența cernelii la marginea fiecărei celule, conectivitatea ramurilor și proprietatea reciprocă a capului și tijei. Pentru alternative care folosesc același cap se cere un tip comun și o propunere al cărei suport este inclus în toate celelalte. Conflictele de cerneală între capete blochează asocierea.
+
+După auditul signLanes se rulează `node integral/score-loop-arms-test.js` și `node integral/score-loop-arms-audit.js`. Acesta din urmă verifică și ascunderea simultană. După `node integral/page-accidentals-audit.js --review`, comanda `node integral/score-grid-omission-audit.js --loop-arms` verifică omisiunile individuale.

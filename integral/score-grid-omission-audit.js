@@ -7,17 +7,21 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {pixels}=require('./gap-mass')
-const {review}=require('./score-grid-profile')
+const loop=process.argv.includes('--loop-arms')
+const {review}=loop?require('./score-loop-arms'):require('./score-grid-profile')
 const {reports}=require('../data/int-results/page-accidentals-review.json')
 const totals={}
 for(const page of pages){
-	const input=JSON.parse(fs.readFileSync('data/int-results/integral-sharp-grid/'+page+'.json'))
+	const root='data/int-results/'
+	const stage=loop?'integral-sign-lanes':'integral-sharp-grid'
+	const input=JSON.parse(fs.readFileSync(root+stage+'/'+page+'.json'))
+	const paper=loop&&JSON.parse(fs.readFileSync(root+'score-pen-row-contact/'+page+'.review.json')).paperCircuits
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
 	const {relations:r,res:{graph:g}}=input
 	const {records}=reports.find(t=>t.page===page)
 	const gt=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const marks=gt.nodes.filter(t=>t.cls.startsWith('accidental'))
-	for(const q of review(input,im).claims){
+	if(!loop)for(const q of review(input,im).claims){
 		const ids=q.sources.map(i=>{
 			const source=records.find(t=>t.symbol===i)
 			assert(source.status==='typed'&&source.kind==='diez')
@@ -35,14 +39,14 @@ for(const page of pages){
 		c.hidden++
 		const relations={...r,symbols:r.symbols.filter(s=>s.id!==link.symbol),
 			links:{...r.links,accidentalHead:r.links.accidentalHead.filter(t=>t!==link)}}
-		const {claims}=review({...input,relations},im)
+		const {claims}=loop?review({...input,relations},paper,im):review({...input,relations},im)
 		let count=0
 		for(const q of claims){
 			const pts=q.edges.flatMap(i=>g.edges[i].points).concat(q.masses.flatMap(i=>pixels(g.masses[i])))
 			const matched=marks.filter(t=>pts.some(([x,y])=>maskAt(t,Math.round(x),Math.round(y))))
 			if(q.head!==link.head&&!matched.includes(n))continue
 			count++
-			if(q.head===link.head&&matched.length===1&&matched[0]===n&&n.cls==='accidentalSharp')c.correct++
+			if(q.head===link.head&&matched.length===1&&matched[0]===n&&n.cls==={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalFlat'}[q.kind])c.correct++
 			else c.wrong++
 		}
 		if(!count)c.abstain++

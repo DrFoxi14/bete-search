@@ -101,7 +101,10 @@ function withGridProfile(input,review,im){
 function withSignPorts(input,review,im){
 	return require('./score-sign-ports').project(withGridProfile(input,review,im),review.signPorts)
 }
-function project(input,review,im){
+function withSignLanes(input,review,im){
 	return require('./score-sign-lanes').project(withSignPorts(input,review,im),review.signLanes)
 }
-module.exports={project,withSignPorts,withGridProfile,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-loop-arms').project(withSignLanes(input,review,im),review.loopArms)
+}
+module.exports={project,withSignLanes,withSignPorts,withGridProfile,withSharpGrid,withSplitCells,withCellProfile,withOpposedTails,withPaperOwner,withForkSharp,withRepeatedLoop,withFrameFace,withSystemTrace,withBoundaryHook,withTipPair,withBoundaryBeam,withGapDot,withFoldedMark,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

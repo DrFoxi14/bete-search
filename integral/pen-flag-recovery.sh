@@ -307,9 +307,12 @@ node integral/score-sign-ports-test.js
 node integral/score-sign-ports-audit.js
 node integral/score-sign-lanes-test.js
 node integral/score-sign-lanes-audit.js
+node integral/score-loop-arms-test.js
+node integral/score-loop-arms-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-sign-cardinality-audit.js
 node integral/score-grid-omission-audit.js
+node integral/score-grid-omission-audit.js --loop-arms
 node integral/ink-paper-circuits-test.js
 node integral/ink-paper-circuits-audit.js
 node integral/paper-chord-search-audit.js
