@@ -42,8 +42,8 @@ for(const [i,page] of pages.entries()){
 		if(trace||k==='row-pair'||k==='row-loop')check(g,reference('pen-'+k,page),page+'/'+k)
 	})
 	check(im.v,original,page+'/ink')
-	check(out.graph,reference('pen-return-rail',page),page)
-	const base='score-pen-return-rail/'
+	check(out.graph,reference('pen-shaft-turn',page),page)
+	const base='score-pen-shaft-turn/'
 	check(out.review,read(base+page+".review"),page+"/review")
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {flagSync}=require('./score-flag-sync')
 const root='data/int-results/',read=k=>JSON.parse(fs.readFileSync(root+k+'.json'))
-const stage='pen-return-rail',base='score-'+stage+'/'
+const stage='pen-shaft-turn',base='score-'+stage+'/'
 const stats={pages:0,groups:0,compatible:0,excluded:0,disputed:0}
 assert.equal(pages.length,15)
 for(const page of pages){

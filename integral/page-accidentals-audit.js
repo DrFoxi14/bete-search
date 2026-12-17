@@ -10,7 +10,7 @@ const names={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalF
 const totals={pages:0,reference:0,ownersFound:0,links:0,confirmed:0,typed:0,untyped:0,wrongType:0,wrongOwner:0,unverified:0,duplicate:0}
 const reports=[],missingByClass={}
 for(const page of pages){
-	const dir='data/int-results/integral-pen-return-rail'
+	const dir='data/int-results/integral-pen-shaft-turn'
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,dir,trace)

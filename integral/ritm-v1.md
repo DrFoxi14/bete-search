@@ -1348,3 +1348,23 @@ node integral/score-coexist-audit.js --pen-return-rail --compare-ink
 node integral/page-retention-audit.js pen-rest-assembly pen-return-rail
 sh integral/page-verify.sh
 ```
+
+### Două note cu steag și interpretarea ca ornamente
+
+Pe W07, portativul 4 între barele 12 și 13, două tije continuă dincolo de contactul cu o linie de portativ. O schimbare de primitivă separă traseul tijei de brațul terminal. La celălalt capăt, prima tijă are două ramuri distincte, iar a doua intră într-o masă comună cu ramura steagului. Motorul păstrează dovezile fiecărei ramuri și valorile ritmice alternative. Nu folosește dimensiunea capului pentru a stabili dacă nota este ornament.
+
+Prima versiune grupa ambele ramuri ale steagului dublu într-un singur semnal. Evaluatorul îl asocia cu prima ramură și respingea nivelul. În versiunea actuală, fiecare ramură are propriul semnal, în ordinea contactelor de la capătul liber spre cap. Evaluatorul original confirmă toate cele trei legături, proprietarii și nivelurile. Pe V1, prin segmente și trasee se câștigă două capete mici, două tije, două relații cap–tijă și trei steaguri. Totalul de 2415 relații cap–tijă prin segment privește numai capetele principale. Cele 16 întreruperi individuale ale muchiilor retrag fiecare propunerea corespunzătoare.
+
+Modelul monofonic cu bare extinse are acum șase lecturi pe acest interval. Niciuna nu trece verificarea strictă. Scăderea de la patru la trei lecturi locale unice neconfirmate reflectă eliminarea unei false unicități. Rămân 39 de lecturi locale unice confirmate din 42 și 114 intervale cu o potrivire din 190 ordonabile.
+
+În modelul separat cu două voci disjuncte complete, evenimentele temporizate trebuie să respecte ordinea atacurilor și să păstreze în aceeași voce componentele legate prin grinzi active. O notă izolată cu steag poate preceda următoarea notă a unei voci fără să avanseze timpul scris. Durata interpretată rămâne necunoscută. Pe W07 toate variantele fezabile au 24 de unități în fiecare voce, cu 8 unități per pătrime, iar ambele capete recuperate apar ca ornamente. Două distribuiri ale aceleiași opțiuni includ tipurile, valorile nominale și legăturile cu notele principale din adnotări. Aceasta nu demonstrează identitatea vocilor sau alegerea unică a ancorelor.
+
+Pe W27, portativul 4 între barele 9 și 6, modelul ar cere ca o notă adnotată principală să fie ornament. Acest contraexemplu împiedică promovarea automată a rezultatelor. Pe toate cele 15 pagini, enumerarea independentă verifică 2374 de opțiuni din 59 de intervale și regăsește exact cele 3018 distribuiri ale solverului.
+
+```sh
+node integral/pen-shaft-turn-test.js
+node integral/pen-shaft-turn-audit.js
+node integral/score-ornament-voices-audit.js
+node integral/page-retention-audit.js pen-return-rail pen-shaft-turn
+sh integral/page-verify.sh
+```
