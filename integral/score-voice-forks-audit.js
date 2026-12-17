@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const {forks}=require('./score-voice-forks')
-const read=k=>JSON.parse(fs.readFileSync('data/int-results/score-pen-rest-assembly/'+k+'.json'))
+const read=k=>JSON.parse(fs.readFileSync('data/int-results/score-pen-return-rail/'+k+'.json'))
 const {reports}=read('system-bars-local-audit')
 const pages=require('../data/muscima-pp/splits.json').waves.v1.pages
 const stats={pages:pages.length,sides:0,serial:0,schedules:0,correct:0,wrong:0,reviewCorrect:0,reviewWrong:0}

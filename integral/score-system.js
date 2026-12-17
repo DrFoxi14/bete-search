@@ -1,6 +1,6 @@
 'use strict'
 const {solve,conflict}=require('./score-equations')
-const rowRest=t=>t.source==='pen-row-rest-domain'||t.source==='pen-row-bridge-rest'
+const rowRest=t=>t.source==='pen-return-rail'||t.source==='pen-row-rest-domain'||t.source==='pen-row-bridge-rest'
 const restCounts=new Map([['pauză-doime',0],['pauză-pătrime',0],['pauză-optime',1],['pauză-șaisprezecime',2]])
 const dotKinds=new Set(['punct-ambiguu','punct-pe-contur-ambiguu','punct-pe-ramură-ambiguu'])
 const sorted=a=>[...new Set(a)].sort((a,b)=>a-b)

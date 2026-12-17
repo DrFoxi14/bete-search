@@ -1327,3 +1327,24 @@ node integral/page-retention-audit.js pen-ledger-branch pen-rest-assembly
 node integral/score-flag-domain-audit.js --pen-rest-assembly
 sh integral/page-verify.sh
 ```
+
+### Steag de întoarcere și pauze cu durată disputată
+
+Pe portativul 1 din W43, între barele 1 și 2, tija și ramura steagului se întâlnesc la o bifurcație. Cele două trasee ating aceeași linie de portativ în puncte distincte. La capătul opus, trăsătura se încheie între două contacte cu rânduri consecutive. Ambele moduri de evaluare confirmă capul, tija, legătura lor și steagul de optime. Traseele vizuale rămân în graf.
+
+Masele străbătute de linia centrală au inclus inițial și două puncte și un cap mic. Am testat separat cazul cu o componentă de hârtie închisă, confirmată în imagine. Pe V1 rămân două ipoteze, cu măștile adnotate restWhole și restHalf pe portativele 1 și 5 din W43. În ambele cazuri motorul păstrează două sau patru pătrimi și alternativa neatribuită. Cele 14 întreruperi individuale ale muchiilor folosite retrag propunerile corespunzătoare. Localizarea unei pauze nu îi certifică durata.
+
+În modelul cu bare extinse, între barele 1 și 2 pe W43, portativul 0 admite 64 și 72 de unități. Portativul 1 admite acum și el ambele valori. Dacă ambele steaguri sunt active, rămân 64 de unități în comun, cu 16 per pătrime. Pauza de pe portativul 1 ar trebui să primească două pătrimi. Varianta cu patru pătrimi are suport local și pierde orice suport comun. Referința o etichetează restWhole. Rămân de verificat sensul pauzei, inventarul, vocile și adnotarea. Auditul strict existent nu validează restWhole ca restHalf.
+
+Prima încercare selecta lectura de 64 în lanțul paginii. Verificarea de coexistență a respins-o. Acum alternativele de pauză nejustificate independent păstrează intervalul deschis. În scenariul separat cu durată repetată, lectura condiționată a portativului 0 corespunde referinței, iar cea de pe portativul 1 rămâne neconfirmată. Toate cele 18 intervale acceptate anterior păstrează evenimentele, timpii de atac și duratele. Pe V1 sunt zece grupuri cu steaguri eligibile pentru comparație, șapte cu cel puțin o durată comună. Singura alternativă de pauză exclusă de comparație este cea de patru pătrimi descrisă mai sus.
+
+Lecturile locale cu bare extinse rămân la 114 din 190, iar potrivirile după sincronizarea portativelor cresc de la 103 la 104. Cele patru lecturi locale unice neconfirmate rămân deschise.
+
+```sh
+node integral/pen-return-rail-test.js
+node integral/pen-return-rail-audit.js
+node integral/score-flag-sync-audit.js
+node integral/score-coexist-audit.js --pen-return-rail --compare-ink
+node integral/page-retention-audit.js pen-rest-assembly pen-return-rail
+sh integral/page-verify.sh
+```

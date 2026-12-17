@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const dir='data/int-results/integral-pen-rest-assembly'
+const dir='data/int-results/integral-pen-return-rail'
 function contact(s,b){
 	let adjacent=false
 	for(let y=s.top;y<s.top+s.h;y++)for(let x=s.left;x<s.left+s.w;x++){

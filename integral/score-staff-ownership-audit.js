@@ -7,7 +7,7 @@ const {parse}=require('../tools/muscima/mung')
 const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {ownership}=require('./score-staff-ownership')
-const base='data/int-results/',stage='pen-rest-assembly'
+const base='data/int-results/',stage='pen-return-rail'
 const dir=base+'score-'+stage+'/',graphs=base+'integral-'+stage
 const read=p=>JSON.parse(fs.readFileSync(p+'.json'))
 const counts={conflicts:0,intervals:0,blocked:0,events:0,verifiedEvents:0,verifiedLines:0,equalTime:0}

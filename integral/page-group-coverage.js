@@ -7,7 +7,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {pixels}=require('./gap-mass')
-const stages=['ledger-branch','rest-assembly']
+const stages=['rest-assembly','return-rail']
 const reports=[]
 const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat'}
 function indexSigns(r,g,trace,marks){
