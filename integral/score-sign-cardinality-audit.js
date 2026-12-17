@@ -12,7 +12,7 @@ const counts={marks:0,links:0,matchedMarks:0,matchedLinks:0},shared=[]
 for(const page of pages){
 	const {records,missing}=reports.find(t=>t.page===page)
 	const {nodes,byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
-	const {relations:r}=JSON.parse(fs.readFileSync(root+'integral-loop-arms/'+page+'.json'))
+	const {relations:r}=JSON.parse(fs.readFileSync(root+'integral-double-sharp/'+page+'.json'))
 	const [a,b]=r.frame.d
 	function span(n){
 		let lo=Infinity,hi=-Infinity

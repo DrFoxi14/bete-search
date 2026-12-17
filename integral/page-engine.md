@@ -368,3 +368,9 @@ Se rulează `node integral/score-sign-lanes-test.js` și `node integral/score-si
 Etapa loopArms urmează după signLanes. Graful inițial și circuitele de hârtie sunt citite fără modificare. Se verifică prezența cernelii la marginea fiecărei celule, conectivitatea ramurilor și proprietatea reciprocă a capului și tijei. Pentru alternative care folosesc același cap se cere un tip comun și o propunere al cărei suport este inclus în toate celelalte. Conflictele de cerneală între capete blochează asocierea.
 
 După auditul signLanes se rulează `node integral/score-loop-arms-test.js` și `node integral/score-loop-arms-audit.js`. Acesta din urmă verifică și ascunderea simultană. După `node integral/page-accidentals-audit.js --review`, comanda `node integral/score-grid-omission-audit.js --loop-arms` verifică omisiunile individuale.
+
+### Dublu diez
+
+Etapa doubleSharp urmează după loopArms. În stratul de cerneală, ink-node-path verifică separat continuitatea fiecărui braț între pixelii originali ai nodurilor. În stratul de relații, patru muchii incidente în aceeași joncțiune trebuie să ajungă în patru regiuni distincte în cadrul portativului. Cu două capete libere se cere continuitatea portativului la celelalte două. Cu trei capete libere se admite o joncțiune suplimentară cu două ieșiri, păstrată ca posibil contact comun. În toate cazurile este necesar un singur proprietar compatibil în acord. Proiecția păstrează traseele de cerneală în dovadă, fără a modifica semnalele anterioare sau imaginea.
+
+După auditul loopArms se rulează `node integral/score-double-sharp-test.js` și `node integral/score-double-sharp-audit.js`. Verificările acoperă cadre rotite și reflectate, cruci deformate, portativ comun, acord ambiguu și întreruperea independentă a brațelor. Auditul semnelor și cel al grupurilor folosesc în continuare muchiile originale pentru identificarea măștii.

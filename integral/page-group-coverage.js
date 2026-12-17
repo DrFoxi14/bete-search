@@ -8,9 +8,9 @@ const {parse,maskAt}=require('../tools/muscima/mung')
 const {connected,status}=require('./group-audit')
 const {pixels}=require('./gap-mass')
 const review=process.argv.includes('--review')
-const stages=review?['gap-dot','loop-arms']:['shaft-turn','row-contact']
+const stages=review?['gap-dot','double-sharp']:['shaft-turn','row-contact']
 const reports=[]
-const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat'}
+const classes={becar:'accidentalNatural',diez:'accidentalSharp',bemol:'accidentalFlat','dublu-diez':'accidentalDoubleSharp'}
 function indexSigns(r,g,trace,marks){
 	const heads=new Map(trace.heads),links=new Map()
 	for(const q of r.links.accidentalHead){

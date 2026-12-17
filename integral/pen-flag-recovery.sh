@@ -309,6 +309,8 @@ node integral/score-sign-lanes-test.js
 node integral/score-sign-lanes-audit.js
 node integral/score-loop-arms-test.js
 node integral/score-loop-arms-audit.js
+node integral/score-double-sharp-test.js
+node integral/score-double-sharp-audit.js
 node integral/page-accidentals-audit.js --review
 node integral/score-sign-cardinality-audit.js
 node integral/score-grid-omission-audit.js

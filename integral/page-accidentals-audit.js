@@ -6,12 +6,12 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {pixels}=require('./gap-mass')
-const names={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalFlat'}
+const names={diez:'accidentalSharp',becar:'accidentalNatural',bemol:'accidentalFlat','dublu-diez':'accidentalDoubleSharp'}
 const totals={pages:0,reference:0,ownersFound:0,links:0,confirmed:0,typed:0,untyped:0,wrongType:0,wrongOwner:0,unverified:0,duplicate:0}
 const review=process.argv.includes('--review')
 const reports=[],missingByClass={}
 for(const page of pages){
-	const dir='data/int-results/integral-'+(review?'loop-arms':'pen-row-contact')
+	const dir='data/int-results/integral-'+(review?'double-sharp':'pen-row-contact')
 	const {relations:r,res:{graph:g}}=JSON.parse(fs.readFileSync(dir+'/'+page+'.json'))
 	const trace={}
 	evalPage(page,dir,trace)
@@ -59,7 +59,7 @@ for(const page of pages){
 		totals[record.status]++
 	}
 	const missing=[...reference].filter(k=>!confirmed.has(k))
-	const signs=r.symbols.filter(s=>['diez','becar','bemol','becar-sau-diez','alterație-nedeterminată'].includes(s.kind))
+	const signs=r.symbols.filter(s=>['dublu-diez','diez','becar','bemol','becar-sau-diez','alterație-nedeterminată'].includes(s.kind))
 		.map(s=>({id:s.id,pts:samples(s)}))
 	const gaps=missing.map(key=>{
 		const [id,owner]=key.split('/').map(Number),mark=byId.get(id)
