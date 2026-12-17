@@ -2355,3 +2355,13 @@ Proiecția condițională păstrează portativul și toate traseele. Într-un de
 Toate cele 197 de înregistrări vechi coincid individual. W05 #522 este un bemol al cărui nivel intersectează cerneala capului. W37 #548 este un becar reutilizat. W40 #468 este un diez în fața a trei capete pe două tije. Cele șapte semne ale etapei de componente izolate, inclusiv cele patru anterioare, coincid integral cu măștile și relațiile de referință. Zero tipuri sau proprietari greșiți, duplicate sau legături neverificate. Rămân 119 legături absente și șase tipuri nerezolvate. Cele 45 de comparații ale solverului și inventarul duratelor rămân identice. Exportul nu se schimbă.
 
 Dintre 96 de relații de becar, 55 au tip și cap corecte, cinci au doar capul corect, 28 nu au semn localizat, șapte nu au cap și una este deschisă. La W40 #480 trăsăturile depășesc intersecțiile, producând patru capete libere. La W40 #501 capetele de note și tija reciprocă sunt atribuite unor portative diferite. Numărul de capete libere descrie o variantă de desen, nu definește identitatea unui becar. Nu deducem tipul sau vocea prin simpla asemănare.
+
+### Etapa 232 — Portativul capetelor dintr-un grup cu grinzi
+
+Pe cele 15 pagini, 48 dintre cele 2.405 tije cu capete au cel puțin un cap atribuit altui portativ decât tija. Parcurgerea reciprocă a tuturor legăturilor tijă–grindă și tijă–cap din graf găsește 22 de astfel de tije în 12 grupuri cu acord unanim al capetelor detectate. Portativul comun este folosit doar pentru căutarea proprietarului unei alterații izolate. Grafurile originale, pozițiile și ritmul se păstrează.
+
+Pe W40 #501 becarul se leagă de capul #298. Masca coincide integral. Cele 200 de înregistrări anterioare rămân identice, inclusiv identificatorii. Proiecția ajunge la 201/319 relații și 195/319 cu tip corect. Rămân 118 relații absente, șase tipuri deschise, zero duplicate, zero proprietari sau tipuri greșite. Grupurile structural complete rămân 375/471. Cele 45 de comparații de rezolvare și inventarul duratelor coincid.
+
+Patru schimbări de portativ și două întreruperi ale legăturilor cu grinda retrag fiecare asocierea și invalidează dovada anterioară. O primă versiune renumerota diezul #468. Rezultatele care depind de consens se adaugă acum la final.
+
+Unanimitatea este relativă la graful detectat. Referința arată și un al treilea cap #471 pe tija #184 a becarului, absent din graf. Acesta nu intră în rezultatele etapei. Nici portativul unei voci, nici completitudinea unui acord nu se pot deduce doar din această verificare.

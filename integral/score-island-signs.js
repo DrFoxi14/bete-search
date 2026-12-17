@@ -1,6 +1,7 @@
 'use strict'
 const {islands,inspect}=require('./ink-islands')
 const {owner}=require('./score-sharp-grid')
+const {forSigns}=require('./beam-head-staff')
 const ends=e=>[e.a,e.b]
 function shape(g,b,frame,holes){
 	const coord=([a,c])=>p=>a*p.x+c*p.y
@@ -102,13 +103,23 @@ const same=(a,b)=>a.length===b.length&&a.every(i=>b.includes(i))
 function reusable(s,b){
 	return s.kind==='semn-nedecis'&&same(s.edges||[],b.edges)&&same(s.masses||[],b.masses)
 }
+function groupsFor(r,m,evidence){
+	const ids=m.column||[m.head]
+	const stems=new Set(ids.map(i=>r.heads.find(h=>h.id===i)?.stems[0]))
+	return [...stems].filter(i=>evidence.has(i)).map(i=>evidence.get(i))
+}
 function review(input,im){
 	const {relations:r,res:{graph:g}}=input
 	const {groups,labels}=islands(g,im)
 	const rows=new Set(r.staves.flatMap(t=>t.rows.flatMap(y=>y.lineIds)))
-	const supports=require('./chord-ink-search').supports(g,r)
-	for(const [id,m] of supports)if(!m||m.runs.some(([y,x,z])=>im.v.subarray(y*im.width+x,y*im.width+z+1).includes(0)))supports.delete(id)
-	const open=[],extra=[]
+	const {view,evidence}=forSigns(r)
+	function intact(graph){
+		const masses=require('./chord-ink-search').supports(g,graph)
+		for(const [id,m] of masses)if(!m||m.runs.some(([y,x,z])=>im.v.subarray(y*im.width+x,y*im.width+z+1).includes(0)))masses.delete(id)
+		return masses
+	}
+	const supports=intact(r),extended=evidence.size?intact(view):supports
+	const open=[],extra=[],grouped=[]
 	for(const b of groups){
 		if(b.border||b.split||!b.edges.length||b.masses.length>1||b.edges.some(i=>g.edges[i].lineIds.some(j=>rows.has(j))))continue
 		const used=r.symbols.filter(s=>overlap(s,b))
@@ -125,15 +136,26 @@ function review(input,im){
 		let matches=r.staves.map(st=>owner(r,st,body.ink,core)).filter(Boolean)
 		if(!matches.length)matches=r.staves.map(st=>owner(r,st,body.ink,core,supports)).filter(Boolean)
 		if(!matches.length)matches=r.staves.map(st=>owner(r,st,body.ink,core,supports,true)).filter(Boolean)
+		if(!matches.length&&evidence.size){
+			for(const column of [false,true]){
+				matches=r.staves.map(st=>owner(view,st,body.ink,core,extended,column)).filter(Boolean)
+				if(matches.length)break
+			}
+			for(const m of matches)m.groups=groupsFor(r,m,evidence)
+		}
 		if(matches.length!==1)continue
 		if(used.length&&used[0].staff!==matches[0].staff)continue
 		const q={...sign,...matches[0],edges:b.edges,masses:b.masses,seed:b.seed,size:b.size}
 		if(used.length)q.reuse=used[0].id
-		if(b.masses.length||used.length||q.column||q.headInk!==undefined)extra.push(q)
+		if(q.groups)grouped.push(q)
+		else if(b.masses.length||used.length||q.column||q.headInk!==undefined)extra.push(q)
 		else open.push(q)
 	}
 	const claims=open.filter(q=>!open.some(t=>t!==q&&t.head===q.head))
 	claims.push(...extra.filter(q=>!open.some(t=>t.head===q.head)&&!extra.some(t=>t!==q&&t.head===q.head)))
+	// Append group-dependent results last so they cannot renumber earlier symbols.
+	claims.push(...grouped.filter(q=>![...open,...extra].some(t=>t.head===q.head)&&
+		!grouped.some(t=>t!==q&&t.head===q.head)))
 	return {claims,conditional:true,reconstructed:false}
 }
 function project(input,trial){
@@ -142,11 +164,18 @@ function project(input,trial){
 	let id=Math.max(-1,...symbols.map(t=>t.id))+1
 	for(const proof of trial.claims){
 		const {head,stem,staff,kind,edges,masses}=proof
+		let sourceGraph=r
+		if(proof.groups){
+			const {view,evidence}=forSigns(r)
+			if(!proof.groups.length||JSON.stringify(groupsFor(r,proof,evidence))!==JSON.stringify(proof.groups))
+				throw Error('Stale staff consensus')
+			sourceGraph=view
+		}
 		if(!['diez','becar','bemol'].includes(kind)||!edges.length||
 			(masses.length&&!(masses.length===1&&((proof.via==='compact'&&kind==='becar')||
 				(proof.via==='compact-crossings'&&kind==='diez'))))||
 			!r.heads.some(t=>t.id===head&&t.staff===staff&&t.stems.length===1&&t.stems[0]===stem)||
-			!r.stems.some(t=>t.id===stem&&t.staff===staff&&t.heads.includes(head))||
+			!sourceGraph.stems.some(t=>t.id===stem&&t.staff===staff&&t.heads.includes(head))||
 			accidentalHead.some(t=>t.head===head||t.symbol===proof.reuse)||
 			symbols.some(t=>t.id!==proof.reuse&&overlap(t,proof)))
 			throw Error('Stale island sign')
