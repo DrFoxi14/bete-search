@@ -16,7 +16,9 @@ for(const page of pages){
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
 	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
 	const final=read('integral-pen-branch-repeat/'+page),r=final.relations
-	const result=reconcile(responses,r,read('score-pen-branch-repeat/'+page+'.systemBars'))
+	const system=read('score-pen-branch-repeat/'+page+'.systemBars')
+	const result=reconcile(responses,r,system)
+	result.voiceForks=require('./score-voice-forks').forks(read('score-pen-branch-repeat/'+page+'.fill'),system.model)
 	result.crossing=require('./score-crossing-review').crossingReview(final,im,read('score-pen-branch-repeat/'+page+'.fill'))
 	counts.pages++
 	for(const q of result.requests){

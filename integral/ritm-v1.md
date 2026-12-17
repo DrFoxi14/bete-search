@@ -1165,3 +1165,16 @@ node integral/page-retention-audit.js pen-pocket-rim pen-branch-repeat
 ```
 
 Cele patru intervale care trec de la zero la o singură lectură uniformă greșită sunt toate pe W43. Pe portativul 2 sunt 7–9, 9–25 și 25–26. Pe portativul 3 este 9–25. Numai pentru primul există acum o potrivire locală. Nu am exclus aceste intervale din evaluare. În modul cu bare extinse, potrivirile uniforme rămân 55/183 și cele paralele cresc de la 96 la 97. Pen Test C++ rulat separat cu `node test/pentest.js` raportează 86 din 86 la `m.onest`. Acest test nu acoperă alegerea dintre ipotezele JavaScript ale grafului Integral.
+
+### Voci care se despart și se reunesc în interiorul măsurii
+
+În modelul cu bare extinse, fiecare lectură locală păstrează ordinea atacurilor și toate evenimentele. Un eveniment comun avansează ambele ceasuri o singură dată când sunt sincronizate. La despărțire se avansează ceasul rămas în urmă sau oricare dintre cele două la egalitate. Evenimentele separate din aceeași componentă de grinzi active rămân pe aceeași voce. Aceste ipoteze exclud unele partituri reale, de exemplu cele cu mai mult de două voci sau cu grinzi între voci. Nu se introduc pauze pentru a egaliza ceasurile.
+
+Cele 2 979 de lecturi seriale se păstrează printre 17 148 de distribuiri pe 183 de intervale ordonabile. În modelul cu durată uniformă pe grup, 34 de intervale aveau o singură interpretare, 20 conforme și 14 greșite. Distribuirile suplimentare arată alternative pentru 7 din cele 14 greșite și pentru 5 dintre cele 20 conforme. Rămân 7 interpretări greșite nesemnalate de acest control. Pe W43 sunt semnalate toate cele patru cazuri apărute la etapa precedentă. Grupul admite acum 64, 76, 80, 92 și 96 de unități. Acest rezultat indică ambiguitate, fără să confirme vreuna dintre durate. Evaluarea locală separată cu 43 de interpretări unice nu se schimbă.
+
+Verificarea prin enumerare independentă acoperă 378 de configurații mici. Auditul V1 recalculează momentele atacurilor și propagă apartenența la voci prin incidențele active. Verifică fiecare avertizare prin comparația alegerilor și a timpilor de atac, indiferent de numele vocilor.
+
+```sh
+node integral/score-voice-forks-test.js
+node integral/score-voice-forks-audit.js
+```

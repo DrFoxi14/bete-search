@@ -170,6 +170,8 @@ node integral/pen-flag-bundle-audit.js --pen-flag-bundle
 node integral/pen-flag-inventory.js
 node integral/score-contour-review-test.js
 node integral/score-contour-review-audit.js
+node integral/score-voice-forks-test.js
+node integral/score-voice-forks-audit.js
 node integral/score-crossing-review-test.js
 node integral/score-crossing-review-audit.js
 node integral/score-parallel-beam-audit.js --pen-branch-repeat

@@ -82,3 +82,7 @@ Când există o singură atribuire a unui steag în locul unei note concurente, 
 | W47 | 24 | 9 | 1 | 6 |
 | W48 | 8 | 12 | 1 | 10 |
 | Total | 376 | 235 | 110 | 176 |
+
+## Verificarea polifoniei locale
+
+În `review.voiceForks`, fiecare element din `sides` corespunde unui interval din modelul cu bare extinse. Pentru fiecare durată totală, `choices` conține perechi formate din indicele opțiunii și distribuirea evenimentelor în ordine. Litera `s` marchează un eveniment comun, iar cifrele `0` și `1` desemnează vocile separate. În `groups`, lista `common` indică duratele compatibile cu toate intervalele grupului. Lista `reviews` semnalează interpretările uniforme anterior unice care au alternative. Numărul de alternative include distribuiri diferite care pot produce aceiași timpi de atac. Absența unui avertisment nu certifică lectura. [Rezultate și limite](ritm-v1.md#voci-care-se-despart-și-se-reunesc-în-interiorul-măsurii).
