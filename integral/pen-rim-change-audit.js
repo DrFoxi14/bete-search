@@ -5,8 +5,10 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
-const {candidates,apply}=require('./pen-rim-stem')
-const stages=require('./pen-flag-stages').pair('pen-rim-stem')
+const stage=process.argv[2]||'pen-rim-stem'
+assert(['pen-rim-stem','pen-pocket-rim'].includes(stage))
+const {candidates,apply}=require('./'+stage)
+const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))

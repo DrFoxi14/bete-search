@@ -1115,3 +1115,11 @@ Dintre cele 22 de note întregi, 19 sunt localizate fără tijă. Una lipsește 
 Pe W46, pen-rim-stem retrage tija 67 din graful activ. Segmentul este adnotat drept parte din capul 53. Cele două capete ale traseului apar pe aceeași regiune închisă, unul continuă pe margine fără ieșire, iar prin celălalt trece rândul. Oricare dintre cele cinci întreruperi ale dovezii anulează corecția. Interpretarea anterioară se păstrează în semnal și în lista de evenimente retrase. Nu există două bare care să delimiteze aici un interval. Durata rămâne neatribuită.
 
 Pe V1 dispar o tijă falsă și o legătură neverificabilă. Potrivirile individuale ale capetelor, tijelor și grinzilor se păstrează. Rezultatele celor nouă comparații ritmice coincid, inclusiv 104 lecturi locale compatibile cu bare extinse. Verificări prin `node integral/pen-rim-stem-test.js` și `node integral/pen-rim-change-audit.js`.
+
+### Contur comun cu o masă între două rânduri
+
+Pen-pocket-rim retrage tija 220 pe W46. Două trasee distincte se reunesc prin aceeași masă de cerneală. La extremități, ramurile exterioare continuă pe rânduri consecutive. Cele șase întreruperi separate anulează propunerea. Semnalul păstrează umplerea inițială și alternativa ei, iar evenimentul retras păstrează ambele durate posibile. Între barele 4 și 3 rămân alte probleme de apartenență. Nu se atribuie automat o durată.
+
+Pe V1 sunt acum 21 din 22 de note întregi localizate fără tijă. Dintre ele, 20 sunt citite ca goale. Capul 244 de pe W46 păstrează o alternativă de umplere. Tija falsă retrasă coincide cu masca adnotării 209. Toate cele nouă comparații ritmice păstrează potrivirile anterioare. Verificări prin `node integral/pen-pocket-rim-test.js` și `node integral/pen-rim-change-audit.js pen-pocket-rim`.
+
+Pe W40, adnotarea 308 nu are legătură cu tija 176 deși măștile lor au 141 de pixeli comuni. Capetele 309 și 310 sunt legate de aceeași tijă și au 13 și respectiv zero pixeli comuni cu ea. Toate cele trei capete trimit la grinda 249. Legătura prezisă 57–60 rămâne greșită în criteriul strict. Suprapunerea nu decide singură apartenența.

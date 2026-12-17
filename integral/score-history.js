@@ -4,8 +4,8 @@ function explain(r,strict,fill,history,keepPrevious=true,hasTurns=true){
 	const result=evidence(strict,fill),retired=[]
 	if(keepPrevious){
 		if(hasTurns){
-			for(const t of r.signals.filter(t=>t.source==='pen-rim-stem')){
-				const event=history('pen-exterior-contour').find(e=>e.stem===t.proof.stem)
+			for(const t of r.signals.filter(t=>t.source==='pen-rim-stem'||t.source==='pen-pocket-rim')){
+				const event=history(t.source==='pen-pocket-rim'?'pen-rim-stem':'pen-exterior-contour').find(e=>e.stem===t.proof.stem)
 				if(!event||!event.heads.includes(t.proof.head))throw Error('Missing competing rim stem')
 				retired.push({head:t.proof.head,event})
 			}
