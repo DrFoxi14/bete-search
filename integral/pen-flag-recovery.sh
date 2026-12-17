@@ -273,6 +273,8 @@ node integral/pen-isolated-owner-test.js
 node integral/score-isolated-owner-audit.js
 node integral/pen-crossed-fill-test.js
 node integral/score-crossed-fill-audit.js
+node integral/pen-folded-mark-test.js
+node integral/score-folded-mark-audit.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js
 node integral/score-header-review-audit.js --prefix

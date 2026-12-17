@@ -1888,3 +1888,13 @@ Un cap aparent plin și unul gol împart o singură tijă. În masa primului cap
 Pe W27 și W47, două astfel de grupuri se suprapun unor diezi. Acesta este rezultatul comparației cu adnotările. Nu se certifică tipul semnului sau proprietarul alterației. Pe V1, capetele false scad de la 150 la 146, tijele false de la 154 la 152 și liniile suplimentare false de la 201 la 199. Nu se pierde nicio asociere de referință în ambele moduri de potrivire. Auditul întrerupe zece muchii, iar testul sintetic verifică 24 de configurații și excluderea rândurilor.
 
 După etapa 193 se rulează `node integral/pen-crossed-fill-test.js` și `node integral/score-crossed-fill-audit.js`.
+
+## 195. Traseu cu două traversări și ramură liberă
+
+Traseul pornește dintr-un capăt liber, traversează un rând, trece prin extremitatea presupusei tije și continuă până la o nouă traversare pe rândul vecin. Se verifică ambele continuări ale rândurilor și ramura fără continuare de la nodul următor. Interpretarea de pauză de pătrime folosește porțiunea comună cu rândul. Solverul păstrează separat nota inițială și pauza chiar dacă au același număr de unități. Ecuația duratelor nu decide identitatea evenimentului.
+
+Pe W27 toate eșantioanele celor șase muchii ale semnului apar în masca pauzei de pătrime 370. Pe V1 capetele false scad de la 146 la 145 și tijele false de la 152 la 151. Ambele moduri păstrează asocierile de referință. Nouă întreruperi separate retrag propunerea pe graful fixat, iar testul sintetic verifică 24 de configurații.
+
+W27 este prima pagină cu toate cele 154 de capete principale regăsite și zero capete false în proiecția de revizuire. Sunt 153 legături cap–tijă prin segment, 154 prin traseu. Pentru tija 121, segmentul drept trece doar parțial prin masca tijei 273. Rămân 11 umpleri ambigue, o grindă și un punct lipsă. Grinda de referință 330 are o singură incidență adnotată, deși traseul comun cu rândul exterior ajunge la două tije. Aceste constatări nu certifică reconstrucția întregii pagini.
+
+După etapa 194 se rulează `node integral/pen-folded-mark-test.js` și `node integral/score-folded-mark-audit.js`.

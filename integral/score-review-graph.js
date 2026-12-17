@@ -50,7 +50,10 @@ function withStaffBridge(input,review,im){
 function withIsolatedOwner(input,review,im){
 	return require('./score-isolated-owner').project(withStaffBridge(input,review,im),review.isolatedOwner)
 }
-function project(input,review,im){
+function withCrossedFill(input,review,im){
 	return require('./score-crossed-fill').project(withIsolatedOwner(input,review,im),review.crossedFill)
 }
-module.exports={project,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-folded-mark').project(withCrossedFill(input,review,im),review.foldedMark)
+}
+module.exports={project,withCrossedFill,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

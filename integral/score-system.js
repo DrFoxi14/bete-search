@@ -266,9 +266,9 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 			choices[0].reading='rest'
 			choices.push({reading:'unassigned',count:0,flag:0,d:0,hollow:false})
 		}
-		if(t.source==='pen-turn'||t.source==='pen-rest-ports'||t.source==='pen-quarter-fork'&&t.competingNote){
+		if(t.source==='pen-turn'||t.source==='pen-folded-mark'||t.source==='pen-rest-ports'||t.source==='pen-quarter-fork'&&t.competingNote){
 			const saved=r.signals.find(q=>q.source===t.source&&q.symbol===t.id)?.prior
-			const prior=t.source==='pen-rest-ports'&&saved?{head:saved.heads[0],stem:saved.stems[0],signals:saved.signals}:saved
+			const prior=(t.source==='pen-rest-ports'||t.source==='pen-folded-mark')&&saved?{head:saved.heads[0],stem:saved.stems[0],signals:saved.signals}:saved
 			// Compile the competing isolated note in its original context.
 			// Both readings occupy one event, even when their ticks agree.
 			if(prior&&prior.head.staff===t.staff&&prior.stem.staff===t.staff&&
