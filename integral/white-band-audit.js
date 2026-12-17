@@ -9,7 +9,7 @@ const {review}=require('./white-band')
 const {cut}=require('./space-cut')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
-const stats={pages:0,comparable:0,prior:0,verified:0,mass:0,linkOnly:0,terminal:0,anchorMass:0,tipCuts:0,anchorCuts:0,unresolved:0,unresolvedCorrect:0,
+const stats={pages:0,comparable:0,prior:0,verified:0,mass:0,linkOnly:0,crossings:0,neighbors:0,islands:0,terminal:0,anchorMass:0,tipCuts:0,anchorCuts:0,unresolved:0,unresolvedCorrect:0,
 	unmatched:[],conflicts:0,opened:0,cuts:0,intervals:0,unique:0}
 for(const page of pages){
 	const input=read(src+'/'+page),prior=read(root+'score-pen-row-contact/'+page+'.review').contactPosition
@@ -76,7 +76,42 @@ for(const page of pages){
 		assert(!opened.unresolved.some(t=>t.head===p.head))
 		stats.opened++
 		if(p.mass!==undefined)stats.mass++
-		else if(p.terminal){
+		else if(p.crossing){
+			const {tip,route,contact,row,path}=p.crossing,g=input.res.graph
+			assert(g.nodes[tip].degree===1&&route.length>=2&&path.length)
+			assert(path.every(([x,y])=>im.v[y*im.width+x]))
+			assert([g.edges[row].a,g.edges[row].b].includes(contact))
+			let node=tip
+			for(const id of route){
+				const edge=g.edges[id]
+				assert(edge.a===node||edge.b===node)
+				if(id===route.at(-1))assert.equal(node,contact)
+				node=edge.a===node?edge.b:edge.a
+			}
+			const remove={...im,v:im.v.slice()}
+			for(const [x,y] of g.nodes[contact].pixels)remove.v[y*im.width+x]=0
+			const other=require('./white-crossing').crossing(input,remove,h,p)
+			assert(!other||other.contact!==contact)
+			stats.crossings++
+		}else if(p.island){
+			const {isolatedSite}=require('./white-island')
+			const atlas=require('./white-map').mapPaper(im)
+			const r=input.relations
+			assert.deepEqual(isolatedSite(input,im,atlas,h,p),p.island)
+			const twin={...h,id:-1}
+			assert(!isolatedSite({...input,relations:{...r,heads:[...r.heads,twin]}},im,atlas,h,p))
+			assert(!isolatedSite(input,im,atlas,{...h,stems:[]},p))
+			if(p.island.adjacent!==undefined){
+				const {row,tip,adjacent}=p.island
+				assert.notEqual(adjacent,p.region)
+				assert.equal(input.res.graph.nodes[tip].degree,1)
+				const altered={...im,v:im.v.slice()}
+				for(const [x,y] of input.res.graph.nodes[tip].pixels)altered.v[y*im.width+x]=0
+				assert(!isolatedSite(input,altered,atlas,h,p))
+				assert(input.res.graph.edges[row].lineIds.some(id=>p.cuts.some(c=>c.line===id)))
+				stats.neighbors++
+			}else stats.islands++
+		}else if(p.terminal){
 			const {tip,route,contact,path}=p.terminal,g=input.res.graph
 			assert(g.nodes[tip].degree===1&&route.length&&path.length)
 			assert(path.every(([x,y])=>im.v[y*im.width+x]))

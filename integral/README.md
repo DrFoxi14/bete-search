@@ -4006,3 +4006,53 @@ măsoară reușita pe autori noi.
 Verificări prin `node integral/white-terminal-test.js`,
 `node integral/white-band-test.js`, `node integral/white-band-audit.js`
 și `node integral/page-engine-audit.js --png`.
+
+### Insule de cerneală și tije care traversează linia
+
+Din cele 45 de cazuri rămase, 12 puncte aparțin unor componente de
+cerneală înconjurate complet de hârtia aceluiași spațiu. În
+`white-island.js` urmărim cerneala în opt direcții și hârtia în patru.
+O insulă trebuie să conțină un singur candidat, asociat reciproc și unic
+cu o tijă în graful anterior. Verificăm separat că o ramură a tijei
+întâlnește una dintre cele două linii în cerneala originală. Patru cazuri
+îndeplinesc condițiile. În celelalte opt graful arată contacte cu alte
+linii. Chiar și în cele patru cazuri acceptate, asocierea insulei cu
+tija rămâne o ipoteză. Inspectorul marchează conturul fără a uni punctele.
+
+În `white-crossing.js` urmărim un capăt liber exterior spațiului, prin
+joncțiunea cu linia, pe o altă muchie a aceleiași tije. De acolo trebuie
+să ajungem prin cerneală la punctul capului în interiorul spațiului,
+fără a trece prin punctul altui cap. Trei cazuri suplimentare trec acest
+test. O intersecție accidentală poate totuși produce aceeași topologie.
+
+V1 ajunge la 515 din 2.002 poziții comparabile, condiționate de
+identificările anterioare. Cele 54 de propuneri din hârtie coincid cu
+referința. Rămân 38 de cazuri în această analiză, dintre care 34 coincid
+cu pozițiile de referință, iar patru sunt localizări false preexistente.
+Numărul de note detectate și conținutul muzical exportat rămân neschimbate.
+
+`node integral/white-boundary-test.js` verifică rotații, reflexii,
+întreruperi și schimbarea identității ramurii. Pe V1,
+`node integral/white-band-audit.js` verifică 54 de deschideri spre
+exterior, 108 umpleri de goluri și pierderea dovezilor dacă se elimină
+joncțiunea sau se introduce un al doilea candidat pe insulă.
+
+### Două regiuni cu o muchie comună
+
+În `white-neighbor.js` testăm separat cele opt insule fără o joncțiune
+directă observată pe liniile spațiului. Căutăm o singură regiune albă
+închisă cu o muchie de portativ comună și o ramură a tijei pe contur.
+Ambele regiuni trebuie să coincidă pixel cu pixel cu harta hârtiei.
+Pe ramurile comune tijei și conturului cerem un singur capăt liber
+susținut de cerneală. Cinci poziții suplimentare trec această verificare.
+Regiunea portocalie din inspector arată vecinătatea. Dacă mai mulți
+candidați au aceeași vecinătate, aceasta nu stabilește cui îi aparține
+tija. Legătura rămâne neverificată și nu se adaugă nicio notă.
+
+Pe cele 15 pagini V1, 520 din 2.002 poziții au acum o singură variantă
+în analiza condiționată. Cele 59 de propuneri din hârtie coincid cu
+referința și dispar în cele 59 de deschideri și 118 umpleri ale golurilor.
+Rămân 33 de cazuri în această analiză, dintre care 29 coincid cu
+referința și patru sunt localizări false. `node integral/white-neighbor-test.js`
+verifică și pierderea muchiei comune, o regiune incompletă și ambiguitatea
+produsă de două capete libere.

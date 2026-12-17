@@ -11,10 +11,12 @@ function paintWhite(){
 	const image=c.createImageData(source.width,source.height)
 	const {labels,border}=whiteMap
 	const palette=[[218,239,235],[235,225,249],[251,232,205],[209,230,252]]
+	const adjacent=selected?.whiteProof?.region===region?selected.whiteProof.island?.adjacent:undefined
+	const peach=[255,175,115]
 	const ink=[18,39,42],open=[243,246,244],focus=[35,217,172]
 	for(let i=0;i<labels.length;i++){
 		const id=labels[i]
-		const color=id<0?ink:id===region?focus:border[id]?open:palette[id%palette.length]
+		const color=id<0?ink:id===region?focus:id===adjacent?peach:border[id]?open:palette[id%palette.length]
 		const k=4*i
 		image.data[k]=color[0]
 		image.data[k+1]=color[1]
@@ -70,5 +72,5 @@ function describeWhite(){
 		c.arc(selected.x,selected.y,Math.max(9,6/scale),0,2*Math.PI)
 		c.stroke()
 	}
-	$('info').textContent=(area.length-open)+' regiuni închise · '+open+' la margine. Culorile se repetă. Verde indică regiunea selectată.\n'+description+((selected?.whiteProof&&selected.whiteProof.region===region)?'\nCap #'+selected.id+' · spațiul '+((selected.whiteProof.index+1)/2)+' · ipoteză. Vezi legăturile în Suprapunere.':'')
+	$('info').textContent=(area.length-open)+' regiuni închise · '+open+' la margine. Culorile se repetă. Verde indică regiunea selectată.\n'+description+((selected?.whiteProof&&selected.whiteProof.region===region)?'\nCap #'+selected.id+' · spațiul '+((selected.whiteProof.index+1)/2)+' · ipoteză. '+(selected.whiteProof.island?.adjacent!==undefined?'Portocaliu indică regiunea vecină cu vârful tijei. Asocierea rămâne neverificată. ':'')+'Vezi legăturile în Suprapunere.':'')
 }

@@ -83,6 +83,36 @@ async function test(){
 		await page.waitForFunction(()=>document.querySelector('#info').textContent.includes('Vezi legăturile'))
 		await page.locator('#overlay').click()
 		assert.match(await text('info'),/capăt liber/)
+		async function inspectBand(message){
+			const button=page.locator('#inspectWhite')
+			const n=Number((await button.innerText()).match(/\d+/)[0])
+			for(let i=0;i<n;i++){
+				await button.click()
+				await page.locator('#overlay').click()
+				if((await text('info')).includes(message))return
+			}
+			assert.fail(message)
+		}
+		await inspectBand('traversează linia')
+		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-04')))})
+		await finish()
+		await inspectBand('Insula roz')
+		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-37')))})
+		await finish()
+		await page.locator('#inspectWhite').click()
+		await page.waitForFunction(()=>document.querySelector('#info').textContent.includes('Portocaliu'))
+		const colors=await page.evaluate(()=>{
+			const c=document.querySelector('#sheet'),v=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+			let green=0,orange=0
+			for(let i=0;i<v.length;i+=4){
+				if(v[i]===255&&v[i+1]===175&&v[i+2]===115)orange++
+				if(v[i]===35&&v[i+1]===217&&v[i+2]===172)green++
+			}
+			return {orange,green}
+		})
+		assert(colors.orange&&colors.green)
+		await page.locator('#overlay').click()
+		assert.match(await text('info'),/Asocierea rămâne neverificată/)
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800

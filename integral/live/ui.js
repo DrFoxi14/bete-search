@@ -137,6 +137,9 @@ function draw(){
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
 			h.whiteProof?'Poziție condiționată '+h.whiteProof.index+' · regiunea albă #'+h.whiteProof.region+' încadrează capul. '+(h.whiteProof.mass!==undefined?'Pată proprie de cerneală.':
+				h.whiteProof.crossing?'Traseul roz ajunge la tija #'+h.whiteProof.crossing.stem+' care traversează linia până la un capăt liber.':
+				h.whiteProof.island?.adjacent!==undefined?'Insula roz și capătul tijei din regiunea vecină #'+h.whiteProof.island.adjacent+' sunt separate de o linie. Asocierea rămâne neverificată.':
+				h.whiteProof.island?'Insula roz este izolată. Legătura cu tija rămâne neverificată.':
 				h.whiteProof.terminal?'Traseul roz leagă punctul capului de un capăt liber al tijei #'+h.whiteProof.terminal.stem+'.':
 				'Legat prin grindă de capul #'+h.whiteProof.links[0].anchor+(h.whiteProof.links[0].anchorMass!==undefined?' cu pată proprie.':' cu poziție unică.')):
 			h.spaceProof?.enclosure?'Poziție condiționată '+h.spaceProof.index+' · spațiul '+((h.spaceProof.index+1)/2)+'. Patru contacte distincte leagă aceeași pată de liniile vecine. Sunt marcate cu galben.':
@@ -181,13 +184,19 @@ function draw(){
 	}
 	if((selected?.spaceProof||selected?.whiteProof)&&$('heads').checked){
 		const proof=selected.spaceProof||selected.whiteProof
-		if(proof.terminal){
+		if(proof.island){
+			if(proof.island.point)mark(proof.island.point,'#ff408d')
+			c.fillStyle='#ff408d'
+			for(const [x,y] of proof.island.boundary)c.fillRect(x-unit/2,y-unit/2,1+unit,1+unit)
+		}
+		const trace=proof.terminal||proof.crossing
+		if(trace){
 			c.strokeStyle='#ff408d'
 			c.lineWidth=2*unit
 			c.beginPath()
-			proof.terminal.path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
+			trace.path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
 			c.stroke()
-			mark(proof.terminal.path.at(-1),'#ff408d')
+			mark(trace.path.at(-1),'#ff408d')
 		}
 		for(const p of proof.enclosure?.ports.flat()||[])mark(p,'#ffb300')
 		for(const path of proof.cuts){
