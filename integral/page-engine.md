@@ -274,3 +274,7 @@ Barele suplimentare se află în proiecția de verificare. Nu primesc o coordona
 ## Alterațiile după etapa 207
 
 În proiecția cumulată, `review.forkSharp` adaugă trei ipoteze de diez, cu dovezile de cerneală și referințele interne către cap și tijă. Auditul `node integral/page-accidentals-audit.js --review` confirmă 95 de legături din 319. Dintre acestea, 78 au tipul corect și 17 au tipul deschis. Toate cele 95 au capul corect. Din 130 de grupuri cu alterații, 34 au structura și toate legăturile complete, iar 30 au și toate tipurile corecte. Nicio pagină nu este certificată integral.
+
+## Legături prin celule de hârtie după etapa 208
+
+În proiecția cumulată, `review.paperOwner` adaugă 18 legături fără să schimbe tipul semnelor existente. Dintre cele 319 legături de referință, 113 sunt confirmate. Pentru 93 tipul semnului este corect, iar pentru 20 rămâne deschis. Din 130 de grupuri cu alterații, 39 au structura și toate legăturile complete, iar 34 au și toate tipurile corecte. Aceste rezultate măsoară asocieri vizuale condiționate. Nicio pagină nu este certificată integral.

@@ -2008,3 +2008,15 @@ Pe W38, referințele 435 și 436 sunt legate de capetele 42 și 54. Pe W46, refe
 Auditul pe toate cele 15 pagini trece de la 92 la 95 de legături confirmate din 319 și de la 75 la 78 de tipuri confirmate. Celelalte 17 legături sunt netipizate. Zero atribuiri greșite, tipuri greșite, duplicate sau legături neverificabile în această proiecție. Rămân 224 de legături neacoperite. Dintre ele, 15 nu au cap localizat, 166 nu au semn detectat și 43 au un semn fără legătură demonstrată. Inventarul nominal al duratelor este identic cu etapa 201.
 
 După etapa 206 se rulează node integral/pen-fork-sharp-test.js, node integral/score-fork-sharp-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
+
+## 208. Legarea alterațiilor după hârtia închisă de cerneală
+
+Un rând de portativ poate participa la închiderea celulei semnului. Graful identifică fețele incidente la muchiile semnului. În imagine, fiecare regiune de hârtie trebuie să fie conexă prin laturi și să aibă cerneală pe fiecare latură exterioară. Se verifică includerea în proiecțiile semnului și existența tuturor eșantioanelor acestuia. În cadrul portativului, regiunea trebuie să traverseze nivelul unui singur cap din acordul care urmează. Legăturile existente se păstrează, iar concurența pe același cap blochează propunerea. Semnul își păstrează tipul anterior.
+
+Prima încercare a legat corect 19 semne, dar a atribuit și un diez din armură primei note de pe un portativ W47. Ipoteza a fost respinsă. Noua regulă cere prezența unui cap anterior pe același portativ. Exclude și cazul corect de la începutul unui portativ W04. Reperul anterior poate fi o notă fără tijă. Prima poziție și schimbările de armură necesită în continuare o analiză separată.
+
+Pe cele 15 pagini apar 18 legături noi pe 11 pagini. Dintre ele, 15 au tipul confirmat, iar 3 păstrează alternativa becar sau diez. Testul sintetic verifică 24 de configurații și controale negative, inclusiv două capete concurente, un semn din armură și deschiderea celulei. Pe graful fixat retragerea separată a 54 de eșantioane suprimă legăturile vizate. Cele trei modele ritmice și inventarul nominal al duratelor rămân identice.
+
+Proiecția are 113 legături confirmate din 319, cu 93 de tipuri corecte și 20 nedecise. Zero proprietari greșiți, tipuri greșite, duplicate sau legături neverificabile în auditul V1. Rămân 206 legături neacoperite, dintre care 15 fără cap localizat, 166 fără semn detectat și 25 cu semn detectat dar neatribuit. Cinci grupuri cu grinzi au acum toate legăturile cu alterațiile, iar patru dintre ele au și toate tipurile corecte. Nicio legătură nu autorizează singură schimbarea înălțimii în redare.
+
+După etapa 207 se rulează node integral/pen-paper-owner-test.js, node integral/score-paper-owner-audit.js, node integral/page-accidentals-audit.js --review, node integral/page-group-coverage.js --review și node integral/score-duration-inventory.js.
