@@ -1141,3 +1141,9 @@ Pe W43, pen-return-chord adaugă două tije (437, 475), fiecare cu ambele capete
 ### Acordul de pe portativul pereche
 
 Pe W43, între aceleași bare 7–9 pe portativul 2, pen-ledger-chord recuperează tija 434, capetele 111, 112 și 113, toate trei legăturile și linia suplimentară 445. Fiecare dintre cele 17 întreruperi separate invalidează propunerea. Numărul de variante de durată comună crește, dar totalurile posibile ale portativului 2 sunt încă 60, 76 și 92 de unități. Acordului vecin îi lipsesc punctele de prelungire. Niciuna dintre cele nouă comparații ritmice nu pierde o potrivire. Verificări prin `node integral/pen-ledger-chord-test.js` și `node integral/pen-return-chord-audit.js pen-ledger-chord`.
+
+### Punctele distincte ale aceluiași acord
+
+Pe W43 pen-row-chord-dots adaugă punctele 461 și 462, fiecare conectat de rândul său la o ramură a aceleiași tije. Sunt două marcaje fizice pentru o singură prelungire. Pentru tija 97, inventarul permite 8 sau 12 unități. Semnul 463 nu este localizat separat. Nu îl numărăm. Fiecare dintre cele șase întreruperi separate respinge marcajul afectat. Verificări prin `node integral/pen-row-chord-dots-test.js` și `node integral/pen-row-chord-dots-audit.js`.
+
+Totalul 64 devine posibil pe portativul 2, însă capul 124 încă lipsește. În ipoteza de durată uniformă pe grup, lecturile unice cresc de la 30 la 34 fără nicio creștere a celor 20 corecte. Cele patru lecturi unice suplimentare sunt greșite. Alternativa uniformă rămâne condiționată. Nu emitem un verdict din unicitatea ei. Potrivirile individuale din cele nouă comparații se păstrează. Auditul separat al totalurilor adnotate verifică 11 din 26 de grupuri paralele cu lecturi de referință disponibile pe toate portativele.

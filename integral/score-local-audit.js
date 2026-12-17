@@ -14,7 +14,7 @@ const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {local}=require('./score-local')
 const counts={bounds:0,blocked:0,ordered:0,events:0,groups:0,conflicts:0,requests:0}
-const reports=[],results={},trials=[],rejected=[]
+const reports=[],results={},trials=[],rejected=[],referenceGroups=[]
 assert.equal(pages.length,15)
 for(const page of pages){
 	const read=k=>JSON.parse(fs.readFileSync(dir+page+'.'+k+'.json'))
@@ -75,10 +75,17 @@ for(const page of pages){
 		const actual=q.ids.flat()
 		return expected.length===actual.length&&expected.every(t=>actual.includes(t.id))
 	}
+	const referenceSides=[]
 	for(const [i,s] of v.sides.entries()){
 		counts.events+=s.events.length
 		const matches=check[i].matches.filter(q=>boundaries(s,q)&&q.ids.every((group,k)=>group.every(id=>
 			String(duration(gt,id,m.unit))===s.readings[q.option].events[k].ticks)))
+		const totals=[...new Set(matches.map(q=>{
+			const sum=q.ids.reduce((value,group)=>value+BigInt(duration(gt,group[0],m.unit)),0n)
+			assert.equal(String(sum),s.options[q.option].ticks)
+			return String(sum)
+		}))]
+		referenceSides.push({staff:s.staff,totals})
 		const parallel=v.parallel.find(t=>t.ids.includes(i)),uniform=v.uniform.find(t=>t.ids.includes(i))
 		const separate=!s.shared
 		const report={page,staff:s.staff,bars:s.bars,separate,events:s.events.length}
@@ -149,6 +156,18 @@ for(const page of pages){
 		}
 		reports.push(report)
 	}
+	for(const {ids,ticks} of v.parallel){
+		if(ids.length<2)continue
+		const sides=ids.map(i=>referenceSides[i])
+		const checked=sides.every(s=>s.totals.length)
+		const common=checked?sides[0].totals.filter(t=>sides.every(q=>q.totals.includes(t))):null
+		if(checked)assert(common.every(t=>ticks.includes(t)))
+		referenceGroups.push({page,bars:v.sides[ids[0]].bars,unit:m.unit,sides,common})
+	}
 }
+const complete=referenceGroups.filter(t=>t.common!==null)
+const incompatible=complete.filter(t=>!t.common.length)
+console.log({groups:referenceGroups.length,complete:complete.length,incompatible})
+fs.writeFileSync(dir+prefix+'parallel-reference.json',JSON.stringify(referenceGroups))
 console.log({counts,results},trials)
 fs.writeFileSync(dir+prefix+'local-audit.json',JSON.stringify({counts,results,reports,trials,rejected}))
