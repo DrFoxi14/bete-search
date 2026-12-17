@@ -14,6 +14,10 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 		const range=points.length&&points.every(Number.isFinite)?[Math.min(...points),Math.max(...points)]:null
 		open.push({staff,reason,ref,range})
 	}
+	for(const t of r.signals)if(t.source==='pen-crossed-fill'){
+		const [stem]=t.prior.stems
+		for(const staff of t.staves)block(staff,'crossed-fill',stem.id,t.prior.heads.map(U))
+	}
 	for(const t of r.signals)if(t.source==='pen-isolated-owner'){
 		const [head]=t.prior.heads
 		for(const staff of t.staves)block(staff,'isolated-owner',head.id,[U(head)])

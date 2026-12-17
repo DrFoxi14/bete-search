@@ -47,7 +47,10 @@ function withGapStack(input,review,im){
 function withStaffBridge(input,review,im){
 	return require('./score-staff-bridge').project(withGapStack(input,review,im),review.staffBridge)
 }
-function project(input,review,im){
+function withIsolatedOwner(input,review,im){
 	return require('./score-isolated-owner').project(withStaffBridge(input,review,im),review.isolatedOwner)
 }
-module.exports={project,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}
+function project(input,review,im){
+	return require('./score-crossed-fill').project(withIsolatedOwner(input,review,im),review.crossedFill)
+}
+module.exports={project,withIsolatedOwner,withStaffBridge,withGapStack,withGapChord,withGapLedger,withGapContact,withBeamOwner,withWholeOwner,withRowEntry,withGapStaff,beforeRings,withRings,withDisplacements,withStaffChain}

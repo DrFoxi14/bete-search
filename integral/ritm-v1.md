@@ -1880,3 +1880,11 @@ Ipoteza de semn neatribuit păstrează interpretarea inițială, inclusiv semnal
 Pe toate cele 15 pagini V1, șase capete suprapuse literelor și unul peste un becar trec în alternative. Detecțiile false de cap scad de la 157 la 150, cele de tijă de la 161 la 154 și cele de punct de la 15 la 14. Se păstrează cele 2446 capete principale, 2267 tije prin segment, 2423 relații cap–tijă și 171 puncte. Ambele moduri de potrivire păstrează asocierile de referință. Auditul întrerupe 18 muchii, iar testul sintetic verifică 24 de configurații, inclusiv o deschidere a regiunii interioare și un drum de cerneală până la portativ.
 
 După etapa 192 se rulează `node integral/pen-isolated-owner-test.js` și `node integral/score-isolated-owner-audit.js`.
+
+## 194. Umpleri concurente în aceeași intersecție
+
+Un cap aparent plin și unul gol împart o singură tijă. În masa primului cap, traseul direct dintre extremitățile tijei are continuare, iar cel puțin o altă trăsătură independentă trece prin aceeași masă. Sunt excluse perechile care aparțin portativelor. Simpla diferență între umpleri apare și la note reale. Interpretarea de semn încrucișat păstrează acordul și toate revendicările retrase, iar solverul lasă conflictul deschis.
+
+Pe W27 și W47, două astfel de grupuri se suprapun unor diezi. Acesta este rezultatul comparației cu adnotările. Nu se certifică tipul semnului sau proprietarul alterației. Pe V1, capetele false scad de la 150 la 146, tijele false de la 154 la 152 și liniile suplimentare false de la 201 la 199. Nu se pierde nicio asociere de referință în ambele moduri de potrivire. Auditul întrerupe zece muchii, iar testul sintetic verifică 24 de configurații și excluderea rândurilor.
+
+După etapa 193 se rulează `node integral/pen-crossed-fill-test.js` și `node integral/score-crossed-fill-audit.js`.

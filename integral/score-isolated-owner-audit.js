@@ -18,7 +18,7 @@ for(const page of pages){
 	assert(trial.conditional&&!trial.reconstructed)
 	const overlay=project(base,trial),r=overlay.relations
 	assert.equal(JSON.stringify(base.relations)===prior,true)
-	assert.equal(JSON.stringify(require('./score-review-graph').project(input,previous,im))===JSON.stringify(overlay),true)
+	assert.equal(JSON.stringify(require('./score-review-graph').withIsolatedOwner(input,previous,im))===JSON.stringify(overlay),true)
 	fs.writeFileSync(dest+'/'+page+'.json',JSON.stringify(overlay))
 	fs.copyFileSync(src+'/'+page+'.meta.json',dest+'/'+page+'.meta.json')
 	stats.pages++
