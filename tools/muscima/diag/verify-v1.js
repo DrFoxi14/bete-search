@@ -9,6 +9,7 @@ const { execFileSync } = require('child_process');
 const engine = require('../../../test/parity/engine-cpp.js');
 const { decode } = require('../../../app/web/idsr-decoder.js');
 const { decodeGray } = require('../png.js');
+const MS = require('./meter-scope.js');
 const root = path.join(__dirname, '../../../data/muscima-pp');
 const [before, after] = process.argv.slice(2);
 if (!before || !after) throw Error('Sunt necesare etichetele de referință și candidat');
@@ -18,25 +19,35 @@ assert.equal(engine.checkFresh().src, out(after, 'engine').src);
 
 // Metre externe din adnotările paginilor cu un singur metru declarat.
 // Nici identificatorii și nici metrul de referință nu ajung în detector.
+// Metrul se aplică de la primul semn de măsură scris încolo (meter-scope.js); înainte de el pagina nu are metru extern.
 const meters = new Map([
 	['W-04_N-09', '3/4'], ['W-05_N-11', '6/8'], ['W-07_N-08', '3/4'],
 	['W-27_N-03', '3/4'], ['W-37_N-13', '2/4'], ['W-40_N-19', '4/4'], ['W-43_N-10', '4/4']
 ]);
 const claim = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
-function claims(relations, meter) {
-	const result = engine.runBrain([{ id: 'check', meter, relations }]).get('check');
-	assert(result.ok && !result.brain.error);
-	const events = new Map(result.brain.events.map(e => [e.id, e]));
+function claims(page, relations, meter) {
+	const run = (m) => {
+		const result = engine.runBrain([{ id: 'check', meter: m, relations }]).get('check');
+		assert(result.ok && !result.brain.error);
+		return result.brain;
+	};
+	// o măsură din aria semnului scris primește metrul extern; celelalte, rularea fără metru
+	const scope = MS.scopeOf(page, relations), withMeter = run(meter), without = run(null);
+	const key = m => m.staff + ':' + m.index;
+	const free = new Map(without.measures.map(m => [key(m), m]));
+	assert.deepEqual([...free.keys()], withMeter.measures.map(key), page);
 	const heads = new Map(relations.heads.map(h => [h.id, h]));
-	return result.brain.measures.filter(m => claim.has(m.verdict)).map(m => [
-		m.staff, m.index, m.verdict, m.total, m.events.map(id => {
-			const e = events.get(id);
-			return [e.kind, e.value, e.options, e.heads.map(i => {
-				const h = heads.get(i);
-				return [h.x, h.y, h.pos, h.hollow];
+	return withMeter.measures.map(m => MS.inScope(scope, relations, m) ? [m, withMeter] : [free.get(key(m)), without])
+		.filter(([m]) => claim.has(m.verdict)).map(([m, brain]) => {
+			const events = new Map(brain.events.map(e => [e.id, e]));
+			return [m.staff, m.index, m.verdict, m.total, m.events.map(id => {
+				const e = events.get(id);
+				return [e.kind, e.value, e.options, e.heads.map(i => {
+					const h = heads.get(i);
+					return [h.x, h.y, h.pos, h.hollow];
+				})];
 			})];
-		})
-	]);
+		});
 }
 
 // Comparăm familia cheii de pe portativ, nu certificăm înălțimea absolută.
@@ -94,8 +105,8 @@ for (const page of pages) {
 	const g = out(after, page).relations;
 	const meter = meters.get(page.replace('CVC-MUSCIMA_', '').replace('_D-ideal', ''));
 	if (meter) {
-		const now = claims(g, meter);
-		assert.deepEqual(now, claims(out(before, page).relations, meter), page);
+		const now = claims(page, g, meter);
+		assert.deepEqual(now, claims(page, out(before, page).relations, meter), page);
 		checked++;
 		unchanged += now.length;
 	}
