@@ -1137,3 +1137,7 @@ Pe V1, dintre 22 de note întregi, 20 sunt localizate ca goale fără tijă, una
 Pe W43, pen-return-chord adaugă două tije (437, 475), fiecare cu ambele capete și legăturile lor. Nu apar detecții false noi. Toate cele 32 de întreruperi separate ale traseelor invalidează propunerea corespunzătoare. Testul sintetic verifică 48 de transformări și inversări, inclusiv cazurile cu traseu deja atribuit unei bare sau unui simbol.
 
 În intervalul 7–9 pe portativul 3 din W43, 32 de lecturi locale includ acum referința. Singura lectură sincronizată este greșită. Portativului 2 îi lipsește un acord. Modelul cu bare extinse ajunge la 105/183 potriviri locale, iar ramura de steag la 107/185. Numărul lecturilor locale unice confirmate rămâne 36 din 43. Verificări prin `node integral/pen-return-chord-test.js` și `node integral/pen-return-chord-audit.js`.
+
+### Acordul de pe portativul pereche
+
+Pe W43, între aceleași bare 7–9 pe portativul 2, pen-ledger-chord recuperează tija 434, capetele 111, 112 și 113, toate trei legăturile și linia suplimentară 445. Fiecare dintre cele 17 întreruperi separate invalidează propunerea. Numărul de variante de durată comună crește, dar totalurile posibile ale portativului 2 sunt încă 60, 76 și 92 de unități. Acordului vecin îi lipsesc punctele de prelungire. Niciuna dintre cele nouă comparații ritmice nu pierde o potrivire. Verificări prin `node integral/pen-ledger-chord-test.js` și `node integral/pen-return-chord-audit.js pen-ledger-chord`.

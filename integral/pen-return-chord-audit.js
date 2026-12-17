@@ -5,8 +5,10 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const {candidates,apply}=require('./pen-return-chord')
-const stages=require('./pen-flag-stages').pair('pen-return-chord')
+const stage=process.argv[2]||'pen-return-chord'
+assert(['pen-return-chord','pen-ledger-chord'].includes(stage))
+const {candidates,apply}=require('./'+stage)
+const stages=require('./pen-flag-stages').pair(stage)
 const root='data/int-results/'
 const read=p=>JSON.parse(fs.readFileSync(root+p+'.json'))
 const scores=k=>stages.map(stage=>read('score-'+stage+'/'+k))
@@ -30,12 +32,15 @@ for(const page of pages){
 		const map=new Map(next.t[k])
 		for(const [id,n] of prev.t[k])assert.deepEqual(map.get(id),n)
 	}
-	assert.deepEqual(prev.t.ledgerIds,next.t.ledgerIds)
+	assert.deepEqual(prev.m.ledgers.fp,next.m.ledgers.fp)
+	for(const id of prev.t.ledgerIds)assert(next.t.ledgerIds.includes(id))
+	const gained=next.t.ledgerIds.filter(i=>!prev.t.ledgerIds.includes(i))
+	assert.equal(gained.length,stage==='pen-ledger-chord'?proofs.length:0)
 	const {byId}=parse('data/muscima-pp/mung/v2.0/data/annotations/'+page+'.xml')
 	const [,model]=scores(page+'.fill')
 	const r=b.relations
 	for(const p of proofs){
-		const signal=r.signals.find(t=>t.source==='pen-return-chord'&&t.proof.line===p.line)
+		const signal=r.signals.find(t=>t.source===stage&&t.proof.line===p.line)
 		assert.deepEqual(signal.proof,p)
 		const stem=signal.stems[0],gt=new Map(next.t.stems).get(stem)
 		assert(gt!==undefined&&!prev.t.stems.some(([,n])=>n===gt))
@@ -52,6 +57,7 @@ for(const page of pages){
 			found.push(n.id)
 			counts.heads++
 		}
+		if(p.strokes)assert(gained.some(i=>byId.get(found.at(-1)).out.includes(i)))
 		assert.deepEqual(found.sort(),[...ref.in].sort())
 		const v=model.vars.find(t=>t.kind==='stem'&&t.ref===stem)
 		assert.deepEqual(v.heads,signal.heads)

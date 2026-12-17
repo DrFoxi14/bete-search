@@ -68,8 +68,8 @@ function candidates({res,relations:r},im){
 	}
 	return out.filter(p=>!out.some(q=>p!==q&&(p.line===q.line||q.heads.some(h=>p.heads.some(t=>t.edge===h.edge)))))
 }
-function apply({res,relations:r},p){
-	const source='pen-return-chord',next=items=>1+Math.max(-1,...items.map(t=>t.id))
+function apply({res,relations:r},p,source='pen-return-chord'){
+	const next=items=>1+Math.max(-1,...items.map(t=>t.id))
 	const shared={hypothesis:true,staff:p.staff,source}
 	const a=res.graph.nodes[p.vs[0]],b=res.graph.nodes[p.vs.at(-1)]
 	const s={...shared,id:next(r.stems),heads:[],lineIds:[p.line],beams:[],beamCount:0,alternatives:[],
