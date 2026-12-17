@@ -5,8 +5,9 @@ const {pages}=require('../data/muscima-pp/splits.json').waves.v1
 const {decodeGray}=require('../tools/muscima/png')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {parse,maskAt}=require('../tools/muscima/mung')
-const {candidates,apply}=require('./pen-rim-owner')
-const stages=require('./pen-flag-stages').pair('pen-rim-owner')
+const stage=process.argv.includes('--patch')?'pen-rim-patch':'pen-rim-owner'
+const {candidates,apply}=require('./'+stage)
+const stages=require('./pen-flag-stages').pair(stage)
 const stats={pages:0,changed:0,links:0,chord:0,cuts:0,keys:0}
 for(const page of pages){
 	const [a,b]=stages.map(k=>JSON.parse(fs.readFileSync('data/int-results/integral-'+k+'/'+page+'.json')))
@@ -22,7 +23,7 @@ for(const page of pages){
 	const r=a.relations,g=a.res.graph
 	for(const useInkPaths of [false,true]){
 		const trace={}
-		evalPage(page,'data/int-results/integral-pen-rim-owner',trace,{useInkPaths})
+		evalPage(page,'data/int-results/integral-'+stage,trace,{useInkPaths})
 		const seen=new Set()
 		for(const p of proofs){
 			const head=byId.get(new Map(trace.heads).get(p.head))

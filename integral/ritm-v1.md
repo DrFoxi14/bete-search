@@ -1258,3 +1258,16 @@ node integral/pen-rim-owner-test.js
 node integral/pen-rim-owner-audit.js
 node integral/page-accidentals-audit.js
 ```
+
+### Conturul închis prin cerneala unei mase
+
+Pentru o joncțiune care aparține unei singure mase, verific mai întâi conexitatea porturilor prin cerneala masei și muchiile interne, în imaginea originală. Apoi verific semnul complet și contractez porturile aceleiași mase numai în graful auxiliar. Ciclul simplu trebuie să satisfacă aceeași verificare de ordine față de cap. Două mase concurente la un port opresc această cale. Celula este o ipoteză topologică, deoarece o pată poate uni trăsături muzical independente.
+
+Verificarea pe W04, W05, W33, W38, W46 și W48 confirmă șase legături suplimentare, inclusiv două în acorduri. Patru diezi și un becar au tipul confirmat. Un al doilea becar rămâne ambiguu în motor. Pe V1 sunt astfel 92 de legături confirmate din 319, cu 75 de tipuri confirmate și 17 deschise. Din cele 227 de legături rămase, 17 nu au un cap potrivit de evaluator, 167 au capul dar nu au un semn candidat care intersectează masca, iar 43 au ambele indicii. Defalcarea pe clase apare în `missingByClass` din audit. Comparativ cu etapa anterioară antetelor, cele două evaluări ale tijelor păstrează toate potrivirile urmărite și elimină câte 14 detecții false de cap și de tijă.
+
+```sh
+node integral/pen-rim-patch-test.js
+node integral/pen-rim-owner-audit.js --patch
+node integral/page-retention-audit.js pen-detached-conflict pen-rim-patch
+node integral/page-accidentals-audit.js
+```

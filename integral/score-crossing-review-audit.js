@@ -6,7 +6,7 @@ const {decodeGray}=require('../tools/muscima/png')
 const {parse,maskAt}=require('../tools/muscima/mung')
 const {evalPage}=require('../tools/muscima/evaluate')
 const {crossingReview}=require('./score-crossing-review')
-const dir='data/int-results/integral-pen-rim-owner'
+const dir='data/int-results/integral-pen-rim-patch'
 const read=file=>JSON.parse(fs.readFileSync(file+'.json'))
 const counts={pages:0,whole:0,stemless:0,hollow:0,branches:0,verifiedPairs:0,interruptions:0,wrongLinks:0}
 assert.equal(pages.length,15)
@@ -14,7 +14,7 @@ for(const page of pages){
 	counts.pages++
 	const input=read(dir+'/'+page),{relations:r,res:{graph:g}}=input
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png')
-	const prefix='data/int-results/score-pen-rim-owner/'+page
+	const prefix='data/int-results/score-pen-rim-patch/'+page
 	const model=read(prefix+'.fill'),review=read(prefix+'.review').crossing
 	assert.deepEqual(review,crossingReview(input,im,model))
 	assert(review.conditional&&!review.reconstructed)
