@@ -154,8 +154,15 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 				throw Error('Invalid conditional flag incidence')
 			choices.push(...alternativesForFill.filter(o=>o.flag===t.proof.flags))
 		}
-		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id&&h.staff===s.staff)){
-			choices.push(...alternativesForFill)
+		if(reviewFill&&!choices.length&&hs.length&&hs.every(h=>h&&h.stems.length===1&&h.stems[0]===s.id)){
+			const owners=new Set(hs.map(h=>h.staff))
+			const shared=owners.size>1&&owners.has(s.staff)&&[...owners].every(id=>r.staves.some(t=>t.id===id))
+				&&hs.some(h=>!fill(h)&&h.hollow===true)&&hs.some(h=>!fill(h)&&h.hollow===false)
+			if(shared){
+				// Conditional common duration only. Neither staff may use it to close a bar.
+				for(const staff of owners)if(staff!==s.staff)block(staff,'chord-ownership',s.id,points)
+				for(const option of alternativesForFill)choices.push({...option,conditionalStaves:sorted([...owners])})
+			}else if(owners.size===1&&owners.has(s.staff))choices.push(...alternativesForFill)
 		}
 		if(signals.some(t=>t.source==='pen-ledger-ring'||t.source==='pen-row-events'||['pen-flag-pair','pen-gap-return','pen-row-turn','pen-row-span','pen-row-curl'].includes(t.source)&&t.kind==='ancoră-ambiguă')){
 			if(s.beams.length||s.beamCount||gaps.has(s.id)||runs.has(s.id)||islands.has(s.id))throw Error('Conflicting ledger event')

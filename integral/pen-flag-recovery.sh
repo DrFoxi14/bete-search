@@ -277,6 +277,7 @@ node integral/pen-folded-mark-test.js
 node integral/score-folded-mark-audit.js
 node integral/pen-gap-dot-test.js
 node integral/score-gap-dot-audit.js
+node integral/score-shared-duration-test.js
 node integral/score-duration-inventory.js
 node integral/score-triplets-audit.js --separated
 node integral/score-header-review-audit.js

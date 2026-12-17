@@ -1914,3 +1914,13 @@ După etapa 195 se rulează `node integral/pen-gap-dot-test.js`, `node integral/
 Proiecția perechii de tije avea o listă goală de grinzi și omitea numărul lor. Solverul nu putea genera nicio durată. Numărul explicit zero permite atât pătrimea cât și doimea în ipoteza fără steag și cu umplere necunoscută.
 
 Testul sintetic și auditul perechilor verifică transferul. Compararea inventarului pe 15 pagini schimbă doar două înregistrări din 2446, referințele 53 și 54 de pe W27. Durata de referință lipsește din 106 domenii față de 108 anterior. Există 856 domenii ambigue care includ durata corectă și 1434 cu valoare unică corectă. Nicio decizie nouă de export.
+
+## 198. Durata comună între portative și verificarea componentelor
+
+În modul de revizuire, când mai multe capete au fiecare exact aceeași tijă reciprocă, iar umplerea lor se contrazice între portative cunoscute, motorul păstrează ipotezele de durată comună cu lista observațiilor care ar trebui revizuite. Portativul tijei trebuie să fie printre cele observate. Conflictul de apartenență rămâne deschis pe toate portativele implicate. Modul strict și cerneala sunt neschimbate.
+
+Pe W40, capetele 99 și 100 ale tijei 99 au acum ca variante pătrimea și doimea. Ambele referințe cer pătrimea. Compararea cu b9c1a96 pe cele 15 pagini înainte și după proiecția de revizuire arată aceeași structură de intervale și aceeași unică variabilă modificată în fiecare dintre cele două grafuri W40. Inventarul celor 2446 de capete are 1434 valori unice compatibile, 858 ambigue compatibile și 104 absente. Alte 29 de legături rămân neclare și 21 de note întregi sunt în afara domeniilor tijelor.
+
+Auditul separat duration-components.json compară pe aceeași ramură umplerea, numărul de grinzi, nivelul steagului și numărul punctelor. Când există o ramură cu durată egală, diferențele se raportează doar pentru ramurile cu acea durată. Altfel se păstrează diferențele minimale prin incluziune. Din 2396 de capete comparabile, 110 nu au o ramură compatibilă pe toate cele patru componente. Diferențele sunt 64 la grinzi, 10 la steaguri, 19 la puncte, 8 la umplere, 8 la grinzi și steaguri, una la grinzi și puncte. Șase dintre cele opt confuzii grindă–steag au durata nominală corectă. Acordul celor patru valori nu dovedește identitatea traseelor, apartenența la voce sau poziția în măsură.
+
+Verificări după etapa 197 cu node integral/score-shared-duration-test.js, node integral/score-equations-test.js, node integral/score-contour-review-audit.js și node integral/score-duration-inventory.js.
