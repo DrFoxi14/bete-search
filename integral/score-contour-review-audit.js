@@ -15,8 +15,8 @@ for(const page of pages){
 	const before=read('score-pen-row-contour/'+page+'.systemBars')
 	assert.deepEqual(responses.map(({proofs,...q})=>q),requests(before,m.unit))
 	exteriorReview(read('integral-pen-mass-contour/'+page),im,responses)
-	const r=read('integral-pen-exterior-contour/'+page).relations
-	const result=reconcile(responses,r,read('score-pen-exterior-contour/'+page+'.systemBars'))
+	const r=read('integral-pen-rim-stem/'+page).relations
+	const result=reconcile(responses,r,read('score-pen-rim-stem/'+page+'.systemBars'))
 	counts.pages++
 	for(const q of result.requests){
 		counts[q.reason==='empty'?'empty':'deficit']++
@@ -27,13 +27,13 @@ for(const page of pages){
 			assert.equal(matched.length,1)
 			assert.equal(h.duration,null)
 			assert(q.bars.length===2&&h.staves.includes(q.staff))
-			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-exterior-contour',{ledgerIds:[]})
+			const metrics=require('../tools/muscima/evaluate').evalPage(page,'data/int-results/integral-pen-rim-stem',{ledgerIds:[]})
 			assert(metrics.clefTruth.some(t=>t.staff===q.staff&&t.strict&&matched[0].out.includes(t.gt)))
 			counts.answers++
 			if(a.placements.length)counts.placed++
 		}
 	}
-	fs.writeFileSync('data/int-results/score-pen-exterior-contour/'+page+'.review.json',JSON.stringify(result))
+	fs.writeFileSync('data/int-results/score-pen-rim-stem/'+page+'.review.json',JSON.stringify(result))
 }
 assert.equal(counts.pages,15)
 console.log(counts)
