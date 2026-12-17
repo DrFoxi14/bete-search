@@ -9,8 +9,9 @@ const core=process.argv.includes('--core')
 const {review}=require(core?'./core-row':'./paper-row')
 const root='data/int-results/',src=root+'integral-chord-contacts'
 const read=k=>JSON.parse(fs.readFileSync(k+'.json'))
-const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
-const experiments={contact:[0,0,0],split:[0,0,0],observed:[0,0,0]}
+const counts={pages:0,proposed:0,verified:0,new:0,refined:0,already:0,unknown:0,conflicts:0,portCuts:0,cuts:0,prior:0,divider:0,comparable:0,multiplePartners:0,chordPairs:0,verifiedPairs:0,narrowerPairs:0,uniquePairs:0}
+const distribution=[]
+const experiments={contact:[0,0,0],split:[0,0,0],observed:[0,0,0],interlaced:[0,0,0]}
 for(const page of pages){
 	const input=read(src+'/'+page),saved=read(root+'score-pen-row-contact/'+page+'.review')
 	const im=decodeGray('data/muscima-pp/images/'+page+'.png'),ink=im.v.slice()
@@ -30,7 +31,18 @@ for(const page of pages){
 		if(core){
 			const h=input.relations.heads.find(h=>h.id===t.head)
 			const k=Math.round(h.x)+im.width*Math.round(h.y)
-			assert(!h.hollow&&im.v[k]&&t.paths.length)
+			assert(!h.hollow&&im.v[k]&&(t.paths.length||t.interlaced))
+			if(t.interlaced){
+				for(const port of t.interlaced.ports){
+					const [x,y]=port.pixels[0],key=im.width*y+x
+					const copy={...im,v:im.v.slice()}
+					assert(copy.v[key])
+					copy.v[key]=0
+					const reduced=review(input,copy,prior,paper)
+					assert(!reduced.proposals.some(q=>q.head===t.head))
+					counts.portCuts++
+				}
+			}
 			opened.v[k]=0
 			continue
 		}
@@ -47,6 +59,7 @@ for(const page of pages){
 		counts.cuts++
 	}
 	const positions=new Map()
+	const report={page,interlaced:0,unresolved:0,opposing:0}
 	for(const h of input.relations.heads){
 		const p=result.proposals.find(t=>t.head===h.id),old=prior.heads.find(t=>t.head===h.id)
 		const n=byId.get(mapping.get(h.id))
@@ -59,7 +72,12 @@ for(const page of pages){
 			const b=old.support[0],slot=!known?2:b.row===row?0:1
 			experiments.contact[slot]++
 			if(b.split)experiments.split[slot]++
-			if(p)experiments.observed[slot]++
+			if(p)experiments[p.interlaced?'interlaced':'observed'][slot]++
+			if(p?.interlaced)report.interlaced++
+			if(b.split&&!p){
+				report.unresolved++
+				if(slot===1)report.opposing++
+			}
 		}
 		if(!known){if(p)counts.unknown++;continue}
 		counts.comparable++
@@ -90,10 +108,15 @@ for(const page of pages){
 			if(deltas.length===1)counts.uniquePairs++
 		}
 	}
+	distribution.push(report)
 	counts.pages++
 }
 console.log(counts)
-if(core)console.log(experiments)
+if(core){
+	console.log(experiments)
+	console.table(distribution)
+	assert.equal(counts.portCuts,2*experiments.interlaced[0])
+}
 assert.equal(counts.pages,pages.length)
 assert.equal(counts.verified,counts.proposed)
 assert(counts.new+counts.refined>0)

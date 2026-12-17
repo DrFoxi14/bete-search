@@ -92,13 +92,25 @@ function draw(){
 	}else if(selected){
 		const h=selected,signs=g.signs.filter(s=>s.heads.includes(h.id))
 		const issues=g.signals.filter(t=>t.heads?.includes(h.id)||t.stems?.some(id=>stems.has(id)))
+		const intervals=[]
+		for(const group of g.coreRow?.chordOrder.groups||[]){
+			if(!group.heads.includes(h.id))continue
+			if(group.conflict){intervals.push('Ordinea capetelor contrazice pozițiile propuse.');continue}
+			for(const {i,j,deltas} of group.pairs){
+				const a=group.heads[i],b=group.heads[j]
+				if(a!==h.id&&b!==h.id)continue
+				intervals.push('Față de #'+(a===h.id?b:a)+' · diferențe posibile în pași de portativ '+deltas.join(', '))
+			}
+		}
 		$('info').textContent=[
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
+			h.rowProof?.interlaced?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+'. Contactele liniei (galben) încadrează lobii de cerneală (roz).':
 			h.rowProof?.lobes?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' trece prin punctul capului plin. Lobii de cerneală sunt de ambele părți.':
 			h.rowProof?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' separă două regiuni închise. Porțiunea comună este marcată cu galben.':
 			h.positions?.length?'Poziții posibile '+h.positions.join(', ')+' (0 = prima linie, pas în jos)':'Poziție nedecisă',
+			...intervals,
 			...issues.map(t=>t.note||t.kind)
 		].join('\n')
 	}
@@ -128,6 +140,17 @@ function draw(){
 	if(selected?.rowProof&&$('heads').checked){
 		c.strokeStyle='#ffae00'
 		c.lineWidth=2*unit
+		const proof=selected.rowProof.interlaced
+		if(proof){
+			const mark=([x,y],color)=>{
+				c.fillStyle=color
+				c.beginPath()
+				c.arc(x,y,1.8*unit,0,Math.PI*2)
+				c.fill()
+			}
+			for(const port of proof.ports)for(const p of port.pixels)mark(p,'#ffb300')
+			for(const span of proof.spans)for(const p of span.lobes)mark(p,'#ff408d')
+		}
 		for(const path of selected.rowProof.sharedPaths){
 			c.beginPath()
 			path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))

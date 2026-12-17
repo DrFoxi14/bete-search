@@ -3806,3 +3806,39 @@ automat în partitura finală. Aceleași pagini V1 au servit pentru explorare
   de traseu, lobii pe aceeași parte și contradicțiile de poziție.
 - `node integral/paper-row-audit.js --core` reproduce tabelul și verifică
   pozițiile și intervalele față de referință.
+
+### Ordinea celor două contacte ale liniei cu un cap plin
+
+Dintre cele 105 capete cu lobi de ambele părți pentru care punctul
+reprezentativ nu a furnizat un traseu conex prin linie, `row-ports.js`
+adaugă 36 de poziții condiționate pe 11 dintre cele 15 pagini V1.
+Toate 36 coincid cu referința. Rămân 69 de cazuri în această categorie.
+În 59 dintre ele adnotarea indică linia și în 10 indică un spațiu.
+Atribuirea automată pe baza simplului contact ar greși în toate cele 10.
+
+Se verifică o singură pereche de intrare și ieșire din aceeași masă.
+Doi lobi legați printr-un punct de șa trebuie să încadreze punctul
+capului în ambele coordonate ale portativului. În ordinea de citire,
+contactele liniei încadrează cei doi lobi. În ordinea pașilor de portativ,
+lobii încadrează ambele contacte. Verificarea include pixelii joncțiunilor.
+O comparație folosind doar centrele joncțiunilor accepta și o poziție
+greșită. Verificăm conexitatea cernelii în reuniunea masei și a contactelor
+fără trasee ocolitoare prin alte obiecte. Marcajele galbene din inspector
+indică intrarea și ieșirea liniei. Cele roz indică lobii implicați.
+
+Ipoteza presupune că masa aparține capului și că ambele contacte aparțin
+aceleiași linii. Deformarea poate schimba ordinea sau poate uni mai multe
+semne. Dacă martorul lipsește, variantele inițiale rămân disponibile.
+Regula a fost explorată și verificată pe V1. Nu avem aici o confirmare
+independentă pe alte manuscrise.
+
+- `node integral/row-ports-test.js` verifică rotații, reflexii, egalități,
+  contacte deplasate, întreruperi și componente separate.
+- `node integral/paper-row-audit.js --core` verifică 19 poziții prin punctul
+  capului și 36 prin ordinea contactelor. Toate cele 72 de întreruperi
+  individuale ale contactelor retrag propunerea asociată. Totalul pozițiilor
+  unice verificate devine 332 din 2.002. Dintre cele 76 de intervale cu
+  referință directă, patru au mai puține variante și cinci sunt unice.
+- `node integral/page-engine-audit.js --png` verifică toate cele 15 pagini
+  din imaginile originale, inclusiv graful, integritatea cernelii și
+  comparația celor 14 rezultate muzicale cu versiunile salvate.

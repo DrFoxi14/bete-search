@@ -1,4 +1,5 @@
 'use strict'
+const {witness}=require('./row-ports')
 const {pixels}=require('./gap-mass')
 const {review:order}=require('./score-chord-order')
 
@@ -50,13 +51,14 @@ function review(input,im,prior,paper){
 			const path=crossing(line,[h.x,h.y],core,im,d)
 			if(path)paths.push(path)
 		}
-		if(!paths.length)continue
-		const proof={head:h.id,staff:h.staff,index:2*b.row,mass:m.id,paths,lobes:lobes.map(({x,y})=>[x,y])}
+		const interlaced=paths.length?null:witness(g,r.frame,row,m,h,b,core,im)
+		if(!paths.length&&!interlaced)continue
+		const proof={head:h.id,staff:h.staff,index:2*b.row,mass:m.id,paths,interlaced,lobes:lobes.map(({x,y})=>[x,y])}
 		if(!t.indices.includes(proof.index))conflicts.push(proof)
 		else{proposals.push(proof);apply(proof)}
 	}
 	return {proposals,conflicts,conditional:true,reconstructed:false,
-		assumptions:['correct-filled-head-ownership','observed-site-on-dividing-row'],
+		assumptions:['correct-filled-head-ownership','site-on-row-or-interleaved-ports'],
 		chordOrder:order(r,{heads:[...heads.values()]})}
 }
 module.exports={review,crossing}

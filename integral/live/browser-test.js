@@ -37,6 +37,17 @@ async function test(){
 		await page.locator('#inspectRow').click()
 		assert.match(await text('info'),/Poziție condiționată/)
 		assert(evidence.graph.paperRow.conditional&&!evidence.graph.paperRow.reconstructed)
+		await page.locator('#sample').selectOption({value:String(require('../../data/muscima-pp/splits.json').waves.v1.pages.findIndex(p=>p.includes('W-01')))})
+		await finish()
+		assert(await page.locator('#save').isEnabled(),await text('status'))
+		const inspectRow=page.locator('#inspectRow')
+		const count=Number((await inspectRow.innerText()).match(/\d+/)[0])
+		let found=false
+		for(let i=0;i<count;i++){
+			await inspectRow.click()
+			if((await text('info')).includes('Contactele liniei')){found=true;break}
+		}
+		assert(found)
 		const [blank,example]=await page.evaluate(()=>{
 			const canvas=document.createElement('canvas')
 			canvas.width=1800
