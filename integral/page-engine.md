@@ -33,22 +33,22 @@ node integral/page-cli.js pagina.png rezultat.json
 
 Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
 
-Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 156 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 157 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-rim-patch.
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-level-projection.
 
 ```sh
 node integral/score-contour-review-audit.js
 node integral/score-crossing-review-audit.js
 sh integral/page-verify.sh
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-rim-patch
-node integral/score-flag-domain-audit.js --pen-rim-patch
+node integral/score-evidence-audit.js --pen-level-projection
+node integral/score-flag-domain-audit.js --pen-level-projection
 ```
 
-Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-rim-patch și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-level-projection și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 
@@ -97,6 +97,8 @@ Dacă motorul a propus retragerea unor note din antet, `review.header` compară 
 
 ## Grupuri cu grinzi pe V1
 
-`node integral/page-group-coverage.js` compară graful de dinaintea reclasificării antetelor cu cel de după verificarea maselor de cerneală. Din 471 de componente cu grinzi, 362 sunt complete structural la evaluarea prin segmente și 364 prin trasee în ambele versiuni. Criteriul cere și lipsa legăturilor care ies din grup. Dintre cele 130 de componente care au și alterații, relațiile de structură și toate atribuirile alterațiilor sunt corecte pentru 31 față de 16 anterior. Dacă se cere și tipul corect al fiecărei alterații, rămân 27 față de 16. Acest test nu certifică înălțimea finală, durata, vocile sau măsura.
+`node integral/page-group-coverage.js` compară pen-rim-patch cu pen-level-projection. Din 471 de componente cu grinzi, numărul celor complete structural crește de la 362 la 370 prin segmente și de la 364 la 372 prin trasee. Testul cere corespondența exactă a membrilor, a legăturilor și a nivelurilor propuse, inclusiv lipsa legăturilor care ies din grup. Dintre cele 130 de componente cu alterații, 33 față de 31 anterior au și toate atribuirile alterațiilor corecte. Dacă se cere și tipul corect al fiecărei alterații, rămân 29 față de 27.
 
-Prin trasee, 107 componente sunt incomplete. În 27 dintre ele s-au regăsit toate obiectele și legăturile cerute, însă apar conflicte. Nouă au discrepanțe de nivel sau atribuire a grinzilor, opt au tije suplimentare, șapte au corespondențe nebijective ale grinzilor, două au simultan tije suplimentare și corespondențe nebijective, iar una are o grindă în afara grupului. Detaliile sunt în `data/int-results/page-group-coverage.json`.
+Prin trasee, 99 de componente sunt incomplete. În 19 apar conflicte deși toate obiectele și legăturile cerute au fost găsite. O componentă are o discrepanță de atribuire, opt au tije suplimentare, șapte au corespondențe nebijective ale grinzilor, două au simultan tije suplimentare și corespondențe nebijective, iar una are o grindă în afara grupului. Detaliile sunt în `data/int-results/page-group-coverage.json`.
+
+O potrivire structurală poate avea interpretări concurente. Semnalele `score-level-projection` păstrează grupul inițial, valorile anterioare și o soluție condiționată a ecuațiilor de incidență. Testul nu certifică înălțimea finală, durata, vocile sau măsura. [Verificarea legăturilor și limitele cernelei comune](ritm-v1.md#nivelurile-grinzilor-în-grupul-complet).

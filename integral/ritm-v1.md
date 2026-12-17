@@ -1271,3 +1271,22 @@ node integral/pen-rim-owner-audit.js --patch
 node integral/page-retention-audit.js pen-detached-conflict pen-rim-patch
 node integral/page-accidentals-audit.js
 ```
+
+### Nivelurile grinzilor în grupul complet
+
+Unele etape adăugau contacte fără să actualizeze componența grupului ori numărul de grinzi pe tijă. Motorul urmărește toate contactele din componentă și verifică reciprocitatea listelor de tije, de grinzi și de legături. Această etapă cere o grindă comună tuturor tijelor și cel puțin un cap pe fiecare tijă. Un alt grup care intersectează componenta oprește proiecția. Pe W38, o încercare fără condiția grinzii comune a atribuit două grinzi unei tije cu o singură grindă în referință. Grupurile în lanț rămân deschise.
+
+În ipoteza că fiecare grindă contribuie o dată la fiecare contact declarat, solverul verifică simultan ecuațiile de incidență, fără steag substituit, contact omis sau revizuire a umplerii. Grupul inițial, valorile precedente și indicii alegerilor rămân în semnal. Opțiunile anterioare sunt păstrate. Auditul recalculează egalitățile cu întregi și compară modelele complete înainte și după în toate cele trei configurații.
+
+Pe 15 pagini, cele 14 valori revizuite din 10 grupuri corespund adnotărilor în ambele evaluări. Opt grupuri cu 25 de capete în total devin complete structural pe W01, W05, W21 și W33. La W05 și W21 includerea tijelor din contactele existente explică două dintre aceste grupuri. Niciun grup anterior complet nu se pierde. Numărul de niveluri certe rămâne neschimbat. Nu s-au adăugat capete ori grinzi. Dintre cele 190 de intervale ordonabile cu bare extinse, 110 admit referința, iar 36 dintre cele 44 cu o singură lectură locală sunt confirmate, cu 189 de evenimente.
+
+Auditul măștilor de referință păstrează toate cele 15 legături tijă–grindă greșite în bilanț. Zece au cerneală comună, două sunt vecine în opt direcții, două au măști separate, iar una implică două grinzi de referință. De exemplu, pe W33 tija 303 și grinda 306 au pixeli comuni fără o legătură prin capul adnotat. Pe W01 tija 155 și grinda 278 sunt vecine. Invers, prin trasee, 224 de legături corecte au măști separate. Simplul contact fizic nu decide apartenența. Adnotările sunt citite numai în audit.
+
+```sh
+node integral/score-level-projection-test.js
+node integral/score-level-projection-audit.js
+node integral/page-retention-audit.js pen-rim-patch pen-level-projection
+node integral/page-group-coverage.js
+node integral/page-contact-audit.js
+sh integral/page-verify.sh
+```

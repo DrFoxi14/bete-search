@@ -12,7 +12,7 @@ for(const page of pages){
 	const [a,b]=stages.map(k=>snapshot(read(k,page+'.fill'),read(k,page+'.systemBars').model))
 	const signals=JSON.parse(fs.readFileSync('data/int-results/integral-pen-prefix-profile/'+page+'.json')).relations.signals
 	const delta=compare(a,b,signals,prefix?['pen-prefix-profile']:undefined)
-	const saved=process.argv.includes('--preview')?undefined:read('rim-patch',page+'.review')[prefix?'prefix':'header']
+	const saved=process.argv.includes('--preview')?undefined:read('level-projection',page+'.review')[prefix?'prefix':'header']
 	if(!process.argv.includes('--preview'))assert.deepEqual(saved,delta.stems.length?delta:undefined)
 	stats.pages++
 	stats.changed+=delta.intervals.length
