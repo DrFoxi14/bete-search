@@ -1368,3 +1368,21 @@ node integral/score-ornament-voices-audit.js
 node integral/page-retention-audit.js pen-return-rail pen-shaft-turn
 sh integral/page-verify.sh
 ```
+
+### Contactul unei grinzi cu rândul și limita duratelor nominale
+
+Într-o pereche de tije, traseul grinzii pleacă direct de la capătul uneia, are o muchie comună cu rândul, apoi ajunge prin traseul celeilalte tije la o ramificație pe același rând. La această ramificație nu există o muchie atribuită direct grinzii. Urmărirea cere continuare unică și suport în cerneală. O deformare care păstrează incidența și ordinea nu schimbă argumentul. O altă segmentare poate pierde martorul. Lipsa lui nu dovedește o legătură. Modelul menține lectura inițială și verifică separat omiterea incidenței la ramificație.
+
+Pe W33 între barele 3 și 2, tija 88 poate primi acum și valoarea de pătrime. Cele cinci evenimente dau 40 sau 48 de unități nominale, cu 16 per pătrime. A doua variantă corespunde adnotărilor de capete, tije și niveluri. La nivel vizual, relația falsă rămâne contabilizată. Eliminarea pe rând a fiecăreia dintre cele cinci muchii din traseu retrage alternativa.
+
+Pentru cele 190 de intervale ordonabile, potrivirile nominale cresc de la 114 la 115 local și de la 104 la 105 după sincronizarea portativelor. Toate potrivirile anterioare se păstrează. Din 41 de lecturi locale unice, 39 corespund nominal. Cele două contradicții rămase privesc delimitarea pe W27 și evenimente absente pe W40.
+
+Condiția de durată uniformă pe intervale vecine păstrează numai 40 pe W33. Referința adnotează însă un triolet în fiecare dintre intervalele 1–3 și 3–2. Cu raport ipotetic 3 la 2, primele trei optimi ar însuma 16 în loc de 24 în fiecare interval. Totalurile nominale 40 și 48 ar deveni 32 și 40. Raportul singur nu rezolvă contradicția. Nu se deduce metru și nu se exportă durată interpretată. Auditul separat a găsit patru intervale nominal corecte cu triolete, toate pe W33. Identificatorii și cifrele din adnotări rămân exclusiv în audit.
+
+```sh
+node integral/pen-row-contact-test.js
+node integral/pen-row-contact-audit.js
+node integral/score-local-audit.js --pen-row-contact --system-bars
+node integral/page-retention-audit.js pen-shaft-turn pen-row-contact
+sh integral/page-verify.sh
+```

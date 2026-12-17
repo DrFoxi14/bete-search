@@ -14,6 +14,7 @@ const {compare}=require('./score-sequence-reference')
 const {duration}=require('./score-duration-reference')
 const {local}=require('./score-local')
 const counts={bounds:0,blocked:0,ordered:0,events:0,groups:0,conflicts:0,requests:0}
+const tupleReferences=[]
 const reports=[],results={},trials=[],rejected=[],referenceGroups=[]
 assert.equal(pages.length,15)
 for(const page of pages){
@@ -80,6 +81,15 @@ for(const page of pages){
 		counts.events+=s.events.length
 		const matches=check[i].matches.filter(q=>boundaries(s,q)&&q.ids.every((group,k)=>group.every(id=>
 			String(duration(gt,id,m.unit))===s.readings[q.option].events[k].ticks)))
+		// Nominal duration() ignores tuplets. Keep annotation evidence
+		// out of the solver and account for these matches separately.
+		for(const q of matches){
+			const ids=new Set(q.ids.flat())
+			const tuples=gt.nodes.filter(n=>n.cls==='tuple'&&
+				(n.in.some(id=>ids.has(id))||[...ids].some(id=>gt.byId.get(id).out.includes(n.id))))
+			if(tuples.length)tupleReferences.push({side:reports.length,option:q.option,
+				tuples:tuples.map(n=>({id:n.id,members:n.in,marks:n.out.map(i=>gt.byId.get(i).cls)}))})
+		}
 		const totals=[...new Set(matches.map(q=>{
 			const sum=q.ids.reduce((value,group)=>value+BigInt(duration(gt,group[0],m.unit)),0n)
 			assert.equal(String(sum),s.options[q.option].ticks)
@@ -171,3 +181,12 @@ console.log({groups:referenceGroups.length,complete:complete.length,incompatible
 fs.writeFileSync(dir+prefix+'parallel-reference.json',JSON.stringify(referenceGroups))
 console.log({counts,results},trials)
 fs.writeFileSync(dir+prefix+'local-audit.json',JSON.stringify({counts,results,reports,trials,rejected}))
+
+const nominalOnly={}
+for(const key of ['local','parallel','uniform']){
+	const affected=new Set(tupleReferences.map(q=>q.side))
+	const hits=reports.filter((t,i)=>t[key].hit&&affected.has(i))
+	nominalOnly[key]={withTuple:hits.length,uniqueWithTuple:hits.filter(t=>t[key].readings===1).length}
+}
+console.log({nominalOnly})
+fs.writeFileSync(dir+prefix+'tuple-reference.json',JSON.stringify({nominalOnly,tupleReferences}))

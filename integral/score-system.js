@@ -40,6 +40,11 @@ function compile({relations:r,res},allowUnlinked=false,reviewFill=false){
 	const gaps=new Map()
 	for(const b of r.beams){
 		const choices=[{take:0},...(b.multiplicity||[1]).map(take=>({take}))]
+		if(b.optionalContact!==undefined){
+			if(b.stems.length!==2||!b.stems.includes(b.optionalContact)||b.multiplicity||b.optionalRung!==undefined)
+				throw Error('Invalid shared row contact')
+			choices.push({take:1,omitStem:b.optionalContact})
+		}
 		if(b.optionalRung!==undefined){
 			if(!b.stems.includes(b.optionalRung)||b.multiplicity)throw Error('Invalid intermediate contact')
 			choices.push({take:1,omitStem:b.optionalRung})

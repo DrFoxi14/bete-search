@@ -6,7 +6,7 @@ const {evalPage}=require('../tools/muscima/evaluate')
 const {parse}=require('../tools/muscima/mung')
 const {duration}=require('./score-duration-reference')
 const {blocksFor}=require('./score-voice-forks')
-const root='data/int-results/',stage='pen-shaft-turn',dir=root+'score-'+stage+'/'
+const root='data/int-results/',stage='pen-row-contact',dir=root+'score-'+stage+'/'
 const stats={pages:0,sides:0,options:0,schedules:0,requiredSmall:0,requiredOther:0}
 const read=k=>JSON.parse(fs.readFileSync(dir+k+'.json'))
 // Independent exhaustive enumeration. Test clocks only after assigning

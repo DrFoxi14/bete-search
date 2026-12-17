@@ -33,22 +33,22 @@ node integral/page-cli.js pagina.png rezultat.json
 
 Fișierul de ieșire trebuie să fie nou. Funcția `fromInk` din [page-ink.js](page-ink.js) calculează graful de intervale și rulează motorul C++ D5 pe aceeași imagine. [Secvența inițială](page-sequence.js) cuprinde 207 etape până la ledger-fragments inclusiv. O observație salvată trebuie să rămână independentă de modificările ulterioare ale unei liste de capete, motiv pentru care relațiile modificate se serializează în memorie. Nu se scriu grafuri intermediare pe disc. Timpii de execuție msDetect, msGroup și ms nu sunt incluși în rezultat.
 
-Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 161 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
+Funcția `processPage` din [page-engine.js](page-engine.js) copiază graful, prelucrează încă 162 de etape și returnează graful, cererile de recitire și 14 rezultate de analiză. Rezultatul `score.systemBars` include legăturile propuse între bare și portative, intervalele recalculate și conflictele de durată. `score.local` păstrează delimitarea inițială. Câmpul priorBrain este istoric. Rezultatele ritmice sunt condiționate de interpretările admise. `conditional=true` și `reconstructed=false` semnalează că reconstrucția completă rămâne deschisă. Niciun eveniment nou nu este exportat în .idsr. Pentru reluarea de la un graf deja calculat rămâne disponibilă comanda `node integral/page-cli.js pagina.png ledger-fragments.json rezultat.json`.
 
 ## Reproducere pe cele 15 pagini
 
-Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-shaft-turn.
+Testul `node integral/page-ink-test.js` repetă de două ori analiza unei imagini anonime, blochează citirile suplimentare prin fs.readFileSync din directorul de date și compară amprentele SHA-256. Verifică separat păstrarea fiecărui pixel. Pentru comparația cu rezultatele etapelor separate sunt necesare datele locale V1 și fișierele de referință generate până la pen-row-contact.
 
 ```sh
 node integral/score-contour-review-audit.js
 node integral/score-crossing-review-audit.js
 sh integral/page-verify.sh
 node integral/page-compare.js
-node integral/score-evidence-audit.js --pen-shaft-turn
-node integral/score-flag-domain-audit.js --pen-shaft-turn
+node integral/score-evidence-audit.js --pen-row-contact
+node integral/score-flag-domain-audit.js --pen-row-contact
 ```
 
-Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-shaft-turn și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
+Prima comandă verifică recitirile din grafurile intermediare. A doua verifică ipotezele de contur la intersecțiile cu tije, inclusiv măștile punctelor. A treia rulează `node integral/page-engine-audit.js --png` în patru loturi disjuncte. Compară grafurile D5, ledger-fragments, pen-row-pair, pen-row-loop și pen-row-contact și cele 14 rezultate per pagină cu fișierele produse anterior. Opțiunea `--trace` a auditorului verifică și fiecare graf intermediar. A patra comandă reevaluează D5, Integral prin segment și Integral prin traseu, în această ordine. Ultimele două verifică separat păstrarea opțiunilor ritmice pentru evenimente fără steag și cu steag. Egalitatea dintre implementări nu certifică fidelitatea muzicală. Vezi și [ambiguitățile ritmice](ritm-v1.md).
 
 ## Verificarea intrării directe
 
@@ -97,7 +97,7 @@ Dacă motorul a propus retragerea unor note din antet, `review.header` compară 
 
 ## Grupuri cu grinzi pe V1
 
-`node integral/page-group-coverage.js` compară pen-return-rail cu pen-shaft-turn. Din 471 de componente cu grinzi, numărul celor complete structural rămâne la 371 prin segmente și la 373 prin trasee. Testul cere corespondența exactă a membrilor, a legăturilor și a nivelurilor propuse, inclusiv lipsa legăturilor care ies din grup. Dintre cele 130 de componente cu alterații, 33 au și toate atribuirile alterațiilor corecte. Dacă se cere și tipul corect al fiecărei alterații, rămân 29.
+`node integral/page-group-coverage.js` compară pen-shaft-turn cu pen-row-contact. Din 471 de componente cu grinzi, numărul celor complete structural rămâne la 371 prin segmente și la 373 prin trasee. Testul cere corespondența exactă a membrilor, a legăturilor și a nivelurilor propuse, inclusiv lipsa legăturilor care ies din grup. Dintre cele 130 de componente cu alterații, 33 au și toate atribuirile alterațiilor corecte. Dacă se cere și tipul corect al fiecărei alterații, rămân 29.
 
 Prin trasee, 98 de componente sunt incomplete. În 19 apar conflicte deși toate obiectele și legăturile cerute au fost găsite. O componentă are o discrepanță de atribuire, opt au tije suplimentare, șapte au corespondențe nebijective ale grinzilor, două au simultan tije suplimentare și corespondențe nebijective, iar una are o grindă în afara grupului. Detaliile sunt în `data/int-results/page-group-coverage.json`.
 
@@ -120,3 +120,9 @@ Dacă o pauză are durate concurente fără o cerere anterioară univocă de rec
 `review.ornamentVoices.sides` conține intervalele cu cel puțin o opțiune de steag. Indicele `index` trimite la `score.systemBars.model.sides`. Fiecare `option` păstrează o lectură a întregului interval, inclusiv variantele fără steaguri active. În `variants`, fiecare caracter din `lanes` corespunde unui eveniment, în ordinea locală. Cifrele 0 și 1 desemnează voci distincte, iar litera o desemnează un ornament posibil. În `anchors` se păstrează toate notele principale eligibile, durata nominală și o valoare nulă pentru durata interpretată.
 
 Câmpul `required` indică evenimentele care sunt ornamente în toate soluțiile modelului condiționat. La nivelul intervalului se face intersecția peste toate opțiunile fezabile. Două voci complete, disjuncte și fără evenimente lipsă sunt ipoteze de verificat. Pe W27, modelul ar transforma o notă principală în ornament. Rezultatele rămân separate de partitura reconstruită. [Verificarea prin enumerare independentă](ritm-v1.md#două-note-cu-steag-și-interpretarea-ca-ornamente).
+
+## Contactul comun cu un rând
+
+`pen-row-contact` păstrează traseul și ambele legături observate. Câmpul `optionalContact` al grinzii permite solverului să verifice și varianta în care numai tija opusă îi aparține. Alegerea se propagă prin ecuația de incidență. Graful vizual și scorurile de detecție rămân neschimbate în privința membrilor grupului.
+
+`node integral/score-local-audit.js --pen-row-contact --system-bars` scrie separat `system-bars-tuple-reference.json`. Din 115 intervale cu potrivire nominală, patru conțin triolete adnotate. Trei dintre acestea apar în cele 39 de potriviri nominale unice. Nici absența unui triolet adnotat, nici unicitatea în modelul local nu certifică reconstrucția.
