@@ -46,7 +46,9 @@ for(const [i,page] of pages.entries()){
 	const base='score-pen-row-contact/'
 	const saved=read(base+page+".review")
 	check(out.review,saved,page+"/review")
-	check(out.paperRow,require('./paper-row').review(reference('chord-contacts',page),im,saved.contactPosition),page+'/paper-row')
+	const contacts=reference('chord-contacts',page)
+	check(out.paperRow,require('./paper-row').review(contacts,im,saved.contactPosition),page+'/paper-row')
+	check(out.coreRow,require('./core-row').review(contacts,im,saved.contactPosition,out.paperRow),page+'/core-row')
 	for(const [k,v] of Object.entries(out.score)){
 		const name=k==='coexist'?'coexist/'+page:page+(k==='strict'?'':'.'+k)
 		check(v,read(base+name),page+'/'+k)

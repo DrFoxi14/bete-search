@@ -64,7 +64,7 @@ viewport.onpointerup=e=>{
 	draw()
 }
 $('inspectRow').onclick=()=>{
-	const list=current().graph.heads.filter(h=>h.paperRow)
+	const list=current().graph.heads.filter(h=>h.rowProof)
 	selected=list[(list.indexOf(selected)+1)%list.length]
 	$('heads').checked=true
 	show('overlay')
@@ -77,7 +77,7 @@ function draw(){
 	const c=$('marks').getContext('2d')
 	c.clearRect(0,0,source.width,source.height)
 	const g=current()?.graph
-	const count=g?.paperRow?.proposals.length
+	const count=g?.heads.filter(h=>h.rowProof).length
 	$('inspectRow').hidden=!count
 	if(count)$('inspectRow').textContent='Vezi capetele traversate de linii ('+count+') →'
 	$('info').textContent=g?g.signals.length+' semnale în graf. Selectează un cap sau un simbol pentru a-i vedea legăturile.':'Încarcă o pagină sau alege un exemplu din V1.'
@@ -96,7 +96,8 @@ function draw(){
 			'Cap #'+h.id+' · portativ '+(h.staff+1),
 			'Tije '+(h.stems.map(i=>'#'+i).join(', ')||'—')+' · Grinzi '+(beams.map(b=>'#'+b.id).join(', ')||'—'),
 			'Semne asociate '+(signs.map(s=>s.kind).join(', ')||'—'),
-			h.paperRow?'Poziție condiționată '+h.paperRow.index+' · linia '+(1+h.paperRow.index/2)+' separă două regiuni închise. Porțiunea comună este marcată cu galben.':
+			h.rowProof?.lobes?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' trece prin punctul capului plin. Lobii de cerneală sunt de ambele părți.':
+			h.rowProof?'Poziție condiționată '+h.rowProof.index+' · linia '+(1+h.rowProof.index/2)+' separă două regiuni închise. Porțiunea comună este marcată cu galben.':
 			h.positions?.length?'Poziții posibile '+h.positions.join(', ')+' (0 = prima linie, pas în jos)':'Poziție nedecisă',
 			...issues.map(t=>t.note||t.kind)
 		].join('\n')
@@ -124,10 +125,10 @@ function draw(){
 		}
 	}
 	c.globalAlpha=1
-	if(selected?.paperRow&&$('heads').checked){
+	if(selected?.rowProof&&$('heads').checked){
 		c.strokeStyle='#ffae00'
 		c.lineWidth=2*unit
-		for(const path of selected.paperRow.sharedPaths){
+		for(const path of selected.rowProof.sharedPaths){
 			c.beginPath()
 			path.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
 			c.stroke()

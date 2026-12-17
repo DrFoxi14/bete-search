@@ -3769,3 +3769,40 @@ pentru `integral-chord-contacts` și `score-pen-row-contact` deja generate
 - `node integral/paper-row-test.js` verifică rotații, reflexii, contradicții și deschideri de contur.
 - `node integral/paper-row-audit.js` verifică pozițiile și intervalele față de adnotări.
 - `node integral/page-engine-audit.js` reia etapele de la `ledger-fragments` și compară graful, partitura, propunerile și imaginea.
+
+### Capete pline și incidența cu traseul liniei
+
+`processPage(...).coreRow` păstrează o ipoteză separată de poziție pentru
+capetele pline. Observația de intrare leagă un singur rând al portativului
+de o masă de cerneală. Verificăm dacă masa are lobi de o parte și de alta
+a rândului și dacă o componentă conexă din eșantioanele aceleiași linii
+conține punctul atribuit capului și continuă de ambele părți ale acestuia
+în ordinea de citire. Verificăm apartenența la masa originală și cerneala
+pixelilor. Coordonatele se referă la rasterul primit. Nu ajustăm imaginea.
+
+Pe cele 15 pagini V1, în rândul capetelor pline cu alternative și o singură
+observație de contact, am testat următoarele ipoteze cumulative.
+
+| Observație | Poziție corectă | Poziție greșită | Fără referință directă |
+| --- | ---: | ---: | ---: |
+| Contact cu linia | 462 | 237 | 19 |
+| Și lobi pe ambele părți | 114 | 10 | 0 |
+| Și traseu conex prin punctul atribuit capului | 19 | 0 | 0 |
+
+Primele două nu autorizează singure restrângerea variantelor. Cele 19
+poziții adăugate au referință directă, iar întreruperea cernelei la punctul
+comun retrage toate cele 19 propuneri. Împreună cu rezultatele anterioare
+se obțin 296 de poziții unice verificate dintre 2.002 comparabile. Cele
+85 de perechi de acord își păstrează intervalele anterioare.
+
+**Limite.** Un cap deformat poate avea punctul reprezentativ deplasat.
+Absența incidenței nu respinge poziția pe linie. Incidența este condiționată
+de identificarea capului și a traseului corect. Un contact cu o tijă sau
+un alt semn poate deplasa centrul masei. Nicio poziție nu se transferă
+automat în partitura finală. Aceleași pagini V1 au servit pentru explorare
+și verificare.
+
+- `node integral/core-row-test.js` verifică rotațiile, reflexiile, întreruperile
+  de traseu, lobii pe aceeași parte și contradicțiile de poziție.
+- `node integral/paper-row-audit.js --core` reproduce tabelul și verifică
+  pozițiile și intervalele față de referință.
