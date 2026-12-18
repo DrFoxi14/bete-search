@@ -22,7 +22,7 @@
 	const S = {
 		doc: null, bytes: null, name: '', image: null, demo: null,
 		view: { x: 0, y: 0, s: 1 }, mode: 'over', sel: null, altSel: {}, idx: null, busy: false, s1: null,
-		ink: null, inkFor: null, muscima: [],
+		ink: null, inkFor: null, muscima: [], musc: null,
 	};
 	const stage = $('#stage'), svg = $('#score');
 	const L = { bands: $('#layerBands'), digi: $('#layerDigital'), alt: $('#layerAlt'), ink: $('#layerInk'), labels: $('#layerLabels'), cursor: $('#layerCursor') };
@@ -206,8 +206,10 @@
 		if (!img || !img.rgba || !verifying()) return;
 		if (S.inkFor === img && S.ink) { renderInk(); return; }
 		try {
-			const body = new Blob([JSON.stringify({ width: img.width, height: img.height, format: 'rgba8' }) + '\n', img.rgba]);
-			const r = await fetch('/api/ink', { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' } });
+			// pagina V1 de pe server: cerneala ei e deja calculată acolo (GET); altfel imaginea se trimite (POST)
+			const musc = S.musc && S.musc.img === img ? S.musc.key : null;
+			const body = musc ? null : new Blob([JSON.stringify({ width: img.width, height: img.height, format: 'rgba8' }) + '\n', img.rgba]);
+			const r = musc ? await fetch(`/api/muscima/${encodeURIComponent(musc)}/ink.json`) : await fetch('/api/ink', { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' } });
 			if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error; } catch (e) { /* corp ne-JSON */ } throw new Error(m); }
 			const j = await r.json();
 			if (S.image !== img) return;
@@ -227,15 +229,24 @@
 		busy(true, `încarc ${p.page}…`);
 		try {
 			const im = await decodeImage(await (await fetch(p.image)).blob());
-			busy(false);
 			S.ink = null; S.inkFor = null;
 			setImage({ name: p.page + '.png', ...im });
+			S.musc = { key, img: S.image };
 			S.demo = null; $('#demoSel').value = ''; $('#muscSel').value = key;
 			const sel = $('#meterSel');
 			if (![...sel.options].some((o) => o.value === p.meter)) sel.add(new Option(p.meter, p.meter));
 			sel.value = p.meter;
 			if (verifying()) loadInk();
-			await reconstruct();
+			// reconstrucția de pe server: aceeași imagine, același metru, aceiași octeți .idsr ca POST /api/reconstruct
+			busy(true, `reconstruiesc ${p.page} (pe server)…`);
+			const t0 = performance.now(), img = S.image;
+			const r = await fetch(`/api/muscima/${encodeURIComponent(key)}/scene.idsr`);
+			if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error; } catch (e) { /* corp ne-JSON */ } throw new Error(m); }
+			const bytes = new Uint8Array(await r.arrayBuffer());
+			busy(false);
+			if (S.image !== img) return;
+			if (setDoc(bytes, p.page + '.idsr', false)) status($('#status').textContent + ` · reconstruit pe server, ${Math.round(performance.now() - t0)} ms`);
+			S.viewFor = img;
 		} catch (e) { busy(false); status('pagina V1: ' + e.message, true); }
 	}
 	async function loadMuscimaList() {
@@ -462,12 +473,30 @@
 		out.textContent = `pixel (${px}, ${py}) · RGB ${R} ${G} ${B}${A !== 255 ? ' · A ' + A : ''} · gri ${(g * 255).toFixed(3)} (motor ${g.toPrecision(7)})`;
 	}
 	let drag = null;
+	// (telefon) două degete = zoom în jurul mijlocului lor; un deget = pan, ca mouse-ul
+	const fingers = new Map();
+	let pinch = null;
+	const pinchState = () => { const [a, b] = [...fingers.values()], r = stage.getBoundingClientRect(); return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top }; };
 	stage.addEventListener('pointerdown', (ev) => {
 		if (ev.button !== 0) return;
+		if (ev.pointerType === 'touch') {
+			fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+			if (fingers.size === 2) { drag = null; stage.classList.remove('panning'); pinch = pinchState(); stage.setPointerCapture(ev.pointerId); return; }
+			if (fingers.size > 2) return;
+		}
 		drag = { x: ev.clientX, y: ev.clientY, vx: S.view.x, vy: S.view.y, moved: false, target: ev.target };
 		stage.setPointerCapture(ev.pointerId);
 	});
+	const liftFinger = (ev) => { fingers.delete(ev.pointerId); if (fingers.size < 2) pinch = null; };
+	stage.addEventListener('pointercancel', (ev) => { liftFinger(ev); drag = null; stage.classList.remove('panning'); });
 	stage.addEventListener('pointermove', (ev) => {
+		if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+		if (pinch && fingers.size === 2) {
+			const q = pinchState();
+			if (pinch.d > 0 && pageSize()) { S.view.x -= (q.mx - pinch.mx) / S.view.s; S.view.y -= (q.my - pinch.my) / S.view.s; zoomAt(q.mx, q.my, q.d / pinch.d); }
+			pinch = q;
+			return;
+		}
 		const r = stage.getBoundingClientRect();
 		lastPointer = { x: ev.clientX - r.left, y: ev.clientY - r.top };
 		if (!drag) { showPixel(lastPointer.x, lastPointer.y); return; }
@@ -477,6 +506,7 @@
 	});
 	stage.addEventListener('pointerleave', () => { if (!drag) { lastPointer = null; $('#pixel').textContent = '–'; } });
 	stage.addEventListener('pointerup', (ev) => {
+		liftFinger(ev);
 		if (!drag) return;
 		const d = drag; drag = null;
 		stage.classList.remove('panning');
@@ -1024,7 +1054,7 @@
 			busy(true, 'decodez imaginea…');
 			const im = await decodeImage(file);
 			busy(false);
-			S.ink = null; S.inkFor = null; $('#muscSel').value = '';
+			S.ink = null; S.inkFor = null; S.musc = null; $('#muscSel').value = '';
 			setImage({ name: file.name, ...im });
 			S.demo = null; $('#demoSel').value = '';
 			await reconstruct();
@@ -1058,7 +1088,7 @@
 			if (meta.error) throw new Error(meta.error);
 			const [ib, db] = await Promise.all([fetch(meta.image).then((r) => r.blob()), fetch(meta.idsr).then((r) => { if (!r.ok) throw new Error('reconstrucția demo-ului a eșuat'); return r.arrayBuffer(); })]);
 			const im = await decodeImage(ib);
-			S.ink = null; S.inkFor = null; $('#muscSel').value = '';
+			S.ink = null; S.inkFor = null; S.musc = null; $('#muscSel').value = '';
 			setImage({ name: meta.slug + '.png', ...im });
 			S.demo = meta;
 			$('#meterSel').value = meta.meter && [...$('#meterSel').options].some((o) => o.value === meta.meter) ? meta.meter : 'auto';
@@ -1167,6 +1197,9 @@
 	for (const b of document.querySelectorAll('#viewSeg button')) b.addEventListener('click', () => setMode(b.dataset.view));
 	$('#opacity').addEventListener('input', () => { if (S.mode !== 'over') setMode('over'); applyOpacity(); });
 	$('#btnReset').addEventListener('click', fit);
+	const zoomCenter = (f) => { if (!pageSize()) return; const r = stage.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, f); };
+	$('#btnZoomIn').addEventListener('click', () => zoomCenter(2));
+	$('#btnZoomOut').addEventListener('click', () => zoomCenter(0.5));
 	$('#chkBands').addEventListener('change', () => stage.classList.toggle('no-bands', !$('#chkBands').checked));
 	$('#chkLabels').addEventListener('change', renderLabels);
 	$('#chkS1Lines').addEventListener('change', s1Changed);

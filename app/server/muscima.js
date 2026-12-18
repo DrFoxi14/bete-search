@@ -34,6 +34,20 @@ function encodeInverted(im) {
 	return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// RGBA-ul paginii, exact octeții pe care navigatorul îi scoate din PNG-ul de mai sus (gri → R = G = B, A = 255):
+// reconstrucția de pe server (GET …/scene.idsr, …/ink.json) primește aceleași valori ca POST /api/reconstruct
+const rgbaCache = new Map();
+function rgba(key) {
+	const p = PAGES.find((x) => x.key === key);
+	if (!p) return null;
+	if (!rgbaCache.has(key)) {
+		const im = decodeGray(path.join(DATA, 'images', p.page + '.png')), n = im.width * im.height, out = Buffer.alloc(n * 4);
+		for (let i = 0; i < n; i++) { const g = 255 - im.v[i]; out[4 * i] = g; out[4 * i + 1] = g; out[4 * i + 2] = g; out[4 * i + 3] = 255; }
+		rgbaCache.set(key, { page: p, width: im.width, height: im.height, rgba: out });
+	}
+	return rgbaCache.get(key);
+}
+
 const cache = new Map();
 function list() { return PAGES.filter((p) => fs.existsSync(path.join(DATA, 'images', p.page + '.png'))).map((p) => ({ key: p.key, page: p.page, meter: p.meter, image: `/api/muscima/${p.key}/image.png` })); }
 function image(key) {
@@ -43,4 +57,4 @@ function image(key) {
 	return cache.get(key);
 }
 
-module.exports = { list, image, PAGES };
+module.exports = { list, image, rgba, PAGES };

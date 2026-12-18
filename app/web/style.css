@@ -222,3 +222,21 @@ pre.json { background: #0f1218; border: 1px solid var(--line); border-radius: 6p
 .vlegend div > .sw:first-child { margin-left: 0; }
 .vlegend b { font-variant-numeric: tabular-nums; }
 .vlegend .muted { color: #6b7280; }
+
+/* (telefon) ecran îngust: partitura sus pe toată lățimea, panoul dedesubt, bara de jos lipită de marginea ecranului;
+   comenzile de birou (fișiere, demo, S1, grila, pixelul) sunt ascunse */
+#stage { touch-action: none; }
+@media (max-width: 820px) {
+	html, body { height: auto; }
+	body { display: block; overflow: auto; }
+	header#top, footer#bottom { gap: 6px 10px; padding: 6px 8px; }
+	.brand span { display: none; }
+	main { display: block; }
+	#stage { height: 62vh; }
+	aside#side { border-left: 0; border-top: 1px solid var(--line); }
+	footer#bottom { position: sticky; bottom: 0; z-index: 10; }
+	#btnImage, #btnOpen, #btnSvg, #btnOverlayImg, #btnRerun, .s1chk, #pixel, #zoomVal { display: none; }
+	label.field:has(#demoSel), label.field:has(#dpiIn), label.field.slider:has(#opacity), label.check:has(#chkGrid), label.check:has(#chkLabels) { display: none; }
+	.status { max-width: 100%; margin-left: 0; }
+	.vlegend { font-size: 10.5px; left: 4px; bottom: 4px; max-width: calc(100% - 8px); }
+}

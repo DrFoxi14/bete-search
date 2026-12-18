@@ -18,6 +18,8 @@
                                   clasa — cheile `uelems` din AMBG), din `idsr-app --batch` (app/server/ink.js); nu intră în .idsr
      GET  /api/muscima            paginile V1 MUSCIMA++ cu metrul scris la început (verificarea vizuală)
      GET  /api/muscima/:cheie/image.png   pagina, cerneala neagră pe hârtie albă (app/server/muscima.js)
+     GET  /api/muscima/:cheie/scene.idsr  aceeași pagină reconstruită pe server, cu metrul ei (aceiași octeți ca
+                                  POST /api/reconstruct cu imaginea de mai sus); …/ink.json = POST /api/ink
      GET  /api/health             versiunea motorului
    Motorul: port/cpp17/build/idsr-app (INSPECT=0), construit automat la pornire dacă lipsește sau e învechit. */
 'use strict';
@@ -166,6 +168,36 @@ async function inkLayer(req, res) {
 	res.end(body);
 }
 
+// paginile V1 reconstruite pe server (aceeași imagine, același motor, metrul scris pe pagină): telefonul descarcă
+// .idsr-ul și cerneala, nu mai urcă pixelii; rezultatele se păstrează cât trăiește serverul (motorul nu se schimbă)
+const muscCache = new Map();
+async function muscimaPage(req, res, parts) {
+	if (parts.length !== 2) return sendJSON(res, 404, { error: 'resursă necunoscută' });
+	const [key, what] = parts;
+	if (what === 'image.png') { const png = muscima.image(key); return png ? sendBytes(res, 'image/png', png) : sendJSON(res, 404, { error: 'pagină necunoscută' }); }
+	if (what !== 'scene.idsr' && what !== 'ink.json') return sendJSON(res, 404, { error: 'resursă necunoscută' });
+	const pg = muscima.rgba(key);
+	if (!pg) return sendJSON(res, 404, { error: 'pagină necunoscută' });
+	const ck = key + '/' + what;
+	try {
+		if (!muscCache.has(ck)) {
+			const job = what === 'scene.idsr'
+				? withSlot(() => engine.encode({ width: pg.width, height: pg.height, format: 'rgba8', meter: pg.page.meter, source: { name: pg.page.page + '.png' } }, pg.rgba))
+				: withSlot(() => engine.rawBatch(pg.width, pg.height, pg.rgba)).then((raw) => Buffer.from(JSON.stringify(ink.compact(raw, ENGINE_VERSION))));
+			muscCache.set(ck, job);
+			job.catch(() => muscCache.delete(ck));
+		}
+		const out = await muscCache.get(ck);
+		if (what === 'scene.idsr') return sendBytes(res, 'application/octet-stream', out, { 'Content-Disposition': `attachment; filename="${pg.page.page}.idsr"` });
+		let body = out;
+		const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+		if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = zlib.gzipSync(body, { level: 6 }); head['Content-Encoding'] = 'gzip'; head.Vary = 'Accept-Encoding'; }
+		head['Content-Length'] = body.length;
+		res.writeHead(200, head);
+		res.end(req.method === 'HEAD' ? undefined : body);
+	} catch (e) { sendJSON(res, e.engine ? 422 : 500, { error: e.message }); }
+}
+
 async function demo(res, parts) {
 	if (parts.length === 0) return sendJSON(res, 200, demos.list().map((d) => ({ id: d.id, slug: d.slug, label: d.label, kind: d.kind, url: `/api/demos/${d.slug}` })));
 	const d = demos.get(parts[0]);
@@ -217,9 +249,8 @@ const server = http.createServer(async (req, res) => {
 		}
 		if (p === '/api/muscima') return sendJSON(res, 200, muscima.list());
 		if (p.startsWith('/api/muscima/')) {
-			const parts = p.split('/').slice(3).filter(Boolean).map(decodeURIComponent);
-			const png = parts.length === 2 && parts[1] === 'image.png' ? muscima.image(parts[0]) : null;
-			return png ? sendBytes(res, 'image/png', png) : sendJSON(res, 404, { error: 'pagină necunoscută' });
+			if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'folosește GET' });
+			return await muscimaPage(req, res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));
 		}
 		if (p === '/api/health') return sendJSON(res, 200, { ok: true, engine: ENGINE_VERSION, format: 'idsr v1.0' });
 		if (p === '/api/demos' || p.startsWith('/api/demos/')) {
