@@ -560,7 +560,7 @@ function eventAt(buf, e) {
 				const M = J.ambg.measures.find((x) => x.measure === e.measure), sp = J.perf.spans.find((x) => x.measure === e.measure);
 				check(M && M.verdict === 'dovedit', `pauza de măsură: verdictul ${M && M.verdict}`);
 				check(sp && sp.played === true, `pauza de măsură: PERF redă măsura (${sp ? sp.reason || 'redată' : 'lipsă'})`);
-				const at = eventAt(a, e), other = J.ambg.layer3Signals.findIndex((x) => x.kind !== 'pauză-de-măsură' && x.kind !== 'citire-concurentă');
+				const at = eventAt(a, e), other = J.ambg.layer3Signals.findIndex((x) => x.kind !== 'pauză-de-măsură' && x.kind !== 'pauză' && x.kind !== 'citire-concurentă');
 				negative('pauza de măsură · eveniment „notă” care numește semnalul', refit(set(a, (b) => b.writeUInt8(0, at.kind))), 'valoare');
 				negative('pauza de măsură · simbol în afara semnalelor', refit(set(a, (b) => b.writeInt32LE(J.ambg.layer3Signals.length, at.symbol))), 'referință');
 				if (other >= 0) negative('pauza de măsură · simbolul numește un semnal de alt fel', refit(set(a, (b) => b.writeInt32LE(other, at.symbol))), 'valoare');

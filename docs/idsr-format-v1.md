@@ -261,6 +261,12 @@ evenimentul n-are durată (măsura e `necitit`). `bloc-agățat`: o singură cit
 (2 = doimea-pauză, T = pauza de măsură scrisă așezat), ecuația măsurii alege (`rezolvat-prin-ecuație`). Formatul nu
 adaugă niciun octet: e același `event` (§MUSC), iar redarea (`PERF`) îl tratează ca pe orice pauză — liniște, durata ei.
 
+(pauza) `pauză` — semnal al Stratului 3 pentru un simbol de pauză citit pe cerneală (`staff`, `u`, `shape` `cârlig` (cu
+`hooks` ≥ 1) · `zigzag` · `bloc-așezat` · `bloc-agățat`, `items` = cerneala simbolului, cu clasa `pauză` în `uelems`;
+nicio durată). Stratul 4 îl face un eveniment `pauză` fără tijă și fără capete (`stem` −1, `symbol` = semnalul), în
+măsura în care cade `u`: `cârlig` ×k → 2^−k pătrimi, `zigzag` → 1; un bloc → două citiri, {2, 4} (partea lui față de
+linie e o convenție pe care un autor o poate inversa), ecuația măsurii alege. Formatul nu adaugă niciun octet.
+
 (2f′ H5) `citire-concurentă` — semnal al Stratului 3 (`stems`, `heads` = exact capetele tijelor, `alternative`: `class`
 `pauză` · `alterație` · `cheie`; la o pauză și `shape` `bloc-așezat` · `zigzag` · `cârlig` (+ `hooks` ≥ 1), o singură
 tijă; nicio durată). Stratul 4 îl face o variabilă comună obiectelor numite: 0 = note (citirea dată), 1 = simbolul
@@ -368,8 +374,8 @@ Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de ero
    ei, un semnal `SYST` în afara `AMBG.layer3Signals`, o cheie `PERF` lipsă / dublă pe un portativ → `referință`;
    o coloană a cărei `alignment` nu se potrivește cu `proof` (proveniența re-etichetată) sau un `staffAmbiguous` cu
    A = B → `valoare`; (2f′) un eveniment `notă` cu `symbol` ≠ −1, ori unul `pauză` / `nimic` / `nedecis` al cărui
-   `symbol` nu e un semnal `citire-concurentă` ori `pauză-de-măsură` → `valoare` (în afara `AMBG.layer3Signals` → `referință`);
-   un eveniment care numește un semnal `pauză-de-măsură` fără să fie o `pauză` cu `stem` −1 și fără capete → `valoare`; doi sau trei
+   `symbol` nu e un semnal `citire-concurentă`, `pauză-de-măsură` ori `pauză` → `valoare` (în afara `AMBG.layer3Signals` → `referință`);
+   un eveniment care numește un semnal `pauză-de-măsură` ori `pauză` fără să fie o `pauză` cu `stem` −1 și fără capete → `valoare`; doi sau trei
    dintre biții 3, 4, 5 ai flag-urilor unei măsuri `AMBG` împreună → `valoare` (la citire; bitul 6 sau 7 → `enum`); (Valul 1) un eveniment cu `hypFlags` > 0 fără
    exact o variabilă `steag-ambiguu` în `vars` (sau invers; la fel `hypDots` / `punct-ambiguu`), ori un `uelem.var` ≠ −1
    care nu e o variabilă `steag-ambiguu` / `punct-ambiguu` → `referință`; `hypFlags` / `hypDots` > 62 → `enum`.

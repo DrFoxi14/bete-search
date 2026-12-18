@@ -324,6 +324,28 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		o.events.push_back(std::move(e));
 	}
 
+	// 1d. (PAUZA · ramura claude/idsr-vizual) semnalul `pauză` al Stratului 3: un simbol de pauză citit pe cerneală (portativul,
+	//     locul u, forma) → un eveniment „pauză” fără tijă și fără capete, cu simbolul = semnalul; măsura lui e intervalul
+	//     dintre bare în care cade u-ul (pasul 2, ca la orice eveniment). Durata o dă Stratul 4 din formă: cârlig ×k = 2^−k
+	//     pătrimi (k = numărul cârligelor, o incidență), zigzag = 1; BLOCUL = două citiri, {2, 4} — partea lui față de linie e
+	//     o convenție pe care un autor o poate inversa fără ca pauza să-și piardă identitatea (Pen Test, ca la 1c), deci nu
+	//     hotărăște singură: ecuația măsurii alege (rezolvat-prin-ecuație, niciodată „dovedit” prin bloc). §5 · invariantul:
+	//     ORDINEA u + forma ca fapt de cerneală al Stratului 3; nicio mărime. Strat: 4.
+	for (size_t si = 0; si < in.signals.size(); si++) {
+		const ISignal& sg = in.signals[si];
+		if (sg.kind != "pauză") continue;
+		Event e;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		std::vector<Reading> rs;
+		if (sg.restShape == "cârlig") rs.push_back(Reading{Rat::pow2neg(sg.alt.hooks), false});
+		else if (sg.restShape == "zigzag") rs.push_back(Reading{Rat(1), false});
+		else { rs.push_back(Reading{Rat(2), false}); rs.push_back(Reading{Rat(4), false}); addSrc(e, "pauză-bloc"); }
+		if (rs.size() == 1) { e.single = true; e.dur = rs[0].dur; }
+		e.byBeta.push_back(std::move(rs));
+		e.readable = true;
+		o.events.push_back(std::move(e));
+	}
+
 	// 2. măsurile fiecărui portativ: intervalele dintre barele incidente, în ordinea lui u. (M3) Între barele aceleiași
 	//    granițe compuse nu e nicio măsură: contractul spune că între ele nu stă cerneală; dacă totuși un eveniment cade
 	//    acolo, contractul se contrazice — intervalul rămâne măsură și contradicția se expune (conținut-în-graniță-compusă)

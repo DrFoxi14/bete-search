@@ -363,9 +363,9 @@
 			else {
 				if (e.symbol === null || e.symbol < 0 || e.symbol >= d.ambg.layer3Signals.length) fail(`MUSC.event.symbol: indice în afara semnalelor Stratului 3: ${e.symbol === null ? -1 : e.symbol}`);
 				const k = d.ambg.layer3Signals[e.symbol] && d.ambg.layer3Signals[e.symbol].kind;
-				// (pauza de măsură) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură
-				const rest = k === 'pauză-de-măsură';
-				if (rest && (e.kind !== 'pauză' || e.stem !== null || e.heads.length)) throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} e o pauză-de-măsură, dar evenimentul ${e.id} nu e o pauză fără tijă și fără capete`, at);
+				// (pauza de măsură · pauza) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură ori pauză
+				const rest = k === 'pauză-de-măsură' || k === 'pauză';
+				if (rest && (e.kind !== 'pauză' || e.stem !== null || e.heads.length)) throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} e o ${k}, dar evenimentul ${e.id} nu e o pauză fără tijă și fără capete`, at);
 				if (!rest && k !== 'citire-concurentă') throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} (evenimentul ${e.id}) nu e o citire-concurentă`, at);
 			}
 		}

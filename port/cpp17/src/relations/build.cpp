@@ -2030,14 +2030,46 @@ Out build(const lines::Result& R) {
 			return false;
 		};
 		auto identified = [&](int y) { return stemOfZ.count(y) || beamOfZ.count(y); };
+		// (urma proprie · LANȚUL, ramura claude/idsr-vizual) Scheletul unui capăt bont nu se desface mereu într-o singură
+		// furcă: un braț al furcii poate avea la rândul lui un ciot (W-04 p3 m3: tija 110 → 806 → 807). Ciotul nu atinge
+		// tija, deci regula de mai jos nu-l vedea, iar închiderea scotea apoi și brațul care-l ține. Aici incidența se
+		// citește pe GRUPUL trăsăturilor neclasificate legate prin noduri comune: stăpânii grupului = trăsăturile
+		// identificate (tije, grinzi) atinse de oricare membru; conținerea și închiderea rămân cele de mai jos, membru cu
+		// membru. Tot aici, CAPUL: un grup care atinge masa unui cap identificat e al capului dacă scheletul fiecărui
+		// membru stă în masa capului (± cuantumul rasterului) ori în corpul unui stăpân — fragmentele de contur ale unui
+		// cap plin desenat în grabă (W-27 p3 m1, capul 158). Invariantul: incidența (pe grup) + conținerea cernelii în
+		// corpul trăsăturii stăpân ori în masa capului; mărimea auto-calibrată: lățimea peniței stăpânului. Pen Test: felul
+		// în care scheletul de 1 px rupe vârful peniței (o furcă sau un lanț) nu schimbă simbolul; un steag, un punct, o
+		// alterație ori un ciot de grindă au cerneală în afara corpului tijei și în afara masei capului. Stratul 3.
+		std::vector<size_t> grp(uz.size());
+		std::vector<std::vector<int>> grpOwners(uz.size());
+		std::vector<char> grpHead(uz.size(), 0);
 		{
-			for (auto& U : uz) {
+			std::unordered_map<int, size_t> candOf;
+			for (size_t i = 0; i < uz.size(); i++) { grp[i] = i; if (!uz[i].o.get("class") && !T.strokes[uz[i].z].closed) candOf[uz[i].z] = i; }
+			std::function<size_t(size_t)> root = [&](size_t x) { return grp[x] == x ? x : (grp[x] = root(grp[x])); };
+			for (const auto& kv : candOf) for (int n : T.strokes[kv.first].nodes) for (int y : T.strokesAt[n]) {
+				const auto f = candOf.find(y);
+				if (f != candOf.end()) { const size_t a = root(kv.second), b = root(f->second); if (a != b) grp[a] = b; }
+			}
+			for (const auto& kv : candOf) {
+				const size_t r = root(kv.second);
+				for (int n : T.strokes[kv.first].nodes) {
+					for (int y : T.strokesAt[n]) if (y != kv.first && identified(y)) addU(grpOwners[r], y);
+					for (int m : gN[n].masses) if (headOfM.count(m)) grpHead[r] = 1;
+				}
+				if (!uz[kv.second].heads.empty()) grpHead[r] = 1;
+			}
+			for (size_t i = 0; i < uz.size(); i++) grp[i] = root(i);
+		}
+		{
+			for (size_t ui = 0; ui < uz.size(); ui++) {
+				auto& U = uz[ui];
 				if (U.o.get("class")) continue;
 				const Stroke& S0 = T.strokes[U.z];
 				if (S0.closed) continue;
-				std::vector<int> owners;
-				for (int n : S0.nodes) for (int y : T.strokesAt[n]) if (y != U.z && identified(y)) addU(owners, y);
-				if (owners.empty()) continue;
+				const std::vector<int>& owners = grpOwners[grp[ui]];
+				if (owners.empty() && !grpHead[grp[ui]]) continue;
 				bool all = true;
 				for (int e : S0.edges) {
 					for (const auto& q : gE[e].points) {

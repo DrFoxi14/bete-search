@@ -557,8 +557,8 @@ void checkRefs(const Doc& d, uint64_t at) {
 		else {
 			if (e.symbol < 0 || (size_t)e.symbol >= d.ambg.layer3Signals.size()) R.fail("MUSC.event.symbol: indice în afara semnalelor Stratului 3: " + std::to_string(e.symbol));
 			const Val* k = d.ambg.layer3Signals[(size_t)e.symbol].get("kind");
-			const bool rest = k && k->kind == Val::Str && k->s == "pauză-de-măsură";
-			if (rest && (e.kind != 1 || e.stem != -1 || !e.heads.empty())) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " e o pauză-de-măsură, dar evenimentul " + std::to_string(e.id) + " nu e o pauză fără tijă și fără capete", (long long)at);
+			const bool rest = k && k->kind == Val::Str && (k->s == "pauză-de-măsură" || k->s == "pauză"); // (pauza) și simbolul de pauză al Stratului 3
+			if (rest && (e.kind != 1 || e.stem != -1 || !e.heads.empty())) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " e o " + k->s + ", dar evenimentul " + std::to_string(e.id) + " nu e o pauză fără tijă și fără capete", (long long)at);
 			if (!rest && (!k || k->kind != Val::Str || k->s != "citire-concurentă")) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " (evenimentul " + std::to_string(e.id) + ") nu e o citire-concurentă", (long long)at);
 		}
 	}

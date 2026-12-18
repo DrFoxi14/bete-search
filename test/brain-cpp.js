@@ -830,7 +830,8 @@ const MUT = [
 section('7. (2f′) mutațiile contractului real (Stratul 3 → Stratul 4): P7#2, S6φ0, S5φ0, F5');
 {
 	const CLAIM = ['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'ambiguu'];
-	const uxIn = (G, staff, bars, o = {}) => { const id = G.unexplained.length; G.unexplained.push({ id, kind: o.kind || 'trăsătură', lineIds: [], edges: [], box: [0, 0, 0, 0], stemContacts: [], staves: [staff], measures: [{ staff, bars, crosses: [] }], touches: Object.assign({ heads: [], stems: [], beams: [], barlines: [], rows: [], strokes: [], masses: [] }, o.touches || {}) }); };
+	// (id-ul trăsăturii adăugate e unul nefolosit: contractul cere elemente unice, iar lungimea listei nu garantează asta)
+	const uxIn = (G, staff, bars, o = {}) => { const id = G.unexplained.reduce((a, u) => Math.max(a, u.id + 1), 0); G.unexplained.push({ id, kind: o.kind || 'trăsătură', lineIds: [], edges: [], box: [0, 0, 0, 0], stemContacts: [], staves: [staff], measures: [{ staff, bars, crosses: [] }], touches: Object.assign({ heads: [], stems: [], beams: [], barlines: [], rows: [], strokes: [], masses: [] }, o.touches || {}) }); };
 	const withHeads = (B, m) => m.events.map((id) => B.events[id]).filter((e) => e.heads.length);
 	// măsura aleasă e CURATĂ (nicio cerneală neexplicată / blocantă deja): altfel garda s-ar aplica și fără mutație
 	const clean = (m) => m.unexplained.every((u) => u.role === 'explicat' || u.role === 'scutit');
