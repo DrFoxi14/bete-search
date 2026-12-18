@@ -712,6 +712,13 @@ Intrarea e doar contractul nucleului (citit strict: o cheie lipsă, un id necuno
   închise citibile (cel puțin două), păstrând doar candidații pe care toate le pot da ÎMPREUNĂ (variabilele comune);
   un candidat → T (sursa `consistență`); altfel necunoscut (`prea-puține-măsuri-închise` / `metru-inconsistent` /
   `metru-ambiguu` cu `candidates` / `căutare-incompletă`). Fără vot majoritar.
+- **Metrul pe segmente** (D-L2 b, doar când pagina dă `metru-inconsistent`): pe fiecare portativ, în ordinea barelor lui,
+  ancorele = martorii D-L2 a cu un SINGUR total posibil; două ancore vecine se leagă dacă au același total t și fiecare
+  martor dintre ele admite t; un lanț de cel puțin două ancore legate e un segment, iar măsurile de la prima la ultima
+  lui ancoră (inclusiv) primesc T = t. Nimic în afara parantezei, nimic între ancore care se contrazic, fără vot; o
+  verificare comună a variabilelor pe toți martorii segmentelor (fiecare cu T-ul lui) le anulează pe toate dacă eșuează.
+  Ieșirea: `meter.source = "consistență"`, `T: null`, `reason: "metru-pe-segmente"`, `segments: [{staff, T, anchors,
+  witnesses, measures}]` și `meterSegment` pe măsurile care primesc T; verdictele sub T dedus rămân `consistent`.
 - **Verdictele**: `dovedit` (metru din cerere, o singură citire, Σ = T, fără contradicție în cerneală) · `consistent`
   (la fel, dar T dedus din măsuri: „dovedit” ar fi circular) · `rezolvat-prin-ecuație` (mai multe citiri, exact o soluție:
   `solution` + `eliminated`) · (`rezolvat-prin-tuplet-implicit`: nu se mai emite, D-L3 a revizuită) · `ambiguu` (mai

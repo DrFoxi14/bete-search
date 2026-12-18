@@ -122,8 +122,6 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 	}
 	p.basis = BASIS;
 	p.tempos.push_back(Tempo{Rat64{0, 1}, 120});
-	const bool known = B.meter.known;
-	const brain::Rat T = known ? B.meter.T : brain::Rat(0);
 	std::unordered_map<int, const Note*> noteOf;
 	for (const auto& n : d.musc.notes) noteOf[n.head] = &n;
 	// (portativ-ambiguu) poziția fiecărui cap față de portativul B, din alternativa semnalului Stratului 3
@@ -191,7 +189,7 @@ Perf perfOf(const Doc& d, const brain::Out& B) {
 				}
 			} catch (const brain::Overflow&) { reason = "depășire-aritmetică"; }
 		}
-		if (!reason.empty()) { out.clear(); return known ? T : brain::Rat(0); }
+		if (!reason.empty()) { out.clear(); const brain::Rat* mT = brain::measureT(B.meter, m); return mT ? *mT : brain::Rat(0); } // (D-L2 b) T-ul măsurii: cel cerut ori al segmentului ei
 		return tt - t;
 	};
 	brain::Rat cursor(0);

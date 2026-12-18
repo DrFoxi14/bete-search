@@ -148,6 +148,9 @@ struct In {
 In fromJSON(const JV& G);
 
 // ------------------------------------------------------------------ metrul
+// (D-L2 b) un segment al metrului dedus, pe un portativ: T-ul lui, ancorele (martorii cu un singur total posibil), toți
+// martorii dintre prima și ultima ancoră și măsurile care îl primesc (cele de la prima la ultima ancoră, în ordinea barelor)
+struct MeterSegment { int staff = -1; Rat T; std::vector<int> anchors, witnesses, measures; };
 struct Meter {
 	bool known = false;
 	int64_t num = 0, den = 0;  // cifrele cerute ("n/d"); 0 dacă metrul e dedus
@@ -157,6 +160,7 @@ struct Meter {
 	std::vector<int> witnesses;                         // (consistență) măsurile închise care îl dau
 	std::vector<std::pair<Rat, std::vector<int>>> totals; // (necunoscut, inconsistent) totalurile posibile și măsurile care le pot da
 	std::vector<Rat> candidates;                        // (necunoscut, metru-ambiguu) totalurile comune tuturor măsurilor
+	std::vector<MeterSegment> segments;                 // (consistență, D-L2 b) segmentele metrului dedus, pe portative, în ordinea barelor
 };
 // absent / null → necunoscut (de dedus); "n/d" cu n, d întregi pozitivi → cerere; altfel eroare explicită
 Meter parseMeter(const JV* v);
@@ -260,6 +264,7 @@ struct Measure {
 	// multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
 	std::string tupletForbidden;
 	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
+	int segment = -1;                                       // (D-L2 b) segmentul metrului dedus (indice în Meter::segments), −1 = fără T dedus
 	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
 	bool hasReal = false; Rat real;                         // totalul REAL al soluției unice (cu tupletele implicite), dacă există
 	bool blocking() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS) return true; return false; }
@@ -293,6 +298,8 @@ struct Out {
 	std::vector<UItem> unexplained; // (2f) elementele neexplicate din afara oricărei măsuri
 };
 Out run(const In& in, const Meter& meter);
+// (D-L2 b) T-ul măsurii m: cel cerut (toată pagina), ori cel al segmentului metrului dedus în care stă; nullptr = necunoscut
+const Rat* measureT(const Meter& M, const Measure& m);
 void write(io::JW& j, const Out& o);
 
 namespace detail {

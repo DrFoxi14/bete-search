@@ -331,6 +331,66 @@ Meter inferMeter(const Out& o, std::vector<ME>& me) {
 	return M;
 }
 
+// (D-L2 b) metrul pe segmente contigue — DOAR când regula paginii (D-L2 a) dă metru-inconsistent (o măsură ruptă ori o
+// schimbare reală de metru anulează toată pagina). Pe fiecare portativ, în ordinea barelor lui (Measure::index, ordinea
+// timpului pe acel portativ, fără nicio presupunere despre ordinea sistemelor pe pagină): martorii sunt exact cei ai
+// regulii D-L2 a (închiși, citibili, fără cerneală neexplicată, fără ipoteză de ritm); ancorele sunt martorii cu un SINGUR
+// total posibil. Două ancore VECINE ale portativului se leagă dacă au același total t și fiecare martor dintre ele îl
+// admite (t e printre totalurile lui posibile). Un segment = un lanț maximal de ancore legate, cu cel puțin două ancore;
+// măsurile portativului de la prima la ultima lui ancoră (inclusiv) primesc T = t. Nimic în afara parantezei (fără
+// extrapolare: schimbarea poate sta oriunde după ultima ancoră), nimic între două ancore care se contrazic (nu se știe
+// unde e schimbarea), fără vot: o singură ancoră diferită rupe lanțul. Ipoteza folosită e cea a regulii D-L2 a, mai slabă:
+// între două ancore egale ale aceluiași portativ, fără martor care să contrazică, metrul nu se schimbă de două ori.
+// Verificarea comună (variabilele leagă măsuri): fiecare martor al fiecărui segment cu T-ul segmentului lui; o cuplare
+// imposibilă sau o căutare incompletă anulează TOATE segmentele. Verdictele sub un T dedus rămân „consistent”.
+std::vector<MeterSegment> meterSegments(const Out& o, std::vector<ME>& me) {
+	std::vector<MeterSegment> segs;
+	const auto witness = [&](const Measure& m) { return closedM(m) && me[m.id].countable && !m.anyUnexplained() && !hypM(o, m); };
+	std::map<int, std::vector<int>> byStaff; // portativ → măsurile lui în ordinea barelor
+	for (const auto& m : o.measures) byStaff[m.staff].push_back(m.id);
+	for (auto& kv : byStaff) {
+		std::vector<int>& ms = kv.second;
+		std::sort(ms.begin(), ms.end(), [&](int a, int b) { return o.measures[(size_t)a].index < o.measures[(size_t)b].index; });
+		std::vector<size_t> anc; // pozițiile ancorelor în ms
+		for (size_t k = 0; k < ms.size(); k++) { const Measure& m = o.measures[(size_t)ms[k]]; if (witness(m) && m.totals.size() == 1) anc.push_back(k); }
+		const auto linked = [&](size_t a, size_t b) {
+			const Rat& t = o.measures[(size_t)ms[a]].totals[0];
+			if (!(o.measures[(size_t)ms[b]].totals[0] == t)) return false;
+			for (size_t k = a + 1; k < b; k++) {
+				const Measure& m = o.measures[(size_t)ms[k]];
+				if (witness(m) && std::find(m.totals.begin(), m.totals.end(), t) == m.totals.end()) return false;
+			}
+			return true;
+		};
+		for (size_t i = 0; i < anc.size();) {
+			size_t j = i;
+			while (j + 1 < anc.size() && linked(anc[j], anc[j + 1])) j++;
+			if (j > i) {
+				MeterSegment S;
+				S.staff = kv.first;
+				S.T = o.measures[(size_t)ms[anc[i]]].totals[0];
+				for (size_t k = i; k <= j; k++) S.anchors.push_back(ms[anc[k]]);
+				for (size_t k = anc[i]; k <= anc[j]; k++) { const Measure& m = o.measures[(size_t)ms[k]]; S.measures.push_back(m.id); if (witness(m)) S.witnesses.push_back(m.id); }
+				segs.push_back(std::move(S));
+			}
+			i = j + 1;
+		}
+	}
+	if (segs.empty()) return segs;
+	std::vector<int> all;
+	for (const auto& S : segs) for (int id : S.witnesses) {
+		ME& x = me[(size_t)id];
+		x.sol.clear(); for (const Dist& d : x.dist) x.sol.push_back(admissible(d, S.T, true)); x.betaSet.clear(); x.coupled = 0;
+		all.push_back(id);
+	}
+	const JointOut J = joint(o, me, all);
+	bool ok = !J.incomplete;
+	for (int id : all) ok = ok && me[(size_t)id].coupled == 0;
+	for (int id : all) { ME& x = me[(size_t)id]; x.sol.clear(); x.betaSet.clear(); x.coupled = 0; x.partners.clear(); x.partnerVars.clear(); }
+	if (!ok) segs.clear();
+	return segs;
+}
+
 // duratele nominale distincte ale evenimentului i, pe atribuirile date în care e în măsură (M3: nu și cele în care variabila
 // lui de apartenență îl pune în cealaltă măsură)
 std::vector<Rat> distinctDurs(const MP& P, size_t i, const std::set<uint32_t>& betas) {
@@ -431,6 +491,12 @@ void listOptions(Out& o, const ME& x, Measure& m, const Rat& T, const std::set<i
 
 } // namespace
 
+const Rat* measureT(const Meter& M, const Measure& m) {
+	if (M.known) return &M.T;
+	if (m.segment >= 0 && (size_t)m.segment < M.segments.size()) return &M.segments[(size_t)m.segment].T;
+	return nullptr;
+}
+
 Out run(const In& in0, const Meter& meter) {
 	Out o;
 	detail::buildMeasures(in0, o, meter);
@@ -526,23 +592,41 @@ Out run(const In& in0, const Meter& meter) {
 
 	// 2. metrul: din cerere, altfel din consistență (pe mulțimi de totaluri posibile)
 	o.meter = meter.known ? meter : inferMeter(o, me);
+	// (D-L2 b) pagina inconsistentă: metrul pe segmente contigue ale portativelor (fiecare cu T-ul lui), altfel nimic
+	if (!o.meter.known && o.meter.reason == "metru-inconsistent") {
+		std::vector<MeterSegment> segs = meterSegments(o, me);
+		if (!segs.empty()) {
+			Meter& W = o.meter;
+			W.source = "consistență";
+			W.reason = "metru-pe-segmente";
+			W.witnesses.clear();
+			for (size_t k = 0; k < segs.size(); k++) {
+				for (int id : segs[k].measures) o.measures[(size_t)id].segment = (int)k;
+				W.witnesses.insert(W.witnesses.end(), segs[k].witnesses.begin(), segs[k].witnesses.end());
+			}
+			std::sort(W.witnesses.begin(), W.witnesses.end());
+			W.segments = std::move(segs);
+		}
+	}
 	const Meter& M = o.meter;
+	const auto Tof = [&](const Measure& m) { return measureT(M, m); };
 
-	// 3. fără metru: nicio ecuație — totalurile posibile, nimic ales (D-L6)
-	if (!M.known) for (auto& m : o.measures) if (me[m.id].countable) m.verdict = "nedeterminat";
+	// 3. fără metru: nicio ecuație — totalurile posibile, nimic ales (D-L6); (D-L2 b) la fel o măsură din afara segmentelor
+	for (auto& m : o.measures) if (me[m.id].countable && !Tof(m)) m.verdict = "nedeterminat";
 
 	// 4. cu metru: soluțiile fiecărei măsuri. Tupletele implicite se încearcă doar dacă ecuația obișnuită n-are niciuna și
 	//    doar ca să fie NUMITE, niciodată afirmate (D-L3 a revizuită: fără cifră / paranteză în nucleu nu e o explicație)
 	std::vector<int> constraining;
-	if (M.known) for (auto& m : o.measures) {
+	for (auto& m : o.measures) {
 		ME& x = me[m.id];
-		if (!x.countable) continue;
+		if (!x.countable || !Tof(m)) continue;
+		const Rat& mT = *Tof(m);
 		try {
 			x.sol.clear(); x.own = Cnt();
-			for (const Dist& d : x.dist) { x.sol.push_back(admissible(d, M.T, closedM(m))); addCnt(x.own, x.sol.back()); }
+			for (const Dist& d : x.dist) { x.sol.push_back(admissible(d, mT, closedM(m))); addCnt(x.own, x.sol.back()); }
 			if (x.own.all.isZero() && !m.groups.empty()) {
 				const auto tupletSols = [&](std::vector<Cnt>& ts, Cnt& own) {
-					for (uint32_t b = 0; b < (1u << m.vars.size()); b++) { ts.push_back(admissible(dpTup(x.P, b, Fix()), M.T, closedM(m))); addCnt(own, ts.back()); }
+					for (uint32_t b = 0; b < (1u << m.vars.size()); b++) { ts.push_back(admissible(dpTup(x.P, b, Fix()), mT, closedM(m))); addCnt(own, ts.back()); }
 				};
 				std::vector<Cnt> ts, tsAll;
 				Cnt own, ownAll;
@@ -563,7 +647,7 @@ Out run(const In& in0, const Meter& meter) {
 						std::vector<int> gst, evs;
 						for (size_t g = 0; g < m.groups.size(); g++) {
 							bool any = false;
-							for (uint32_t b = 0; b < (1u << m.vars.size()) && !any; b++) { Fix fx; fx.group = (int)g; fx.state = 1; any = !admissible(dpTup(x.P, b, fx), M.T, closedM(m)).all.isZero(); }
+							for (uint32_t b = 0; b < (1u << m.vars.size()) && !any; b++) { Fix fx; fx.group = (int)g; fx.state = 1; any = !admissible(dpTup(x.P, b, fx), mT, closedM(m)).all.isZero(); }
 							if (!any) continue;
 							gst.insert(gst.end(), m.groupStems[g].begin(), m.groupStems[g].end());
 							for (int i = m.groups[g].first; i <= m.groups[g].second; i++) evs.push_back(x.P.ids[(size_t)i]);
@@ -592,33 +676,34 @@ Out run(const In& in0, const Meter& meter) {
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
 	JointOut J;
-	if (M.known) J = joint(o, me, constraining);
+	if (!constraining.empty()) J = joint(o, me, constraining);
 	// (2f, 2f′) o măsură cu cerneală neexplicată: soluțiile ei luate singură (verdictul ei, ori cel pe care elementele
 	// neexplicate îl împiedică) — ea nu fixează variabilele altor măsuri, iar ele nu o „rezolvă” pe ea
 	// (Valul 1) la fel o măsură cu o ipoteză de ritm (steag-ambiguu, punct-ambiguu): ipoteza e locală evenimentului ei, iar
 	// dacă ecuația o respinge, cerneala ei redevine neexplicată — măsura nu trebuie să fi fixat variabilele altor măsuri
-	if (M.known) for (const auto& m : o.measures) if (me[m.id].countable && (m.anyUnexplained() || hypM(o, m)) && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
+	for (const auto& m : o.measures) if (me[m.id].countable && Tof(m) && (m.anyUnexplained() || hypM(o, m)) && !me[m.id].own.all.isZero()) joint(o, me, {m.id});
 	// (M3) variabilele de apartenență pe care soluțiile comune le pun DOAR pe portativul B: durata reală a evenimentului o
 	// scrie atunci măsura lui B (unde e oaspete), nu cea a lui A
 	std::set<int> away;
 	for (const auto& kv : J.varOptions) if (o.vars[(size_t)kv.first].kind == "portativ-ambiguu" && kv.second == std::set<int>{1}) away.insert(kv.first);
 
 	// 5. verdictele pe ecuație
-	if (M.known) for (auto& m : o.measures) {
+	for (auto& m : o.measures) {
 		ME& x = me[m.id];
-		if (!x.countable) continue;
+		if (!x.countable || !Tof(m)) continue;
+		const Rat& mT = *Tof(m);
 		if (x.coupled == 2) { m.verdict = "căutare-incompletă"; m.search = "frontiera componentei: peste " + std::to_string(SEARCH_LIMIT) + " tranziții la un pas"; continue; }
 		m.hasSolutions = true;
 		if (x.own.all.isZero()) { // nicio citire, nicio explicație
 			m.verdict = "contradicție"; m.via = "ecuație"; m.solutions = BigNat(0);
 			if (m.hasTotal) {
-				const int c = cmp(m.total, M.T);
-				m.gapKind = c < 0 ? "lipsă" : "exces"; m.gap = c < 0 ? M.T - m.total : m.total - M.T;
+				const int c = cmp(m.total, mT);
+				m.gapKind = c < 0 ? "lipsă" : "exces"; m.gap = c < 0 ? mT - m.total : m.total - mT;
 			}
 			// D-L5: un exces cu tije în ambele sensuri poate veni dintr-o scriere pe mai multe voci (în afara v1). Un deficit
 			// nu: fiecare voce e o submulțime a evenimentelor, deci suma ei ≤ Σ < T.
 			bool excess = !m.totals.empty();
-			for (const Rat& t : m.totals) excess = excess && t > M.T;
+			for (const Rat& t : m.totals) excess = excess && t > mT;
 			bool up = false, down = false;
 			for (int id : m.events) { up = up || o.events[id].dir == 1; down = down || o.events[id].dir == 2; }
 			if (excess && up && down) m.signals.push_back(jobj({{"kind", jstr("posibil-polifonie")}, {"note", jstr("exces cu tije în ambele sensuri: o scriere pe mai multe voci (în afara modelului monofonic v1) l-ar putea explica")}}));
@@ -639,14 +724,14 @@ Out run(const In& in0, const Meter& meter) {
 		try {
 			if (S.all.isOne()) {
 				Rat total;
-				solveUnique(o, x, m, M.T, total, away);
+				solveUnique(o, x, m, mT, total, away);
 				const bool single = m.readings.isOne() && !m.inkContradiction;
-				if (!closedM(m) && total < M.T) { m.verdict = "parțială"; m.gapKind = "lipsă"; m.gap = M.T - total; }
+				if (!closedM(m) && total < mT) { m.verdict = "parțială"; m.gapKind = "lipsă"; m.gap = mT - total; }
 				else if (single) m.verdict = M.source == "cerere" ? "dovedit" : "consistent";
 				else m.verdict = "rezolvat-prin-ecuație";
 			} else {
 				m.verdict = "ambiguu";
-				listOptions(o, x, m, M.T, away);
+				listOptions(o, x, m, mT, away);
 			}
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); m.detail.clear(); }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; m.detail.clear(); }
@@ -665,7 +750,7 @@ Out run(const In& in0, const Meter& meter) {
 		if (!hypM(o, m)) continue;
 		const ME& x = me[m.id];
 		const std::string& v = m.verdict;
-		const bool solved = M.known && closedM(m) && x.countable && m.hasSolutions && x.coupled != 1 && x.coupled != 2 && !x.own.all.isZero()
+		const bool solved = Tof(m) && closedM(m) && x.countable && m.hasSolutions && x.coupled != 1 && x.coupled != 2 && !x.own.all.isZero()
 			&& (v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație" || v == "ambiguu");
 		std::map<int, std::set<int>> vals;
 		for (size_t k = 0; k < m.vars.size(); k++) {
@@ -786,7 +871,7 @@ Out run(const In& in0, const Meter& meter) {
 		const std::string& v = m.verdict;
 		if (v == "incomplet" || v == "necitit" || v == "gol" || v == "căutare-incompletă" || v == "depășire-aritmetică" || v.empty()) { why = v.empty() ? "fără-verdict" : v; return {}; }
 		if (m.hasReal) return {m.real};
-		if (v == "ambiguu" && M.known && closedM(m)) return {M.T};
+		if (v == "ambiguu" && Tof(m) && closedM(m)) return {*Tof(m)};
 		if (m.totals.empty()) { why = v; return {}; }
 		return m.totals;
 	};

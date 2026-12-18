@@ -108,8 +108,8 @@ chunk-urile necunoscute pot sta oriunde. Un payload cunoscut trebuie consumat ex
 | meter.source | str | `"cerere"` · `"consistență"` · `"necunoscut"` |
 | meter.num, meter.den | i32, i32 | cifrele cerute (0 dacă metrul e dedus sau necunoscut) |
 | meter.T | rat | durata măsurii în pătrimi (nefolosită = 0/1 dacă necunoscut) |
-| meter.reason | str | (necunoscut) de ce |
-| meter.witnesses | ids | (consistență) măsurile închise care îl dau |
+| meter.reason | str | (necunoscut) de ce; (consistență cu `known` = 0) `"metru-pe-segmente"`: T dedus doar pe segmente contigue ale portativelor (D-L2 b), nu pe toată pagina |
+| meter.witnesses | ids | (consistență) măsurile închise care îl dau (pe segmente: martorii tuturor segmentelor) |
 | meter.totals | list | fiecare: `rat total`, `ids measures` — totalurile posibile (metru necunoscut / inconsistent) |
 | meter.candidates | list<rat> | (metru-ambiguu) totalurile comune |
 

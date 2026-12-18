@@ -72,6 +72,15 @@ void write(io::JW& j, const Out& o) {
 		j.endArr();
 		if (!M.candidates.empty()) { j.key("candidates"); writeJV(j, jrats(M.candidates)); }
 	}
+	if (!M.segments.empty()) { // (D-L2 b) metrul pe segmente contigue ale portativelor
+		j.key("segments"); j.beginArr();
+		for (const auto& g : M.segments) {
+			j.beginObj(); j.ki("staff", g.staff); j.ks("T", g.T.str());
+			j.key("anchors"); ints(j, g.anchors); j.key("witnesses"); ints(j, g.witnesses); j.key("measures"); ints(j, g.measures);
+			j.endObj();
+		}
+		j.endArr();
+	}
 	j.endObj();
 
 	j.key("measures"); j.beginArr();
@@ -94,6 +103,7 @@ void write(io::JW& j, const Out& o) {
 		if (!m.vars.empty()) { j.key("vars"); ints(j, m.vars); }
 		if (!m.guests.empty()) { j.key("guests"); ints(j, m.guests); }
 		if (m.column >= 0) j.ki("column", o.columns[(size_t)m.column].id);
+		if (m.segment >= 0) j.ki("meterSegment", m.segment); // (D-L2 b) indicele în meter.segments
 		for (const auto& kv : m.detail) { j.key(kv.first.c_str()); writeJV(j, kv.second); }
 		if (m.verdict == "necitit") { j.key("unread"); ints(j, m.unread); if (m.hasSumReadable) j.ks("sumReadable", m.sumReadable.str()); }
 		if (m.verdict == "depășire-aritmetică") j.ks("overflow", m.overflow);
