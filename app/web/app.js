@@ -22,9 +22,10 @@
 	const S = {
 		doc: null, bytes: null, name: '', image: null, demo: null,
 		view: { x: 0, y: 0, s: 1 }, mode: 'over', sel: null, altSel: {}, idx: null, busy: false, s1: null,
+		ink: null, inkFor: null, muscima: [],
 	};
 	const stage = $('#stage'), svg = $('#score');
-	const L = { bands: $('#layerBands'), digi: $('#layerDigital'), alt: $('#layerAlt'), labels: $('#layerLabels'), cursor: $('#layerCursor') };
+	const L = { bands: $('#layerBands'), digi: $('#layerDigital'), alt: $('#layerAlt'), ink: $('#layerInk'), labels: $('#layerLabels'), cursor: $('#layerCursor') };
 	const L1 = { masses: $('#s1Masses'), lines: $('#s1Lines'), edges: $('#s1Edges'), nodes: $('#s1Nodes') };
 	const base = $('#base'), bctx = base.getContext('2d');
 	const ZOOM_MAX = 500, GRID_MIN = 8, PAPER = '#f2efe7', PAGE_DARK = '#1a1d24';
@@ -137,6 +138,116 @@
 		return { fill, dim };
 	}
 
+	// ------------------------------------------------------------------ verificarea vizuală (verde / galben / roșu)
+	// Verdictele și rolurile vin din .idsr (AMBG); pixelii elementelor neexplicate, din POST /api/ink (aceeași imagine,
+	// `idsr-app --batch`). Verde = măsură afirmată (dovedit / consistent; verde deschis = prin ecuație), galben = blocată
+	// (incomplet: cerneala care o oprește e desenată — roșu = blochează (a2/a3), portocaliu = neexplicată (b, b2, b3),
+	// mov = simbol posibil (candidat de tijă, cap posibil)), roșu = contradicție, gri = necitită / goală / fără metru.
+	const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit']);
+	const RULE = { a2: 'cerneală pe un obiect de ritm', a3: 'punte între două note', b: 'cerneală + lipsă/exces', b2: 'cerneală la o citire prin ecuație', b3: 'măsură deschisă cu cerneală', b5: 'ipoteză neevaluată', b6: 'candidat de tijă', b7: 'cap posibil', b8: 'tijă/grindă din punte' };
+	const verifying = () => $('#chkVerify').checked;
+	const SHORT = { 'rezolvat-prin-ecuație': 'ecuație', 'rezolvat-prin-tuplet-implicit': 'tuplet', 'contradicție': 'contradicție', 'dovedit': 'dovedit', 'ambiguu': 'ambiguu' };
+	const verifyLabel = (v) => v.verdict === 'incomplet' ? `blocat ${v.rule}${v.blocked ? '→' + (SHORT[v.blocked] || v.blocked) : ''}` : v.verdict === 'rezolvat-prin-ecuație' ? 'ecuație' : v.verdict;
+	const inkKey = (source, id) => source + ':' + id;
+	function inkClass(u) {
+		if (u.class === 'candidat-tijă' || u.class === 'cap-posibil') return 'k-simbol';
+		if (u.role === 'blochează') return 'k-blocheaza';
+		if (u.role === 'neexplicat') return 'k-neexplicat';
+		return null;
+	}
+	function inkPath(it) {
+		let d = '';
+		if (it.runs) for (let i = 0; i < it.runs.length; i += 3) { const y = it.runs[i], a = it.runs[i + 1], b = it.runs[i + 2]; d += `M${a - 0.5} ${y - 0.5}h${b - a + 1}v1h${-(b - a + 1)}z`; }
+		if (it.points) for (let i = 0; i < it.points.length; i += 2) d += `M${it.points[i] - 0.7} ${it.points[i + 1] - 0.7}h1.4v1.4h-1.4z`;
+		return d;
+	}
+	function renderInk() {
+		clear(L.ink);
+		updateLegend();
+		if (!verifying() || !S.doc || !S.ink) return;
+		const drawn = new Set();
+		for (const v of S.doc.ambg.measures) {
+			if (CLAIM.has(v.verdict)) continue;
+			for (const u of v.unexplained) {
+				const k = inkClass(u);
+				if (!k) continue;
+				const key = inkKey(u.source, u.id) + '|' + v.measure;
+				if (drawn.has(key)) continue;
+				drawn.add(key);
+				const it = S.ink.get(inkKey(u.source, u.id));
+				if (!it) continue;
+				const d = inkPath(it);
+				if (d) el('path', { d, class: 'inkpx ' + k, 'data-kind': 'measure', 'data-id': v.measure }, L.ink);
+				if (it.box) { const [x0, y0, x1, y1] = it.box, pad = 2; el('rect', { x: x0 - pad - 0.5, y: y0 - pad - 0.5, width: x1 - x0 + 2 * pad + 1, height: y1 - y0 + 2 * pad + 1, class: 'inkbox ' + k }, L.ink); }
+			}
+		}
+	}
+	function updateLegend() {
+		const lg = $('#vlegend');
+		if (!verifying() || !S.doc) { lg.hidden = true; return; }
+		const c = { ok: 0, eq: 0, block: 0, contra: 0, rest: 0 }, rules = {};
+		for (const v of S.doc.ambg.measures) {
+			if (v.verdict === 'dovedit' || v.verdict === 'consistent') c.ok++;
+			else if (CLAIM.has(v.verdict)) c.eq++;
+			else if (v.verdict === 'incomplet') { c.block++; rules[v.rule] = (rules[v.rule] || 0) + 1; }
+			else if (v.verdict === 'contradicție') c.contra++;
+			else c.rest++;
+		}
+		const playable = S.doc.perf.notes.length;
+		const rl = Object.entries(rules).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ×${n}`).join(', ');
+		lg.innerHTML = `<div><span class="sw" style="background:#16a34a"></span>dovedite <b>${c.ok}</b><span class="sw" style="background:#65c466"></span>prin ecuație <b>${c.eq}</b><span class="sw" style="background:#f5c400"></span>blocate <b>${c.block}</b><span class="sw" style="background:#e11d48"></span>contradicții <b>${c.contra}</b><span class="sw" style="background:#9aa1ad"></span>altele <b>${c.rest}</b></div>`
+			+ (rl ? `<div class="muted">blocate după regulă: ${esc(rl)}</div>` : '')
+			+ `<div><span class="sw" style="background:#e00000"></span>cerneală care blochează<span class="sw" style="background:#ff8a00"></span>neexplicată<span class="sw" style="background:#c026d3"></span>simbol posibil</div>`
+			+ `<div class="muted">${playable} note redabile (▶ / Space) · clic pe o măsură → detaliile ei${S.ink ? '' : ' · cerneala se încarcă…'}</div>`;
+		lg.hidden = false;
+	}
+	async function loadInk() {
+		const img = S.image;
+		if (!img || !img.rgba || !verifying()) return;
+		if (S.inkFor === img && S.ink) { renderInk(); return; }
+		try {
+			const body = new Blob([JSON.stringify({ width: img.width, height: img.height, format: 'rgba8' }) + '\n', img.rgba]);
+			const r = await fetch('/api/ink', { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' } });
+			if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error; } catch (e) { /* corp ne-JSON */ } throw new Error(m); }
+			const j = await r.json();
+			if (S.image !== img) return;
+			S.ink = new Map(j.items.map((it) => [inkKey(it.source, it.id), it])); S.inkFor = img;
+			renderInk();
+		} catch (e) { status('cerneala neexplicată nu s-a putut încărca: ' + e.message, true); }
+	}
+	function verifyChanged() {
+		stage.classList.toggle('verify', verifying());
+		if (S.doc) render();
+		if (verifying()) loadInk(); else updateLegend();
+	}
+	async function loadMuscima(key) {
+		if (!key || S.busy) return;
+		const p = S.muscima.find((x) => x.key === key);
+		if (!p) { status('pagina V1 necunoscută: ' + key, true); return; }
+		busy(true, `încarc ${p.page}…`);
+		try {
+			const im = await decodeImage(await (await fetch(p.image)).blob());
+			busy(false);
+			S.ink = null; S.inkFor = null;
+			setImage({ name: p.page + '.png', ...im });
+			S.demo = null; $('#demoSel').value = ''; $('#muscSel').value = key;
+			const sel = $('#meterSel');
+			if (![...sel.options].some((o) => o.value === p.meter)) sel.add(new Option(p.meter, p.meter));
+			sel.value = p.meter;
+			if (verifying()) loadInk();
+			await reconstruct();
+		} catch (e) { busy(false); status('pagina V1: ' + e.message, true); }
+	}
+	async function loadMuscimaList() {
+		try {
+			S.muscima = await (await fetch('/api/muscima')).json();
+			const sel = $('#muscSel');
+			for (const p of S.muscima) sel.add(new Option(`${p.key} · ${p.meter}`, p.key));
+			const want = new URLSearchParams(location.search).get('pagina');
+			if (want) { $('#chkVerify').checked = true; verifyChanged(); await loadMuscima(want); }
+		} catch (e) { /* serverul nu răspunde: mesajul îl dă lista demo-urilor */ }
+	}
+
 	// ------------------------------------------------------------------ randarea 1:1
 	function clear(g) { while (g.firstChild) g.removeChild(g.firstChild); }
 	function symGroup(parent, kind, id, verdict, extraClass) {
@@ -161,8 +272,9 @@
 			el('polygon', { points: pts.map((p) => p.join(',')).join(' '), class: 'band b-' + verdict + (S.sel && S.sel.kind === 'measure' && S.sel.id === m.id ? ' selected' : ''), 'data-kind': 'measure', 'data-id': m.id }, L.bands);
 			const lp = P(u1 + (u2 - u1) * 0.02, a1 - st.S * 0.2);
 			const t = el('text', { x: lp[0], y: lp[1], class: 'bandlabel', 'font-size': st.S * 0.6 }, L.bands);
-			t.textContent = `${m.index + 1}${v ? ' · ' + v.verdict : ''}`;
+			t.textContent = `${m.index + 1}${v ? ' · ' + (verifying() ? verifyLabel(v) : v.verdict) : ''}`;
 		}
+		renderInk();
 		// liniile portativelor: primitivele fiecărui rând, cu grosimea lor
 		for (const sl of d.geom.staffLines) for (const row of sl.rows) for (const p of row.pieces)
 			el('polyline', { points: p.points.map((q) => q.join(',')).join(' '), 'stroke-width': p.thickness || thin, class: 'staffline', stroke: 'currentColor', fill: 'none' }, L.digi);
@@ -897,6 +1009,7 @@
 			const bytes = new Uint8Array(await r.arrayBuffer());
 			if (S.image !== img) return; // între timp s-a încărcat altă imagine
 			if (setDoc(bytes, img.name.replace(/\.[^.]*$/, '') + '.idsr', S.viewFor === img)) status($('#status').textContent + ` · motor ${r.headers.get('X-IDSR-Engine-Ms') || '?'} ms, total ${Math.round(performance.now() - t0)} ms`);
+			if (verifying()) loadInk();
 			S.viewFor = img;
 		} catch (e) {
 			if (S.image === img) {
@@ -911,6 +1024,7 @@
 			busy(true, 'decodez imaginea…');
 			const im = await decodeImage(file);
 			busy(false);
+			S.ink = null; S.inkFor = null; $('#muscSel').value = '';
 			setImage({ name: file.name, ...im });
 			S.demo = null; $('#demoSel').value = '';
 			await reconstruct();
@@ -944,6 +1058,7 @@
 			if (meta.error) throw new Error(meta.error);
 			const [ib, db] = await Promise.all([fetch(meta.image).then((r) => r.blob()), fetch(meta.idsr).then((r) => { if (!r.ok) throw new Error('reconstrucția demo-ului a eșuat'); return r.arrayBuffer(); })]);
 			const im = await decodeImage(ib);
+			S.ink = null; S.inkFor = null; $('#muscSel').value = '';
 			setImage({ name: meta.slug + '.png', ...im });
 			S.demo = meta;
 			$('#meterSel').value = meta.meter && [...$('#meterSel').options].some((o) => o.value === meta.meter) ? meta.meter : 'auto';
@@ -1068,6 +1183,8 @@
 	$('#btnRerun').addEventListener('click', reconstruct);
 	$('#meterSel').addEventListener('change', () => { if (S.image && S.image.rgba) reconstruct(); });
 	$('#demoSel').addEventListener('change', (e) => loadDemo(e.target.value));
+	$('#muscSel').addEventListener('change', (e) => loadMuscima(e.target.value));
+	$('#chkVerify').addEventListener('change', verifyChanged);
 	$('#btnPlay').addEventListener('click', togglePlay);
 	$('#btnStop').addEventListener('click', () => { player.stop(); kick(); });
 	$('#bpm').addEventListener('input', (e) => { $('#bpmVal').textContent = e.target.value; player.setBpm(Number(e.target.value)); kick(); });
@@ -1102,5 +1219,6 @@
 	setMode('over');
 	applyOpacity();
 	loadDemoList();
-	window.IDSRApp = { S, loadDemo, setDoc, render, fit, player, select, setMode, openImageFile, openIdsrFile, attachOverlay, exportSvg, zoomTo, zoomAt, loadS1, pageSize, ZOOM_MAX, GRID_MIN }; // (pentru depanare din consolă și teste)
+	loadMuscimaList();
+	window.IDSRApp = { S, loadDemo, loadMuscima, loadInk, setDoc, render, fit, player, select, setMode, openImageFile, openIdsrFile, attachOverlay, exportSvg, zoomTo, zoomAt, loadS1, pageSize, ZOOM_MAX, GRID_MIN }; // (pentru depanare din consolă și teste)
 })();

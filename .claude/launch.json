@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "idsr-app",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["app/server/server.js"],
+      "port": 8765
+    }
+  ]
+}

@@ -88,4 +88,16 @@ async function rawS1(width, height, pixels, { timeoutMs = 120000 } = {}) {
 	return o.res;
 }
 
-module.exports = { BIN, PORT_DIR, srcFp, version, ensure, encode, rawS1 };
+// ieșirea întreagă a lui `--batch` (res + relations): pentru cerneala elementelor neexplicate (app/server/ink.js)
+async function rawBatch(width, height, pixels, { timeoutMs = 120000 } = {}) {
+	const head = { id: 'ink', width, height, format: 'rgba8' };
+	const out = await run(['--batch'], Buffer.concat([Buffer.from(JSON.stringify(head) + '\n'), pixels]), timeoutMs);
+	const nl = out.indexOf(0x0A);
+	let o;
+	try { o = JSON.parse(out.subarray(0, nl < 0 ? out.length : nl).toString('utf8')); }
+	catch (e) { throw Object.assign(new Error('răspunsul --batch nu e JSON: ' + e.message), { engine: true }); }
+	if (!o.ok) throw Object.assign(new Error(o.error || 'motorul a refuzat imaginea'), { engine: true });
+	return o;
+}
+
+module.exports = { BIN, PORT_DIR, srcFp, version, ensure, encode, rawS1, rawBatch };

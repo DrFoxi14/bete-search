@@ -10,6 +10,9 @@
 	<header id="top">
 		<div class="brand"><b>IDSR</b><span>reconstrucție identică · .idsr v1</span></div>
 		<div class="group">
+			<label class="field" title="Paginile V1 MUSCIMA++ cu metrul scris la început: reconstrucție + verificare vizuală (verde / galben / roșu)">Pagină V1
+				<select id="muscSel"><option value="">— alege —</option></select>
+			</label>
 			<label class="field">Demo
 				<select id="demoSel"><option value="">— alege —</option></select>
 			</label>
@@ -52,6 +55,7 @@
 					<g id="layerBands"></g>
 					<g id="layerDigital"></g>
 					<g id="layerAlt"></g>
+					<g id="layerInk"></g>
 					<g id="layerLabels"></g>
 					<g id="layerS1">
 						<g id="s1Masses"></g>
@@ -67,6 +71,7 @@
 				<p>sau alege un <b>Demo</b> din bara de sus, ori deschide un fișier <b>.idsr</b>.</p>
 				<p class="muted">Motorul C++17 reconstruiește local; geometria se afișează 1:1, fără re-paginare.</p>
 			</div>
+			<div id="vlegend" class="vlegend" hidden></div>
 			<div id="busy" class="busy" hidden><div class="spinner"></div><span id="busyText">reconstruiesc…</span></div>
 			<div id="dropHint" class="drop" hidden>Eliberează: imagine → reconstrucție · .idsr → deschidere</div>
 		</section>
@@ -92,6 +97,7 @@
 			</div>
 			<label class="field slider">Overlay <input id="opacity" type="range" min="0" max="100" value="70"><span id="opacityVal">70%</span></label>
 			<button id="btnReset" class="btn" title="Încadrează pagina (tasta 0)">Reset View</button>
+			<label class="check" title="Verificare: verde = măsură afirmată (dovedit / prin ecuație), galben = blocată (cerneala care o oprește e desenată pe imagine: roșu = blochează, portocaliu = neexplicată), roșu = contradicție, gri = necitită / goală / fără metru"><input id="chkVerify" type="checkbox"> verificare</label>
 			<label class="check"><input id="chkBands" type="checkbox" checked> benzi</label>
 			<label class="check"><input id="chkLabels" type="checkbox"> durate</label>
 		</div>

@@ -14,6 +14,10 @@
      GET  /api/demos              lista scenelor demo
      GET  /api/demos/:slug        metadatele unui demo (cu adresele imaginii și ale reconstrucției)
      GET  /api/demos/:slug/image.png · /api/demos/:slug/scene.idsr
+     POST /api/ink                același corp ca /api/reconstruct → JSON: pixelii fiecărui element neexplicat (sursa, id-ul,
+                                  clasa — cheile `uelems` din AMBG), din `idsr-app --batch` (app/server/ink.js); nu intră în .idsr
+     GET  /api/muscima            paginile V1 MUSCIMA++ cu metrul scris la început (verificarea vizuală)
+     GET  /api/muscima/:cheie/image.png   pagina, cerneala neagră pe hârtie albă (app/server/muscima.js)
      GET  /api/health             versiunea motorului
    Motorul: port/cpp17/build/idsr-app (INSPECT=0), construit automat la pornire dacă lipsește sau e învechit. */
 'use strict';
@@ -25,6 +29,8 @@ const { spawn } = require('child_process');
 const engine = require('./engine.js');
 const demos = require('./demos.js');
 const debugS1 = require('./debug-s1.js');
+const ink = require('./ink.js');
+const muscima = require('./muscima.js');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -143,6 +149,23 @@ async function debugLayer1(req, res) {
 	res.end(body);
 }
 
+// cerneala elementelor neexplicate (verificarea vizuală): aceeași imagine, calea --batch; rolul vine din .idsr
+async function inkLayer(req, res) {
+	const r = await readImageRequest(req, res);
+	if (!r) return;
+	const { header, pixels } = r;
+	const t0 = Date.now();
+	let raw;
+	try { raw = await withSlot(() => engine.rawBatch(header.width, header.height, pixels)); }
+	catch (e) { return sendJSON(res, e.engine ? 422 : 500, { error: e.message }); }
+	let body = Buffer.from(JSON.stringify(ink.compact(raw, ENGINE_VERSION)));
+	const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-IDSR-Engine-Ms': String(Date.now() - t0) };
+	if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = zlib.gzipSync(body, { level: 6 }); head['Content-Encoding'] = 'gzip'; head.Vary = 'Accept-Encoding'; }
+	head['Content-Length'] = body.length;
+	res.writeHead(200, head);
+	res.end(body);
+}
+
 async function demo(res, parts) {
 	if (parts.length === 0) return sendJSON(res, 200, demos.list().map((d) => ({ id: d.id, slug: d.slug, label: d.label, kind: d.kind, url: `/api/demos/${d.slug}` })));
 	const d = demos.get(parts[0]);
@@ -187,6 +210,16 @@ const server = http.createServer(async (req, res) => {
 		if (p === '/api/debug-s1') {
 			if (req.method !== 'POST') return sendJSON(res, 405, { error: 'folosește POST' });
 			return await debugLayer1(req, res);
+		}
+		if (p === '/api/ink') {
+			if (req.method !== 'POST') return sendJSON(res, 405, { error: 'folosește POST' });
+			return await inkLayer(req, res);
+		}
+		if (p === '/api/muscima') return sendJSON(res, 200, muscima.list());
+		if (p.startsWith('/api/muscima/')) {
+			const parts = p.split('/').slice(3).filter(Boolean).map(decodeURIComponent);
+			const png = parts.length === 2 && parts[1] === 'image.png' ? muscima.image(parts[0]) : null;
+			return png ? sendBytes(res, 'image/png', png) : sendJSON(res, 404, { error: 'pagină necunoscută' });
 		}
 		if (p === '/api/health') return sendJSON(res, 200, { ok: true, engine: ENGINE_VERSION, format: 'idsr v1.0' });
 		if (p === '/api/demos' || p.startsWith('/api/demos/')) {

@@ -198,3 +198,27 @@ pre.json { background: #0f1218; border: 1px solid var(--line); border-radius: 6p
 #layerS1 .selected .s1axis { stroke-width: 2.5px; }
 #layerS1 .selected .s1band { stroke-opacity: 0.35; }
 #layerS1 .selected.s1mass, #layerS1 .selected .s1mass { fill-opacity: 0.45; }
+
+/* (verificare) verde = afirmată, galben = blocată, roșu = contradicție, gri = restul; cerneala care blochează pe imagine */
+#stage.verify .band { fill-opacity: 0.10; fill: #9aa1ad; color: #9aa1ad; }
+#stage.verify .band.b-dovedit, #stage.verify .band.b-consistent { fill: #16a34a; color: #16a34a; fill-opacity: 0.26; }
+#stage.verify .band.b-rezolvat-prin-ecuație, #stage.verify .band.b-rezolvat-prin-tuplet-implicit { fill: #65c466; color: #65c466; fill-opacity: 0.20; }
+#stage.verify .band.b-incomplet { fill: #f5c400; color: #f5c400; fill-opacity: 0.28; }
+#stage.verify .band.b-contradicție { fill: #e11d48; color: #e11d48; fill-opacity: 0.26; }
+#stage.verify .band.b-gol { fill: url(#hatch); color: #9aa1ad; }
+#stage.verify .bandlabel { fill: #111827; opacity: 1; font-weight: 700; }
+#layerInk { pointer-events: visiblePainted; }
+.inkpx { stroke: none; cursor: pointer; }
+.inkpx.k-blocheaza { fill: #e00000; }
+.inkpx.k-neexplicat { fill: #ff8a00; }
+.inkpx.k-simbol { fill: #c026d3; }
+.inkbox { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.inkbox.k-blocheaza { stroke: #e00000; }
+.inkbox.k-neexplicat { stroke: #ff8a00; stroke-dasharray: 3 2; }
+.inkbox.k-simbol { stroke: #c026d3; }
+#stage:not(.verify) #layerInk { display: none; }
+.vlegend { position: absolute; left: 8px; bottom: 8px; z-index: 5; background: rgba(255,255,255,0.95); color: #111827; border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; font: 11.5px/1.45 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,0.18); max-width: min(560px, calc(100% - 16px)); pointer-events: none; }
+.vlegend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 4px 0 8px; }
+.vlegend div > .sw:first-child { margin-left: 0; }
+.vlegend b { font-variant-numeric: tabular-nums; }
+.vlegend .muted { color: #6b7280; }
