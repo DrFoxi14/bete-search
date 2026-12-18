@@ -1,7 +1,7 @@
 {
-	"fingerprint": "ac578c58d15e6016",
-	"claims": 103,
-	"correct": 103,
+	"fingerprint": "d007f373790d07c9",
+	"claims": 105,
+	"correct": 105,
 	"lies": 0,
 	"lines": [
 		"F1.tipar-curat.0 p0 m0 rezolvat-prin-ecuație 1/4 1/4 1/4 1/4 1/2 1/2 1/4 1/4 1/2 1",
@@ -165,7 +165,7 @@
 		"F6.tipar-curat.1 p0 m1 rezolvat-prin-ecuație 1 1 1 1",
 		"F6.tipar-curat.2 p0 m0 rezolvat-prin-ecuație 1 1 1 1",
 		"F6.tipar-curat.2 p0 m1 rezolvat-prin-ecuație 1 1 1 1",
-		"F6.tipar-greu.0 p0 m0 incomplet/b2 - - - -",
+		"F6.tipar-greu.0 p0 m0 rezolvat-prin-ecuație 1 1 1 1",
 		"F6.tipar-greu.0 p0 m1 incomplet/b2 - - - -",
 		"F6.tipar-greu.1 p0 m0 incomplet/b2 - - - -",
 		"F6.tipar-greu.1 p0 m1 rezolvat-prin-ecuație 1 1 1 1",
@@ -231,7 +231,7 @@
 		"F8f.mână-rapid.0 p0 m0 dovedit 1 1 1 1",
 		"F8f.mână-rapid.1 p0 m0 dovedit 1 1 1 1",
 		"F8f.mână-rapid.2 p0 m0 dovedit 1 1 1 1",
-		"F8d.tipar-curat.0 p0 m0 incomplet/a2 - - - -",
+		"F8d.tipar-curat.0 p0 m0 dovedit 1 1 1 1",
 		"F8d.tipar-curat.1 p0 m0 dovedit 1 1 1 1",
 		"F8d.tipar-curat.2 p0 m0 gol ",
 		"F8d.tipar-curat.2 p0 m1 dovedit 1 1 1 1",
