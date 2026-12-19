@@ -77,7 +77,9 @@ pixelii lor, incidențele nod–masă prin cerneala contactului — fără hârt
 ciclu; o coardă a unei mase nu se numără dacă nu închide hârtie), `inel-plin` (`line`: primitivă închisă fără hârtie
 închisă înăuntru); fiecare cu `box` și `touches`. `relations.residual[]` / `relations.disagree[]` (același `id`):
 `class` (residual: `contur-masă` numai dacă singura masă e un cap clasificat de nucleu, altfel `neexplicat`;
-gaură-deschisă: clasa din res), `staves` (prin incidență, altfel prin incluziune între rândurile de margine), `measures
+gaură-deschisă: clasa din res), `staves` (prin incidență, altfel prin incluziune între rândurile de margine, altfel — gaura 2, 2026-12-18 — prin ordinea
+pe normală printre portativele care îl acoperă în u: dincolo de primul ori de ultimul, acela; între două portative
+consecutive, amândouă; candidații de punct de prelungire păstrează semantica veche, „gol = în afara portativelor”), `measures
 [{staff, bars [stânga, dreapta], crosses}]` (ordinea u față de bare) și `touches {heads, stems, beams, barlines, rows
 [[portativ, rând]…], strokes, masses}` (trăsăturile / masele pe care nucleul nu le clasifică).
 `relations.unexplained[]` (2f · partea 2, Stratul 3): trăsăturile pe care nucleul nu le clasifică (nici rând de

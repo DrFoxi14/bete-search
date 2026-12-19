@@ -1685,6 +1685,7 @@ Out build(const lines::Result& R) {
 	}
 	std::unordered_map<int, std::vector<int>> stavesOfBeam;
 	for (const auto& b : G.beams) for (int sid : b.stems) { auto it = stemById.find(sid); if (it != stemById.end()) addU(stavesOfBeam[b.id], it->second->staff); }
+	std::set<std::pair<std::string, int>> outOfBand2f; // (kind, id) ale elementelor puse pe portativ prin ordine, nu prin incluziune
 	const auto where2f = [&](const std::array<double, 4>& box, const JV& tc, JV& o) {
 		// portativul: prin incidență (rândurile, capetele, tijele, barele, grinzile atinse) …
 		std::vector<int> st;
@@ -1700,6 +1701,26 @@ Out build(const lines::Result& R) {
 			const double U = cx * d0[0] + cy * d0[1], V = cx * n0[0] + cy * n0[1];
 			const GRow &r0 = S.rows.front(), &r4 = S.rows.back();
 			if (U >= S.U0 && U <= S.U1 && (V - (r0.a + r0.b * U)) * (V - (r4.a + r4.b * U)) < 0) addU(st, (int)k);
+		}
+		// … altfel prin ORDINE pe normală (gaura 2, 2026-12-18): în afara benzii fiecărui portativ care îl acoperă în u,
+		// elementul aparține portativului vecin în ordinea pe normală — dincolo de primul: primul; dincolo de ultimul: ultimul;
+		// între două portative consecutive: amândurora (apartenența nu se citește din cerneală). Nicio distanță, niciun prag:
+		// o notă pe linii suplimentare, o pauză ori o grindă trase oricât de departe de portativ rămân de aceeași parte a lui.
+		if (st.empty()) {
+			const double U = cx * d0[0] + cy * d0[1], V = cx * n0[0] + cy * n0[1];
+			int lo = -1, hi = -1; // portativul vecin de partea V mică, de partea V mare
+			double vLo = -js::INF, vHi = js::INF;
+			for (size_t k = 0; k < staves.size(); k++) {
+				const GStaff& S = staves[k];
+				if (U < S.U0 || U > S.U1) continue;
+				const GRow &r0 = S.rows.front(), &r4 = S.rows.back();
+				const double a = r0.a + r0.b * U, b = r4.a + r4.b * U, bMin = js::min2(a, b), bMax = js::max2(a, b);
+				if (bMax <= V && bMax > vLo) { vLo = bMax; lo = (int)k; }
+				if (bMin >= V && bMin < vHi) { vHi = bMin; hi = (int)k; }
+			}
+			if (lo >= 0) addU(st, lo);
+			if (hi >= 0) addU(st, hi);
+			if (!st.empty()) { const JV* kd = o.get("kind"); outOfBand2f.insert({kd && kd->kind == JV::Str ? kd->s : std::string(), (int)o.get("id")->n}); }
 		}
 		st = sortedInts(st);
 		// măsura: barele portativului de o parte și de alta a intervalului u al cutiei; cele dinăuntru sunt traversate
@@ -2383,7 +2404,7 @@ Out build(const lines::Result& R) {
 				const Cl& c = cls[ci];
 				if (!c.sc.empty() || !c.heads.empty() || !c.stems.empty() || !c.beams.empty() || !c.bars.empty() || c.rows) continue;
 				std::vector<int> stv; // portativele clusterului din contextul 2f (prin incluziune); gol = în afara portativelor
-				for (int i : c.its) for (int k : jintsOf(*items[i].o->get("staves"))) addU(stv, k);
+				for (int i : c.its) if (!outOfBand2f.count({items[i].kind == 0 ? "trăsătură" : "masă", items[i].id})) for (int k : jintsOf(*items[i].o->get("staves"))) addU(stv, k);
 				std::map<int, std::vector<Proj>> inkAt;
 				for (const auto& H : G.heads) {
 					if (H.stems.size() != 1 || !headUx.count(H.id)) continue;

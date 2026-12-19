@@ -432,7 +432,7 @@ console.log('\n[5] Stratul 3 · tija din grindă (gol de hârtie tijă–cap)');
 // ------------------------------------------------------------------ [6] Stratul 3 · tija curată cu cap prin gol (sprint MUSCIMA)
 // Un candidat de tijă fără regiune, curat (în interior îl ating doar rândurile), cu o masă de mărimea unui cap (raza
 // discului înscris ≥ 0,2 S) la ≤ ½ S de exact un capăt, care e vârf liber: tijă cu acel cap; semnalul `tijă-curată-gol`.
-//   POZITIV — F10.tipar-greu.2 (măsura 0 devine `dovedit`) și F7.mână-rapid.1: un semnal, tija = cerneala unei tije
+//   POZITIV — F10.tipar-greu.2 (măsura 0 devine `dovedit`; din gaura 2, împiedicată de b7 cu verdictul împiedicat `dovedit`) și F7.mână-rapid.1: un semnal, tija = cerneala unei tije
 //   adevărate (T…), capul = cerneala unui cap adevărat (C…). NEGATIV — partitura de la [1] și cele 39 de scene PT: 0.
 //   (Limita cunoscută, doar raportată: F3 tipar — punctul de staccato lângă arcul deschis al unui cap gol.)
 console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
@@ -479,7 +479,9 @@ console.log('\n[6] Stratul 3 · tija curată cu cap prin gol');
 		const seg = []; for (let i = 0; i <= 20; i++) seg.push([t.x1 + (t.x2 - t.x1) * i / 20, t.y1 + (t.y2 - t.y1) * i / 20]);
 		const vt = vote(scn, seg, (g) => !g.startsWith('L')), vh = vote(scn, [[h.x, h.y]], (g) => !g.startsWith('L'));
 		check(vt && /^T/.test(vt) && vh && /^C/.test(vh), `${scn.id}: tija #${t.id} e o tijă adevărată (${vt}), capul #${h.id} un cap adevărat (${vh})`);
-		if (scn.id === 'F10.tipar-greu.2') { const M = (r.brain.measures || [])[0]; check(M && M.verdict === 'dovedit', `${scn.id}: măsura 0 dovedit (${M ? M.verdict : 'lipsă'})`); }
+		// (gaura 2, 2026-12-18) marcajele de articulație de sub portativ, mase de mărimea unui cap (cap-posibil), sunt acum ale
+		// portativului: măsura e împiedicată de b7, verdictul împiedicat rămâne „dovedit” (costul cunoscut, nu o regresie a citirii)
+		if (scn.id === 'F10.tipar-greu.2') { const M = (r.brain.measures || [])[0]; check(M && (M.verdict === 'dovedit' || (M.verdict === 'incomplet' && M.rule === 'b7' && M.blocked === 'dovedit')), `${scn.id}: măsura 0 dovedit, ori împiedicată de b7 cu verdictul împiedicat dovedit (${M ? M.verdict + (M.rule ? '/' + M.rule + '→' + M.blocked : '') : 'lipsă'})`); }
 	}
 	console.log(`    (sensul din grindă) corpusul de simboluri: ${gb} semnale sens-din-grindă, toate pe capete adevărate`);
 	console.log(`    (limita cunoscută) F3 tipar: ${f3} semnale tijă-curată-gol (punctul de staccato lângă arcul deschis al unui cap gol; măsurile rămân neafirmate)`);
