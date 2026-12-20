@@ -89,7 +89,7 @@ struct IStem {
 	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat), afară de cele cu source "steag"
 	int flagAlt = -1;                 // (Valul 1) alternatives[] cu source "steag": beamCount-ul citirii cu steaguri (−1 = niciuna)
 };
-struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; };
+struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; }; // pos: treapta pe portativ (opțională)
 // (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și
 // faptele lui de formă (NICIO durată: duratele le dă Stratul 4, în measures.cpp)
 struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză | alterație | cheie; shape (pauză): bloc-așezat | zigzag | cârlig (hooks ≥ 1)
@@ -271,6 +271,8 @@ struct Measure {
 	bool anyUnexplained() const { for (const auto& u : unexplained) if (u.role == R_BLOCKS || u.role == R_UNEXPLAINED) return true; return false; }
 	bool anyNeexplicat() const { for (const auto& u : unexplained) if (u.role == R_UNEXPLAINED) return true; return false; }
 	bool anyHeadInk() const { for (const auto& u : unexplained) if ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.cls == "cap-posibil") return true; return false; }
+	// (engine2) cerneală care poate fi un punct de prelungire ori un steag necitit: oprește orice afirmație (regula b9)
+	bool anyRhythmInk() const { for (const auto& u : unexplained) if ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.cls == "ritm-posibil") return true; return false; }
 	bool anyStemInk() const { for (const auto& u : unexplained) if ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.cls == "candidat-tijă") return true; return false; }
 };
 // (M3) o coloană a contractului, cum o vede Stratul 4: măsurile ei (−1 = portativul n-are măsura cu acele bare, ex.

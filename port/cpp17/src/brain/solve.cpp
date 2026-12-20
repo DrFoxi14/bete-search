@@ -60,6 +60,81 @@ bool closedM(const Measure& m) { return m.barL >= 0 && m.barR >= 0; }
 // (Valul 1) variabilele-ipoteză ale Stratului 3 (steag-ambiguu, punct-ambiguu) și măsurile care le poartă
 bool hypVar(const Var& v) { return v.kind == "steag-ambiguu" || v.kind == "punct-ambiguu"; }
 bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.vars[(size_t)v])) return true; return false; }
+// (engine2 · voci) un exces al citirii monofonice, explicat EXACT de simultaneitate. Doar într-o măsură închisă, fără
+// variabile, cu fiecare eveniment o notă cu tijă și o singură citire. (a) acordul pe tije separate: tije în același sens, la
+// aceeași coloană (semnalul „aliniate” al Stratului 3), pe trepte diferite, cu aceeași durată — un singur moment. (b) două
+// voci după sensul tijelor (sus / jos, convenția scrierii pe două voci): fiecare voce, cu acordurile ei, umple exact T, iar
+// momentele celor două voci respectă ordinea (aliniate → același moment; mai la stânga → nu mai târziu), citită de la un
+// capăt ori de la celălalt. Altfel nimic: excesul rămâne expus. Invariant: ordinea u + sensul tijei + coloana (fapte),
+// nicio mărime. Strat: 4.
+bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T) {
+	if (!m.vars.empty() || !m.guests.empty() || m.events.empty()) return false;
+	std::string how;
+	try { // (o sumă care nu încape în 64 de biți: nicio explicație prin simultaneitate)
+	std::map<int, const IHead*> hd;
+	for (const auto& h : in.heads) hd[h.id] = &h;
+	// aliniate: fapt al Stratului 3 (semnalul „aliniate”: tijele aceleiași coloane a portativului); u servește doar ordinii
+	std::map<int, int> col;
+	for (size_t i = 0; i < in.signals.size(); i++) if (in.signals[i].kind == "aliniate") for (int sid : in.signals[i].stems) col[sid] = (int)i;
+	const auto aligned = [&](int s1, int s2) { auto a = col.find(s1), b = col.find(s2); return a != col.end() && b != col.end() && a->second == b->second; };
+	// două tije sunt un acord doar dacă notele lor sunt pe trepte diferite (aceeași treaptă = cap citit de două ori)
+	const auto distinct = [&](const Event* a, const Event* b) {
+		if (a->heads.empty() || b->heads.empty()) return false;
+		for (int x : a->heads) for (int y : b->heads) {
+			const IHead *p = hd.at(x), *q = hd.at(y);
+			if (!p->hasPos || !q->hasPos || std::fabs(p->pos - q->pos) < 0.5) return false;
+		}
+		return true;
+	};
+	std::vector<const Event*> ev;
+	for (int id : m.events) {
+		const Event& e = o.events[(size_t)id];
+		if (e.stem < 0 || !e.readable || !e.single || e.concurrent >= 0 || e.kind != "notă" || !(e.factor == Rat(1)) || (e.dir != 1 && e.dir != 2)) return false;
+		ev.push_back(&e);
+	}
+	std::sort(ev.begin(), ev.end(), [](const Event* a, const Event* b) { return a->u < b->u || (a->u == b->u && a->id < b->id); });
+	struct On { double u; int stem; Rat at, end; };
+	// momentele unei voci (acordurile pe tije separate contopite) și suma ei; mates = tijele contopite într-un acord
+	const auto voice = [&](int dir, std::vector<On>& on, Rat& sum, int& mates) {
+		const Event* prev = nullptr;
+		sum = Rat(0);
+		for (const Event* e : ev) {
+			if (dir && e->dir != dir) continue;
+			if (prev && prev->dir == e->dir && aligned(prev->stem, e->stem) && prev->dur == e->dur && distinct(prev, e)) { mates++; continue; }
+			on.push_back({e->u, e->stem, sum, sum + e->dur});
+			sum = sum + e->dur;
+			prev = e;
+		}
+	};
+	std::vector<On> all, a, b;
+	Rat sAll, sa, sb;
+	int mAll = 0, ma = 0, mb = 0;
+	voice(0, all, sAll, mAll);
+	if (mAll > 0 && sAll == T) how = "acord";
+	else {
+		voice(1, a, sa, ma); voice(2, b, sb, mb);
+		if (a.empty() || b.empty() || !(sa == T) || !(sb == T)) return false;
+		// ordinea se verifică în ambele sensuri de citire (u servește doar ordinii: oglindirea nu schimbă verdictul):
+		// de la stânga, momentele de început; de la dreapta, cele de sfârșit
+		const auto order = [&](bool fwd) {
+			for (const On& x : a) for (const On& y : b) {
+				const Rat &p = fwd ? x.at : x.end, &q = fwd ? y.at : y.end;
+				if (aligned(x.stem, y.stem)) { if (!(p == q)) return false; }
+				else if (x.u < y.u ? q < p : p < q) return false;
+			}
+			return true;
+		};
+		if (!order(true) && !order(false)) return false;
+		how = "voci";
+	}
+	m.via = how;
+	} catch (const Overflow&) { return false; }
+	for (int id : m.events) { Event& e = o.events[(size_t)id]; e.hasValue = true; e.value = e.dur; }
+	m.signals.push_back(jobj({{"kind", jstr(how == "acord" ? "acord-pe-tije-separate" : "două-voci")}, {"events", jints(m.events)},
+		{"note", jstr(how == "acord" ? "tije în același sens, aliniate, cu aceeași durată: un singur moment — măsura e exact T" : "vocea tijelor în sus și vocea tijelor în jos umplu fiecare exact T, iar momentele lor respectă ordinea pe portativ")}}));
+	return true;
+}
+
 bool hasWhy(const Event& e, const char* w) { return std::find(e.why.begin(), e.why.end(), w) != e.why.end(); }
 
 struct Cnt { BigNat all, clean; }; // citiri; citiri fără contradicție-în-cerneală
@@ -706,6 +781,7 @@ Out run(const In& in0, const Meter& meter) {
 			for (const Rat& t : m.totals) excess = excess && t > mT;
 			bool up = false, down = false;
 			for (int id : m.events) { up = up || o.events[id].dir == 1; down = down || o.events[id].dir == 2; }
+			if (excess && closedM(m) && simultaneous(in0, o, m, mT)) { m.verdict = M.source == "cerere" ? "dovedit" : "consistent"; m.gapKind.clear(); m.solutions = BigNat(1); continue; }
 			if (excess && up && down) m.signals.push_back(jobj({{"kind", jstr("posibil-polifonie")}, {"note", jstr("exces cu tije în ambele sensuri: o scriere pe mai multe voci (în afara modelului monofonic v1) l-ar putea explica")}}));
 			continue;
 		}
@@ -821,6 +897,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (claims && hypOff.count(m.id)) rule = "b5";
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
+		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată
 		else if ((v == "rezolvat-prin-ecuație" || v == "ambiguu") && deducedM.count(m.id)) rule = "b8";
 		else if ((claims || v == "rezolvat-prin-tuplet-implicit") && branchMeasures.count(m.id)) rule = "ramură-acord";
 		if (rule.empty()) continue;

@@ -9,6 +9,7 @@
    - bară = fâșie fără cap, de la prima linie a unui portativ la ultima linie a lui (sau a unui portativ de dedesubt);
    - grindă = bandă de cerneală continuă între capetele libere a două tije vecine, cu grosimea ei măsurată. */
 #include "core.hpp"
+#include <map>
 #include <cstdio>
 #include <cstdlib>
 
@@ -246,6 +247,91 @@ static void hollowHeads(Page& P, std::vector<Head>& out) {
 		}
 		hd.ring = median(rs);
 		out.push_back(hd);
+	}
+}
+
+// grinzile secundare și cârligele: în coridorul dintre două tije legate de o grindă, spre rădăcini, după banda celei mai
+// interioare grinzi și un fir de hârtie, o a doua bandă de cerneală (cel mult cât o grindă de groasă) care merge alături de
+// ea, la ≤ 1.2 S, cel puțin ½ S, și pleacă dintr-o tijă (cârlig) sau le leagă pe amândouă (grindă). Capetele tijelor nu
+// sunt cerneala ei. Se repetă din banda găsită (grinzi terțiare).
+static void secondaryBeams(Page& P) {
+	const double S = P.cal.S, w = P.cal.w;
+	auto inkAt = [&](Pt p) { int x = (int)std::lround(p.x), y = (int)std::lround(p.y); return x >= 0 && y >= 0 && x < P.W && y < P.H && P.closed[(size_t)y * P.W + x]; };
+	std::map<std::pair<int, int>, int> inner; // perechea → grinda cea mai interioară (nivelul cel mai mare)
+	for (int i = 0; i < (int)P.beams.size(); i++) {
+		const Beam& b = P.beams[i];
+		if (b.s1 == b.s2) continue;
+		auto k = std::make_pair(b.s1, b.s2);
+		auto it = inner.find(k);
+		if (it == inner.end() || P.beams[it->second].level < b.level) inner[k] = i;
+	}
+	for (const auto& kv : inner) {
+		int bi = kv.second;
+		for (int rep = 0; rep < 3 && bi >= 0; rep++) {
+			const Beam bm = P.beams[bi];
+			const Stem &A = P.stems[bm.s1], &B = P.stems[bm.s2];
+			Pt ra = (A.root - A.tip) * (1 / norm(A.root - A.tip)), rb = (B.root - B.tip) * (1 / norm(B.root - B.tip));
+			// axa grinzii la pas de un pix
+			std::vector<Pt> ax;
+			for (size_t k = 1; k < bm.pts.size(); k++) {
+				Pt d = bm.pts[k] - bm.pts[k - 1];
+				int n = std::max(1, (int)std::ceil(norm(d)));
+				for (int q = (k == 1 ? 0 : 1); q <= n; q++) ax.push_back(bm.pts[k - 1] + d * ((double)q / n));
+			}
+			const int T = (int)ax.size();
+			if (T < 3) break;
+			const double h0 = 0.5 * bm.t, reach = h0 + 1.2 * S + 0.8 * S;
+			auto headInk = [&](Pt p) {
+				for (const Stem* st : {&A, &B}) for (int h : st->heads) if (norm(p - P.heads[h].c) < P.heads[h].a + w) return true;
+				return false;
+			};
+			std::vector<double> c(T, -1), th(T, 0);
+			for (int t = 0; t < T; t++) {
+				Pt r = ra * (1 - (double)t / (T - 1)) + rb * ((double)t / (T - 1));
+				r = r * (1 / norm(r));
+				int d = 0;
+				const int D = (int)std::ceil(reach);
+				while (d <= D && inkAt(ax[t] + r * d)) d++; // banda grinzii interioare
+				int g = d;
+				while (g <= D && !inkAt(ax[t] + r * g)) g++; // firul de hârtie
+				if (g > D || g == d || g - h0 > 1.2 * S) continue;
+				int e = g;
+				while (e + 1 <= D + (int)S && inkAt(ax[t] + r * (e + 1))) e++;
+				if (e - g + 1 > 0.8 * S || headInk(ax[t] + r * ((g + e) / 2.0))) continue;
+				c[t] = (g + e) / 2.0; th[t] = e - g + 1;
+			}
+			// rulajele de-a lungul axei (goluri ≤ w), paralele (centrul nu fuge cu mai mult de ½ S)
+			const int gapMax = (int)std::ceil(w);
+			Beam best; best.level = -1;
+			for (int t = 0; t < T;) {
+				if (c[t] < 0) { t++; continue; }
+				int e = t, gap = 0, last = t;
+				double lo = c[t], hi = c[t];
+				std::vector<double> tk{th[t]};
+				for (int q = t + 1; q < T; q++) {
+					if (c[q] < 0) { if (++gap > gapMax) break; continue; }
+					if (std::fabs(c[q] - c[last]) > 0.25 * S) break;
+					gap = 0; last = q; lo = std::min(lo, c[q]); hi = std::max(hi, c[q]); tk.push_back(th[q]);
+				}
+				e = last;
+				const bool atA = t <= 2 * w, atB = e >= T - 1 - 2 * w;
+				if ((atA || atB) && e - t + 1 >= 0.5 * S && hi - lo <= 0.5 * S && (int)best.pts.size() < e - t + 1) {
+					best = Beam();
+					best.t = median(tk); best.level = bm.level + 1;
+					best.s1 = atA ? bm.s1 : bm.s2; best.s2 = atB ? bm.s2 : bm.s1;
+					for (int q = t; q <= e; q++) if (c[q] >= 0) {
+						Pt r = ra * (1 - (double)q / (T - 1)) + rb * ((double)q / (T - 1));
+						best.pts.push_back(ax[q] + r * (1 / norm(r)) * c[q]);
+					}
+					best.a = best.pts.front(); best.b = best.pts.back();
+				}
+				t = e + 1;
+			}
+			if (best.level < 0) break;
+			const bool full = best.s1 != best.s2;
+			P.beams.push_back(best);
+			bi = full ? (int)P.beams.size() - 1 : -1;
+		}
 	}
 }
 
@@ -748,6 +834,7 @@ void findSymbols(Page& P) {
 	for (Stem& st : ns) { std::vector<int> hs; for (int h : st.heads) if (hMap[h] >= 0) hs.push_back(hMap[h]); st.heads = hs; }
 	for (Beam& b : P.beams) { b.s1 = sMap[b.s1]; b.s2 = sMap[b.s2]; }
 	P.stems.swap(ns); P.heads.swap(nh);
+	secondaryBeams(P);
 }
 
 } // namespace e2

@@ -258,6 +258,10 @@ const CASES = [
 		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1', `${M(B).verdict}, exces ${M(B).exces}`], [M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'semnal posibil-polifonie']] },
 	{ name: 'exces într-un singur sens → fără posibil-polifonie', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); g.h(6); return g; },
 		check: (B) => [[M(B).verdict === 'contradicție' && M(B).exces === '1', `${M(B).verdict}, exces ${M(B).exces}`], [!M(B).signals.some((s) => s.kind === 'posibil-polifonie'), 'fără posibil-polifonie']] },
+	{ name: '(engine2) două voci după sensul tijelor, fiecare exact T, momente în ordinea u → dovedit (două-voci)', meter: '4/4', make: () => { const g = base(); const a = g.h(2), b = g.h(2.2, { dir: 'jos' }), c = g.h(6), d = g.h(6.1, { dir: 'jos' }); g.G.signals.push({ kind: 'aliniate', stems: [a, b] }, { kind: 'aliniate', stems: [c, d] }); return g; },
+		check: (B) => [[M(B).verdict === 'dovedit', M(B).verdict], [M(B).signals.some((s) => s.kind === 'două-voci'), 'semnal două-voci']] },
+	{ name: '(engine2) două voci care umplu T, dar momentele aliniate diferă în ambele sensuri de citire → contradicție', meter: '4/4', make: () => { const g = base(); const a = g.q(2); const b = g.h(4); g.q(8); const c = g.h(2.1, { dir: 'jos' }), d = g.h(4.1, { dir: 'jos' }); g.G.signals.push({ kind: 'aliniate', stems: [a, c] }, { kind: 'aliniate', stems: [b, d] }); return g; },
+		check: (B) => [[M(B).verdict === 'contradicție', M(B).verdict], [!M(B).signals.some((s) => s.kind === 'două-voci'), 'fără două-voci']] },
 	{ name: 'acordul = o tijă: trei capete pe o tijă se numără o dată', meter: '2/4', make: () => { const g = base(); g.note({ u: 3, heads: [{}, { du: 0.3 }, { du: -0.3 }] }); g.q(6); return g; },
 		check: (B) => [[M(B).verdict === 'dovedit' && M(B).total === '2', `${M(B).verdict}, Σ ${M(B).total}`], [B.events.length === 2 && B.events[0].heads.length === 3, `${B.events.length} evenimente`]] },
 	{ name: 'o ramură de acord neverificată împiedică dovada chiar dacă suma rămâne exactă', meter: '2/4', make: () => {
