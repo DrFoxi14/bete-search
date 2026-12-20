@@ -1993,8 +1993,18 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 	//  care deține bucata e cerneala comună a grinzii cu linia: capetele muchiei sunt ale grinzii)
 	struct Piece { int stroke; ISet nodes; ISet ext; }; // ext: nodurile din care bucata continuă prin cerneala comună
 	std::vector<Piece> allPieces;
+	// (grinda groasă) o grindă trasă gros, cu găuri de hârtie înăuntru, își face inele din propriul schelet, iar la colțul cu
+	// tija adună pete: bucata e oprită numai de o regiune care e capul unei tije (ori o masă fără regiune), nu de inelele și
+	// petele care nu poartă nicio tijă
+	ISet headReg;
+	for (const auto& st : stems) for (int r : st.regions) headReg.add(r);
+	auto touchesHeadRegion = [&](int z) {
+		if (!touchesRegion(z)) return false;
+		for (const auto& c : contactsOf(strokes[z])) if (c.region < 0 || headReg.has(c.region)) return true;
+		return false;
+	};
 	for (const auto& b : strokes) {
-		if (isStaff(b.id) || stemOf.count(b.id) || touchesRegion(b.id) || dashZ[b.id]) continue;
+		if (isStaff(b.id) || stemOf.count(b.id) || touchesHeadRegion(b.id) || dashZ[b.id]) continue;
 		if (cand[b.id]) continue; // (S2) un candidat de tijă nu e bucată de grindă
 		if (C.symStroke[b.id] >= 0 || touchesSym(b)) continue; // (simbolurile) cerneala unui simbol și cea care pleacă din el nu e bucată de grindă
 		ISet ids;
