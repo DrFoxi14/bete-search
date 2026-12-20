@@ -319,7 +319,7 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		const ISignal& sg = in.signals[si];
 		if (sg.kind != "pauză-de-măsură") continue;
 		Event e;
-		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
 		restEvents.push_back(e.id);
 		o.events.push_back(std::move(e));
 	}
@@ -335,7 +335,7 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		const ISignal& sg = in.signals[si];
 		if (sg.kind != "pauză") continue;
 		Event e;
-		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
 		std::vector<Reading> rs;
 		if (sg.restShape == "cârlig") rs.push_back(Reading{Rat::pow2neg(sg.alt.hooks), false});
 		else if (sg.restShape == "zigzag") rs.push_back(Reading{Rat(1), false});
@@ -369,7 +369,7 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 			gv = groupVars.emplace(sg.restGroup, std::make_pair(ids[0], ids[1])).first;
 		}
 		Event e;
-		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
 		e.vars = {gv->second.first, gv->second.second};
 		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
 		addSrc(e, "pauză-ipoteză");

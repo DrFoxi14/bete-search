@@ -99,7 +99,7 @@ struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză |
 // (pauza de măsură) pauză-de-măsură: blocul singur din zona unei măsuri închise (Stratul 3, rest.cpp) — portativul, cele
 // două bare ale măsurii, locul u și forma („bloc-agățat” · „bloc-așezat”); NICIO durată (o dă Stratul 4: measures.cpp)
 struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; int flags = 0, dots = 0; std::vector<int> items; bool inactive = false;
-	int restStaff = -1, restBarL = -1, restBarR = -1, restGroup = -1; double restU = 0; std::string restShape; };
+	int restStaff = -1, restBarL = -1, restBarR = -1, restGroup = -1; double restU = 0; std::string restShape; bool restHasPos = false; double restPos = 0; };
 // (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
 //   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
 //   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
@@ -191,6 +191,7 @@ struct Event {
 	int id = 0, stem = -1;               // stem −1 = cap fără tijă; (pauza de măsură) fără tijă și fără capete: kind „pauză”, symbol = semnalul pauză-de-măsură
 	std::vector<int> heads;
 	int staff = 0; double u = 0; int dir = 0;
+	bool hasPos = false; double pos = 0; // (pauza) treapta pe portativ (0 = rândul de sus, 4 = cel de jos), dacă Stratul 3 o dă
 	int measure = -1;
 	std::string fill;                    // "gol" | "plin" | "mixt" | ""
 	int beamCount = 0;

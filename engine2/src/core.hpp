@@ -67,7 +67,7 @@ struct Staff {
 	}
 };
 
-struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0, nDashCand = 0; };
+struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0, nDashCand = 0, nFarDash = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
 struct Head { Pt c; bool hollow = false, dash = false, weak = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
 struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; }; // dir +1: capetele jos (tija în sus)
@@ -88,6 +88,7 @@ struct Page {
 	std::vector<Stem> stems;
 	std::vector<Head> heads;
 	std::vector<Beam> beams;
+	std::vector<Beam> hyp; // (Pasul 2) grinzile-ipoteză: cerneală continuă între două tije vecine, găsită doar cu criterii relaxate
 	std::vector<Bar> bars;
 	std::vector<Head> cand; // diagnoză (E2_SEGS): capetele candidate ale trecerii 1, area < 0 = respinse în trecerea 2
 	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul

@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
 	o.key("S"); o.num(P.cal.S); o.raw(","); o.key("tl"); o.num(P.cal.tl); o.raw(","); o.key("w"); o.num(P.cal.w); o.raw(",");
 	o.key("staffAngDeg"); o.num(P.cal.staffAng * 180 / PI); o.raw(","); o.key("stemAngDeg"); o.num(P.cal.stemAng * 180 / PI); o.raw(",");
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); o.num(P.cal.headR); o.raw(",");
-	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(",");
+	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(","); o.key("farDash"); o.num(P.cal.nFarDash); o.raw(","); o.key("beamHyp"); o.num((double)P.hyp.size()); o.raw(",");
 	o.key("otsu"); o.num(thr); o.raw("},");
 	o.key("staves"); o.raw("[");
 	for (size_t k = 0; k < P.staves.size(); k++) {

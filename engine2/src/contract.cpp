@@ -274,7 +274,7 @@ std::string contractJSON(const Page& P) {
 	std::vector<double> ha;
 	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
 	const double headArea = ha.empty() ? 0.5 * S * S : median(ha);
-	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; };
+	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; double pos = 2; };
 	std::vector<RestC> rc;
 	std::vector<double> firstU(F.size(), 1e18);
 	for (size_t s = 0; s < P.stems.size(); s++) firstU[stemSt[s]] = std::min(firstU[stemSt[s]], uOf(stemSt[s], P.stems[s].root));
@@ -344,6 +344,9 @@ std::string contractJSON(const Page& P) {
 		for (const auto& kv : at) flagLike = flagLike || kv.second == "liber";
 		if (!flagLike && bowed(L, c)) { it.stroke = true; it.cls = "legătură"; }
 		else if (c.touch[R_STEM].empty() && ledger(c, band)) { it.stroke = true; it.cls = "linie-suplimentară"; it.lh = c.touch[R_HEAD]; }
+		// ciotul liniei suplimentare care iese din capul redesenat: o așchie (≤ 0.35 S) lipită doar de un cap, în afara
+		// portativului, exact pe poziția unei linii (punctul de prelungire stă într-un spațiu, nu pe linie)
+		else if (c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && !c.touch[R_HEAD].empty() && band >= 0.5 * S && e1 <= 0.35 * S && e2 <= 0.35 * S && std::fabs(pos - std::round(pos)) <= 0.2) { it.stroke = true; it.cls = "linie-suplimentară"; it.lh = c.touch[R_HEAD]; }
 		else if (c.touch[R_STEM].empty() && st.size() && accidental(k, ctr, pos, e1, e2)) { it.stroke = e1 >= S && e1 >= e2; it.cls = "alterație"; }
 		else if (e1 >= S && e1 >= e2 && straight(L, c)) { it.stroke = true; it.cls = "candidat-tijă"; }
 		else if (e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || c.dc >= 0.75 * P.cal.headR)) it.cls = "cap-posibil";
@@ -360,7 +363,7 @@ std::string contractJSON(const Page& P) {
 		// metrului) și nu imediat la stânga unui cap, la înălțimea lui (locul unei alterații)
 		if (it.cls != "legătură" && it.cls != "alterație" && it.cls != "linie-suplimentară" && it.cls != "candidat-tijă" && (!any || (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty()))) {
 			const double uc = uOf(k, ctr);
-			bool place = pos >= 0.5 && pos <= 3.5;
+			bool place = pos >= -2 && pos <= 6; // (în portativ ori la ≤ 2 trepte în afara lui: pauza unei a doua voci stă peste ori sub portativ)
 			for (size_t h = 0; h < P.heads.size() && place; h++) {
 				if (headSt[h] != k) continue;
 				double hp, du = uOf(k, P.heads[h].c) - uc;
@@ -369,7 +372,7 @@ std::string contractJSON(const Page& P) {
 			}
 			if (place && c.m.n >= 0.5 * headArea && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3 * S && e2 <= 3 * S) {
 				double th = std::acos(std::min(1.0, std::fabs(dot(ax, v))));
-				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false});
+				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false, -1, -1, pos});
 				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
 				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
 			}
@@ -510,6 +513,39 @@ std::string contractJSON(const Page& P) {
 		sg.raw("{").key("kind").raw("\"steag-ambiguu\",").key("stems").ints({f.first}).raw(",").key("heads").ints(P.stems[f.first].heads).raw(",").key("flags").i(flagK[f.first]);
 		sg.raw(",").key("source").raw("\"separat\",").key("items").raw("[{").key("kind").raw(isStroke[f.second] ? "\"trăsătură\"," : "\"masă\",").key("id").i(compId[f.second]).raw("}]}");
 	}
+	// grinda dublă topită: banda unei grinzi de bază de cel puțin 1.8 ori grosimea mediană a grinzilor de bază ale paginii,
+	// pe o pereche fără al doilea nivel găsit — cerneala poate fi două grinzi lipite. Ipoteză pentru Stratul 4
+	// (grindă-ambiguă, o variabilă pe lanțul de tije al benzii): ecuația măsurii alege, grosimea singură nu hotărăște
+	std::vector<int> fusedAlt(P.stems.size(), 0);
+	{
+		std::vector<double> ts;
+		for (const Beam& b : P.beams) if (!b.level) ts.push_back(b.t);
+		const double tB = ts.size() >= 3 ? median(ts) : 0;
+		std::vector<int> fp(P.stems.size());
+		for (size_t t = 0; t < fp.size(); t++) fp[t] = (int)t;
+		auto ff = [&](int a) { while (fp[a] != a) { fp[a] = fp[fp[a]]; a = fp[a]; } return a; };
+		std::vector<uint8_t> in(P.stems.size(), 0);
+		for (const Beam& b : P.beams) {
+			if (b.level || tB <= 0 || b.t < 1.8 * tB || beamCount[b.s1] != 1 || beamCount[b.s2] != 1) continue;
+			in[b.s1] = in[b.s2] = 1;
+			fp[ff(b.s1)] = ff(b.s2);
+		}
+		// (Pasul 2) grinda-ipoteză a re-interogării locale: două tije vecine fără nicio grindă și fără ipoteză de steag, legate
+		// de o bandă de cerneală continuă găsită doar cu criterii relaxate — aceeași variabilă pe lanțul lor
+		for (const Beam& b : P.hyp) {
+			if (beamCount[b.s1] || beamCount[b.s2] || flagK[b.s1] || flagK[b.s2]) continue;
+			in[b.s1] = in[b.s2] = 1;
+			fp[ff(b.s1)] = ff(b.s2);
+		}
+		std::map<int, std::vector<int>> ch;
+		for (size_t t = 0; t < in.size(); t++) if (in[t]) ch[ff((int)t)].push_back((int)t);
+		for (const auto& kv : ch) {
+			for (int t : kv.second) fusedAlt[t] = beamCount[t] + 1;
+			if (!firstSg) sg.raw(",");
+			firstSg = false;
+			sg.raw("{").key("kind").raw("\"grindă-ambiguă\",").key("stems").ints(kv.second).raw("}");
+		}
+	}
 	// coloanele: tijele aceluiași portativ cu câte un cap suprapus pe direcția portativului (distanța dintre centre ≤
 	// jumătatea de lungime a celui mai lung dintre ele: capetele stau unul deasupra altuia; un acord scris în trepte se
 	// leagă din aproape în aproape) — același moment scris: acord pe tije separate ori două voci. Fapt geometric pentru
@@ -547,7 +583,7 @@ std::string contractJSON(const Page& P) {
 		if (restOf[rc[i].comp] < 0) continue;
 		if (!firstSg) sg.raw(",");
 		firstSg = false;
-		sg.raw("{").key("kind").raw("\"pauză-ipoteză\",").key("staff").i(rc[i].staff).raw(",").key("u").num(rc[i].u).raw(",").key("group").i(restOf[rc[i].comp]).raw(",");
+		sg.raw("{").key("kind").raw("\"pauză-ipoteză\",").key("staff").i(rc[i].staff).raw(",").key("u").num(rc[i].u).raw(",").key("group").i(restOf[rc[i].comp]).raw(",").key("pos").num(std::round(2 * rc[i].pos) / 2).raw(",");
 		sg.key("items").raw("[{").key("kind").raw(isStroke[rc[i].comp] ? "\"trăsătură\"," : "\"masă\",").key("id").i(compId[rc[i].comp]).raw("}]}");
 	}
 	// G
@@ -574,6 +610,7 @@ std::string contractJSON(const Page& P) {
 		j.raw("{").key("id").i((long)s).raw(",").key("staff").i(stemSt[s]).raw(",").key("u").num(uOf(stemSt[s], st.root)).raw(",").key("dir").raw(st.dir > 0 ? "\"sus\"" : "\"jos\"").raw(",");
 		j.key("heads").ints(st.heads).raw(",").key("beams").ints(stemBeams[s]).raw(",").key("beamCount").i(beamCount[s]).raw(",").key("alternatives").raw("[");
 		if (flagK[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
+		if (fusedAlt[s]) j.raw("{").key("beamCount").i(fusedAlt[s]).raw("}");
 		j.raw("],").key("x1").num(st.tip.x).raw(",").key("y1").num(st.tip.y).raw(",").key("x2").num(st.root.x).raw(",").key("y2").num(st.root.y).raw("}");
 	}
 	j.raw("],").key("heads").raw("[");

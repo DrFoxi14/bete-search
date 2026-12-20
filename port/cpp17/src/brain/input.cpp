@@ -307,6 +307,7 @@ In fromJSON(const JV& G) {
 			if (sh.kind != JV::Str || (sh.s != "bloc-agățat" && sh.s != "bloc-așezat")) bad(w + ".shape trebuie să fie \"bloc-agățat\" sau \"bloc-așezat\"");
 			o.restShape = sh.s;
 			o.restU = numOf(s, "u", w);
+			if (const JV* ps = s.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.restHasPos = true; o.restPos = ps->n; }
 			const JV& its = arrOf(s, "items", w);
 			std::vector<std::pair<int, int>> L;
 			for (size_t k = 0; k < its.a.size(); k++) {
@@ -331,6 +332,7 @@ In fromJSON(const JV& G) {
 				if (o.alt.hooks < 1 || o.alt.hooks > 62) bad(w + ".hooks trebuie să fie între 1 și 62 (2^−hooks pătrimi, exact pe 64 de biți)");
 			} else if (s.get("hooks")) bad(w + ".hooks are sens doar la \"cârlig\"");
 			o.restU = numOf(s, "u", w);
+			if (const JV* ps = s.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.restHasPos = true; o.restPos = ps->n; }
 			const JV& its = arrOf(s, "items", w);
 			std::vector<std::pair<int, int>> L;
 			for (size_t k = 0; k < its.a.size(); k++) {
@@ -348,6 +350,7 @@ In fromJSON(const JV& G) {
 			o.restStaff = intOf(s, "staff", w);
 			knownStaff(o.restStaff, w);
 			o.restU = numOf(s, "u", w);
+			if (const JV* ps = s.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.restHasPos = true; o.restPos = ps->n; }
 			o.restGroup = intOf(s, "group", w);
 			if (o.restGroup < 0) bad(w + ".group trebuie să fie ≥ 0");
 			const JV& its = arrOf(s, "items", w);
