@@ -39,6 +39,7 @@
 // Marcajul „contradicție-în-cerneală”: o soluție admisă citește un cap gol pe o tijă cu grinzi (D-L4 a); o asemenea
 // măsură nu e niciodată „dovedit” / „consistent” (cel mult rezolvat-prin-ecuație).
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -69,9 +70,18 @@ bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.va
 // patrulea, treapta ≥ 3); între ele, în ambele (se enumeră). Pauzele-ipoteză își iau durata din variabilele grupei, în
 // limitele lăsate de soluțiile comune. Toate combinațiile care explică măsura trebuie să dea ACELEAȘI durate; altfel nimic:
 // excesul rămâne expus. Invariant: ordinea u + sensul tijei + coloana + treapta pauzei (fapte), nicio mărime. Strat: 4.
-bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar) {
+// (k voci) Altfel, scrierea pe mai multe voci (pian, cor pe un portativ): cel mult două voci pe fiecare sens al tijelor, o
+// pauză în una ori comună pentru două voci (un singur semn pentru amândouă). Fiecare voce folosită umple exact T și are cel
+// puțin o notă; între voci, două note în același moment stau în aceeași coloană (aliniate), iar două note din coloane diferite
+// au momente diferite, în ordinea de pe portativ (strict); o pauză doar nu încalcă ordinea (stă lângă nota cu care sună).
+// Două voci ale aceluiași sens nu se încrucișează: cât sună împreună, notele vocii de sus sunt mai sus. Variabilele (pauze-
+// ipoteză, puncte, steaguri, grinzi-ipoteză) se enumeră; valorile lor din explicații se întorc (sv) pentru cerneala ipotezelor.
+bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv) {
 	if (!m.guests.empty() || m.events.empty() || m.vars.size() > 6) return false;
-	for (int v : m.vars) if (o.vars[(size_t)v].kind != "pauză-ipoteză") return false;
+	for (int v : m.vars) { const std::string& k = o.vars[(size_t)v].kind; if (k != "pauză-ipoteză" && k != "punct-ambiguu" && k != "steag-ambiguu" && k != "grindă-ambiguă") return false; }
+	// (o pauză-ipoteză intră doar cu durata hotărâtă în altă parte — de soluțiile comune ale grupei ei: vocile nu aleg durata
+	// unei pauze, fiindcă o pauză pe care scribul n-a scris-o ar fi umplută de ea)
+	for (int v : m.vars) if (o.vars[(size_t)v].kind == "pauză-ipoteză") { const auto f = varOpt.find(v); if (f == varOpt.end() || f->second.size() != 1) return false; }
 	std::string how;
 	std::vector<Rat> pick;
 	try { // (o sumă care nu încape în 64 de biți: nicio explicație prin simultaneitate)
@@ -100,7 +110,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			if (!e.hasPos || (!e.single && e.vars.empty())) return false;
 			if (e.pos > 1 && e.pos < 3) amb.push_back((int)ev.size());
 			nRest++;
-		} else if (e.stem < 0 || !e.single || e.kind != "notă" || (e.dir != 1 && e.dir != 2)) return false;
+		} else if (e.stem < 0 || (!e.single && e.vars.empty()) || e.kind != "notă" || (e.dir != 1 && e.dir != 2)) return false;
 		ev.push_back(&e);
 	}
 	if (amb.size() > 6) return false;
@@ -147,8 +157,74 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 		h = "voci";
 		return true;
 	};
+	// (k voci) unitățile: notele aliniate cu aceeași durată, pe același sens și pe trepte diferite = un moment (acord)
+	const auto multi = [&]() {
+		struct Unit { std::vector<int> e; Rat d; bool note; int dir; double u, lo, hi, pos; int stem; };
+		std::vector<Unit> U;
+		for (int i : ix) {
+			const Event* e = ev[(size_t)i];
+			double lo = 1e9, hi = -1e9;
+			for (int h : e->heads) { const IHead* p = hd.at(h); if (!p->hasPos) return false; lo = std::min(lo, p->pos); hi = std::max(hi, p->pos); }
+			if (e->kind == "notă" && !U.empty() && U.back().note && U.back().dir == e->dir && U.back().d == dur[(size_t)i] && aligned(U.back().stem, e->stem) && distinct(ev[(size_t)U.back().e.back()], e)) {
+				U.back().e.push_back(i); U.back().lo = std::min(U.back().lo, lo); U.back().hi = std::max(U.back().hi, hi); continue;
+			}
+			U.push_back({{i}, dur[(size_t)i], e->kind == "notă", e->dir, e->u, lo, hi, e->pos, e->stem});
+		}
+		const size_t n = U.size();
+		if (n > 16) return false;
+		std::vector<int> mask(n, 0); // vocile: biții 0, 1 (tije în sus), 2, 3 (tije în jos)
+		Rat sum[4];
+		size_t nodes = 0;
+		const auto check = [&]() {
+			int notes[4] = {0, 0, 0, 0};
+			std::vector<Rat> at(n * 4), en(n * 4);
+			Rat t[4];
+			for (size_t a = 0; a < n; a++) for (int v = 0; v < 4; v++) if (mask[a] >> v & 1) { at[a * 4 + v] = t[v]; t[v] = t[v] + U[a].d; en[a * 4 + v] = t[v]; notes[v] += U[a].note; }
+			for (int v = 0; v < 4; v++) if (!(t[v] == Rat(0)) && (!(t[v] == T) || !notes[v])) return false;
+			for (size_t a = 0; a < n; a++) { int v1 = -1; for (int v = 0; v < 4; v++) if (mask[a] >> v & 1) { if (v1 >= 0 && !(at[a * 4 + v] == at[a * 4 + v1])) return false; v1 = v; } } // (pauza comună: același moment)
+			const auto order = [&](bool fwd) {
+				for (size_t a = 0; a < n; a++) for (size_t b = a + 1; b < n; b++) for (int va = 0; va < 4; va++) for (int vb = 0; vb < 4; vb++) {
+					if (!(mask[a] >> va & 1) || !(mask[b] >> vb & 1) || va == vb) continue;
+					const Rat &p = fwd ? at[a * 4 + va] : en[a * 4 + va], &q = fwd ? at[b * 4 + vb] : en[b * 4 + vb];
+					if (U[a].note && U[b].note) { if (aligned(U[a].stem, U[b].stem) ? !(p == q) : !(p < q)) return false; } // (U e în ordinea u)
+					else if (q < p) return false;
+				}
+				return true;
+			};
+			if (!order(true) && !order(false)) return false;
+			for (int sd = 0; sd < 4; sd += 2) for (size_t a = 0; a < n; a++) for (size_t b = 0; b < n; b++) { // (vocea de sus a sensului e mai sus cât sună împreună)
+				if (!U[a].note || !U[b].note || !(mask[a] >> sd & 1) || !(mask[b] >> (sd + 1) & 1)) continue;
+				if (at[a * 4 + sd] < en[b * 4 + sd + 1] && at[b * 4 + sd + 1] < en[a * 4 + sd] && !(U[a].hi < U[b].lo)) return false;
+			}
+			return true;
+		};
+		std::function<bool(size_t)> rec = [&](size_t a) {
+			if (++nodes > SEARCH_LIMIT) throw Incomplete{"voci"};
+			if (a == n) return check();
+			std::vector<int> opts;
+			if (U[a].note) { const int b = U[a].dir == 1 ? 0 : 2; opts = {1 << b, 2 << b}; }
+			else for (int mk = 1; mk < 16; mk++) {
+				const int bits = (mk & 1) + (mk >> 1 & 1) + (mk >> 2 & 1) + (mk >> 3 & 1);
+				if (bits > 2 || (U[a].pos <= 1 && (mk & 12)) || (U[a].pos >= 3 && (mk & 3))) continue;
+				opts.push_back(mk);
+			}
+			for (int mk : opts) {
+				bool fits = true;
+				for (int v = 0; v < 4; v++) if (mk >> v & 1) fits = fits && !(T < sum[v] + U[a].d);
+				if (!fits) continue;
+				mask[a] = mk;
+				for (int v = 0; v < 4; v++) if (mk >> v & 1) sum[v] = sum[v] + U[a].d;
+				const bool ok = rec(a + 1);
+				for (int v = 0; v < 4; v++) if (mk >> v & 1) sum[v] = sum[v] - U[a].d;
+				if (ok) return true;
+			}
+			return false;
+		};
+		try { return rec(0); } catch (const Incomplete&) { return false; }
+	};
 	const size_t nv = m.vars.size();
 	bool found = false, many = false;
+	std::map<int, std::set<int>> vals;
 	for (uint32_t beta = 0; beta < (1u << nv) && !many; beta++) {
 		bool ok = true;
 		for (size_t k = 0; k < nv && ok; k++) { auto f = varOpt.find(m.vars[k]); if (f != varOpt.end() && !f->second.count((int)((beta >> k) & 1))) ok = false; }
@@ -165,6 +241,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			dur[i] = e->byBeta[eb][0].dur;
 		}
 		if (!ok) continue;
+		bool explained = false;
 		for (uint32_t sb = 0; sb < (1u << amb.size()) && !many; sb++) {
 			for (size_t i = 0; i < ev.size(); i++) side[i] = ev[i]->kind == "notă" ? ev[i]->dir : ev[i]->pos <= 1 ? 1 : 2;
 			for (size_t k = 0; k < amb.size(); k++) side[(size_t)amb[k]] = (sb >> k) & 1 ? 2 : 1;
@@ -172,16 +249,24 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			if (!explains(h)) continue;
 			if (!found) { found = true; pick = dur; how = h; }
 			else if (pick != dur) many = true;
+			for (size_t k = 0; k < nv; k++) vals[m.vars[k]].insert((int)((beta >> k) & 1u));
+			explained = true;
 			if (h == "acord" && nRest == 0) break; // (fără pauze nimic nu depinde de vocea unei pauze)
+		}
+		if (!explained && !many && multi()) {
+			if (!found) { found = true; pick = dur; how = "k-voci"; }
+			else if (pick != dur) many = true;
+			for (size_t k = 0; k < nv; k++) vals[m.vars[k]].insert((int)((beta >> k) & 1u));
 		}
 	}
 	if (!found || many) return false;
 	m.via = how;
+	sv = vals;
 	} catch (const Overflow&) { return false; }
 	byVar = !m.vars.empty();
 	for (size_t i = 0; i < m.events.size(); i++) { Event& e = o.events[(size_t)m.events[i]]; e.hasValue = true; e.value = pick[i]; } // (ev urmează ordinea lui m.events)
-	m.signals.push_back(jobj({{"kind", jstr(how == "acord" ? "acord-pe-tije-separate" : "două-voci")}, {"events", jints(m.events)},
-		{"note", jstr(how == "acord" ? "tije aliniate, pe trepte diferite, cu aceeași durată: un singur moment — măsura e exact T" : "vocea tijelor în sus și vocea tijelor în jos (cu pauzele de deasupra, respectiv de dedesubt) umplu fiecare exact T, iar momentele lor respectă ordinea pe portativ")}}));
+	m.signals.push_back(jobj({{"kind", jstr(how == "acord" ? "acord-pe-tije-separate" : how == "k-voci" ? "mai-multe-voci" : "două-voci")}, {"events", jints(m.events)},
+		{"note", jstr(how == "acord" ? "tije aliniate, pe trepte diferite, cu aceeași durată: un singur moment — măsura e exact T" : how == "k-voci" ? "mai multe voci (cel mult două pe fiecare sens al tijelor; o pauză poate fi comună pentru două voci) umplu fiecare exact T; notele simultane stau în aceeași coloană, celelalte în ordinea de pe portativ" : "vocea tijelor în sus și vocea tijelor în jos (cu pauzele de deasupra, respectiv de dedesubt) umplu fiecare exact T, iar momentele lor respectă ordinea pe portativ")}}));
 	return true;
 }
 
@@ -813,6 +898,7 @@ Out run(const In& in0, const Meter& meter) {
 	for (const auto& kv : J.varOptions) if (o.vars[(size_t)kv.first].kind == "portativ-ambiguu" && kv.second == std::set<int>{1}) away.insert(kv.first);
 
 	// 5. verdictele pe ecuație
+	std::map<int, std::set<int>> simVals; // (voci) variabilele măsurilor explicate prin simultaneitate → valorile lor
 	for (auto& m : o.measures) {
 		ME& x = me[m.id];
 		if (!x.countable || !Tof(m)) continue;
@@ -832,7 +918,8 @@ Out run(const In& in0, const Meter& meter) {
 			bool up = false, down = false;
 			for (int id : m.events) { up = up || o.events[id].dir == 1; down = down || o.events[id].dir == 2; }
 			bool byVar = false;
-			if (excess && closedM(m) && simultaneous(in0, o, m, mT, J.varOptions, byVar)) { m.verdict = byVar ? "rezolvat-prin-ecuație" : M.source == "cerere" ? "dovedit" : "consistent"; m.gapKind.clear(); m.solutions = BigNat(1); continue; }
+			std::map<int, std::set<int>> sv;
+			if (excess && closedM(m) && simultaneous(in0, o, m, mT, J.varOptions, byVar, sv)) { for (const auto& kv : sv) simVals[kv.first] = kv.second; m.verdict = byVar ? "rezolvat-prin-ecuație" : M.source == "cerere" ? "dovedit" : "consistent"; m.gapKind.clear(); m.solutions = BigNat(1); continue; }
 			if (excess && up && down) m.signals.push_back(jobj({{"kind", jstr("posibil-polifonie")}, {"note", jstr("exces cu tije în ambele sensuri: o scriere pe mai multe voci (în afara modelului monofonic v1) l-ar putea explica")}}));
 			continue;
 		}
@@ -885,6 +972,7 @@ Out run(const In& in0, const Meter& meter) {
 			if (!hypVar(o.vars[(size_t)var])) continue;
 			std::set<int>& S = vals[var];
 			if (solved) for (uint32_t b : x.betaSet) if (!x.sol[b].all.isZero()) S.insert((int)((b >> k) & 1u));
+			if (!solved && simVals.count(var) && (v == "dovedit" || v == "consistent" || v == "rezolvat-prin-ecuație")) S = simVals[var];
 			for (int val : S) hypVals[var].insert(val);
 		}
 		for (auto& u : m.unexplained) {
@@ -945,7 +1033,8 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyUnexplained() && gap) rule = "b";
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
-		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }()))) rule = "b5"; // (engine2) o pauză-ipoteză într-o măsură deschisă: Σ ≤ T nu o decide
+		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }())
+			|| (v == "ambiguu" && in0.strict))) rule = "b5"; // (engine2) o pauză-ipoteză într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată

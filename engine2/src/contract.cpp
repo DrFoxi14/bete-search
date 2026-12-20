@@ -156,9 +156,10 @@ std::string contractJSON(const Page& P) {
 		}
 		j.raw("]");
 	};
-	auto touches = [&](J& j, const Comp& c) {
-		j.key("touches").raw("{").key("heads").ints(c.touch[R_HEAD]).raw(",").key("stems").ints(c.touch[R_STEM]).raw(",").key("beams").ints(c.touch[R_BEAM]);
-		j.raw(",").key("barlines").ints(c.touch[R_BAR]).raw(",").key("rows").raw(c.touch[R_ROW].empty() ? "[]" : "[[0,0]]").raw("}");
+	// (bare: cerneala unui punct de prelungire — capul lui îl numește semnalul, rândul pe care stă nu e o incidență de ritm)
+	auto touches = [&](J& j, const Comp& c, bool bare = false) {
+		j.key("touches").raw("{").key("heads").ints(bare ? std::vector<int>{} : c.touch[R_HEAD]).raw(",").key("stems").ints(c.touch[R_STEM]).raw(",").key("beams").ints(c.touch[R_BEAM]);
+		j.raw(",").key("barlines").ints(c.touch[R_BAR]).raw(",").key("rows").raw(bare || c.touch[R_ROW].empty() ? "[]" : "[[0,0]]").raw("}");
 	};
 	// unde atinge tija: la vârful liber, la capul ei sau pe corp (cel mai apropiat capăt, la ≤ S)
 	auto contactAt = [&](int s, Pt q) {
@@ -267,9 +268,35 @@ std::string contractJSON(const Page& P) {
 			if (stemBeams[t].empty() && stemSt[t] == k && norm(ctr - P.stems[t].tip) <= 1.5 * S && uc > uOf(k, P.stems[t].tip) - 0.25) return true;
 		return false;
 	};
+	// slotul punctului de prelungire: o pată rotundă de cerneală (cel mult ½ S, nu o așchie de linie: lățimea și înălțimea
+	// la cel mult de două ori una față de alta), în dreapta unui cap cu tijă al portativului, la ¼–1½ S de centrul lui, la
+	// cel mult ¾ dintr-un spațiu de treapta capului (spațiul lui ori, pentru un cap pe linie, cel de deasupra / de dedesubt),
+	// fără bară și fără alt cap de aceeași înălțime între ei ori la mai puțin de un S după pată. Pata poate atinge capul ori linia portativului (punctul lipit,
+	// punctul tăiat de rând): se judecă pe cerneala liberă. Capul ales: cel mai apropiat în treaptă, apoi în u
+	auto dotSlot = [&](int k, const Comp& c, Pt ctr, double pos) {
+		double l1, l2; Pt ax;
+		Mom mm = c.m;
+		mm.pca(l1, l2, ax);
+		const double e1 = c.e[1] - c.e[0] + 1, e2 = c.e[3] - c.e[2] + 1;
+		if (c.m.n < 0.5 * w * w || c.m.n > 0.3 * S * S || 2 * std::sqrt(l1) > 0.5 * S || std::max(e1, e2) > 0.5 * S || std::max(e1, e2) > 2 * std::min(e1, e2) + w) return -1;
+		if (e2 > 1.5 * e1 || ((pos < -0.25 || pos > 4.25) && (std::fabs(pos - std::round(pos)) < 0.25 || !c.touch[R_HEAD].empty()))) return -1; // (culcată pe direcția portativului ori, în afara lui, pe poziția unei linii / lipită de cap: ciotul liniei suplimentare)
+		const double ud = uOf(k, ctr);
+		int best = -1; double bs = 1e18;
+		for (size_t h = 0; h < P.heads.size(); h++) {
+			if (headSt[h] != k || P.heads[h].stem < 0) continue;
+			double hp, uh = uOf(k, P.heads[h].c);
+			locate(P.heads[h].c, nullptr, &hp);
+			if (ud - uh <= 0.25 || ud - uh > 1.6 || std::fabs(hp - pos) > 0.75 || std::fabs(hp - pos) + (ud - uh) >= bs) continue;
+			bool clear = true;
+			for (const auto& b : barsOn[k]) if (b.first > uh && b.first < ud) clear = false;
+			for (size_t g = 0; g < P.heads.size() && clear; g++) { if (g == h || headSt[g] != k) continue; double u2 = uOf(k, P.heads[g].c), p2; locate(P.heads[g].c, nullptr, &p2); if (u2 > uh + 0.25 && u2 < ud + 1 && std::fabs(p2 - pos) < 1) clear = false; } // (nici lipit de capul următor: ciotul liniei lui suplimentare, alterația lui)
+			if (clear) { best = (int)h; bs = std::fabs(hp - pos) + (ud - uh); }
+		}
+		return best;
+	};
 	J un, rz, sg;
 	int nu = 0, nr = 0;
-	struct Item { int comp; std::string body; bool stroke; std::string cls; std::vector<int> lh; };
+	struct Item { int comp; std::string body; bool stroke; std::string cls; std::vector<int> lh; int k = 0, nFree = 0, nBody = 0; double band = 0, pos = 0; };
 	std::vector<Item> items;
 	std::vector<double> ha;
 	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
@@ -310,7 +337,8 @@ std::string contractJSON(const Page& P) {
 					if (ext <= bm.t || (beyond && ext <= 0.5 * S)) reach = std::max(reach, 0.5 * bm.t + w);
 				}
 			}
-		if (any && std::sqrt(c.maxd) <= reach) {
+		const int dh = st.size() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() ? dotSlot(k, c, ctr, pos) : -1;
+		if (dh < 0 && any && std::sqrt(c.maxd) <= reach) {
 			if (nr++) rz.raw(",");
 			rz.raw("{").key("id").i(nr - 1).raw(",").key("class").raw("\"contur-masă\",").key("staves").ints(st).raw(",");
 			measures(rz, st, c);
@@ -324,7 +352,7 @@ std::string contractJSON(const Page& P) {
 		body.key("box").raw("[").i(c.x0).raw(",").i(c.y0).raw(",").i(c.x1).raw(",").i(c.y1).raw("],").key("staves").ints(st).raw(",");
 		measures(body, st, c);
 		body.raw(",");
-		touches(body, c);
+		touches(body, c, dh >= 0);
 		body.raw(",").key("stemContacts").raw("[");
 		std::map<int, std::string> at;
 		for (const auto& sp : c.stemPx) {
@@ -339,7 +367,8 @@ std::string contractJSON(const Page& P) {
 		// cerneala care poate fi o notă ratată: transversală (≥ S în direcția tijelor scribului, cel puțin cât e de lată) →
 		// candidat de tijă; compactă (≤ 1½ S) cu aria a cel puțin jumătate de cap ori groasă cât un cap → cap posibil
 		const double e1 = c.e[1] - c.e[0], e2 = c.e[3] - c.e[2];
-		Item it{L, body.s, false, "", {}};
+		Item it{L, body.s, false, "", {}, k, 0, 0, band, pos};
+		for (const auto& kv : at) { it.nFree += kv.second == "liber"; it.nBody += kv.second == "corp"; }
 		bool flagLike = false;
 		for (const auto& kv : at) flagLike = flagLike || kv.second == "liber";
 		if (!flagLike && bowed(L, c)) { it.stroke = true; it.cls = "legătură"; }
@@ -377,33 +406,11 @@ std::string contractJSON(const Page& P) {
 				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
 			}
 		}
-		// ipoteza de punct: cerneală izolată și compactă (cel mult cât un cap), într-un spațiu al portativului, la dreapta unui
-		// cap cu tijă al aceluiași portativ, la cel mult 1½ S, cu mijlocul spațiului la cel mult o treaptă de cap
-		if (!any && 2 * std::sqrt(l1) <= 0.5 * S && c.m.n <= 0.3 * S * S) {
-			double fr = pos - std::floor(pos);
-			if (fr > 0.2 && fr < 0.8) {
-				double ud = uOf(k, ctr), mid = std::floor(pos) + 0.5;
-				int bestH = -1; double bu = 1e18;
-				for (size_t h = 0; h < P.heads.size(); h++) {
-					if (headSt[h] != k || P.heads[h].stem < 0) continue;
-					double uh = uOf(k, P.heads[h].c), hp;
-					locate(P.heads[h].c, nullptr, &hp);
-					if (ud - uh <= 0.25 || ud - uh > 1.5 || std::fabs(mid - hp) > 0.5) continue;
-					if (ud - uh < bu) { bu = ud - uh; bestH = (int)h; }
-				}
-				if (bestH >= 0) {
-					double uh = uOf(k, P.heads[bestH].c);
-					bool clear = true;
-					for (const auto& b : barsOn[k]) if (b.first > uh && b.first < ud) clear = false;
-					for (size_t h = 0; h < P.heads.size() && clear; h++) { if ((int)h == bestH || headSt[h] != k) continue; double u2 = uOf(k, P.heads[h].c), hp; locate(P.heads[h].c, nullptr, &hp); if (u2 > uh && u2 < ud && std::fabs(hp - pos) < 1) clear = false; }
-					if (clear) dots[P.heads[bestH].stem].push_back({L, bestH});
-				}
-			}
-		}
+		if (dh >= 0) dots[P.heads[dh].stem].push_back({L, dh});
 		// ipoteza de steag: cerneala atinge doar o tijă fără grinzi, doar la vârful ei liber, și stă de partea dreaptă a tijei
 		// (în ordinea u); atârnă de-a lungul tijei (≥ ¼ S) și nu e mai lată decât un cap și ceva (≤ 1.2 S: o bucată de grindă,
 		// o linie suplimentară ori o legătură sunt late și plate); k = câte trăsături ale ei taie o paralelă la tijă la ½ S
-		if (e1 >= 0.25 * S && e2 <= 1.2 * S && c.touch[R_HEAD].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && c.touch[R_STEM].size() == 1 && at.size() == 1 && at.begin()->second == "liber") {
+		if (e1 >= 0.25 * S && e2 >= 1.5 * w && e2 <= 1.2 * S && c.touch[R_HEAD].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && c.touch[R_STEM].size() == 1 && at.size() == 1 && at.begin()->second == "liber") {
 			int s = c.touch[R_STEM][0];
 			const Stem& stm = P.stems[s];
 			if (stemBeams[s].empty() && !flagK[s] && uOf(stemSt[s], ctr) > uOf(stemSt[s], stm.tip)) {
@@ -486,6 +493,77 @@ std::string contractJSON(const Page& P) {
 			if (!c.touch[R_ROW].empty() && c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && ur < first[k]) it.cls = "preambul";
 		}
 	}
+	// sloturile ritmice: cerneala reziduală poate purta un ritm necitit doar acolo unde scribul îl scrie — în slotul
+	// punctului (în dreapta unui cap), la vârful liber al unei tije (steag, grindă), ori ca o notă (un cap gros cât al
+	// scribului, o tijă) sau o pauză în corpul portativului. Restul cernelii libere — deasupra / sub portativ, fără
+	// legătură cu o tijă ori un cap (dinamici, text, arcuri, furculițe), linia suplimentară goală, bucata subțire din
+	// portativ, așchia lipită de corpul unei tije, prelungirea vârfului unei tije, bucata de alterație din stânga unui cap
+	// — e cerneală fără durată („neritmic”). Nicio clasă de simbol: doar locul față de capete și tije, la mărimile scribului
+	auto slotFree = [&](const Item& it) {
+		const Comp& c = C[it.comp];
+		const Pt ctr = c.m.mean();
+		const double e1 = c.e[1] - c.e[0] + 1, e2 = c.e[3] - c.e[2] + 1;
+		double l1, l2; Pt ax;
+		Mom mm = c.m;
+		mm.pca(l1, l2, ax);
+		const bool thick = c.dc >= 0.75 * P.cal.headR, outside = it.band > 0.5 * S;
+		if (!c.touch[R_BAR].empty()) return false;
+		if (!c.touch[R_BEAM].empty()) return c.touch[R_HEAD].empty() && it.nFree && !it.nBody && e2 <= 1.5 * w && e1 <= S; // (vârful tijei trecut de grindă, în axa ei)
+		// alterația: întinsă peste treapta unui cap cu tijă, în stânga lui (≤ 2 S), subțire (nu un cap ratat)
+		auto accSlot = [&]() {
+			if (thick || (e1 < 1.5 * e2 && e2 < 2 * e1 && std::max(e1, e2) > 0.5 * S)) return false; // (bara, trăsătura ori bucata ei — nu un inel rotund)
+			for (size_t h = 0; h < P.heads.size(); h++) {
+				if (headSt[h] != it.k || P.heads[h].stem < 0) continue;
+				double hp, du = uOf(it.k, P.heads[h].c) - uOf(it.k, ctr);
+				locate(P.heads[h].c, nullptr, &hp);
+				if (du > 0.25 && du <= 2 && std::fabs(hp - it.pos) <= 1.5) return true;
+			}
+			return false;
+		};
+		auto inDot = [&]() {
+			if (std::max(e1, e2) > 0.5 * S) return false;
+			for (size_t h = 0; h < P.heads.size(); h++) {
+				if (headSt[h] != it.k) continue;
+				double hp, du = uOf(it.k, ctr) - uOf(it.k, P.heads[h].c);
+				locate(P.heads[h].c, nullptr, &hp);
+				if (du > 0.25 && du <= 1.6 && std::fabs(hp - it.pos) <= 0.75) return true; // (slotul punctului)
+			}
+			return false;
+		};
+		const bool ledgerLike = outside && e1 <= 0.35 * S && e2 >= e1 && std::fabs(it.pos - std::round(it.pos)) <= 0.3;
+		if (!c.touch[R_STEM].empty()) {
+			if (it.nFree + it.nBody == 0) return ledgerLike || accSlot() || (std::max(e1, e2) <= 0.5 * S && !inDot()); // (lipită doar de capătul cu cap al tijei: ciotul liniei, alterația, o așchie în afara slotului punctului)
+			if (!c.touch[R_HEAD].empty() || (it.nFree && it.nBody)) return false;
+			if (it.nBody) return std::max(e1, e2) <= 0.5 * S; // (o așchie pe corpul tijei: nici steag, nici grindă)
+			return e2 <= 1.5 * w && e1 <= S; // (prelungirea vârfului, în axa tijei: nu se îndepărtează de ea)
+		}
+		if (!c.touch[R_HEAD].empty()) {
+			std::vector<int> ev;
+			for (int h : c.touch[R_HEAD]) addU(ev, P.heads[h].stem >= 0 ? P.heads[h].stem : -2 - h);
+			return ev.size() == 1 && (ledgerLike || accSlot()); // (puntea între două evenimente rămâne)
+		}
+		// (slotul steagului: o urmă scurtă lângă vârful unei tije; al grinzii: o urmă lungă care ajunge la vârfurile a două
+		// tije; capul ratat al unei tije, în afara portativului, lângă rădăcina ei)
+		if (std::max(e1, e2) <= 1.5 * S) { for (const Stem& t : P.stems) if (norm(ctr - t.tip) <= 1.5 * S || (outside && norm(ctr - t.root) <= 1.5 * S)) return false; }
+		else {
+			int near = 0;
+			for (const Stem& t : P.stems) {
+				if (t.tip.x < c.x0 - S || t.tip.x > c.x1 + S || t.tip.y < c.y0 - S || t.tip.y > c.y1 + S) continue;
+				bool hit = false;
+				for (int y = std::max(0, (int)(t.tip.y - 0.75 * S)); y <= std::min(H - 1, (int)(t.tip.y + 0.75 * S)) && !hit; y++)
+					for (int x = std::max(0, (int)(t.tip.x - 0.75 * S)); x <= std::min(W - 1, (int)(t.tip.x + 0.75 * S)) && !hit; x++) hit = lab[(size_t)y * W + x] == it.comp && norm(Pt{(double)x, (double)y} - t.tip) <= 0.75 * S;
+				near += hit;
+			}
+			if (near >= 2) return false;
+		}
+		if (inDot()) return false;
+		if (outside) return !thick;
+		if (accSlot()) return true;
+		const bool headLike = e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || thick) && l2 >= 0.16 * l1;
+		const bool restLike = c.m.n >= 0.5 * headArea && e1 >= 0.5 * S && e1 <= 3.5 * S && e2 <= 1.5 * S;
+		return !headLike && !restLike && it.cls != "candidat-tijă";
+	};
+	for (Item& it : items) if (!hyp[it.comp] && (it.cls.empty() || it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "candidat-tijă") && slotFree(it)) it.cls = "neritmic";
 	std::vector<uint8_t> isStroke(nc + 1, 0);
 	for (size_t q = 0; q < items.size(); q++) {
 		const Item& it = items[q];
@@ -527,13 +605,6 @@ std::string contractJSON(const Page& P) {
 		std::vector<uint8_t> in(P.stems.size(), 0);
 		for (const Beam& b : P.beams) {
 			if (b.level || tB <= 0 || b.t < 1.8 * tB || beamCount[b.s1] != 1 || beamCount[b.s2] != 1) continue;
-			in[b.s1] = in[b.s2] = 1;
-			fp[ff(b.s1)] = ff(b.s2);
-		}
-		// (Pasul 2) grinda-ipoteză a re-interogării locale: două tije vecine fără nicio grindă și fără ipoteză de steag, legate
-		// de o bandă de cerneală continuă găsită doar cu criterii relaxate — aceeași variabilă pe lanțul lor
-		for (const Beam& b : P.hyp) {
-			if (beamCount[b.s1] || beamCount[b.s2] || flagK[b.s1] || flagK[b.s2]) continue;
 			in[b.s1] = in[b.s2] = 1;
 			fp[ff(b.s1)] = ff(b.s2);
 		}
@@ -588,7 +659,7 @@ std::string contractJSON(const Page& P) {
 	}
 	// G
 	J j;
-	j.raw("{").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");
+	j.raw("{").key("strict").raw("true,").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");
 	j.key("staves").raw("[");
 	for (size_t k = 0; k < F.size(); k++) {
 		if (k) j.raw(",");

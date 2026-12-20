@@ -143,6 +143,7 @@ struct In {
 	std::vector<IUnexplained> unexplained;   // G.unexplained, apoi G.residual, apoi G.disagree
 	std::vector<IGroup> groups, compound;    // (M3) G.groups, G.compound
 	std::vector<IColumn> columns;            // (M3) G.columns
+	bool strict = false;                     // (engine2) G.strict: producătorul cere doar citiri unice — un „ambiguu” devine incomplet (b5)
 };
 // citire STRICTĂ: o cheie lipsă, un tip greșit, un id necunoscut sau o legătură nesimetrică (cap ↔ tijă) = eroare
 In fromJSON(const JV& G);

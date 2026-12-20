@@ -88,7 +88,6 @@ struct Page {
 	std::vector<Stem> stems;
 	std::vector<Head> heads;
 	std::vector<Beam> beams;
-	std::vector<Beam> hyp; // (Pasul 2) grinzile-ipoteză: cerneală continuă între două tije vecine, găsită doar cu criterii relaxate
 	std::vector<Bar> bars;
 	std::vector<Head> cand; // diagnoză (E2_SEGS): capetele candidate ale trecerii 1, area < 0 = respinse în trecerea 2
 	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul
