@@ -2,7 +2,9 @@
    toleranțe de potrivire ca tools/muscima/evaluate.js (vederea A): eșantion pe axa obiectului „lovește” o mască MuNG la
    ≤ 2 px Chebyshev; obiectul e TP dacă ≥ 50% din eșantioane lovesc clasa așteptată; un nod MuNG e găsit dacă e acoperit
    ≥ 30% din lungime; capul IDSR e TP dacă centrul cade în cutia capului MuNG lărgită cu 0.1·S (potrivire 1:1).
-   Uz: node tools/muscima/evaluate-v2.js v1 [--out=data/muscima-pp/out/E2] [--no-run] */
+   Uz: node tools/muscima/evaluate-v2.js v1|v2 [--out=…] [--no-run]
+   V2 = test de generalizare la cererea utilizatorului (2026-12-20): DOAR totaluri, fără rânduri pe pagină și fără surse de
+   FP (nimic de reglat pe V2). Holdout nu se rulează niciodată. */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -19,8 +21,11 @@ const CONTAINERS = new Set(['staff', 'staffSpace', 'staffGrouping', 'measureSepa
 const NH_MAIN = new Set(['noteheadFull', 'noteheadHalf', 'noteheadWhole']);
 const NH_ALL = new Set([...NH_MAIN, 'noteheadFullSmall', 'noteheadHalfSmall']);
 const BAR = new Set(['barline', 'barlineHeavy']);
-// D5 = motorul C++ vechi, V1, același evaluator (măsurat 2026-12-18, rularea salvată D5)
-const D5 = { heads: [2056, 411], stems: [2048, 375], beams: [449, 49], bars: [254, 19] };
+// D5 = motorul C++ vechi, același evaluator (măsurat 2026-12-18, rulările salvate D5 pe V1 și V2)
+const D5 = {
+	v1: { heads: [2056, 411], stems: [2048, 375], beams: [449, 49], bars: [254, 19], dots: [114, 27], flags: [90, 127] },
+	v2: { heads: [4060, 1430], stems: [4263, 1235], beams: [863, 114], bars: [750, 79], dots: [225, 71], flags: [285, 399] },
+};
 
 function runPage(page, outDir) {
 	const im = decodeGray(path.join(DATA, 'images', page + '.png'));
@@ -98,39 +103,65 @@ function evalPage(page, R) {
 	const beams = judge(R.beams.map((b) => ({ a: b.a, b: b.b, pts: b.pts })), new Set(['beam']), new Set(gt.nodes.filter((n) => n.cls === 'beam')));
 	const bars = judge(R.bars, BAR, new Set(gt.nodes.filter((n) => BAR.has(n.cls))));
 	const staves = { gt: gt.nodes.filter((n) => n.cls === 'staff').length, idsr: R.staves.length };
-	return { page, S: R.calib.S, w: R.calib.w, ms: R.ms.total, staves, heads, stems, beams, bars, resid: R.residual.px, ink: R.residual.inkPx };
+	// punctele și steagurile: ipotezele contractului (punct-ambiguu / steag-ambiguu), cerneala lor = cutiile elementelor;
+	// punctul e TP dacă centrul cutiei cade într-un augmentationDot MuNG (lărgit cu 0.1·S, 1:1); steagul, dacă cutia lui
+	// atinge un nod steag MuNG
+	const G = R.relations || { signals: [], unexplained: [] };
+	const boxOf = new Map(G.unexplained.map((u) => [u.kind + ':' + u.id, u.box]));
+	const sym = (kind, okCls, center) => {
+		const gtN = gt.nodes.filter((n) => okCls(n.cls)), used = new Set();
+		let n = 0, tp = 0;
+		for (const s of G.signals.filter((x) => x.kind === kind)) for (const it of s.items) {
+			const b = boxOf.get(it.kind + ':' + it.id);
+			if (!b) continue;
+			n++;
+			const tol = HEAD_TOL_S * S, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+			const g = gtN.find((q) => !used.has(q.id) && (center ? cx >= q.left - tol && cx <= q.left + q.w + tol && cy >= q.top - tol && cy <= q.top + q.h + tol
+				: b[0] <= q.left + q.w && b[2] >= q.left && b[1] <= q.top + q.h && b[3] >= q.top));
+			if (g) { used.add(g.id); tp++; }
+		}
+		return { gt: gtN.length, idsr: n, found: tp, fp: n - tp, fpSrc: {} };
+	};
+	const dots = sym('punct-ambiguu', (c) => c === 'augmentationDot', true);
+	const flags = sym('steag-ambiguu', (c) => /^flag/.test(c), false);
+	return { page, S: R.calib.S, w: R.calib.w, ms: R.ms.total, staves, heads, stems, beams, bars, dots, flags, resid: R.residual.px, ink: R.residual.inkPx };
 }
 
 function main() {
 	const args = process.argv.slice(2);
 	const wave = args.find((a) => !a.startsWith('--')) || 'v1';
-	if (wave !== 'v1') throw new Error('engine2 se măsoară doar pe V1 (V2 și Holdout nu se ating)');
-	const outDir = path.resolve((args.find((a) => a.startsWith('--out=')) || '').slice(6) || path.join(DATA, 'out', 'E2'));
+	if (wave !== 'v1' && wave !== 'v2') throw new Error('engine2 se măsoară doar pe V1 (și V2 doar ca totaluri); Holdout nu se atinge');
+	const blind = wave === 'v2';
+	const outDir = path.resolve((args.find((a) => a.startsWith('--out=')) || '').slice(6) || path.join(DATA, 'out', blind ? 'E2-v2' : 'E2'));
 	fs.mkdirSync(outDir, { recursive: true });
-	const pages = JSON.parse(fs.readFileSync(path.join(DATA, 'splits.json'), 'utf8')).waves.v1.pages;
+	const pages = JSON.parse(fs.readFileSync(path.join(DATA, 'splits.json'), 'utf8')).waves[wave].pages;
 	const rows = [];
 	for (const pg of pages) {
 		const R = args.includes('--no-run') ? JSON.parse(fs.readFileSync(path.join(outDir, pg + '.json'), 'utf8')) : runPage(pg, outDir);
 		const r = evalPage(pg, R);
 		rows.push(r);
-		console.log(`${pg.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')}\tS ${r.S.toFixed(1)} w ${r.w.toFixed(1)}\tportative ${r.staves.idsr}/${r.staves.gt}\tcapete ${r.heads.found}/${r.heads.gt} FP ${r.heads.fp}\ttije ${r.stems.found}/${r.stems.gt} FP ${r.stems.fp}\tgrinzi ${r.beams.found}/${r.beams.gt} FP ${r.beams.fp}\tbare ${r.bars.found}/${r.bars.gt} FP ${r.bars.fp}\trezid ${(100 * r.resid / r.ink).toFixed(1)}%\t${r.ms.toFixed(0)} ms`);
+		if (!blind) console.log(`${pg.replace('CVC-MUSCIMA_', '').replace('_D-ideal', '')}\tS ${r.S.toFixed(1)} w ${r.w.toFixed(1)}\tportative ${r.staves.idsr}/${r.staves.gt}\tcapete ${r.heads.found}/${r.heads.gt} FP ${r.heads.fp}\ttije ${r.stems.found}/${r.stems.gt} FP ${r.stems.fp}\tgrinzi ${r.beams.found}/${r.beams.gt} FP ${r.beams.fp}\tbare ${r.bars.found}/${r.bars.gt} FP ${r.bars.fp}\trezid ${(100 * r.resid / r.ink).toFixed(1)}%\t${r.ms.toFixed(0)} ms`);
 	}
 	const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
 	const L = ['| clasă | GT | engine2 găsite | engine2 FP | engine2 precizie | D5 găsite | D5 FP |', '|---|---|---|---|---|---|---|'];
 	const fpAll = {};
-	for (const k of ['heads', 'stems', 'beams', 'bars']) {
+	for (const k of ['heads', 'stems', 'beams', 'bars', 'dots', 'flags']) {
 		const gtN = sum((r) => r[k].gt), f = sum((r) => r[k].found), fp = sum((r) => r[k].fp), n = sum((r) => r[k].idsr);
-		L.push(`| ${k} | ${gtN} | ${f} (${(100 * f / gtN).toFixed(1)}%) | ${fp} | ${n ? (100 * (n - fp) / n).toFixed(1) : '–'}% | ${D5[k][0]} | ${D5[k][1]} |`);
+		const d = D5[wave][k];
+		L.push(`| ${k} | ${gtN} | ${f} (${(100 * f / gtN).toFixed(1)}%) | ${fp} | ${n ? (100 * (n - fp) / n).toFixed(1) : '–'}% | ${d[0]} (${(100 * d[0] / gtN).toFixed(1)}%) | ${d[1]} |`);
 		fpAll[k] = {};
 		for (const r of rows) for (const [c, v] of Object.entries(r[k].fpSrc)) fpAll[k][c] = (fpAll[k][c] || 0) + v;
 	}
 	L.push('', `portative: ${sum((r) => r.staves.idsr)}/${sum((r) => r.staves.gt)} · cerneală reziduală ${(100 * sum((r) => r.resid) / sum((r) => r.ink)).toFixed(1)}% din cerneală · timp mediu ${(sum((r) => r.ms) / rows.length / 1000).toFixed(2)} s/pagină`);
-	L.push('', 'FP după clasa MuNG lovită:');
-	for (const [k, m] of Object.entries(fpAll)) L.push(`- ${k}: ` + Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => `${c} ${v}`).join(', '));
-	const evDir = path.join(DATA, 'eval', 'E2', 'v1');
+	if (!blind) {
+		L.push('', 'FP după clasa MuNG lovită:');
+		for (const [k, m] of Object.entries(fpAll)) L.push(`- ${k}: ` + Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => `${c} ${v}`).join(', '));
+	}
+	const evDir = path.join(DATA, 'eval', 'E2', wave);
 	fs.mkdirSync(evDir, { recursive: true });
 	fs.writeFileSync(path.join(evDir, 'report.md'), L.join('\n') + '\n');
-	fs.writeFileSync(path.join(evDir, 'summary.json'), JSON.stringify(rows, null, 1));
+	if (!blind) fs.writeFileSync(path.join(evDir, 'summary.json'), JSON.stringify(rows, null, 1));
 	console.log('\n' + L.join('\n'));
 }
-main();
+if (require.main === module) main();
+else module.exports = { evalPage };

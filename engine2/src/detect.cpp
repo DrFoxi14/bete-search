@@ -313,9 +313,14 @@ void findSymbols(Page& P) {
 		heads.swap(keep);
 		associate(heads);
 	}
+	for (int si = 0; si < (int)P.segs.size(); si++) if (!segHeads[si].empty()) P.cal.nHeadStems++;
 	// capul-liniuță: o fâșie de tijă fără cap, la al cărei capăt (≤ 0.9 S, lipită sau nu) stă o cerneală compactă și
-	// alungită (semiaxa ¼–0.8 S, toată la ≤ 1.6 S de capăt, de partea convenției): scribul a tras capul ca o liniuță
+	// alungită (semiaxa ¼–0.8 S, toată la ≤ 1.6 S de capăt, de partea convenției): scribul a tras capul ca o liniuță.
+	// Modul scribului: liniuțele se acceptă doar dacă sunt o parte din vocabularul lui (≥ 1/8 din capetele ancorate ale
+	// paginii); la un scrib cu capete groase, puținele „liniuțe” sunt diezi, chei, legato-uri.
 	{
+		struct DashHit { int si, end; Head hd; };
+		std::vector<DashHit> dh;
 		const int W = P.W, H = P.H, R = (int)std::ceil(1.6 * S), side = 2 * R + 1;
 		std::vector<int> vis((size_t)side * side, 0), qd;
 		int stamp = 0;
@@ -370,9 +375,14 @@ void findSymbols(Page& P) {
 			double l1, l2; Pt ax;
 			hits[0].m.pca(l1, l2, ax);
 			Head hd;
-			hd.c = hits[0].m.mean(); hd.a = 2 * std::sqrt(l1); hd.b = 2 * std::sqrt(l2); hd.ang = std::atan2(ax.y, ax.x); hd.area = hits[0].m.n;
-			headOf.push_back(si); segDir[si] = hits[0].end; segHeads[si].push_back((int)heads.size());
-			heads.push_back(hd);
+			hd.c = hits[0].m.mean(); hd.a = 2 * std::sqrt(l1); hd.b = 2 * std::sqrt(l2); hd.ang = std::atan2(ax.y, ax.x); hd.area = hits[0].m.n; hd.dash = true;
+			dh.push_back({si, hits[0].end, hd});
+		}
+		P.cal.nDashCand = (int)dh.size();
+		P.cal.dashMode = 8 * dh.size() >= dh.size() + (size_t)P.cal.nHeadStems;
+		if (P.cal.dashMode) for (const DashHit& d : dh) {
+			headOf.push_back(d.si); segDir[d.si] = d.end; segHeads[d.si].push_back((int)heads.size());
+			heads.push_back(d.hd);
 		}
 	}
 	std::vector<int> stemOfSeg(P.segs.size(), -1), newId(heads.size(), -1);
@@ -403,7 +413,8 @@ void findSymbols(Page& P) {
 		P.heads.push_back(h);
 	}
 	P.cal.headR = median(peaks);
-	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de dedesubt
+	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de
+	// dedesubt, și care stau singure: cerneala lipită de ele (≤ S de axă) e cel mult ¼ din cerneala lor
 	for (const Seg& s : P.segs) {
 		if (s.used || s.len < 3 * S || s.rms > 0.6 * w) continue;
 		bool ok = false;
@@ -413,7 +424,33 @@ void findSymbols(Page& P) {
 			if (xm < st.x0 - S || xm > st.x1 + S || std::fabs(s.a.y - st.yAt(0, s.a.x)) > 0.6 * S) continue;
 			for (size_t m = k; m < P.staves.size() && !ok; m++) if (std::fabs(s.b.y - P.staves[m].yAt(4, s.b.x)) <= 0.6 * S) ok = true;
 		}
-		if (ok) P.bars.push_back({s});
+		if (!ok) continue;
+		// cerneala lipită de bară (legată de ea, la ≤ S de axă, în afara fâșiei), raportată la cerneala fâșiei
+		Pt u = (s.b - s.a) * (1 / norm(s.b - s.a));
+		auto dist = [&](Pt p) { double t = std::max(0.0, std::min(s.len, dot(p - s.a, u))); return norm(s.a + u * t - p); };
+		const double cap = 0.5 * s.w + 0.5 * w;
+		int x0 = (int)std::floor(std::min(s.a.x, s.b.x) - S), x1 = (int)std::ceil(std::max(s.a.x, s.b.x) + S);
+		int y0 = (int)std::floor(std::min(s.a.y, s.b.y) - S), y1 = (int)std::ceil(std::max(s.a.y, s.b.y) + S);
+		x0 = std::max(0, x0); y0 = std::max(0, y0); x1 = std::min(P.W - 1, x1); y1 = std::min(P.H - 1, y1);
+		const int bw = x1 - x0 + 1;
+		std::vector<uint8_t> vb((size_t)bw * (y1 - y0 + 1), 0);
+		std::vector<int> q;
+		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (P.inkNL[(size_t)y * P.W + x] && dist({(double)x, (double)y}) <= cap) { vb[(size_t)(y - y0) * bw + x - x0] = 1; q.push_back((y - y0) * bw + x - x0); }
+		int extra = 0;
+		for (size_t h = 0; h < q.size(); h++) {
+			int lx = q[h] % bw, ly = q[h] / bw;
+			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+				int x = x0 + lx + dx, y = y0 + ly + dy;
+				if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+				size_t li = (size_t)(y - y0) * bw + x - x0;
+				if (vb[li] || !P.inkNL[(size_t)y * P.W + x] || dist({(double)x, (double)y}) > S) continue;
+				vb[li] = 1; q.push_back((int)li); extra++;
+			}
+		}
+		Bar br{s};
+		br.att = extra / (s.len * w);
+		if (br.att > 0.25) continue; // bara e o trăsătură de sine stătătoare; lipită de bucle / cap / acoladă e alt simbol
+		P.bars.push_back(br);
 	}
 	// grinzi: drumul de cerneală care pleacă din zona capătului liber al unei tije și ajunge, coloană cu coloană, la tija
 	// vecină cu aceeași direcție (grila: t de-a lungul dintre tije × δ de-a lungul tijelor). Pe fiecare coloană drumul ia

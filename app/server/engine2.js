@@ -43,4 +43,19 @@ function run(width, height, rgba, timeoutMs = 60000) {
 	});
 }
 
-module.exports = { BIN, ensure, run };
+// Stratul 4 (port/cpp17, `idsr-app --brain`, neschimbat) pe contractul G scris de engine2, cu metrul scris al paginii:
+// ieșirea engine2 primește cheia "brain" = {meter, measures, events} (verdictele măsurilor și duratele evenimentelor)
+const BRAIN_BIN = path.join(__dirname, '..', '..', 'port', 'cpp17', 'build', 'idsr-app');
+function withBrain(buf, meter) {
+	const R = JSON.parse(buf.toString('utf8'));
+	if (!meter || !R.relations || !fs.existsSync(BRAIN_BIN)) return buf;
+	const p = spawnSync(BRAIN_BIN, ['--brain'], { input: JSON.stringify({ id: 'p', meter, relations: R.relations }) + '\n', maxBuffer: 1 << 30 });
+	const line = p.status === 0 ? p.stdout.toString('utf8').split('\n').find(Boolean) : null;
+	const r = line ? JSON.parse(line) : { ok: false, error: p.stderr.toString('utf8').slice(0, 300) };
+	R.brain = r.ok && !r.brain.error
+		? { meter, measures: r.brain.measures.map((m) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule })), events: r.brain.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, duration: e.duration, value: e.value })) }
+		: { meter, error: r.error || (r.brain && r.brain.error) };
+	return Buffer.from(JSON.stringify(R));
+}
+
+module.exports = { BIN, ensure, run, withBrain };

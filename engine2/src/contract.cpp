@@ -1,0 +1,343 @@
+/* engine2 · contractul Stratului 4 (G, citit strict de `idsr --brain`). Obiectele reconstruite devin faptele nucleului:
+   portativele (cu rândurile lor V = a + b·U în cadrul θ al paginii), barele, tijele cu capetele și grinzile lor, grupele
+   de grinzi. Cerneala reziduală (Render-and-Subtract) intră întreagă, ca elemente cu incidența lor (ce cap / tijă /
+   grindă / bară / rând ating): o așchie lipită de un obiect, nicăieri mai departe de un pix de el, e conturul lui
+   (explicat); restul e cerneală neexplicată, pe care Stratul 4 o folosește ca să nu afirme. Din cerneala reziduală curată
+   se propun doar ipoteze (punctul de prelungire, steagul), niciodată fapte: ecuația măsurii le judecă.
+   Geometria intră în Stratul 4 doar ca ordine: u = poziția pe direcția portativului, în S. */
+#include "core.hpp"
+#include <cstdio>
+#include <map>
+
+namespace e2 {
+
+namespace {
+
+struct J {
+	std::string s;
+	J& raw(const char* t) { s += t; return *this; }
+	J& num(double v) { char b[40]; std::snprintf(b, sizeof b, "%.9g", v); s += b; return *this; }
+	J& i(long v) { s += std::to_string(v); return *this; }
+	J& key(const char* k) { s += '"'; s += k; s += "\":"; return *this; }
+	J& ints(const std::vector<int>& a) { s += '['; for (size_t k = 0; k < a.size(); k++) { if (k) s += ','; s += std::to_string(a[k]); } s += ']'; return *this; }
+};
+
+struct Frame { double U0 = 0, U1 = 0, S = 0, a[5] = {}, b[5] = {}; };
+
+} // namespace
+
+std::string contractJSON(const Page& P) {
+	const double S = P.cal.S, w = P.cal.w;
+	const int W = P.W, H = P.H;
+	auto UV = [&](Pt p) { return Pt{dot(p, P.d0), dot(p, P.n0)}; };
+	// cadrul fiecărui portativ: rândurile ca drepte V = a + b·U (cele mai mici pătrate pe linia măsurată)
+	std::vector<Frame> F(P.staves.size());
+	for (size_t k = 0; k < P.staves.size(); k++) {
+		const Staff& st = P.staves[k];
+		F[k].S = st.S; F[k].U0 = 1e18; F[k].U1 = -1e18;
+		for (int li = 0; li < 5; li++) {
+			double n = 0, su = 0, sv = 0, suu = 0, suv = 0;
+			for (size_t i = 0; i < st.L[li].y.size(); i += 2) {
+				Pt q = UV({(double)st.x0 + i, st.L[li].y[i]});
+				n++; su += q.x; sv += q.y; suu += q.x * q.x; suv += q.x * q.y;
+				F[k].U0 = std::min(F[k].U0, q.x); F[k].U1 = std::max(F[k].U1, q.x);
+			}
+			double den = n * suu - su * su;
+			F[k].b[li] = std::fabs(den) > 1e-9 ? (n * suv - su * sv) / den : 0;
+			F[k].a[li] = (sv - F[k].b[li] * su) / std::max(1.0, n);
+		}
+	}
+	// portativul unui punct = cel al cărui bandă de rânduri e cea mai apropiată pe normală; u = (U − U0) / S
+	auto locate = [&](Pt p, double* band = nullptr, double* pos = nullptr) {
+		Pt q = UV(p);
+		int best = 0; double bd = 1e18;
+		for (size_t k = 0; k < F.size(); k++) {
+			double v0 = F[k].a[0] + F[k].b[0] * q.x, v4 = F[k].a[4] + F[k].b[4] * q.x, lo = std::min(v0, v4), hi = std::max(v0, v4);
+			double d = q.y < lo ? lo - q.y : q.y > hi ? q.y - hi : 0;
+			if (d < bd) { bd = d; best = (int)k; }
+		}
+		if (band) *band = bd;
+		if (pos) { double v0 = F[best].a[0] + F[best].b[0] * q.x, v4 = F[best].a[4] + F[best].b[4] * q.x; *pos = 4 * (q.y - v0) / (v4 - v0); }
+		return best;
+	};
+	auto uOf = [&](int k, Pt p) { return (UV(p).x - F[k].U0) / F[k].S; };
+	// barele: portativele pe care le traversează de la prima la ultima linie
+	std::vector<std::vector<int>> barSt(P.bars.size());
+	std::vector<std::vector<std::pair<double, int>>> barsOn(F.size());
+	for (size_t b = 0; b < P.bars.size(); b++) {
+		Pt qa = UV(P.bars[b].s.a), qb = UV(P.bars[b].s.b);
+		double U = (qa.x + qb.x) / 2, lo = std::min(qa.y, qb.y) - 0.6 * S, hi = std::max(qa.y, qb.y) + 0.6 * S;
+		for (size_t k = 0; k < F.size(); k++) {
+			double v0 = F[k].a[0] + F[k].b[0] * U, v4 = F[k].a[4] + F[k].b[4] * U;
+			if (U < F[k].U0 - S || U > F[k].U1 + S || std::min(v0, v4) < lo || std::max(v0, v4) > hi) continue;
+			barSt[b].push_back((int)k);
+			barsOn[k].push_back({uOf((int)k, (P.bars[b].s.a + P.bars[b].s.b) * 0.5), (int)b});
+		}
+	}
+	for (auto& v : barsOn) std::sort(v.begin(), v.end());
+	// tijele și capetele: portativul tijei = al capului ei cel mai apropiat de rădăcină; capetele tijei stau pe el
+	std::vector<int> stemSt(P.stems.size()), headSt(P.heads.size());
+	for (size_t h = 0; h < P.heads.size(); h++) headSt[h] = locate(P.heads[h].c);
+	for (size_t s = 0; s < P.stems.size(); s++) {
+		const Stem& st = P.stems[s];
+		int hb = st.heads[0];
+		for (int h : st.heads) if (norm(P.heads[h].c - st.root) < norm(P.heads[hb].c - st.root)) hb = h;
+		stemSt[s] = headSt[hb];
+		for (int h : st.heads) headSt[h] = stemSt[s];
+	}
+	std::vector<std::vector<int>> stemBeams(P.stems.size());
+	std::vector<int> beamCount(P.stems.size(), 0), par(P.stems.size());
+	for (size_t s = 0; s < par.size(); s++) par[s] = (int)s;
+	auto find = [&](int a) { while (par[a] != a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+	for (size_t b = 0; b < P.beams.size(); b++) for (int s : {P.beams[b].s1, P.beams[b].s2}) {
+		stemBeams[s].push_back((int)b);
+		beamCount[s] = std::max(beamCount[s], P.beams[b].level + 1);
+		par[find(s)] = find(P.beams[b].s1);
+	}
+	// cerneala reziduală: componente (8 vecini); un punct de pix e cea mai mică urmă cu sens, sub ½ w² e praf
+	const size_t N = (size_t)W * H;
+	Mask res(N, 0), ren(N, 0);
+	for (size_t i = 0; i < N; i++) { res[i] = P.ink[i] && !P.rendered[i]; ren[i] = P.rendered[i] != 0; }
+	std::vector<int> lab;
+	const int nc = label(res, W, H, true, lab);
+	Fv d2;
+	edt(ren, W, H, d2);
+	struct Comp { Mom m; double maxd = 0, dc = 0, e[4] = {1e18, -1e18, 1e18, -1e18}; int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1; std::vector<int> touch[6]; std::vector<std::pair<int, Pt>> stemPx; };
+	// direcția tijelor scribului (v) și perpendiculara ei (vp), pentru întinderea cernelii reziduale
+	const Pt v = P.n0 * std::cos(P.cal.stemAng) + P.d0 * std::sin(P.cal.stemAng), vp{-v.y, v.x};
+	std::vector<Comp> C(nc + 1);
+	auto addU = [](std::vector<int>& v, int x) { if (std::find(v.begin(), v.end(), x) == v.end()) v.push_back(x); };
+	for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+		size_t i = (size_t)y * W + x;
+		int L = lab[i];
+		if (!L) continue;
+		Comp& c = C[L];
+		c.m.add(x, y);
+		c.maxd = std::max(c.maxd, (double)d2[i]);
+		c.dc = std::max(c.dc, (double)P.dc[i]);
+		const Pt p{(double)x, (double)y};
+		c.e[0] = std::min(c.e[0], dot(p, v)); c.e[1] = std::max(c.e[1], dot(p, v)); c.e[2] = std::min(c.e[2], dot(p, vp)); c.e[3] = std::max(c.e[3], dot(p, vp));
+		c.x0 = std::min(c.x0, x); c.x1 = std::max(c.x1, x); c.y0 = std::min(c.y0, y); c.y1 = std::max(c.y1, y);
+		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+			int xx = x + dx, yy = y + dy;
+			if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+			size_t j = (size_t)yy * W + xx;
+			if (!P.rendered[j] || P.owner[j] < 0) continue;
+			addU(c.touch[P.rendered[j]], P.owner[j]);
+			if (P.rendered[j] == R_STEM) c.stemPx.push_back({P.owner[j], Pt{(double)xx, (double)yy}});
+		}
+	}
+	// măsurile unui element pe un portativ: intervalele dintre bare pe care le acoperă domeniul lui u
+	auto measures = [&](J& j, const std::vector<int>& st, const Comp& c) {
+		j.key("measures").raw("[");
+		bool first = true;
+		for (int k : st) {
+			double u0 = 1e18, u1 = -1e18;
+			for (Pt p : {Pt{(double)c.x0, (double)c.y0}, Pt{(double)c.x1, (double)c.y0}, Pt{(double)c.x0, (double)c.y1}, Pt{(double)c.x1, (double)c.y1}}) { double u = uOf(k, p); u0 = std::min(u0, u); u1 = std::max(u1, u); }
+			const auto& B = barsOn[k];
+			int i0 = 0;
+			while (i0 < (int)B.size() && B[i0].first <= u0) i0++;
+			int i1 = i0;
+			while (i1 < (int)B.size() && B[i1].first < u1) i1++;
+			for (int g = i0; g <= i1; g++) {
+				if (!first) j.raw(",");
+				first = false;
+				j.raw("{").key("staff").i(k).raw(",").key("bars").raw("[");
+				if (g > 0) j.i(B[g - 1].second); else j.raw("null");
+				j.raw(",");
+				if (g < (int)B.size()) j.i(B[g].second); else j.raw("null");
+				j.raw("],").key("crosses").raw("[]}");
+			}
+		}
+		j.raw("]");
+	};
+	auto touches = [&](J& j, const Comp& c) {
+		j.key("touches").raw("{").key("heads").ints(c.touch[R_HEAD]).raw(",").key("stems").ints(c.touch[R_STEM]).raw(",").key("beams").ints(c.touch[R_BEAM]);
+		j.raw(",").key("barlines").ints(c.touch[R_BAR]).raw(",").key("rows").raw(c.touch[R_ROW].empty() ? "[]" : "[[0,0]]").raw("}");
+	};
+	// unde atinge tija: la vârful liber, la capul ei sau pe corp (cel mai apropiat capăt, la ≤ S)
+	auto contactAt = [&](int s, Pt q) {
+		const Stem& st = P.stems[s];
+		double dt = norm(q - st.tip), dr = norm(q - st.root);
+		return dt <= S && dt <= dr ? "liber" : dr <= S ? "cap" : "corp";
+	};
+	J un, rz, sg;
+	int nu = 0, nr = 0;
+	struct Item { int comp; std::string body; bool stroke; std::string cls; };
+	std::vector<Item> items;
+	std::vector<double> ha;
+	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
+	const double headArea = ha.empty() ? 0.5 * S * S : median(ha);
+	struct Dot { int comp, head; };
+	std::map<int, std::vector<Dot>> dots;
+	std::vector<std::pair<int, int>> flags; // (tija, componenta)
+	std::vector<int> flagK(P.stems.size(), 0);
+	std::vector<int> compId(nc + 1, -1);
+	for (int L = 1; L <= nc; L++) {
+		const Comp& c = C[L];
+		if (c.m.n < 0.5 * w * w) continue;
+		double band, pos;
+		const Pt ctr = c.m.mean();
+		int k = locate(ctr, &band, &pos);
+		std::vector<int> st;
+		if (band <= 4 * S) st.push_back(k);
+		bool any = false;
+		for (int t = 1; t <= 5; t++) any = any || !c.touch[t].empty();
+		// conturul: lipit de un obiect redesenat și nicăieri mai departe de un pix de el
+		if (any && std::sqrt(c.maxd) <= w) {
+			if (nr++) rz.raw(",");
+			rz.raw("{").key("id").i(nr - 1).raw(",").key("class").raw("\"contur-masă\",").key("staves").ints(st).raw(",");
+			measures(rz, st, c);
+			rz.raw(",");
+			touches(rz, c);
+			rz.raw("}");
+			continue;
+		}
+		compId[L] = nu++;
+		J body;
+		body.key("box").raw("[").i(c.x0).raw(",").i(c.y0).raw(",").i(c.x1).raw(",").i(c.y1).raw("],").key("staves").ints(st).raw(",");
+		measures(body, st, c);
+		body.raw(",");
+		touches(body, c);
+		body.raw(",").key("stemContacts").raw("[");
+		std::map<int, std::string> at;
+		for (const auto& sp : c.stemPx) {
+			std::string a = contactAt(sp.first, sp.second);
+			auto it = at.find(sp.first);
+			if (it == at.end()) at[sp.first] = a;
+			else if (it->second != a) it->second = "corp";
+		}
+		bool first = true;
+		for (const auto& kv : at) { if (!first) body.raw(","); first = false; body.raw("{").key("stem").i(kv.first).raw(",").key("at").raw("\"").raw(kv.second.c_str()).raw("\"}"); }
+		body.raw("]");
+		// cerneala care poate fi o notă ratată: transversală (≥ S în direcția tijelor scribului, cel puțin cât e de lată) →
+		// candidat de tijă; compactă (≤ 1½ S) cu aria a cel puțin jumătate de cap ori groasă cât un cap → cap posibil
+		const double e1 = c.e[1] - c.e[0], e2 = c.e[3] - c.e[2];
+		Item it{L, body.s, false, ""};
+		if (e1 >= S && e1 >= e2) { it.stroke = true; it.cls = "candidat-tijă"; }
+		else if (e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || c.dc >= 0.75 * P.cal.headR)) it.cls = "cap-posibil";
+		items.push_back(it);
+		if (st.empty()) continue;
+		double l1, l2; Pt ax;
+		Mom mm = c.m;
+		mm.pca(l1, l2, ax);
+		// ipoteza de punct: cerneală izolată și compactă (cel mult cât un cap), într-un spațiu al portativului, la dreapta unui
+		// cap cu tijă al aceluiași portativ, la cel mult 1½ S, cu mijlocul spațiului la cel mult o treaptă de cap
+		if (!any && 2 * std::sqrt(l1) <= 0.5 * S && c.m.n <= 0.3 * S * S) {
+			double fr = pos - std::floor(pos);
+			if (fr > 0.2 && fr < 0.8) {
+				double ud = uOf(k, ctr), mid = std::floor(pos) + 0.5;
+				int bestH = -1; double bu = 1e18;
+				for (size_t h = 0; h < P.heads.size(); h++) {
+					if (headSt[h] != k || P.heads[h].stem < 0) continue;
+					double uh = uOf(k, P.heads[h].c), hp;
+					locate(P.heads[h].c, nullptr, &hp);
+					if (ud - uh <= 0.25 || ud - uh > 1.5 || std::fabs(mid - hp) > 0.5) continue;
+					if (ud - uh < bu) { bu = ud - uh; bestH = (int)h; }
+				}
+				if (bestH >= 0) {
+					double uh = uOf(k, P.heads[bestH].c);
+					bool clear = true;
+					for (const auto& b : barsOn[k]) if (b.first > uh && b.first < ud) clear = false;
+					for (size_t h = 0; h < P.heads.size() && clear; h++) { if ((int)h == bestH || headSt[h] != k) continue; double u2 = uOf(k, P.heads[h].c), hp; locate(P.heads[h].c, nullptr, &hp); if (u2 > uh && u2 < ud && std::fabs(hp - pos) < 1) clear = false; }
+					if (clear) dots[P.heads[bestH].stem].push_back({L, bestH});
+				}
+			}
+		}
+		// ipoteza de steag: cerneala atinge doar o tijă fără grinzi, doar la vârful ei liber, și stă de partea dreaptă a tijei
+		// (în ordinea u); k = câte trăsături ale ei taie o paralelă la tijă dusă la ½ S în dreapta
+		if (c.touch[R_HEAD].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && c.touch[R_STEM].size() == 1 && at.size() == 1 && at.begin()->second == "liber") {
+			int s = c.touch[R_STEM][0];
+			const Stem& stm = P.stems[s];
+			if (stemBeams[s].empty() && !flagK[s] && uOf(stemSt[s], ctr) > uOf(stemSt[s], stm.tip)) {
+				Pt u = (stm.root - stm.tip) * (1 / norm(stm.root - stm.tip)), side = P.d0;
+				int runs = 0; bool in = false;
+				for (double t = 0; t <= 0.7 * norm(stm.root - stm.tip); t += 0.5) {
+					Pt q = stm.tip + u * t + side * (0.5 * S);
+					int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
+					bool on = x >= 0 && y >= 0 && x < W && y < H && lab[(size_t)y * W + x] == L;
+					if (on && !in) runs++;
+					in = on;
+				}
+				if (runs >= 1 && runs <= 4) { flagK[s] = runs; flags.push_back({s, L}); }
+			}
+		}
+	}
+	// cerneala neexplicată; cea numită de o ipoteză rămâne fără clasă (garda ipotezelor o judecă)
+	std::vector<uint8_t> hyp(nc + 1, 0);
+	for (const auto& kv : dots) for (const Dot& d : kv.second) hyp[d.comp] = 1;
+	for (const auto& f : flags) hyp[f.second] = 1;
+	std::vector<uint8_t> isStroke(nc + 1, 0);
+	for (size_t q = 0; q < items.size(); q++) {
+		const Item& it = items[q];
+		isStroke[it.comp] = it.stroke;
+		if (q) un.raw(",");
+		un.raw("{").key("id").i(compId[it.comp]).raw(",").key("kind").raw(it.stroke ? "\"trăsătură\"," : "\"masă\",");
+		if (!hyp[it.comp] && !it.cls.empty()) un.raw("\"class\":\"").raw(it.cls.c_str()).raw("\",");
+		un.raw(it.body.c_str()).raw("}");
+	}
+	// semnalele ipotezelor (Valul 1): punct-ambiguu pe tija capului; steag-ambiguu cu citirea tijei declarată
+	bool firstSg = true;
+	for (const auto& kv : dots) {
+		std::vector<int> hs, its;
+		for (const Dot& d : kv.second) { if (std::find(hs.begin(), hs.end(), d.head) == hs.end()) hs.push_back(d.head); its.push_back(compId[d.comp]); }
+		if (!firstSg) sg.raw(",");
+		firstSg = false;
+		sg.raw("{").key("kind").raw("\"punct-ambiguu\",").key("stems").ints({kv.first}).raw(",").key("heads").ints(hs).raw(",").key("dots").i(1).raw(",").key("items").raw("[");
+		for (size_t q = 0; q < its.size(); q++) { if (q) sg.raw(","); sg.raw("{").key("kind").raw(isStroke[kv.second[q].comp] ? "\"trăsătură\"," : "\"masă\",").key("id").i(its[q]).raw("}"); }
+		sg.raw("]}");
+	}
+	for (const auto& f : flags) {
+		if (!firstSg) sg.raw(",");
+		firstSg = false;
+		sg.raw("{").key("kind").raw("\"steag-ambiguu\",").key("stems").ints({f.first}).raw(",").key("heads").ints(P.stems[f.first].heads).raw(",").key("flags").i(flagK[f.first]);
+		sg.raw(",").key("source").raw("\"separat\",").key("items").raw("[{").key("kind").raw(isStroke[f.second] ? "\"trăsătură\"," : "\"masă\",").key("id").i(compId[f.second]).raw("}]}");
+	}
+	// G
+	J j;
+	j.raw("{").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");
+	j.key("staves").raw("[");
+	for (size_t k = 0; k < F.size(); k++) {
+		if (k) j.raw(",");
+		j.raw("{").key("id").i((long)k).raw(",").key("S").num(F[k].S).raw(",").key("U0").num(F[k].U0).raw(",").key("U1").num(F[k].U1).raw(",").key("rows").raw("[");
+		for (int li = 0; li < 5; li++) { if (li) j.raw(","); j.raw("{").key("a").num(F[k].a[li]).raw(",").key("b").num(F[k].b[li]).raw("}"); }
+		j.raw("]}");
+	}
+	j.raw("],").key("barlines").raw("[");
+	for (size_t b = 0; b < P.bars.size(); b++) {
+		if (b) j.raw(",");
+		j.raw("{").key("id").i((long)b).raw(",").key("staves").ints(barSt[b]).raw(",").key("u").raw("{");
+		for (size_t q = 0; q < barSt[b].size(); q++) { if (q) j.raw(","); j.raw("\"").i(barSt[b][q]).raw("\":").num(uOf(barSt[b][q], (P.bars[b].s.a + P.bars[b].s.b) * 0.5)); }
+		j.raw("},").key("x1").num(P.bars[b].s.a.x).raw(",").key("y1").num(P.bars[b].s.a.y).raw(",").key("x2").num(P.bars[b].s.b.x).raw(",").key("y2").num(P.bars[b].s.b.y).raw("}");
+	}
+	j.raw("],").key("stems").raw("[");
+	for (size_t s = 0; s < P.stems.size(); s++) {
+		const Stem& st = P.stems[s];
+		if (s) j.raw(",");
+		j.raw("{").key("id").i((long)s).raw(",").key("staff").i(stemSt[s]).raw(",").key("u").num(uOf(stemSt[s], st.root)).raw(",").key("dir").raw(st.dir > 0 ? "\"sus\"" : "\"jos\"").raw(",");
+		j.key("heads").ints(st.heads).raw(",").key("beams").ints(stemBeams[s]).raw(",").key("beamCount").i(beamCount[s]).raw(",").key("alternatives").raw("[");
+		if (flagK[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
+		j.raw("],").key("x1").num(st.tip.x).raw(",").key("y1").num(st.tip.y).raw(",").key("x2").num(st.root.x).raw(",").key("y2").num(st.root.y).raw("}");
+	}
+	j.raw("],").key("heads").raw("[");
+	for (size_t h = 0; h < P.heads.size(); h++) {
+		const Head& hd = P.heads[h];
+		if (h) j.raw(",");
+		double pos;
+		locate(hd.c, nullptr, &pos);
+		j.raw("{").key("id").i((long)h).raw(",").key("staff").i(headSt[h]).raw(",").key("u").num(uOf(headSt[h], hd.c)).raw(",").key("hollow").raw(hd.hollow ? "true" : "false").raw(",");
+		j.key("stems").raw("[");
+		if (hd.stem >= 0) j.i(hd.stem);
+		j.raw("],").key("alternatives").raw("[],").key("x").num(hd.c.x).raw(",").key("y").num(hd.c.y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
+	}
+	j.raw("],").key("beamGroups").raw("[");
+	std::map<int, std::vector<int>> groups;
+	for (size_t s = 0; s < P.stems.size(); s++) if (!stemBeams[s].empty()) groups[find((int)s)].push_back((int)s);
+	bool fg = true;
+	for (const auto& g : groups) { if (g.second.size() < 2) continue; if (!fg) j.raw(","); fg = false; j.ints(g.second); }
+	j.raw("],").key("signals").raw("[").raw(sg.s.c_str()).raw("],").key("unexplained").raw("[").raw(un.s.c_str()).raw("],");
+	j.key("residual").raw("[").raw(rz.s.c_str()).raw("],").key("disagree").raw("[],").key("groups").raw("[],").key("compound").raw("[],").key("columns").raw("[]}");
+	return j.s;
+}
+
+} // namespace e2

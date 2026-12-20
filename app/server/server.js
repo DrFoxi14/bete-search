@@ -21,6 +21,7 @@
      GET  /api/muscima/:cheie/scene.idsr  aceeași pagină reconstruită pe server, cu metrul ei (aceiași octeți ca
                                   POST /api/reconstruct cu imaginea de mai sus); …/ink.json = POST /api/ink
      GET  /v2/:cheie.json         engine2 (motorul nou, engine2/) pe pagina V1: obiectele reconstruite + cerneala reziduală
+                                  + contractul G și verdictele Stratului 4 (idsr-app --brain, cu metrul scris al paginii)
                                   (app/web/v2.html, deschisă și cu /?pagina=W-27&motor=v2)
      GET  /api/health             versiunea motorului
    Motorul: port/cpp17/build/idsr-app (INSPECT=0), construit automat la pornire dacă lipsește sau e învechit. */
@@ -211,7 +212,7 @@ async function engine2Page(req, res, key) {
 		const ver = engine2.ensure();
 		const ck = key + '@' + ver;
 		if (!v2Cache.has(ck)) {
-			const job = withSlot(() => engine2.run(pg.width, pg.height, pg.rgba));
+			const job = withSlot(() => engine2.run(pg.width, pg.height, pg.rgba)).then((buf) => engine2.withBrain(buf, pg.page.meter));
 			v2Cache.set(ck, job);
 			job.catch(() => v2Cache.delete(ck));
 		}

@@ -67,12 +67,14 @@ struct Staff {
 	}
 };
 
-struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; };
+struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0, nDashCand = 0, dashMode = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
-struct Head { Pt c; bool hollow = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
+struct Head { Pt c; bool hollow = false, dash = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
 struct Stem { Seg s; std::vector<int> heads; int dir = 0; Pt tip, root; }; // dir +1: capetele jos (tija în sus)
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
-struct Bar { Seg s; };
+struct Bar { Seg s; double att = 0; };
+
+enum { R_ROW = 1, R_STEM = 2, R_HEAD = 3, R_BEAM = 4, R_BAR = 5 }; // clasa pixelului redesenat
 
 struct Page {
 	int W = 0, H = 0;
@@ -87,6 +89,7 @@ struct Page {
 	std::vector<Head> heads;
 	std::vector<Beam> beams;
 	std::vector<Bar> bars;
+	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul
 	long inkPx = 0, residPx = 0;
 	std::vector<std::pair<std::string, double>> ms;
 	std::string log;
@@ -206,5 +209,6 @@ void prepareField(Page& P);
 void findSegments(Page& P);
 void findSymbols(Page& P);
 void renderSubtract(Page& P);
+std::string contractJSON(const Page& P);
 
 } // namespace e2

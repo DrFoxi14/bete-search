@@ -6,7 +6,7 @@
 
 namespace e2 {
 
-static void capsule(Page& P, Pt a, Pt b, double r, uint8_t cls) {
+static void capsule(Page& P, Pt a, Pt b, double r, uint8_t cls, int id) {
 	int x0 = std::max(0, (int)std::floor(std::min(a.x, b.x) - r)), x1 = std::min(P.W - 1, (int)std::ceil(std::max(a.x, b.x) + r));
 	int y0 = std::max(0, (int)std::floor(std::min(a.y, b.y) - r)), y1 = std::min(P.H - 1, (int)std::ceil(std::max(a.y, b.y) + r));
 	Pt d = b - a;
@@ -15,16 +15,16 @@ static void capsule(Page& P, Pt a, Pt b, double r, uint8_t cls) {
 		Pt p{(double)x, (double)y};
 		double t = L2 > 0 ? std::max(0.0, std::min(1.0, dot(p - a, d) / L2)) : 0;
 		Pt e = a + d * t - p;
-		if (dot(e, e) <= r2) { uint8_t& o = P.rendered[(size_t)y * P.W + x]; if (!o) o = cls; }
+		if (dot(e, e) <= r2) { size_t i = (size_t)y * P.W + x; if (!P.rendered[i]) { P.rendered[i] = cls; P.owner[i] = id; } }
 	}
 }
 
-static void ellipse(Page& P, Pt c, double ra, double rb, double ang, uint8_t cls) {
+static void ellipse(Page& P, Pt c, double ra, double rb, double ang, uint8_t cls, int id) {
 	double R = std::max(ra, rb), ca = std::cos(ang), sa = std::sin(ang);
 	for (int y = std::max(0, (int)std::floor(c.y - R)); y <= std::min(P.H - 1, (int)std::ceil(c.y + R)); y++)
 		for (int x = std::max(0, (int)std::floor(c.x - R)); x <= std::min(P.W - 1, (int)std::ceil(c.x + R)); x++) {
 			double dx = x - c.x, dy = y - c.y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
-			if ((u * u) / (ra * ra) + (v * v) / (rb * rb) <= 1) { uint8_t& o = P.rendered[(size_t)y * P.W + x]; if (!o) o = cls; }
+			if ((u * u) / (ra * ra) + (v * v) / (rb * rb) <= 1) { size_t i = (size_t)y * P.W + x; if (!P.rendered[i]) { P.rendered[i] = cls; P.owner[i] = id; } }
 		}
 }
 
@@ -32,27 +32,31 @@ void renderSubtract(Page& P) {
 	const int W = P.W;
 	const double S = P.cal.S, m = 0.5 * P.cal.w;
 	P.rendered.assign((size_t)W * P.H, 0);
-	for (const Head& h : P.heads) {
+	P.owner.assign((size_t)W * P.H, -1);
+	for (size_t i = 0; i < P.heads.size(); i++) {
+		const Head& h = P.heads[i];
 		double g = h.hollow ? h.ring + m : P.cal.w; // conturul mâzgălit al unui cap plin e o trăsătură de pix în jurul miezului
-		ellipse(P, h.c, h.a + g, h.b + g, h.ang, 3);
+		ellipse(P, h.c, h.a + g, h.b + g, h.ang, R_HEAD, (int)i);
 	}
-	for (const Stem& st : P.stems) {
+	for (size_t i = 0; i < P.stems.size(); i++) {
+		const Stem& st = P.stems[i];
 		// tija se redesenează din capătul liber până la cel mai îndepărtat cap al ei, pe propria axă
 		Pt u = (st.root - st.tip) * (1 / norm(st.root - st.tip));
 		double reach = norm(st.root - st.tip);
 		for (int hi : st.heads) reach = std::max(reach, std::min(dot(P.heads[hi].c - st.tip, u), norm(st.root - st.tip) + 5 * S));
-		capsule(P, st.tip, st.tip + u * reach, 0.5 * st.s.w + m, 2);
+		capsule(P, st.tip, st.tip + u * reach, 0.5 * st.s.w + m, R_STEM, (int)i);
 	}
-	for (const Beam& b : P.beams) for (size_t k = 1; k < b.pts.size(); k++) capsule(P, b.pts[k - 1], b.pts[k], 0.5 * b.t + m, 4);
-	for (const Bar& b : P.bars) capsule(P, b.s.a, b.s.b, 0.5 * b.s.w + m, 5);
-	for (const Staff& st : P.staves) for (int li = 0; li < 5; li++) {
+	for (size_t i = 0; i < P.beams.size(); i++) { const Beam& b = P.beams[i]; for (size_t k = 1; k < b.pts.size(); k++) capsule(P, b.pts[k - 1], b.pts[k], 0.5 * b.t + m, R_BEAM, (int)i); }
+	for (size_t i = 0; i < P.bars.size(); i++) capsule(P, P.bars[i].s.a, P.bars[i].s.b, 0.5 * P.bars[i].s.w + m, R_BAR, (int)i);
+	for (size_t si = 0; si < P.staves.size(); si++) for (int li = 0; li < 5; li++) {
+		const Staff& st = P.staves[si];
 		const StaffLine& L = st.L[li];
 		double half = 0.5 * L.th + m;
 		for (int i = 0; i < (int)L.y.size(); i++) {
 			int x = st.x0 + i;
 			for (int y = std::max(0, (int)std::ceil(L.y[i] - half)); y <= std::min(P.H - 1, (int)std::floor(L.y[i] + half)); y++) {
-				uint8_t& o = P.rendered[(size_t)y * W + x];
-				if (!o) o = 1;
+				size_t j = (size_t)y * W + x;
+				if (!P.rendered[j]) { P.rendered[j] = R_ROW; P.owner[j] = (int)si * 5 + li; }
 			}
 		}
 	}
