@@ -2457,6 +2457,23 @@ NoteCore noteCore(const Topo& T, const js::OMap<int, RowRef>& rowOf, const std::
 			for (size_t i = 1; i < q.size(); i++) { if (q[i] < q[i - 1]) up = false; if (q[i] > q[i - 1]) down = false; }
 			if (up || down) staves.push_back(kv.first);
 		}
+		// bara care începe (ori se oprește) chiar lângă linia exterioară, cu un fir de hârtie între ele: atinge prin incidență
+		// 4 rânduri consecutive, monoton, iar geometria ei ajunge la mai puțin de ½ treaptă (¼ S) de rândul lipsă
+		if (haveFrame) for (const auto& kv : seq.items) {
+			if (contains(staves, kv.first)) continue;
+			const auto& q = kv.second;
+			std::vector<int> u = q;
+			std::sort(u.begin(), u.end());
+			u.erase(std::unique(u.begin(), u.end()), u.end());
+			if (u.size() != 4 || u.back() - u.front() != 3) continue;
+			bool up = true, down = true;
+			for (size_t i = 1; i < q.size(); i++) { if (q[i] < q[i - 1]) up = false; if (q[i] > q[i - 1]) down = false; }
+			if (!up && !down) continue;
+			const GStaff& St = SG->staves[kv.first];
+			double lo = 1e18, hi = -1e18;
+			for (int n : s.nodes) { const double p = staffPosProv(St, nodes[n].x * SG->d0[0] + nodes[n].y * SG->d0[1], nodes[n].x * SG->n0[0] + nodes[n].y * SG->n0[1]); lo = std::min(lo, p); hi = std::max(hi, p); }
+			if (lo <= -1.75 && hi >= 1.75) { staves.push_back(kv.first); std::sort(staves.begin(), staves.end()); }
+		}
 		if (staves.empty() && haveFrame && isTr[s.id]) {
 			// (sprint MUSCIMA · bara prin geometria rândurilor) Portativele din imagine (Blocul 1) au rânduri fără trăsături în
 			// graf: acolo incidența nu vede liniile pe care bara le taie. Invariantul: pozițiile pe portativ ale nodurilor

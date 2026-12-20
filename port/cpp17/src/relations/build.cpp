@@ -122,7 +122,31 @@ Out build(const lines::Result& R) {
 		for (const auto& Rz : R.graph.residual) {
 			const JV tc = touchJV(Rz.touches);
 			// clasa: „contur-masă” rămâne numai dacă singura masă atinsă e un cap clasificat de nucleu; altfel „neexplicat”
-			const bool rim = Rz.cls == "contur-masă" && Rz.touches.masses.size() == 1 && headOfM.count(Rz.touches.masses[0]);
+			bool rim = Rz.cls == "contur-masă" && Rz.touches.masses.size() == 1 && headOfM.count(Rz.touches.masses[0]);
+			// colțul cap–tijă: o singură masă, un cap clasificat, iar toate muchiile atinse (dacă sunt) ale unei tije care poartă
+			// acel cap și toate nodurile atinse ale acelei tije ori ale masei — cerneala de contur a notei, nu alt obiect
+			if (!rim && Rz.touches.masses.size() == 1) {
+				const int m0 = Rz.touches.masses[0];
+				auto hm = headOfM.find(m0);
+				if (hm != headOfM.end()) {
+					std::vector<int> zs;
+					bool ok = true;
+					for (int e : Rz.touches.edges) {
+						const int z = T.strokeOf[e];
+						auto it = stemOfZ.find(z);
+						bool carries = false;
+						if (it != stemOfZ.end()) for (int sid : it->second) for (const auto& st : G.stems) if (st.id == sid) for (int h : st.heads) if (contains(hm->second, h)) carries = true;
+						if (!carries) { ok = false; break; }
+						addU(zs, z);
+					}
+					for (int n : Rz.touches.nodes) if (ok) {
+						bool own = contains(T.g->nodes[n].masses, m0);
+						for (int z : zs) if (contains(T.strokes[z].nodes, n)) own = true;
+						if (!own) ok = false;
+					}
+					rim = ok;
+				}
+			}
 			JV o = jobj({{"id", jnum(Rz.id)}, {"class", jstr(rim ? "contur-masă" : "neexplicat")}});
 			where(Rz.box, tc, o);
 			jset(o, "touches", tc);
@@ -1692,10 +1716,29 @@ Out build(const lines::Result& R) {
 		for (const auto& r : tc.get("rows")->a) addU(st, (int)r.a[0].n);
 		for (int h : jintsOf(*tc.get("heads"))) addU(st, G.heads[h].staff);
 		for (int s : jintsOf(*tc.get("stems"))) { auto it = stemById.find(s); if (it != stemById.end()) addU(st, it->second->staff); }
-		for (int b : jintsOf(*tc.get("barlines"))) for (int k : G.barlines[b].staves) addU(st, k);
+		const double cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+		// bara unui sistem (mai multe portative) nu dă toate portativele ei: elementul ia, dintre ele, portativul în a cărui
+		// bandă stă centrul cutiei, altfel vecinii lui în ordinea pe normală (un legato tras între portativele 3 și 4 care
+		// atinge bara sistemului nu e al portativului 0)
+		for (int b : jintsOf(*tc.get("barlines"))) {
+			const auto& K = G.barlines[b].staves;
+			if (K.size() <= 1) { for (int k : K) addU(st, k); continue; }
+			const double U = cx * d0[0] + cy * d0[1], V = cx * n0[0] + cy * n0[1];
+			int in = -1, lo = -1, hi = -1;
+			double vLo = -js::INF, vHi = js::INF;
+			for (int k : K) {
+				const GStaff& S = staves[k];
+				const GRow &r0 = S.rows.front(), &r4 = S.rows.back();
+				const double a = r0.a + r0.b * U, c = r4.a + r4.b * U, bMin = js::min2(a, c), bMax = js::max2(a, c);
+				if (bMin <= V && V <= bMax) in = k;
+				if (bMax < V && bMax > vLo) { vLo = bMax; lo = k; }
+				if (bMin > V && bMin < vHi) { vHi = bMin; hi = k; }
+			}
+			if (in >= 0) addU(st, in);
+			else { if (lo >= 0) addU(st, lo); if (hi >= 0) addU(st, hi); }
+		}
 		for (int b : jintsOf(*tc.get("beams"))) for (int k : stavesOfBeam[b]) addU(st, k);
 		// … altfel prin incluziune: centrul cutiei între rândurile de margine (ordinea V) și în [U0, U1]
-		const double cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
 		if (st.empty()) for (size_t k = 0; k < staves.size(); k++) {
 			const GStaff& S = staves[k];
 			const double U = cx * d0[0] + cy * d0[1], V = cx * n0[0] + cy * n0[1];

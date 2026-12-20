@@ -1,5 +1,5 @@
 {
-	"fingerprint": "55dcc1299e54a5f0",
+	"fingerprint": "5ae82a40ec15d12a",
 	"claims": 89,
 	"correct": 89,
 	"lies": 0,
@@ -203,7 +203,7 @@
 		"F7.mână-îngrijit.2 p0 m1 incomplet/b2 - - - -",
 		"F7.mână-rapid.0 p0 m0 incomplet/b2 - - - -",
 		"F7.mână-rapid.0 p0 m1 incomplet/b - - - - -",
-		"F7.mână-rapid.1 p0 m0 incomplet/a2 - - - -",
+		"F7.mână-rapid.1 p0 m0 incomplet/b6 - - - -",
 		"F7.mână-rapid.1 p0 m1 incomplet/b2 - - - - -",
 		"F7.mână-rapid.2 p0 m0 incomplet/b - - - - -",
 		"F7.mână-rapid.2 p0 m1 incomplet/a2 - - - - -",
