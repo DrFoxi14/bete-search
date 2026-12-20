@@ -61,7 +61,7 @@ bool closedM(const Measure& m) { return m.barL >= 0 && m.barR >= 0; }
 bool hypVar(const Var& v) { return v.kind == "steag-ambiguu" || v.kind == "punct-ambiguu"; }
 bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.vars[(size_t)v])) return true; return false; }
 // (engine2 · voci) un exces al citirii monofonice, explicat EXACT de simultaneitate. Doar într-o măsură închisă, fără
-// variabile, cu fiecare eveniment o notă cu tijă și o singură citire. (a) acordul pe tije separate: tije în același sens, la
+// variabile, cu fiecare eveniment o notă cu tijă și o singură citire. (a) acordul pe tije separate: tije (în orice sens) la
 // aceeași coloană (semnalul „aliniate” al Stratului 3), pe trepte diferite, cu aceeași durată — un singur moment. (b) două
 // voci după sensul tijelor (sus / jos, convenția scrierii pe două voci): fiecare voce, cu acordurile ei, umple exact T, iar
 // momentele celor două voci respectă ordinea (aliniate → același moment; mai la stânga → nu mai târziu), citită de la un
@@ -100,7 +100,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T) {
 		sum = Rat(0);
 		for (const Event* e : ev) {
 			if (dir && e->dir != dir) continue;
-			if (prev && prev->dir == e->dir && aligned(prev->stem, e->stem) && prev->dur == e->dur && distinct(prev, e)) { mates++; continue; }
+			if (prev && (!dir || prev->dir == e->dir) && aligned(prev->stem, e->stem) && prev->dur == e->dur && distinct(prev, e)) { mates++; continue; }
 			on.push_back({e->u, e->stem, sum, sum + e->dur});
 			sum = sum + e->dur;
 			prev = e;
@@ -131,7 +131,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T) {
 	} catch (const Overflow&) { return false; }
 	for (int id : m.events) { Event& e = o.events[(size_t)id]; e.hasValue = true; e.value = e.dur; }
 	m.signals.push_back(jobj({{"kind", jstr(how == "acord" ? "acord-pe-tije-separate" : "două-voci")}, {"events", jints(m.events)},
-		{"note", jstr(how == "acord" ? "tije în același sens, aliniate, cu aceeași durată: un singur moment — măsura e exact T" : "vocea tijelor în sus și vocea tijelor în jos umplu fiecare exact T, iar momentele lor respectă ordinea pe portativ")}}));
+		{"note", jstr(how == "acord" ? "tije aliniate, pe trepte diferite, cu aceeași durată: un singur moment — măsura e exact T" : "vocea tijelor în sus și vocea tijelor în jos umplu fiecare exact T, iar momentele lor respectă ordinea pe portativ")}}));
 	return true;
 }
 
