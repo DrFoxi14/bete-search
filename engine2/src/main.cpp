@@ -4,6 +4,7 @@
    stdout: un JSON cu calibrarea scribului, obiectele reconstruite și cerneala reziduală (rulaje [y, x0, x1]). */
 #include "core.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <iterator>
 #include <sstream>
@@ -99,7 +100,7 @@ int main(int argc, char** argv) {
 	o.key("S"); o.num(P.cal.S); o.raw(","); o.key("tl"); o.num(P.cal.tl); o.raw(","); o.key("w"); o.num(P.cal.w); o.raw(",");
 	o.key("staffAngDeg"); o.num(P.cal.staffAng * 180 / PI); o.raw(","); o.key("stemAngDeg"); o.num(P.cal.stemAng * 180 / PI); o.raw(",");
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); o.num(P.cal.headR); o.raw(",");
-	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(","); o.key("dashMode"); o.num(P.cal.dashMode); o.raw(",");
+	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(",");
 	o.key("otsu"); o.num(thr); o.raw("},");
 	o.key("staves"); o.raw("[");
 	for (size_t k = 0; k < P.staves.size(); k++) {
@@ -124,7 +125,7 @@ int main(int argc, char** argv) {
 		if (i) o.raw(",");
 		o.raw("{"); o.key("x"); o.num(h.c.x); o.raw(","); o.key("y"); o.num(h.c.y); o.raw(","); o.key("hollow"); o.raw(h.hollow ? "true" : "false"); o.raw(",");
 		o.key("a"); o.num(h.a); o.raw(","); o.key("b"); o.num(h.b); o.raw(","); o.key("ang"); o.num(h.ang); o.raw(","); o.key("ring"); o.num(h.ring); o.raw(",");
-		o.key("peak"); o.num(h.peak); o.raw(","); o.key("stem"); o.num(h.stem); if (h.dash) o.raw(",\"dash\":1"); o.raw("}");
+		o.key("peak"); o.num(h.peak); o.raw(","); o.key("stem"); o.num(h.stem); if (h.dash) o.raw(",\"dash\":1"); if (h.weak) o.raw(",\"weak\":1"); o.raw("}");
 	}
 	o.raw("],");
 	o.key("stems"); o.raw("[");
@@ -153,6 +154,18 @@ int main(int argc, char** argv) {
 		o.raw("{"); o.key("a"); o.pt(P.bars[i].s.a); o.raw(","); o.key("b"); o.pt(P.bars[i].s.b); o.raw(","); o.key("w"); o.num(P.bars[i].s.w); o.raw(","); o.key("att"); o.num(P.bars[i].att); o.raw("}");
 	}
 	o.raw("],");
+	if (std::getenv("E2_SEGS")) { // diagnoză: toate fâșiile drepte, folosite sau nu
+		o.key("segs"); o.raw("[");
+		for (size_t i = 0; i < P.segs.size(); i++) {
+			const Seg& s = P.segs[i];
+			if (i) o.raw(",");
+			o.raw("{"); o.key("a"); o.pt(s.a); o.raw(","); o.key("b"); o.pt(s.b); o.raw(","); o.key("len"); o.num(s.len); o.raw(","); o.key("ang"); o.num(s.ang * 180 / PI); o.raw(",");
+			o.key("rms"); o.num(s.rms); o.raw(","); o.key("w"); o.num(s.w); o.raw(","); o.key("used"); o.num(s.used); o.raw("}");
+		}
+		o.raw("],"); o.key("cand"); o.raw("[");
+		for (size_t i = 0; i < P.cand.size(); i++) { const Head& h = P.cand[i]; if (i) o.raw(","); o.raw("{"); o.key("x"); o.num(h.c.x); o.raw(","); o.key("y"); o.num(h.c.y); o.raw(","); o.key("hollow"); o.num(h.hollow); o.raw(","); o.key("peak"); o.num(h.peak); o.raw(","); o.key("a"); o.num(h.a); o.raw(","); o.key("area"); o.num(h.area); o.raw("}"); }
+		o.raw("],");
+	}
 	o.key("residual"); o.raw("{"); o.key("inkPx"); o.num(P.inkPx); o.raw(","); o.key("px"); o.num(P.residPx); o.raw(","); o.key("runs"); o.raw("[");
 	bool first = true;
 	for (int y = 0; y < P.H; y++) for (int x = 0; x < P.W;) {

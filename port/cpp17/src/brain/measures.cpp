@@ -346,6 +346,39 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		o.events.push_back(std::move(e));
 	}
 
+	// 1e. (pauza-ipoteză · engine2) cerneala izolată din portativ, grupată de Stratul 3 după formă (aceeași grupă = același
+	//     simbol, scris de același scrib): un eveniment „pauză” pe membru, cu durata NECUNOSCUTĂ a grupei — două variabile
+	//     comune grupei, patru citiri: ¼, ½, 1, 2 pătrimi. Ecuațiile tuturor măsurilor-martor ale grupei aleg împreună
+	//     (rezolvat-prin-ecuație, niciodată „dovedit”); nicio formă nu dă durata. Cerneala care nu e o pauză nu are nicio
+	//     citire: măsurile ei se contrazic și nu afirmă nimic. Strat: 4.
+	std::map<int, std::pair<int, int>> groupVars;
+	for (size_t si = 0; si < in.signals.size(); si++) {
+		const ISignal& sg = in.signals[si];
+		if (sg.kind != "pauză-ipoteză") continue;
+		auto gv = groupVars.find(sg.restGroup);
+		if (gv == groupVars.end()) {
+			int ids[2];
+			for (int k = 0; k < 2; k++) {
+				Var v;
+				v.id = (int)o.vars.size(); v.kind = "pauză-ipoteză"; v.signal = (int)si;
+				const std::string g = "pauza grupei " + std::to_string(sg.restGroup) + ": ";
+				v.labels = k == 0 ? std::vector<std::string>{g + "¼ sau 1", g + "½ sau 2"} : std::vector<std::string>{g + "¼ sau ½", g + "1 sau 2"};
+				ids[k] = v.id;
+				o.vars.push_back(std::move(v));
+			}
+			gv = groupVars.emplace(sg.restGroup, std::make_pair(ids[0], ids[1])).first;
+		}
+		Event e;
+		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si;
+		e.vars = {gv->second.first, gv->second.second};
+		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
+		addSrc(e, "pauză-ipoteză");
+		e.readable = true;
+		o.vars[(size_t)gv->second.first].events.push_back(e.id);
+		o.vars[(size_t)gv->second.second].events.push_back(e.id);
+		o.events.push_back(std::move(e));
+	}
+
 	// 2. măsurile fiecărui portativ: intervalele dintre barele incidente, în ordinea lui u. (M3) Între barele aceleiași
 	//    granițe compuse nu e nicio măsură: contractul spune că între ele nu stă cerneală; dacă totuși un eveniment cade
 	//    acolo, contractul se contrazice — intervalul rămâne măsură și contradicția se expune (conținut-în-graniță-compusă)
@@ -552,6 +585,12 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 	for (auto& v : o.vars) {
 		if (v.kind == "portativ-ambiguu") continue; // (apartenența: legată la 2c)
 		std::set<int> ms;
+		if (v.kind == "pauză-ipoteză") { // (1e) evenimentele grupei sunt deja ale variabilei
+			for (int e : v.events) if (o.events[e].measure >= 0) ms.insert(o.events[e].measure);
+			v.measures.assign(ms.begin(), ms.end());
+			for (int m : v.measures) o.measures[m].vars.push_back(v.id);
+			continue;
+		}
 		// (M3) și măsura lui B în care evenimentul poate număra ca oaspete (apartenență ambiguă): variabila îi aparține și ei
 		for (int sid : v.stems) { const int e = eventOfStem.at(sid); v.events.push_back(e); if (o.events[e].measure >= 0) ms.insert(o.events[e].measure); if (o.events[e].away >= 0) ms.insert(o.events[e].away); }
 		v.measures.assign(ms.begin(), ms.end());

@@ -99,7 +99,7 @@ struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză |
 // (pauza de măsură) pauză-de-măsură: blocul singur din zona unei măsuri închise (Stratul 3, rest.cpp) — portativul, cele
 // două bare ale măsurii, locul u și forma („bloc-agățat” · „bloc-așezat”); NICIO durată (o dă Stratul 4: measures.cpp)
 struct ISignal { std::string kind; std::vector<int> stems, heads, staves; IAltSymbol alt; int flags = 0, dots = 0; std::vector<int> items; bool inactive = false;
-	int restStaff = -1, restBarL = -1, restBarR = -1; double restU = 0; std::string restShape; };
+	int restStaff = -1, restBarL = -1, restBarR = -1, restGroup = -1; double restU = 0; std::string restShape; };
 // (M3) structura sistemelor, din contractul Stratului 3 (cheile OBLIGATORII G.groups, G.compound, G.columns):
 //   grupa      — barele cu aceeași mulțime de portative (o familie de bare);
 //   granița compusă — bare vecine peste aceleași portative, fără nicio cerneală între ele: O SINGURĂ graniță (între barele
@@ -177,7 +177,7 @@ struct Reading { Rat dur; bool flag = false; };
 // simbolul alternativ al semnalului (1): o pauză (durata ei) ori o alterație / o cheie (niciun eveniment: durata 0)
 struct Var {
 	int id = 0;
-	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu" | "citire-concurentă" | "steag-ambiguu" | "punct-ambiguu"
+	std::string kind;                      // "grindă-ambiguă" | "portativ-ambiguu" | "citire-concurentă" | "steag-ambiguu" | "punct-ambiguu" | "pauză-ipoteză"
 	std::vector<std::string> labels;       // citirea valorii 0 și a valorii 1
 	std::vector<int> staves;               // (portativ-ambiguu) [A, B]
 	int signal = -1;                       // (portativ-ambiguu, citire-concurentă) indicele semnalului în G.signals

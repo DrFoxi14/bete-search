@@ -19,6 +19,7 @@ const METER = { 'W-04_N-09': '3/4', 'W-05_N-11': '6/8', 'W-07_N-08': '3/4', 'W-2
 const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'rezolvat-prin-tuplet-implicit', 'parțială', 'ambiguu']);
 const FL = { flag8thUp: 1, flag8thDown: 1, flag16thUp: 2, flag16thDown: 2, flag32ndUp: 3, flag32ndDown: 3, flag64thUp: 4, flag64thDown: 4 };
 const NOTE = /^notehead(Full|Half|Whole)$/, REST = /^rest/;
+const RD = { restWhole: 4, restHalf: 2, restQuarter: 1, rest8th: 0.5, rest16th: 0.25, rest32nd: 0.125, rest64th: 0.0625 };
 const parse = (s) => { if (s == null) return null; const [a, b] = String(s).split('/'); return b ? +a / +b : +a; };
 
 // brain cu metrul extern în aria semnului scris, restul din rularea fără metru (ca verify-v1)
@@ -69,6 +70,7 @@ function judgePage(page, rel, b, T, out) {
 	};
 	const gtNotes = gt.nodes.filter((n) => NOTE.test(n.cls) || REST.test(n.cls)).map((n) => { const w = where(n.left + n.w / 2, n.top + n.h / 2); return w && { n, ...w }; }).filter(Boolean);
 	const isNimic = (ev) => ev.hypAbsent || (ev.hypNote != null && vars.get(ev.hypNote) && vars.get(ev.hypNote).value === 0) || (ev.value != null && parse(ev.value) === 0);
+	const [mn, md] = METER[page.slice(12, 21)].split('/').map(Number), T0 = 4 * mn / md; // pauza întreagă = pauza de măsură: T
 	const res = [];
 	for (const m of b.measures) {
 		if (!CLAIM.has(m.verdict)) continue;
@@ -79,6 +81,16 @@ function judgePage(page, rel, b, T, out) {
 		for (const eid of m.events) {
 			const ev = b.events[eid];
 			if (isNimic(ev)) continue;
+			if (ev.stem == null || ev.stem < 0) { // un eveniment fără tijă: pauza citită, judecată pe pauza MuNG de la același loc
+				const dv = parse(ev.value != null ? ev.value : ev.duration), sgl = ev.symbol != null ? rel.signals[ev.symbol] : null, eu = sgl ? sgl.u : NaN;
+				let best = null;
+				for (const n of gtNotes) if (REST.test(n.n.cls) && n.staff === m.staff && Math.abs(n.u - eu) <= 1 && !covered.has(n.n.id) && (!best || Math.abs(n.u - eu) < Math.abs(best.u - eu))) best = n;
+				const gd = best ? (best.n.cls === 'restWhole' ? T0 : RD[best.n.cls]) : null, good = gd != null && dv != null && Math.abs(gd - dv) < 1e-9;
+				if (best) covered.add(best.n.id);
+				if (!good) { bad = true; T.durLies++; }
+				lines.push(`  ev${eid} pauză IDSR ${ev.value != null ? ev.value : ev.duration} · MuNG ${best ? best.n.cls : 'nicio pauză'} ${good ? '✓' : '✗'}`);
+				continue;
+			}
 			const s = stems.get(ev.stem), g = s ? stemGt(s) : null, hs = g ? headsOfStem.get(g.id) || [] : [];
 			for (const h of hs) covered.add(h.id);
 			for (const hid of ev.heads) { const h = heads.get(hid); if (!h) continue; for (const n of gtNotes) if (M.maskDist(n.n, h.x, h.y, 2) <= 2) covered.add(n.n.id); }

@@ -340,6 +340,25 @@ In fromJSON(const JV& G) {
 			}
 			if (L.empty()) bad(w + ": pauză fără cerneală (items)");
 			restSymItems.emplace_back(in.signals.size(), std::move(L));
+		} else if (o.kind == "pauză-ipoteză") {
+			// (pauza-ipoteză · engine2) cerneala izolată din portativ, grupată de Stratul 3 după formă: portativul, locul u,
+			// grupa (același simbol) și cerneala (items, în G.unexplained cu clasa `pauză`). NICIO durată și nicio formă: durata
+			// grupei e o necunoscută a Stratului 4 (measures.cpp, 1e).
+			o.restStaff = intOf(s, "staff", w);
+			knownStaff(o.restStaff, w);
+			o.restU = numOf(s, "u", w);
+			o.restGroup = intOf(s, "group", w);
+			if (o.restGroup < 0) bad(w + ".group trebuie să fie ≥ 0");
+			const JV& its = arrOf(s, "items", w);
+			std::vector<std::pair<int, int>> L;
+			for (size_t k = 0; k < its.a.size(); k++) {
+				const std::string wi = w + ".items[" + std::to_string(k) + "]";
+				const JV& kk = need(its.a[k], "kind", wi);
+				if (kk.kind != JV::Str || (kk.s != "trăsătură" && kk.s != "masă")) bad(wi + ".kind trebuie să fie \"trăsătură\" sau \"masă\"");
+				L.emplace_back(kk.s == "trăsătură" ? U_STROKE : U_MASS, intOf(its.a[k], "id", wi));
+			}
+			if (L.empty()) bad(w + ": pauză-ipoteză fără cerneală (items)");
+			restSymItems.emplace_back(in.signals.size(), std::move(L));
 		} else if (s.get("shape")) bad(w + ": shape are sens doar la pauză-de-măsură și la pauză");
 		in.signals.push_back(std::move(o));
 	}
