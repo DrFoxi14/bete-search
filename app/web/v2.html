@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>IDSR · engine2 (motor nou)</title>
+	<style>
+		:root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --fg: #e6e8ee; --muted: #8b93a7; }
+		* { box-sizing: border-box; }
+		html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+		header { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+		header b { color: #f59e0b; letter-spacing: 1px; }
+		select, button, a.btn { background: #232834; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; font: inherit; text-decoration: none; cursor: pointer; }
+		label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+		.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+		#stats { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; width: 100%; }
+		#wrap { position: absolute; top: var(--top, 96px); left: 0; right: 0; bottom: 0; overflow: auto; background: #fff; -webkit-overflow-scrolling: touch; }
+		canvas { display: block; image-rendering: pixelated; }
+		#err { color: #f87171; }
+	</style>
+</head>
+<body>
+	<header id="hdr">
+		<b>IDSR · engine2</b>
+		<select id="page"></select>
+		<a class="btn" id="old" title="Același pagină, motorul vechi (port/cpp17)">← Vechi</a>
+		<label><input type="checkbox" id="lOrig" checked> original</label>
+		<label><input type="checkbox" id="lObj" checked> reconstruit</label>
+		<label><input type="checkbox" id="lRes" checked> <span class="sw" style="background:#e00000"></span> rezidual</label>
+		<button id="zo">−</button><button id="zi">+</button><button id="zf">încadrează</button>
+		<span><span class="sw" style="background:#2563eb"></span> portative <span class="sw" style="background:#7c3aed"></span> bare <span class="sw" style="background:#059669"></span> tije · capete pline <span class="sw" style="background:#0891b2"></span> capete goale <span class="sw" style="background:#ea580c"></span> grinzi</span>
+		<div id="stats">se încarcă…</div>
+	</header>
+	<div id="wrap"><canvas id="cv"></canvas></div>
+	<script src="v2.js"></script>
+</body>
+</html>

@@ -20,6 +20,8 @@
      GET  /api/muscima/:cheie/image.png   pagina, cerneala neagră pe hârtie albă (app/server/muscima.js)
      GET  /api/muscima/:cheie/scene.idsr  aceeași pagină reconstruită pe server, cu metrul ei (aceiași octeți ca
                                   POST /api/reconstruct cu imaginea de mai sus); …/ink.json = POST /api/ink
+     GET  /v2/:cheie.json         engine2 (motorul nou, engine2/) pe pagina V1: obiectele reconstruite + cerneala reziduală
+                                  (app/web/v2.html, deschisă și cu /?pagina=W-27&motor=v2)
      GET  /api/health             versiunea motorului
    Motorul: port/cpp17/build/idsr-app (INSPECT=0), construit automat la pornire dacă lipsește sau e învechit. */
 'use strict';
@@ -33,6 +35,7 @@ const demos = require('./demos.js');
 const debugS1 = require('./debug-s1.js');
 const ink = require('./ink.js');
 const muscima = require('./muscima.js');
+const engine2 = require('./engine2.js');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -176,6 +179,7 @@ async function muscimaPage(req, res, parts) {
 	const [key, what] = parts;
 	if (what === 'image.png') { const png = muscima.image(key); return png ? sendBytes(res, 'image/png', png) : sendJSON(res, 404, { error: 'pagină necunoscută' }); }
 	if (what !== 'scene.idsr' && what !== 'ink.json') return sendJSON(res, 404, { error: 'resursă necunoscută' });
+	if (!muscima.PAGES.some((x) => x.key === key)) return sendJSON(res, 404, { error: 'pagină fără metru scris la început (doar engine2: /v2.html)' });
 	const pg = muscima.rgba(key);
 	if (!pg) return sendJSON(res, 404, { error: 'pagină necunoscută' });
 	const ck = key + '/' + what;
@@ -190,6 +194,28 @@ async function muscimaPage(req, res, parts) {
 		const out = await muscCache.get(ck);
 		if (what === 'scene.idsr') return sendBytes(res, 'application/octet-stream', out, { 'Content-Disposition': `attachment; filename="${pg.page.page}.idsr"` });
 		let body = out;
+		const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+		if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = zlib.gzipSync(body, { level: 6 }); head['Content-Encoding'] = 'gzip'; head.Vary = 'Accept-Encoding'; }
+		head['Content-Length'] = body.length;
+		res.writeHead(200, head);
+		res.end(req.method === 'HEAD' ? undefined : body);
+	} catch (e) { sendJSON(res, e.engine ? 422 : 500, { error: e.message }); }
+}
+
+// engine2 (motorul nou) pe o pagină V1: GET /v2/<cheie>.json → obiectele reconstruite + cerneala reziduală (app/web/v2.html)
+const v2Cache = new Map();
+async function engine2Page(req, res, key) {
+	const pg = muscima.rgba(key);
+	if (!pg) return sendJSON(res, 404, { error: 'pagină necunoscută' });
+	try {
+		const ver = engine2.ensure();
+		const ck = key + '@' + ver;
+		if (!v2Cache.has(ck)) {
+			const job = withSlot(() => engine2.run(pg.width, pg.height, pg.rgba));
+			v2Cache.set(ck, job);
+			job.catch(() => v2Cache.delete(ck));
+		}
+		let body = await v2Cache.get(ck);
 		const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 		if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = zlib.gzipSync(body, { level: 6 }); head['Content-Encoding'] = 'gzip'; head.Vary = 'Accept-Encoding'; }
 		head['Content-Length'] = body.length;
@@ -247,7 +273,7 @@ const server = http.createServer(async (req, res) => {
 			if (req.method !== 'POST') return sendJSON(res, 405, { error: 'folosește POST' });
 			return await inkLayer(req, res);
 		}
-		if (p === '/api/muscima') return sendJSON(res, 200, muscima.list());
+		if (p === '/api/muscima') return sendJSON(res, 200, url.searchParams.get('toate') ? muscima.listAll() : muscima.list());
 		if (p.startsWith('/api/muscima/')) {
 			if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'folosește GET' });
 			return await muscimaPage(req, res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));
@@ -259,6 +285,8 @@ const server = http.createServer(async (req, res) => {
 		}
 		if (p.startsWith('/api/')) return sendJSON(res, 404, { error: 'rută necunoscută' });
 		if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'metodă nepermisă' });
+		const v2 = p.match(/^\/v2\/([A-Za-z0-9-]+)\.json$/);
+		if (v2) return await engine2Page(req, res, v2[1]);
 		return staticFile(req, res, p);
 	} catch (e) {
 		if (!res.headersSent) sendJSON(res, 500, { error: String(e && e.message || e) });

@@ -1,0 +1,63 @@
+/* engine2 · Render-and-Subtract: fiecare obiect detectat se redesenează matematic (liniile portativului cu grosimea
+   lor măsurată, tija ca fâșie de grosimea ei, capul ca elipsa momentelor, capul gol ca elipsa cavității plus inelul,
+   grinda ca bandă de grosimea ei, bara ca fâșie) cu toleranța unui jumătăți de pix (½ w) și se scade din cerneala
+   brută. Ce rămâne e cerneala reziduală reală. */
+#include "core.hpp"
+
+namespace e2 {
+
+static void capsule(Page& P, Pt a, Pt b, double r, uint8_t cls) {
+	int x0 = std::max(0, (int)std::floor(std::min(a.x, b.x) - r)), x1 = std::min(P.W - 1, (int)std::ceil(std::max(a.x, b.x) + r));
+	int y0 = std::max(0, (int)std::floor(std::min(a.y, b.y) - r)), y1 = std::min(P.H - 1, (int)std::ceil(std::max(a.y, b.y) + r));
+	Pt d = b - a;
+	double L2 = dot(d, d), r2 = r * r;
+	for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+		Pt p{(double)x, (double)y};
+		double t = L2 > 0 ? std::max(0.0, std::min(1.0, dot(p - a, d) / L2)) : 0;
+		Pt e = a + d * t - p;
+		if (dot(e, e) <= r2) { uint8_t& o = P.rendered[(size_t)y * P.W + x]; if (!o) o = cls; }
+	}
+}
+
+static void ellipse(Page& P, Pt c, double ra, double rb, double ang, uint8_t cls) {
+	double R = std::max(ra, rb), ca = std::cos(ang), sa = std::sin(ang);
+	for (int y = std::max(0, (int)std::floor(c.y - R)); y <= std::min(P.H - 1, (int)std::ceil(c.y + R)); y++)
+		for (int x = std::max(0, (int)std::floor(c.x - R)); x <= std::min(P.W - 1, (int)std::ceil(c.x + R)); x++) {
+			double dx = x - c.x, dy = y - c.y, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+			if ((u * u) / (ra * ra) + (v * v) / (rb * rb) <= 1) { uint8_t& o = P.rendered[(size_t)y * P.W + x]; if (!o) o = cls; }
+		}
+}
+
+void renderSubtract(Page& P) {
+	const int W = P.W;
+	const double S = P.cal.S, m = 0.5 * P.cal.w;
+	P.rendered.assign((size_t)W * P.H, 0);
+	for (const Head& h : P.heads) {
+		double g = h.hollow ? h.ring + m : P.cal.w; // conturul mâzgălit al unui cap plin e o trăsătură de pix în jurul miezului
+		ellipse(P, h.c, h.a + g, h.b + g, h.ang, 3);
+	}
+	for (const Stem& st : P.stems) {
+		// tija se redesenează din capătul liber până la cel mai îndepărtat cap al ei, pe propria axă
+		Pt u = (st.root - st.tip) * (1 / norm(st.root - st.tip));
+		double reach = norm(st.root - st.tip);
+		for (int hi : st.heads) reach = std::max(reach, std::min(dot(P.heads[hi].c - st.tip, u), norm(st.root - st.tip) + 5 * S));
+		capsule(P, st.tip, st.tip + u * reach, 0.5 * st.s.w + m, 2);
+	}
+	for (const Beam& b : P.beams) for (size_t k = 1; k < b.pts.size(); k++) capsule(P, b.pts[k - 1], b.pts[k], 0.5 * b.t + m, 4);
+	for (const Bar& b : P.bars) capsule(P, b.s.a, b.s.b, 0.5 * b.s.w + m, 5);
+	for (const Staff& st : P.staves) for (int li = 0; li < 5; li++) {
+		const StaffLine& L = st.L[li];
+		double half = 0.5 * L.th + m;
+		for (int i = 0; i < (int)L.y.size(); i++) {
+			int x = st.x0 + i;
+			for (int y = std::max(0, (int)std::ceil(L.y[i] - half)); y <= std::min(P.H - 1, (int)std::floor(L.y[i] + half)); y++) {
+				uint8_t& o = P.rendered[(size_t)y * W + x];
+				if (!o) o = 1;
+			}
+		}
+	}
+	P.inkPx = P.residPx = 0;
+	for (size_t i = 0; i < P.ink.size(); i++) if (P.ink[i]) { P.inkPx++; if (!P.rendered[i]) P.residPx++; }
+}
+
+} // namespace e2

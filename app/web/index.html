@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>IDSR · reconstrucție 1:1</title>
+	<script>if (new URLSearchParams(location.search).get('motor') === 'v2') location.replace('v2.html' + location.search);</script>
 	<link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +14,7 @@
 			<label class="field" title="Paginile V1 MUSCIMA++ cu metrul scris la început: reconstrucție + verificare vizuală (verde / galben / roșu)">Pagină V1
 				<select id="muscSel"><option value="">— alege —</option></select>
 			</label>
+			<button id="btnMotor2" class="btn" title="Aceeași pagină V1 în motorul nou engine2 (obiecte reconstruite + cerneala reziduală în roșu)" onclick="location.href='v2.html?motor=v2&amp;pagina='+encodeURIComponent(document.getElementById('muscSel').value||'W-27')">Motor nou →</button>
 			<label class="field">Demo
 				<select id="demoSel"><option value="">— alege —</option></select>
 			</label>

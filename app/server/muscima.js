@@ -20,6 +20,15 @@ const PAGES = [
 	{ key: 'W-43', page: 'CVC-MUSCIMA_W-43_N-10_D-ideal', meter: '4/4' },
 ];
 
+// toate paginile V1 (pentru engine2, /v2.html): cheia = scriitorul; cele de mai sus păstrează metrul lor
+const V1 = (() => {
+	try {
+		const sp = JSON.parse(fs.readFileSync(path.join(DATA, 'splits.json'), 'utf8')).waves.v1.pages;
+		return sp.map((page) => PAGES.find((p) => p.page === page) || { key: page.match(/W-\d+/)[0], page, meter: null });
+	} catch (e) { return PAGES; }
+})();
+const pageOf = (key) => V1.find((x) => x.key === key) || PAGES.find((x) => x.key === key);
+
 function chunk(type, data) {
 	const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
 	const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
@@ -38,7 +47,7 @@ function encodeInverted(im) {
 // reconstrucția de pe server (GET …/scene.idsr, …/ink.json) primește aceleași valori ca POST /api/reconstruct
 const rgbaCache = new Map();
 function rgba(key) {
-	const p = PAGES.find((x) => x.key === key);
+	const p = pageOf(key);
 	if (!p) return null;
 	if (!rgbaCache.has(key)) {
 		const im = decodeGray(path.join(DATA, 'images', p.page + '.png')), n = im.width * im.height, out = Buffer.alloc(n * 4);
@@ -51,10 +60,12 @@ function rgba(key) {
 const cache = new Map();
 function list() { return PAGES.filter((p) => fs.existsSync(path.join(DATA, 'images', p.page + '.png'))).map((p) => ({ key: p.key, page: p.page, meter: p.meter, image: `/api/muscima/${p.key}/image.png` })); }
 function image(key) {
-	const p = PAGES.find((x) => x.key === key);
+	const p = pageOf(key);
 	if (!p) return null;
 	if (!cache.has(key)) cache.set(key, encodeInverted(decodeGray(path.join(DATA, 'images', p.page + '.png'))));
 	return cache.get(key);
 }
 
-module.exports = { list, image, rgba, PAGES };
+function listAll() { return V1.filter((p) => fs.existsSync(path.join(DATA, 'images', p.page + '.png'))).map((p) => ({ key: p.key, page: p.page, meter: p.meter, image: `/api/muscima/${p.key}/image.png` })); }
+
+module.exports = { list, listAll, image, rgba, PAGES };

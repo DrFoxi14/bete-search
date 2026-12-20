@@ -3,3 +3,4 @@ node_modules/
 .DS_Store
 data/
 test/corpus/png/
+engine2/build/
