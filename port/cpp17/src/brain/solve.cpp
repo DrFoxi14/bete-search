@@ -76,7 +76,7 @@ bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.va
 // au momente diferite, în ordinea de pe portativ (strict); o pauză doar nu încalcă ordinea (stă lângă nota cu care sună).
 // Două voci ale aceluiași sens nu se încrucișează: cât sună împreună, notele vocii de sus sunt mai sus. Variabilele (pauze-
 // ipoteză, puncte, steaguri, grinzi-ipoteză) se enumeră; valorile lor din explicații se întorc (sv) pentru cerneala ipotezelor.
-bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv) {
+bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv, bool dry = false) {
 	if (!m.guests.empty() || m.events.empty() || m.vars.size() > 6) return false;
 	for (int v : m.vars) { const std::string& k = o.vars[(size_t)v].kind; if (k != "pauză-ipoteză" && k != "punct-ambiguu" && k != "steag-ambiguu" && k != "grindă-ambiguă") return false; }
 	// (o pauză-ipoteză intră doar cu durata hotărâtă în altă parte — de soluțiile comune ale grupei ei: vocile nu aleg durata
@@ -260,6 +260,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 		}
 	}
 	if (!found || many) return false;
+	if (dry) return true;
 	m.via = how;
 	sv = vals;
 	} catch (const Overflow&) { return false; }
@@ -885,8 +886,61 @@ Out run(const In& in0, const Meter& meter) {
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
+	// (engine2 · pauzele pe pagină) durata unei grupe de pauze-ipoteză (aceeași formă a scribului) se încearcă pe rând —
+	// ¼, ½, 1, 2 — peste TOATE măsurile închise și curate ale paginii care o conțin (fără cerneală neexplicată, fără
+	// ipoteze de ritm), monofonice ori pe mai multe voci. O durată e dovedită dacă e SINGURA care închide cel puțin două
+	// măsuri și nu contrazice nicio măsură curată; atunci se aplică tuturor aparițiilor grupei
+	std::map<int, std::set<int>> forced;
+	{
+		std::set<std::pair<int, int>> pairs;
+		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") pairs.insert({e.vars[0], e.vars[1]});
+		for (bool again = true; again;) {
+		again = false;
+		for (const auto& pr : pairs) {
+			if (forced.count(pr.first)) continue;
+			std::set<int> ms;
+			for (int v : {pr.first, pr.second}) for (int mid : o.vars[(size_t)v].measures) ms.insert(mid);
+			int pick = -1, nPick = 0;
+			for (int c = 0; c < 4; c++) {
+				int nClose = 0, nContra = 0;
+				for (int mid : ms) {
+					Measure& m = o.measures[(size_t)mid];
+					const ME& x = me[(size_t)mid];
+					bool dirty = false; // (cerneala neexplicată care nu e a unei ipoteze a măsurii: ipotezele le enumeră ecuația)
+					for (const auto& u : m.unexplained) dirty = dirty || ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.var < 0);
+					if (!closedM(m) || !x.countable || !Tof(m) || dirty || x.sol.empty()) continue;
+					const size_t ka = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.first) - m.vars.begin()), kb = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.second) - m.vars.begin());
+					if (ka == m.vars.size() || kb == m.vars.size()) continue;
+					bool closes = false;
+					for (uint32_t b = 0; b < x.sol.size() && !closes; b++) closes = (int)((b >> ka) & 1u) == (c & 1) && (int)((b >> kb) & 1u) == (c >> 1) && !x.sol[b].all.isZero();
+					if (!closes) {
+						std::map<int, std::set<int>> vo = forced, sv;
+						vo[pr.first] = {c & 1}; vo[pr.second] = {c >> 1};
+						bool bv = false;
+						try { closes = simultaneous(in0, o, m, *Tof(m), vo, bv, sv, true); } catch (...) { closes = false; }
+					}
+					(closes ? nClose : nContra)++;
+				}
+				if (nClose >= 2 && nContra == 0) { pick = c; nPick++; }
+			}
+			if (nPick != 1) continue;
+			forced[pr.first] = {pick & 1}; forced[pr.second] = {pick >> 1};
+			again = true;
+			for (int mid : ms) {
+				Measure& m = o.measures[(size_t)mid];
+				ME& x = me[(size_t)mid];
+				const size_t ka = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.first) - m.vars.begin()), kb = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.second) - m.vars.begin());
+				if (!x.countable || ka == m.vars.size() || kb == m.vars.size()) continue;
+				x.own = Cnt();
+				for (uint32_t b = 0; b < x.sol.size(); b++) { if ((int)((b >> ka) & 1u) != (pick & 1) || (int)((b >> kb) & 1u) != (pick >> 1)) x.sol[b] = Cnt(); addCnt(x.own, x.sol[b]); }
+			}
+		}
+		}
+		constraining.erase(std::remove_if(constraining.begin(), constraining.end(), [&](int id) { return me[(size_t)id].own.all.isZero(); }), constraining.end());
+	}
 	JointOut J;
 	if (!constraining.empty()) J = joint(o, me, constraining);
+	for (const auto& kv : forced) J.varOptions[kv.first] = kv.second;
 	// (2f, 2f′) o măsură cu cerneală neexplicată: soluțiile ei luate singură (verdictul ei, ori cel pe care elementele
 	// neexplicate îl împiedică) — ea nu fixează variabilele altor măsuri, iar ele nu o „rezolvă” pe ea
 	// (Valul 1) la fel o măsură cu o ipoteză de ritm (steag-ambiguu, punct-ambiguu): ipoteza e locală evenimentului ei, iar
@@ -1033,8 +1087,8 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyUnexplained() && gap) rule = "b";
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
-		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }())
-			|| (v == "ambiguu" && in0.strict))) rule = "b5"; // (engine2) o pauză-ipoteză într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât
+		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") { const auto f = J.varOptions.find(vv); if (f == J.varOptions.end() || f->second.size() != 1) return true; } return false; }())
+			|| (v == "ambiguu" && in0.strict))) rule = "b5"; // (engine2) o pauză-ipoteză nehotărâtă de pagină într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată

@@ -484,7 +484,7 @@ void findSymbols(Page& P) {
 	const int RB = (int)std::ceil(1.6 * S), sideB = 2 * RB + 1;
 	std::vector<int> visB((size_t)sideB * sideB, 0), qd;
 	int stampB = 0;
-	auto blobAt = [&](const Seg& s, int end, bool strict, Head& hd) {
+	auto blobAt = [&](const Seg& s, int end, bool strict, Head& hd, bool* opened = nullptr) {
 		const int W = P.W, H = P.H;
 		Pt u = (s.b - s.a) * (1 / norm(s.b - s.a)), E = end > 0 ? s.b : s.a;
 		const double cap = 0.5 * s.w + 0.5 * w;
@@ -516,6 +516,7 @@ void findSymbols(Page& P) {
 				qd.push_back(ny * sideB + nx);
 			}
 		}
+		if (opened) *opened = open;
 		if ((strict && open) || m.n < 0.25 * S * w) return false;
 		double q1, q2; Pt qa;
 		m.pca(q1, q2, qa);
@@ -650,7 +651,34 @@ void findSymbols(Page& P) {
 				headOf.push_back(si); segDir[si] = which; segHeads[si].push_back((int)heads.size());
 				heads.push_back(hh[which > 0 ? 1 : 0]);
 			}
+			// (întoarcerea) capul plin singur care iese din profil, pe o fâșie cu pata de la celălalt capăt în profil, iar la capătul
+			// lui nicio pată în profil: capul e pata, nodul citit drept cap e steagul
+			for (int si = 0; si < (int)P.segs.size(); si++) {
+				const Seg& sg = P.segs[si];
+				if (segHeads[si].size() != 1 || sg.len < 1.5 * S || !clean(sg)) continue;
+				const int hi = segHeads[si][0];
+				if (heads[hi].hollow || heads[hi].dash) continue;
+				auto fits = [&](int end, const Head& h) { double a, b; offs(sg, end, h.c, a, b); return std::fabs(a - ma) <= 0.3 * S && std::fabs(b - ms) <= 0.3 * S && h.a >= 0.5 * mz && h.a <= 2 * mz && h.b >= 0.5 * mb && h.b <= 2 * mb; };
+				if (fits(segDir[si], heads[hi])) continue;
+				Head hq, hf;
+				if (blobAt(sg, segDir[si], false, hq) && fits(segDir[si], hq)) continue;
+				if (!blobAt(sg, -segDir[si], false, hf) || !fits(-segDir[si], hf)) continue;
+				headOf[hi] = -1; segDir[si] = -segDir[si]; segHeads[si] = {(int)heads.size()};
+				headOf.push_back(si); heads.push_back(hf);
+			}
 		}
+	}
+	// steagul citit drept cap: capul plin, singur pe o fâșie lungă, a cărui cerneală se deschide (cârligul atârnă dincolo de
+	// 1.6 S de capăt), iar la celălalt capăt stă o liniuță strictă (închisă, compactă) — capul e liniuța, nodul e steagul
+	for (int si = 0; si < (int)P.segs.size(); si++) {
+		if (segHeads[si].size() != 1 || P.segs[si].len < 1.5 * S || !clean(P.segs[si])) continue;
+		const int hi = segHeads[si][0];
+		if (heads[hi].hollow || heads[hi].dash) continue;
+		Head hq, hf;
+		bool op = false;
+		if (blobAt(P.segs[si], segDir[si], true, hq, &op) || !op || !blobAt(P.segs[si], -segDir[si], true, hf)) continue;
+		headOf[hi] = -1; segDir[si] = -segDir[si]; segHeads[si] = {(int)heads.size()};
+		headOf.push_back(si); heads.push_back(hf);
 	}
 	// tijele: fâșiile cu cap; cele scurte sunt provizorii: rămân doar dacă le leagă o grindă. Scurt = sub 0.6 din mediana
 	// tijelor lungi ale scribului (≥ 1½ S), cel mult 1½ S: un scrib cu tije scurte le scurtează pe toate
@@ -680,6 +708,20 @@ void findSymbols(Page& P) {
 			bool inStaff = false, wide = std::fabs(std::cos(h.ang)) > std::cos(PI / 4);
 			for (const Staff& st : P.staves) if (h.c.x >= st.x0 && h.c.x <= st.x1 && h.c.y >= st.yAt(0, h.c.x) - 2.5 * S && h.c.y <= st.yAt(4, h.c.x) + 2.5 * S) inStaff = true;
 			if (!inStaff || !wide) continue;
+			// (inelul notei întregi e închis: pe elipsa de lângă el, dincolo de cerneala inelului, cel mult o trăsătură îl atinge —
+			// o legătură; diezul și becarul au cavitatea între trăsături care trec mai departe, în două ori patru direcții)
+			int runs = 0, first = -1, prev = -1;
+			for (int k = 0; k < 72; k++) {
+				const double t = k * PI / 36, ca = std::cos(h.ang), sa = std::sin(h.ang);
+				const double ex = (h.a + 2 * w) * std::cos(t), ey = (h.b + 2 * w) * std::sin(t);
+				const int x = (int)std::lround(h.c.x + ex * ca - ey * sa), y = (int)std::lround(h.c.y + ex * sa + ey * ca);
+				const int on = x >= 0 && y >= 0 && x < P.W && y < P.H && P.inkNL[(size_t)y * P.W + x];
+				if (k == 0) first = on; else if (on && !prev) runs++;
+				prev = on;
+			}
+			if (prev && !first) runs++;
+			if (runs == 0 && prev && first) runs = 1;
+			if (runs >= 3) continue;
 		}
 		if (!h.hollow && h.stem >= 0 && h.peak > 0) peaks.push_back(h.peak);
 		newId[i] = (int)P.heads.size();
@@ -1095,6 +1137,18 @@ void findSymbols(Page& P) {
 		bool off = !hasBeam[i] && !P.stems[i].heads.empty();
 		for (int h : P.stems[i].heads) off = off && offStaff(P.heads[h]);
 		off = off || (!hasBeam[i] && crossesStaff(P.stems[i].s));
+		// (ordinea pe portativ: cheia se scrie prima, la începutul rândurilor — o fâșie fără grindă cuprinsă în primii 5 S ai
+		// portativului ei e o trăsătură a cheii, nu o notă)
+		if (!off && !hasBeam[i] && !P.stems[i].heads.empty()) {
+			const Head& h0 = P.heads[P.stems[i].heads[0]];
+			int best = -1; double bd = 1e18;
+			for (size_t k = 0; k < P.staves.size(); k++) { const Staff& f = P.staves[k]; double d = std::fabs(h0.c.y - 0.5 * (f.yAt(0, h0.c.x) + f.yAt(4, h0.c.x))); if (d < bd) { bd = d; best = (int)k; } }
+			if (best >= 0) {
+				const Staff& f = P.staves[best];
+				const Pt o{(double)f.x0, f.yAt(0, f.x0)};
+				off = dot(P.stems[i].root - o, P.d0) < 5 * f.S && dot(P.stems[i].tip - o, P.d0) < 5 * f.S;
+			}
+		}
 		if ((prov[i] && !hasBeam[i]) || off) { P.segs[P.stems[i].seg].used = 0; continue; }
 		sMap[i] = (int)ns.size();
 		ns.push_back(P.stems[i]);
