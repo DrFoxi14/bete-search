@@ -894,7 +894,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyUnexplained() && gap) rule = "b";
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
-		else if (claims && hypOff.count(m.id)) rule = "b5";
+		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }()))) rule = "b5"; // (engine2) o pauză-ipoteză într-o măsură deschisă: Σ ≤ T nu o decide
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată

@@ -922,9 +922,21 @@ void findSymbols(Page& P) {
 		const Staff& f = P.staves[best];
 		return h.c.x < f.x0 - 0.5 * f.S || h.c.x > f.x1 + 0.5 * f.S;
 	};
+	// (o tijă fără grindă care traversează un portativ întreg, de dincolo de prima linie până dincolo de ultima, e o bară,
+	// o acoladă ori paranteza sistemului: tija unei note pleacă din capul ei și se oprește înainte să taie tot portativul)
+	auto crossesStaff = [&](const Seg& sg) {
+		for (const Staff& f : P.staves) {
+			const double x = 0.5 * (sg.a.x + sg.b.x);
+			if (x < f.x0 - 2 * f.S || x > f.x1 + 2 * f.S) continue;
+			const double y0 = std::min(f.yAt(0, x), f.yAt(4, x)), y4 = std::max(f.yAt(0, x), f.yAt(4, x));
+			if (std::min(sg.a.y, sg.b.y) < y0 - 0.25 * f.S && std::max(sg.a.y, sg.b.y) > y4 + 0.25 * f.S) return true;
+		}
+		return false;
+	};
 	for (size_t i = 0; i < P.stems.size(); i++) {
 		bool off = !hasBeam[i] && !P.stems[i].heads.empty();
 		for (int h : P.stems[i].heads) off = off && offStaff(P.heads[h]);
+		off = off || (!hasBeam[i] && crossesStaff(P.stems[i].s));
 		if ((prov[i] && !hasBeam[i]) || off) { P.segs[P.stems[i].seg].used = 0; continue; }
 		sMap[i] = (int)ns.size();
 		ns.push_back(P.stems[i]);

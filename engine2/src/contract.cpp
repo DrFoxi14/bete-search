@@ -94,15 +94,18 @@ std::string contractJSON(const Page& P) {
 		beamCount[s] = std::max(beamCount[s], P.beams[b].level + 1);
 		par[find(s)] = find(P.beams[b].s1);
 	}
-	// cerneala reziduală: componente (8 vecini); un punct de pix e cea mai mică urmă cu sens, sub ½ w² e praf
+	// cerneala reziduală: componente (8 vecini); un punct de pix e cea mai mică urmă cu sens, sub ½ w² e praf. Conectivitate
+	// nedistructivă: la traversarea unei linii de portativ, cerneala originală a rândului (pixelii lui ne-puri: rulajul nu
+	// e subțire, un simbol trece prin el) rămâne a simbolului — o tijă, o pauză, un arc tăiat de rânduri e o singură
+	// componentă; o componentă doar din rând (fără cerneală liberă) e linia însăși
 	const size_t N = (size_t)W * H;
 	Mask res(N, 0), ren(N, 0);
-	for (size_t i = 0; i < N; i++) { res[i] = P.ink[i] && !P.rendered[i]; ren[i] = P.rendered[i] != 0; }
+	for (size_t i = 0; i < N; i++) { res[i] = P.ink[i] && (!P.rendered[i] || (P.rendered[i] == R_ROW && !P.pure[i])); ren[i] = P.rendered[i] != 0; }
 	std::vector<int> lab;
 	const int nc = label(res, W, H, true, lab);
 	Fv d2;
 	edt(ren, W, H, d2);
-	struct Comp { Mom m; double maxd = 0, dc = 0, e[4] = {1e18, -1e18, 1e18, -1e18}; int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1; std::vector<int> touch[6]; std::vector<std::pair<int, Pt>> stemPx; };
+	struct Comp { Mom m; double maxd = 0, dc = 0, e[4] = {1e18, -1e18, 1e18, -1e18}; int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1, free = 0; std::vector<int> touch[6]; std::vector<std::pair<int, Pt>> stemPx; };
 	// direcția tijelor scribului (v) și perpendiculara ei (vp), pentru întinderea cernelii reziduale
 	const Pt v = P.n0 * std::cos(P.cal.stemAng) + P.d0 * std::sin(P.cal.stemAng), vp{-v.y, v.x};
 	std::vector<Comp> C(nc + 1);
@@ -112,7 +115,9 @@ std::string contractJSON(const Page& P) {
 		int L = lab[i];
 		if (!L) continue;
 		Comp& c = C[L];
+		if (P.rendered[i]) continue; // (pixelii rândului de la traversare: doar legătura; forma și incidența sunt ale cernelii libere)
 		c.m.add(x, y);
+		c.free++;
 		c.maxd = std::max(c.maxd, (double)d2[i]);
 		c.dc = std::max(c.dc, (double)P.dc[i]);
 		const Pt p{(double)x, (double)y};
@@ -163,39 +168,59 @@ std::string contractJSON(const Page& P) {
 	};
 	// arcul (legato / legătură de prelungire): o curbă subțire, lungă (coarda ≥ 1½ S), culcată (axa la ≥ 45° de tije), arcuită
 	// de o singură parte a coardei (săgeata ≥ ⅛ din coardă și cât două grosimi; ≤ 10% din cerneală de partea cealaltă) și
-	// subțire față de lungime (aria ≤ coarda × 0.4 S). O grindă e dreaptă, un inel are cerneală de ambele părți. Bucățile
-	// unui arc tăiat de rânduri se judecă împreună, în orice direcție, dacă toate sunt trase cu pixul (nicio bucată mai
-	// lată de doi pixi: capul unei note ratate e o pată; o tijă tăiată e dreaptă, fără săgeată).
-	auto bowedIf = [&](auto in, const Comp& c, bool any = false) {
+	// subțire față de lungime (aria ≤ coarda × 0.4 S). O grindă e dreaptă, un inel are cerneală de ambele părți. Arcul
+	// tăiat de rânduri e o singură componentă (cerneala rândului de la traversare); forma lui se judecă pe cerneala liberă.
+	auto bowed = [&](int L, const Comp& c) {
+		auto in = [L](int l) { return l == L; };
+		// (doar cerneala liberă: pixelii rândului de la traversare țin componenta legată, dar nu sunt ai arcului)
+		Mom mm;
+		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x]) && !P.rendered[(size_t)y * W + x]) mm.add(x, y);
+		if (mm.n < 0.5 * w * w) return false;
 		double l1, l2; Pt ax;
-		Mom mm = c.m;
+		const double area = mm.n;
+		const Pt mu = mm.mean();
 		mm.pca(l1, l2, ax);
-		if (!any && std::fabs(dot(ax, v)) > std::cos(PI / 4)) return false;
-		const Pt mu = c.m.mean();
+		if (std::fabs(dot(ax, v)) > std::cos(PI / 4)) return false;
 		double t0 = 1e18, t1 = -1e18;
-		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x])) { double t = dot(Pt{(double)x, (double)y} - mu, ax); t0 = std::min(t0, t); t1 = std::max(t1, t); }
+		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x]) && !P.rendered[(size_t)y * W + x]) { double t = dot(Pt{(double)x, (double)y} - mu, ax); t0 = std::min(t0, t); t1 = std::max(t1, t); }
 		Pt A{0, 0}, B{0, 0}; double na = 0, nb = 0;
-		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x])) {
+		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x]) && !P.rendered[(size_t)y * W + x]) {
 			Pt p{(double)x, (double)y}; double t = dot(p - mu, ax);
 			if (t <= t0 + w) { A = A + p; na++; }
 			if (t >= t1 - w) { B = B + p; nb++; }
 		}
 		A = A * (1 / na); B = B * (1 / nb);
 		const double ch = norm(B - A);
-		if (ch < 1.5 * S || c.m.n > ch * 0.4 * S) return false;
+		if (ch < 1.5 * S || area > ch * 0.4 * S) return false;
 		const Pt u = (B - A) * (1 / ch), nrm{-u.y, u.x};
 		const double h = std::max(c.dc, 0.5 * w);
-		double sag = 0, pos = 0, neg = 0, tAt = 0;
-		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x])) {
+		double sag = 0, pos = 0, neg = 0;
+		for (int y = c.y0; y <= c.y1; y++) for (int x = c.x0; x <= c.x1; x++) if (in(lab[(size_t)y * W + x]) && !P.rendered[(size_t)y * W + x]) {
 			double d = dot(Pt{(double)x, (double)y} - A, nrm);
 			if (d > h + 0.5) pos++; else if (d < -h - 0.5) neg++;
-			if (std::fabs(d) > sag) { sag = std::fabs(d); tAt = dot(Pt{(double)x, (double)y} - A, u); }
+			sag = std::max(sag, std::fabs(d));
 		}
-		// (bucățile unui arc: săgeata în treimea de mijloc a coardei — o tijă cu capul la un capăt se abate doar acolo)
-		if (any && (tAt < ch / 3 || tAt > 2 * ch / 3)) return false;
 		return sag >= ch / 8 && sag >= 2 * h && std::min(pos, neg) <= 0.1 * std::max(pos, neg);
 	};
-	auto bowed = [&](int L, const Comp& c) { return bowedIf([L](int l) { return l == L; }, c); };
+	// trăsătura dreaptă a unei tije: componenta poartă (pe cel puțin S din lungime) o fâșie a detecției (cerneala fără
+	// liniile pure) dreaptă ca o tijă a scribului — la unghiul tijelor paginii (± toleranța lor), abaterea ≤ 0.6 w. Zigzagul
+	// unei pauze, un cârlig, o cifră nu au una
+	auto straight = [&](int L, const Comp& c) {
+		for (const Seg& sg : P.segs) {
+			if (sg.len < S || std::fabs(sg.ang - P.cal.stemAng) > P.cal.stemTol || sg.rms > 0.6 * w) continue;
+			if (std::max(sg.a.x, sg.b.x) < c.x0 - w || std::min(sg.a.x, sg.b.x) > c.x1 + w || std::max(sg.a.y, sg.b.y) < c.y0 - w || std::min(sg.a.y, sg.b.y) > c.y1 + w) continue;
+			int on = 0;
+			for (double t = 0; t <= sg.len; t += 1) {
+				const Pt q = sg.a + (sg.b - sg.a) * (t / sg.len);
+				const int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
+				bool hit = false;
+				for (int dy = -1; dy <= 1 && !hit; dy++) for (int dx = -1; dx <= 1 && !hit; dx++) { const int xx = x + dx, yy = y + dy; hit = xx >= 0 && yy >= 0 && xx < W && yy < H && lab[(size_t)yy * W + xx] == L; }
+				on += hit;
+			}
+			if (on >= S) return true;
+		}
+		return false;
+	};
 	// linia suplimentară: o trăsătură subțire (≤ ⅓ S de-a lungul tijelor) culcată pe direcția portativului (axa la ≤ 20° de
 	// rânduri), ¼–3 S, în afara portativului, care atinge capul pe care îl servește
 	// — nu o tijă (o grindă ori un steag ar atinge-o)
@@ -249,7 +274,7 @@ std::string contractJSON(const Page& P) {
 	std::vector<double> ha;
 	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
 	const double headArea = ha.empty() ? 0.5 * S * S : median(ha);
-	struct RestC { int item, comp, staff; double u, q, th, f, sz; int bl = -1, br = -1; };
+	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; };
 	std::vector<RestC> rc;
 	std::vector<double> firstU(F.size(), 1e18);
 	for (size_t s = 0; s < P.stems.size(); s++) firstU[stemSt[s]] = std::min(firstU[stemSt[s]], uOf(stemSt[s], P.stems[s].root));
@@ -258,57 +283,9 @@ std::string contractJSON(const Page& P) {
 	std::vector<std::pair<int, int>> flags; // (tija, componenta)
 	std::vector<int> flagK(P.stems.size(), 0);
 	std::vector<int> compId(nc + 1, -1);
-	// simbolurile tăiate de rânduri: bucățile reziduale libere (nu ating tije) care ating rânduri și se continuă una pe alta
-	// peste o linie (se suprapun de-a lungul portativului, golul dintre ele ≤ grosimea liniei + pixul) sunt același simbol
-	std::vector<int> gpar(nc + 1);
-	for (int L = 0; L <= nc; L++) gpar[L] = L;
-	auto gfind = [&](int a) { while (gpar[a] != a) { gpar[a] = gpar[gpar[a]]; a = gpar[a]; } return a; };
-	{
-		std::vector<int> rowy;
-		for (int L = 1; L <= nc; L++) if (!C[L].touch[R_ROW].empty() && C[L].touch[R_STEM].empty() && C[L].m.n >= 0.5 * w * w) rowy.push_back(L);
-		for (size_t i = 0; i < rowy.size(); i++) for (size_t j = i + 1; j < rowy.size(); j++) {
-			const Comp &a = C[rowy[i]], &b = C[rowy[j]];
-			if (std::min(a.e[3], b.e[3]) - std::max(a.e[2], b.e[2]) <= 0) continue;
-			if (std::max(a.e[0], b.e[0]) - std::min(a.e[1], b.e[1]) > P.cal.tl + 2 * w) continue;
-			gpar[gfind(rowy[j])] = gfind(rowy[i]);
-		}
-		// peste linie: un pixel al bucății lipit de un rând redesenat vede, dincolo de ea (≤ grosimea liniei + doi pixi
-		// pe normală, ≤ grosimea liniei + un pix pe lungime), pixelul altei bucăți libere: aceeași trăsătură, tăiată
-		std::vector<uint8_t> isRow(nc + 1, 0);
-		for (int L : rowy) isRow[L] = 1;
-		const int span = (int)std::ceil(P.cal.tl + 2 * w), slide = (int)std::ceil(P.cal.tl + w);
-		for (int y = 1; y + 1 < H; y++) for (int x = 1; x + 1 < W; x++) {
-			const int L = lab[(size_t)y * W + x];
-			if (!L || !isRow[L]) continue;
-			for (int sg = -1; sg <= 1; sg += 2) {
-				Pt q{(double)x + P.n0.x * sg, (double)y + P.n0.y * sg};
-				int qx = (int)std::lround(q.x), qy = (int)std::lround(q.y);
-				if (qx < 0 || qy < 0 || qx >= W || qy >= H || P.rendered[(size_t)qy * W + qx] != R_ROW) continue;
-				for (int k = 2; k <= span; k++) for (int j = -slide; j <= slide; j++) {
-					Pt r = Pt{(double)x, (double)y} + P.n0 * (double)(k * sg) + P.d0 * (double)j;
-					int rx = (int)std::lround(r.x), ry = (int)std::lround(r.y);
-					if (rx < 0 || ry < 0 || rx >= W || ry >= H) continue;
-					const int M2 = lab[(size_t)ry * W + rx];
-					if (M2 && M2 != L && isRow[M2]) gpar[gfind(M2)] = gfind(L);
-				}
-			}
-		}
-	}
-	std::vector<Comp> GC(nc + 1);
-	std::vector<int> gn(nc + 1, 0);
-	std::vector<double> gw(nc + 1, 0); // lățimea celei mai late bucăți a grupei (pe axa mică a momentelor ei)
-	for (int L = 1; L <= nc; L++) {
-		int r = gfind(L);
-		gn[r]++;
-		Comp& g = GC[r];
-		g.m.add(C[L].m);
-		for (int q = 0; q < 4; q += 2) { g.e[q] = std::min(g.e[q], C[L].e[q]); g.e[q + 1] = std::max(g.e[q + 1], C[L].e[q + 1]); }
-		{ double q1, q2; Pt qa; Mom mm = C[L].m; mm.pca(q1, q2, qa); gw[r] = std::max(gw[r], 2 * std::sqrt(3 * q2)); }
-		g.x0 = std::min(g.x0, C[L].x0); g.x1 = std::max(g.x1, C[L].x1); g.y0 = std::min(g.y0, C[L].y0); g.y1 = std::max(g.y1, C[L].y1); g.dc = std::max(g.dc, C[L].dc);
-	}
 	for (int L = 1; L <= nc; L++) {
 		const Comp& c = C[L];
-		if (c.m.n < 0.5 * w * w) continue;
+		if (c.m.n < 0.5 * w * w || c.free < 0.5 * w * w) continue;
 		double band, pos;
 		const Pt ctr = c.m.mean();
 		int k = locate(ctr, &band, &pos);
@@ -365,23 +342,10 @@ std::string contractJSON(const Page& P) {
 		Item it{L, body.s, false, "", {}};
 		bool flagLike = false;
 		for (const auto& kv : at) flagLike = flagLike || kv.second == "liber";
-		const int gr = gfind(L);
-		if (!flagLike && (bowed(L, c) || (gn[gr] > 1 && gw[gr] <= 2 * w && bowedIf([&](int l) { return l > 0 && gfind(l) == gr; }, GC[gr], true)))) { it.stroke = true; it.cls = "legătură"; }
+		if (!flagLike && bowed(L, c)) { it.stroke = true; it.cls = "legătură"; }
 		else if (c.touch[R_STEM].empty() && ledger(c, band)) { it.stroke = true; it.cls = "linie-suplimentară"; it.lh = c.touch[R_HEAD]; }
-		else if (c.touch[R_STEM].empty() && st.size() && [&] {
-			const Comp& g = GC[gfind(L)];
-			if (gn[gfind(L)] < 2) return accidental(k, ctr, pos, e1, e2);
-			double gb, gp;
-			const Pt gc = g.m.mean();
-			int gk = locate(gc, &gb, &gp);
-			return gk == k && accidental(k, gc, gp, g.e[1] - g.e[0], g.e[3] - g.e[2]);
-		}()) { it.stroke = e1 >= S && e1 >= e2; it.cls = "alterație"; }
-		else if ((e1 >= S && e1 >= e2) || [&] {
-			// (bucățile unei trăsături tăiate de rânduri: întinderea grupei lor)
-			const Comp& g = GC[gfind(L)];
-			const double g1 = g.e[1] - g.e[0], g2 = g.e[3] - g.e[2];
-			return gn[gfind(L)] > 1 && g1 >= S && g1 >= g2;
-		}()) { it.stroke = true; it.cls = "candidat-tijă"; }
+		else if (c.touch[R_STEM].empty() && st.size() && accidental(k, ctr, pos, e1, e2)) { it.stroke = e1 >= S && e1 >= e2; it.cls = "alterație"; }
+		else if (e1 >= S && e1 >= e2 && straight(L, c)) { it.stroke = true; it.cls = "candidat-tijă"; }
 		else if (e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || c.dc >= 0.75 * P.cal.headR)) it.cls = "cap-posibil";
 		else if (st.size() && rhythmic(k, c, ctr, pos)) it.cls = "ritm-posibil";
 		items.push_back(it);
@@ -394,9 +358,9 @@ std::string contractJSON(const Page& P) {
 		// elipsei momentelor și mărimea (comparată doar ca raport între membri)
 		// locul plauzibil (ordinea pe portativ): în interiorul portativului, după prima tijă (nu în zona cheii / armurii /
 		// metrului) și nu imediat la stânga unui cap, la înălțimea lui (locul unei alterații)
-		if (it.cls != "legătură" && it.cls != "alterație" && it.cls != "linie-suplimentară" && (!any || (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty()))) {
+		if (it.cls != "legătură" && it.cls != "alterație" && it.cls != "linie-suplimentară" && it.cls != "candidat-tijă" && (!any || (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty()))) {
 			const double uc = uOf(k, ctr);
-			bool place = pos >= 0.5 && pos <= 3.5 && uc > firstU[k];
+			bool place = pos >= 0.5 && pos <= 3.5;
 			for (size_t h = 0; h < P.heads.size() && place; h++) {
 				if (headSt[h] != k) continue;
 				double hp, du = uOf(k, P.heads[h].c) - uc;
@@ -405,7 +369,9 @@ std::string contractJSON(const Page& P) {
 			}
 			if (place && c.m.n >= 0.5 * headArea && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3 * S && e2 <= 3 * S) {
 				double th = std::acos(std::min(1.0, std::fabs(dot(ax, v))));
-				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n)});
+				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false});
+				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
+				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
 			}
 		}
 		// ipoteza de punct: cerneală izolată și compactă (cel mult cât un cap), într-un spațiu al portativului, la dreapta unui
@@ -451,26 +417,18 @@ std::string contractJSON(const Page& P) {
 			}
 		}
 	}
-	// bucățile aceluiași simbol tăiat de rânduri moștenesc arcul: o bucată mică (≤ ½ S) fără clasă din grupa unei legături
-	{
-		std::vector<uint8_t> slurG(nc + 1, 0);
-		for (const Item& it : items) if (it.cls == "legătură") slurG[gfind(it.comp)] = 1;
-		for (Item& it : items) {
-			const Comp& c = C[it.comp];
-			if ((it.cls.empty() || it.cls == "ritm-posibil") && gn[gfind(it.comp)] > 1 && slurG[gfind(it.comp)] && c.e[1] - c.e[0] <= 0.5 * S && c.e[3] - c.e[2] <= 0.5 * S) it.cls = "legătură";
-		}
-	}
 	// cerneala neexplicată; cea numită de o ipoteză rămâne fără clasă (garda ipotezelor o judecă)
 	std::vector<uint8_t> hyp(nc + 1, 0);
 	for (const auto& kv : dots) for (const Dot& d : kv.second) hyp[d.comp] = 1;
 	for (const auto& f : flags) hyp[f.second] = 1;
 	// grupele de forme: același simbol al scribului de pe pagină (legătură simplă: alungire ±0.15, unghi ±15°, umplere
 	// ±0.15, mărime în raport ≤ 1.4); o grupă de cel puțin doi membri devine ipoteză de pauză cu durata necunoscută a grupei
-	// pauza de măsură: un bloc plin, culcat de-a lungul portativului (axa la ≤ 20° de rânduri), SINGURUL lucru dintre două
-	// bare vecine ale portativului (nicio tijă, niciun cap, niciun alt candidat); durata o dă Stratul 4 din măsură
+	// pauza de măsură: un bloc plin, culcat de-a lungul portativului (axa la ≤ 20° de rânduri), SINGURUL bloc dintre două
+	// bare vecine ale portativului (nicio tijă, niciun cap, niciun alt bloc; oriunde pe portativ, și înaintea primei tije:
+	// un portativ poate începe cu măsuri de pauză); durata o dă Stratul 4 din măsură
 	for (size_t i = 0; i < rc.size(); i++) {
 		RestC& r = rc[i];
-		if (hyp[r.comp] || r.th < 70 * PI / 180 || r.f < 0.7) continue;
+		if (hyp[r.comp] || !r.block) continue;
 		const auto& B = barsOn[r.staff];
 		size_t g = 0;
 		while (g < B.size() && B[g].first < r.u) g++;
@@ -479,7 +437,7 @@ std::string contractJSON(const Page& P) {
 		bool alone = true;
 		for (size_t h = 0; h < P.heads.size() && alone; h++) { double u = uOf(headSt[h], P.heads[h].c); if (headSt[h] == r.staff && u > ul && u < ur) alone = false; }
 		for (size_t t = 0; t < P.stems.size() && alone; t++) { double u = uOf(stemSt[t], P.stems[t].root); if (stemSt[t] == r.staff && u > ul && u < ur) alone = false; }
-		for (size_t j = 0; j < rc.size() && alone; j++) if (j != i && rc[j].staff == r.staff && rc[j].u > ul && rc[j].u < ur) alone = false;
+		for (size_t j = 0; j < rc.size() && alone; j++) if (j != i && rc[j].staff == r.staff && rc[j].u > ul && rc[j].u < ur && rc[j].block) alone = false;
 		if (alone) { r.bl = B[g - 1].second; r.br = B[g].second; items[r.item].cls = "pauză-de-măsură"; }
 	}
 	// legătură completă: două grupe se unesc doar dacă FIECARE pereche de membri e asemănătoare (fără lanțuri)
@@ -502,7 +460,29 @@ std::string contractJSON(const Page& P) {
 		cl.erase(cl.begin() + bb);
 	}
 	std::vector<int> restOf(nc + 1, -1);
-	for (size_t g = 0; g < cl.size(); g++) if (cl[g].size() >= 2) for (int i : cl[g]) { restOf[rc[i].comp] = (int)g; items[rc[i].item].cls = "pauză"; }
+	// (o grupă doar din cerneala dinaintea primei tije — cheile, cifrele metrului de pe fiecare portativ — nu e o pauză: forma
+	// trebuie să apară și în corpul unui portativ)
+	for (size_t g = 0; g < cl.size(); g++) {
+		bool body = false;
+		for (int i : cl[g]) body = body || !rc[i].early;
+		if (cl[g].size() >= 2 && body) for (int i : cl[g]) { restOf[rc[i].comp] = (int)g; items[rc[i].item].cls = "pauză"; }
+	}
+	// preambulul portativului (ordinea pe portativ: cheia, armura, metrul vin înaintea oricărui eveniment): cerneala liberă
+	// a portativului care se termină înaintea primului eveniment citit al lui (o tijă, un cap, o pauză) nu poartă durată
+	{
+		std::vector<double> first(F.size(), 1e18);
+		for (size_t h = 0; h < P.heads.size(); h++) first[headSt[h]] = std::min(first[headSt[h]], uOf(headSt[h], P.heads[h].c) - (P.heads[h].a + P.heads[h].ring) / S);
+		for (size_t t = 0; t < P.stems.size(); t++) first[stemSt[t]] = std::min(first[stemSt[t]], uOf(stemSt[t], P.stems[t].root));
+		for (const RestC& r : rc) if (r.bl >= 0 || restOf[r.comp] >= 0) first[r.staff] = std::min(first[r.staff], r.u - 0.5 * r.sz / S);
+		for (Item& it : items) {
+			if (hyp[it.comp] || !(it.cls.empty() || it.cls == "candidat-tijă" || it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "alterație")) continue;
+			const Comp& c = C[it.comp];
+			int k = locate(c.m.mean());
+			double ur = -1e18;
+			for (Pt q : {Pt{(double)c.x0, (double)c.y0}, Pt{(double)c.x1, (double)c.y0}, Pt{(double)c.x0, (double)c.y1}, Pt{(double)c.x1, (double)c.y1}}) ur = std::max(ur, uOf(k, q));
+			if (!c.touch[R_ROW].empty() && c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && ur < first[k]) it.cls = "preambul";
+		}
+	}
 	std::vector<uint8_t> isStroke(nc + 1, 0);
 	for (size_t q = 0; q < items.size(); q++) {
 		const Item& it = items[q];
