@@ -2108,6 +2108,7 @@ Out build(const lines::Result& R) {
 		std::vector<size_t> grp(uz.size());
 		std::vector<std::vector<int>> grpOwners(uz.size());
 		std::vector<char> grpHead(uz.size(), 0);
+		std::vector<std::vector<int>> grpHeads(uz.size()); // capetele (ieșirii) atinse de grup
 		{
 			std::unordered_map<int, size_t> candOf;
 			for (size_t i = 0; i < uz.size(); i++) { grp[i] = i; if (!uz[i].o.get("class") && !T.strokes[uz[i].z].closed) candOf[uz[i].z] = i; }
@@ -2120,9 +2121,9 @@ Out build(const lines::Result& R) {
 				const size_t r = root(kv.second);
 				for (int n : T.strokes[kv.first].nodes) {
 					for (int y : T.strokesAt[n]) if (y != kv.first && identified(y)) addU(grpOwners[r], y);
-					for (int m : gN[n].masses) if (headOfM.count(m)) grpHead[r] = 1;
+					for (int m : gN[n].masses) if (headOfM.count(m)) { grpHead[r] = 1; for (int h : headOfM[m]) addU(grpHeads[r], h); }
 				}
-				if (!uz[kv.second].heads.empty()) grpHead[r] = 1;
+				if (!uz[kv.second].heads.empty()) { grpHead[r] = 1; for (int h : uz[kv.second].heads) addU(grpHeads[r], h); }
 			}
 			for (size_t i = 0; i < uz.size(); i++) grp[i] = root(i);
 		}
@@ -2134,10 +2135,22 @@ Out build(const lines::Result& R) {
 				if (S0.closed) continue;
 				const std::vector<int>& owners = grpOwners[grp[ui]];
 				if (owners.empty() && !grpHead[grp[ui]]) continue;
+				// (conturul capului) un punct e al capului atins dacă stă la cel mult a + b de centrul lui (semiaxele capului,
+				// mărimea lui proprie): bucla ori ciotul de pe marginea unui cap plin mâzgălit în grabă — numai pentru un grup
+				// care nu atinge nicio tijă ori grindă (cerneala de lângă tijă poate fi a doua grindă ori un steag)
+				auto nearHead = [&](double x, double y) {
+					if (!owners.empty()) return false; // doar conturul curat: grupul nu atinge nicio tijă ori grindă
+					for (int h : grpHeads[grp[ui]]) {
+						const OHead& Hd = G.heads[h];
+						const double Sk = Hd.staff >= 0 && Hd.staff < (int)staves.size() ? staves[Hd.staff].S : 0, r = (Hd.size0 + Hd.size1) / 2 * Sk;
+						if (r > 0 && (x - Hd.x) * (x - Hd.x) + (y - Hd.y) * (y - Hd.y) <= r * r) return true;
+					}
+					return false;
+				};
 				bool all = true;
 				for (int e : S0.edges) {
 					for (const auto& q : gE[e].points) {
-						bool in = inHeadMass(q[0], q[1]);
+						bool in = inHeadMass(q[0], q[1]) || nearHead(q[0], q[1]);
 						for (int z : owners) if (!in && nearBody(z, q[0], q[1])) in = true;
 						if (!in) { all = false; break; }
 					}
@@ -2380,7 +2393,14 @@ Out build(const lines::Result& R) {
 			for (size_t ci = 0; ci < cls.size(); ci++) {
 				const Cl& c = cls[ci];
 				if (c.sc.empty() || !c.heads.empty() || !c.beams.empty() || !c.bars.empty() || c.stems.size() != 1) continue;
+				// (pata) un cluster prins de tijă printr-o masă e cerneală topită chiar pe vârf: câte steaguri / grinzi stau în ea
+				// nu se citește din prinderi (două grinzi topite se prind într-un singur nod) — nu se propune; rămâne neexplicat
 				const int sid = c.stems[0];
+				{
+					bool fused = false;
+					for (const auto& x : c.sc) for (int m : T.g->nodes[x.node].masses) if (contains(c.masses, m)) fused = true;
+					if (fused) continue;
+				}
 				const auto fs = istem.find(sid);
 				if (fs == istem.end() || !eligible(*fs->second)) continue;
 				bool fp = true;
