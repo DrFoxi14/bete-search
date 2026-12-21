@@ -108,10 +108,12 @@ function evalPage(page, R) {
 	// atinge un nod steag MuNG
 	const G = R.relations || { signals: [], unexplained: [] };
 	const boxOf = new Map(G.unexplained.map((u) => [u.kind + ':' + u.id, u.box]));
-	const sym = (kind, okCls, center) => {
+	// (faptele: elementele cu clasa „punct” / „steag” — punctul / steagul citit în durata tijei — se numără la fel)
+	const sym = (kind, okCls, center, fact) => {
 		const gtN = gt.nodes.filter((n) => okCls(n.cls)), used = new Set();
 		let n = 0, tp = 0;
-		for (const s of G.signals.filter((x) => x.kind === kind)) for (const it of s.items) {
+		const items = G.signals.filter((x) => x.kind === kind).flatMap((s) => s.items).concat(G.unexplained.filter((u) => u.class === fact));
+		for (const it of items) {
 			const b = boxOf.get(it.kind + ':' + it.id);
 			if (!b) continue;
 			n++;
@@ -122,8 +124,8 @@ function evalPage(page, R) {
 		}
 		return { gt: gtN.length, idsr: n, found: tp, fp: n - tp, fpSrc: {} };
 	};
-	const dots = sym('punct-ambiguu', (c) => c === 'augmentationDot', true);
-	const flags = sym('steag-ambiguu', (c) => /^flag/.test(c), false);
+	const dots = sym('punct-ambiguu', (c) => c === 'augmentationDot', true, 'punct');
+	const flags = sym('steag-ambiguu', (c) => /^flag/.test(c), false, 'steag');
 	return { page, S: R.calib.S, w: R.calib.w, ms: R.ms.total, staves, heads, stems, beams, bars, dots, flags, resid: R.residual.px, ink: R.residual.inkPx };
 }
 

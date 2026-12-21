@@ -322,6 +322,7 @@ std::string contractJSON(const Page& P) {
 	std::vector<std::pair<int, int>> flags; // (tija, componenta)
 	std::vector<int> flagK(P.stems.size(), 0);
 	std::vector<int> compId(nc + 1, -1);
+	std::vector<uint8_t> edge(nc + 1, 0); // punctele / steagurile de frontieră: rămân ipoteze
 	for (int L = 1; L <= nc; L++) {
 		Comp c = C[L];
 		if (c.ma.n < 0.5 * w * w) continue;
@@ -422,14 +423,17 @@ std::string contractJSON(const Page& P) {
 				locate(P.heads[h].c, nullptr, &hp);
 				if (du > 0 && du <= 1.5 && std::fabs(hp - pos) <= 0.5) place = false;
 			}
-			if (place && c.m.n >= 0.5 * headArea && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3 * S && e2 <= 3 * S) {
-				double th = std::acos(std::min(1.0, std::fabs(dot(ax, v))));
+			// (o singură linie — lungă cât de cinci ori grosimea ei: tija unei note ratate, linia suplimentară, legătura de
+			// prelungire — nu e o pauză; nici bucata de arc: o trăsătură cât penița, culcată peste direcția tijelor)
+			const double th = std::acos(std::min(1.0, std::fabs(dot(ax, v))));
+			const bool line = std::sqrt(l2 / std::max(1e-9, l1)) < 0.2, arc = 2 * c.dc <= 1.6 * w && th >= 40 * PI / 180;
+			if (place && !line && !arc && c.m.n >= 0.5 * headArea && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3 * S && e2 <= 3 * S) {
 				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false, -1, -1, pos});
 				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
 				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
 			}
 		}
-		if (dh >= 0) dots[P.heads[dh].stem].push_back({L, dh});
+		if (dh >= 0) { dots[P.heads[dh].stem].push_back({L, dh}); edge[L] = weak; } // (frontiera: punctul aproape tot în banda unui rând)
 		// ipoteza de steag: cerneala atinge doar o tijă fără grinzi, doar la vârful ei liber, și stă de partea dreaptă a tijei
 		// (în ordinea u); atârnă de-a lungul tijei (≥ ¼ S) și nu e mai lată decât un cap și ceva (≤ 1.2 S: o bucată de grindă,
 		// o linie suplimentară ori o legătură sunt late și plate); k = câte trăsături ale ei taie o paralelă la tijă la ½ S
@@ -447,6 +451,7 @@ std::string contractJSON(const Page& P) {
 		}
 		if (fs >= 0) {
 			int s = fs;
+			edge[L] = c.touch[R_STEM].empty(); // (frontiera: steagul desprins de tijă)
 			const Stem& stm = P.stems[s];
 			if (stemBeams[s].empty() && !flagK[s] && uOf(stemSt[s], ctr) > uOf(stemSt[s], stm.tip)) {
 				Pt u = (stm.root - stm.tip) * (1 / norm(stm.root - stm.tip)), side = P.d0;
@@ -625,6 +630,19 @@ std::string contractJSON(const Page& P) {
 		return !headLike && !restLike && it.cls != "candidat-tijă";
 	};
 	for (Item& it : items) if (!hyp[it.comp] && (it.cls.empty() || it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "candidat-tijă") && slotFree(it)) it.cls = "neritmic";
+	// faptele de ritm: un punct clar în slotul capului, un steag clar la vârful liber al tijei — intră în durata tijei
+	// (obligatorii în ecuație); doar cazurile de frontieră rămân ipoteze
+	std::vector<uint8_t> dotFact(P.stems.size(), 0), flagFact(P.stems.size(), 0);
+	{
+		std::vector<int> itemOf(nc + 1, -1);
+		for (size_t q = 0; q < items.size(); q++) itemOf[items[q].comp] = (int)q;
+		for (const auto& kv : dots) {
+			bool clear = true;
+			for (const Dot& d : kv.second) clear = clear && !edge[d.comp];
+			if (clear) for (const Dot& d : kv.second) { dotFact[kv.first] = 1; hyp[d.comp] = 0; if (itemOf[d.comp] >= 0) items[itemOf[d.comp]].cls = "punct"; }
+		}
+		for (const auto& f : flags) if (!edge[f.second]) { flagFact[f.first] = 1; hyp[f.second] = 0; if (itemOf[f.second] >= 0) items[itemOf[f.second]].cls = "steag"; }
+	}
 	std::vector<uint8_t> isStroke(nc + 1, 0);
 	for (size_t q = 0; q < items.size(); q++) {
 		const Item& it = items[q];
@@ -638,6 +656,7 @@ std::string contractJSON(const Page& P) {
 	// semnalele ipotezelor (Valul 1): punct-ambiguu pe tija capului; steag-ambiguu cu citirea tijei declarată
 	bool firstSg = true;
 	for (const auto& kv : dots) {
+		if (dotFact[kv.first]) continue;
 		std::vector<int> hs, its;
 		for (const Dot& d : kv.second) { if (std::find(hs.begin(), hs.end(), d.head) == hs.end()) hs.push_back(d.head); its.push_back(compId[d.comp]); }
 		if (!firstSg) sg.raw(",");
@@ -647,6 +666,7 @@ std::string contractJSON(const Page& P) {
 		sg.raw("]}");
 	}
 	for (const auto& f : flags) {
+		if (flagFact[f.first]) continue;
 		if (!firstSg) sg.raw(",");
 		firstSg = false;
 		sg.raw("{").key("kind").raw("\"steag-ambiguu\",").key("stems").ints({f.first}).raw(",").key("heads").ints(P.stems[f.first].heads).raw(",").key("flags").i(flagK[f.first]);
@@ -740,8 +760,10 @@ std::string contractJSON(const Page& P) {
 		const Stem& st = P.stems[s];
 		if (s) j.raw(",");
 		j.raw("{").key("id").i((long)s).raw(",").key("staff").i(stemSt[s]).raw(",").key("u").num(uOf(stemSt[s], st.root)).raw(",").key("dir").raw(st.dir > 0 ? "\"sus\"" : "\"jos\"").raw(",");
-		j.key("heads").ints(st.heads).raw(",").key("beams").ints(stemBeams[s]).raw(",").key("beamCount").i(beamCount[s]).raw(",").key("alternatives").raw("[");
-		if (flagK[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
+		j.key("heads").ints(st.heads).raw(",").key("beams").ints(stemBeams[s]).raw(",").key("beamCount").i(beamCount[s] + (flagFact[s] ? flagK[s] : 0)).raw(",");
+		if (dotFact[s]) j.key("dots").i(1).raw(",");
+		j.key("alternatives").raw("[");
+		if (flagK[s] && !flagFact[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
 		if (fusedAlt[s]) j.raw("{").key("beamCount").i(fusedAlt[s]).raw("}");
 		j.raw("],").key("x1").num(st.tip.x).raw(",").key("y1").num(st.tip.y).raw(",").key("x2").num(st.root.x).raw(",").key("y2").num(st.root.y).raw("}");
 	}

@@ -88,6 +88,7 @@ struct IStem {
 	std::vector<int> heads, beams; int beamCount = 0;
 	std::vector<int> altBeamCounts;   // alternatives[].beamCount (ambiguitatea expusă de Stratul 3; „p” e ignorat), afară de cele cu source "steag"
 	int flagAlt = -1;                 // (Valul 1) alternatives[] cu source "steag": beamCount-ul citirii cu steaguri (−1 = niciuna)
+	int dots = 0;                     // (engine2) punctele de prelungire FAPT ale tijei (cerneala clară în slotul capului): × (2 − 2^−dots)
 };
 struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; }; // pos: treapta pe portativ (opțională)
 // (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și

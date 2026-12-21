@@ -91,6 +91,7 @@ Event stemEvent(const IStem& s, const std::vector<int>& vars, int altBit, const 
 	if (altBit >= 0) e.concurrent = vars[(size_t)altBit];
 	if (hb.flagBit >= 0) e.flags = hb.flags;
 	if (hb.dotBit >= 0) e.dots = hb.dots;
+	if (s.dots > 0) e.dots = s.dots; // (engine2) punctul FAPT: fără variabilă, în fiecare citire
 	unsigned long long grindMask = 0;
 	for (size_t k = 0; k < vars.size(); k++) if ((int)k != altBit && (int)k != hb.flagBit && (int)k != hb.dotBit) grindMask |= 1ull << k;
 	if (s.heads.empty()) addWhy(e, "tijă-fără-cap");
@@ -129,8 +130,8 @@ Event stemEvent(const IStem& s, const std::vector<int>& vars, int altBit, const 
 				if (hb.flagBit >= 0) ks.push_back(s.beamCount + (((beta >> hb.flagBit) & 1u) ? hb.flags : 0));
 				else if (grindMask) { const int k = s.beamCount + __builtin_popcountll((unsigned long long)beta & grindMask); if (allowed.count(k)) ks.push_back(k); }
 				else ks.assign(allowed.begin(), allowed.end());
-				const bool dotted = hb.dotBit >= 0 && ((beta >> hb.dotBit) & 1u);
-				const Rat dotF = dotted ? Rat(2) - Rat::pow2neg(hb.dots) : Rat(1);
+				const bool dotted = s.dots > 0 || (hb.dotBit >= 0 && ((beta >> hb.dotBit) & 1u));
+				const Rat dotF = dotted ? Rat(2) - Rat::pow2neg(s.dots > 0 ? s.dots : hb.dots) : Rat(1);
 				DurMap acc;
 				for (int k : ks) for (const auto& kv : chordReadings(s, k, headById)) put(acc, dotted ? kv.second.dur * dotF : kv.second.dur, kv.second.flag);
 				for (const auto& kv : acc) rs.push_back(Reading{kv.second.dur * factor, kv.second.flag});
@@ -351,31 +352,34 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 	//     comune grupei, patru citiri: ¼, ½, 1, 2 pătrimi. Ecuațiile tuturor măsurilor-martor ale grupei aleg împreună
 	//     (rezolvat-prin-ecuație, niciodată „dovedit”); nicio formă nu dă durata. Cerneala care nu e o pauză nu are nicio
 	//     citire: măsurile ei se contrazic și nu afirmă nimic. Strat: 4.
-	std::map<int, std::pair<int, int>> groupVars;
+	std::map<int, std::vector<int>> groupVars;
 	for (size_t si = 0; si < in.signals.size(); si++) {
 		const ISignal& sg = in.signals[si];
 		if (sg.kind != "pauză-ipoteză") continue;
 		auto gv = groupVars.find(sg.restGroup);
+		// (engine2) a treia variabilă: „nimic” — semne de aceeași formă care nu poartă durată (alterații, litere, bucăți de
+		// arc): citirea 0, aleasă doar de votul paginii (solve.cpp), ca orice durată a grupei
 		if (gv == groupVars.end()) {
-			int ids[2];
-			for (int k = 0; k < 2; k++) {
+			int ids[3];
+			for (int k = 0; k < 3; k++) {
 				Var v;
 				v.id = (int)o.vars.size(); v.kind = "pauză-ipoteză"; v.signal = (int)si;
 				const std::string g = "pauza grupei " + std::to_string(sg.restGroup) + ": ";
-				v.labels = k == 0 ? std::vector<std::string>{g + "¼ sau 1", g + "½ sau 2"} : std::vector<std::string>{g + "¼ sau ½", g + "1 sau 2"};
+				v.labels = k == 0 ? std::vector<std::string>{g + "¼ sau 1", g + "½ sau 2"} : k == 1 ? std::vector<std::string>{g + "¼ sau ½", g + "1 sau 2"} : std::vector<std::string>{g + "o pauză", g + "nimic (fără durată)"};
 				ids[k] = v.id;
 				o.vars.push_back(std::move(v));
 			}
-			gv = groupVars.emplace(sg.restGroup, std::make_pair(ids[0], ids[1])).first;
+			gv = groupVars.emplace(sg.restGroup, std::vector<int>{ids[0], ids[1], ids[2]}).first;
 		}
 		Event e;
 		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
-		e.vars = {gv->second.first, gv->second.second};
+		e.vars = gv->second;
 		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
+		e.byBeta.push_back({Reading{Rat(0), false}}); // (bitul 2: nimic, doar cu ceilalți doi la 0)
+		for (int k = 5; k < 8; k++) e.byBeta.push_back({});
 		addSrc(e, "pauză-ipoteză");
 		e.readable = true;
-		o.vars[(size_t)gv->second.first].events.push_back(e.id);
-		o.vars[(size_t)gv->second.second].events.push_back(e.id);
+		for (int v : gv->second) o.vars[(size_t)v].events.push_back(e.id);
 		o.events.push_back(std::move(e));
 	}
 

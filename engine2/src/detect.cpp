@@ -680,6 +680,59 @@ void findSymbols(Page& P) {
 		headOf[hi] = -1; segDir[si] = -segDir[si]; segHeads[si] = {(int)heads.size()};
 		headOf.push_back(si); heads.push_back(hf);
 	}
+	// acordul de liniuțe: o fâșie lungă cu cel mult un cap, cu liniuțe lipite de corp de aceeași parte, pe jumătatea dinspre
+	// rădăcină — capetele unui acord (fiecare: cerneala închisă la ≤ 1 S de locul lipirii, compactă ¼–0.9 S). Fără cap,
+	// partea dă sensul, după convenția scrisului (capetele în stânga tijei în sus, în dreapta tijei în jos), cel puțin două
+	// liniuțe, iar la vârf nicio pată (capul ratat al unei tije cu steaguri ar fi acolo)
+	{
+		std::vector<int> mk((size_t)P.W * P.H, 0); int stamp = 0;
+		for (int si = 0; si < (int)P.segs.size(); si++) {
+			const Seg& s = P.segs[si];
+			if (segHeads[si].size() > 1 || s.len < 1.5 * S || !clean(s)) continue;
+			const Pt u = (s.b - s.a) * (1 / s.len), nr{-u.y, u.x};
+			const double cap = 0.5 * s.w + 0.5 * w;
+			auto inCap = [&](Pt p) { double t = std::max(0.0, std::min(s.len, dot(p - s.a, u))); return norm(s.a + u * t - p) <= cap; };
+			const int seen = ++stamp; std::vector<std::pair<double, Head>> br; // (l, capul)
+			for (double t = 0; t <= s.len; t += 1) for (int sg = -1; sg <= 1; sg += 2) {
+				const Pt q0 = s.a + u * t + nr * (sg * (cap + 1));
+				const int x0 = (int)std::lround(q0.x), y0 = (int)std::lround(q0.y);
+				if (x0 < 0 || y0 < 0 || x0 >= P.W || y0 >= P.H || !P.closed[(size_t)y0 * P.W + x0] || mk[(size_t)y0 * P.W + x0] == seen) continue;
+				std::vector<int> st{y0 * P.W + x0};
+				Mom m; bool open = false;
+				for (mk[(size_t)st[0]] = seen; !st.empty();) {
+					const int id = st.back(), x = id % P.W, y = id / P.W;
+					st.pop_back(); m.add(x, y);
+					for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+						const int xx = x + dx, yy = y + dy;
+						if (xx < 0 || yy < 0 || xx >= P.W || yy >= P.H || mk[(size_t)yy * P.W + xx] == seen || !P.closed[(size_t)yy * P.W + xx] || inCap(Pt{(double)xx, (double)yy})) continue;
+						if (norm(Pt{(double)xx, (double)yy} - q0) > S) open = true; else { mk[(size_t)yy * P.W + xx] = seen; st.push_back(yy * P.W + xx); }
+					}
+				}
+				double q1, q2; Pt qa;
+				if (open || m.n < 0.25 * S * w) continue;
+				m.pca(q1, q2, qa);
+				Head h;
+				h.c = m.mean(); h.a = 2 * std::sqrt(q1); h.b = 2 * std::sqrt(q2); h.ang = std::atan2(qa.y, qa.x); h.area = m.n; h.dash = true;
+				const double l = -cross(u, h.c - s.a);
+				// (culcată pe rânduri: linia suplimentară, nu liniuța oblică a capului)
+				if (h.a >= 0.25 * S && h.a <= 0.9 * S && std::fabs(l) <= S && std::fabs(dot(qa, P.d0)) < 0.9) br.push_back({l, h});
+			}
+			int nl = 0, nrr = 0;
+			for (const auto& x : br) (x.first < 0 ? nl : nrr)++;
+			const int dir = segHeads[si].empty() ? (nl && nrr ? 0 : nl ? +1 : -1) : segDir[si];
+			Head tmp;
+			if (!dir || (segHeads[si].empty() && blobAt(s, -dir, false, tmp))) continue;
+			std::vector<Head> add;
+			for (const auto& x : br) {
+				bool keep = (x.first < 0) == (dir > 0) && std::fabs(dot(x.second.c - (dir > 0 ? s.b : s.a), u)) <= 0.5 * s.len;
+				for (int h : segHeads[si]) keep = keep && norm(heads[h].c - x.second.c) >= 0.4 * S;
+				if (keep) add.push_back(x.second);
+			}
+			if (add.size() + segHeads[si].size() < 2) continue;
+			segDir[si] = dir;
+			for (const Head& h : add) { headOf.push_back(si); segHeads[si].push_back((int)heads.size()); heads.push_back(h); }
+		}
+	}
 	// tijele: fâșiile cu cap; cele scurte sunt provizorii: rămân doar dacă le leagă o grindă. Scurt = sub 0.6 din mediana
 	// tijelor lungi ale scribului (≥ 1½ S), cel mult 1½ S: un scrib cu tije scurte le scurtează pe toate
 	std::vector<double> lens;
@@ -709,19 +762,27 @@ void findSymbols(Page& P) {
 			for (const Staff& st : P.staves) if (h.c.x >= st.x0 && h.c.x <= st.x1 && h.c.y >= st.yAt(0, h.c.x) - 2.5 * S && h.c.y <= st.yAt(4, h.c.x) + 2.5 * S) inStaff = true;
 			if (!inStaff || !wide) continue;
 			// (inelul notei întregi e închis: pe elipsa de lângă el, dincolo de cerneala inelului, cel mult o trăsătură îl atinge —
-			// o legătură; diezul și becarul au cavitatea între trăsături care trec mai departe, în două ori patru direcții)
-			int runs = 0, first = -1, prev = -1;
+			// o legătură; diezul și becarul au cavitatea între trăsături care trec mai departe, în două ori patru direcții;
+			// nota întreagă n-are tijă: nimic nu iese din inel pe direcția tijelor — doar linia suplimentară, lateral; bucla
+			// unei cifre, gaura becarului au trăsătura care pleacă în sus ori în jos)
+			int runs = 0, first = -1, prev = -1, vert = 0;
 			for (int k = 0; k < 72; k++) {
 				const double t = k * PI / 36, ca = std::cos(h.ang), sa = std::sin(h.ang);
 				const double ex = (h.a + 2 * w) * std::cos(t), ey = (h.b + 2 * w) * std::sin(t);
 				const int x = (int)std::lround(h.c.x + ex * ca - ey * sa), y = (int)std::lround(h.c.y + ex * sa + ey * ca);
 				const int on = x >= 0 && y >= 0 && x < P.W && y < P.H && P.inkNL[(size_t)y * P.W + x];
 				if (k == 0) first = on; else if (on && !prev) runs++;
+				const Pt off{ex * ca - ey * sa, ex * sa + ey * ca};
+				if (on && std::fabs(dot(off, P.d0)) <= 0.7 * norm(off)) { // (pe direcția tijelor, la ≥ 45° de rânduri, și continuă în afară
+					const Pt q = h.c + off + P.n0 * (dot(off, P.n0) > 0 ? 0.5 * S : -0.5 * S); // încă ½ S pe normală: o tijă, nu o linie suplimentară tangentă)
+					const int x2 = (int)std::lround(q.x), y2 = (int)std::lround(q.y);
+					if (x2 >= 0 && y2 >= 0 && x2 < P.W && y2 < P.H && P.inkNL[(size_t)y2 * P.W + x2]) vert = 1;
+				}
 				prev = on;
 			}
 			if (prev && !first) runs++;
 			if (runs == 0 && prev && first) runs = 1;
-			if (runs >= 3) continue;
+			if (runs >= 3 || vert) continue;
 		}
 		if (!h.hollow && h.stem >= 0 && h.peak > 0) peaks.push_back(h.peak);
 		newId[i] = (int)P.heads.size();
@@ -1136,7 +1197,7 @@ void findSymbols(Page& P) {
 	for (size_t i = 0; i < P.stems.size(); i++) {
 		bool off = !hasBeam[i] && !P.stems[i].heads.empty();
 		for (int h : P.stems[i].heads) off = off && offStaff(P.heads[h]);
-		off = off || (!hasBeam[i] && crossesStaff(P.stems[i].s));
+		off = off || (!hasBeam[i] && P.stems[i].heads.size() < 2 && crossesStaff(P.stems[i].s)); // (acordul trece prin portativ)
 		// (ordinea pe portativ: cheia se scrie prima, la începutul rândurilor — o fâșie fără grindă cuprinsă în primii 5 S ai
 		// portativului ei e o trăsătură a cheii, nu o notă)
 		if (!off && !hasBeam[i] && !P.stems[i].heads.empty()) {

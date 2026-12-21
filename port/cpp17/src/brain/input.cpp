@@ -105,6 +105,7 @@ In fromJSON(const JV& G) {
 		o.beams = intsOf(s, "beams", w);
 		o.beamCount = intOf(s, "beamCount", w);
 		if (o.beamCount < 0) bad(w + ".beamCount negativ");
+		if (s.get("dots")) { o.dots = intOf(s, "dots", w); if (o.dots < 0 || o.dots > 62) bad(w + ".dots trebuie să fie între 0 și 62"); }
 		const JV& al = arrOf(s, "alternatives", w);
 		for (size_t k = 0; k < al.a.size(); k++) {
 			const JV* bc = al.a[k].kind == JV::Obj ? al.a[k].get("beamCount") : nullptr;
@@ -430,8 +431,8 @@ In fromJSON(const JV& G) {
 			if (const JV* c = ux.a[i].get("class")) {
 				// (pauza de măsură) „pauză-de-măsură”: cerneala blocului numit de semnalul cu același nume (trăsătură ori masă) — explicată
 				// (pauza) „pauză”: cerneala simbolului numit de semnalul cu același nume (trăsătură ori masă) — explicată
-				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă" && c->s != "cap-posibil" && c->s != "pinten" && c->s != "pauză-de-măsură" && c->s != "pauză" && c->s != "legătură" && c->s != "alterație" && c->s != "ritm-posibil" && c->s != "preambul" && c->s != "neritmic" && c->s != "cap-de-acord")) bad(w + ".class trebuie să fie \"linie-suplimentară\", \"candidat-tijă\", \"cap-posibil\", \"pinten\", \"pauză-de-măsură\", \"pauză\", \"legătură\", \"alterație\", \"ritm-posibil\", \"preambul\", \"neritmic\" sau \"cap-de-acord\"");
-				if (c->s != "pauză-de-măsură" && c->s != "pauză" && c->s != "legătură" && c->s != "alterație" && c->s != "ritm-posibil" && c->s != "preambul" && c->s != "neritmic" && c->s != "cap-de-acord" && (c->s == "cap-posibil" ? u.source != U_MASS : u.source != U_STROKE)) bad(w + ": doar " + (c->s == "cap-posibil" ? "o masă poate fi cap posibil" : std::string("o trăsătură poate fi ") + (c->s == "candidat-tijă" ? "candidat de tijă" : c->s == "pinten" ? "pinten de tijă" : "linie suplimentară")));
+				if (c->kind != JV::Str || (c->s != "linie-suplimentară" && c->s != "candidat-tijă" && c->s != "cap-posibil" && c->s != "pinten" && c->s != "pauză-de-măsură" && c->s != "pauză" && c->s != "legătură" && c->s != "alterație" && c->s != "ritm-posibil" && c->s != "preambul" && c->s != "neritmic" && c->s != "cap-de-acord" && c->s != "steag" && c->s != "punct")) bad(w + ".class trebuie să fie \"linie-suplimentară\", \"candidat-tijă\", \"cap-posibil\", \"pinten\", \"pauză-de-măsură\", \"pauză\", \"legătură\", \"alterație\", \"ritm-posibil\", \"preambul\", \"neritmic\", \"cap-de-acord\", \"steag\" sau \"punct\"");
+				if (c->s != "pauză-de-măsură" && c->s != "pauză" && c->s != "legătură" && c->s != "alterație" && c->s != "ritm-posibil" && c->s != "preambul" && c->s != "neritmic" && c->s != "cap-de-acord" && c->s != "steag" && c->s != "punct" && (c->s == "cap-posibil" ? u.source != U_MASS : u.source != U_STROKE)) bad(w + ": doar " + (c->s == "cap-posibil" ? "o masă poate fi cap posibil" : std::string("o trăsătură poate fi ") + (c->s == "candidat-tijă" ? "candidat de tijă" : c->s == "pinten" ? "pinten de tijă" : "linie suplimentară")));
 				u.cls = c->s;
 				if (c->s == "linie-suplimentară") {
 					const std::vector<int> lh = intsOf(ux.a[i], "ledgerHeads", w);

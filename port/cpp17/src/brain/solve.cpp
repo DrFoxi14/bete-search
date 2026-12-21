@@ -77,7 +77,7 @@ bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.va
 // Două voci ale aceluiași sens nu se încrucișează: cât sună împreună, notele vocii de sus sunt mai sus. Variabilele (pauze-
 // ipoteză, puncte, steaguri, grinzi-ipoteză) se enumeră; valorile lor din explicații se întorc (sv) pentru cerneala ipotezelor.
 bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv, bool dry = false) {
-	if (!m.guests.empty() || m.events.empty() || m.vars.size() > 6) return false;
+	if (!m.guests.empty() || m.events.empty() || m.vars.size() > 9) return false;
 	for (int v : m.vars) { const std::string& k = o.vars[(size_t)v].kind; if (k != "pauză-ipoteză" && k != "punct-ambiguu" && k != "steag-ambiguu" && k != "grindă-ambiguă") return false; }
 	// (o pauză-ipoteză intră doar cu durata hotărâtă în altă parte — de soluțiile comune ale grupei ei: vocile nu aleg durata
 	// unei pauze, fiindcă o pauză pe care scribul n-a scris-o ar fi umplută de ea)
@@ -128,6 +128,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 		for (int i : ix) {
 			const Event* e = ev[(size_t)i];
 			if (dir && side[(size_t)i] != dir) continue;
+			if (dur[(size_t)i] == Rat(0)) continue; // (pauza-ipoteză citită „nimic”)
 			if (e->kind == "notă") notes++;
 			if (prev && e->kind == "notă" && (!dir || prev->dir == e->dir) && aligned(prev->stem, e->stem) && pd == dur[(size_t)i] && distinct(prev, e)) { mates++; continue; }
 			on.push_back({e->u, e->stem, sum, sum + dur[(size_t)i]});
@@ -163,6 +164,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 		std::vector<Unit> U;
 		for (int i : ix) {
 			const Event* e = ev[(size_t)i];
+			if (dur[(size_t)i] == Rat(0)) continue; // (pauza-ipoteză citită „nimic”)
 			double lo = 1e9, hi = -1e9;
 			for (int h : e->heads) { const IHead* p = hd.at(h); if (!p->hasPos) return false; lo = std::min(lo, p->pos); hi = std::max(hi, p->pos); }
 			if (e->kind == "notă" && !U.empty() && U.back().note && U.back().dir == e->dir && U.back().d == dur[(size_t)i] && aligned(U.back().stem, e->stem) && distinct(ev[(size_t)U.back().e.back()], e)) {
@@ -892,47 +894,72 @@ Out run(const In& in0, const Meter& meter) {
 	// măsuri și nu contrazice nicio măsură curată; atunci se aplică tuturor aparițiilor grupei
 	std::map<int, std::set<int>> forced;
 	{
-		std::set<std::pair<int, int>> pairs;
-		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") pairs.insert({e.vars[0], e.vars[1]});
-		for (bool again = true; again;) {
+		// (engine2) valorile grupei: c = 0..3 → ¼, ½, 1, 2 (biții 0, 1 ai primelor două variabile), c = 4 → nimic (bitul 2)
+		const auto bitsOf = [](int c, int k) { return c == 4 ? (k == 2 ? 1 : 0) : k == 2 ? 0 : (c >> k) & 1; };
+		std::set<std::vector<int>> groups;
+		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 3 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") groups.insert(e.vars);
+		for (bool again = M.source == "cerere"; again;) { // (doar sub metrul dat: sub unul dedus din măsuri, votul ar fi a doua deducție pe aceleași date)
 		again = false;
-		for (const auto& pr : pairs) {
-			if (forced.count(pr.first)) continue;
+		for (const auto& gr : groups) {
+			if (forced.count(gr[0])) continue;
 			std::set<int> ms;
-			for (int v : {pr.first, pr.second}) for (int mid : o.vars[(size_t)v].measures) ms.insert(mid);
-			int pick = -1, nPick = 0;
-			for (int c = 0; c < 4; c++) {
-				int nClose = 0, nContra = 0;
+			for (int v : gr) for (int mid : o.vars[(size_t)v].measures) ms.insert(mid);
+			// (o măsură pe care nicio valoare a grupei n-o închide e citită greșit în altă parte: nu discriminează între
+			// valori, nu e nici martor, nici contradicție; contradicția unei valori e o măsură pe care O ALTĂ valoare o închide)
+			std::map<int, std::vector<char>> clos;
+			for (int c = 0; c < 5; c++) {
 				for (int mid : ms) {
 					Measure& m = o.measures[(size_t)mid];
 					const ME& x = me[(size_t)mid];
 					bool dirty = false; // (cerneala neexplicată care nu e a unei ipoteze a măsurii: ipotezele le enumeră ecuația)
 					for (const auto& u : m.unexplained) dirty = dirty || ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.var < 0);
 					if (!closedM(m) || !x.countable || !Tof(m) || dirty || x.sol.empty()) continue;
-					const size_t ka = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.first) - m.vars.begin()), kb = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.second) - m.vars.begin());
-					if (ka == m.vars.size() || kb == m.vars.size()) continue;
+					size_t kb[3];
+					for (int k = 0; k < 3; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
+					if (kb[0] == m.vars.size()) continue;
 					bool closes = false;
-					for (uint32_t b = 0; b < x.sol.size() && !closes; b++) closes = (int)((b >> ka) & 1u) == (c & 1) && (int)((b >> kb) & 1u) == (c >> 1) && !x.sol[b].all.isZero();
+					for (uint32_t b = 0; b < x.sol.size() && !closes; b++) {
+						bool fit = !x.sol[b].all.isZero();
+						for (int k = 0; k < 3 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(c, k);
+						closes = fit;
+					}
 					if (!closes) {
 						std::map<int, std::set<int>> vo = forced, sv;
-						vo[pr.first] = {c & 1}; vo[pr.second] = {c >> 1};
+						for (int k = 0; k < 3; k++) vo[gr[(size_t)k]] = {bitsOf(c, k)};
 						bool bv = false;
 						try { closes = simultaneous(in0, o, m, *Tof(m), vo, bv, sv, true); } catch (...) { closes = false; }
 					}
-					(closes ? nClose : nContra)++;
+					clos[mid].resize(5, 0);
+					clos[mid][(size_t)c] = closes;
+				}
+			}
+			int pick = -1, nPick = 0;
+			for (int c = 0; c < 5; c++) {
+				int nClose = 0, nContra = 0;
+				for (const auto& kv : clos) {
+					int any = 0;
+					for (char f : kv.second) any += f;
+					if (kv.second[(size_t)c]) nClose++;
+					else if (any) nContra++;
 				}
 				if (nClose >= 2 && nContra == 0) { pick = c; nPick++; }
 			}
 			if (nPick != 1) continue;
-			forced[pr.first] = {pick & 1}; forced[pr.second] = {pick >> 1};
+			for (int k = 0; k < 3; k++) forced[gr[(size_t)k]] = {bitsOf(pick, k)};
 			again = true;
 			for (int mid : ms) {
 				Measure& m = o.measures[(size_t)mid];
 				ME& x = me[(size_t)mid];
-				const size_t ka = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.first) - m.vars.begin()), kb = (size_t)(std::find(m.vars.begin(), m.vars.end(), pr.second) - m.vars.begin());
-				if (!x.countable || ka == m.vars.size() || kb == m.vars.size()) continue;
+				size_t kb[3];
+				for (int k = 0; k < 3; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
+				if (!x.countable || kb[0] == m.vars.size()) continue;
 				x.own = Cnt();
-				for (uint32_t b = 0; b < x.sol.size(); b++) { if ((int)((b >> ka) & 1u) != (pick & 1) || (int)((b >> kb) & 1u) != (pick >> 1)) x.sol[b] = Cnt(); addCnt(x.own, x.sol[b]); }
+				for (uint32_t b = 0; b < x.sol.size(); b++) {
+					bool fit = true;
+					for (int k = 0; k < 3 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(pick, k);
+					if (!fit) x.sol[b] = Cnt();
+					addCnt(x.own, x.sol[b]);
+				}
 			}
 		}
 		}
