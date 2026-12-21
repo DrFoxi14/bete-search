@@ -894,10 +894,10 @@ Out run(const In& in0, const Meter& meter) {
 	// măsuri și nu contrazice nicio măsură curată; atunci se aplică tuturor aparițiilor grupei
 	std::map<int, std::set<int>> forced;
 	{
-		// (engine2) valorile grupei: c = 0..3 → ¼, ½, 1, 2 (biții 0, 1 ai primelor două variabile), c = 4 → nimic (bitul 2)
-		const auto bitsOf = [](int c, int k) { return c == 4 ? (k == 2 ? 1 : 0) : k == 2 ? 0 : (c >> k) & 1; };
+		// (engine2) valorile grupei: c = 0..3 → ¼, ½, 1, 2 (biții 0, 1 ai celor două variabile)
+		const auto bitsOf = [](int c, int k) { return (c >> k) & 1; };
 		std::set<std::vector<int>> groups;
-		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 3 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") groups.insert(e.vars);
+		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") groups.insert(e.vars);
 		for (bool again = M.source == "cerere"; again;) { // (doar sub metrul dat: sub unul dedus din măsuri, votul ar fi a doua deducție pe aceleași date)
 		again = false;
 		for (const auto& gr : groups) {
@@ -907,34 +907,42 @@ Out run(const In& in0, const Meter& meter) {
 			// (o măsură pe care nicio valoare a grupei n-o închide e citită greșit în altă parte: nu discriminează între
 			// valori, nu e nici martor, nici contradicție; contradicția unei valori e o măsură pe care O ALTĂ valoare o închide)
 			std::map<int, std::vector<char>> clos;
-			for (int c = 0; c < 5; c++) {
+			for (int c = 0; c < 4; c++) {
 				for (int mid : ms) {
 					Measure& m = o.measures[(size_t)mid];
 					const ME& x = me[(size_t)mid];
 					bool dirty = false; // (cerneala neexplicată care nu e a unei ipoteze a măsurii: ipotezele le enumeră ecuația)
 					for (const auto& u : m.unexplained) dirty = dirty || ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.var < 0);
 					if (!closedM(m) || !x.countable || !Tof(m) || dirty || x.sol.empty()) continue;
-					size_t kb[3];
-					for (int k = 0; k < 3; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
+					size_t kb[2];
+					for (int k = 0; k < 2; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
 					if (kb[0] == m.vars.size()) continue;
 					bool closes = false;
 					for (uint32_t b = 0; b < x.sol.size() && !closes; b++) {
 						bool fit = !x.sol[b].all.isZero();
-						for (int k = 0; k < 3 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(c, k);
+						for (int k = 0; k < 2 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(c, k);
 						closes = fit;
 					}
 					if (!closes) {
-						std::map<int, std::set<int>> vo = forced, sv;
-						for (int k = 0; k < 3; k++) vo[gr[(size_t)k]] = {bitsOf(c, k)};
-						bool bv = false;
-						try { closes = simultaneous(in0, o, m, *Tof(m), vo, bv, sv, true); } catch (...) { closes = false; }
+						// (celelalte grupe nehotărâte ale măsurii se încearcă împreună cu ea: măsura se închide cu c dacă o valoare a lor
+						// o închide — o pauză nu se hotărăște singură când lângă ea stă pauza altei grupe, în altă voce)
+						std::vector<std::vector<int>> oth;
+						for (const auto& g2 : groups) if (g2 != gr && !forced.count(g2[0]) && std::find(m.vars.begin(), m.vars.end(), g2[0]) != m.vars.end()) oth.push_back(g2);
+						if (oth.size() > 2) oth.clear();
+						for (int combo = 0; combo < (1 << (2 * (int)oth.size())) && !closes; combo++) {
+							std::map<int, std::set<int>> vo = forced, sv;
+							for (int k = 0; k < 2; k++) vo[gr[(size_t)k]] = {bitsOf(c, k)};
+							for (size_t q = 0; q < oth.size(); q++) for (int k = 0; k < 2; k++) vo[oth[q][(size_t)k]] = {bitsOf((combo >> (2 * q)) & 3, k)};
+							bool bv = false;
+							try { closes = simultaneous(in0, o, m, *Tof(m), vo, bv, sv, true); } catch (...) { closes = false; }
+						}
 					}
-					clos[mid].resize(5, 0);
+					clos[mid].resize(4, 0);
 					clos[mid][(size_t)c] = closes;
 				}
 			}
 			int pick = -1, nPick = 0;
-			for (int c = 0; c < 5; c++) {
+			for (int c = 0; c < 4; c++) {
 				int nClose = 0, nContra = 0;
 				for (const auto& kv : clos) {
 					int any = 0;
@@ -942,21 +950,21 @@ Out run(const In& in0, const Meter& meter) {
 					if (kv.second[(size_t)c]) nClose++;
 					else if (any) nContra++;
 				}
-				if (nClose >= 2 && nContra == 0) { pick = c; nPick++; }
+				if (nClose >= 2 && nClose >= 2 * nContra) { pick = c; nPick++; }
 			}
 			if (nPick != 1) continue;
-			for (int k = 0; k < 3; k++) forced[gr[(size_t)k]] = {bitsOf(pick, k)};
+			for (int k = 0; k < 2; k++) forced[gr[(size_t)k]] = {bitsOf(pick, k)};
 			again = true;
 			for (int mid : ms) {
 				Measure& m = o.measures[(size_t)mid];
 				ME& x = me[(size_t)mid];
-				size_t kb[3];
-				for (int k = 0; k < 3; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
+				size_t kb[2];
+				for (int k = 0; k < 2; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
 				if (!x.countable || kb[0] == m.vars.size()) continue;
 				x.own = Cnt();
 				for (uint32_t b = 0; b < x.sol.size(); b++) {
 					bool fit = true;
-					for (int k = 0; k < 3 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(pick, k);
+					for (int k = 0; k < 2 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(pick, k);
 					if (!fit) x.sol[b] = Cnt();
 					addCnt(x.own, x.sol[b]);
 				}
@@ -1115,7 +1123,8 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
 		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") { const auto f = J.varOptions.find(vv); if (f == J.varOptions.end() || f->second.size() != 1) return true; } return false; }())
-			|| (v == "ambiguu" && in0.strict))) rule = "b5"; // (engine2) o pauză-ipoteză nehotărâtă de pagină într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât
+			|| (v == "ambiguu" && in0.strict) || (v == "parțială" && in0.strict && (m.staff != 0 || m.index != 0))
+			|| (in0.strict && M.source != "cerere" && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }()))) rule = "b5"; // (engine2) o pauză-ipoteză nehotărâtă de pagină într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât; o lipsă într-o măsură deschisă e anacruză doar la începutul piesei (altundeva e o citire ratată); sub un metru dedus, durata unei grupe de pauze nu se hotărăște (ar fi a doua deducție pe aceleași date)
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată

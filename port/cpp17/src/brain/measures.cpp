@@ -357,26 +357,22 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		const ISignal& sg = in.signals[si];
 		if (sg.kind != "pauză-ipoteză") continue;
 		auto gv = groupVars.find(sg.restGroup);
-		// (engine2) a treia variabilă: „nimic” — semne de aceeași formă care nu poartă durată (alterații, litere, bucăți de
-		// arc): citirea 0, aleasă doar de votul paginii (solve.cpp), ca orice durată a grupei
 		if (gv == groupVars.end()) {
-			int ids[3];
-			for (int k = 0; k < 3; k++) {
+			int ids[2];
+			for (int k = 0; k < 2; k++) {
 				Var v;
 				v.id = (int)o.vars.size(); v.kind = "pauză-ipoteză"; v.signal = (int)si;
 				const std::string g = "pauza grupei " + std::to_string(sg.restGroup) + ": ";
-				v.labels = k == 0 ? std::vector<std::string>{g + "¼ sau 1", g + "½ sau 2"} : k == 1 ? std::vector<std::string>{g + "¼ sau ½", g + "1 sau 2"} : std::vector<std::string>{g + "o pauză", g + "nimic (fără durată)"};
+				v.labels = k == 0 ? std::vector<std::string>{g + "¼ sau 1", g + "½ sau 2"} : std::vector<std::string>{g + "¼ sau ½", g + "1 sau 2"};
 				ids[k] = v.id;
 				o.vars.push_back(std::move(v));
 			}
-			gv = groupVars.emplace(sg.restGroup, std::vector<int>{ids[0], ids[1], ids[2]}).first;
+			gv = groupVars.emplace(sg.restGroup, std::vector<int>{ids[0], ids[1]}).first;
 		}
 		Event e;
 		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
 		e.vars = gv->second;
 		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
-		e.byBeta.push_back({Reading{Rat(0), false}}); // (bitul 2: nimic, doar cu ceilalți doi la 0)
-		for (int k = 5; k < 8; k++) e.byBeta.push_back({});
 		addSrc(e, "pauză-ipoteză");
 		e.readable = true;
 		for (int v : gv->second) o.vars[(size_t)v].events.push_back(e.id);

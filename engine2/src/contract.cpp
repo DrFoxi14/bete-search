@@ -6,6 +6,7 @@
    se propun doar ipoteze (punctul de prelungire, steagul), niciodată fapte: ecuația măsurii le judecă.
    Geometria intră în Stratul 4 doar ca ordine: u = poziția pe direcția portativului, în S. */
 #include "core.hpp"
+#include <bitset>
 #include <cstdio>
 #include <map>
 
@@ -242,7 +243,7 @@ std::string contractJSON(const Page& P) {
 	// alterația: cerneală liberă (nu atinge nicio tijă), cât o alterație (½–3½ S de-a lungul tijelor, 0.4–1½ S de-a
 	// curmezișul: nu un punct, nu o așchie de linie ori de bară), întinsă peste treapta unui cap cu tijă și în stânga lui, la ≤ 2 S
 	auto accidental = [&](int k, Pt ctr, double pos, double e1, double e2) {
-		if (e1 > 3.5 * S || e2 > 1.5 * S || e1 < 0.5 * S || e2 < 0.4 * S) return false;
+		if (e1 > 3.5 * S || e2 > 2.5 * S || e1 < 0.5 * S || e2 < 0.4 * S) return false; // (diezul grăbit e lat cât două spații)
 		const double uc = uOf(k, ctr);
 		for (size_t h = 0; h < P.heads.size(); h++) {
 			if (headSt[h] != k || P.heads[h].stem < 0) continue;
@@ -313,7 +314,7 @@ std::string contractJSON(const Page& P) {
 	std::vector<double> ha;
 	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
 	const double headArea = ha.empty() ? 0.5 * S * S : median(ha);
-	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; double pos = 2; };
+	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; double pos = 2, hs = 0, ws = 0; uint64_t g = 0; bool acc = false; };
 	std::vector<RestC> rc;
 	std::vector<double> firstU(F.size(), 1e18);
 	for (size_t s = 0; s < P.stems.size(); s++) firstU[stemSt[s]] = std::min(firstU[stemSt[s]], uOf(stemSt[s], P.stems[s].root));
@@ -414,10 +415,11 @@ std::string contractJSON(const Page& P) {
 		// elipsei momentelor și mărimea (comparată doar ca raport între membri)
 		// locul plauzibil (ordinea pe portativ): în interiorul portativului, după prima tijă (nu în zona cheii / armurii /
 		// metrului) și nu imediat la stânga unui cap, la înălțimea lui (locul unei alterații)
-		if (it.cls != "legătură" && it.cls != "alterație" && it.cls != "linie-suplimentară" && it.cls != "candidat-tijă" && (!any || (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty()))) {
+		if (it.cls != "legătură" && it.cls != "linie-suplimentară" && it.cls != "candidat-tijă" && (!any || (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty()))) {
 			const double uc = uOf(k, ctr);
+			const bool acc = it.cls == "alterație"; // (alterația citită: exemplarul formei ei pe pagină, niciodată pauză)
 			bool place = pos >= -2 && pos <= 6; // (în portativ ori la ≤ 2 trepte în afara lui: pauza unei a doua voci stă peste ori sub portativ)
-			for (size_t h = 0; h < P.heads.size() && place; h++) {
+			for (size_t h = 0; h < P.heads.size() && place && !acc; h++) {
 				if (headSt[h] != k) continue;
 				double hp, du = uOf(k, P.heads[h].c) - uc;
 				locate(P.heads[h].c, nullptr, &hp);
@@ -429,6 +431,19 @@ std::string contractJSON(const Page& P) {
 			const bool line = std::sqrt(l2 / std::max(1e-9, l1)) < 0.2, arc = 2 * c.dc <= 1.6 * w && th >= 40 * PI / 180;
 			if (place && !line && !arc && c.m.n >= 0.5 * headArea && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3 * S && e2 <= 3 * S) {
 				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false, -1, -1, pos});
+				rc.back().acc = acc;
+				// (forma grosieră: cerneala componentei pe un raster 8×8 al cutiei ei în cadrul portativului, înălțimea și lățimea în S)
+				{
+					double u0 = 1e18, u1 = -1e18, v0 = 1e18, v1 = -1e18;
+					for (int pass = 0; pass < 2; pass++) for (int y = c.ay0; y <= c.ay1; y++) for (int x = c.ax0; x <= c.ax1; x++) {
+						if (lab[(size_t)y * W + x] != L) continue;
+						const double pu = dot(Pt{(double)x, (double)y}, P.d0), pv = dot(Pt{(double)x, (double)y}, P.n0);
+						if (!pass) { u0 = std::min(u0, pu); u1 = std::max(u1, pu); v0 = std::min(v0, pv); v1 = std::max(v1, pv); continue; }
+						const int gx = std::min(7, (int)(8 * (pu - u0) / (u1 - u0 + 1))), gy = std::min(7, (int)(8 * (pv - v0) / (v1 - v0 + 1)));
+						rc.back().g |= 1ull << (gy * 8 + gx);
+					}
+					rc.back().hs = (v1 - v0 + 1) / S; rc.back().ws = (u1 - u0 + 1) / S;
+				}
 				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
 				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
 			}
@@ -439,7 +454,7 @@ std::string contractJSON(const Page& P) {
 		// o linie suplimentară ori o legătură sunt late și plate); k = câte trăsături ale ei taie o paralelă la tijă la ½ S
 		// (desprins: nu atinge nimic, dar începe la ≤ ½ S de vârful liber al unei tije și atârnă cel puțin ½ S — pana a sărit)
 		int fs = -1;
-		if (e1 >= 0.25 * S && e2 >= 1.5 * w && (e2 <= 1.2 * S || (e2 <= 1.5 * S && e1 >= 1.2 * e2)) && c.touch[R_HEAD].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && c.touch[R_STEM].size() == 1 && at.size() == 1 && at.begin()->second == "liber") fs = c.touch[R_STEM][0]; // (un steag lat atârnă mai mult decât e de lat)
+		if (e1 >= 0.25 * S && e2 >= 1.5 * w && (e2 <= 1.2 * S || (e2 <= 1.5 * S && e1 >= 1.2 * e2) || (e2 <= 2 * S && e1 >= 0.75 * e2)) && c.touch[R_HEAD].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && c.touch[R_STEM].size() == 1 && at.size() == 1 && at.begin()->second == "liber") fs = c.touch[R_STEM][0]; // (un steag lat atârnă mai mult decât e de lat; cârligul larg al scribului, până la 2 S, atârnă aproape cât e de lat)
 		else if (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && !weak && e1 >= 0.5 * S && e2 >= 1.5 * w && e2 <= 1.2 * S) {
 			double bd = 0.5 * S;
 			for (size_t t = 0; t < P.stems.size(); t++) {
@@ -453,10 +468,10 @@ std::string contractJSON(const Page& P) {
 			int s = fs;
 			edge[L] = c.touch[R_STEM].empty(); // (frontiera: steagul desprins de tijă)
 			const Stem& stm = P.stems[s];
-			if (stemBeams[s].empty() && !flagK[s] && uOf(stemSt[s], ctr) > uOf(stemSt[s], stm.tip)) {
+			if (stemBeams[s].empty() && !flagK[s] && uOf(stemSt[s], ctr) > uOf(stemSt[s], stm.tip) && dot(ctr - stm.tip, stm.root - stm.tip) >= -0.25 * S * norm(stm.root - stm.tip)) { // (atârnă spre rădăcină: centrul nu trece de vârf cu mai mult de ¼ S)
 				Pt u = (stm.root - stm.tip) * (1 / norm(stm.root - stm.tip)), side = P.d0;
 				int runs = 0; bool in = false;
-				for (double t = 0; t <= 0.7 * norm(stm.root - stm.tip); t += 0.5) {
+				for (double t = -0.5 * S; t <= 0.7 * norm(stm.root - stm.tip); t += 0.5) { // (de la ½ S dincolo de vârf: tija se curbează în steag)
 					Pt q = stm.tip + u * t + side * (0.5 * S);
 					int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
 					bool on = x >= 0 && y >= 0 && x < W && y < H && lab[(size_t)y * W + x] == L;
@@ -484,14 +499,13 @@ std::string contractJSON(const Page& P) {
 	std::vector<uint8_t> hyp(nc + 1, 0);
 	for (const auto& kv : dots) for (const Dot& d : kv.second) hyp[d.comp] = 1;
 	for (const auto& f : flags) hyp[f.second] = 1;
-	// grupele de forme: același simbol al scribului de pe pagină (legătură simplă: alungire ±0.15, unghi ±15°, umplere
-	// ±0.15, mărime în raport ≤ 1.4); o grupă de cel puțin doi membri devine ipoteză de pauză cu durata necunoscută a grupei
+	// grupele de forme: același simbol al scribului de pe pagină (legătură completă pe forma grosieră); o grupă de cel puțin doi membri devine ipoteză de pauză cu durata necunoscută a grupei
 	// pauza de măsură: un bloc plin, culcat de-a lungul portativului (axa la ≤ 20° de rânduri), SINGURUL bloc dintre două
 	// bare vecine ale portativului (nicio tijă, niciun cap, niciun alt bloc; oriunde pe portativ, și înaintea primei tije:
 	// un portativ poate începe cu măsuri de pauză); durata o dă Stratul 4 din măsură
 	for (size_t i = 0; i < rc.size(); i++) {
 		RestC& r = rc[i];
-		if (hyp[r.comp] || !r.block) continue;
+		if (hyp[r.comp] || !r.block || r.acc) continue;
 		const auto& B = barsOn[r.staff];
 		size_t g = 0;
 		while (g < B.size() && B[g].first < r.u) g++;
@@ -503,9 +517,19 @@ std::string contractJSON(const Page& P) {
 		for (size_t j = 0; j < rc.size() && alone; j++) if (j != i && rc[j].staff == r.staff && rc[j].u > ul && rc[j].u < ur && rc[j].block) alone = false;
 		if (alone) { r.bl = B[g - 1].second; r.br = B[g].second; items[r.item].cls = "pauză-de-măsură"; }
 	}
-	// legătură completă: două grupe se unesc doar dacă FIECARE pereche de membri e asemănătoare (fără lanțuri)
+	// legătură completă: două grupe se unesc doar dacă FIECARE pereche de membri e asemănătoare (fără lanțuri; un membru
+	// străin ar face grupa de nehotărât)
+	// forma: rasterul 8×8 al cutiei (Jaccard, cea mai bună deplasare cu o celulă — mâna nu așază trăsăturile la fel),
+	// proporția înălțime / lățime (≤ 1.6) și înălțimea în S (≤ 1.8): grosimea pixului și liniile tăiate nu schimbă rasterul
 	auto rdist = [&](const RestC& a, const RestC& b) {
-		return std::max({std::fabs(a.q - b.q) / 0.15, std::fabs(a.th - b.th) / (15 * PI / 180), std::fabs(a.f - b.f) / 0.15, std::log(std::max(a.sz, b.sz) / std::min(a.sz, b.sz)) / std::log(1.4)});
+		double J = 0;
+		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+			uint64_t g = b.g;
+			if (dx > 0) g = (g << 1) & ~0x0101010101010101ull; else if (dx < 0) g = (g >> 1) & ~0x8080808080808080ull;
+			if (dy > 0) g <<= 8; else if (dy < 0) g >>= 8;
+			J = std::max(J, (double)std::bitset<64>(a.g & g).count() / std::max<size_t>(1, std::bitset<64>(a.g | g).count()));
+		}
+		return std::max({(1 - J) / 0.3, std::fabs(std::log(a.hs * b.ws / (a.ws * b.hs))) / std::log(1.6), std::fabs(std::log(a.hs / b.hs)) / std::log(1.8)});
 	};
 	std::vector<std::vector<int>> cl;
 	// (o masă de mărimea unui cap intră și ea: dacă e capul unei note necitite, ipoteza de pauză a grupei ei e judecată de
@@ -514,9 +538,10 @@ std::string contractJSON(const Page& P) {
 	for (;;) {
 		double bd = 1; size_t ba = 0, bb = 0;
 		for (size_t a = 0; a < cl.size(); a++) for (size_t b = a + 1; b < cl.size(); b++) {
-			double d = 0;
-			for (int x : cl[a]) for (int y : cl[b]) d = std::max(d, rdist(rc[x], rc[y]));
-			if (d <= bd) { bd = d; ba = a; bb = b; }
+			double d = 0, mx = 0;
+			for (int x : cl[a]) for (int y : cl[b]) { const double r = rdist(rc[x], rc[y]); d += r; mx = std::max(mx, r); }
+			d /= (double)(cl[a].size() * cl[b].size());
+			if (d <= bd && mx <= 1.6) { bd = d; ba = a; bb = b; }
 		}
 		if (ba == bb) break;
 		cl[ba].insert(cl[ba].end(), cl[bb].begin(), cl[bb].end());
@@ -527,8 +552,12 @@ std::string contractJSON(const Page& P) {
 	// trebuie să apară și în corpul unui portativ)
 	for (size_t g = 0; g < cl.size(); g++) {
 		bool body = false;
-		for (int i : cl[g]) body = body || !rc[i].early;
-		if (cl[g].size() >= 2 && body) for (int i : cl[g]) { restOf[rc[i].comp] = (int)g; items[rc[i].item].cls = "pauză"; }
+		size_t acc = 0;
+		for (int i : cl[g]) { body = body || (!rc[i].early && !rc[i].acc); acc += rc[i].acc; }
+		// (grupa cu cel puțin două alterații citite, cel puțin o șesime din ea: aceeași formă a scribului — alterații, fără
+		// durată; altfel alterațiile ies din grupă, iar restul rămâne grupa de pauze)
+		if (acc >= 2 && 6 * acc >= cl[g].size()) { for (int i : cl[g]) items[rc[i].item].cls = "alterație"; continue; }
+		if (cl[g].size() - acc >= 2 && body) for (int i : cl[g]) if (!rc[i].acc) { restOf[rc[i].comp] = (int)g; items[rc[i].item].cls = "pauză"; }
 	}
 	// preambulul portativului (ordinea pe portativ: cheia, armura, metrul vin înaintea oricărui eveniment): cerneala liberă
 	// a portativului care se termină înaintea primului eveniment citit al lui (o tijă, un cap, o pauză) nu poartă durată
@@ -545,7 +574,7 @@ std::string contractJSON(const Page& P) {
 			int k = locate(c.m.mean());
 			double ur = -1e18;
 			for (Pt p : {Pt{(double)c.x0, (double)c.y0}, Pt{(double)c.x1, (double)c.y0}, Pt{(double)c.x0, (double)c.y1}, Pt{(double)c.x1, (double)c.y1}}) ur = std::max(ur, uOf(k, p));
-			if (!c.touch[R_ROW].empty() && c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && ur < first[k]) pre.push_back({(int)q, uOf(k, c.m.mean())});
+			if (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && ((!c.touch[R_ROW].empty() && ur < first[k]) || uOf(k, c.m.mean()) < 0)) pre.push_back({(int)q, uOf(k, c.m.mean())}); // (ori în stânga liniilor: acolada)
 		}
 		// (o pauză poate deschide prima măsură: cerneala cât o pauză a scribului — de-a lungul tijelor ½–3½ S, îngustă —, singură,
 		// rămâne cerneală; cifrele metrului stau perechi una peste alta, alterațiile armurii una lângă alta, la ≤ 1 S)
