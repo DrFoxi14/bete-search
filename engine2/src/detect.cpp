@@ -440,6 +440,66 @@ static void censusBeams(Page& P) {
 	P.beams = out;
 }
 
+// cavitatea tăiată: linia portativului care trece prin capul gol îl împarte în două fante pe care închiderea cernelii le
+// astupă, iar capul pare plin. Pe cerneala originală miezul lui (elipsa la jumătate) e însă hârtie în cel puțin 2/5 din
+// arie; miezul unui cap plin e cerneală. Capul devine gol, cu cavitatea = hârtia dinăuntrul lui
+static void splitCavity(const Page& P, Head& h) {
+	const double c = std::cos(h.ang), s = std::sin(h.ang);
+	Mom cav;
+	int core = 0, paper = 0;
+	const int R = (int)std::ceil(h.a);
+	for (int dy = -R; dy <= R; dy++) for (int dx = -R; dx <= R; dx++) {
+		const int x = (int)std::lround(h.c.x) + dx, y = (int)std::lround(h.c.y) + dy;
+		if (x < 0 || y < 0 || x >= P.W || y >= P.H) continue;
+		const double u = ((x - h.c.x) * c + (y - h.c.y) * s) / h.a, v = ((y - h.c.y) * c - (x - h.c.x) * s) / h.b, r = u * u + v * v;
+		if (r > 0.72) continue; // (elipsa la 0.85: fără marginea capului)
+		const bool ink = P.ink[(size_t)y * P.W + x];
+		if (r <= 0.25) { core++; if (!ink) paper++; }
+		if (!ink) cav.add(x, y);
+	}
+	if (paper < 0.4 * core || cav.n < 4) return;
+	double l1, l2; Pt u;
+	cav.pca(l1, l2, u);
+	h.hollow = true;
+	h.ring = std::max(P.cal.w, h.a - 2 * std::sqrt(l1));
+	h.a = 2 * std::sqrt(l1); h.b = 2 * std::sqrt(l2); h.ang = std::atan2(u.y, u.x); h.area = cav.n;
+}
+
+// nota întreagă tipărită: golul ei e înalt și înclinat, iar inelul gros în lateral, deci se judecă forma întreagă — pata de
+// cerneală din jurul golului stă singură (fără rânduri), e lată cel puțin cât un cap plin al paginii, mai lată decât înaltă,
+// înaltă cât un spațiu și plină ca o elipsă; o cifră, o literă, un bemol au altă siluetă ori trăsături care ies din ea
+static bool ringAlone(const Page& P, const Head& h, double headA) {
+	const double S = P.cal.S;
+	bool inStaff = false;
+	for (const Staff& st : P.staves) if (h.c.x >= st.x0 && h.c.x <= st.x1 && h.c.y >= st.yAt(0, h.c.x) - 2.5 * S && h.c.y <= st.yAt(4, h.c.x) + 2.5 * S) inStaff = true;
+	if (!inStaff || !(headA > 0)) return false;
+	const int R = (int)std::ceil(1.5 * S), D = 2 * R + 1, cx = (int)std::lround(h.c.x), cy = (int)std::lround(h.c.y);
+	std::vector<uint8_t> in((size_t)D * D, 0);
+	std::vector<int> q;
+	// (din centrul golului în afară, pe 16 direcții: prima cerneală e inelul)
+	for (int k = 0; k < 16; k++) for (double r = 0; r < S; r += 0.5) {
+		const int x = R + (int)std::lround(r * std::cos(k * PI / 8)), y = R + (int)std::lround(r * std::sin(k * PI / 8)), X = cx + x - R, Y = cy + y - R;
+		if (X < 0 || Y < 0 || X >= P.W || Y >= P.H) return false;
+		if (!P.inkNL[(size_t)Y * P.W + X]) continue;
+		if (!in[(size_t)y * D + x]) { in[(size_t)y * D + x] = 1; q.push_back(y * D + x); }
+		break;
+	}
+	double u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+	for (size_t i = 0; i < q.size(); i++) {
+		const int x = q[i] % D, y = q[i] / D;
+		if (x == 0 || y == 0 || x == D - 1 || y == D - 1) return false; // (pata continuă: nu stă singură)
+		const Pt p{(double)(x - R), (double)(y - R)};
+		u0 = std::min(u0, dot(p, P.d0)); u1 = std::max(u1, dot(p, P.d0)); v0 = std::min(v0, dot(p, P.n0)); v1 = std::max(v1, dot(p, P.n0));
+		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+			const int nx = x + dx, ny = y + dy, X = cx + nx - R, Y = cy + ny - R;
+			if (X < 0 || Y < 0 || X >= P.W || Y >= P.H || in[(size_t)ny * D + nx] || !P.inkNL[(size_t)Y * P.W + X]) continue;
+			in[(size_t)ny * D + nx] = 1; q.push_back(ny * D + nx);
+		}
+	}
+	const double wd = u1 - u0 + 1, ht = v1 - v0 + 1;
+	return wd >= 1.6 * headA && wd <= 2 * S && ht >= 0.75 * S && ht <= 1.3 * S && wd >= 1.15 * ht && (double)q.size() + h.area >= 0.85 * PI / 4 * wd * ht;
+}
+
 void findSymbols(Page& P) {
 	const double S = P.cal.S, w = P.cal.w;
 	if (P.staves.empty()) return;
@@ -462,6 +522,7 @@ void findSymbols(Page& P) {
 	std::vector<Head> heads, weak;
 	for (size_t i = 0; i < full.size(); i++) if (!dropF[i]) (full[i].weak ? weak : heads).push_back(full[i]);
 	for (size_t j = 0; j < hol.size(); j++) if (!dropH[j]) heads.push_back(hol[j]);
+	for (Head& h : heads) if (!h.hollow) splitCavity(P, h);
 	std::vector<int> segDir, headOf;
 	std::vector<std::vector<int>> segHeads;
 	auto associate = [&](const std::vector<Head>& heads) {
@@ -512,14 +573,14 @@ void findSymbols(Page& P) {
 	};
 	// trecerea 1 → profilul capetelor scribului (vârful DT și semiaxa mare ale capetelor pline legate de tije); trecerea
 	// 2: doar capetele care seamănă cu ale lui (pline: vârf ≥ ¾ din al lui; goale: cavitate cel mult cât capul lui și nu
-	// alungită ca golul dintre două grinzi). Capetele slabe nu se leagă aici: doar la rădăcina unei tije dovedite de grindă.
+	// alungită ca golul dintre două grinzi — ori, dacă e o fantă, cu inelul ei exact cât un cap plin al lui: doimea tipărită). Capetele slabe nu se leagă aici: doar la rădăcina unei tije dovedite de grindă.
 	associate(heads);
-	std::vector<double> pk1, ax1;
-	for (int i = 0; i < (int)heads.size(); i++) if (headOf[i] >= 0 && !heads[i].hollow) { pk1.push_back(heads[i].peak); ax1.push_back(heads[i].a); }
-	const double headR = median(pk1), headA = median(ax1);
+	std::vector<double> pk1, ax1, bx1;
+	for (int i = 0; i < (int)heads.size(); i++) if (headOf[i] >= 0 && !heads[i].hollow) { pk1.push_back(heads[i].peak); ax1.push_back(heads[i].a); bx1.push_back(heads[i].b); }
+	const double headR = median(pk1), headA = median(ax1), headB = median(bx1);
 	if (!pk1.empty()) {
 		std::vector<Head> keep;
-		for (const Head& h : heads) if (h.hollow ? (h.a <= 0.85 * headA && h.a <= 2.5 * h.b) : h.peak >= 0.75 * headR) keep.push_back(h);
+		for (const Head& h : heads) if (h.hollow ? (h.a <= 0.85 * headA && (h.a <= 2.5 * h.b || std::fabs(h.b + h.ring - headB) <= 0.25 * headB)) : h.peak >= 0.75 * headR) keep.push_back(h);
 		heads.swap(keep);
 		associate(heads);
 	}
@@ -822,7 +883,10 @@ void findSymbols(Page& P) {
 	std::vector<double> peaks;
 	for (int i = 0; i < (int)heads.size(); i++) {
 		Head h = heads[i];
+		// (capul prins ca pată la capătul tijei: cât un cap plin al scribului, nu o liniuță, poate fi tot o doime tăiată de linie)
+		if (h.dash && !h.hollow && headB > 0 && h.a >= 0.75 * headA && h.b >= 0.75 * headB) splitCavity(P, h);
 		if (headOf[i] >= 0) h.stem = stemOfSeg[headOf[i]];
+		else if (h.hollow && h.area >= 0.1 * S * S && ringAlone(P, h, headA)) { /* nota întreagă tipărită */ }
 		else {
 			if (!h.hollow || h.area < 0.1 * S * S) continue;
 			bool inStaff = false, wide = std::fabs(std::cos(h.ang)) > std::cos(PI / 4);
@@ -855,6 +919,20 @@ void findSymbols(Page& P) {
 		newId[i] = (int)P.heads.size();
 		if (h.stem >= 0) P.stems[h.stem].heads.push_back((int)P.heads.size());
 		P.heads.push_back(h);
+	}
+	// (o fărâmă din inelul unui cap gol, prinsă ca al doilea cap al aceleiași tije: centrul ei cade în inelul lui)
+	{
+		std::vector<int> to(P.heads.size(), -1);
+		std::vector<Head> keep;
+		for (size_t i = 0; i < P.heads.size(); i++) {
+			const Head& a = P.heads[i];
+			bool shard = false;
+			if (a.dash && !a.hollow && a.stem >= 0) for (int j : P.stems[a.stem].heads) if ((size_t)j != i && P.heads[j].hollow && a.a < 0.75 * headA && norm(a.c - P.heads[j].c) <= P.heads[j].b + P.heads[j].ring) shard = true;
+			if (!shard) { to[i] = (int)keep.size(); keep.push_back(a); }
+		}
+		for (int& v : newId) if (v >= 0) v = to[v] >= 0 ? to[v] : -2;
+		for (Stem& t : P.stems) { std::vector<int> hs; for (int h : t.heads) if (to[h] >= 0) hs.push_back(to[h]); t.heads.swap(hs); }
+		P.heads.swap(keep);
 	}
 	P.cal.headR = median(peaks);
 	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de
@@ -1054,7 +1132,7 @@ void findSymbols(Page& P) {
 	// capul la rădăcina unei tije dovedite de grindă: un cap rămas nelegat, un cap slab (miezul scurs pe tijă sau pe capul
 	// vecin), pata de cerneală de lângă rădăcină, altfel liniuța desprinsă dincolo de ea
 	std::vector<Head> pool;
-	for (int i = 0; i < (int)heads.size(); i++) if (newId[i] < 0 && !heads[i].hollow) pool.push_back(heads[i]);
+	for (int i = 0; i < (int)heads.size(); i++) if (newId[i] == -1 && !heads[i].hollow) pool.push_back(heads[i]);
 	for (const Head& h : weak) if (h.peak >= 0.75 * headR) pool.push_back(h);
 	std::vector<uint8_t> taken(pool.size(), 0);
 	auto rootHead = [&](const Seg& s, int rootEnd, Pt O, Head& hd) {

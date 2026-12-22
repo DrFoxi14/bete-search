@@ -1,5 +1,5 @@
 /* IDSR · engine2 (motorul nou, engine2/build/engine2): construit la nevoie din engine2/src, rulat ca proces separat
-   (antetul JSON + pixelii rgba8 pe stdin → JSON pe stdout). Nimic din motor nu e reimplementat aici. */
+   (antetul JSON + pixelii rgba8 / gray8 pe stdin → JSON pe stdout). Nimic din motor nu e reimplementat aici. */
 'use strict';
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
@@ -25,7 +25,7 @@ function ensure(log = console.log) {
 	return src;
 }
 
-function run(width, height, rgba, timeoutMs = 60000) {
+function run(width, height, pixels, format = 'rgba8', timeoutMs = 60000) {
 	return new Promise((resolve, reject) => {
 		const child = spawn(BIN, [], { stdio: ['pipe', 'pipe', 'pipe'] });
 		const out = [], err = [];
@@ -39,23 +39,39 @@ function run(width, height, rgba, timeoutMs = 60000) {
 			else reject(Object.assign(new Error(Buffer.concat(out).toString('utf8').slice(0, 300) + Buffer.concat(err).toString('utf8').slice(0, 300) || `engine2 a ieșit cu codul ${code}`), { engine: true }));
 		});
 		child.stdin.on('error', () => {});
-		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format: 'rgba8' }) + '\n'), rgba]));
+		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format }) + '\n'), pixels]));
 	});
 }
 
 // Stratul 4 (port/cpp17, `idsr-app --brain`, neschimbat) pe contractul G scris de engine2, cu metrul scris al paginii:
 // ieșirea engine2 primește cheia "brain" = {meter, measures, events} (verdictele măsurilor și duratele evenimentelor)
 const BRAIN_BIN = path.join(__dirname, '..', '..', 'port', 'cpp17', 'build', 'idsr-app');
-function withBrain(buf, meter) {
+function brain(relations, meter, timeoutMs = 60000) {
+	return new Promise((resolve) => {
+		const child = spawn(BRAIN_BIN, ['--brain'], { stdio: ['pipe', 'pipe', 'pipe'] });
+		const out = [], err = [];
+		const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+		child.stdout.on('data', (b) => out.push(b));
+		child.stderr.on('data', (b) => err.push(b));
+		child.on('error', (e) => { clearTimeout(timer); resolve({ meter, error: e.message }); });
+		child.on('close', (code) => {
+			clearTimeout(timer);
+			let r;
+			try { r = JSON.parse(Buffer.concat(out).toString('utf8').split('\n').find(Boolean)); }
+			catch (e) { r = { ok: false, error: Buffer.concat(err).toString('utf8').slice(0, 300) || `Stratul 4 a ieșit cu codul ${code}` }; }
+			resolve(r.ok && !r.brain.error
+				? { meter, measures: r.brain.measures.map((m) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule })), events: r.brain.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, duration: e.duration, value: e.value })) }
+				: { meter, error: r.error || (r.brain && r.brain.error) });
+		});
+		child.stdin.on('error', () => {});
+		child.stdin.end(JSON.stringify({ id: 'p', meter, relations }) + '\n');
+	});
+}
+async function withBrain(buf, meter) {
 	const R = JSON.parse(buf.toString('utf8'));
 	if (!meter || !R.relations || !fs.existsSync(BRAIN_BIN)) return buf;
-	const p = spawnSync(BRAIN_BIN, ['--brain'], { input: JSON.stringify({ id: 'p', meter, relations: R.relations }) + '\n', maxBuffer: 1 << 30 });
-	const line = p.status === 0 ? p.stdout.toString('utf8').split('\n').find(Boolean) : null;
-	const r = line ? JSON.parse(line) : { ok: false, error: p.stderr.toString('utf8').slice(0, 300) };
-	R.brain = r.ok && !r.brain.error
-		? { meter, measures: r.brain.measures.map((m) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule })), events: r.brain.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, duration: e.duration, value: e.value })) }
-		: { meter, error: r.error || (r.brain && r.brain.error) };
+	R.brain = await brain(R.relations, meter);
 	return Buffer.from(JSON.stringify(R));
 }
 
-module.exports = { BIN, ensure, run, withBrain };
+module.exports = { BIN, ensure, run, brain, withBrain };

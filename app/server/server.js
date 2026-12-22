@@ -23,6 +23,12 @@
      GET  /v2/:cheie.json         engine2 (motorul nou, engine2/) pe pagina V1: obiectele reconstruite + cerneala reziduală
                                   + contractul G și verdictele Stratului 4 (idsr-app --brain, cu metrul scris al paginii)
                                   (app/web/v2.html, deschisă și cu /?pagina=W-27&motor=v2)
+     POST /v2/citire              partitura utilizatorului (/partitura): linia JSON {"width":W,"height":H} + W·H octeți gray8
+                                  → JSON-ul engine2 (fără verdicte: metrul îl spune omul)
+     POST /v2/metru               {"meter":"4/4","relations":G} → verdictele Stratului 4 cu metrul ales de om
+     POST /v2/pdf?pagina=k        corpul = un PDF → pagina k ca PNG gri (antetul X-Pagini = câte are); app/server/import.js
+     POST /v2/imagine             corpul = o imagine pe care browserul nu o deschide (HEIC, TIFF…) → PNG
+                                  (nimic din partitura utilizatorului nu se păstrează pe server)
      GET  /api/health             versiunea motorului
    Motorul: port/cpp17/build/idsr-app (INSPECT=0), construit automat la pornire dacă lipsește sau e învechit. */
 'use strict';
@@ -37,6 +43,7 @@ const debugS1 = require('./debug-s1.js');
 const ink = require('./ink.js');
 const muscima = require('./muscima.js');
 const engine2 = require('./engine2.js');
+const imports = require('./import.js');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const a = argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -98,19 +105,23 @@ function sanitize(h) {
 	return out;
 }
 
-// corpul unei cereri cu imagine: linia JSON a antetului (validată) + exact width·height·4 octeți rgba8;
-// răspunde singur cu eroarea și întoarce null dacă cererea nu e bună
-async function readImageRequest(req, res) {
-	const limit = MAX_HEADER + MAX_PIXELS * 4;
+// corpul unei cereri, cel mult `limit` octeți (altfel răspunde 413 și întoarce null)
+async function readBody(req, res, limit) {
 	const parts = [];
 	let size = 0, tooBig = false;
 	await new Promise((resolve, reject) => {
-		req.on('data', (b) => { size += b.length; if (size > limit) { tooBig = true; req.destroy(); resolve(); return; } parts.push(b); });
+		req.on('data', (b) => { size += b.length; if (tooBig) return; if (size > limit) { tooBig = true; parts.length = 0; resolve(); return; } parts.push(b); });
 		req.on('end', resolve);
 		req.on('error', reject);
 	});
-	if (tooBig) { sendJSON(res, 413, { error: 'corpul cererii depășește limita serverului' }); return null; }
-	const body = Buffer.concat(parts);
+	if (tooBig) { sendJSON(res, 413, { error: `fișierul depășește limita serverului (${Math.round(limit / 1e6)} MB)` }); return null; }
+	return Buffer.concat(parts);
+}
+// corpul unei cereri cu imagine: linia JSON a antetului (validată) + exact width·height·4 octeți rgba8;
+// răspunde singur cu eroarea și întoarce null dacă cererea nu e bună
+async function readImageRequest(req, res) {
+	const body = await readBody(req, res, MAX_HEADER + MAX_PIXELS * 4);
+	if (!body) return null;
 	const nl = body.indexOf(0x0A);
 	if (nl < 0 || nl > MAX_HEADER) { sendJSON(res, 400, { error: 'corpul trebuie să înceapă cu o linie JSON (antetul), terminată cu \\n' }); return null; }
 	let header;
@@ -225,6 +236,43 @@ async function engine2Page(req, res, key) {
 	} catch (e) { sendJSON(res, e.engine ? 422 : 500, { error: e.message }); }
 }
 
+function sendCompact(req, res, body) {
+	const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+	if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = zlib.gzipSync(body, { level: 4 }); head['Content-Encoding'] = 'gzip'; head.Vary = 'Accept-Encoding'; }
+	head['Content-Length'] = body.length;
+	res.writeHead(200, head);
+	res.end(body);
+}
+
+// partitura utilizatorului prin engine2: citirea, verdictele cu metrul ales de om, conversia PDF / HEIC
+async function userScore(req, res, what, url) {
+	if (req.method !== 'POST') return sendJSON(res, 405, { error: 'folosește POST' });
+	const body = await readBody(req, res, 200e6);
+	if (!body) return;
+	try {
+		if (what === 'citire') {
+			const nl = body.indexOf(0x0A);
+			let h = null;
+			try { h = JSON.parse(body.subarray(0, Math.max(0, Math.min(nl, MAX_HEADER))).toString('utf8')); } catch (e) { /* refuzat mai jos */ }
+			const W = h && h.width, H = h && h.height;
+			if (!Number.isInteger(W) || !Number.isInteger(H) || W < 8 || H < 8 || W * H > MAX_PIXELS || body.length - nl - 1 !== W * H) return sendJSON(res, 400, { error: 'aștept o linie JSON {"width","height"} urmată de width·height octeți gri' });
+			engine2.ensure();
+			return sendCompact(req, res, await withSlot(() => engine2.run(W, H, body.subarray(nl + 1), 'gray8')));
+		}
+		if (what === 'metru') {
+			let q = null;
+			try { q = JSON.parse(body.toString('utf8')); } catch (e) { /* refuzat mai jos */ }
+			if (!q || typeof q.meter !== 'string' || !/^[1-9][0-9]?\/(1|2|4|8|16)$/.test(q.meter) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d","relations":{…}}' });
+			return sendCompact(req, res, Buffer.from(JSON.stringify(await withSlot(() => engine2.brain(q.relations, q.meter)))));
+		}
+		if (what === 'pdf') {
+			const r = await withSlot(() => imports.pdfPage(body, Number(url.searchParams.get('pagina') || 1)));
+			return sendBytes(res, 'image/png', r.png, { 'X-Pagini': String(r.pages) });
+		}
+		return sendBytes(res, 'image/png', await withSlot(() => imports.toPng(body)));
+	} catch (e) { sendJSON(res, e.engine || e.user ? 422 : 500, { error: e.message }); }
+}
+
 async function demo(res, parts) {
 	if (parts.length === 0) return sendJSON(res, 200, demos.list().map((d) => ({ id: d.id, slug: d.slug, label: d.label, kind: d.kind, url: `/api/demos/${d.slug}` })));
 	const d = demos.get(parts[0]);
@@ -285,10 +333,12 @@ const server = http.createServer(async (req, res) => {
 			return await demo(res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));
 		}
 		if (p.startsWith('/api/')) return sendJSON(res, 404, { error: 'rută necunoscută' });
+		const us = p.match(/^\/v2\/(citire|metru|pdf|imagine)$/);
+		if (us) return await userScore(req, res, us[1], url);
 		if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'metodă nepermisă' });
 		const v2 = p.match(/^\/v2\/([A-Za-z0-9-]+)\.json$/);
 		if (v2) return await engine2Page(req, res, v2[1]);
-		return staticFile(req, res, p);
+		return staticFile(req, res, p === '/partitura' ? '/v2.html' : p);
 	} catch (e) {
 		if (!res.headersSent) sendJSON(res, 500, { error: String(e && e.message || e) });
 		else res.destroy();

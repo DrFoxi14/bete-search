@@ -43,6 +43,14 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 	}
 
 	const auto barU = [&](int id, int staff) { for (const auto& b : in.bars) if (b.id == id) for (const auto& u : b.u) if (u.first == staff) return u.second; return 1e18; };
+	const auto inGroup = [&](int stem) {
+		const IStem* me = nullptr;
+		for (const auto& t : in.stems) if (t.id == stem) me = &t;
+		bool left = false, right = false;
+		if (me) for (const auto& t : in.stems) if (t.id != stem && t.staff == me->staff && !t.heads.empty())
+			for (int b : t.beams) if (std::find(me->beams.begin(), me->beams.end(), b) != me->beams.end()) (t.u < me->u ? left : right) = true;
+		return left && right;
+	};
 	const auto shared = [](const Obj& a, const Obj& b) { for (const auto& x : a.items) if (std::find(b.items.begin(), b.items.end(), x) != b.items.end()) return true; return false; };
 
 	// obiectele unei măsuri, cu citirile lor; costurile relative la cea mai ieftină citire a obiectului
@@ -66,7 +74,8 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 						b.o.push_back({fc + f.c + (d ? dt.second : dt.first), v, f.dir});
 					}
 				}
-				b.o.push_back({in.synth.none.at(e.stem) + (e.fill == "plin" ? 0 : 1.5), Rat(0), 0}); // (inelul e o formă închisă: greu de luat drept altceva)
+				// (o notă legată prin grinzi și de vecina din stânga, și de cea din dreapta e în mijlocul unui grup: nu se aruncă)
+				if (!inGroup(e.stem)) b.o.push_back({in.synth.none.at(e.stem) + (e.fill == "plin" ? 0 : 1.5), Rat(0), 0}); // (inelul e o formă închisă: greu de luat drept altceva)
 			} else if (e.kind == "pauză" && e.vars.size() == 2) {
 				const auto r = rest.find(e.vars[0]);
 				if (e.symbol >= 0) for (int q : in.signals[(size_t)e.symbol].items) b.items.push_back({in.unexplained[(size_t)q].source, in.unexplained[(size_t)q].id});
@@ -143,8 +152,8 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 				const Opt& x = O[i].o[ix[i]];
 				if (x.d == Rat(0)) continue;
 				sum = sum + x.d;
+				notes = notes || O[i].note || (O[i].ev >= 0 && o.events[(size_t)O[i].ev].kind != "pauză"); // (și capul gol fără tijă: nota întreagă)
 				if (!O[i].note) continue;
-				notes = true;
 				if (O[i].cand >= 0) continue;
 				const auto c = col.find(o.events[(size_t)O[i].ev].stem);
 				if (c != col.end()) stacked = stacked || used[c->second]++ > 0;

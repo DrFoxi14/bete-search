@@ -448,7 +448,10 @@ std::string contractJSON(Page& P) {
 				rc.back().acc = acc; rc.back().late = late && !acc;
 				raster(rc.back(), {L});
 				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
-				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1);
+				// (și miezul lui e cerneală: nota întreagă are acolo hârtie)
+				int core = 0, ink = 0;
+				for (int y = (int)(c.m.mean().y - 0.25 * (c.y1 - c.y0)); y <= c.m.mean().y + 0.25 * (c.y1 - c.y0); y++) for (int x = (int)(c.m.mean().x - 0.25 * (c.x1 - c.x0)); x <= c.m.mean().x + 0.25 * (c.x1 - c.x0); x++) { core++; ink += P.ink[(size_t)y * P.W + x]; }
+				rc.back().block = th >= 70 * PI / 180 && (rc.back().f >= 0.7 || 2 * c.dc >= 0.6 * e1) && 2 * ink >= core;
 			}
 		}
 		if (dh >= 0) { dots[P.heads[dh].stem].push_back({L, dh}); edge[L] = weak; } // (frontiera: punctul aproape tot în banda unui rând)

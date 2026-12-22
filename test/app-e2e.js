@@ -62,6 +62,18 @@ async function startServer() {
 
 async function api(base) {
 	console.log('— API');
+	// partitura utilizatorului (/partitura): citirea engine2 fără metru, verdictele cu metrul ales, refuzurile
+	{
+		const d = SCN.build('SINT-e2e', 'e2e', Object.values(SCN.SYNTH)[0].cfg), g = Buffer.from(Array.from(d.gray, (v) => Math.round(v * 255)));
+		const up = (what, body) => fetch(base + 'v2/' + what, { method: 'POST', body });
+		const r = await up('citire', Buffer.concat([Buffer.from(JSON.stringify({ width: d.w, height: d.h }) + '\n'), g])), R = await r.json();
+		ok(r.status === 200 && R.engine === 'engine2' && R.staves.length >= 1 && R.relations && !R.brain, 'v2/citire: portative și contract, fără verdicte');
+		const b = await (await up('metru', JSON.stringify({ meter: '4/4', relations: R.relations }))).json();
+		ok(b.meter === '4/4' && Array.isArray(b.measures) && Array.isArray(b.events), 'v2/metru: verdictele măsurilor');
+		ok((await up('citire', 'x')).status === 400 && (await up('metru', '{"meter":"4","relations":{}}')).status === 400, 'v2: cereri greșite → 400');
+		ok((await up('pdf', 'nu e pdf')).status === 422 && (await up('imagine', 'nu e imagine')).status === 422, 'v2: fișiere necunoscute → 422');
+		ok((await fetch(base + 'v2/citire')).status === 405 && (await fetch(base + 'partitura')).status === 200, 'v2: GET refuzat; pagina /partitura există');
+	}
 	const h = await (await fetch(base + 'api/health')).json();
 	ok(h.ok === true && h.engine.engine === 'idsr-cpp17' && h.engine.inspect === false && h.engine.src === engine.srcFp(), 'health: ' + JSON.stringify(h));
 	ok(h.format === `idsr v${IDSR.MAJOR}.${IDSR.MINOR}`, 'health: formatul ' + h.format);

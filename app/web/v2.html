@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>IDSR · engine2 (motor nou)</title>
+	<title>IDSR · citește o partitură</title>
 	<style>
 		:root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --fg: #e6e8ee; --muted: #8b93a7; }
 		* { box-sizing: border-box; }
@@ -13,27 +13,55 @@
 		select, button, a.btn { background: #232834; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; font: inherit; text-decoration: none; cursor: pointer; }
 		label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
 		.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
-		#stats { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; width: 100%; }
+		#stats { color: var(--muted); width: 100%; }
 		#wrap { position: absolute; top: var(--top, 96px); left: 0; right: 0; bottom: 0; overflow: auto; background: #fff; -webkit-overflow-scrolling: touch; }
 		canvas { display: block; image-rendering: pixelated; }
 		#err { color: #f87171; }
+		button.main { background: #f59e0b; border-color: #f59e0b; color: #111; font-weight: 600; }
+		.seg { display: inline-flex; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+		.seg button[aria-pressed=true] { background: #e6e8ee; color: #111; }
+		#ask { background: #3b2f12; border: 1px solid #f59e0b; border-radius: 6px; padding: 3px 8px; }
+		#ask.set { background: none; border-color: var(--line); }
+		[hidden] { display: none !important; }
+		#drop { position: absolute; top: var(--top, 96px); left: 0; right: 0; bottom: 0; display: grid; place-items: center; background: var(--bg); padding: 20px; z-index: 1; }
+		#drop > div { width: min(620px, 100%); border: 2px dashed #4b5468; border-radius: 14px; padding: 36px 24px; text-align: center; font-size: 15px; }
+		#drop h1 { font-size: 24px; margin: 0 0 8px; } #drop p { color: #aab1c3; margin: 8px 0 18px; }
+		#drop button { font-size: 17px; padding: 11px 20px; }
+		body.over #drop > div, body.over #wrap { outline: 3px solid #f59e0b; outline-offset: -3px; }
+		#busy { position: absolute; top: calc(var(--top, 96px) + 16px); left: 50%; transform: translateX(-50%); background: #111; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px 16px; font-size: 15px; z-index: 3; }
+		#info { position: absolute; left: 12px; right: 12px; bottom: 12px; max-width: 640px; background: #171a21f2; border: 1px solid var(--line); border-radius: 10px; padding: 12px 40px 12px 14px; font-size: 15px; line-height: 1.5; z-index: 3; }
+		#info button { position: absolute; top: 8px; right: 8px; }
 	</style>
 </head>
 <body>
 	<header id="hdr">
-		<b>IDSR · engine2</b>
-		<select id="page"></select>
-		<a class="btn" id="old" title="Același pagină, motorul vechi (port/cpp17)">← Vechi</a>
-		<label><input type="checkbox" id="lOrig" checked> original</label>
-		<label><input type="checkbox" id="lObj" checked> reconstruit</label>
-		<label><input type="checkbox" id="lRes" checked> <span class="sw" style="background:#e00000"></span> rezidual</label>
-		<label><input type="checkbox" id="lMeas" checked> <span class="sw" style="background:#16a34a"></span> măsuri dovedite</label>
-		<button id="play" title="Redă măsurile dovedite (ritmul e dovedit; înălțimea e provizorie: cheie sol, fără armură)">▶ dovedite</button>
-		<button id="zo">−</button><button id="zi">+</button><button id="zf">încadrează</button>
-		<span><span class="sw" style="background:#2563eb"></span> portative <span class="sw" style="background:#7c3aed"></span> bare <span class="sw" style="background:#059669"></span> tije · capete pline <span class="sw" style="background:#0891b2"></span> capete goale <span class="sw" style="background:#ea580c"></span> grinzi</span>
-		<div id="stats">se încarcă…</div>
+		<b>IDSR</b>
+		<button id="pick" class="main">Încarcă partitura ta</button>
+		<input id="file" type="file" accept="image/*,application/pdf,.pdf,.heic,.heif,.tif,.tiff" hidden>
+		<span id="pdfNav" hidden><button id="pPrev">‹</button> <span id="pNo"></span> <button id="pNext">›</button></span>
+		<button id="turn" title="Rotește pagina cu 90° și recitește-o" hidden>⟳ rotește</button>
+		<label id="ask" hidden>Ce metru scrie pe foaie? <select id="meter">
+			<option value="">alege</option><option>4/4</option><option>3/4</option><option>2/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>6/4</option><option>3/2</option>
+		</select></label>
+		<span class="seg" id="view"><button data-v="orig">Original</button><button data-v="both" aria-pressed="true">Suprapus</button><button data-v="read">Doar ce a citit</button></span>
+		<label><input type="checkbox" id="lRes" checked> <span class="sw" style="background:#e00000"></span> necitit <span class="sw" style="background:#c026d3"></span> pauze, puncte, steaguri</label>
+		<label><input type="checkbox" id="lMeas" checked> <span class="sw" style="background:#16a34a"></span> dovedite <span class="sw" style="background:#f59e0b"></span> nedovedite</label>
+		<label><input type="checkbox" id="lDur" checked> durate</label>
+		<button id="play" title="Redă măsurile dovedite (ritmul e cel citit; înălțimea e provizorie: cheie sol, fără armură)">▶ dovedite</button>
+		<button id="zo" aria-label="micșorează">−</button><button id="zi" aria-label="mărește">+</button><button id="zf">încadrează</button>
+		<select id="page" title="Paginile de test MUSCIMA"></select>
+		<a class="btn" id="old" title="Aceeași pagină, motorul vechi (port/cpp17)" hidden>motorul vechi</a>
+		<div id="stats"></div>
 	</header>
 	<div id="wrap"><canvas id="cv"></canvas></div>
+	<div id="drop" hidden><div>
+		<h1>Pune aici o partitură</h1>
+		<p>Poză, scan sau PDF, tipărită sau scrisă de mână. Trage fișierul aici, lipește o captură cu ⌘V sau alege-l.</p>
+		<button id="pick2" class="main">Alege fișierul</button>
+		<p>Partitura rămâne pe calculatorul pe care rulează aplicația și nu e salvată.</p>
+	</div></div>
+	<div id="busy" role="status" hidden></div>
+	<div id="info" hidden><button id="infoX" aria-label="închide">×</button><div id="infoT"></div></div>
 	<script src="v2.js"></script>
 </body>
 </html>
