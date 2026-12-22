@@ -92,6 +92,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		for (const auto& u : m.unexplained) {
 			const auto c = in.synth.ink.find({u.source, u.id});
 			if (c == in.synth.ink.end()) continue;
+			if (c->second < 0) return false; // (cerneală care e sigur un semn de ritm necitit)
 			Obj b; b.o = {{0, Rat(0), 0}}; b.items = {{u.source, u.id}};
 			for (const Rat& d : {Rat(3), Rat(2), Rat::of(3, 2), Rat(1), Rat::of(3, 4), Rat::of(1, 2), Rat::of(1, 4)}) b.o.push_back({c->second, d, 0});
 			O.push_back(b);

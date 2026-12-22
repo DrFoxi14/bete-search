@@ -89,7 +89,7 @@ In fromJSON(const JV& G) {
 		}
 		for (const JV& t : arrOf(*sy, "ink", w).a) {
 			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".ink trebuie să aibă [trăsătură, id, cost]");
-			in.synth.ink[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = num(t.a[2]);
+			in.synth.ink[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = t.a[2].kind == JV::Num && t.a[2].n == -1 ? -1 : num(t.a[2]); // (−1: sigur un semn de ritm necitit)
 		}
 	}
 	if (const JV* sx = G.get("strict")) { if (sx->kind != JV::Bool) bad("G.strict trebuie să fie boolean"); in.strict = sx->b; }
@@ -188,6 +188,11 @@ In fromJSON(const JV& G) {
 		if (hol.kind != JV::Bool) bad(w + ".hollow trebuie să fie boolean");
 		o.hollow = hol.b;
 		o.stems = intsOf(h, "stems", w);
+		if (h.get("chord")) { // (acordul de note întregi: fapt al producătorului; numește primul cap, fără tijă, de pe același portativ)
+			o.chord = intOf(h, "chord", w);
+			const auto f = headAt.find(o.chord);
+			if (f == headAt.end() || !o.stems.empty() || !in.heads[f->second].stems.empty() || in.heads[f->second].chord >= 0 || in.heads[f->second].staff != o.staff || !o.hollow || !in.heads[f->second].hollow) bad(w + ".chord trebuie să numească un cap gol fără tijă, citit înainte, de pe același portativ");
+		}
 		if (const JV* ps = h.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.hasPos = true; o.pos = ps->n; }
 		const JV& al = arrOf(h, "alternatives", w);
 		for (const auto& a : al.a) {
@@ -584,7 +589,10 @@ In fromJSON(const JV& G) {
 				if (!claimed.insert(f->second).second) bad(w + ": " + what + " e numită de două ipoteze (o cerneală, o singură citire propusă)");
 				const IUnexplained& u = in.unexplained[f->second];
 				if (!u.cls.empty() && u.cls != "candidat-tijă" && u.cls != "cap-posibil") bad(w + ": " + what + " e deja clasificată (" + u.cls + ")"); // (b6: candidatul neexplicat poate fi cerneala unei ipoteze)
-				if (!u.heads.empty() || !u.beams.empty() || !u.barlines.empty()) bad(w + ": " + what + " atinge un cap, o grindă sau o bară");
+				// (steagul lung atârnă până la capul propriei tije: atingerea lui nu leagă alt obiect; orice alt cap rămâne refuzat)
+				const std::vector<int>& own = in.stems[stemAt[sid]].heads;
+				const bool alien = std::any_of(u.heads.begin(), u.heads.end(), [&](int x) { return !flag || std::find(own.begin(), own.end(), x) == own.end(); });
+				if (alien || !u.beams.empty() || !u.barlines.empty()) bad(w + ": " + what + " atinge un cap, o grindă sau o bară");
 				if (flag) {
 					for (int t : u.stems) if (t != sid) bad(w + ": " + what + " atinge tija " + std::to_string(t) + ", nu doar tija steagului");
 					for (const auto& c : u.contacts) if (c.first != sid || (c.second != AT_FREE && c.second != AT_BODY)) bad(w + ": " + what + " are un contact care nu e pe partea liberă a tijei " + std::to_string(sid));

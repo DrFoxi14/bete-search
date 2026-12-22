@@ -100,8 +100,11 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 	}
 	// (câte steaguri are o ancoră cu steag: forma de rezervă cea mai apropiată — un cârlig întors spre tijă e tot unul)
 	for (int s = 0; s < n; s++) if (label[(size_t)s].flags) {
-		double bd = 1e9;
-		for (int k = 1; k <= 3; k++) for (const Patch& r : spare[(size_t)k + 1]) { const double d = diff(tip(s, label[(size_t)s].dir), r); if (d < bd) { bd = d; label[(size_t)s].flags = k; } }
+		// (numărul citit de detecție rămâne dacă nicio altă formă nu e mai aproape cu cel puțin o trăsătură: steagul tipărit e lung și ondulat)
+		double by[4] = {0, 1e9, 1e9, 1e9};
+		for (int k = 1; k <= 3; k++) for (const Patch& r : spare[(size_t)k + 1]) by[k] = std::min(by[k], diff(tip(s, label[(size_t)s].dir), r));
+		const int k = (int)(std::min_element(by + 1, by + 4) - by);
+		if (by[k] < by[label[(size_t)s].flags] - 1) label[(size_t)s].flags = k;
 	}
 	// costul unei clase la un capăt: al doilea cel mai apropiat exemplar al altei tije (unul singur poate fi o citire greșită)
 	auto cost = [&](const Patch& I, size_t cls, int s) {
@@ -110,13 +113,19 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 		for (const Patch& r : spare[cls]) b3 = std::min(b3, diff(I, r));
 		return std::min(b2, b3);
 	};
+	// (vârful „gol” e exemplar doar dacă e gol: fără cerneală nimănui cât o trăsătură lângă axa tijei — acolo poate sta un steag necitit)
+	auto bare = [&](const Patch& I) {
+		int off = 0;
+		for (int t = CELL; t < NT; t++) for (int x = 0; x < NX; x++) if (std::fabs(x + 0.5 - NX / 2.0) > 1.5) off += I.on[(size_t)(t * NX + x)];
+		return off < unit;
+	};
 	// fontul se curăță singur: exemplarele se reașază după citirea pe care o susține restul paginii (cel mult 4 treceri)
 	for (int it = 0; it < 4; it++) {
 		for (auto& f : font) f.clear();
 		for (int s = 0; s < anchors; s++) { // (tijele candidate se redesenează, dar nu intră în font)
 			const Fit& l = label[(size_t)s];
 			font[0].push_back(root(s, l.dir));
-			if (!beamed[(size_t)s]) font[(size_t)l.flags + 1].push_back(tip(s, l.dir));
+			if (!beamed[(size_t)s] && (l.flags || bare(tip(s, l.dir)))) font[(size_t)l.flags + 1].push_back(tip(s, l.dir));
 		}
 		out.stems.assign((size_t)n, {});
 		bool moved = false;

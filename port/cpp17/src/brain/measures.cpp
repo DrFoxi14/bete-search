@@ -296,12 +296,14 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		o.events.push_back(std::move(e));
 	}
 	for (const IHead* h : heads) {
-		if (!h->stems.empty()) continue;
+		if (!h->stems.empty() || h->chord >= 0) continue;
 		Event e;
 		e.id = (int)o.events.size(); e.heads = {h->id}; e.staff = h->staff; e.u = h->u; e.fill = h->hollow ? "gol" : "plin";
 		addWhy(e, "cap-fără-tijă");
-		eventOfHead[h->id] = e.id;
-		o.signals.push_back(jobj({{"kind", jstr("cap-fără-tijă")}, {"heads", jints({h->id})}, {"note", jstr("capul nu e incident niciunei tije: durata lui nu se citește din nucleu (nu se ghicește)")}}));
+		for (const IHead* g : heads) if (g->chord == h->id) e.heads.push_back(g->id);
+		std::sort(e.heads.begin(), e.heads.end());
+		for (int g : e.heads) eventOfHead[g] = e.id;
+		o.signals.push_back(jobj({{"kind", jstr("cap-fără-tijă")}, {"heads", jints(e.heads)}, {"note", jstr("capul nu e incident niciunei tije: durata lui nu se citește din nucleu (nu se ghicește)")}}));
 		o.events.push_back(std::move(e));
 	}
 

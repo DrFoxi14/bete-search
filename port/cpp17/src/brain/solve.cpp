@@ -1134,7 +1134,7 @@ Out run(const In& in0, const Meter& meter) {
 		else if (m.anyNeexplicat() && !closedM(m) && claims) rule = "b3";
 		else if (m.anyNeexplicat() && (v == "rezolvat-prin-ecuație" || v == "ambiguu")) rule = "b2";
 		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") { const auto f = J.varOptions.find(vv); if (f == J.varOptions.end() || f->second.size() != 1) return true; } return false; }())
-			|| (v == "ambiguu" && in0.strict) || (v == "parțială" && in0.strict && (m.staff != 0 || m.index != 0))
+			|| (v == "ambiguu" && in0.strict) || (v == "parțială" && in0.strict)
 			|| (in0.strict && M.source != "cerere" && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") return true; return false; }()))) rule = "b5"; // (engine2) o pauză-ipoteză nehotărâtă de pagină într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât; o lipsă într-o măsură deschisă e anacruză doar la începutul piesei (altundeva e o citire ratată); sub un metru dedus, durata unei grupe de pauze nu se hotărăște (ar fi a doua deducție pe aceleași date)
 		else if (claims && [&] { // (b10 · nota-ipoteză) cerneala propusă ca notă: doar soluția unică a notei (ori a ornamentului), sub metrul dat, într-o măsură închisă; respinsă, rămâne o tijă necitită
 			for (int vv : m.vars) {

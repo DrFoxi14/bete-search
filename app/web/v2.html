@@ -44,10 +44,11 @@
 			<option value="">alege</option><option>4/4</option><option>3/4</option><option>2/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>6/4</option><option>3/2</option>
 		</select></label>
 		<span class="seg" id="view"><button data-v="orig">Original</button><button data-v="both" aria-pressed="true">Suprapus</button><button data-v="read">Doar ce a citit</button></span>
-		<label><input type="checkbox" id="lRes" checked> <span class="sw" style="background:#e00000"></span> necitit <span class="sw" style="background:#c026d3"></span> pauze, puncte, steaguri</label>
+		<label><input type="checkbox" id="lRes" checked> <span class="sw" style="background:#e00000"></span> necitit <span class="sw" style="background:#c026d3"></span> semne citite</label>
 		<label><input type="checkbox" id="lMeas" checked> <span class="sw" style="background:#16a34a"></span> dovedite <span class="sw" style="background:#f59e0b"></span> nedovedite</label>
 		<label><input type="checkbox" id="lDur" checked> durate</label>
-		<button id="play" title="Redă măsurile dovedite (ritmul e cel citit; înălțimea e provizorie: cheie sol, fără armură)">▶ dovedite</button>
+		<label><input type="checkbox" id="lName" checked> note</label>
+		<button id="play" title="Redă măsurile dovedite (ritmul și înălțimile citite; „?” = cheia, armura sau alterația nu s-a citit sigur)">▶ dovedite</button>
 		<button id="zo" aria-label="micșorează">−</button><button id="zi" aria-label="mărește">+</button><button id="zf">încadrează</button>
 		<select id="page" title="Paginile de test MUSCIMA"></select>
 		<a class="btn" id="old" title="Aceeași pagină, motorul vechi (port/cpp17)" hidden>motorul vechi</a>
@@ -62,6 +63,7 @@
 	</div></div>
 	<div id="busy" role="status" hidden></div>
 	<div id="info" hidden><button id="infoX" aria-label="închide">×</button><div id="infoT"></div></div>
+	<script src="pitch.js"></script>
 	<script src="v2.js"></script>
 </body>
 </html>
