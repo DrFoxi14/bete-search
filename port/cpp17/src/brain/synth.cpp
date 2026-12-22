@@ -84,7 +84,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 					b.o = {{0, Rat(0), 0}};
 					for (const Rat& d : restD) b.o.push_back({b.pos >= 0 && b.pos <= 4 ? ALT : ALT + 1, d, 0});
 				}
-			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {ALT, Rat(0), 0}}; // (capul fără tijă: nota întreagă, ori bucla altui semn — bemol, cifră)
+			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {!e.heads.empty() && hd.count(e.heads[0]) && hd.at(e.heads[0])->sure ? LIMIT + VOICES + 1 : ALT, Rat(0), 0}}; // (capul fără tijă: nota întreagă, ori bucla altui semn — bemol, cifră)
 			else if (e.readable && e.single) b.o = {{0, e.dur, e.dir}};
 			else return false;
 			O.push_back(b);
@@ -161,18 +161,37 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			}
 			if (!notes || sum < T) return false;
 			if (sum == T) { how = "o voce"; return !stacked; }
+			// (nota întreagă care ține toată măsura e o voce a ei: începe odată cu măsura, deci nimic nu stă la stânga ei, iar
+			// restul trebuie să umple singur măsura)
+			std::vector<uint8_t> held(n, 0);
+			{
+				int nh = 0;
+				Rat rest(0);
+				double uh = -1e18;
+				for (size_t i = 0; i < n; i++) {
+					const Opt& x = O[i].o[ix[i]];
+					if (x.d == Rat(0)) continue;
+					if (O[i].ev >= 0 && !O[i].note && o.events[(size_t)O[i].ev].kind != "pauză" && x.d == T) { held[i] = 1; nh++; uh = std::max(uh, O[i].u); } else rest = rest + x.d;
+				}
+				if (nh) {
+					for (size_t i = 0; i < n; i++) if (!held[i] && !(O[i].o[ix[i]].d == Rat(0)) && O[i].u < uh - 2) return false;
+					how = "voci";
+					if (rest == Rat(0) || (rest == T && !stacked)) return true;
+					if (rest < T) return false;
+				}
+			}
 			// (refuz ieftin: fără pauze și fără note aliniate, fiecare sens umple una ori două voci întregi)
 			if (!stacked) {
 				Rat side[3];
 				bool rests = false;
-				for (size_t i = 0; i < n; i++) { const Opt& x = O[i].o[ix[i]]; if (x.d == Rat(0)) continue; if (O[i].note) side[x.dir] = side[x.dir] + x.d; else rests = true; }
+				for (size_t i = 0; i < n; i++) { const Opt& x = O[i].o[ix[i]]; if (x.d == Rat(0) || held[i]) continue; if (O[i].note) side[x.dir] = side[x.dir] + x.d; else rests = true; }
 				for (int k = 1; k <= 2; k++) if (side[k] > T + T || (!rests && !(side[k] == Rat(0) || side[k] == T || side[k] == T + T))) return false;
 			}
 			if (++checks > CHECKS) { B.incomplete = true; return false; }
 			Out t; Measure q;
 			for (size_t i = 0; i < n; i++) {
 				const Opt& x = O[i].o[ix[i]];
-				if (x.d == Rat(0)) continue;
+				if (x.d == Rat(0) || held[i]) continue;
 				Event e;
 				if (O[i].ev >= 0) e = o.events[(size_t)O[i].ev];
 				else if (O[i].cand >= 0) { const ICand& c = in.synth.cand[(size_t)O[i].cand]; e.stem = c.stem.id; e.heads = c.stem.heads; e.u = c.stem.u; }

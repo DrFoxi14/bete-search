@@ -26,6 +26,8 @@
      POST /v2/citire              partitura utilizatorului (/partitura): linia JSON {"width":W,"height":H} + W·H octeți gray8
                                   → JSON-ul engine2 (fără verdicte: metrul îl spune omul)
      POST /v2/metru               {"meter":"4/4","relations":G} → verdictele Stratului 4 cu metrul ales de om
+     POST /v2/recitire            ca /v2/citire, cu "meter" în antet: se uită din nou, de mai multe ori, la măsurile nedovedite;
+                                  răspuns pe linii: {"look":k,"of":n}…, apoi {"looks":n,"measures":[…]} (reread.js)
      POST /v2/pdf?pagina=k        corpul = un PDF → pagina k ca PNG gri (antetul X-Pagini = câte are); app/server/import.js
      POST /v2/imagine             corpul = o imagine pe care browserul nu o deschide (HEIC, TIFF…) → PNG
                                   (nimic din partitura utilizatorului nu se păstrează pe server)
@@ -43,6 +45,7 @@ const debugS1 = require('./debug-s1.js');
 const ink = require('./ink.js');
 const muscima = require('./muscima.js');
 const engine2 = require('./engine2.js');
+const { reread } = require('./reread.js');
 const imports = require('./import.js');
 
 const argv = process.argv.slice(2);
@@ -245,24 +248,36 @@ function sendCompact(req, res, body) {
 }
 
 // partitura utilizatorului prin engine2: citirea, verdictele cu metrul ales de om, conversia PDF / HEIC
+const METER = /^[1-9][0-9]?\/(1|2|4|8|16)$/;
 async function userScore(req, res, what, url) {
 	if (req.method !== 'POST') return sendJSON(res, 405, { error: 'folosește POST' });
 	const body = await readBody(req, res, 200e6);
 	if (!body) return;
 	try {
-		if (what === 'citire') {
+		if (what === 'citire' || what === 'recitire') {
 			const nl = body.indexOf(0x0A);
 			let h = null;
 			try { h = JSON.parse(body.subarray(0, Math.max(0, Math.min(nl, MAX_HEADER))).toString('utf8')); } catch (e) { /* refuzat mai jos */ }
 			const W = h && h.width, H = h && h.height;
 			if (!Number.isInteger(W) || !Number.isInteger(H) || W < 8 || H < 8 || W * H > MAX_PIXELS || body.length - nl - 1 !== W * H) return sendJSON(res, 400, { error: 'aștept o linie JSON {"width","height"} urmată de width·height octeți gri' });
 			engine2.ensure();
-			return sendCompact(req, res, await withSlot(() => engine2.run(W, H, body.subarray(nl + 1), 'gray8')));
+			const px = body.subarray(nl + 1);
+			if (what === 'citire') return sendCompact(req, res, await withSlot(() => engine2.run(W, H, px, 'gray8')));
+			if (!METER.test(h.meter)) return sendJSON(res, 400, { error: 'aștept "meter":"n/d" în antet' });
+			await withSlot(async () => {
+				const R = JSON.parse((await engine2.withBrain(await engine2.run(W, H, px, 'gray8'), h.meter)).toString('utf8'));
+				if (!R.brain || R.brain.error) return sendJSON(res, 422, { error: (R.brain && R.brain.error) || 'Stratul 4 nu a răspuns' });
+				res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+				const say = (o) => { if (!res.destroyed) res.write(JSON.stringify(o) + '\n'); };
+				try { say(await reread(px, W, H, h.meter, R, (look, of) => say({ look, of }))); } catch (e) { say({ error: e.message }); }
+				res.end();
+			});
+			return;
 		}
 		if (what === 'metru') {
 			let q = null;
 			try { q = JSON.parse(body.toString('utf8')); } catch (e) { /* refuzat mai jos */ }
-			if (!q || typeof q.meter !== 'string' || !/^[1-9][0-9]?\/(1|2|4|8|16)$/.test(q.meter) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d","relations":{…}}' });
+			if (!q || !METER.test(q.meter) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d","relations":{…}}' });
 			return sendCompact(req, res, Buffer.from(JSON.stringify(await withSlot(() => engine2.brain(q.relations, q.meter)))));
 		}
 		if (what === 'pdf') {
@@ -333,7 +348,7 @@ const server = http.createServer(async (req, res) => {
 			return await demo(res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));
 		}
 		if (p.startsWith('/api/')) return sendJSON(res, 404, { error: 'rută necunoscută' });
-		const us = p.match(/^\/v2\/(citire|metru|pdf|imagine)$/);
+		const us = p.match(/^\/v2\/(citire|metru|recitire|pdf|imagine)$/);
 		if (us) return await userScore(req, res, us[1], url);
 		if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'metodă nepermisă' });
 		const v2 = p.match(/^\/v2\/([A-Za-z0-9-]+)\.json$/);

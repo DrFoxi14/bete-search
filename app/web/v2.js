@@ -2,6 +2,7 @@
    (?pagina=W-27). Straturile: obiectele citite (portative, bare, tije, capete pline / goale, grinzi), cerneala pe care
    motorul n-a citit-o (ROȘU; pauzele, punctele și steagurile citite: MOV), măsurile afirmate de Stratul 4 (VERDE) și cele neafirmate (PORTOCALIU), cu durata citită
    deasupra fiecărui eveniment. O atingere pe o măsură îi arată conținutul și o redă.
+   Măsurile nedovedite sunt recitite de mai multe ori (reread.js); cele corectate așa au chenar ALBASTRU.
    Metrul partiturii îl spune omul, nu e ghicit: cu alt metru, Stratul 4 poate afirma alte măsuri.
    Ritmul și înălțimile redate sunt cele citite (cheia, armura, alterațiile: pitch.js); ce nu s-a citit sigur poartă „?”. */
 'use strict';
@@ -12,6 +13,16 @@
 	const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
 	const layout = () => document.documentElement.style.setProperty('--top', $('#hdr').offsetHeight + 'px');
 
+	// semnele citite: tijele, capetele, grinzile
+	function drawSigns(o) {
+		for (const b of o.beams) { ctx.strokeStyle = '#ea580c'; ctx.lineWidth = Math.max(2, b.t); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(b.a[0], b.a[1]); ctx.lineTo(b.b[0], b.b[1]); ctx.stroke(); ctx.lineCap = 'round'; }
+		for (const s of o.stems) { ctx.strokeStyle = '#059669'; ctx.lineWidth = Math.max(2, s.w); ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.stroke(); }
+		for (const h of o.heads) {
+			ctx.beginPath(); ctx.ellipse(h.x, h.y, Math.max(1, h.a + (h.hollow ? h.ring / 2 : 0)), Math.max(1, h.b + (h.hollow ? h.ring / 2 : 0)), h.ang, 0, 2 * Math.PI);
+			if (h.hollow) { ctx.strokeStyle = '#0891b2'; ctx.lineWidth = Math.max(2, h.ring); ctx.stroke(); }
+			else { ctx.fillStyle = h.stem >= 0 ? '#059669' : '#0d9488'; ctx.fill(); }
+		}
+	}
 	function draw() {
 		const R = st.R, img = st.img;
 		if (!R || !img) return;
@@ -27,20 +38,24 @@
 				ctx.beginPath(); L.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
 			}
 			for (const b of R.bars) { ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = Math.max(2, b.w); ctx.beginPath(); ctx.moveTo(b.a[0], b.a[1]); ctx.lineTo(b.b[0], b.b[1]); ctx.stroke(); }
-			for (const b of R.beams) { ctx.strokeStyle = '#ea580c'; ctx.lineWidth = Math.max(2, b.t); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(b.a[0], b.a[1]); ctx.lineTo(b.b[0], b.b[1]); ctx.stroke(); ctx.lineCap = 'round'; }
-			for (const s of R.stems) { ctx.strokeStyle = '#059669'; ctx.lineWidth = Math.max(2, s.w); ctx.beginPath(); ctx.moveTo(s.a[0], s.a[1]); ctx.lineTo(s.b[0], s.b[1]); ctx.stroke(); }
-			for (const h of R.heads) {
-				ctx.beginPath(); ctx.ellipse(h.x, h.y, Math.max(1, h.a + (h.hollow ? h.ring / 2 : 0)), Math.max(1, h.b + (h.hollow ? h.ring / 2 : 0)), h.ang, 0, 2 * Math.PI);
-				if (h.hollow) { ctx.strokeStyle = '#0891b2'; ctx.lineWidth = Math.max(2, h.ring); ctx.stroke(); }
-				else { ctx.fillStyle = h.stem >= 0 ? '#059669' : '#0d9488'; ctx.fill(); }
-			}
+			// (în măsurile corectate la recitire se văd semnele găsite atunci, nu cele de la prima citire)
+			const redone = st.claims.filter((m) => m.again && m.again.drawn), G = R.relations;
+			const old = (staff, x) => redone.some((m) => m.m.staff === staff && x > m.box[0] && x < m.box[2]);
+			const stems = R.stems.map((t, i) => !old(G.stems[i].staff, (t.a[0] + t.b[0]) / 2));
+			drawSigns({ beams: R.beams.filter((b) => stems[b.stems[0]] || stems[b.stems[1]]), stems: R.stems.filter((t, i) => stems[i]), heads: R.heads.filter((h, i) => !old(G.heads[i].staff, h.x)) });
+			for (const m of redone) drawSigns(m.again.drawn);
 			ctx.globalAlpha = 1;
 		}
-		if ($('#lRes').checked && st.resid) ctx.drawImage(st.resid, 0, 0);
+		if ($('#lRes').checked && st.resid) {
+			// („necitit” e al primei citiri: în măsura corectată nota găsită la recitire nu mai e necitită)
+			ctx.save(); ctx.beginPath(); ctx.rect(0, 0, cv.width, cv.height);
+			for (const m of st.claims) if (m.again && m.again.drawn) { const S = R.staves[m.m.staff].S, up = m.again.drawn.heads.map((h) => h.y).concat(m.again.drawn.stems.flatMap((t) => [t.a[1], t.b[1]])), y0 = Math.min(m.box[1], ...up) - S, y1 = Math.max(m.box[3], ...up) + S; ctx.rect(m.box[0], y0, m.box[2] - m.box[0], y1 - y0); }
+			ctx.clip('evenodd'); ctx.drawImage(st.resid, 0, 0); ctx.restore();
+		}
 		if ($('#lMeas').checked) for (const m of [...st.open, ...st.claims]) {
 			ctx.beginPath(); m.poly.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath();
 			ctx.fillStyle = st.playing && st.playing.includes(m) ? 'rgba(250,204,21,0.35)' : m.ok ? 'rgba(22,163,74,0.18)' : 'rgba(245,158,11,0.10)'; ctx.fill();
-			ctx.strokeStyle = m.ok ? '#16a34a' : '#f59e0b'; ctx.lineWidth = Math.max(1, R.calib.S / 10); ctx.stroke();
+			ctx.strokeStyle = !m.ok ? '#f59e0b' : m.again ? '#2563eb' : '#16a34a'; ctx.lineWidth = Math.max(1, R.calib.S / (m.ok && m.again ? 5 : 10)); ctx.stroke();
 		}
 		if ($('#lDur').checked) {
 			ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.font = `600 ${Math.max(9, 0.95 * R.calib.S)}px -apple-system, sans-serif`;
@@ -57,46 +72,7 @@
 		}
 		applyZoom();
 	}
-	// măsurile afirmate de Stratul 4: poligonul dintre barele lor, pe banda portativului (± ½ S)
-	const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'parțială', 'ambiguu']);
-	const yAt = (pts, x) => { for (let i = 1; i < pts.length; i++) if (pts[i][0] >= x) { const a = pts[i - 1], b = pts[i]; return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return pts[pts.length - 1][1]; };
-	const NAMES = { 4: 'notă întreagă', 2: 'doime', 1: 'pătrime', 0.5: 'optime', 0.25: 'șaisprezecime', 0.125: 'treizecișidoime' };
-	const SHORT = { 4: '1', 2: '1/2', 1: '1/4', 0.5: '1/8', 0.25: '1/16', 0.125: '1/32' };
-	// durata în pătrimi → numele valorii scrise, cu punct dacă are
-	function nameOf(d, rest) {
-		const dot = NAMES[d] ? '' : NAMES[d / 1.5] ? ' cu punct' : null, b = dot === '' ? d : d / 1.5;
-		if (dot === null) return { long: `${rest ? 'pauză' : 'notă'} de ${d} pătrimi`, short: String(+d.toFixed(2)) };
-		return { long: (rest ? 'pauză de ' : '') + NAMES[b] + dot, short: SHORT[b] + (dot ? '·' : '') };
-	}
-	function measuresOf(R) {
-		if (!R.brain || !R.brain.measures) return [];
-		const G = R.relations, ev = new Map(R.brain.events.map((e) => [e.id, e])), ctxs = PITCH.contexts(G);
-		return R.brain.measures.map((m) => {
-			const sf = R.staves[m.staff], L0 = sf.lines[0].pts, L4 = sf.lines[4].pts, S = sf.S;
-			const xb = (id, def) => { if (id == null) return def; const b = G.barlines[id], ym = (yAt(L0, (b.x1 + b.x2) / 2) + yAt(L4, (b.x1 + b.x2) / 2)) / 2; return b.y2 === b.y1 ? b.x1 : b.x1 + (b.x2 - b.x1) * (ym - b.y1) / (b.y2 - b.y1); };
-			const x0 = xb(m.bars[0], sf.x0), x1 = xb(m.bars[1], sf.x1);
-			const poly = [[x0, yAt(L0, x0) - S / 2], [x1, yAt(L0, x1) - S / 2], [x1, yAt(L4, x1) + S / 2], [x0, yAt(L4, x0) + S / 2]];
-			// notele: duratele evenimentelor în ordinea măsurii; înălțimea din cheie, armură și alterații
-			let t = 0, after = null;
-			const evs = m.events.map((id) => ev.get(id)), pit = new Map(), flatH = [];
-			for (const e of evs) { if (e.kind === 'nimic') { const z = G.heads[e.heads[0]]; after = z ? z.pos : null; continue; } for (const h of e.heads) if (G.heads[h]) { flatH.push([h, Object.assign({ after }, G.heads[h])]); } if (e.heads.length) after = null; }
-			PITCH.measure(ctxs[m.staff], flatH.map((h) => h[1])).forEach((p, i) => pit.set(flatH[i][0], p));
-			const say = (p) => p.name + (p.sure ? '' : '?');
-			const notes = [], list = [], ok = CLAIM.has(m.verdict);
-			for (const id of m.events) {
-				const e = ev.get(id), d = parseDur(e.value != null ? e.value : e.duration), rest = e.kind === 'pauză';
-				const h0 = e.heads.length ? G.heads[e.heads[0]] : null;
-				const ps = e.heads.filter((h) => pit.has(h)).map((h) => pit.get(h)).sort((a, b) => a.midi - b.midi);
-				if (d !== 0 && e.kind !== 'nimic') list.push(Object.assign({ x: h0 ? h0.x : null, tones: ps.map(say), low: Math.max(...e.heads.map((h) => G.heads[h] ? G.heads[h].y : 0), 0) }, d > 0 ? nameOf(d, rest) : { long: rest ? 'pauză nesigură' : 'notă nesigură', short: '?' }));
-				if (!(d > 0)) continue;
-				for (const p of ps) notes.push({ on: t, dur: d, midi: p.midi });
-				t += d;
-			}
-			const sys = Math.min(m.staff, ...m.bars.filter((b) => b != null).flatMap((b) => G.barlines[b].staves));
-			return { m, sys, ok, poly, notes, list, len: t, box: [Math.min(x0, x1), poly[0][1], Math.max(x0, x1), poly[2][1]] };
-		}).sort((a, b) => a.sys - b.sys || a.m.index - b.m.index || a.m.staff - b.m.staff);
-	}
-	const parseDur = (s) => { if (s == null) return NaN; const [a, b] = String(s).split('/'); return b ? +a / +b : +a; };
+	const { measuresOf, yAt } = MEASURES;
 	// redarea: o pătrime = 0,6 s; fiecare măsură o dată, în ordinea citirii
 	let actx = null;
 	async function play(list) {
@@ -153,11 +129,20 @@
 		judge();
 	}
 	function judge() {
-		const R = st.R, all = measuresOf(R), c = R.calib;
+		const R = st.R, all = measuresOf(R), c = R.calib, again = R.again && R.again.measures ? R.again : null;
+		// ce a schimbat recitirea: măsura corectată ia citirea dovedită de celelalte priviri; cea contrazisă nu mai e dovedită
+		for (const z of again ? again.measures : []) {
+			const m = all.find((q) => q.m.staff === z.staff && q.m.index === z.index);
+			if (!m) continue;
+			m.again = z;
+			if (z.kind === 'corectată') Object.assign(m, { ok: true, first: m.list, list: z.list, notes: z.notes, len: z.len });
+			if (z.kind === 'contrazisă') m.ok = false;
+		}
+		const fixed = all.filter((m) => m.ok && m.again).length;
 		st.claims = all.filter((m) => m.ok); st.open = all.filter((m) => !m.ok);
 		const read = 100 - 100 * R.residual.px / Math.max(1, R.residual.inkPx), n = R.staves.length;
 		$('#stats').textContent = !n ? 'N-am găsit niciun portativ pe pagină. Dacă poza e culcată, apasă „rotește”; altfel încearcă una mai clară sau tăiată doar pe partitură.'
-			: `${n} portative · ${R.bars.length} bare · ${R.heads.length} capete de notă · ${R.beams.length} grinzi · ${read.toFixed(0)}% din cerneală recunoscută · ` + (R.brain ? (R.brain.error ? 'verificarea ritmului a dat eroare: ' + R.brain.error : `${st.claims.length} din ${all.length} măsuri dovedite în ${R.brain.meter}`) : 'alege metrul ca să verific ritmul');
+			: `${n} portative · ${R.bars.length} bare · ${R.heads.length} capete de notă · ${R.beams.length} grinzi · ${read.toFixed(0)}% din cerneală recunoscută · ` + (R.brain ? (R.brain.error ? 'verificarea ritmului a dat eroare: ' + R.brain.error : `${st.claims.length} din ${all.length} măsuri dovedite în ${R.brain.meter}` + (again ? `, din care ${fixed} corectate la recitire (m-am uitat din nou de ${again.looks} ori)` : '')) : 'alege metrul ca să verific ritmul');
 		$('#stats').title = `S ${c.S} px · peniță ${c.w} px · linie ${c.tl} px · tije la ${c.stemAngDeg}° ± ${c.stemTolDeg}° · ${Math.round(R.ms.total)} ms`;
 		$('#ask').classList.toggle('set', !!$('#meter').value);
 		layout();
@@ -169,7 +154,7 @@
 	// --- paginile de test ---
 	async function load(key) {
 		const job = ++st.job;
-		st.key = key; st.R = null; st.file = null;
+		st.key = key; st.R = null; st.file = null; st.gray = null;
 		history.replaceState(null, '', `/v2.html?pagina=${encodeURIComponent(key)}&motor=v2`);
 		$('#old').href = `/?pagina=${encodeURIComponent(key)}`; $('#old').hidden = false;
 		$('#drop').hidden = $('#ask').hidden = $('#pdfNav').hidden = $('#turn').hidden = true;
@@ -268,6 +253,7 @@
 			if (job !== st.job) return;
 			$('#turn').hidden = false;
 			$('#pdfNav').hidden = !(st.pdf && st.pdf.pages > 1);
+			st.gray = g;
 			if (st.pdf) { $('#pNo').textContent = `pagina ${page} din ${st.pdf.pages}`; $('#pPrev').disabled = page <= 1; $('#pNext').disabled = page >= st.pdf.pages; }
 			$('#ask').hidden = !R.staves.length;
 			busy(''); show(g.canvas, R);
@@ -285,7 +271,33 @@
 			busy('');
 		}
 		$('#info').hidden = true;
+		R.again = null;
 		judge();
+		if (meter && st.open.length) await lookAgain(R, meter, job);
+	}
+	// suma nu iese ori un semn nu se citește: serverul se uită din nou, de mai multe ori, la aceeași pagină (reread.js)
+	async function lookAgain(R, meter, job) {
+		const g = st.gray, here = () => job === st.job && meter === $('#meter').value && R === st.R, n = st.open.length;
+		if (!g) return;
+		const say = (t) => busy(`${n === 1 ? 'O măsură nu e dovedită' : n + ' măsuri nu sunt dovedite'}. Mă uit din nou la ele… ${t}`);
+		say('');
+		try {
+			const r = await fetch('/v2/recitire', { method: 'POST', body: new Blob([JSON.stringify({ width: g.W, height: g.H, meter }) + '\n', g.v]) });
+			if (!r.ok) throw new Error((await r.json()).error);
+			const rd = r.body.getReader(), dec = new TextDecoder();
+			for (let buf = '', end = false; !end;) {
+				const { value, done } = await rd.read();
+				end = done; buf += value ? dec.decode(value, { stream: true }) : '';
+				const lines = buf.split('\n'); buf = lines.pop();
+				if (!here()) { rd.cancel(); return; }
+				for (const l of lines) {
+					const o = JSON.parse(l);
+					if (o.error) throw new Error(o.error);
+					if (o.look) say(`(${o.look} din ${o.of})`); else R.again = o;
+				}
+			}
+			if (here()) { busy(''); judge(); }
+		} catch (e) { if (here()) { busy(''); $('#stats').textContent += ' · recitirea nu a mers: ' + e.message; } }
 	}
 
 	for (const id of ['#lRes', '#lMeas', '#lDur', '#lName']) $(id).addEventListener('change', draw);
@@ -306,8 +318,15 @@
 		const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / st.zoom, y = (e.clientY - r.top) / st.zoom;
 		const c = [...st.claims, ...st.open].find((k) => x >= k.box[0] && x <= k.box[2] && y >= k.box[1] && y <= k.box[3]);
 		if (!c || st.view === 'orig') return;
-		const what = c.list.map((n) => n.long + (n.tones.length ? ' ' + n.tones.join('+') : '')).join(', ') || 'nimic';
-		$('#infoT').textContent = `Portativul ${c.m.staff + 1}, măsura ${c.m.index + 1}: ${c.ok ? 'dovedită' : 'nedovedită, ' + (WHY[c.m.verdict] || c.m.verdict)}. A citit: ${what}.`;
+		const tell = (l) => l.map((n) => n.long + (n.tones.length ? ' ' + n.tones.join('+') : '')).join(', ') || 'nimic', z = c.again, looks = st.R.again ? st.R.again.looks : 0;
+		const num = (x) => String(+x.toFixed(2)).replace('.', ','), T = 4 * MEASURES.parseDur(st.R.brain.meter), quarters = (x) => (x === 1 ? 'o pătrime' : num(x) + ' pătrimi');
+		// (de ce nu e dovedită: suma, dacă toate duratele s-au citit; altfel motivul Stratului 4)
+		const why = z && z.kind === 'contrazisă' ? `${z.against} recitiri din ${looks} au dat altceva`
+			: c.list.length && c.list.every((n) => n.dur) && Math.abs(c.sum - T) > 1e-6 ? `ce a citit face ${quarters(c.sum)}, iar metrul cere ${num(T)}` : WHY[c.m.verdict] || c.m.verdict;
+		const at = `Portativul ${c.m.staff + 1}, măsura ${c.m.index + 1}: `;
+		$('#infoT').textContent = c.ok && z ? `${at}corectată la recitire, ${z.votes} din ${looks} recitiri au dovedit același lucru. Acum: ${tell(c.list)}. Prima oară citise: ${tell(c.first)}.`
+			: c.ok ? `${at}dovedită. A citit: ${tell(c.list)}.`
+			: `${at}nedovedită, ${why}. A citit: ${tell(c.list)}.` + (z && z.kind === 'sugestie' ? ` Sugestie: ${z.votes} din ${looks} recitiri au ieșit la socoteală cu ${tell(z.list)}, dar pe scris de mână nu o trec drept dovedită.` : looks ? ` Am recitit-o de ${looks} ori și tot nu am putut-o dovedi.` : '');
 		$('#info').hidden = false;
 		if (c.ok) play(st.claims.filter((k) => k.sys === c.sys && k.m.index === c.m.index));
 	});

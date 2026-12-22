@@ -1,6 +1,7 @@
 /* engine2 · intrarea și ieșirea.
    stdin: o linie JSON {"width":W,"height":H,"format":"gray8"|"rgba8"} urmată de exact W·H (gray8, 0 = negru) sau W·H·4
-   (rgba8, compus pe alb) octeți. Cerneala = pixelii mai întunecați decât pragul Otsu al paginii.
+   (rgba8, compus pe alb) octeți. Cerneala = pixelii mai întunecați decât pragul Otsu al paginii; "prag" (−100 … 100,
+   opțional) îl mută spre media cernelii / a hârtiei, în procente: aceeași pagină privită încă o dată, cu alt ochi.
    stdout: un JSON cu calibrarea scribului, obiectele reconstruite și cerneala reziduală (rulaje [y, x0, x1]). */
 #include "core.hpp"
 #include <cstdio>
@@ -11,11 +12,11 @@
 
 using namespace e2;
 
-static long field(const std::string& h, const char* key) {
+static long field(const std::string& h, const char* key, long def = -1) {
 	size_t p = h.find(std::string("\"") + key + "\"");
-	if (p == std::string::npos) return -1;
+	if (p == std::string::npos) return def;
 	p = h.find(':', p);
-	return p == std::string::npos ? -1 : std::strtol(h.c_str() + p + 1, nullptr, 10);
+	return p == std::string::npos ? def : std::strtol(h.c_str() + p + 1, nullptr, 10);
 }
 static std::string sfield(const std::string& h, const char* key) {
 	size_t p = h.find(std::string("\"") + key + "\"");
@@ -50,9 +51,8 @@ int main(int argc, char** argv) {
 	Clock clk, all;
 	Page P;
 	P.W = (int)W; P.H = (int)H;
-	const size_t N = (size_t)W * H;
-	std::vector<uint8_t> g(N);
-	for (size_t i = 0; i < N; i++) {
+	std::vector<uint8_t> g((size_t)W * H);
+	for (size_t i = 0; i < g.size(); i++) {
 		if (bpp == 1) g[i] = raw[i];
 		else {
 			const uint8_t* q = &raw[4 * i];
@@ -60,10 +60,37 @@ int main(int argc, char** argv) {
 			g[i] = (uint8_t)std::lround(l * a + 255 * (1 - a));
 		}
 	}
+	// recitirea la altă mărime (scara, în procente): triunghi separabil — biliniar la mărire, medie ponderată la micșorare
+	if (const long sc = field(head, "scara", 100); sc != 100) {
+		if (sc < 25 || sc > 400) fail("scara: 25…400");
+		auto taps = [](int n, int m) {
+			std::vector<std::vector<std::pair<int, float>>> r((size_t)m);
+			const double s = (double)n / m, R = std::max(1.0, s);
+			for (int i = 0; i < m; i++) {
+				const double c = (i + 0.5) * s - 0.5;
+				double sum = 0;
+				for (int j = (int)std::ceil(c - R); j <= c + R; j++) if (const double q = 1 - std::fabs(j - c) / R; q > 0) { r[(size_t)i].push_back({std::max(0, std::min(n - 1, j)), (float)q}); sum += q; }
+				for (auto& t : r[(size_t)i]) t.second /= (float)sum;
+			}
+			return r;
+		};
+		const int w2 = (int)std::lround(W * sc / 100.0), h2 = (int)std::lround(H * sc / 100.0);
+		const auto tx = taps((int)W, w2), ty = taps((int)H, h2);
+		std::vector<float> mid((size_t)w2 * H), row((size_t)w2);
+		for (long y = 0; y < H; y++) for (int x = 0; x < w2; x++) { float v = 0; for (const auto& t : tx[(size_t)x]) v += t.second * g[(size_t)y * W + t.first]; mid[(size_t)y * w2 + x] = v; }
+		g.assign((size_t)w2 * h2, 0);
+		for (int y = 0; y < h2; y++) {
+			std::fill(row.begin(), row.end(), 0.f);
+			for (const auto& t : ty[(size_t)y]) for (int x = 0; x < w2; x++) row[(size_t)x] += t.second * mid[(size_t)t.first * w2 + x];
+			for (int x = 0; x < w2; x++) g[(size_t)y * w2 + x] = (uint8_t)std::lround(row[(size_t)x]);
+		}
+		W = w2; H = h2; P.W = w2; P.H = h2;
+	}
+	const size_t N = (size_t)W * H;
 	// pragul Otsu al paginii
 	std::vector<double> hist(256, 0);
 	for (uint8_t v : g) hist[v]++;
-	double sum = 0, sumB = 0, wB = 0, best = -1;
+	double sum = 0, sumB = 0, wB = 0, best = -1, inkM = 0, paperM = 255;
 	int thr = 127;
 	for (int i = 0; i < 256; i++) sum += i * hist[i];
 	for (int t = 0; t < 256; t++) {
@@ -71,8 +98,10 @@ int main(int argc, char** argv) {
 		if (wB == 0 || wB == N) continue;
 		sumB += t * hist[t];
 		double mB = sumB / wB, mF = (sum - sumB) / (N - wB), v = wB * (N - wB) * (mB - mF) * (mB - mF);
-		if (v > best) { best = v; thr = t; }
+		if (v > best) { best = v; thr = t; inkM = mB; paperM = mF; }
 	}
+	const long shift = std::max(-100L, std::min(100L, field(head, "prag", 0)));
+	thr += (int)std::lround(shift / 100.0 * (shift < 0 ? thr - inkM : paperM - thr));
 	P.ink.resize(N);
 	for (size_t i = 0; i < N; i++) P.ink[i] = g[i] <= thr;
 	P.ms.push_back({"citire", clk.lap()});
@@ -85,6 +114,7 @@ int main(int argc, char** argv) {
 		findSegments(P);
 		P.ms.push_back({"fasii", clk.lap()});
 		findSymbols(P);
+		lookAgain(P);
 		findSigns(P);
 		P.ms.push_back({"simboluri", clk.lap()});
 	}
@@ -102,7 +132,11 @@ int main(int argc, char** argv) {
 	o.key("staffAngDeg"); o.num(P.cal.staffAng * 180 / PI); o.raw(","); o.key("stemAngDeg"); o.num(P.cal.stemAng * 180 / PI); o.raw(",");
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); o.num(P.cal.headR); o.raw(",");
 	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(","); o.key("farDash"); o.num(P.cal.nFarDash); o.raw(",");
-	o.key("otsu"); o.num(thr); o.raw("},");
+	o.key("otsu"); o.num(thr); o.raw(",");
+	o.key("engraved"); o.raw(P.engraved ? "true" : "false"); o.raw(","); o.key("looks"); o.num(P.looks); o.raw(",");
+	o.key("faces"); o.raw("[");
+	for (int k = 0; k < 3; k++) { if (k) o.raw(","); o.raw("{"); o.key("n"); o.num(P.faces[k].n); o.raw(","); o.key("pool"); o.num(P.faces[k].pool); o.raw(","); o.key("err"); o.num(100 * P.faces[k].err); o.raw(","); o.key("ok"); o.raw(P.faces[k].ok ? "true" : "false"); o.raw("}"); }
+	o.raw("]},");
 	o.key("staves"); o.raw("[");
 	for (size_t k = 0; k < P.staves.size(); k++) {
 		const Staff& st = P.staves[k];

@@ -166,6 +166,24 @@ void findStaves(Page& P) {
 		st.S = median(gaps);
 		P.staves.push_back(std::move(st));
 	}
+	// două portative nu se suprapun: al doilea e același portativ, alunecat cu o linie pe liniile suplimentare ale notelor.
+	// Rămâne cel ale cărui cinci linii au mai multă cerneală sub ele
+	{
+		auto ink = [](const Staff& s) { size_t n = 0; for (const StaffLine& L : s.L) for (auto r : L.r0) n += r >= 0; return n; };
+		std::stable_sort(P.staves.begin(), P.staves.end(), [&](const Staff& a, const Staff& b) { return ink(a) > ink(b); });
+		std::vector<Staff> keep;
+		for (Staff& s : P.staves) {
+			const bool twice = std::any_of(keep.begin(), keep.end(), [&](const Staff& o) {
+				const int a = std::max(s.x0, o.x0), b = std::min(s.x1, o.x1);
+				if (b - a < 0.5 * std::min(s.x1 - s.x0, o.x1 - o.x0)) return false;
+				std::vector<double> d;
+				for (int x = a; x <= b; x += std::max(1, (b - a) / 32)) d.push_back(std::fabs(s.L[2].y[(size_t)(x - s.x0)] - o.L[2].y[(size_t)(x - o.x0)]));
+				return median(d) < 3 * o.S;
+			});
+			if (!twice) keep.push_back(std::move(s));
+		}
+		P.staves.swap(keep);
+	}
 	std::sort(P.staves.begin(), P.staves.end(), [](const Staff& a, const Staff& b) { return a.L[0].y[0] < b.L[0].y[0]; });
 	// linia pură: rulajul subțire măsurat, centrat pe linia netezită; doar el iese din cerneala simbolurilor
 	P.pure.assign((size_t)W * H, 0);

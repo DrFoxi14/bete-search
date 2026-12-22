@@ -193,6 +193,10 @@ In fromJSON(const JV& G) {
 			const auto f = headAt.find(o.chord);
 			if (f == headAt.end() || !o.stems.empty() || !in.heads[f->second].stems.empty() || in.heads[f->second].chord >= 0 || in.heads[f->second].staff != o.staff || !o.hollow || !in.heads[f->second].hollow) bad(w + ".chord trebuie să numească un cap gol fără tijă, citit înainte, de pe același portativ");
 		}
+		if (const JV* su = h.get("sure")) { // (nota întreagă recunoscută după forma ei de pe aceeași pagină: nu e bucla altui semn)
+			if (su->kind != JV::Bool || !o.stems.empty() || !o.hollow) bad(w + ".sure e doar pentru un cap gol fără tijă");
+			o.sure = su->b;
+		}
 		if (const JV* ps = h.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.hasPos = true; o.pos = ps->n; }
 		const JV& al = arrOf(h, "alternatives", w);
 		for (const auto& a : al.a) {

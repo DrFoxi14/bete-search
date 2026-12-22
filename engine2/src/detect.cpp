@@ -324,7 +324,7 @@ static void hollowHeads(Page& P, std::vector<Head>& out, bool orig = false) {
 // separate prin hârtie se leagă din coloană în coloană (suprapunere), iar fiecare urmă care ajunge la o tijă prin cerneală
 // (colțul plin de lângă tijă e al tuturor) e un nivel: întreg dacă ajunge la ambele, fracțiune dacă ajunge la una. Dacă
 // numără mai multe niveluri decât drumul de la vârf la vârf, urmele înlocuiesc grinzile perechii
-static void censusBeams(Page& P) {
+void censusBeams(Page& P) {
 	const double S = P.cal.S, w = P.cal.w;
 	auto inkAt = [&](Pt p) { int x = (int)std::lround(p.x), y = (int)std::lround(p.y); return x >= 0 && y >= 0 && x < P.W && y < P.H && P.ink[(size_t)y * P.W + x] && !(P.pure[(size_t)y * P.W + x] && P.vr[(size_t)y * P.W + x] < 1.5 * P.cal.tl); }; // (cerneala originală: firul de hârtie dintre două grinzi nu se închide)
 	struct Track { int t0, t1; std::vector<double> c, th; bool A, B; };

@@ -92,7 +92,7 @@ struct IStem {
 	int flagAlt = -1;                 // (Valul 1) alternatives[] cu source "steag": beamCount-ul citirii cu steaguri (−1 = niciuna)
 	int dots = 0;                     // (engine2) punctele de prelungire FAPT ale tijei (cerneala clară în slotul capului): × (2 − 2^−dots)
 };
-struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; int chord = -1; }; // pos: treapta pe portativ (opțională); chord: capul fără tijă al cărui acord îl completează
+struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; int chord = -1; bool sure = false; }; // pos: treapta pe portativ (opțională); chord: capul fără tijă al cărui acord îl completează
 // (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și
 // faptele lui de formă (NICIO durată: duratele le dă Stratul 4, în measures.cpp)
 struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză | alterație | cheie; shape (pauză): bloc-așezat | zigzag | cârlig (hooks ≥ 1)

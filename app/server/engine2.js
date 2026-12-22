@@ -25,7 +25,9 @@ function ensure(log = console.log) {
 	return src;
 }
 
-function run(width, height, pixels, format = 'rgba8', timeoutMs = 60000) {
+// recitirea aceleiași pagini cu alt ochi — prag: −100…100, mută pragul cerneală / hârtie; scara: mărimea, în procente
+// (coordonatele ieșirii sunt atunci ale imaginii scalate)
+function run(width, height, pixels, format = 'rgba8', { timeoutMs = 60000, prag = 0, scara = 100 } = {}) {
 	return new Promise((resolve, reject) => {
 		const child = spawn(BIN, [], { stdio: ['pipe', 'pipe', 'pipe'] });
 		const out = [], err = [];
@@ -39,7 +41,7 @@ function run(width, height, pixels, format = 'rgba8', timeoutMs = 60000) {
 			else reject(Object.assign(new Error(Buffer.concat(out).toString('utf8').slice(0, 300) + Buffer.concat(err).toString('utf8').slice(0, 300) || `engine2 a ieșit cu codul ${code}`), { engine: true }));
 		});
 		child.stdin.on('error', () => {});
-		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format }) + '\n'), pixels]));
+		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format, prag, scara }) + '\n'), pixels]));
 	});
 }
 

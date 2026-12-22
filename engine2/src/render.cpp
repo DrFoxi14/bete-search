@@ -35,6 +35,20 @@ void renderSubtract(Page& P) {
 	P.owner.assign((size_t)W * P.H, -1);
 	for (size_t i = 0; i < P.heads.size(); i++) {
 		const Head& h = P.heads[i];
+		if (h.face) { // (capul recitit: chiar forma învățată, cu aceeași toleranță)
+			const Face& F = P.faces[h.face - 1];
+			const int r = (int)std::ceil(m), nx = 2 * F.RX + 1, ny = 2 * F.RY + 1;
+			for (int iy = 0; iy < ny; iy++) for (int ix = 0; ix < nx; ix++) if (F.v[(size_t)iy * nx + ix] == 1) {
+				const Pt q = h.c + P.d0 * (ix - F.RX - F.cx) + P.n0 * (double)(iy - F.RY);
+				for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) {
+					const int x = (int)std::lround(q.x) + dx, y = (int)std::lround(q.y) + dy;
+					if (x < 0 || y < 0 || x >= W || y >= P.H) continue;
+					const size_t j = (size_t)y * W + x;
+					if (!P.rendered[j]) { P.rendered[j] = R_HEAD; P.owner[j] = (int)i; }
+				}
+			}
+			continue;
+		}
 		double g = h.hollow ? h.ring + m : P.cal.w; // conturul mâzgălit al unui cap plin e o trăsătură de pix în jurul miezului
 		ellipse(P, h.c, h.a + g, h.b + g, h.ang, R_HEAD, (int)i);
 	}
