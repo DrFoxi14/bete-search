@@ -139,7 +139,10 @@ struct IUnexplained {
 // G.synth): pentru o tijă, r = (sens 1 sus / 2 jos, niveluri de steag ori grindă, cost), dot = costul fără / cu punct, none =
 // costul „nu e o notă”; pentru un element neexplicat, costul de a-l citi ca semn de ritm de durată necunoscută
 struct IFit { int dir = 0, k = 0; double c = 0; };
-struct ISynth { std::map<int, std::vector<IFit>> r; std::map<int, std::pair<double, double>> dot; std::map<int, double> none; std::map<std::pair<int, int>, double> ink; };
+// ICand: nota candidată — o tijă marcată „candidate” în contract (cu capul ei), pe care o vede doar solverul; items = cerneala
+// ei (sursă, id), din care un semn citit altfel (pauza, elementul neexplicat) nu mai poate exista odată cu ea
+struct ICand { IStem stem; IHead head; std::vector<IFit> r; double dot0 = 0, dot1 = 0, none = 0; std::vector<std::pair<int, int>> items; std::vector<int> near; }; // near: tijele din coloana ei (fapt al producătorului)
+struct ISynth { std::vector<ICand> cand; std::map<int, std::vector<IFit>> r; std::map<int, std::pair<double, double>> dot; std::map<int, double> none; std::map<int, std::pair<double, double>> fill; std::map<std::pair<int, int>, double> ink; };
 struct In {
 	bool hasSynth = false;
 	ISynth synth;

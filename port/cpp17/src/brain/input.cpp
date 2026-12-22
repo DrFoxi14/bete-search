@@ -66,6 +66,26 @@ In fromJSON(const JV& G) {
 			if (d.a.size() != 2) bad(w + ".stems[].d trebuie să aibă două costuri");
 			in.synth.dot[id] = {num(d.a[0]), num(d.a[1])};
 			in.synth.none[id] = numOf(t, "x", w);
+			if (t.get("f")) { // (umplerea: costul citirii plin / gol)
+				const JV& f = arrOf(t, "f", w);
+				if (f.a.size() != 2) bad(w + ".stems[].f trebuie să aibă două costuri");
+				in.synth.fill[id] = {num(f.a[0]), num(f.a[1])};
+			}
+		}
+		if (sy->get("cand")) for (const JV& t : arrOf(*sy, "cand", w).a) {
+			ICand c; c.stem.id = intOf(t, "id", w);
+			for (const JV& r : arrOf(t, "r", w).a) {
+				if (r.kind != JV::Arr || r.a.size() != 3) bad(w + ".cand[].r trebuie să aibă [sens, niveluri, cost]");
+				const int d = toInt(r.a[0], w), k = toInt(r.a[1], w);
+				if ((d != 1 && d != -1) || k < 0 || k > 62) bad(w + ".cand[].r: sens ±1, niveluri între 0 și 62");
+				c.r.push_back({d == 1 ? 1 : 2, k, num(r.a[2])});
+			}
+			const JV& d = arrOf(t, "d", w);
+			if (d.a.size() != 2 || c.r.empty()) bad(w + ".cand[] trebuie să aibă două costuri d și cel puțin o citire r");
+			c.dot0 = num(d.a[0]); c.dot1 = num(d.a[1]); c.none = numOf(t, "x", w);
+			for (const JV& q : arrOf(t, "items", w).a) { if (q.kind != JV::Arr || q.a.size() != 2) bad(w + ".cand[].items trebuie să aibă [trăsătură, id]"); c.items.push_back({toInt(q.a[0], w) ? U_STROKE : U_MASS, toInt(q.a[1], w)}); }
+			c.near = intsOf(t, "near", w);
+			in.synth.cand.push_back(std::move(c));
 		}
 		for (const JV& t : arrOf(*sy, "ink", w).a) {
 			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".ink trebuie să aibă [trăsătură, id, cost]");
@@ -145,6 +165,13 @@ In fromJSON(const JV& G) {
 			}
 			if (c != o.beamCount && std::find(o.altBeamCounts.begin(), o.altBeamCounts.end(), c) == o.altBeamCounts.end()) o.altBeamCounts.push_back(c);
 		}
+		if (s.get("candidate")) { // (nota candidată nu e un fapt: rămâne în afara contractului obișnuit)
+			ICand* c = nullptr;
+			for (auto& q : in.synth.cand) if (q.stem.id == o.id) c = &q;
+			if (!c || o.heads.size() != 1) bad(w + ": o tijă candidată cere un cap și costurile ei (G.synth.cand)");
+			c->stem = o;
+			continue;
+		}
 		stemAt[o.id] = in.stems.size();
 		in.stems.push_back(std::move(o));
 	}
@@ -168,6 +195,13 @@ In fromJSON(const JV& G) {
 			if (!f) continue;
 			if (f->kind != JV::Str || (f->s != "gol" && f->s != "plin")) bad(w + ".alternatives: fill trebuie să fie \"gol\" sau \"plin\"");
 			if ((f->s == "gol") != o.hollow) o.altFill = true;
+		}
+		if (h.get("candidate")) {
+			ICand* c = nullptr;
+			for (auto& q : in.synth.cand) if (q.stem.heads == std::vector<int>{o.id}) c = &q;
+			if (!c) bad(w + ": un cap candidat cere tija lui candidată");
+			c->head = o;
+			continue;
 		}
 		headAt[o.id] = in.heads.size();
 		in.heads.push_back(std::move(o));

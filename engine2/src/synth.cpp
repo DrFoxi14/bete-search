@@ -28,7 +28,7 @@ Bits fatten(const Bits& b) { Bits o; for (int dt = -1; dt <= 1; dt++) for (int d
 
 } // namespace
 
-Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed) {
+Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors) {
 	const double S = P.cal.S, w = P.cal.w, unit = CELL * CELL * w / S;
 	const int W = P.W, H = P.H;
 	Synth out;
@@ -113,7 +113,7 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 	// fontul se curăță singur: exemplarele se reașază după citirea pe care o susține restul paginii (cel mult 4 treceri)
 	for (int it = 0; it < 4; it++) {
 		for (auto& f : font) f.clear();
-		for (int s = 0; s < n; s++) {
+		for (int s = 0; s < anchors; s++) { // (tijele candidate se redesenează, dar nu intră în font)
 			const Fit& l = label[(size_t)s];
 			font[0].push_back(root(s, l.dir));
 			if (!beamed[(size_t)s]) font[(size_t)l.flags + 1].push_back(tip(s, l.dir));
@@ -131,7 +131,7 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 			double cur = 1e9;
 			Fit& l = label[(size_t)s];
 			for (const Fit& f : o) if (f.dir == l.dir && f.flags == l.flags) cur = f.root + f.tip;
-			if (cur - b.root - b.tip > 0.5) { l = b; moved = true; }
+			if (s < anchors && cur - b.root - b.tip > 0.5) { l = b; moved = true; }
 		}
 		if (!moved) break;
 	}

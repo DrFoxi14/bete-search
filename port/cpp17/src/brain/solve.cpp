@@ -91,6 +91,10 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 	std::map<int, int> col;
 	for (size_t i = 0; i < in.signals.size(); i++) if (in.signals[i].kind == "aliniate") for (int sid : in.signals[i].stems) col[sid] = (int)i;
 	const auto aligned = [&](int s1, int s2) { auto a = col.find(s1), b = col.find(s2); return s1 >= 0 && s2 >= 0 && a != col.end() && b != col.end() && a->second == b->second; };
+	// fără-ordine: fapt al Stratului 3 (două note prea apropiate pe portativ ca mâna să fi scris o ordine între ele)
+	std::set<std::pair<int, int>> unordered;
+	for (const auto& g : in.signals) if (g.kind == "fără-ordine" && g.stems.size() == 2) unordered.insert({std::min(g.stems[0], g.stems[1]), std::max(g.stems[0], g.stems[1])});
+	const auto loose = [&](int s1, int s2) { return !aligned(s1, s2) && unordered.count({std::min(s1, s2), std::max(s1, s2)}) > 0; };
 	// două tije sunt un acord doar dacă notele lor sunt pe trepte diferite (aceeași treaptă = cap citit de două ori)
 	const auto distinct = [&](const Event* a, const Event* b) {
 		if (a->heads.empty() || b->heads.empty()) return false;
@@ -150,7 +154,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			for (const On& x : a) for (const On& y : b) {
 				const Rat &p = fwd ? x.at : x.end, &q = fwd ? y.at : y.end;
 				if (aligned(x.stem, y.stem)) { if (!(p == q)) return false; }
-				else if (x.u < y.u ? q < p : p < q) return false;
+				else if (!loose(x.stem, y.stem) && (x.u < y.u ? q < p : p < q)) return false;
 			}
 			return true;
 		};
@@ -188,6 +192,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 				for (size_t a = 0; a < n; a++) for (size_t b = a + 1; b < n; b++) for (int va = 0; va < 4; va++) for (int vb = 0; vb < 4; vb++) {
 					if (!(mask[a] >> va & 1) || !(mask[b] >> vb & 1) || va == vb) continue;
 					const Rat &p = fwd ? at[a * 4 + va] : en[a * 4 + va], &q = fwd ? at[b * 4 + vb] : en[b * 4 + vb];
+					if (loose(U[a].stem, U[b].stem)) continue;
 					if (U[a].note && U[b].note) { if (aligned(U[a].stem, U[b].stem) ? !(p == q) : !(p < q)) return false; } // (U e în ordinea u)
 					else if (q < p) return false;
 				}
