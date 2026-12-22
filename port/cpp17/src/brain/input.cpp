@@ -49,6 +49,29 @@ std::string at(const char* list, size_t i) { return std::string(list) + "[" + st
 In fromJSON(const JV& G) {
 	if (G.kind != JV::Obj) bad("trebuie să fie un obiect");
 	In in;
+	if (const JV* sy = G.get("synth")) {
+		const std::string w = "G.synth";
+		if (sy->kind != JV::Obj) bad(w + " trebuie să fie obiect");
+		const auto num = [&](const JV& v) { if (v.kind != JV::Num || !(v.n >= 0)) bad(w + ": un cost trebuie să fie un număr ≥ 0"); return v.n; };
+		in.hasSynth = true;
+		for (const JV& t : arrOf(*sy, "stems", w).a) {
+			const int id = intOf(t, "id", w);
+			for (const JV& r : arrOf(t, "r", w).a) {
+				if (r.kind != JV::Arr || r.a.size() != 3) bad(w + ".stems[].r trebuie să aibă [sens, niveluri, cost]");
+				const int d = toInt(r.a[0], w), k = toInt(r.a[1], w);
+				if ((d != 1 && d != -1) || k < 0 || k > 62) bad(w + ".stems[].r: sens ±1, niveluri între 0 și 62");
+				in.synth.r[id].push_back({d == 1 ? 1 : 2, k, num(r.a[2])});
+			}
+			const JV& d = arrOf(t, "d", w);
+			if (d.a.size() != 2) bad(w + ".stems[].d trebuie să aibă două costuri");
+			in.synth.dot[id] = {num(d.a[0]), num(d.a[1])};
+			in.synth.none[id] = numOf(t, "x", w);
+		}
+		for (const JV& t : arrOf(*sy, "ink", w).a) {
+			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".ink trebuie să aibă [trăsătură, id, cost]");
+			in.synth.ink[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = num(t.a[2]);
+		}
+	}
 	if (const JV* sx = G.get("strict")) { if (sx->kind != JV::Bool) bad("G.strict trebuie să fie boolean"); in.strict = sx->b; }
 	std::set<int> staffIds;
 	const JV& st = arrOf(G, "staves", "G");

@@ -209,6 +209,9 @@ void prepareField(Page& P);
 void findSegments(Page& P);
 void findSymbols(Page& P);
 void renderSubtract(Page& P);
+struct Fit { int dir = 0, flags = 0; double root = 0, tip = 0; }; // o citire a tijei și costul ei (S · w de cerneală)
+struct Synth { std::vector<std::vector<Fit>> stems; };
+Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed);
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 } // namespace e2

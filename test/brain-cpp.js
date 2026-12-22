@@ -190,6 +190,8 @@ class GB {
 		return this.G.signals.length - 1;
 	}
 	amb(stem, staves = [0, 1]) { const heads = this.G.stems[stem].heads.slice(); this.G.signals.push({ kind: 'portativ-ambiguu', heads, stems: [stem], staves, readings: [`portativul ${staves[0]}`, `portativul ${staves[1]}`], alternatives: [], given: staves[0], incidence: 'gol-între-portative' }); return this; }
+	// (redesenarea producătorului) costul fiecărei citiri: stems = { tijă: { r: [[sens, niveluri, cost]], d: [fără punct, punct], x } }, ink = [[trăsătură?, id, cost]]
+	synth(stems, ink = []) { this.G.synth = { stems: Object.entries(stems).map(([id, t]) => ({ id: +id, r: t.r, d: t.d || [0, 3], x: t.x === undefined ? 4 : t.x })), ink }; return this; }
 	json() { return JSON.parse(JSON.stringify(this.G)); }
 }
 // Fiecare pereche P2b împarte o alegere între două măsuri.
@@ -498,6 +500,15 @@ const CASES = [
 	{ name: 'PM · barele numite de Stratul 3 nu sunt ale măsurii în care Stratul 4 găsește blocul → necitit', meter: '4/4', make: () => { const g = base(); g.bar([0], 20); g.rest(15); return g; },
 		check: (B) => { const e = B.events.find((x) => x.kind === 'pauză'); return [[B.measures[e.measure].verdict === 'necitit', B.measures[e.measure].verdict], [e.duration === null && e.why.join() === 'pauză-de-măsură-în-altă-măsură', JSON.stringify(e)], [B.measures.every((m) => m.verdict !== 'dovedit'), verdicts(B)]]; } },
 	{ name: 'PM · o masă cât un cap (cap-posibil) atribuită aceleiași măsuri: b7 oprește afirmația', meter: '4/4', make: () => { const g = base(); g.rest(5); const u = g.ux({ kind: 'masă' }); g.G.unexplained[u].class = 'cap-posibil'; return g; }, check: (B) => incomplete(B, 0, 'dovedit', 'b7') },
+	// ---- solverul generativ (G.synth): câștigătorul unic și detașat e afirmat, orice altceva e refuzat
+	{ name: 'SYN · o optime redesenată aproape la fel de bine ca pătrime: singura citire cu Σ = T → rezolvat-prin-ecuație prin sinteză', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.q(6); g.e(8); const q = { r: [[1, 0, 0], [1, 1, 2]] }; return g.synth({ 0: q, 1: q, 2: q, 3: { r: [[1, 1, 0], [1, 0, 0.5]] } }); },
+		check: (B) => [[M(B).verdict === 'rezolvat-prin-ecuație' && M(B).via === 'sinteză', `${M(B).verdict}, ${M(B).via}`], [B.events.map((e) => e.value).join() === '1,1,1,1', B.events.map((e) => e.value).join()]] },
+	{ name: 'SYN · două citiri valide la același cost (punct pe prima ori pătrime la sfârșit) → refuz', meter: '4/4', make: () => { const g = base(); g.q(2); g.h(4); g.e(8); return g.synth({ 0: { r: [[1, 0, 0]], d: [0, 0.5] }, 1: { r: [[1, 0, 0]] }, 2: { r: [[1, 1, 0], [1, 0, 0.5]] } }); },
+		check: (B) => [[M(B).via !== 'sinteză' && !['dovedit', 'rezolvat-prin-ecuație'].includes(M(B).verdict), `${M(B).verdict}, ${M(B).via}`]] },
+	{ name: 'SYN · măsura se închide doar cu un semn necitit → refuz', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.q(6); const u = g.ux({ kind: 'masă' }); const q = { r: [[1, 0, 0], [1, 1, 2]] }; return g.synth({ 0: q, 1: q, 2: q }, [[0, u, 0.5]]); },
+		check: (B) => [[M(B).via !== 'sinteză' && !['dovedit', 'rezolvat-prin-ecuație'].includes(M(B).verdict), `${M(B).verdict}, ${M(B).via}`]] },
+	{ name: 'SYN · o masă neexplicată cât un cap (cap-posibil) ține măsura: rezidualul nu e curat → refuz', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.q(6); g.e(8); const u = g.ux({ kind: 'masă' }); g.G.unexplained[u].class = 'cap-posibil'; const q = { r: [[1, 0, 0], [1, 1, 2]] }; return g.synth({ 0: q, 1: q, 2: q, 3: { r: [[1, 1, 0], [1, 0, 0]] } }); },
+		check: (B) => [[M(B).via !== 'sinteză' && !['dovedit', 'rezolvat-prin-ecuație'].includes(M(B).verdict), `${M(B).verdict}, ${M(B).via}`]] },
 	// ---- 2f′ · H5 citire-concurentă (Stratul 3 → Stratul 4): variabilă comună, niciodată dovedit
 	{ name: 'H5 · F5: pauză de doime citită ca cap + tijă (bloc-așezat) + o pătrime cu umplere-ambiguă → două soluții → ambiguu, felul „nedecis”', meter: '4/4', make: () => { const g = base(); const s = g.q(2); g.note({ u: 5, heads: [{ altFill: true }] }); g.q(7); g.conc([s], { class: 'pauză', shape: 'bloc-așezat' }); return g; },
 		check: (B) => { const v = B.variables.find((x) => x.kind === 'citire-concurentă'); return [[M(B).verdict === 'ambiguu' && M(B).solutions === '2', `${M(B).verdict}, soluții ${M(B).solutions}`], [!!v && v.value === null && v.options.join() === '0,1' && v.readings.join('|') === 'notă (cap + tijă: citirea dată)|pauză bloc-așezat: 2 pătrimi' && v.signal === 0, JSON.stringify(v)],
@@ -669,6 +680,7 @@ const BAD = [
 	{ name: 'V1 · steag-ambiguu fără toate capetele tijei (acord)', meter: '4/4', make: () => { const g = base(); g.note({ u: 3, heads: [{}, { du: 0.3 }] }); g.flag(0); g.G.signals[0].heads = [0]; return g; }, want: /exact capetele tijei lui/ },
 	{ name: 'V1 · punct-ambiguu pe capul altei tije', meter: '4/4', make: () => { const g = base(); g.q(2); g.q(4); g.dot(0); g.G.signals[0].heads = [1]; return g; }, want: /capul 1 nu e al tijei 0/ },
 	{ name: 'V1 · punct-ambiguu fără capete', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].heads = []; return g; }, want: /fără capete/ },
+	{ name: 'SYN · cost negativ', meter: '4/4', make: () => { const g = base(); g.q(2); return g.synth({ 0: { r: [[1, 0, -1]] } }); }, want: /un cost trebuie să fie un număr ≥ 0/ },
 	{ name: 'V1 · aceeași tijă în două semnale steag-ambiguu', meter: '4/4', make: () => { const g = base(); g.q(2); g.flag(0, 1, { ink: false }); g.G.signals.push(Object.assign({}, g.G.signals[0])); return g; }, want: /numită de două ori de steag-ambiguu/ },
 	{ name: 'V1 · aceeași tijă în două semnale punct-ambiguu', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.dot(0); return g; }, want: /numită de două ori de punct-ambiguu/ },
 	{ name: 'V1 · punct-ambiguu fără cerneală (items gol)', meter: '4/4', make: () => { const g = base(); g.q(2); g.dot(0); g.G.signals[0].items = []; return g; }, want: /punct-ambiguu fără cerneală/ },

@@ -710,6 +710,12 @@ const Rat* measureT(const Meter& M, const Measure& m) {
 	return nullptr;
 }
 
+bool detail::voicesFill(const In& in, Out& o, Measure& m, const Rat& T) {
+	bool byVar = false;
+	std::map<int, std::set<int>> sv;
+	return simultaneous(in, o, m, T, {}, byVar, sv, true);
+}
+
 Out run(const In& in0, const Meter& meter) {
 	Out o;
 	detail::buildMeasures(in0, o, meter);
@@ -1176,6 +1182,9 @@ Out run(const In& in0, const Meter& meter) {
 		if (v.value == 0) { e.kind = "notă"; e.symbol = -1; }
 		else { e.kind = v.value == 1 ? v.alt : "nedecis"; e.symbol = v.signal; }
 	}
+
+	// 5c. (sinteza) măsurile pe care citirea directă nu le-a dovedit: solverul pe costurile redesenării
+	if (in0.hasSynth && M.source == "cerere") detail::synthesis(in0, o, forced);
 
 	// 6. (M3) coloanele: măsurile aceluiași interval de timp pe portativele unui sistem au totaluri REALE egale. Coloanele
 	//    vin din contractul Stratului 3 (cerneală sau aliniere-prin-ordine, proveniența copiată); în plus, regula de cerneală

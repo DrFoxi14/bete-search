@@ -69,6 +69,8 @@
 //                         niciodată „dovedit”.
 #pragma once
 
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -133,7 +135,14 @@ struct IUnexplained {
 	std::vector<IUMeasure> measures;
 	std::vector<std::pair<int, int>> contacts;   // (tijă, loc)
 };
+// (engine2 · sinteza) costurile citirilor, date de producătorul care redesenează cerneala cu fontul paginii (cheia opțională
+// G.synth): pentru o tijă, r = (sens 1 sus / 2 jos, niveluri de steag ori grindă, cost), dot = costul fără / cu punct, none =
+// costul „nu e o notă”; pentru un element neexplicat, costul de a-l citi ca semn de ritm de durată necunoscută
+struct IFit { int dir = 0, k = 0; double c = 0; };
+struct ISynth { std::map<int, std::vector<IFit>> r; std::map<int, std::pair<double, double>> dot; std::map<int, double> none; std::map<std::pair<int, int>, double> ink; };
 struct In {
+	bool hasSynth = false;
+	ISynth synth;
 	std::vector<int> staves;
 	std::vector<IBar> bars;
 	std::vector<IStem> stems;
@@ -313,6 +322,10 @@ namespace detail {
 void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
+// (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
+void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
+// (solve.cpp) evenimentele cu durate date umplu măsura prin simultaneitate (acord pe tije separate, două ori k voci)?
+bool voicesFill(const In& in, Out& o, Measure& m, const Rat& T);
 // regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă
 // p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
 // deja binară (p putere a lui 2) sau suma nu e diadică

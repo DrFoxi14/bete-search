@@ -1,0 +1,200 @@
+/* engine2 · sinteza R(M): fontul scribului și costul fiecărei citiri, pe cerneala originală.
+   Fontul = petice reale de cerneală de pe aceeași pagină: ce stă la capătul unei tije (capul de la rădăcină, vârful gol,
+   vârful cu n steaguri), în cadrul tijei (originea la capăt, de-a lungul tijei × direcția portativului), pe un raster de
+   S/6. O citire a unei tije (sensul, steagurile) se redesenează punând la fiecare capăt cel mai apropiat petic al clasei
+   ei; costul = cerneala neexplicată + cerneala inventată, în trăsături de pix de lungime S (S · w). Nicio regulă de formă:
+   doar diferența față de ce a scris aceeași mână în altă parte a paginii. */
+#include "core.hpp"
+#include <array>
+#include <bitset>
+
+namespace e2 {
+
+namespace {
+
+constexpr int NT = 18, NX = 22, CELL = 6; // peticul: 3 S de-a lungul tijei × 3⅔ S de-a curmezișul, S/6 pe celulă
+using Bits = std::bitset<NT * NX>;
+struct Patch { Bits on, fat; int src = -1; };
+
+Bits shift(const Bits& b, int dt, int dx) {
+	Bits o;
+	for (int t = 0; t < NT; t++) for (int x = 0; x < NX; x++) {
+		const int s = t - dt, y = x - dx;
+		if (s >= 0 && y >= 0 && s < NT && y < NX && b[(size_t)(s * NX + y)]) o.set((size_t)(t * NX + x));
+	}
+	return o;
+}
+Bits fatten(const Bits& b) { Bits o; for (int dt = -1; dt <= 1; dt++) for (int dx = -1; dx <= 1; dx++) o |= shift(b, dt, dx); return o; }
+
+} // namespace
+
+Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed) {
+	const double S = P.cal.S, w = P.cal.w, unit = CELL * CELL * w / S;
+	const int W = P.W, H = P.H;
+	Synth out;
+	// peticul unui capăt: cerneala tijei și cea a nimănui; cadrul: t spre celălalt capăt, x pe direcția portativului
+	// (vârful unei tije în jos e oglinda verticală a vârfului unei tije în sus; rădăcina — rotirea cu 180°)
+	auto patch = [&](int s, Pt e, Pt o, double sx) {
+		const Pt u = (o - e) * (1 / norm(o - e)), d = P.d0 * sx;
+		std::array<int, NT * NX> cnt{};
+		int all = 0;
+		const double st = std::max(0.5, S / CELL / 4);
+		for (double t = -S * 1.25; t < S * 1.75; t += st) for (double x = -S * NX / 12.0; x < S * NX / 12.0; x += st) {
+			const Pt q = e + u * t + d * x;
+			const int px = (int)std::lround(q.x), py = (int)std::lround(q.y);
+			if (px < 0 || py < 0 || px >= W || py >= H) continue;
+			const size_t i = (size_t)py * W + px;
+			if (!P.ink[i] || P.pure[i] || (lab[i] && freeInk[(size_t)lab[i]])) continue;
+			const int r = P.rendered[i], w0 = P.owner[i];
+			if ((r == R_STEM && w0 != s) || r == R_BEAM || r == R_BAR || (r == R_HEAD && P.heads[(size_t)w0].stem != s)) continue;
+			const int ct = (int)((t + S * 1.25) / S * CELL), cx = (int)((x + S * NX / 12.0) / S * CELL);
+			if (ct >= 0 && cx >= 0 && ct < NT && cx < NX) cnt[(size_t)(ct * NX + cx)]++, all++;
+		}
+		const double full = std::pow(S / CELL / st, 2);
+		Patch p;
+		for (size_t c = 0; c < cnt.size(); c++) if (cnt[c] >= 0.4 * full) p.on.set(c);
+		p.fat = fatten(p.on); p.src = s;
+		return p;
+	};
+	auto diff = [&](const Patch& I, const Patch& R) {
+		double best = 1e9;
+		for (int dt = -1; dt <= 1; dt++) for (int dx = -1; dx <= 1; dx++) {
+			const Bits r = shift(R.on, dt, dx);
+			const Bits rf = fatten(r);
+			best = std::min(best, (double)((I.on & ~rf).count() + (r & ~I.fat).count()) + 0.25 * (double)((I.on & rf & ~r).count() + (r & I.fat & ~I.on).count()));
+		}
+		return best / unit;
+	};
+	// peticele tuturor tijelor, în ambele roluri; ancorele: citirea detecției
+	const int n = (int)P.stems.size();
+	std::vector<std::array<Patch, 4>> pt((size_t)n); // [capătul de sus: vârf, rădăcină; cel de jos: vârf, rădăcină]
+	std::vector<std::vector<Patch>> font(5);         // [0] = rădăcina, [1 + n] = vârful cu n steaguri
+	std::vector<Fit> label((size_t)n);               // citirea de acum a fiecărei tije
+	auto root = [&](int s, int dir) -> const Patch& { return pt[(size_t)s][dir > 0 ? 3 : 1]; };
+	auto tip = [&](int s, int dir) -> const Patch& { return pt[(size_t)s][dir > 0 ? 0 : 2]; };
+	for (int s = 0; s < n; s++) {
+		const Stem& t = P.stems[(size_t)s];
+		const Pt a = t.dir > 0 ? t.tip : t.root, b = t.dir > 0 ? t.root : t.tip;
+		pt[(size_t)s] = {patch(s, a, b, 1), patch(s, a, b, 1), patch(s, b, a, 1), patch(s, b, a, -1)};
+		label[(size_t)s].dir = t.dir; label[(size_t)s].flags = std::min(3, flagN[(size_t)s]);
+	}
+	// steagul de rezervă, când pagina nu are exemplare: o trăsătură de pix care pleacă din vârf și atârnă (dreaptă ori cârlig)
+	std::vector<std::vector<Patch>> spare(5);
+	for (int k = 1; k <= 3; k++) for (int shape = 0; shape < 6; shape++) for (double t0 : {0.0, 0.35}) for (double stp : {0.6, 0.8}) {
+		static const double Q[6][4][2] = {{{0, 0}, {0.35, 0.3}, {0.65, 0.65}, {0.9, 1}}, {{0, 0}, {0.6, 0.45}, {0.9, 0.9}, {0.55, 1.4}}, {{0, 0}, {0.5, 0.2}, {0.9, 0.5}, {0.9, 0.9}}, {{0, 0}, {0.45, 0.15}, {0.8, 0.3}, {1.2, 0.5}}, {{0, 0}, {0.45, 0.5}, {0.8, 1}, {0.35, 1.3}}, {{0, 0}, {0.3, 0.5}, {0.5, 0.95}, {0.2, 1.3}}};
+		Patch p;
+		auto dab = [&](double x, double t) { for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) if (std::hypot((cx + 0.5) / CELL - NX / 12.0 - x, (ct + 0.5) / CELL - 1.25 - t) <= 0.5 * w / S + 0.03) p.on.set((size_t)(ct * NX + cx)); };
+		for (double t = 0; t < 1.75; t += 0.05) dab(0, t);
+		for (int f = 0; f < k; f++) for (int g = 0; g < 3; g++) for (double q = 0; q <= 1; q += 0.1) dab(Q[shape][g][0] * (1 - q) + Q[shape][g + 1][0] * q, t0 + f * stp + Q[shape][g][1] * (1 - q) + Q[shape][g + 1][1] * q);
+		p.fat = fatten(p.on); spare[(size_t)k + 1].push_back(p);
+	}
+	// capul de rezervă, plin ori inel, la capătul tijei, pe partea convenției (pagina poate avea prea puține note goale)
+	for (double a : {0.5, 0.65}) for (double b : {0.35, 0.5}) for (int ring = 0; ring < 2; ring++) {
+		Patch p;
+		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) {
+			const double x = (cx + 0.5) / CELL - NX / 12.0, t = (ct + 0.5) / CELL - 1.25, ca = std::cos(0.45), sa = std::sin(0.45), dx = x - a, dt = t + 0.1;
+			const double r = std::hypot((dx * ca - dt * sa) / a, (dx * sa + dt * ca) / b);
+			if ((std::fabs(x) <= 0.5 * w / S + 0.03 && t >= 0) || (r <= 1 && (!ring || (1 - r) * b <= w / S))) p.on.set((size_t)(ct * NX + cx));
+		}
+		p.fat = fatten(p.on); spare[0].push_back(p);
+	}
+	// (câte steaguri are o ancoră cu steag: forma de rezervă cea mai apropiată — un cârlig întors spre tijă e tot unul)
+	for (int s = 0; s < n; s++) if (label[(size_t)s].flags) {
+		double bd = 1e9;
+		for (int k = 1; k <= 3; k++) for (const Patch& r : spare[(size_t)k + 1]) { const double d = diff(tip(s, label[(size_t)s].dir), r); if (d < bd) { bd = d; label[(size_t)s].flags = k; } }
+	}
+	// costul unei clase la un capăt: al doilea cel mai apropiat exemplar al altei tije (unul singur poate fi o citire greșită)
+	auto cost = [&](const Patch& I, size_t cls, int s) {
+		double b1 = 1e9, b2 = 1e9, b3 = 1e9;
+		for (const Patch& r : font[cls]) if (r.src != s) { const double d = diff(I, r); if (d < b1) { b2 = b1; b1 = d; } else b2 = std::min(b2, d); }
+		for (const Patch& r : spare[cls]) b3 = std::min(b3, diff(I, r));
+		return std::min(b2, b3);
+	};
+	// fontul se curăță singur: exemplarele se reașază după citirea pe care o susține restul paginii (cel mult 4 treceri)
+	for (int it = 0; it < 4; it++) {
+		for (auto& f : font) f.clear();
+		for (int s = 0; s < n; s++) {
+			const Fit& l = label[(size_t)s];
+			font[0].push_back(root(s, l.dir));
+			if (!beamed[(size_t)s]) font[(size_t)l.flags + 1].push_back(tip(s, l.dir));
+		}
+		out.stems.assign((size_t)n, {});
+		bool moved = false;
+		for (int s = 0; s < n; s++) {
+			auto& o = out.stems[(size_t)s];
+			for (int dir : {1, -1}) {
+				const double r = cost(root(s, dir), 0, s);
+				for (int k = 0; k <= 3; k++) o.push_back({dir, k, r, cost(tip(s, dir), (size_t)k + 1, s)});
+			}
+			if (beamed[(size_t)s]) continue;
+			const Fit b = *std::min_element(o.begin(), o.end(), [](const Fit& a, const Fit& c) { return a.root + a.tip < c.root + c.tip; });
+			double cur = 1e9;
+			Fit& l = label[(size_t)s];
+			for (const Fit& f : o) if (f.dir == l.dir && f.flags == l.flags) cur = f.root + f.tip;
+			if (cur - b.root - b.tip > 0.5) { l = b; moved = true; }
+		}
+		if (!moved) break;
+	}
+	// numărul de grinzi la o tijă legată: profilul cernelii pe direcția tijei, mediat pe coloanele de lângă ea (pe fiecare
+	// parte pe care o ține o grindă, de-a lungul grinzii), redesenat ca j benzi de grosimea grinzilor paginii; j benzi
+	// lipite, subțiri ori despărțite de un fir de hârtie se compară toate cu aceeași cerneală
+	std::vector<double> ts;
+	for (const Beam& b : P.beams) if (!b.level) ts.push_back(b.t);
+	const double tB = ts.empty() ? w : median(ts), hs = 0.5;
+	auto bands = [&](const Stem& st, const Beam& bm, bool left, double (&c)[6]) {
+		const Pt u = (st.root - st.tip) * (1 / norm(st.root - st.tip));
+		const Pt p0 = left ? bm.b : bm.a, p1 = left ? bm.a : bm.b;
+		const double L = norm(p1 - p0), D = std::min(2.8 * S, norm(st.root - st.tip) - 0.9 * S);
+		const Pt v = (p1 - p0) * (1 / std::max(1.0, L));
+		const int m = std::max(2, (int)((D + 0.6 * S) / hs));
+		std::vector<double> pr((size_t)m, 0);
+		int cols = 0;
+		for (double x = 1.5 * w; x <= std::min(S, 0.5 * L); x += 1, cols++) for (int q = 0; q < m; q++) {
+			const Pt z = p0 + v * x + u * (q * hs - 0.6 * S);
+			const int px = (int)std::lround(z.x), py = (int)std::lround(z.y);
+			if (px < 0 || py < 0 || px >= W || py >= H) continue;
+			const size_t i = (size_t)py * W + px;
+			pr[(size_t)q] += P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl) && P.rendered[i] != R_HEAD && P.rendered[i] != R_BAR;
+		}
+		if (!cols) return false;
+		std::vector<double> A((size_t)m + 1, 0), B((size_t)m + 1, 0); // sume prefix: cerneala; hârtia
+		for (int q = 0; q < m; q++) { A[(size_t)q + 1] = A[(size_t)q] + pr[(size_t)q] / cols; B[(size_t)q + 1] = B[(size_t)q] + 1 - pr[(size_t)q] / cols; }
+		// best[j][q] = costul minim cu j benzi, ultima terminată la q (cerneala de după e încă neexplicată)
+		const double far = 1e9;
+		std::vector<std::vector<double>> best(6, std::vector<double>((size_t)m + 1, far));
+		c[0] = A[(size_t)m];
+		for (int j = 1; j <= 5; j++) {
+			c[j] = far;
+			for (int q = 1; q <= m; q++) for (double f : {0.75, 1.0, 1.25}) {
+				const int h = std::max(1, (int)std::lround(f * tB / hs)), a = q - h;
+				if (a < 0) continue;
+				double pre = far;
+				if (j == 1) { if (a * hs <= 1.1 * S) pre = A[(size_t)a]; }
+				else for (int e = std::max(1, a - (int)(1.0 * S / hs)); e <= a; e++) if (best[(size_t)j - 1][(size_t)e] < far) pre = std::min(pre, best[(size_t)j - 1][(size_t)e] + A[(size_t)a] - A[(size_t)e] + (e == a ? 0.3 * tB / hs : 0));
+				if (pre >= far) continue;
+				const double v1 = pre + B[(size_t)q] - B[(size_t)a] + std::fabs(f - 1) * 0.5 * tB / hs;
+				best[(size_t)j][(size_t)q] = std::min(best[(size_t)j][(size_t)q], v1);
+				c[j] = std::min(c[j], v1 + A[(size_t)m] - A[(size_t)q]);
+			}
+		}
+		for (double& x : c) x *= hs / w;
+		return true;
+	};
+	for (int s = 0; s < n; s++) {
+		if (!beamed[(size_t)s]) continue;
+		const Stem& t = P.stems[(size_t)s];
+		double side[2][6] = {{0, 1e9, 1e9, 1e9, 1e9, 1e9}, {0, 1e9, 1e9, 1e9, 1e9, 1e9}};
+		for (const Beam& b : P.beams) if (!b.level && b.s1 != b.s2 && (b.s1 == s || b.s2 == s)) { double c[6]; const bool left = b.s2 == s; if (bands(t, b, left, c)) for (int j = 0; j < 6; j++) side[left][j] = j ? c[j] : 1e9; }
+		double r = 1e9;
+		for (const Fit& f : out.stems[(size_t)s]) if (f.dir == t.dir) r = std::min(r, f.root);
+		out.stems[(size_t)s].clear();
+		for (int k = 1; k <= 5; k++) {
+			double c = 1e9;
+			for (int a = 0; a <= k; a++) c = std::min({c, side[0][k] + side[1][a], side[0][a] + side[1][k]});
+			if (c < 1e8) out.stems[(size_t)s].push_back({t.dir, k, r, c});
+		}
+	}
+	return out;
+}
+
+} // namespace e2
