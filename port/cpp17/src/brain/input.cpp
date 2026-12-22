@@ -280,7 +280,7 @@ In fromJSON(const JV& G) {
 			const JV& al = need(s, "alternative", w);
 			const std::string wa = w + ".alternative";
 			const JV& c = need(al, "class", wa);
-			if (c.kind != JV::Str || (c.s != "pauză" && c.s != "alterație" && c.s != "cheie")) bad(wa + ".class trebuie să fie \"pauză\", \"alterație\" sau \"cheie\"");
+			if (c.kind != JV::Str || (c.s != "pauză" && c.s != "alterație" && c.s != "cheie" && c.s != "ornament" && c.s != "necitit")) bad(wa + ".class trebuie să fie \"pauză\", \"alterație\", \"cheie\", \"ornament\" sau \"necitit\"");
 			o.alt.cls = c.s;
 			if (c.s == "pauză") {
 				if (o.stems.size() != 1) bad(w + ": o pauză concurentă numește exact o tijă (un simbol = un eveniment)");

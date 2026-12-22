@@ -154,18 +154,6 @@ int main(int argc, char** argv) {
 		o.raw("{"); o.key("a"); o.pt(P.bars[i].s.a); o.raw(","); o.key("b"); o.pt(P.bars[i].s.b); o.raw(","); o.key("w"); o.num(P.bars[i].s.w); o.raw(","); o.key("att"); o.num(P.bars[i].att); o.raw("}");
 	}
 	o.raw("],");
-	if (std::getenv("E2_SEGS")) { // diagnoză: toate fâșiile drepte, folosite sau nu
-		o.key("segs"); o.raw("[");
-		for (size_t i = 0; i < P.segs.size(); i++) {
-			const Seg& s = P.segs[i];
-			if (i) o.raw(",");
-			o.raw("{"); o.key("a"); o.pt(s.a); o.raw(","); o.key("b"); o.pt(s.b); o.raw(","); o.key("len"); o.num(s.len); o.raw(","); o.key("ang"); o.num(s.ang * 180 / PI); o.raw(",");
-			o.key("rms"); o.num(s.rms); o.raw(","); o.key("w"); o.num(s.w); o.raw(","); o.key("used"); o.num(s.used); o.raw("}");
-		}
-		o.raw("],"); o.key("cand"); o.raw("[");
-		for (size_t i = 0; i < P.cand.size(); i++) { const Head& h = P.cand[i]; if (i) o.raw(","); o.raw("{"); o.key("x"); o.num(h.c.x); o.raw(","); o.key("y"); o.num(h.c.y); o.raw(","); o.key("hollow"); o.num(h.hollow); o.raw(","); o.key("peak"); o.num(h.peak); o.raw(","); o.key("a"); o.num(h.a); o.raw(","); o.key("area"); o.num(h.area); o.raw("}"); }
-		o.raw("],");
-	}
 	o.key("residual"); o.raw("{"); o.key("inkPx"); o.num(P.inkPx); o.raw(","); o.key("px"); o.num(P.residPx); o.raw(","); o.key("runs"); o.raw("[");
 	bool first = true;
 	for (int y = 0; y < P.H; y++) for (int x = 0; x < P.W;) {

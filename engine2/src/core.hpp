@@ -89,7 +89,6 @@ struct Page {
 	std::vector<Head> heads;
 	std::vector<Beam> beams;
 	std::vector<Bar> bars;
-	std::vector<Head> cand; // diagnoză (E2_SEGS): capetele candidate ale trecerii 1, area < 0 = respinse în trecerea 2
 	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul
 	long inkPx = 0, residPx = 0;
 	std::vector<std::pair<std::string, double>> ms;
@@ -210,6 +209,6 @@ void prepareField(Page& P);
 void findSegments(Page& P);
 void findSymbols(Page& P);
 void renderSubtract(Page& P);
-std::string contractJSON(const Page& P);
+std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 } // namespace e2
