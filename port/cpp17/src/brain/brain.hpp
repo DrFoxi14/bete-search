@@ -326,6 +326,8 @@ void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
+// citirea afirmată a unei note e contrazisă de redesenare: aceeași notă, cu altă durată, explică cerneala cu cel puțin o trăsătură mai bine
+bool redrawnElse(const In& in, const Out& o, const Measure& m);
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
 // (solve.cpp) evenimentele cu durate date umplu măsura prin simultaneitate (acord pe tije separate, două ori k voci)?
 bool voicesFill(const In& in, Out& o, Measure& m, const Rat& T);

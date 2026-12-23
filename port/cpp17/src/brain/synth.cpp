@@ -29,6 +29,24 @@ struct Best { bool found = false, incomplete = false; double c1 = 0, c2 = 0; std
 
 } // namespace
 
+bool redrawnElse(const In& in, const Out& o, const Measure& m) {
+	for (int id : m.events) {
+		const Event& e = o.events[(size_t)id];
+		const auto r = in.synth.r.find(e.stem);
+		if (e.kind != "notă" || e.stem < 0 || r == in.synth.r.end() || e.fill != "plin" || e.member >= 0 || !(e.factor == Rat(1)) || (!e.hasValue && !e.single)) continue;
+		const Rat v = e.hasValue ? e.value : e.dur;
+		const auto dt = in.synth.dot.at(e.stem);
+		double best = 1e9, mine = 1e9;
+		for (const IFit& f : r->second) for (int d = 0; d < 2; d++) {
+			const double c = f.c + (d ? dt.second : dt.first);
+			best = std::min(best, c);
+			if (Rat::of(1, (int64_t)1 << f.k) * (d ? Rat::of(3, 2) : Rat(1)) == v) mine = std::min(mine, c);
+		}
+		if (mine < 1e9 && mine >= best + MARGIN) return true; // (citirea neredesenată nu e contrazisă de nimic)
+	}
+	return false;
+}
+
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues) {
 	std::map<int, const IHead*> hd;
 	for (const auto& h : in.heads) hd[h.id] = &h;
@@ -229,8 +247,8 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		return B;
 	};
 
-	// (prima măsură a unui portativ de după primul nu are bară la stânga: începutul rândului o închide)
-	const auto open = [&](const Measure& m) { return (m.barL >= 0 || (m.staff > 0 && m.index == 0)) && m.barR >= 0 && m.guests.empty() && !m.events.empty() && m.verdict != "dovedit" && m.verdict != "consistent" && m.verdict != "rezolvat-prin-ecuație"; };
+	// (prima măsură a unui portativ nu are bară la stânga: începutul rândului o închide; o anacruză nu umple T)
+	const auto open = [&](const Measure& m) { return (m.barL >= 0 || m.index == 0) && m.barR >= 0 && m.guests.empty() && !m.events.empty() && m.verdict != "dovedit" && m.verdict != "consistent" && m.verdict != "rezolvat-prin-ecuație"; };
 	// o ecuație: o măsură cu Σ = T, ori două bucăți ale aceleiași măsuri (anacruza și finalul secțiunii) cu Σ₁ + Σ₂ = T
 	const auto solve = [&](const std::vector<Measure*>& ms) {
 		std::vector<Obj> O;

@@ -28,6 +28,18 @@ static void ellipse(Page& P, Pt c, double ra, double rb, double ang, uint8_t cls
 		}
 }
 
+// liniile suplimentare ale unui cap din afara portativului: câte una pe fiecare treaptă de linie de la portativ până la el
+static void ledgers(Page& P, int id, Pt c, double hw) {
+	const Staff* f = nullptr;
+	double bd = 1e18;
+	for (const Staff& s : P.staves) { const double d = std::fabs(c.y - 0.5 * (s.yAt(0, c.x) + s.yAt(4, c.x))); if (d < bd) { bd = d; f = &s; } }
+	if (!f) return;
+	const double y0 = f->yAt(0, c.x), y4 = f->yAt(4, c.x), st = (y4 - y0) / 4, p = (c.y - y0) / st;
+	const Pt e = P.d0 * (hw + 0.6 * P.cal.S);
+	for (int l = -1; l >= p - 0.25; l--) capsule(P, Pt{c.x, y0 + l * st} - e, Pt{c.x, y0 + l * st} + e, 0.5 * P.cal.tl + 0.5 * P.cal.w, R_HEAD, id);
+	for (int l = 5; l <= p + 0.25; l++) capsule(P, Pt{c.x, y0 + l * st} - e, Pt{c.x, y0 + l * st} + e, 0.5 * P.cal.tl + 0.5 * P.cal.w, R_HEAD, id);
+}
+
 void renderSubtract(Page& P) {
 	const int W = P.W;
 	const double S = P.cal.S, m = 0.5 * P.cal.w;
@@ -47,6 +59,7 @@ void renderSubtract(Page& P) {
 					if (!P.rendered[j]) { P.rendered[j] = R_HEAD; P.owner[j] = (int)i; }
 				}
 			}
+			ledgers(P, (int)i, h.c, F.hw);
 			continue;
 		}
 		double g = h.hollow ? h.ring + m : P.cal.w; // conturul mâzgălit al unui cap plin e o trăsătură de pix în jurul miezului

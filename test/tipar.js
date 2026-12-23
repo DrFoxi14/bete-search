@@ -1,13 +1,14 @@
-/* IDSR · partiturile tipărite cu adevăr cunoscut (test/tipar: MusicXML inventat, gravat cu MuseScore 4 la 300 dpi, trei fonturi):
+/* IDSR · partiturile tipărite cu adevăr cunoscut (test/tipar și test/tipar-acorduri, cu multe acorduri în doimi și note întregi:
+   MusicXML inventat, gravat cu MuseScore 4 la 300 dpi, trei fonturi), fiecare pagină citită o singură dată:
    engine2 + Stratul 4 față de MusicXML — măsurile afirmate, cheia, armura și înălțimile.
-     node test/tipar.js [-v]
+     node test/tipar.js [-v] [dosar cu alte partituri…]
    Cade la orice afirmație greșită (ritm, cheie, armură, înălțime dată drept sigură) și dacă citirea scade sub pragul atins.
    (engine2/build/engine2 și port/cpp17/build/idsr trebuie construite; pagina se deschide cu sips, deci macOS) */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawn, execFile } = require('child_process');
-const ROOT = path.join(__dirname, '..'), DIR = path.join(__dirname, 'tipar'), PITCH = require('../app/web/pitch.js');
-const V = process.argv.includes('-v'), FLOOR = { bars: 234, notes: 951 };
+const ROOT = path.join(__dirname, '..'), MORE = process.argv.slice(2).filter((a) => a[0] !== '-'), DIRS = MORE.length ? MORE.map((d) => path.resolve(d)) : ['tipar', 'tipar-acorduri'].map((d) => path.join(__dirname, d)), PITCH = require('../app/web/pitch.js');
+const V = process.argv.includes('-v'), FLOOR = { bars: 345, notes: 1562 };
 const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'ambiguu', 'parțială']);
 const run = (bin, input) => new Promise((ok, no) => { const p = spawn(bin.cmd, bin.args), out = []; p.stdout.on('data', (d) => out.push(d)); p.on('error', no); p.on('close', (c) => c ? no(new Error(bin.cmd + ' → ' + c)) : ok(Buffer.concat(out))); p.stdin.end(input); });
 function gray(bmp) {
@@ -34,12 +35,13 @@ function truth(xml) {
 		return st;
 	});
 }
-async function page(name, tmp) {
+async function page([DIR, name], tmp) {
 	const meta = JSON.parse(fs.readFileSync(path.join(DIR, name + '.json'))), T = truth(fs.readFileSync(path.join(DIR, name + '.musicxml'), 'utf8')), np = meta.piano ? 2 : 1;
 	const bmp = path.join(tmp, name + '.bmp');
 	await new Promise((ok, no) => execFile('sips', ['-s', 'format', 'bmp', path.join(DIR, name + '.png'), '--out', bmp], (e) => (e ? no(e) : ok())));
 	const R = JSON.parse(await run({ cmd: path.join(ROOT, 'engine2/build/engine2'), args: [] }, gray(fs.readFileSync(bmp)))), G = R.relations;
 	const B = JSON.parse(await run({ cmd: path.join(ROOT, 'port/cpp17/build/idsr'), args: ['--brain'] }, JSON.stringify({ id: name, meter: meta.meter, relations: G }) + '\n')).brain;
+	if (!B) return { name, bars: 0, notes: 0, unsure: 0, total: T.length * np, wrong: ['Stratul 4 a refuzat contractul paginii'] };
 	const ev = new Map(B.events.map((e) => [e.id, e])), ctx = PITCH.contexts(G), r = { name, bars: 0, notes: 0, unsure: 0, total: 0, wrong: [] };
 	r.total = T.length * np;
 	G.staves.forEach((s, k) => {
@@ -48,7 +50,7 @@ async function page(name, tmp) {
 	});
 	if (G.staves.length !== meta.systems.length * np) r.wrong.push(`${G.staves.length} portative, adevăr ${meta.systems.length * np}`);
 	for (const m of B.measures) {
-		if (!CLAIM.has(m.verdict)) continue;
+		if (!CLAIM.has(m.verdict)) { if (V) console.log(`    ${name} portativul ${m.staff} măsura ${m.index}: ${m.verdict}, ${m.events.map((i) => ev.get(i)).map((e) => (e.kind === 'pauză' ? 'r' : '') + (e.value != null ? e.value : e.duration != null ? e.duration : '?')).join(' ')}`); continue; }
 		const y = Math.floor(m.staff / np), at = `portativul ${m.staff} măsura ${m.index}`, row = T[meta.systems.slice(0, y).reduce((a, b) => a + b, 0) + m.index];
 		if (!row || m.index >= meta.systems[y]) { r.wrong.push(at + ': măsură inexistentă afirmată'); continue; }
 		const want = row[m.staff % np], all = m.events.map((i) => ev.get(i)), got = all.filter((e) => e.kind !== 'nimic');
@@ -72,14 +74,14 @@ async function page(name, tmp) {
 (async () => {
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'idsr-tipar-'));
 	try {
-		const names = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), res = [];
+		const names = DIRS.flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => [d, f.slice(0, -5)])), res = [];
 		const q = names.slice();
 		await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) res.push(await page(q.shift(), tmp)); }));
 		res.sort((a, b) => a.name.localeCompare(b.name));
 		const sum = (k) => res.reduce((a, r) => a + r[k], 0), wrong = res.flatMap((r) => r.wrong.map((w) => r.name + ' ' + w));
 		if (V) for (const r of res) console.log(`  ${r.name.padEnd(12)} măsuri dovedite ${r.bars}/${r.total} · note ${r.notes} · nesigure ${r.unsure}`);
 		for (const w of wrong) console.log('  ✗ ' + w);
-		const low = sum('bars') < FLOOR.bars || sum('notes') < FLOOR.notes;
+		const low = !MORE.length && (sum('bars') < FLOOR.bars || sum('notes') < FLOOR.notes);
 		console.log(`${wrong.length || low ? '✗' : '✓'} test/tipar.js: ${sum('bars')}/${sum('total')} măsuri dovedite, ${sum('notes')} note cu înălțimea corectă, ${sum('unsure')} nesigure, ${wrong.length} greșite${low ? ` (sub pragul ${FLOOR.bars} / ${FLOOR.notes})` : ''}`);
 		process.exitCode = wrong.length || low ? 1 : 0;
 	} finally { fs.rmSync(tmp, { recursive: true, force: true }); }

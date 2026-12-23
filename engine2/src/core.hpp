@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,18 @@ using Mask = std::vector<uint8_t>;
 using Fv = std::vector<float>;
 using U16 = std::vector<uint16_t>;
 constexpr double PI = 3.14159265358979323846;
+
+// f(0) … f(n − 1) pe toate firele procesorului (fiecare i scrie doar ce e al lui: rezultatul nu depinde de ordine)
+template <class F> void par(int n, F f) {
+	const int T = std::max(1, std::min({n, 8, (int)std::thread::hardware_concurrency()}));
+	std::vector<std::thread> t;
+	for (int k = 1; k < T; k++) t.emplace_back([=, &f] { for (int i = (int)((long)n * k / T); i < (int)((long)n * (k + 1) / T); i++) f(i); });
+	for (int i = 0; i < (int)((long)n / T); i++) f(i);
+	for (auto& x : t) x.join();
+}
+
+// [0, n) împărțit în felii, fiecare pe firul ei (tampoanele de lucru sunt ale feliei)
+template <class F> void slices(int n, F f) { const int T = std::min(n, 16); par(T, [&](int k) { f((int)((long)n * k / T), (int)((long)n * (k + 1) / T)); }); }
 
 struct Pt { double x = 0, y = 0; };
 inline Pt operator+(Pt a, Pt b) { return {a.x + b.x, a.y + b.y}; }
@@ -73,13 +86,16 @@ struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = fal
 struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; }; // dir +1: capetele jos (tija în sus)
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
 struct Bar { Seg s; double att = 0; };
-struct Face { std::vector<int8_t> v; int RX = 0, RY = 0, nInk = 0, nHole = 0, n = 0, pool = 0; double hw = 0, cx = 0, err = 1; bool ok = false; Head like; std::vector<Pt> ink, hole; }; // forma medie a unui fel de cap: 1 cerneală, 2 golul, 0 în afară, −1 nu se știe
+struct Face { std::vector<int8_t> v; int RX = 0, RY = 0, nInk = 0, nHole = 0, n = 0, pool = 0; double hw = 0, cx = 0, err = 1; bool ok = false; Head like; std::vector<Pt> ink, hole; std::vector<float> m, inkM, holeM; }; // forma medie a unui fel de cap, m = cerneala medie pe celulă (−1 nu se știe); v: 1 cerneală, 2 golul, 0 în afară, −1 margine
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar
 
 enum { R_ROW = 1, R_STEM = 2, R_HEAD = 3, R_BEAM = 4, R_BAR = 5 }; // clasa pixelului redesenat
 
 struct Page {
-	int W = 0, H = 0;
+	int W = 0, H = 0, srcW = 0, srcH = 0;
+	double k = 1; // eșantioane ale câmpului pe un pixel al imaginii primite
+	double noise = 0; // σ a granulației hârtiei, din contrastul cernelii
+	Fv I, src;    // cerneala continuă, la densitatea de lucru; aceeași, pe pixelii imaginii primite
 	Mask ink, inkNL, pure, closed, rendered;
 	U16 vr, hr;
 	Fv dc, ori, coh;
@@ -99,6 +115,16 @@ struct Page {
 	long inkPx = 0, residPx = 0;
 	std::vector<std::pair<std::string, double>> ms;
 	std::string log;
+	// cerneala într-un punct oarecare (interpolare biliniară)
+	double at(Pt q) const {
+		const double x = std::floor(q.x), y = std::floor(q.y);
+		if (!(x >= 0 && y >= 0 && x < W - 1 && y < H - 1)) return 0;
+		const size_t i = (size_t)y * W + (size_t)x;
+		const double fx = q.x - x, fy = q.y - y;
+		return (1 - fy) * ((1 - fx) * I[i] + fx * I[i + 1]) + fy * ((1 - fx) * I[i + W] + fx * I[i + W + 1]);
+	}
+	// înapoi pe imaginea primită
+	Pt out(Pt p) const { return {(p.x + 0.5) / k - 0.5, (p.y + 0.5) / k - 0.5}; }
 };
 
 struct Clock {
@@ -110,55 +136,68 @@ struct Clock {
 inline void edt(const Mask& feat, int W, int H, Fv& d2) {
 	const double INF = 1e20;
 	d2.assign((size_t)W * H, 0);
-	int n = std::max(W, H);
-	std::vector<double> f(n), d(n), z(n + 1);
-	std::vector<int> v(n);
-	auto pass = [&](int len) {
-		int k = 0;
-		v[0] = 0; z[0] = -INF; z[1] = INF;
-		for (int q = 1; q < len; q++) {
-			double s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2.0 * v[k]);
-			while (s <= z[k]) { k--; s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2.0 * v[k]); }
-			k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+	const int n = std::max(W, H);
+	struct Work {
+		std::vector<double> f, d, z; std::vector<int> v;
+		explicit Work(int n) : f((size_t)n), d((size_t)n), z((size_t)n + 1), v((size_t)n) {}
+		void pass(int len) {
+			const double INF = 1e20;
+			int k = 0;
+			v[0] = 0; z[0] = -INF; z[1] = INF;
+			for (int q = 1; q < len; q++) {
+				double s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2.0 * v[k]);
+				while (s <= z[k]) { k--; s = ((f[q] + (double)q * q) - (f[v[k]] + (double)v[k] * v[k])) / (2.0 * q - 2.0 * v[k]); }
+				k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+			}
+			k = 0;
+			for (int q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (double)(q - v[k]) * (q - v[k]) + f[v[k]]; }
 		}
-		k = 0;
-		for (int q = 0; q < len; q++) { while (z[k + 1] < q) k++; d[q] = (double)(q - v[k]) * (q - v[k]) + f[v[k]]; }
 	};
-	for (int x = 0; x < W; x++) {
-		for (int y = 0; y < H; y++) f[y] = feat[(size_t)y * W + x] ? 0 : INF;
-		pass(H);
-		for (int y = 0; y < H; y++) d2[(size_t)y * W + x] = (float)std::min(d[y], 1e19);
-	}
-	for (int y = 0; y < H; y++) {
-		float* row = &d2[(size_t)y * W];
-		for (int x = 0; x < W; x++) f[x] = row[x];
-		pass(W);
-		for (int x = 0; x < W; x++) row[x] = (float)d[x];
-	}
+	slices(W, [&](int x0, int x1) {
+		Work k(n);
+		for (int x = x0; x < x1; x++) {
+			for (int y = 0; y < H; y++) k.f[y] = feat[(size_t)y * W + x] ? 0 : INF;
+			k.pass(H);
+			for (int y = 0; y < H; y++) d2[(size_t)y * W + x] = (float)std::min(k.d[y], 1e19);
+		}
+	});
+	slices(H, [&](int y0, int y1) {
+		Work k(n);
+		for (int y = y0; y < y1; y++) {
+			float* row = &d2[(size_t)y * W];
+			for (int x = 0; x < W; x++) k.f[x] = row[x];
+			k.pass(W);
+			for (int x = 0; x < W; x++) row[x] = (float)k.d[x];
+		}
+	});
 }
 
 // netezire gaussiană aproximată prin trei medii glisante (σ în pixeli, derivat din w de apelant)
 inline void gauss(Fv& a, int W, int H, double sigma) {
 	int r = std::max(1, (int)std::lround((std::sqrt(4 * sigma * sigma + 1) - 1) / 2));
 	Fv tmp((size_t)W * H);
-	std::vector<double> pre(W + 1), acc(W);
 	for (int it = 0; it < 3; it++) {
-		for (int y = 0; y < H; y++) {
-			const float* row = &a[(size_t)y * W];
-			pre[0] = 0;
-			for (int x = 0; x < W; x++) pre[x + 1] = pre[x] + row[x];
-			float* out = &tmp[(size_t)y * W];
-			for (int x = 0; x < W; x++) { int l = std::max(0, x - r), h = std::min(W - 1, x + r); out[x] = (float)((pre[h + 1] - pre[l]) / (h - l + 1)); }
-		}
-		std::fill(acc.begin(), acc.end(), 0.0);
-		int cnt = 0;
-		for (int y = 0; y <= std::min(r, H - 1); y++, cnt++) for (int x = 0; x < W; x++) acc[x] += tmp[(size_t)y * W + x];
-		for (int y = 0; y < H; y++) {
-			float* out = &a[(size_t)y * W];
-			for (int x = 0; x < W; x++) out[x] = (float)(acc[x] / cnt);
-			if (y + r + 1 < H) { for (int x = 0; x < W; x++) acc[x] += tmp[(size_t)(y + r + 1) * W + x]; cnt++; }
-			if (y - r >= 0) { for (int x = 0; x < W; x++) acc[x] -= tmp[(size_t)(y - r) * W + x]; cnt--; }
-		}
+		slices(H, [&](int y0, int y1) {
+			std::vector<double> pre((size_t)W + 1);
+			for (int y = y0; y < y1; y++) {
+				const float* row = &a[(size_t)y * W];
+				pre[0] = 0;
+				for (int x = 0; x < W; x++) pre[x + 1] = pre[x] + row[x];
+				float* out = &tmp[(size_t)y * W];
+				for (int x = 0; x < W; x++) { int l = std::max(0, x - r), h = std::min(W - 1, x + r); out[x] = (float)((pre[h + 1] - pre[l]) / (h - l + 1)); }
+			}
+		});
+		slices(W, [&](int x0, int x1) {
+			std::vector<double> acc((size_t)(x1 - x0), 0.0);
+			int cnt = 0;
+			for (int y = 0; y <= std::min(r, H - 1); y++, cnt++) for (int x = x0; x < x1; x++) acc[x - x0] += tmp[(size_t)y * W + x];
+			for (int y = 0; y < H; y++) {
+				float* out = &a[(size_t)y * W];
+				for (int x = x0; x < x1; x++) out[x] = (float)(acc[x - x0] / cnt);
+				if (y + r + 1 < H) { for (int x = x0; x < x1; x++) acc[x - x0] += tmp[(size_t)(y + r + 1) * W + x]; cnt++; }
+				if (y - r >= 0) { for (int x = x0; x < x1; x++) acc[x - x0] -= tmp[(size_t)(y - r) * W + x]; cnt--; }
+			}
+		});
 	}
 }
 
@@ -166,7 +205,7 @@ inline void gauss(Fv& a, int W, int H, double sigma) {
 inline void runs(const Mask& m, int W, int H, bool vert, U16& out) {
 	out.assign((size_t)W * H, 0);
 	int n1 = vert ? W : H, n2 = vert ? H : W;
-	for (int a = 0; a < n1; a++) {
+	slices(n1, [&](int a0, int a1) { for (int a = a0; a < a1; a++) {
 		int b = 0;
 		while (b < n2) {
 			auto at = [&](int k) { return vert ? (size_t)k * W + a : (size_t)a * W + k; };
@@ -177,7 +216,7 @@ inline void runs(const Mask& m, int W, int H, bool vert, U16& out) {
 			for (int k = b; k < e; k++) out[at(k)] = L;
 			b = e;
 		}
-	}
+	} });
 }
 
 // componente conexe (union-find, 4 sau 8 vecini) → etichete 1..n
@@ -209,13 +248,16 @@ inline int label(const Mask& m, int W, int H, bool eight, std::vector<int>& lab)
 }
 
 // modulele motorului
+void inkField(Page& P, const std::vector<uint8_t>& gray, int W, int H);
 void calibRuns(Page& P);
 void findStaves(Page& P);
 void prepareField(Page& P);
 void findSegments(Page& P);
-int signAt(const Page& P, Pt c, const std::vector<Seg>* known = nullptr, const std::vector<int>* lab = nullptr); // alterația al cărei ochi are centrul în c (0 = niciuna)
+int signAt(const Page& P, Pt c, const std::vector<Seg>* known = nullptr, const std::vector<int>* lab = nullptr, Pt* eye = nullptr, const std::vector<std::pair<int, int>>* tall = nullptr); // alterația al cărei ochi are centrul în c (0 = niciuna)
 void findSigns(Page& P);
+double chordLeft(const Page& P, int h);
 void findSymbols(Page& P);
+void findBars(Page& P); // barele printre fâșiile libere (se adaugă la cele știute)
 void censusBeams(Page& P); // nivelurile grinzilor fiecărei perechi de tije
 void lookAgain(Page& P); // a doua privire, cu capetele învățate de pe pagină
 void renderSubtract(Page& P);

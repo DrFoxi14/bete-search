@@ -437,7 +437,13 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		int index = 0;
 		for (int k = 0; k <= n; k++) {
 			const bool closed = k > 0 && k < n;
-			if (inSlot[k].empty() && !closed) continue; // (marginea portativului fără nimic: nu e măsură)
+			// (marginea portativului fără nimic nu e măsură; cu o notă necitită în ea, e o măsură necitită, nu una care lipsește)
+			const auto unread = [&] {
+				return in.strict && k == 0 && n > 0 && std::any_of(in.unexplained.begin(), in.unexplained.end(), [&](const IUnexplained& u) {
+					return (u.cls == "cap-posibil" || u.cls == "candidat-tijă") && std::any_of(u.measures.begin(), u.measures.end(), [&](const IUMeasure& q) { return q.staff == s && q.left < 0 && q.right == bars[0].second; });
+				});
+			};
+			if (inSlot[k].empty() && !closed && !unread()) continue;
 			const int unit = inner(k);
 			if (unit >= 0 && inSlot[k].empty()) continue; // (între barele aceleiași granițe compuse: nicio măsură)
 			Measure m;

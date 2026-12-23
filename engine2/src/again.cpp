@@ -22,7 +22,7 @@ struct Again {
 	const int RX, RY, NX, NY;
 	explicit Again(Page& p) : P(p), S(p.cal.S), w(p.cal.w), RX((int)std::ceil(1.3 * p.cal.S)), RY((int)std::ceil(0.8 * p.cal.S)), NX(2 * RX + 1), NY(2 * RY + 1) {}
 
-	bool ink(Pt q) const { const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); return x >= 0 && y >= 0 && x < P.W && y < P.H && P.ink[(size_t)y * P.W + x]; }
+	bool ink(Pt q) const { return P.at(q) >= 0.5; }
 	int staffOf(Pt c) const {
 		int best = -1; double bd = 1e18;
 		for (size_t k = 0; k < P.staves.size(); k++) { const Staff& f = P.staves[k]; const double d = std::fabs(c.y - 0.5 * (f.yAt(0, c.x) + f.yAt(4, c.x))); if (d < bd) { bd = d; best = (int)k; } }
@@ -37,16 +37,16 @@ struct Again {
 		return std::fabs(p - r) * f.S <= 0.5 * std::max(P.cal.tl, (double)f.L[(size_t)std::max(0.0, std::min(4.0, r))].th) + 1;
 	}
 
-	// exemplarul: pe celulă (un pixel, în cadrul portativului) 1 = cerneală, 0 = hârtie, −1 = nu se știe (rândul unei linii, tija
+	// exemplarul: pe celulă (în cadrul portativului) cerneala continuă 0 … 1; −1 = nu se știe (rândul unei linii, tija
 	// lui); rasterul are o margine de așezare
-	struct Raster { std::vector<int8_t> v; int sx = 0, sy = 0; double err = 0; };
+	struct Raster { std::vector<float> v; int sx = 0, sy = 0; double err = 0; };
 	Raster raster(const Sample& e, int M) const {
 		Raster r;
 		const int nx = NX + 2 * M;
 		r.v.resize((size_t)nx * (NY + 2 * M));
 		for (int iy = -M; iy < NY + M; iy++) for (int ix = -M; ix < NX + M; ix++) {
 			const Pt q = e.c + P.d0 * (double)(ix - RX) + P.n0 * (double)(iy - RY);
-			r.v[(size_t)(iy + M) * nx + ix + M] = onLine(P.staves[(size_t)e.staff], q) || std::fabs(ix - RX - e.axis) <= 0.5 * e.sw + 1.5 ? -1 : ink(q);
+			r.v[(size_t)(iy + M) * nx + ix + M] = onLine(P.staves[(size_t)e.staff], q) || std::fabs(ix - RX - e.axis) <= 0.5 * e.sw + 1.5 ? -1.f : (float)P.at(q);
 		}
 		return r;
 	}
@@ -57,17 +57,18 @@ struct Again {
 		std::vector<Face> out;
 		const int M = std::max(2, (int)(0.25 * S)), nx = NX + 2 * M, MY = (int)std::lround(0.5 * S), MX = (int)S;
 		std::vector<Raster> R;
-		for (const Sample& e : ex) R.push_back(raster(e, M));
+		R.resize(ex.size());
+		par((int)ex.size(), [&](int i) { R[(size_t)i] = raster(ex[(size_t)i], M); });
 		std::vector<float> on((size_t)NX * NY), all((size_t)NX * NY);
 		auto val = [&](const Raster& r, int ix, int iy, int dx, int dy) { return r.v[(size_t)(iy + dy + M) * nx + ix + dx + M]; };
 		// (ref: media de acum ori un alt exemplar; cea mai bună așezare la câțiva pixeli)
 		std::vector<float> ref((size_t)NX * NY);
-		auto fit = [&](const Raster& r, int& sx, int& sy, double lim) {
+		auto fit = [&](const std::vector<float>& ref, const Raster& r, int& sx, int& sy, double lim) {
 			double best = 1;
 			for (int dy = -2; dy <= 2; dy++) for (int dx = -M; dx <= M; dx++) {
 				double d = 0; int n = 0, cells = 0;
 				for (int iy = RY - MY; iy <= RY + MY; iy++) {
-					for (int ix = RX - MX; ix <= RX + MX; ix++) { cells++; const float z = ref[(size_t)iy * NX + ix]; const int v = val(r, ix, iy, dx, dy); if (z < 0 || v < 0) continue; d += std::fabs((float)v - z); n++; }
+					for (int ix = RX - MX; ix <= RX + MX; ix++) { cells++; const float z = ref[(size_t)iy * NX + ix]; const float v = val(r, ix, iy, dx, dy); if (z < 0 || v < 0) continue; d += std::fabs(v - z); n++; }
 					if (d > 2 * lim * (2 * MY + 1) * (2 * MX + 1)) break;
 				}
 				if (cells < (2 * MY + 1) * (2 * MX + 1) || n < 0.4 * cells) continue;
@@ -78,32 +79,40 @@ struct Again {
 		};
 		auto mean = [&](const std::vector<int>& id) {
 			std::fill(on.begin(), on.end(), 0.f); std::fill(all.begin(), all.end(), 0.f);
-			for (int k : id) for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) { const int v = val(R[(size_t)k], ix, iy, R[(size_t)k].sx, R[(size_t)k].sy); if (v >= 0) { all[(size_t)iy * NX + ix]++; on[(size_t)iy * NX + ix] += (float)v; } }
+			for (int k : id) for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) { const float v = val(R[(size_t)k], ix, iy, R[(size_t)k].sx, R[(size_t)k].sy); if (v >= 0) { all[(size_t)iy * NX + ix]++; on[(size_t)iy * NX + ix] += v; } }
 			for (size_t j = 0; j < ref.size(); j++) ref[j] = all[j] > 0 ? on[j] / all[j] : -1;
 		};
 		std::vector<int> left;
 		for (size_t k = 0; k < R.size(); k++) left.push_back((int)k);
-		constexpr double LIKE = 0.05;
+		const double LIKE = 0.05 + 0.4 * P.noise; // (granulația paginii deosebește și două semne identice)
 		for (int g = 0; g < 6 && left.size() >= 2; g++) {
 			// miezul: exemplarul cu cele mai multe semene
 			const size_t st = std::max<size_t>(1, left.size() / 24);
+			struct Seed { std::vector<int> id; std::vector<std::pair<int, int>> sh; double key = -1; };
+			std::vector<Seed> seed((left.size() + st - 1) / st);
+			par((int)seed.size(), [&](int s) {
+				Seed& e = seed[(size_t)s];
+				const size_t i = (size_t)s * st;
+				std::vector<float> own((size_t)NX * NY);
+				for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) own[(size_t)iy * NX + ix] = val(R[(size_t)left[i]], ix, iy, 0, 0);
+				double sum = 0;
+				for (size_t k = 0; k < left.size(); k += st) { int x = 0, y = 0; const double d = k == i ? 0 : fit(own, R[(size_t)left[k]], x, y, LIKE); if (d <= LIKE) { e.id.push_back(left[k]); e.sh.push_back({x, y}); sum += d; } }
+				e.key = (double)e.id.size() - sum;
+			});
 			std::vector<int> core; double key = -1;
-			for (size_t i = 0; i < left.size(); i += st) {
-				Raster& a = R[(size_t)left[i]];
-				for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) ref[(size_t)iy * NX + ix] = val(a, ix, iy, 0, 0);
-				std::vector<int> id; std::vector<std::pair<int, int>> sh; double sum = 0;
-				for (size_t k = 0; k < left.size(); k += st) { int x = 0, y = 0; const double d = k == i ? 0 : fit(R[(size_t)left[k]], x, y, LIKE); if (d <= LIKE) { id.push_back(left[k]); sh.push_back({x, y}); sum += d; } }
-				if ((double)id.size() - sum > key) { key = (double)id.size() - sum; core = id; for (size_t k = 0; k < id.size(); k++) { R[(size_t)id[k]].sx = sh[k].first; R[(size_t)id[k]].sy = sh[k].second; } }
-			}
+			for (const Seed& e : seed) if (e.key > key) { key = e.key; core = e.id; for (size_t k = 0; k < e.id.size(); k++) { R[(size_t)e.id[k]].sx = e.sh[k].first; R[(size_t)e.id[k]].sy = e.sh[k].second; } }
 			if (core.size() < 2) break;
 			mean(core);
 			std::vector<int> in, rest; std::vector<double> err;
-			for (int k : left) { Raster& r = R[(size_t)k]; int x = 0, y = 0; const double d = fit(r, x, y, LIKE); if (d <= LIKE) { r.sx = x; r.sy = y; in.push_back(k); err.push_back(d); } else rest.push_back(k); }
+			std::vector<std::array<int, 2>> at(left.size()); std::vector<double> dist(left.size());
+			par((int)left.size(), [&](int i) { int x = 0, y = 0; dist[(size_t)i] = fit(ref, R[(size_t)left[(size_t)i]], x, y, LIKE); at[(size_t)i] = {x, y}; });
+			for (size_t i = 0; i < left.size(); i++) { const int k = left[i]; Raster& r = R[(size_t)k]; const double d = dist[i]; if (d <= LIKE) { r.sx = at[i][0]; r.sy = at[i][1]; in.push_back(k); err.push_back(d); } else rest.push_back(k); }
 			if (in.size() < 2) break;
 			mean(in);
 			Face F;
 			F.err = median(err); F.n = (int)in.size(); F.pool = (int)ex.size();
-			if (shape(on, all, F)) out.push_back(F);
+			const bool good = shape(on, all, F);
+			if (good) out.push_back(F);
 			left = rest;
 		}
 		return out;
@@ -111,9 +120,9 @@ struct Again {
 
 	bool shape(const std::vector<float>& on, const std::vector<float>& all, Face& F) const {
 		F.RX = RX; F.RY = RY;
-		F.v.assign((size_t)NX * NY, -1);
+		F.v.assign((size_t)NX * NY, -1); F.m.assign((size_t)NX * NY, -1);
 		const float need = F.n >= 6 ? 2 : 1;
-		for (size_t j = 0; j < F.v.size(); j++) if (all[j] >= need) { const float p = on[j] / all[j]; F.v[j] = p >= 0.85f ? 1 : p <= 0.15f ? 0 : -1; }
+		for (size_t j = 0; j < F.v.size(); j++) if (all[j] >= need) { const float p = on[j] / all[j]; F.m[j] = p; F.v[j] = p >= 0.85f ? 1 : p <= 0.15f ? 0 : -1; }
 		// capul: cerneala legată de mijloc; vecinii (o legătură, un punct, alt cap al acordului) nu sunt ai lui
 		std::vector<uint8_t> in((size_t)NX * NY, 0);
 		std::vector<int> q;
@@ -131,13 +140,14 @@ struct Again {
 		for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) {
 			int8_t& z = F.v[(size_t)iy * NX + ix];
 			if (z == 1) { F.nInk++; continue; }
-			if (z) continue;
+			if (z && !(F.m[(size_t)iy * NX + ix] >= 0 && F.m[(size_t)iy * NX + ix] <= 0.6f)) continue; // (golul îngust, văzut neclar, e doar mai deschis decât inelul)
 			bool l = false, r = false, u = false, d = false;
 			for (int k = 0; k < NX; k++) if (F.v[(size_t)iy * NX + k] == 1) (k < ix ? l : r) = true;
-			for (int k = 0; k < NY; k++) if (F.v[(size_t)k * NX + ix] == 1) (k < iy ? u : d) = true;
+			// (sus și jos capul se poate închide exact pe o linie a portativului, unde nu se vede nimic)
+			for (int k = 0; k < NY; k++) if (F.v[(size_t)k * NX + ix] == 1 || (F.m[(size_t)k * NX + ix] < 0 && std::abs(k - RY) >= 0.35 * S && std::abs(k - RY) <= 0.55 * S)) (k < iy ? u : d) = true;
 			if (l && r && u && d) { z = 2; F.nHole++; }
 		}
-		for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) { const int z = F.v[(size_t)iy * NX + ix]; if (z != 1 && z != 2) continue; const Pt o = P.d0 * (ix - RX - F.cx) + P.n0 * (double)(iy - RY); (z == 1 ? F.ink : F.hole).push_back(o); }
+		for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) { const int z = F.v[(size_t)iy * NX + ix]; if (z != 1 && z != 2) continue; const Pt o = P.d0 * (ix - RX - F.cx) + P.n0 * (double)(iy - RY); (z == 1 ? F.ink : F.hole).push_back(o); (z == 1 ? F.inkM : F.holeM).push_back(F.m[(size_t)iy * NX + ix]); }
 		const double wide = 2 * F.hw / S, tall = (y1 - y0 + 1) / S;
 		// (capul stă centrat pe treapta lui, înalt cât un spațiu, și se îngustează la vârf: golul dintre două capete stivuite,
 		// lat la ½ S în sus și în jos cât capetele înseși, nu e un cap)
@@ -182,34 +192,30 @@ struct Again {
 		return false;
 	}
 
-	// cerneală la o fracțiune de peniță de aici (așezarea cade între pixeli, marginea se rotunjește)
-	bool near(Pt q) const {
-		if (ink(q)) return true;
-		const int r = (int)(0.3 * w);
-		for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (std::abs(dx) + std::abs(dy) <= r && ink(Pt{q.x + dx, q.y + dy})) return true;
-		return false;
-	}
-
 	struct Hit { Pt c; double pos = 0, miss = 1, hole = 0; int k = 0; };
-	// forma redesenată cu mijlocul în c: ce cerneală inventează și cât din golul ei e plin
+	// |I − R| pentru forma redesenată cu mijlocul în c: câtă cerneală inventează ea și cât din golul ei e plin
 	void test(const Face& F, const Staff& f, Pt c, Hit& h, double cap) const {
-		int bad = 0, full = 0, hole = 0;
+		double bad = 0, full = 0, hole = 0;
 		h.miss = 1;
-		for (int pass = 0; pass < 7; pass++) for (size_t j = (size_t)pass; j < F.ink.size(); j += 7) if (!near(c + F.ink[j]) && ++bad > cap * F.nInk) return;
-		for (Pt o : F.hole) if (!onLine(f, c + o)) { hole++; full += ink(c + o); }
-		h.miss = (double)bad / F.nInk; h.hole = hole ? (double)full / hole : 0;
+		for (size_t pass = 0; pass < 7; pass++) for (size_t j = pass; j < F.ink.size(); j += 7) if ((bad += std::max(0.0, F.inkM[j] - P.at(c + F.ink[j]))) > cap * F.nInk) return;
+		for (size_t j = 0; j < F.hole.size(); j++) if (!onLine(f, c + F.hole[j])) { hole += 1 - F.holeM[j]; full += std::max(0.0, P.at(c + F.hole[j]) - F.holeM[j]); }
+		h.miss = bad / F.nInk; h.hole = hole > 0 ? full / hole : 0;
 	}
 	bool fits(int cls, const Staff& f, double x, double pos, double slack, Hit& best) const {
 		const Face& F = P.faces[cls];
 		best.miss = 1;
 		double bs = 1e9;
-		for (double dx = -slack; dx <= slack; dx += 1) for (int dy = -1; dy <= 1; dy++) {
+		auto put = [&](double dx, double dy) {
 			Hit h; const double xx = x + dx;
 			h.c = Pt{xx, yOf(f, xx, pos) + dy}; h.pos = pos;
-			test(F, f, h.c, h, 0.12);
-			const double s = h.miss + 0.5 * h.hole + 0.002 * (std::fabs(dx) + std::abs(dy));
-			if (h.miss < 1 && s < bs) { bs = s; best = h; }
-		}
+			test(F, f, h.c, h, 0.25);
+			const double s = h.miss + 0.5 * h.hole + 0.002 * (std::fabs(dx) + std::fabs(dy));
+			if (h.miss < 1 && s < bs) { bs = s; best = h; return true; }
+			return false;
+		};
+		double bx = 0, by = 0;
+		for (double dx = -slack; dx <= slack; dx += 1) for (int dy = -1; dy <= 1; dy++) if (put(dx, dy)) { bx = dx; by = dy; }
+		if (best.miss < 1) for (int ix = -1; ix <= 1; ix++) for (int iy = -1; iy <= 1; iy++) put(bx + 0.5 * ix, by + 0.5 * iy); // (între eșantioane)
 		return best.miss <= 0.07 && best.hole <= (cls == FULL ? 1 : 0.2);
 	}
 
@@ -288,6 +294,45 @@ struct Again {
 		return best;
 	}
 
+	// doimile unei pagini care are puține singure pe tijă: lângă fiecare fâșie, pe fiecare treaptă, conturul capului plin e
+	// cerneală, iar mijlocul lui e hârtie
+	std::vector<Sample> outlines() const {
+		const Face& F = P.faces[FULL];
+		std::vector<Pt> rim, core;
+		const int r = std::max(1, (int)std::lround(0.06 * S));
+		for (int iy = 0; iy < NY; iy++) for (int ix = 0; ix < NX; ix++) if (F.v[(size_t)iy * NX + ix] == 1) {
+			const Pt o{ix - RX - F.cx, (double)(iy - RY)};
+			if (std::fabs(o.x) <= 0.3 * F.hw && std::fabs(o.y) <= 0.15 * S) { core.push_back(P.d0 * o.x + P.n0 * o.y); continue; }
+			bool edge = false;
+			for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) { const int x = ix + dx, y = iy + dy; edge = edge || x < 0 || y < 0 || x >= NX || y >= NY || F.v[(size_t)y * NX + x] == 0; }
+			if (edge) rim.push_back(P.d0 * o.x + P.n0 * o.y);
+		}
+		std::vector<Sample> out;
+		for (const Seg& s : P.segs) {
+			if (s.len < 1.5 * S || std::fabs(s.ang - P.cal.stemAng) > P.cal.stemTol) continue;
+			const int k = staffOf((s.a + s.b) * 0.5);
+			if (k < 0) continue;
+			const Staff& f = P.staves[(size_t)k];
+			const double x = 0.5 * (s.a.x + s.b.x);
+			if (x < f.x0 || x > f.x1) continue;
+			for (int h2 = -1; h2 <= 9; h2++) for (int side = -1; side <= 1; side += 2) {
+				Sample best; double bm = 0.15;
+				for (double dx = -w; dx <= w; dx += 1) {
+					const double cx = x + side * (F.hw - 0.5 * s.w) + dx;
+					const Pt c{cx, yOf(f, cx, 0.5 * h2)};
+					if (c.y < s.a.y - S || c.y > s.b.y + S) continue;
+					double miss = 0, n = 0, in = 0, m = 0;
+					for (Pt o : rim) if (!onLine(f, c + o)) { n++; miss += 1 - P.at(c + o); }
+					for (Pt o : core) if (!onLine(f, c + o)) { m++; in += P.at(c + o); }
+					if (!n || !m || miss / n >= bm || in > 0.4 * m) continue;
+					bm = miss / n; best.c = c; best.staff = k; best.axis = x - cx; best.sw = s.w;
+				}
+				if (bm < 0.15) out.push_back(best);
+			}
+		}
+		return out;
+	}
+
 	// formele se învață din ce a citit prima privire; plin ori gol o spune forma însăși, nu citirea ei
 	bool faces() {
 		std::vector<Sample> ex[2];
@@ -322,6 +367,12 @@ struct Again {
 			if (like[cls].empty()) { F.like.a = 0.6 * F.hw; F.like.b = 0.2 * S; F.like.ring = w; F.like.area = F.nHole; F.like.peak = P.cal.headR; }
 			else { F.like = like[cls][0]; F.like.a = median(a); F.like.b = median(b); F.like.ring = median(r); F.like.peak = median(pk); F.like.area = median(ar); }
 			P.faces[cls] = F;
+		}
+		// (doimile rare singure pe tijă: din două-trei exemple forma e a lor, nu a semnului; conturul le adună și pe cele din acorduri)
+		if (P.faces[FULL].ok && (!P.faces[HALF].ok || P.faces[HALF].n < 6)) for (Face& F : learn(outlines())) if (F.n > P.faces[HALF].n && F.nHole >= 0.1 * F.nInk && std::fabs(F.hw / P.faces[FULL].hw - 1) <= 0.15) {
+			F.like = P.faces[FULL].like; F.like.ring = w; F.like.hollow = true;
+			P.faces[HALF] = F; n[HALF] += F.n; // (aceeași formă, de atâtea ori: și ele dovedesc pagina gravată, chiar dacă prima privire le-a citit altfel)
+			break;
 		}
 		// pagina gravată: capetele de același fel sunt același semn, nu doar câteva din întâmplare
 		const int pool = (int)ex[0].size();
@@ -377,21 +428,6 @@ struct Again {
 		for (Beam& b : P.beams) { b.s1 = id[(size_t)b.s1]; b.s2 = id[(size_t)b.s2]; }
 		for (Head& h : P.heads) if (h.stem >= 0) h.stem = id[(size_t)h.stem];
 		P.stems.swap(keep);
-	}
-
-	// „tija” care e doar marginea capetelor altei tije (golurile unui acord de doimi au marginea dreaptă): toate capetele ei
-	// sunt ale celeilalte, iar ea nu iese dintre ele. Tija rămâne fără capete
-	void twins(std::vector<Head>& heads) {
-		for (size_t i = 0; i < P.stems.size(); i++) for (size_t j = 0; j < P.stems.size(); j++) {
-			Stem &a = P.stems[i], &b = P.stems[j];
-			if (i == j || a.heads.empty() || b.heads.empty() || a.s.len >= b.s.len) continue;
-			double lo = 1e18, hi = -1e18;
-			for (int h : b.heads) { const double y = dot(heads[(size_t)h].c, P.n0); lo = std::min(lo, y); hi = std::max(hi, y); }
-			if (dot(a.s.a, P.n0) < lo - S || dot(a.s.b, P.n0) > hi + S) continue;
-			if (!std::all_of(a.heads.begin(), a.heads.end(), [&](int h) { return std::any_of(b.heads.begin(), b.heads.end(), [&](int g) { return norm(heads[(size_t)g].c - heads[(size_t)h].c) <= 0.4 * S; }); })) continue;
-			for (int h : a.heads) heads[(size_t)h].stem = -2;
-			a.heads.clear();
-		}
 	}
 
 	// formele paginii sunt știute bine (destule exemplare): ce nu seamănă cu ele nu e cap de notă
@@ -467,51 +503,87 @@ struct Again {
 		// (o „grindă” între două tije mai apropiate decât lățimea unui cap: steagul unei note ori golul unui acord, nu o grindă)
 		P.beams.erase(std::remove_if(P.beams.begin(), P.beams.end(), [&](const Beam& b) { const Seg &x = P.stems[(size_t)b.s1].s, &y = P.stems[(size_t)b.s2].s; return std::fabs(dot((x.a + x.b - y.a - y.b) * 0.5, P.d0)) < 2 * P.faces[FULL].hw; }), P.beams.end());
 		joinStems();
-		// (două tije cu același sens, una lângă alta la mai puțin de un cap: cea scurtă e linia unui bemol ori a unui becar)
-		std::vector<uint8_t> stroke(P.stems.size(), 0);
-		for (size_t a = 0; a < P.stems.size(); a++) for (size_t b = 0; b < P.stems.size(); b++) {
-			const Seg &x = P.stems[a].s, &y = P.stems[b].s;
-			if (a == b || P.stems[a].dir != P.stems[b].dir || x.len >= 0.9 * y.len || std::fabs(dot((x.a + x.b - y.a - y.b) * 0.5, P.d0)) >= 1.6 * P.faces[FULL].hw) continue;
-			const double m = dot((x.a + x.b) * 0.5, P.n0), y0 = dot(y.a, P.n0), y1 = dot(y.b, P.n0);
-			if (m > std::min(y0, y1) && m < std::max(y0, y1)) stroke[a] = 1;
-		}
-		std::vector<Head> heads;
-		std::vector<uint8_t> done(P.heads.size(), 0);
-		std::vector<uint8_t> beam(P.stems.size(), 0);
-		for (const Beam& b : P.beams) beam[(size_t)b.s1] = beam[(size_t)b.s2] = 1;
-		// 1. tijele citite: acordul întreg, din nou
-		for (size_t s = 0; s < P.stems.size(); s++) {
-			Stem& t = P.stems[s];
-			std::vector<Hit> hs; int cls = 0;
-			std::vector<int> ids;
-			if (stroke[s]) { for (int o : t.heads) done[(size_t)o] = 1; t.heads.clear(); continue; }
-			if (chord(t.s, t.dir, hs, cls)) {
-				// (capul citit la prima privire care nu e redesenat de forma lui bine știută nu era cap: bucla unui bemol, o pată)
-				for (const Hit& h : hs) { ids.push_back((int)heads.size()); heads.push_back(make(cls, h, (int)s)); }
-				for (int o : t.heads) { done[(size_t)o] = 1; const Head& z = P.heads[(size_t)o]; if (!known(cls) && std::none_of(hs.begin(), hs.end(), [&](const Hit& h) { return norm(h.c - z.c) <= 0.8 * S; })) { ids.push_back((int)heads.size()); heads.push_back(z); } }
-			} else {
-				// (linia unui bemol ori a unui becar, luată drept tijă: niciun cap al paginii lângă ea)
-				const bool none = !beam[s] && known(FULL) && known(HALF);
-				for (int o : t.heads) { done[(size_t)o] = 1; if (!none) { ids.push_back((int)heads.size()); heads.push_back(P.heads[(size_t)o]); } }
-			}
-			t.heads = ids;
-		}
-		// 2. fâșiile rămase fără cap: tija unui acord pe care prima privire l-a văzut ca pe o pată
+		// ipotezele: fiecare axă (tija citită ori o fâșie dreaptă rămasă liberă), în ambele sensuri, cu acordul redesenat pe ea
+		struct Hyp { int stem = -1, seg = -1, dir = 1, cls = 0; Seg s; std::vector<Hit> hs; double own = 0; bool done = false; };
+		std::vector<Hyp> H;
+		std::vector<uint8_t> done(P.heads.size(), 0), read(P.stems.size(), 0);
+		for (size_t i = 0; i < P.stems.size(); i++) for (int d : {1, -1}) { Hyp h; h.stem = (int)i; h.dir = d; h.s = P.stems[i].s; H.push_back(h); }
 		for (size_t i = 0; i < P.segs.size(); i++) {
-			Seg& s = P.segs[i];
+			const Seg& s = P.segs[i];
 			if (s.used || s.len < 2 * S || std::fabs(s.ang - P.cal.stemAng) > P.cal.stemTol || s.rms > 0.6 * w) continue;
 			if (std::any_of(P.bars.begin(), P.bars.end(), [&](const Bar& b) { return norm(b.s.a - s.a) < 1 && norm(b.s.b - s.b) < 1; })) continue;
-			std::vector<Hit> hs[2]; int cls[2] = {0, 0};
-			const bool a = chord(s, 1, hs[0], cls[0]), b = chord(s, -1, hs[1], cls[1]);
-			if (a == b) continue;
-			const int e = a ? 0 : 1;
-			auto taken = [&](const Hit& h) { return std::any_of(heads.begin(), heads.end(), [&](const Head& o) { return norm(o.c - h.c) <= 0.6 * S; }); };
-			if (std::any_of(hs[e].begin(), hs[e].end(), taken)) continue;
-			Stem t; t.s = s; t.dir = a ? 1 : -1; t.seg = (int)i; t.tip = a ? s.a : s.b; t.root = a ? s.b : s.a;
-			for (const Hit& h : hs[e]) { t.heads.push_back((int)heads.size()); heads.push_back(make(cls[e], h, (int)P.stems.size())); }
-			s.used = 1; P.stems.push_back(t);
+			for (int d : {1, -1}) { Hyp h; h.seg = (int)i; h.dir = d; h.s = s; H.push_back(h); }
 		}
-		twins(heads);
+		par((int)H.size(), [&](int i) { Hyp& h = H[(size_t)i]; if (!chord(h.s, h.dir, h.hs, h.cls)) h.done = true; });
+		for (const Beam& b : P.beams) for (int k : {b.s1, b.s2}) for (Hyp& h : H) if (h.stem == k && h.dir == P.stems[(size_t)k].dir) h.own += 0.5 * b.t * S; // (grinda din vârf e și ea explicată)
+		// alegerea: pe rând, ipoteza care explică cea mai multă cerneală neexplicată încă. Tija trebuie să aibă și cerneala ei,
+		// dincolo de capete (marginea unui acord de doimi n-are); un cap ales deja e al altei tije, doar două voci — una în
+		// sus, alta în jos — îl pot cere amândouă
+		std::vector<Head> heads;
+		std::vector<int> chosen;
+		const auto near = [&](Pt c) { for (size_t i = 0; i < heads.size(); i++) if (const Pt d = heads[i].c - c; norm(d) <= 0.6 * S || (std::fabs(dot(d, P.n0)) <= 0.3 * S && std::fabs(dot(d, P.d0)) <= 1.6 * P.faces[FULL].hw)) return (int)i; return -1; };
+		const auto gain = [&](const Hyp& h) {
+			const Face& F = P.faces[h.cls];
+			double g = h.own, bare = 0;
+			for (const Hit& q : h.hs) {
+				const int o = near(q.c);
+				if (o >= 0) { const Hyp& z = H[(size_t)chosen[(size_t)heads[(size_t)o].stem]]; if (z.dir == h.dir) return 0.0; continue; }
+				g += F.nInk * (1 - q.miss - (h.cls ? q.hole : 0));
+			}
+			const Pt u = (h.s.b - h.s.a) * (1 / std::max(1.0, norm(h.s.b - h.s.a)));
+			for (double t = 0; t <= h.s.len; t += 1) {
+				const Pt q = h.s.a + u * t;
+				const auto held = [&](Pt c) { return std::fabs(dot(q - c, P.n0)) <= 0.6 * S && std::fabs(dot(q - c, P.d0)) <= 1.3 * P.faces[HALF].hw + w; };
+				if (std::any_of(h.hs.begin(), h.hs.end(), [&](const Hit& z) { return held(z.c); }) || std::any_of(heads.begin(), heads.end(), [&](const Head& z) { return held(z.c); })) continue;
+				if (std::any_of(chosen.begin(), chosen.end(), [&](int c) { const Seg& z = H[(size_t)c].s; return std::fabs(cross(z.b - z.a, q - z.a)) <= 1.5 * w * norm(z.b - z.a) && q.y >= z.a.y && q.y <= z.b.y; })) continue;
+				bare += 1;
+			}
+			return bare < S ? 0.0 : g + bare * w;
+		};
+		std::vector<double> g(H.size(), 0);
+		par((int)H.size(), [&](int i) { if (!H[(size_t)i].done) g[(size_t)i] = gain(H[(size_t)i]); });
+		for (;;) {
+			const size_t i = (size_t)(std::max_element(g.begin(), g.end()) - g.begin());
+			if (g.empty() || g[i] <= 0) break;
+			const double now = gain(H[i]); // (câștigul doar scade pe măsură ce pagina se umple)
+			if (now < g[i]) { g[i] = now; continue; }
+			g[i] = 0;
+			Hyp& h = H[i];
+			for (size_t j = 0; j < H.size(); j++) if ((h.stem >= 0 && H[j].stem == h.stem) || (h.seg >= 0 && H[j].seg == h.seg)) g[j] = 0;
+			for (const Hit& q : h.hs) heads.push_back(make(h.cls, q, (int)chosen.size()));
+			chosen.push_back((int)i);
+		}
+		// tijele alese, apoi tijele primei priviri pe care nicio formă nu le-a explicat: rămân cum au fost citite, dacă pagina
+		// nu-și știe încă bine formele ori le ține o grindă, iar capetele lor nu sunt deja ale altora
+		std::vector<Stem> stems; std::vector<int> to(P.stems.size(), -1);
+		// („grinda” făcută din capete alese: aceeași cerneală nu poate fi și grindă)
+		P.beams.erase(std::remove_if(P.beams.begin(), P.beams.end(), [&](const Beam& b) {
+			int in = 0;
+			for (int q = 0; q < 40; q++) { const Pt z = b.a + (b.b - b.a) * ((q + 0.5) / 40); in += std::any_of(heads.begin(), heads.end(), [&](const Head& h) { return std::fabs(dot(z - h.c, P.d0)) <= P.faces[h.face - 1].hw && std::fabs(dot(z - h.c, P.n0)) <= 0.5 * S; }); }
+			return in >= 16;
+		}), P.beams.end());
+		std::vector<uint8_t> beam(P.stems.size(), 0);
+		for (const Beam& b : P.beams) beam[(size_t)b.s1] = beam[(size_t)b.s2] = 1;
+		for (int c : chosen) {
+			const Hyp& h = H[(size_t)c];
+			Stem t;
+			if (h.stem >= 0) { t = P.stems[(size_t)h.stem]; read[(size_t)h.stem] = 1; if (t.dir == h.dir) to[(size_t)h.stem] = (int)stems.size(); } else { t.s = h.s; t.seg = h.seg; P.segs[(size_t)h.seg].used = 1; }
+			t.dir = h.dir; t.tip = h.dir > 0 ? h.s.a : h.s.b; t.root = h.dir > 0 ? h.s.b : h.s.a; t.heads.clear();
+			for (size_t k = 0; k < heads.size(); k++) if (heads[k].stem == (int)stems.size()) t.heads.push_back((int)k);
+			stems.push_back(t);
+		}
+		for (size_t i = 0; i < P.stems.size(); i++) {
+			Stem t = P.stems[i];
+			for (int o : t.heads) done[(size_t)o] = 1;
+			if (read[i]) continue;
+			std::vector<int> ids;
+			// (capul-liniuță e al scrisului de mână: pe pagina gravată capul plin are formă, iar liniuța e altă cerneală)
+			for (int o : t.heads) if (!(P.heads[(size_t)o].dash && P.faces[FULL].ok) && (beam[i] || !P.faces[P.heads[(size_t)o].hollow ? HALF : FULL].ok) && near(P.heads[(size_t)o].c) < 0) { ids.push_back((int)heads.size()); heads.push_back(P.heads[(size_t)o]); heads.back().stem = (int)stems.size(); }
+			if (ids.empty()) { if (t.seg >= 0) P.segs[(size_t)t.seg].used = 0; continue; }
+			t.heads = ids; to[i] = (int)stems.size(); stems.push_back(t);
+		}
+		{ std::vector<Beam> bk; for (Beam b : P.beams) { b.s1 = to[(size_t)b.s1]; b.s2 = to[(size_t)b.s2]; if (b.s1 >= 0 && b.s2 >= 0) bk.push_back(b); } P.beams.swap(bk); }
+		P.stems.swap(stems);
 		share(heads);
 		{ // (tijele rămase fără cap și capetele date celeilalte voci ies din listă)
 			std::vector<Stem> keep; std::vector<int> id(P.stems.size(), -1);
@@ -527,31 +599,34 @@ struct Again {
 		if (P.faces[WHOLE].ok) {
 			const Face& F = P.faces[WHOLE];
 			std::vector<Hit> all;
-			for (size_t k = 0; k < P.staves.size(); k++) {
-				const Staff& f = P.staves[k];
-				for (int h2 = -7; h2 <= 15; h2++) for (double x = f.x0 + 3.5 * S; x <= f.x1 - F.hw; x += 2) {
+			constexpr int ST = 23; // treptele −3½ … 7½
+			std::vector<std::vector<Hit>> rows(P.staves.size() * ST);
+			par((int)rows.size(), [&](int job) {
+				const int k = job / ST, h2 = job % ST - 7;
+				const Staff& f = P.staves[(size_t)k];
+				for (double x = f.x0 + 3.5 * S; x <= f.x1 - F.hw; x += 2) {
 					Hit h;
 					h.c = Pt{x, yOf(f, x, 0.5 * h2)};
 					if (staffOf(h.c) != (int)k) continue;
 					// (întâi capetele inelului și mijlocul lui: hârtie la mijloc, cerneală în stânga și în dreapta)
 					if (!ink(h.c + P.d0 * (0.8 * F.hw)) || !ink(h.c - P.d0 * (0.8 * F.hw))) continue;
 					test(F, f, h.c, h, 0.2);
-					if (h.miss >= 1 || !fits(WHOLE, f, x, 0.5 * h2, 2, h) || stemBy(h.c, F.hw)) continue;
-					h.k = (int)k; all.push_back(h);
+					if (h.miss >= 1 || !fits(WHOLE, f, x, 0.5 * h2, 2, h)) continue;
+					// (doimea și întreaga concurează pe aceeași cerneală; fără forma doimii, tija de lângă inel hotărăște)
+					if (P.faces[HALF].ok) { Hit o; if (fits(HALF, f, h.c.x, 0.5 * h2, 0.3 * S, o) && o.miss + 0.5 * o.hole <= h.miss + 0.5 * h.hole) continue; }
+					else if (stemBy(h.c, F.hw)) continue;
+					h.k = (int)k; rows[(size_t)job].push_back(h);
 				}
-			}
+			});
+			for (const auto& r : rows) all.insert(all.end(), r.begin(), r.end());
 			std::sort(all.begin(), all.end(), [](const Hit& a, const Hit& b) { return a.miss + 0.5 * a.hole < b.miss + 0.5 * b.hole; });
 			std::vector<Hit> set;
 			auto clash = [&](Pt a, Pt b) { return std::fabs(dot(a - b, P.n0)) < 0.75 * S && std::fabs(dot(a - b, P.d0)) < 1.5 * F.hw; };
 			for (const Hit& h : all) if (std::none_of(set.begin(), set.end(), [&](const Hit& o) { return clash(o.c, h.c); }) && std::none_of(heads.begin(), heads.end(), [&](const Head& o) { return clash(o.c, h.c); })) set.push_back(h);
-			for (size_t i = 0; i < P.heads.size(); i++) if (!done[i] && P.heads[i].stem < 0) {
-				// (un gol fără tijă care nu e forma notei întregi a paginii: rămâne doar dacă nu-l acoperă una)
-				if (std::any_of(set.begin(), set.end(), [&](const Hit& h) { return clash(h.c, P.heads[i].c); })) done[i] = 1;
-			}
 			for (const Hit& h : set) heads.push_back(make(WHOLE, h, -1));
 		}
 		// (capul fără tijă citit la prima privire peste un cap redesenat: același cap)
-		for (size_t i = 0; i < P.heads.size(); i++) if (!done[i] && std::none_of(heads.begin(), heads.end(), [&](const Head& o) { return o.face && std::fabs(dot(o.c - P.heads[i].c, P.n0)) <= 0.45 * S && std::fabs(dot(o.c - P.heads[i].c, P.d0)) <= P.faces[o.face - 1].hw; })) heads.push_back(P.heads[i]);
+		for (size_t i = 0; i < P.heads.size(); i++) if (!done[i] && !P.faces[WHOLE].ok && std::none_of(heads.begin(), heads.end(), [&](const Head& o) { return o.face && std::fabs(dot(o.c - P.heads[i].c, P.n0)) <= 0.45 * S && std::fabs(dot(o.c - P.heads[i].c, P.d0)) <= P.faces[o.face - 1].hw; })) heads.push_back(P.heads[i]);
 		{ // (golurile unei cifre — 6, 8 — nu sunt note întregi: cerneala lor urcă ori coboară mai departe, nota se termină la ½ S)
 			std::vector<Head> keep; std::vector<int> id(heads.size(), -1);
 			for (size_t i = 0; i < heads.size(); i++) {
@@ -590,6 +665,7 @@ void lookAgain(Page& P) {
 	P.engraved = true;
 	while (P.looks < 6) { P.looks++; const bool moved = A.pass(); if (!moved) break; A.faces(); }
 	if (A.rebeam()) censusBeams(P);
+	findBars(P); // (o bară luată la prima vedere drept tijă)
 	P.loose.erase(std::remove_if(P.loose.begin(), P.loose.end(), [&](const Head& l) { return std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& h) { return norm(h.c - l.c) <= 0.8 * P.cal.S; }); }), P.loose.end());
 }
 

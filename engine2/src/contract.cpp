@@ -28,9 +28,40 @@ struct Frame { double U0 = 0, U1 = 0, S = 0, a[5] = {}, b[5] = {}; };
 
 } // namespace
 
+// semnul tăiat de o linie de portativ: două bucăți care se privesc peste rândul ei, pe aceleași coloane, sunt una singură
+static int across(const Page& P, std::vector<int>& lab, int nc) {
+	std::vector<int> up((size_t)nc + 1);
+	for (int i = 0; i <= nc; i++) up[(size_t)i] = i;
+	const auto root = [&](int a) { while (up[(size_t)a] != a) a = up[(size_t)a]; return a; };
+	const double half = 0.5 * P.cal.tl + 0.5 * P.cal.w + 1.5;
+	for (const Staff& f : P.staves) for (int li = 0; li < 5; li++) {
+		std::map<std::pair<int, int>, int> face;
+		const int x0 = std::max(0, f.x0), n = std::min(P.W - 1, f.x1) - x0 + 1, R = (int)std::ceil(half);
+		if (n < 1) continue;
+		std::vector<int> side[2]; // prima cerneală liberă de deasupra și de sub rând, pe fiecare coloană
+		for (int s = 0; s < 2; s++) for (int i = 0; i < n; i++) {
+			int z = 0;
+			for (int d = 0; d <= half && !z; d++) { const int q = (int)std::lround(f.yAt(li, x0 + i) + (s ? d : -d)); if (q >= 0 && q < P.H && !P.rendered[(size_t)q * P.W + x0 + i]) z = lab[(size_t)q * P.W + x0 + i]; }
+			side[s].push_back(z);
+		}
+		// (o trăsătură oblică iese de cealaltă parte a rândului puțin mai încolo: cel mult cât e rândul de gros)
+		for (int i = 0; i < n; i++) if (const int a = side[0][(size_t)i]) {
+			for (int d = 0; d <= R; d++) { int b = 0; for (int t : {i - d, i + d}) if (!b && t >= 0 && t < n) b = side[1][(size_t)t]; if (b) { if (b != a) face[{a, b}]++; break; } }
+		}
+		for (const auto& z : face) if (z.second >= P.cal.tl) up[(size_t)std::max(root(z.first.first), root(z.first.second))] = std::min(root(z.first.first), root(z.first.second));
+	}
+	std::vector<int> id((size_t)nc + 1, 0);
+	int n = 0;
+	for (int i = 1; i <= nc; i++) if (root(i) == i) id[(size_t)i] = ++n;
+	for (int& l : lab) if (l) l = id[(size_t)root(l)];
+	return n;
+}
+
 std::string contractJSON(Page& P) {
 	const double S = P.cal.S, w = P.cal.w;
 	const int W = P.W, H = P.H;
+	const double ik = 1 / P.k; // (ieșirea e în pixelii imaginii primite)
+	const Pt org = P.out({0, 0});
 	auto UV = [&](Pt p) { return Pt{dot(p, P.d0), dot(p, P.n0)}; };
 	// cadrul fiecărui portativ: rândurile ca drepte V = a + b·U (cele mai mici pătrate pe linia măsurată)
 	std::vector<Frame> F(P.staves.size());
@@ -62,6 +93,7 @@ std::string contractJSON(Page& P) {
 		if (pos) { double v0 = F[best].a[0] + F[best].b[0] * q.x, v4 = F[best].a[4] + F[best].b[4] * q.x; *pos = 4 * (q.y - v0) / (v4 - v0); }
 		return best;
 	};
+	auto posOn = [&](int k, Pt p) { const Pt q = UV(p); const double v0 = F[k].a[0] + F[k].b[0] * q.x, v4 = F[k].a[4] + F[k].b[4] * q.x; return 4 * (q.y - v0) / (v4 - v0); };
 	auto uOf = [&](int k, Pt p) { return (UV(p).x - F[k].U0) / F[k].S; };
 	// barele: portativele pe care le traversează de la prima la ultima linie
 	std::vector<std::vector<int>> barSt(P.bars.size());
@@ -77,14 +109,14 @@ std::string contractJSON(Page& P) {
 		}
 	}
 	for (auto& v : barsOn) std::sort(v.begin(), v.end());
-	// tijele și capetele: portativul tijei = al capului ei cel mai apropiat de rădăcină; capetele tijei stau pe el
+	// tijele și capetele: portativul tijei = al capului ei cel mai apropiat de un portativ (celelalte urcă ori coboară de la el
+	// pe linii suplimentare); capetele tijei stau pe el
 	std::vector<int> stemSt(P.stems.size()), headSt(P.heads.size());
 	for (size_t h = 0; h < P.heads.size(); h++) headSt[h] = locate(P.heads[h].c);
 	for (size_t s = 0; s < P.stems.size(); s++) {
 		const Stem& st = P.stems[s];
-		int hb = st.heads[0];
-		for (int h : st.heads) if (norm(P.heads[h].c - st.root) < norm(P.heads[hb].c - st.root)) hb = h;
-		stemSt[s] = headSt[hb];
+		double bd = 1e18;
+		for (int h : st.heads) { double d; const int k = locate(P.heads[h].c, &d); if (d < bd) { bd = d; stemSt[s] = k; } }
 		for (int h : st.heads) headSt[h] = stemSt[s];
 	}
 	std::vector<std::vector<int>> stemBeams(P.stems.size());
@@ -104,7 +136,8 @@ std::string contractJSON(Page& P) {
 	Mask res(N, 0), ren(N, 0);
 	for (size_t i = 0; i < N; i++) { res[i] = P.ink[i] && (!P.rendered[i] || (P.rendered[i] == R_ROW && !P.pure[i])); ren[i] = P.rendered[i] != 0; }
 	std::vector<int> lab;
-	const int nc = label(res, W, H, true, lab);
+	int nc = label(res, W, H, true, lab);
+	if (P.engraved) nc = across(P, lab, nc);
 	Fv d2;
 	edt(ren, W, H, d2);
 	struct Comp { Mom m, ma; double maxd = 0, dc = 0, e[4] = {1e18, -1e18, 1e18, -1e18}, ea[4] = {1e18, -1e18, 1e18, -1e18}; int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1, free = 0, ax0 = 1 << 30, ax1 = -1, ay0 = 1 << 30, ay1 = -1; std::vector<int> touch[6]; std::vector<std::pair<int, Pt>> stemPx; }; // ma, ea, a*: toată cerneala componentei (și cea a rândului, ne-pură)
@@ -308,10 +341,12 @@ std::string contractJSON(Page& P) {
 			if (headSt[h] != k || P.heads[h].stem < 0) continue;
 			double hp, uh = uOf(k, P.heads[h].c);
 			locate(P.heads[h].c, nullptr, &hp);
-			if (ud - uh <= 0.25 || ud - uh > 1.6 || std::fabs(hp - pos) > 0.75 || std::fabs(hp - pos) + (ud - uh) >= bs) continue;
+			if (ud - uh <= 0.25) continue;
+			if (P.engraved) for (int g : P.stems[(size_t)P.heads[h].stem].heads) if (const double ug = uOf(k, P.heads[(size_t)g].c); ug < ud - 0.25) uh = std::max(uh, ug); // (punctele unui acord stau pe o singură coloană, în dreapta celui mai din dreapta cap al lui)
+			if (ud - uh > 1.6 || std::fabs(hp - pos) > 0.75 || std::fabs(hp - pos) + (ud - uh) >= bs) continue;
 			bool clear = true;
 			for (const auto& b : barsOn[k]) if (b.first > uh && b.first < ud) clear = false;
-			for (size_t g = 0; g < P.heads.size() && clear; g++) { if (g == h || headSt[g] != k) continue; double u2 = uOf(k, P.heads[g].c), p2; locate(P.heads[g].c, nullptr, &p2); if (u2 > uh + 0.25 && u2 < ud + 1 && std::fabs(p2 - pos) < 1) clear = false; } // (nici lipit de capul următor: ciotul liniei lui suplimentare, alterația lui)
+			for (size_t g = 0; g < P.heads.size() && clear; g++) { if (g == h || headSt[g] != k || (P.engraved && P.heads[g].stem == P.heads[h].stem)) continue; double u2 = uOf(k, P.heads[g].c), p2; locate(P.heads[g].c, nullptr, &p2); if (u2 > uh + 0.25 && u2 < ud + 1 && std::fabs(p2 - pos) < 1) clear = false; } // (nici lipit de capul următor: ciotul liniei lui suplimentare, alterația lui)
 			if (clear) { best = (int)h; bs = std::fabs(hp - pos) + (ud - uh); }
 		}
 		return best;
@@ -323,7 +358,7 @@ std::string contractJSON(Page& P) {
 	std::vector<double> ha;
 	for (const Head& h : P.heads) if (!h.hollow && h.peak > 0) ha.push_back(h.area);
 	const double headArea = ha.empty() ? 0.5 * S * S : median(ha);
-	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; double pos = 2, hs = 0, ws = 0; uint64_t g = 0; bool acc = false, late = false, rect = false, solid = false; }; // late: doar recrutat de o grupă formată
+	struct RestC { int item, comp, staff; double u, q, th, f, sz; bool early, block; int bl = -1, br = -1; double pos = 2, hs = 0, ws = 0; uint64_t g = 0; bool acc = false, late = false, rect = false, solid = false, ring = false; }; // late: doar recrutat de o grupă formată
 	std::vector<RestC> rc;
 	// forma grosieră: cerneala componentelor pe un raster 8×8 al cutiei lor în cadrul portativului, înălțimea și lățimea în S
 	auto raster = [&](RestC& r, const std::vector<int>& ls) {
@@ -375,7 +410,7 @@ std::string contractJSON(Page& P) {
 					if (ext <= bm.t || (beyond && ext <= 0.5 * S)) reach = std::max(reach, 0.5 * bm.t + w);
 				}
 			}
-		const int dh = st.size() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() ? dotSlot(k, c, ctr, pos) : -1;
+		const int dh = st.size() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && (!P.engraved || std::min(c.ea[1] - c.ea[0], c.ea[3] - c.ea[2]) >= 0.2 * S) ? dotSlot(k, c, ctr, pos) : -1; // (punctul gravat e un disc: firul rămas din coada unui steag tăiat de o linie nu e)
 		if (weak && dh < 0) continue;
 		if (dh < 0 && any && std::sqrt(c.maxd) <= reach) {
 			if (nr++) rz.raw(",");
@@ -388,7 +423,7 @@ std::string contractJSON(Page& P) {
 		}
 		compId[L] = nu++;
 		J body;
-		body.key("box").raw("[").i(c.x0).raw(",").i(c.y0).raw(",").i(c.x1).raw(",").i(c.y1).raw("],").key("staves").ints(st).raw(",");
+		body.key("box").raw("[").i((long)(c.x0 * ik)).raw(",").i((long)(c.y0 * ik)).raw(",").i((long)(c.x1 * ik)).raw(",").i((long)(c.y1 * ik)).raw("],").key("staves").ints(st).raw(",");
 		measures(body, st, c);
 		body.raw(",");
 		touches(body, c, dh >= 0);
@@ -459,30 +494,38 @@ std::string contractJSON(Page& P) {
 			const bool line = std::sqrt(l2 / std::max(1e-9, l1)) < 0.2, arc = 2 * c.dc <= 1.6 * w && th >= 40 * PI / 180;
 			// (blocul de pauză e un DREPTUNGHI plin, culcat: umple cutia lui; capul-liniuță e o elipsă)
 			const bool rect = th >= 80 * PI / 180 && c.m.n >= 0.85 * (e1 + 1) * (e2 + 1) && e2 >= 1.5 * e1 && e1 >= std::max(0.2 * S, 1.2 * P.cal.tl) && c.m.n >= 0.25 * headArea;
-			// (pauza de optime / șaisprezecime tipărită: subțire, dar înaltă de cel puțin 1½ S și în portativ; doar o grupă de forme o face pauză)
-			const bool slim = e1 >= 1.5 * S && e2 >= 0.6 * S && c.m.n >= 0.25 * headArea && pos >= 0 && pos <= 4;
-			// (pe pagina tipărită nicio pauză nu închide hârtie în ea: inelul e o notă goală necitită)
+			// (pauza de optime / șaisprezecime tipărită: subțire, dar înaltă de aproape 1½ S — cu tot cu cerneala ei de pe linii — și în portativ; doar o grupă de forme o face pauză)
+			const bool slim = (P.engraved ? std::max(e1, c.ea[1] - c.ea[0]) >= 1.4 * S : e1 >= 1.5 * S) && e2 >= 0.6 * S && c.m.n >= 0.25 * headArea && pos >= 0 && pos <= 4;
+			// (pe pagina tipărită nicio pauză nu închide hârtie în ea: inelul e o notă goală necitită ori o alterație)
 			auto ring = [&] {
 				const int x0 = std::max(0, c.ax0 - 1), y0 = std::max(0, c.ay0 - 1), bw = std::min(W - 1, c.ax1 + 1) - x0 + 1, bh = std::min(H - 1, c.ay1 + 1) - y0 + 1;
 				std::vector<uint8_t> out((size_t)bw * bh, 0);
 				std::vector<int> q;
+				// (peretele: cerneala liberă a semnului; pe rândul unei linii, doar unde semnul trece de partea cealaltă)
+				const int R = (int)std::ceil(0.5 * P.cal.tl + 0.5 * w + 1);
+				auto wall = [&](int x, int y) {
+					const size_t i = (size_t)y * W + x;
+					if (!P.rendered[i]) return lab[i] == L;
+					bool up = false, dn = false;
+					for (int d = 1; d <= 2 * R; d++) { up = up || (y >= d && lab[i - (size_t)d * W] == L && !P.rendered[i - (size_t)d * W]); dn = dn || (y + d < H && lab[i + (size_t)d * W] == L && !P.rendered[i + (size_t)d * W]); }
+					return up && dn;
+				};
 				auto go = [&](int x, int y) {
 					if (x < 0 || y < 0 || x >= bw || y >= bh || out[(size_t)y * bw + x]) return;
-					const size_t i = (size_t)(y0 + y) * W + (size_t)(x0 + x);
 					out[(size_t)y * bw + x] = 1;
-					if (lab[i] != L && !P.closed[i]) q.push_back(y * bw + x);
+					if (!wall(x0 + x, y0 + y)) q.push_back(y * bw + x);
 				};
 				for (int x = 0; x < bw; x++) { go(x, 0); go(x, bh - 1); }
 				for (int y = 0; y < bh; y++) { go(0, y); go(bw - 1, y); }
 				for (size_t h = 0; h < q.size(); h++) { const int x = q[h] % bw, y = q[h] / bw; go(x - 1, y); go(x + 1, y); go(x, y - 1); go(x, y + 1); }
 				double n = 0;
-				for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++) { const size_t i = (size_t)(y0 + y) * W + (size_t)(x0 + x); n += !out[(size_t)y * bw + x] && lab[i] != L && !P.closed[i]; }
+				for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++) n += !out[(size_t)y * bw + x] && !wall(x0 + x, y0 + y);
 				return n >= 0.04 * S * S;
 			};
-			if (place && P.engraved && ring()) place = false;
+			const bool looped = place && P.engraved && ring();
 			if (place && (rect || (!line && !arc)) && (rect || slim || c.m.n >= 0.5 * headArea) && 2 * std::sqrt(l1) > 0.5 * S && e1 <= 3.5 * S && e2 <= 3 * S) {
 				rc.push_back({(int)items.size() - 1, L, k, uOf(k, ctr), std::sqrt(l2 / std::max(1e-9, l1)), th, c.m.n / (PI * 4 * std::sqrt(l1 * l2) + 1e-9), std::sqrt(c.m.n), uc <= firstU[k], false, -1, -1, pos});
-				rc.back().acc = acc; rc.back().late = late && !acc;
+				rc.back().acc = acc; rc.back().ring = looped; rc.back().late = (late || looped) && !acc;
 				raster(rc.back(), {L});
 				// (blocul plin: umple elipsa momentelor ori e gros cât e de înalt — o coadă de pix nu-l golește)
 				// (și miezul lui e cerneală: nota întreagă are acolo hârtie)
@@ -579,6 +622,7 @@ std::string contractJSON(Page& P) {
 	// forma: rasterul 8×8 al cutiei (Jaccard, cea mai bună deplasare cu o celulă — mâna nu așază trăsăturile la fel),
 	// proporția înălțime / lățime (≤ 1.6) și înălțimea în S (≤ 1.8): grosimea pixului și liniile tăiate nu schimbă rasterul
 	auto rdist = [&](const RestC& a, const RestC& b) {
+		if (P.engraved && a.ring != b.ring) return 9.0; // (semnul care închide hârtie în el și cel care nu închide nu sunt același)
 		double J = 0;
 		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
 			uint64_t g = b.g;
@@ -630,8 +674,9 @@ std::string contractJSON(Page& P) {
 			for (int j : cl[g]) if (restOf[rc[(size_t)j].comp] == (int)g) d.push_back(rdist(r, rc[(size_t)j]));
 			if (d.size() >= 3) if (const double m = median(d); m < bd) { bd = m; bg = (int)g; }
 		}
-		if (bg >= 0 && bd <= (r.acc ? 1 : 1.2) && bd < ad) { restOf[r.comp] = bg; items[(size_t)r.item].cls = "pauză"; }
+		if (bg >= 0 && !r.ring && bd <= (r.acc ? 1 : 1.2) && bd < ad) { restOf[r.comp] = bg; items[(size_t)r.item].cls = "pauză"; }
 		else if (r.acc && bg >= 0 && bd <= 1.2 && bd < ad + 0.3) restLook[r.comp] = 1;
+		else if (!r.acc && P.engraved && ad <= 1 && ad < bd) items[(size_t)r.item].cls = "alterație"; // (pagina gravată: același semn ca o alterație citită)
 	}
 	// pauza tăiată de un rând în două bucăți: uniunea a două bucăți libere, una lângă alta, se compară la fel cu exemplarele
 	for (size_t i = 0; i < items.size(); i++) for (size_t j = 0; j < items.size(); j++) {
@@ -640,7 +685,7 @@ std::string contractJSON(Page& P) {
 		bool ok = std::max(a.x0, b.x0) - std::min(a.x1, b.x1) <= w && std::max(a.y0, b.y0) - std::min(a.y1, b.y1) <= w;
 		for (size_t q : {i, j}) {
 			const Item& it = items[q]; const Comp& c = C[it.comp];
-			ok = ok && !hyp[it.comp] && restOf[it.comp] < 0 && it.cls != "alterație" && it.cls != "pauză-de-măsură" && it.cls != "pauză" && it.cls != "preambul" && c.x1 - c.x0 <= 3 * S && c.y1 - c.y0 <= 3 * S
+			ok = ok && !(P.engraved && uOf(it.k, c.m.mean()) <= firstU[it.k]) && !hyp[it.comp] && restOf[it.comp] < 0 && it.cls != "alterație" && it.cls != "pauză-de-măsură" && it.cls != "pauză" && it.cls != "preambul" && c.x1 - c.x0 <= 3 * S && c.y1 - c.y0 <= 3 * S
 				&& c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && c.touch[R_BAR].empty();
 		}
 		if (!ok) continue;
@@ -662,6 +707,17 @@ std::string contractJSON(Page& P) {
 		if (at < rc.size()) rc[at] = r; else rc.push_back(r);
 		restOf[r.comp] = bg; items[i].cls = "pauză"; items[j].cls = "neritmic";
 	}
+	// (pagina gravată: două pauze nu stau în același loc, nici față în față, nici una sub alta — ar fi simultane, nu una după
+	// alta. Bucățile sunt marginile unui semn necitit: nota întreagă, ori un acord de note întregi, tăiat de linii)
+	if (P.engraved) {
+		std::vector<int> pairs;
+		for (size_t a = 0; a < rc.size(); a++) for (size_t b = 0; b < rc.size(); b++) {
+			const Comp &x = C[rc[a].comp], &y = C[rc[b].comp];
+			if (a != b && rc[a].staff == rc[b].staff && restOf[rc[a].comp] >= 0 && !rc[a].acc && !rc[b].acc && std::fabs(rc[a].u - rc[b].u) <= 1.3
+				&& (std::min(x.y1, y.y1) - std::max(x.y0, y.y0) >= 0.5 * std::min(x.y1 - x.y0, y.y1 - y.y0) || std::min(x.x1, y.x1) - std::max(x.x0, y.x0) >= 0.5 * std::min(x.x1 - x.x0, y.x1 - y.x0))) pairs.push_back((int)a);
+		}
+		for (int a : pairs) { Item& it = items[(size_t)rc[(size_t)a].item]; restOf[it.comp] = -1; it.cls = it.stroke ? "candidat-tijă" : "cap-posibil"; }
+	}
 	// preambulul portativului (ordinea pe portativ: cheia, armura, metrul vin înaintea oricărui eveniment): cerneala liberă
 	// a portativului care se termină înaintea primului eveniment citit al lui (o tijă, un cap, o pauză) nu poartă durată
 	{
@@ -677,7 +733,21 @@ std::string contractJSON(Page& P) {
 			int k = locate(c.m.mean());
 			double ur = -1e18;
 			for (Pt p : {Pt{(double)c.x0, (double)c.y0}, Pt{(double)c.x1, (double)c.y0}, Pt{(double)c.x0, (double)c.y1}, Pt{(double)c.x1, (double)c.y1}}) ur = std::max(ur, uOf(k, p));
-			if (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && ((!c.touch[R_ROW].empty() && ur < first[k]) || uOf(k, c.m.mean()) < 0)) pre.push_back({(int)q, uOf(k, c.m.mean())}); // (ori în stânga liniilor: acolada)
+			if (c.touch[R_HEAD].empty() && c.touch[R_STEM].empty() && c.touch[R_BEAM].empty() && (((P.engraved || !c.touch[R_ROW].empty()) && ur < first[k]) || uOf(k, c.m.mean()) < 0)) pre.push_back({(int)q, uOf(k, c.m.mean())}); // (ori în stânga liniilor: acolada)
+		}
+		// (o măsură are cel puțin un eveniment. Dacă nimic nu s-a citit până la prima bară care închide, cerneala cea mai din
+		// dreapta dinaintea ei, cu ce stă în coloana ei, e evenimentul necitit, nu preambulul)
+		if (P.engraved) for (size_t k = 0; k < F.size(); k++) {
+			double bar = 1e18, last = -1e18;
+			for (const auto& b : barsOn[k]) if (b.first > 0.5) { bar = b.first; break; }
+			if (first[k] < bar || bar > 1e17) continue;
+			for (const auto& o : pre) if (items[(size_t)o.first].k == (int)k && o.second < bar && C[items[(size_t)o.first].comp].m.n >= 0.2 * headArea) last = std::max(last, o.second);
+			pre.erase(std::remove_if(pre.begin(), pre.end(), [&](const std::pair<int, double>& o) {
+				Item& it = items[(size_t)o.first];
+				if (it.k != (int)k || o.second >= bar || o.second < last - 1.5) return false;
+				it.cls = it.stroke ? "candidat-tijă" : "cap-posibil";
+				return true;
+			}), pre.end());
 		}
 		// (o pauză poate deschide prima măsură: cerneala cât o pauză a scribului — de-a lungul tijelor ½–3½ S, îngustă —, singură,
 		// rămâne cerneală; cifrele metrului stau perechi una peste alta, alterațiile armurii una lângă alta, la ≤ 1½ S)
@@ -843,12 +913,26 @@ std::string contractJSON(Page& P) {
 		if (inDot()) return false;
 		if (trace && (outside || !c.touch[R_HEAD].empty() || !c.touch[R_BAR].empty())) return true;
 		if (outside) return !thick;
+		if (P.engraved && c.ma.n >= 0.2 * P.faces[0].nInk) return false; // (pagina gravată: o bucată de semn din portativ, cât o parte bună dintr-un cap, nu e niciodată fără rost)
 		if (accSlot()) return true;
 		const bool headLike = e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || thick) && l2 >= 0.16 * l1;
 		const bool restLike = c.m.n >= 0.5 * headArea && e1 >= 0.5 * S && e1 <= 3.5 * S && e2 <= 1.5 * S;
 		return !headLike && !restLike && it.cls != "candidat-tijă";
 	};
-	for (Item& it : items) if (!hyp[it.comp] && (it.cls.empty() || it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "candidat-tijă") && slotFree(it)) it.cls = "neritmic";
+	for (Item& it : items) if (!hyp[it.comp] && (it.cls.empty() || (!P.engraved && (it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "candidat-tijă"))) && slotFree(it)) it.cls = "neritmic"; // (pe pagina gravată cerneala cu formă de tijă ori de cap e a unei note necitite, oriunde ar sta)
+	// (pe pagina gravată orice semn e întreg: o bucată de cerneală fără nume, în portativ, cât o cincime de cap, poate fi a unei note)
+	// (afară de locul steagului, în dreapta unei tije fără grinzi, și al grinzii secundare scurte, lângă vârful unei tije cu grindă: pe
+	// acelea le judecă redesenarea numărului de steaguri / grinzi)
+	const auto flagSpot = [&](Pt c) {
+		for (size_t t = 0; t < P.stems.size(); t++) {
+			const Stem& s = P.stems[t]; const double len = norm(s.root - s.tip);
+			if (len < 1) continue;
+			const double a = dot(c - s.tip, (s.root - s.tip) * (1 / len)), du = dot(c - s.tip, P.d0);
+			if (stemBeams[t].empty() ? du > 0 && du <= 1.3 * S && a >= -0.25 * S && a <= len : std::fabs(du) <= 1.3 * S && a >= 0 && a <= 0.6 * len) return true;
+		}
+		return false;
+	};
+	if (P.engraved) for (Item& it : items) if (!hyp[it.comp] && it.cls.empty() && !flagSpot(C[it.comp].m.mean()) && it.band <= 0.5 * S && C[it.comp].m.n >= 0.2 * P.faces[0].nInk) it.cls = it.stroke ? "candidat-tijă" : "cap-posibil";
 	// (pe pagina tipărită alterația stă lipită de capul ei, ori de altă alterație a aceluiași acord: o formă nerecunoscută,
 	// departe de orice cap din dreapta, e mai degrabă o pauză necitită și rămâne neexplicată)
 	if (P.engraved) {
@@ -1306,8 +1390,8 @@ std::string contractJSON(Page& P) {
 	j.key("staves").raw("[");
 	for (size_t k = 0; k < F.size(); k++) {
 		if (k) j.raw(",");
-		j.raw("{").key("id").i((long)k).raw(",").key("S").num(F[k].S).raw(",").key("U0").num(F[k].U0).raw(",").key("U1").num(F[k].U1).raw(",").key("rows").raw("[");
-		for (int li = 0; li < 5; li++) { if (li) j.raw(","); j.raw("{").key("a").num(F[k].a[li]).raw(",").key("b").num(F[k].b[li]).raw("}"); }
+		j.raw("{").key("id").i((long)k).raw(",").key("S").num(F[k].S * ik).raw(",").key("U0").num(F[k].U0 * ik + dot(org, P.d0)).raw(",").key("U1").num(F[k].U1 * ik + dot(org, P.d0)).raw(",").key("rows").raw("[");
+		for (int li = 0; li < 5; li++) { if (li) j.raw(","); j.raw("{").key("a").num(F[k].a[li] * ik + dot(org, P.n0) - F[k].b[li] * dot(org, P.d0)).raw(",").key("b").num(F[k].b[li]).raw("}"); }
 		j.raw("]");
 		if (sign[k].clef) j.raw(",").key("clef").raw(sign[k].clef == 'G' ? "\"sol\"" : "\"fa\"");
 		if (sign[k].clef && sign[k].key != 99) j.raw(",").key("fifths").i(sign[k].key);
@@ -1318,7 +1402,7 @@ std::string contractJSON(Page& P) {
 		if (b) j.raw(",");
 		j.raw("{").key("id").i((long)b).raw(",").key("staves").ints(barSt[b]).raw(",").key("u").raw("{");
 		for (size_t q = 0; q < barSt[b].size(); q++) { if (q) j.raw(","); j.raw("\"").i(barSt[b][q]).raw("\":").num(uOf(barSt[b][q], (P.bars[b].s.a + P.bars[b].s.b) * 0.5)); }
-		j.raw("},").key("x1").num(P.bars[b].s.a.x).raw(",").key("y1").num(P.bars[b].s.a.y).raw(",").key("x2").num(P.bars[b].s.b.x).raw(",").key("y2").num(P.bars[b].s.b.y).raw("}");
+		j.raw("},").key("x1").num(P.out(P.bars[b].s.a).x).raw(",").key("y1").num(P.out(P.bars[b].s.a).y).raw(",").key("x2").num(P.out(P.bars[b].s.b).x).raw(",").key("y2").num(P.out(P.bars[b].s.b).y).raw("}");
 	}
 	j.raw("],").key("stems").raw("[");
 	for (size_t s = 0; s < P.stems.size(); s++) {
@@ -1329,13 +1413,13 @@ std::string contractJSON(Page& P) {
 		if (dotFact[s]) j.key("dots").i(1).raw(",");
 		j.key("alternatives").raw("[");
 		if (flagK[s] && !flagFact[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
-		j.raw("],").key("x1").num(st.tip.x).raw(",").key("y1").num(st.tip.y).raw(",").key("x2").num(st.root.x).raw(",").key("y2").num(st.root.y).raw("}");
+		j.raw("],").key("x1").num(P.out(st.tip).x).raw(",").key("y1").num(P.out(st.tip).y).raw(",").key("x2").num(P.out(st.root).x).raw(",").key("y2").num(P.out(st.root).y).raw("}");
 	}
 	for (size_t q = 0; q < notes.size(); q++) { // (candidate: văzute doar de solverul pe măsură)
 		const CandN& n = notes[q];
 		if (q || !P.stems.empty()) j.raw(",");
 		j.raw("{").key("id").i((long)(P.stems.size() + q)).raw(",").key("candidate").raw("true,").key("staff").i(n.staff).raw(",").key("u").num(uOf(n.staff, n.st.root)).raw(",").key("dir").raw(n.st.dir > 0 ? "\"sus\"," : "\"jos\",").key("heads").ints({(int)(P.heads.size() + q)}).raw(",").key("beams").raw("[],").key("beamCount").i(0).raw(",").key("alternatives").raw("[],");
-		j.key("x1").num(n.st.tip.x).raw(",").key("y1").num(n.st.tip.y).raw(",").key("x2").num(n.st.root.x).raw(",").key("y2").num(n.st.root.y).raw("}");
+		j.key("x1").num(P.out(n.st.tip).x).raw(",").key("y1").num(P.out(n.st.tip).y).raw(",").key("x2").num(P.out(n.st.root).x).raw(",").key("y2").num(P.out(n.st.root).y).raw("}");
 	}
 	j.raw("],").key("heads").raw("[");
 	// (notele întregi ale unui acord, cu secundele deplasate: lanțul capetelor stivuite ori lipite în lateral pe trepte vecine)
@@ -1351,19 +1435,26 @@ std::string contractJSON(Page& P) {
 			wholeOf[a] = wholeOf[b] = std::min(wholeOf[a], wholeOf[b]); more = true;
 		}
 	}
+	// alterația necitită (formă de semn, dar a niciunui cap): e a primului acord din dreapta ei, pe oricare din treptele pe care le atinge
+	struct Doubt { int k; double at, lo, hi; };
+	std::vector<Doubt> doubt;
+	for (const Item& it : items) {
+		if (it.cls != "alterație" || signOf[it.comp]) continue;
+		const Comp& c = C[it.comp];
+		if (c.ea[1] - c.ea[0] < S) continue;
+		const double u = dot(c.ma.mean(), P.d0);
+		double at = 1e18;
+		for (size_t h = 0; h < P.heads.size(); h++) { const double l = dot(P.heads[h].c, P.d0) - chordLeft(P, (int)h); if (headSt[h] == it.k && l >= u + 0.6 * S && l <= u + (P.engraved ? 5 : 2) * S) at = std::min(at, l); }
+		if (at < 1e17) doubt.push_back({it.k, at, c.ea[0], c.ea[1]});
+	}
 	for (size_t h = 0; h < P.heads.size(); h++) {
 		const Head& hd = P.heads[h];
 		if (h) j.raw(",");
-		double pos;
-		locate(hd.c, nullptr, &pos);
+		const double pos = posOn(headSt[h], hd.c); // (pe portativul acordului: capul de sus poate fi mai aproape de portativul vecin)
 		j.raw("{").key("id").i((long)h).raw(",").key("staff").i(headSt[h]).raw(",").key("u").num(uOf(headSt[h], hd.c)).raw(",").key("hollow").raw(hd.hollow ? "true" : "false").raw(",");
 		if (std::none_of(P.signs.begin(), P.signs.end(), [&](const Sign& z) { return z.head == (int)h; })) { // (cerneală în locul unei alterații, fără formă recunoscută: înălțimea nu e sigură)
-			bool un = false;
-			for (const Item& it : items) {
-				if (it.cls != "alterație" || signOf[it.comp] || it.k != headSt[h]) continue;
-				const Comp& c = C[it.comp]; const Pt m = c.ma.mean() - hd.c; const double du = dot(m, P.d0) / S;
-				un = un || (du < -0.6 && du >= -2 && c.ea[1] - c.ea[0] >= S && dot(hd.c, v) >= c.ea[0] && dot(hd.c, v) <= c.ea[1]);
-			}
+			const double left = dot(hd.c, P.d0) - chordLeft(P, (int)h);
+			const bool un = std::any_of(doubt.begin(), doubt.end(), [&](const Doubt& d) { return d.k == headSt[h] && std::fabs(d.at - left) <= 0.5 * S && dot(hd.c, v) >= d.lo && dot(hd.c, v) <= d.hi; });
 			if (un) j.key("sign").raw("\"necitit\",");
 		}
 		for (const Sign& z : P.signs) if (z.head == (int)h) j.key("sign").raw(z.kind == 1 ? "\"diez\"," : z.kind == 2 ? "\"becar\"," : "\"bemol\",");
@@ -1374,13 +1465,13 @@ std::string contractJSON(Page& P) {
 		if (hd.face == 3) { if (wholeOf[h] != (int)h) j.key("chord").i((long)wholeOf[h]).raw(","); }
 		else if (hd.stem < 0) for (size_t g = 0; g < h; g++) if (P.heads[g].stem < 0 && P.heads[g].face != 3 && P.heads[g].hollow && hd.hollow && headSt[g] == headSt[h] && std::fabs(uOf(headSt[h], hd.c) - uOf(headSt[h], P.heads[g].c)) <= 0.5) { j.key("chord").i((long)g).raw(","); break; }
 		if (hd.face == 3) j.key("sure").raw("true,");
-		j.key("alternatives").raw("[],").key("x").num(hd.c.x).raw(",").key("y").num(hd.c.y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
+		j.key("alternatives").raw("[],").key("x").num(P.out(hd.c).x).raw(",").key("y").num(P.out(hd.c).y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
 	}
 	for (size_t q = 0; q < notes.size(); q++) {
 		const CandN& n = notes[q]; double pos;
 		locate(n.hd.c, nullptr, &pos);
 		if (q || !P.heads.empty()) j.raw(",");
-		j.raw("{").key("id").i((long)(P.heads.size() + q)).raw(",").key("candidate").raw("true,").key("staff").i(n.staff).raw(",").key("u").num(uOf(n.staff, n.hd.c)).raw(",").key("hollow").raw("false,").key("stems").ints({(int)(P.stems.size() + q)}).raw(",").key("alternatives").raw("[],").key("x").num(n.hd.c.x).raw(",").key("y").num(n.hd.c.y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
+		j.raw("{").key("id").i((long)(P.heads.size() + q)).raw(",").key("candidate").raw("true,").key("staff").i(n.staff).raw(",").key("u").num(uOf(n.staff, n.hd.c)).raw(",").key("hollow").raw("false,").key("stems").ints({(int)(P.stems.size() + q)}).raw(",").key("alternatives").raw("[],").key("x").num(P.out(n.hd.c).x).raw(",").key("y").num(P.out(n.hd.c).y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
 	}
 	j.raw("],").key("beamGroups").raw("[");
 	std::map<int, std::vector<int>> groups;

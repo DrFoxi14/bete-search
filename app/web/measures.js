@@ -1,5 +1,5 @@
 /* IDSR · măsurile unei pagini citite de engine2 + Stratul 4, gata de arătat: poligonul, notele cu durata și înălțimea lor,
-   verdictul. Folosit de pagină (v2.js), de recitirea de pe server (app/server/reread.js) și de teste. */
+   verdictul. Folosit de pagină (v2.js). */
 'use strict';
 (function (root) {
 	const PITCH = typeof module !== 'undefined' ? require('./pitch.js') : root.PITCH;

@@ -62,7 +62,7 @@ void findStaves(Page& P) {
 		}
 		for (size_t i = 0; i < peaks.size();) {
 			std::vector<size_t> ch{i};
-			while (ch.size() < 5) {
+			while (true) {
 				size_t best = 0; double bd = 1e9;
 				for (size_t j = ch.back() + 1; j < peaks.size(); j++) {
 					double g = peaks[j] - peaks[ch.back()];
@@ -72,27 +72,43 @@ void findStaves(Page& P) {
 				if (!best) break;
 				ch.push_back(best);
 			}
-			if (ch.size() == 5) {
+			// (mai mult de cinci rânduri la rând: și o linie suplimentară. Care cinci sunt ale portativului hotărăsc benzile vecine)
+			for (size_t c = 0; c + 5 <= ch.size(); c++) {
 				Frag f{k, (xa + xb - 1) / 2.0, {}};
-				for (int l = 0; l < 5; l++) f.y[l] = peaks[ch[l]];
+				for (int l = 0; l < 5; l++) f.y[l] = peaks[ch[c + l]];
 				frags.push_back(f);
-				i = ch.back() + 1;
-			} else i++;
+			}
+			i = ch.size() >= 5 ? ch.back() + 1 : i + 1;
 		}
 	}
-	// fragmentele unei benzi se leagă de ale benzilor vecine după poziția primei și ultimei linii (panta ≤ 5%)
+	// panta paginii: mediana pantelor dintre fragmentele cele mai apropiate ale benzilor alăturate
+	std::vector<double> slopes;
+	for (const Frag& f : frags) {
+		double bd = 0.5 * S, sl = 0;
+		for (const Frag& g : frags) if (g.k == f.k - 1 && std::fabs(f.y[2] - g.y[2]) < bd) { bd = std::fabs(f.y[2] - g.y[2]); sl = (f.y[2] - g.y[2]) / (f.xm - g.xm); }
+		if (bd < 0.5 * S) slopes.push_back(sl);
+	}
+	const double slope = slopes.empty() ? 0 : median(slopes);
+	// fragmentele unei benzi se leagă de șirurile dinaintea ei după prima și ultima linie, cele mai apropiate întâi; abaterea
+	// de la panta paginii rămâne mereu sub o spațiere: un șir nu alunecă pe rândul vecin, oricât de lung e golul
 	std::vector<std::vector<int>> tracks;
-	for (int i = 0; i < (int)frags.size(); i++) {
-		const Frag& f = frags[i];
-		int best = -1; double bd = 1e9;
-		for (int t = 0; t < (int)tracks.size(); t++) {
-			const Frag& g = frags[tracks[t].back()];
-			if (g.k >= f.k) continue;
-			double tol = 0.5 * S + 0.05 * (f.xm - g.xm);
-			double d0 = std::fabs(f.y[0] - g.y[0]), d4 = std::fabs(f.y[4] - g.y[4]);
-			if (d0 <= tol && d4 <= tol && d0 < bd) { bd = d0; best = t; }
+	for (size_t i = 0, e = 0; i < frags.size(); i = e) {
+		while (e < frags.size() && frags[e].k == frags[i].k) e++;
+		struct Pair { double d; int f, t; };
+		std::vector<Pair> pairs;
+		for (size_t q = i; q < e; q++) for (int t = 0; t < (int)tracks.size(); t++) {
+			const Frag &f = frags[q], &g = frags[tracks[t].back()];
+			const double dx = f.xm - g.xm, tol = std::min(0.75 * S, 0.5 * S + 0.05 * dx);
+			const double d = std::max(std::fabs(f.y[0] - g.y[0] - slope * dx), std::fabs(f.y[4] - g.y[4] - slope * dx));
+			if (d <= tol) pairs.push_back({d, (int)q, t});
 		}
-		if (best >= 0) tracks[best].push_back(i); else tracks.push_back({i});
+		std::stable_sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.d < b.d; });
+		std::vector<int> taken;
+		const auto clash = [&](int q) { return std::any_of(taken.begin(), taken.end(), [&](int o) { return frags[o].y[0] <= frags[q].y[4] && frags[q].y[0] <= frags[o].y[4]; }); };
+		for (const Pair& p : pairs) if (frags[tracks[p.t].back()].k < frags[p.f].k && !clash(p.f)) { tracks[p.t].push_back(p.f); taken.push_back(p.f); }
+		std::vector<int> fresh;
+		for (size_t q = i; q < e; q++) if (!clash((int)q)) fresh.push_back((int)q);
+		for (int q : fresh) tracks.push_back({q});
 	}
 	for (auto& tr : tracks) {
 		if (tr.size() < 3) continue;

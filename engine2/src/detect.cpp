@@ -519,12 +519,13 @@ static bool ringAlone(const Page& P, const Head& h, double headA, bool pile = fa
 // drepte pe stânga / pe dreapta. Diezul: toate patru; becarul: stânga sus și dreapta jos; bemolul: doar stânga sus.
 // (un cap gol are cel mult una, dreapta sus ori stânga jos)
 // (known: tijele și barele din jur, care nu sunt ale semnului; lab: componentele cernelii — trăsăturile sunt doar ale ochiului)
-int signAt(const Page& P, Pt c, const std::vector<Seg>* known, const std::vector<int>* lab) {
+// (eye: centrul ochiului pe verticală — el arată treapta semnului)
+int signAt(const Page& P, Pt c, const std::vector<Seg>* known, const std::vector<int>* lab, Pt* eye, const std::vector<std::pair<int, int>>* tall) {
 	int own[2] = {0, 0};
 	const double S = P.cal.S;
 	auto on = [&](Pt q, bool lines) {
 		if (known) for (const Seg& s : *known) { const Pt u = (s.b - s.a) * (1 / norm(s.b - s.a)); const double t = std::max(0.0, std::min(norm(s.b - s.a), dot(q - s.a, u))); if (norm(s.a + u * t - q) <= 0.5 * s.w + 1) return false; }
-		const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; if (own[0] && P.closed[i] && (*lab)[i] != own[0] && (*lab)[i] != own[1]) return false; return P.closed[i] || (lines && P.ink[i]); };
+		const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; if (lab && (*lab)[i] < 0) return false; if (own[0] && P.closed[i] && (*lab)[i] != own[0] && (*lab)[i] != own[1]) return false; return P.closed[i] || (lines && P.ink[i]); };
 	const Pt v = P.n0 * -std::cos(P.cal.stemAng) + P.d0 * -std::sin(P.cal.stemAng);
 	if (on(c, false)) return 0;
 	auto hit = [&](Pt u, double far) { for (double t = 0.5; t <= far * S; t += 0.5) if (on(c + u * t, false)) return t; return 1e9; };
@@ -532,12 +533,15 @@ int signAt(const Page& P, Pt c, const std::vector<Seg>* known, const std::vector
 		for (double t = 0.5; t <= 0.9 * S; t += 0.5) { const Pt q = c + u * t; const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x >= 0 && y >= 0 && x < P.W && y < P.H && beamInk(P, (size_t)y * P.W + x)) return t; }
 		return 1e9;
 	};
-	const double high = shut(v) + shut(v * -1), wr = hit(P.d0, 0.7), wl = hit(P.d0 * -1, 0.7), wide = wr + wl;
+	const double hu = shut(v), hd = shut(v * -1), high = hu + hd, wr = hit(P.d0, 0.7), wl = hit(P.d0 * -1, 0.7), wide = wr + wl;
 	if (high > 2 * S || wide > 2 * S) return 0;
+	if (eye) *eye = c + v * (0.5 * (hu - hd));
 	if (lab) {
 		auto at = [&](Pt q) { return (*lab)[(size_t)std::lround(q.y) * P.W + std::lround(q.x)]; };
 		const int l = at(c - P.d0 * wl), r = at(c + P.d0 * wr);
+		if (l <= 0 || r <= 0) return 0;
 		own[0] = l; own[1] = r;
+		if (tall && std::max((*tall)[(size_t)l].second, (*tall)[(size_t)r].second) - std::min((*tall)[(size_t)l].first, (*tall)[(size_t)r].first) < 1.5 * S) return 0;
 	}
 	auto cover = [&](int side, int up, double t1) {
 		double best = 0;
@@ -558,42 +562,169 @@ int signAt(const Page& P, Pt c, const std::vector<Seg>* known, const std::vector
 	return 0;
 }
 
-// alterația fiecărui cap: pe treapta lui, imediat în stânga; într-un acord, semnele se pot așeza pe mai multe coloane
+// cât de departe în stânga capului începe acordul lui: capetele aceleiași tije, ori lanțul notelor întregi
+double chordLeft(const Page& P, int h) {
+	const Head& a = P.heads[(size_t)h];
+	double left = 0;
+	auto mate = [&](const Head& b) { left = std::max(left, dot(a.c - b.c, P.d0)); };
+	if (a.stem >= 0) for (int g : P.stems[(size_t)a.stem].heads) mate(P.heads[(size_t)g]);
+	else if (a.face == 3) { // (tot lanțul acordului: capetele stivuite și secundele lipite de ele)
+		std::vector<int> in{h};
+		for (size_t q = 0; q < in.size(); q++) for (int g = 0; g < (int)P.heads.size(); g++) {
+			const Head& b = P.heads[(size_t)g];
+			if (b.face != 3 || b.stem >= 0 || std::find(in.begin(), in.end(), g) != in.end()) continue;
+			const Pt d = P.heads[(size_t)in[q]].c - b.c;
+			const double du = std::fabs(dot(d, P.d0)), dv = std::fabs(dot(d, P.n0));
+			if ((du <= 0.5 * P.cal.S && dv <= 4 * P.cal.S) || (du <= 2 * P.faces[2].hw + 0.3 * P.cal.S && dv <= 0.75 * P.cal.S)) { in.push_back(g); mate(b); }
+		}
+	}
+	return left;
+}
+
+// alterația fiecărui cap: pe treapta lui, în stânga acordului întreg; semnele unui acord se pot așeza pe mai multe coloane
 void findSigns(Page& P) {
 	const double S = P.cal.S;
 	P.signs.clear();
+	// (cerneala unui cap citit ori a tijei lui nu e a niciunei alterații: golurile dintre ele nu sunt ochiuri)
+	Mask free = P.closed;
+	const double tol = 0.12 * S;
+	for (const Head& h : P.heads) {
+		const double a = h.a + h.ring + tol, b = h.b + h.ring + tol, ca = std::cos(h.ang), sa = std::sin(h.ang);
+		for (int y = std::max(0, (int)(h.c.y - a)); y <= std::min(P.H - 1, (int)(h.c.y + a)); y++) for (int x = std::max(0, (int)(h.c.x - a)); x <= std::min(P.W - 1, (int)(h.c.x + a)); x++) {
+			const double dx = x - h.c.x, dy = y - h.c.y;
+			if (std::hypot((dx * ca + dy * sa) / a, (dy * ca - dx * sa) / b) <= 1) free[(size_t)y * P.W + x] = 0;
+		}
+	}
+	for (const Stem& t : P.stems) if (!t.heads.empty()) {
+		const double len = norm(t.s.b - t.s.a), r = 0.5 * t.s.w + 1;
+		if (len < 1) continue;
+		const Pt u = (t.s.b - t.s.a) * (1 / len);
+		for (int y = std::max(0, (int)(std::min(t.s.a.y, t.s.b.y) - r)); y <= std::min(P.H - 1, (int)(std::max(t.s.a.y, t.s.b.y) + r)); y++) for (int x = std::max(0, (int)(std::min(t.s.a.x, t.s.b.x) - r)); x <= std::min(P.W - 1, (int)(std::max(t.s.a.x, t.s.b.x) + r)); x++) {
+			const Pt q = Pt{(double)x, (double)y} - t.s.a;
+			if (std::fabs(q.x * u.y - q.y * u.x) <= r) free[(size_t)y * P.W + x] = 0;
+		}
+	}
 	std::vector<int> lab;
-	label(P.closed, P.W, P.H, true, lab);
-	auto scan = [&](int h, double from, double to) {
+	const int nl = label(free, P.W, P.H, true, lab);
+	for (size_t i = 0; i < free.size(); i++) if (P.closed[i] && !free[i]) lab[i] = -1;
+	// (semnul e un obiect întreg: cerneala lui se întinde de-a lungul trăsăturilor cel puțin cât ochiul și o coadă, 1½ S)
+	std::vector<std::pair<int, int>> tall((size_t)nl + 1, {P.H, -1});
+	for (size_t i = 0; i < free.size(); i++) if (lab[i] > 0) { auto& t = tall[(size_t)lab[i]]; const int y = (int)(i / (size_t)P.W); t.first = std::min(t.first, y); t.second = std::max(t.second, y); }
+	// (cerneala dintre prima și ultima linie a portativului, exact cât el, sunt cifrele metrului, una peste alta: nu e un semn)
+	for (const Staff& st : P.staves) {
+		std::vector<int> x0((size_t)nl + 1, P.W);
+		const int xa = std::max(0, st.x0), xb = std::min(P.W - 1, st.x1), ya = std::max(0, (int)(st.L[0].y[0] - 2 * S)), yb = std::min(P.H - 1, (int)(st.L[4].y[0] + 2 * S));
+		for (int y = ya; y <= yb; y++) for (int x = xa; x <= xb; x++) { const int l = lab[(size_t)y * P.W + x]; if (l > 0) x0[(size_t)l] = std::min(x0[(size_t)l], x); }
+		for (int l = 1; l <= nl; l++) if (x0[(size_t)l] < P.W) {
+			const size_t i = (size_t)(x0[(size_t)l] - st.x0);
+			auto& t = tall[(size_t)l];
+			if (i < st.L[0].y.size() && std::fabs(t.first - st.L[0].y[i]) <= 0.3 * S && std::fabs(t.second - st.L[4].y[i]) <= 0.3 * S) t = {P.H, -1};
+		}
+	}
+	std::vector<int> sure(P.heads.size(), 0); // câte centre confirmă semnul fiecărui cap
+	auto scan = [&](int h, double from, double to, Sign& out) {
 		const Head& hd = P.heads[(size_t)h];
 		const double ext = std::max(0.45 * S, std::min(0.9 * S, hd.a + hd.ring));
+		const double left = chordLeft(P, h);
 		std::vector<Seg> known;
-		auto add = [&](const Seg& s) { const Pt q = hd.c - P.d0 * S; if (std::min(s.a.y, s.b.y) < q.y + 3 * S && std::max(s.a.y, s.b.y) > q.y - 3 * S && std::min(s.a.x, s.b.x) < q.x + 3 * S && std::max(s.a.x, s.b.x) > q.x - 3 * S) known.push_back(s); };
+		auto add = [&](const Seg& s) { const Pt q = hd.c - P.d0 * (left + S); if (std::min(s.a.y, s.b.y) < q.y + 3 * S && std::max(s.a.y, s.b.y) > q.y - 3 * S && std::min(s.a.x, s.b.x) < q.x + 3 * S && std::max(s.a.x, s.b.x) > q.x - 3 * S) known.push_back(s); };
 		for (const Stem& t : P.stems) if (norm(t.s.b - t.s.a) > 1 && !t.heads.empty()) add(t.s);
 		for (const Bar& b : P.bars) if (norm(b.s.b - b.s.a) > 1) add(b.s);
+		// ochiul e pe treapta altui cap al acordului ori, pe pagina gravată, pe o treaptă fără cap: semnul nu e al acestui cap
+		auto other = [&](Pt e) {
+			const double mine = std::fabs(dot(e - hd.c, P.n0));
+			if (P.engraved && mine > 0.25 * S) return true;
+			if (hd.stem >= 0) for (int g : P.stems[(size_t)hd.stem].heads) if (std::fabs(dot(e - P.heads[(size_t)g].c, P.n0)) < mine) return true;
+			return false;
+		};
 		std::map<int, std::pair<int, Pt>> n; // felul → (câte centre îl confirmă, suma lor)
-		for (double d = ext + from * S; d <= ext + to * S; d += 0.5) for (int k = -4; k <= 4; k++) {
+		for (double d = ext + from * S; d <= left + ext + to * S; d += 0.5) for (int k = -4; k <= 4; k++) {
 			const Pt c = hd.c - P.d0 * d + P.n0 * (0.05 * k * S);
-			const int z = signAt(P, c, &known, &lab);
-			if (z) { n[z].first++; n[z].second = n[z].second + c; }
+			Pt eye;
+			const int z = signAt(P, c, &known, &lab, &eye, &tall);
+			if (z && !other(eye)) { n[z].first++; n[z].second = n[z].second + eye; }
 		}
 		int kind = 0;
 		for (const auto& e : n) if (!kind || e.second.first > n[kind].first) kind = e.first;
-		if (!kind || n[kind].first < 2) return false;
-		P.signs.push_back({n[kind].second * (1.0 / n[kind].first), kind, h});
+		// (pagina gravată: centrele care îl confirmă acoperă o pată din ochi, nu un punct întâmplător)
+		if (!kind || n[kind].first < 2 || (P.engraved && n[kind].first * 0.5 * 0.05 * S < 0.025 * S * S)) return false;
+		out = {n[kind].second * (1.0 / n[kind].first), kind, h};
+		sure[(size_t)h] = n[kind].first;
 		return true;
 	};
 	std::vector<uint8_t> has(P.heads.size(), 0);
-	for (size_t h = 0; h < P.heads.size(); h++) has[h] = scan((int)h, 0.15, 1.1);
+	std::vector<Sign> found(P.heads.size());
+	const auto all = [&](const std::vector<int>& hs, double from, double to) { par((int)hs.size(), [&](int i) { const size_t h = (size_t)hs[(size_t)i]; has[h] = scan((int)h, from, to, found[h]); }); };
+	std::vector<int> ids, far;
+	for (size_t h = 0; h < P.heads.size(); h++) ids.push_back((int)h);
+	all(ids, 0.15, 1.1);
 	for (const Stem& t : P.stems) {
 		bool any = false;
 		for (int h : t.heads) any = any || has[(size_t)h];
-		if (any && t.heads.size() > 1) for (int h : t.heads) if (!has[(size_t)h]) scan(h, 1.1, 2.6);
+		if (any && t.heads.size() > 1) for (int h : t.heads) if (!has[(size_t)h]) far.push_back(h);
 	}
+	for (size_t h = 0; h < P.heads.size(); h++) if (P.heads[h].face == 3 && P.heads[h].stem < 0 && !has[h]) for (size_t g = 0; g < P.heads.size(); g++) // (acordul de note întregi: același loc pe orizontală)
+		if (has[g] && P.heads[g].face == 3 && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.d0)) <= 2 * P.faces[2].hw && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.n0)) <= 5 * S) { far.push_back((int)h); break; }
+	all(far, 1.1, 2.6);
+	// (pagina gravată: un semn e al unui singur cap. Aceeași cerneală, cu ochiul în același loc, cerută de două capete ale
+	// acordului, rămâne a celui mai bine confirmat)
+	if (P.engraved) {
+		std::vector<int> ink(P.heads.size(), 0);
+		for (size_t h = 0; h < P.heads.size(); h++) if (has[h]) for (double t = 0; t <= S && ink[h] <= 0; t += 0.5) {
+			const Pt q = found[h].c - P.d0 * t; const int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
+			if (x >= 0 && y >= 0 && x < P.W && y < P.H) ink[h] = lab[(size_t)y * P.W + x];
+		}
+		for (size_t a = 0; a < P.heads.size(); a++) for (size_t b = 0; b < P.heads.size(); b++)
+			if (a != b && has[a] && has[b] && ink[a] > 0 && ink[a] == ink[b] && std::fabs(dot(found[a].c - found[b].c, P.n0)) < 0.9 * S && (sure[a] > sure[b] || (sure[a] == sure[b] && a < b))) has[b] = 0;
+	}
+	for (size_t h = 0; h < P.heads.size(); h++) if (has[h]) P.signs.push_back(found[h]);
 }
 
 // (o așchie de-a lungul tijei e capătul unui steag ori al tijei, nu un cap-liniuță)
 static bool needle(double q1, double q2, Pt ax, Pt u) { return q1 > 9 * q2 && std::fabs(dot(ax, u)) > 0.94; }
+
+void findBars(Page& P) {
+	const double S = P.cal.S, w = P.cal.w;
+	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de
+	// dedesubt, și care stau singure: cerneala lipită de ele (≤ S de axă) e cel mult ¼ din cerneala lor
+	for (const Seg& s : P.segs) {
+		if (s.used || s.len < 3 * S || s.rms > 0.6 * w || std::any_of(P.bars.begin(), P.bars.end(), [&](const Bar& b) { return norm(b.s.a - s.a) < 1 && norm(b.s.b - s.b) < 1; })) continue;
+		bool ok = false;
+		for (size_t k = 0; k < P.staves.size() && !ok; k++) {
+			const Staff& st = P.staves[k];
+			double xm = (s.a.x + s.b.x) / 2;
+			if (xm < st.x0 - S || xm > st.x1 + S || std::fabs(s.a.y - st.yAt(0, s.a.x)) > 0.6 * S) continue;
+			for (size_t m = k; m < P.staves.size() && !ok; m++) if (std::fabs(s.b.y - P.staves[m].yAt(4, s.b.x)) <= 0.6 * S) ok = true;
+		}
+		if (!ok) continue;
+		// cerneala lipită de bară (legată de ea, la ≤ S de axă, în afara fâșiei), raportată la cerneala fâșiei
+		Pt u = (s.b - s.a) * (1 / norm(s.b - s.a));
+		auto dist = [&](Pt p) { double t = std::max(0.0, std::min(s.len, dot(p - s.a, u))); return norm(s.a + u * t - p); };
+		const double cap = 0.5 * s.w + 0.5 * w;
+		int x0 = (int)std::floor(std::min(s.a.x, s.b.x) - S), x1 = (int)std::ceil(std::max(s.a.x, s.b.x) + S);
+		int y0 = (int)std::floor(std::min(s.a.y, s.b.y) - S), y1 = (int)std::ceil(std::max(s.a.y, s.b.y) + S);
+		x0 = std::max(0, x0); y0 = std::max(0, y0); x1 = std::min(P.W - 1, x1); y1 = std::min(P.H - 1, y1);
+		const int bw = x1 - x0 + 1;
+		std::vector<uint8_t> vb((size_t)bw * (y1 - y0 + 1), 0);
+		std::vector<int> q;
+		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (P.inkNL[(size_t)y * P.W + x] && dist({(double)x, (double)y}) <= cap) { vb[(size_t)(y - y0) * bw + x - x0] = 1; q.push_back((y - y0) * bw + x - x0); }
+		int extra = 0;
+		for (size_t h = 0; h < q.size(); h++) {
+			int lx = q[h] % bw, ly = q[h] / bw;
+			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+				int x = x0 + lx + dx, y = y0 + ly + dy;
+				if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+				size_t li = (size_t)(y - y0) * bw + x - x0;
+				if (vb[li] || !P.inkNL[(size_t)y * P.W + x] || dist({(double)x, (double)y}) > S) continue;
+				vb[li] = 1; q.push_back((int)li); extra++;
+			}
+		}
+		Bar br{s};
+		br.att = extra / (s.len * w);
+		if (br.att > 0.25) continue; // bara e o trăsătură de sine stătătoare; lipită de bucle / cap / acoladă e alt simbol
+		P.bars.push_back(br);
+	}
+}
 
 void findSymbols(Page& P) {
 	const double S = P.cal.S, w = P.cal.w;
@@ -1123,45 +1254,7 @@ void findSymbols(Page& P) {
 		P.heads.swap(keep);
 	}
 	P.cal.headR = median(peaks);
-	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de
-	// dedesubt, și care stau singure: cerneala lipită de ele (≤ S de axă) e cel mult ¼ din cerneala lor
-	for (const Seg& s : P.segs) {
-		if (s.used || s.len < 3 * S || s.rms > 0.6 * w) continue;
-		bool ok = false;
-		for (size_t k = 0; k < P.staves.size() && !ok; k++) {
-			const Staff& st = P.staves[k];
-			double xm = (s.a.x + s.b.x) / 2;
-			if (xm < st.x0 - S || xm > st.x1 + S || std::fabs(s.a.y - st.yAt(0, s.a.x)) > 0.6 * S) continue;
-			for (size_t m = k; m < P.staves.size() && !ok; m++) if (std::fabs(s.b.y - P.staves[m].yAt(4, s.b.x)) <= 0.6 * S) ok = true;
-		}
-		if (!ok) continue;
-		// cerneala lipită de bară (legată de ea, la ≤ S de axă, în afara fâșiei), raportată la cerneala fâșiei
-		Pt u = (s.b - s.a) * (1 / norm(s.b - s.a));
-		auto dist = [&](Pt p) { double t = std::max(0.0, std::min(s.len, dot(p - s.a, u))); return norm(s.a + u * t - p); };
-		const double cap = 0.5 * s.w + 0.5 * w;
-		int x0 = (int)std::floor(std::min(s.a.x, s.b.x) - S), x1 = (int)std::ceil(std::max(s.a.x, s.b.x) + S);
-		int y0 = (int)std::floor(std::min(s.a.y, s.b.y) - S), y1 = (int)std::ceil(std::max(s.a.y, s.b.y) + S);
-		x0 = std::max(0, x0); y0 = std::max(0, y0); x1 = std::min(P.W - 1, x1); y1 = std::min(P.H - 1, y1);
-		const int bw = x1 - x0 + 1;
-		std::vector<uint8_t> vb((size_t)bw * (y1 - y0 + 1), 0);
-		std::vector<int> q;
-		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (P.inkNL[(size_t)y * P.W + x] && dist({(double)x, (double)y}) <= cap) { vb[(size_t)(y - y0) * bw + x - x0] = 1; q.push_back((y - y0) * bw + x - x0); }
-		int extra = 0;
-		for (size_t h = 0; h < q.size(); h++) {
-			int lx = q[h] % bw, ly = q[h] / bw;
-			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-				int x = x0 + lx + dx, y = y0 + ly + dy;
-				if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-				size_t li = (size_t)(y - y0) * bw + x - x0;
-				if (vb[li] || !P.inkNL[(size_t)y * P.W + x] || dist({(double)x, (double)y}) > S) continue;
-				vb[li] = 1; q.push_back((int)li); extra++;
-			}
-		}
-		Bar br{s};
-		br.att = extra / (s.len * w);
-		if (br.att > 0.25) continue; // bara e o trăsătură de sine stătătoare; lipită de bucle / cap / acoladă e alt simbol
-		P.bars.push_back(br);
-	}
+	findBars(P);
 	// grinzi: drumul de cerneală care pleacă din zona capătului liber al unei tije și ajunge, coloană cu coloană, la tija
 	// vecină cu aceeași direcție (grila: t de-a lungul dintre tije × δ de-a lungul tijelor). Pe fiecare coloană drumul ia
 	// rulajul de cerneală suprapus celui de dinainte; o trăsătură care îl taie (o tijă din mijloc) e traversată la
