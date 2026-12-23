@@ -147,6 +147,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			std::set<int> hs, ss;
 			for (const Obj& b : O) if (b.cand >= 0) local.heads.push_back(in.synth.cand[(size_t)b.cand].head); else if (b.note) { const Event& e = o.events[(size_t)b.ev]; hs.insert(e.heads.begin(), e.heads.end()); ss.insert(e.stem); }
 			for (const auto& h : in.heads) if (hs.count(h.id)) local.heads.push_back(h);
+			for (const auto& t : in.stems) if (ss.count(t.id)) local.stems.push_back(t);
 			for (const auto& g : in.signals) if ((g.kind == "aliniate" || g.kind == "fără-ordine") && std::any_of(g.stems.begin(), g.stems.end(), [&](int s) { return ss.count(s) > 0; })) local.signals.push_back(g);
 		}
 		// o citire e validă: o voce (nicio pereche de note din aceeași coloană) cu suma T, ori mai multe voci
@@ -250,7 +251,11 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 	// (prima măsură a unui portativ nu are bară la stânga: începutul rândului o închide; o anacruză nu umple T)
 	const auto open = [&](const Measure& m) { return (m.barL >= 0 || m.index == 0) && m.barR >= 0 && m.guests.empty() && !m.events.empty() && m.verdict != "dovedit" && m.verdict != "consistent" && m.verdict != "rezolvat-prin-ecuație"; };
 	// o ecuație: o măsură cu Σ = T, ori două bucăți ale aceleiași măsuri (anacruza și finalul secțiunii) cu Σ₁ + Σ₂ = T
+	// (b8: tijele cu grinda dedusă, nu scrisă — ecuația nu alege între citiri sprijinite pe o deducție)
+	std::set<int> ded;
+	for (const auto& g : in.signals) if (g.kind == "grindă-din-punte" || g.kind == "tijă-din-punte") ded.insert(g.stems.begin(), g.stems.end());
 	const auto solve = [&](const std::vector<Measure*>& ms) {
+		for (const Measure* m : ms) for (int id : m->events) if (ded.count(o.events[(size_t)id].stem)) return;
 		std::vector<Obj> O;
 		std::vector<size_t> part{0};
 		for (Measure* m : ms) { if (!objects(*m, O)) return; part.push_back(O.size()); }

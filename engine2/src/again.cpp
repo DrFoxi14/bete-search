@@ -22,7 +22,7 @@ struct Again {
 	const int RX, RY, NX, NY;
 	explicit Again(Page& p) : P(p), S(p.cal.S), w(p.cal.w), RX((int)std::ceil(1.3 * p.cal.S)), RY((int)std::ceil(0.8 * p.cal.S)), NX(2 * RX + 1), NY(2 * RY + 1) {}
 
-	bool ink(Pt q) const { return P.at(q) >= 0.5; }
+	bool ink(Pt q) const { return P.on(q); }
 	int staffOf(Pt c) const {
 		int best = -1; double bd = 1e18;
 		for (size_t k = 0; k < P.staves.size(); k++) { const Staff& f = P.staves[k]; const double d = std::fabs(c.y - 0.5 * (f.yAt(0, c.x) + f.yAt(4, c.x))); if (d < bd) { bd = d; best = (int)k; } }
@@ -662,7 +662,6 @@ void lookAgain(Page& P) {
 	if (P.staves.empty()) return;
 	Again A(P);
 	if (!A.faces()) return;
-	P.engraved = true;
 	while (P.looks < 6) { P.looks++; const bool moved = A.pass(); if (!moved) break; A.faces(); }
 	if (A.rebeam()) censusBeams(P);
 	findBars(P); // (o bară luată la prima vedere drept tijă)

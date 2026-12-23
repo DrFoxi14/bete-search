@@ -95,6 +95,7 @@ struct Page {
 	int W = 0, H = 0, srcW = 0, srcH = 0;
 	double k = 1; // eșantioane ale câmpului pe un pixel al imaginii primite
 	double noise = 0; // σ a granulației hârtiei, din contrastul cernelii
+	Fv edge;      // marginea cernelii în fiecare punct: jumătate din vârful local al lui I, deasupra granulației paginii
 	Fv I, src;    // cerneala continuă, la densitatea de lucru; aceeași, pe pixelii imaginii primite
 	Mask ink, inkNL, pure, closed, rendered;
 	U16 vr, hr;
@@ -109,10 +110,9 @@ struct Page {
 	std::vector<Bar> bars;
 	std::vector<Sign> signs;
 	Face faces[3]; // plin, doime, întreagă
-	bool engraved = false; // pagină gravată: capetele de același fel sunt același semn
 	int looks = 0;         // de câte ori s-a mai uitat motorul pe pagină
 	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul
-	long inkPx = 0, residPx = 0;
+	double inkPx = 0, residPx = 0; // masa cernelii (ΣI) și partea ei pe care niciun obiect redesenat n-o acoperă
 	std::vector<std::pair<std::string, double>> ms;
 	std::string log;
 	// cerneala într-un punct oarecare (interpolare biliniară)
@@ -122,6 +122,11 @@ struct Page {
 		const size_t i = (size_t)y * W + (size_t)x;
 		const double fx = q.x - x, fy = q.y - y;
 		return (1 - fy) * ((1 - fx) * I[i] + fx * I[i + 1]) + fy * ((1 - fx) * I[i + W] + fx * I[i + W + 1]);
+	}
+	// e cerneală acolo: peste marginea locală, nu peste o valoare a paginii întregi
+	bool on(Pt q) const {
+		const int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
+		return x >= 0 && y >= 0 && x < W && y < H && at(q) >= edge[(size_t)y * W + x];
 	}
 	// înapoi pe imaginea primită
 	Pt out(Pt p) const { return {(p.x + 0.5) / k - 0.5, (p.y + 0.5) / k - 0.5}; }

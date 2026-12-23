@@ -102,6 +102,46 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 		}
 		finish(p); spare[0].push_back(p);
 	}
+	// capul acestui scrib, pe feluri (bilă, inel, liniuță): axele, unghiul și golul, medianele ancorelor paginii
+	struct Form { double a, b, ang, ring; };
+	std::array<Form, 3> form;
+	const auto kind = [](const Head& h) { return h.hollow ? 1 : h.dash ? 2 : 0; };
+	for (int k = 0; k < 3; k++) {
+		std::vector<double> q[4];
+		for (const Head& h : P.heads) if (h.stem >= 0 && h.stem < anchors && kind(h) == k) { q[0].push_back(h.a); q[1].push_back(h.b); q[2].push_back(std::remainder(h.ang, PI)); q[3].push_back(h.ring); }
+		form[(size_t)k] = q[0].empty() ? Form{0, 0, 0, 0} : Form{median(q[0]), median(q[1]), median(q[2]), median(q[3])};
+	}
+	// capetele unei tije redesenate la locul lor cu primitiva scribului: un acord întreg, o liniuță, un inel — nu o ștampilă
+	auto shaped = [&](int s) {
+		const Stem& st = P.stems[(size_t)s];
+		const Pt e = st.root, u = (st.tip - st.root) * (1 / norm(st.tip - st.root)), d = P.d0 * (st.dir > 0 ? -1.0 : 1.0);
+		Patch p;
+		constexpr int Q = 3;
+		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) {
+			int on = 0;
+			for (int a = 0; a < Q; a++) for (int b = 0; b < Q; b++) {
+				const double t = ((ct + (a + 0.5) / Q) / CELL - 1.25) * S, x = ((cx + (b + 0.5) / Q) / CELL - NX / 12.0) * S;
+				bool in = std::fabs(x) <= 0.5 * w && t >= 0;
+				const Pt q = e + u * t + d * x;
+				for (size_t k = 0; k < st.heads.size() && !in; k++) {
+					const Head& h = P.heads[(size_t)st.heads[k]];
+					const Form& m = form[(size_t)kind(h)];
+					const Pt o = q - h.c, ax{std::cos(m.ang), std::sin(m.ang)};
+					const double rw = h.hollow ? std::max(m.ring, w) : 0, ha = std::max(m.a, 0.5 * w), hb = std::max(m.b, 0.5 * w);
+					const double r = std::hypot(dot(o, ax) / (ha + rw), cross(ax, o) / (hb + rw)), hole = h.hollow ? std::hypot(dot(o, ax) / ha, cross(ax, o) / hb) : 2;
+					in = r <= 1 && hole >= 1;
+				}
+				on += in;
+			}
+			p.on[(size_t)(ct * NX + cx)] = (uint8_t)(255 * on / (Q * Q));
+		}
+		finish(p);
+		return p;
+	};
+	std::vector<double> self((size_t)n, 1e9);
+	std::vector<uint8_t> plainHead((size_t)n, 0); // (o singură bilă: o descrie fontul)
+	for (int s = 0; s < n; s++) { const auto& h = P.stems[(size_t)s].heads; plainHead[(size_t)s] = h.size() == 1 && kind(P.heads[(size_t)h[0]]) == 0; }
+	par(n, [&](int s) { if (!P.stems[(size_t)s].heads.empty()) self[(size_t)s] = diff(root(s, P.stems[(size_t)s].dir), shaped(s)); });
 	// (câte steaguri are o ancoră cu steag: forma de rezervă cea mai apropiată — un cârlig întors spre tijă e tot unul)
 	for (int s = 0; s < n; s++) if (label[(size_t)s].flags) {
 		// (numărul citit de detecție rămâne dacă nicio altă formă nu e mai aproape cu cel puțin o trăsătură: steagul tipărit e lung și ondulat)
@@ -136,7 +176,7 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 		par(n, [&](int s) {
 			auto& o = out.stems[(size_t)s];
 			for (int dir : {1, -1}) {
-				const double r = cost(root(s, dir), 0, s);
+				const double r = std::min(cost(root(s, dir), 0, s), dir == P.stems[(size_t)s].dir && plainHead[(size_t)s] == 0 ? self[(size_t)s] : 1e9);
 				for (int k = 0; k <= 3; k++) o.push_back({dir, k, r, cost(tip(s, dir), (size_t)k + 1, s)});
 			}
 		});

@@ -134,7 +134,24 @@ static void ridges(Page& P) {
 	P.I.swap(out);
 }
 
-static void contour(Page& P) { P.ink.resize(P.I.size()); for (size_t i = 0; i < P.I.size(); i++) P.ink[i] = P.I[i] >= 0.5f; }
+// conturul: cerneală e ce trece de jumătatea vârfului local al câmpului (cel mai înalt I la cel mult ¼ S), oricât de
+// ștearsă e trăsătura, atâta timp cât vârful ei se deosebește de granulația hârtiei. Până se știe S, vârful e al paginii
+static void contour(Page& P) {
+	const int W = P.W, H = P.H, r = (int)std::lround(0.25 * P.cal.S);
+	const float least = (float)std::max(0.25, 4 * P.noise);
+	Fv top(P.I.size(), 1.f);
+	if (r > 0) {
+		Fv mid(P.I.size());
+		par(H, [&](int y) { const size_t o = (size_t)y * W; for (int x = 0; x < W; x++) { float m = 0; for (int q = std::max(0, x - r); q <= std::min(W - 1, x + r); q++) m = std::max(m, P.I[o + q]); mid[o + x] = m; } });
+		par(H, [&](int y) {
+			float* t = &top[(size_t)y * W];
+			std::fill(t, t + W, 0.f);
+			for (int q = std::max(0, y - r); q <= std::min(H - 1, y + r); q++) { const float* m = &mid[(size_t)q * W]; for (int x = 0; x < W; x++) t[x] = std::max(t[x], m[x]); }
+		});
+	}
+	P.edge.resize(P.I.size()); P.ink.resize(P.I.size());
+	for (size_t i = 0; i < P.I.size(); i++) { P.edge[i] = top[i] >= least ? 0.5f * top[i] : least; P.ink[i] = P.I[i] >= P.edge[i]; }
+}
 
 void inkField(Page& P, const std::vector<uint8_t>& g, int W, int H) {
 	P.srcW = P.W = W; P.srcH = P.H = H;

@@ -88,7 +88,9 @@ void renderSubtract(Page& P) {
 		}
 	}
 	P.inkPx = P.residPx = 0;
-	for (size_t i = 0; i < P.ink.size(); i++) if (P.ink[i]) { P.inkPx++; if (!P.rendered[i]) P.residPx++; }
+	// rezidualul pe câmp: orice cerneală peste granulația hârtiei, cântărită cu intensitatea ei
+	const double dust = std::max(0.05, 2 * P.noise);
+	for (size_t i = 0; i < P.I.size(); i++) if (P.I[i] > dust) { P.inkPx += P.I[i]; if (!P.rendered[i]) P.residPx += P.I[i]; }
 }
 
 } // namespace e2

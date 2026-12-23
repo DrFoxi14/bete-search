@@ -630,10 +630,10 @@ void findSigns(Page& P) {
 		auto add = [&](const Seg& s) { const Pt q = hd.c - P.d0 * (left + S); if (std::min(s.a.y, s.b.y) < q.y + 3 * S && std::max(s.a.y, s.b.y) > q.y - 3 * S && std::min(s.a.x, s.b.x) < q.x + 3 * S && std::max(s.a.x, s.b.x) > q.x - 3 * S) known.push_back(s); };
 		for (const Stem& t : P.stems) if (norm(t.s.b - t.s.a) > 1 && !t.heads.empty()) add(t.s);
 		for (const Bar& b : P.bars) if (norm(b.s.b - b.s.a) > 1) add(b.s);
-		// ochiul e pe treapta altui cap al acordului ori, pe pagina gravată, pe o treaptă fără cap: semnul nu e al acestui cap
+		// ochiul e pe treapta altui cap al acordului ori pe o treaptă fără cap: semnul nu e al acestui cap
 		auto other = [&](Pt e) {
 			const double mine = std::fabs(dot(e - hd.c, P.n0));
-			if (P.engraved && mine > 0.25 * S) return true;
+			if (mine > 0.25 * S) return true;
 			if (hd.stem >= 0) for (int g : P.stems[(size_t)hd.stem].heads) if (std::fabs(dot(e - P.heads[(size_t)g].c, P.n0)) < mine) return true;
 			return false;
 		};
@@ -646,8 +646,8 @@ void findSigns(Page& P) {
 		}
 		int kind = 0;
 		for (const auto& e : n) if (!kind || e.second.first > n[kind].first) kind = e.first;
-		// (pagina gravată: centrele care îl confirmă acoperă o pată din ochi, nu un punct întâmplător)
-		if (!kind || n[kind].first < 2 || (P.engraved && n[kind].first * 0.5 * 0.05 * S < 0.025 * S * S)) return false;
+		// (centrele care îl confirmă acoperă o pată din ochi, nu un punct întâmplător)
+		if (!kind || n[kind].first < 2 || n[kind].first * 0.5 * 0.05 * S < 0.025 * S * S) return false;
 		out = {n[kind].second * (1.0 / n[kind].first), kind, h};
 		sure[(size_t)h] = n[kind].first;
 		return true;
@@ -666,17 +666,15 @@ void findSigns(Page& P) {
 	for (size_t h = 0; h < P.heads.size(); h++) if (P.heads[h].face == 3 && P.heads[h].stem < 0 && !has[h]) for (size_t g = 0; g < P.heads.size(); g++) // (acordul de note întregi: același loc pe orizontală)
 		if (has[g] && P.heads[g].face == 3 && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.d0)) <= 2 * P.faces[2].hw && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.n0)) <= 5 * S) { far.push_back((int)h); break; }
 	all(far, 1.1, 2.6);
-	// (pagina gravată: un semn e al unui singur cap. Aceeași cerneală, cu ochiul în același loc, cerută de două capete ale
+	// (un semn e al unui singur cap. Aceeași cerneală, cu ochiul în același loc, cerută de două capete ale
 	// acordului, rămâne a celui mai bine confirmat)
-	if (P.engraved) {
-		std::vector<int> ink(P.heads.size(), 0);
-		for (size_t h = 0; h < P.heads.size(); h++) if (has[h]) for (double t = 0; t <= S && ink[h] <= 0; t += 0.5) {
-			const Pt q = found[h].c - P.d0 * t; const int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
-			if (x >= 0 && y >= 0 && x < P.W && y < P.H) ink[h] = lab[(size_t)y * P.W + x];
-		}
-		for (size_t a = 0; a < P.heads.size(); a++) for (size_t b = 0; b < P.heads.size(); b++)
-			if (a != b && has[a] && has[b] && ink[a] > 0 && ink[a] == ink[b] && std::fabs(dot(found[a].c - found[b].c, P.n0)) < 0.9 * S && (sure[a] > sure[b] || (sure[a] == sure[b] && a < b))) has[b] = 0;
+	std::vector<int> ink(P.heads.size(), 0);
+	for (size_t h = 0; h < P.heads.size(); h++) if (has[h]) for (double t = 0; t <= S && ink[h] <= 0; t += 0.5) {
+		const Pt q = found[h].c - P.d0 * t; const int x = (int)std::lround(q.x), y = (int)std::lround(q.y);
+		if (x >= 0 && y >= 0 && x < P.W && y < P.H) ink[h] = lab[(size_t)y * P.W + x];
 	}
+	for (size_t a = 0; a < P.heads.size(); a++) for (size_t b = 0; b < P.heads.size(); b++)
+		if (a != b && has[a] && has[b] && ink[a] > 0 && ink[a] == ink[b] && std::fabs(dot(found[a].c - found[b].c, P.n0)) < 0.9 * S && (sure[a] > sure[b] || (sure[a] == sure[b] && a < b))) has[b] = 0;
 	for (size_t h = 0; h < P.heads.size(); h++) if (has[h]) P.signs.push_back(found[h]);
 }
 
@@ -688,7 +686,8 @@ void findBars(Page& P) {
 	// bare: fâșii fără cap, care încep pe prima linie a unui portativ și se termină pe ultima linie a lui sau a altuia de
 	// dedesubt, și care stau singure: cerneala lipită de ele (≤ S de axă) e cel mult ¼ din cerneala lor
 	for (const Seg& s : P.segs) {
-		if (s.used || s.len < 3 * S || s.rms > 0.6 * w || std::any_of(P.bars.begin(), P.bars.end(), [&](const Bar& b) { return norm(b.s.a - s.a) < 1 && norm(b.s.b - s.b) < 1; })) continue;
+		// (bara e trasă dintr-o mișcare: axa ei nu șerpuiește cu 0.4 pixuri, ca arpeggioul; o linie dreaptă groasă de s.w are rms = s.w / √12)
+		if (s.used || s.len < 3 * S || s.rms * s.rms - s.w * s.w / 12 > 0.16 * w * w || std::any_of(P.bars.begin(), P.bars.end(), [&](const Bar& b) { return norm(b.s.a - s.a) < 1 && norm(b.s.b - s.b) < 1; })) continue;
 		bool ok = false;
 		for (size_t k = 0; k < P.staves.size() && !ok; k++) {
 			const Staff& st = P.staves[k];
@@ -916,23 +915,43 @@ void findSymbols(Page& P) {
 			visB[(size_t)(dy + RB) * sideB + dx + RB] = stampB;
 			qd.push_back((dy + RB) * sideB + dx + RB);
 		}
-		bool open = qd.empty();
+		// (pata e o singură bucată de cerneală: dintre cele de lângă capăt, cea mai apropiată cu masa unei trăsături — nu și
+		// coada unui legato ori un punct care trec pe acolo)
+		std::vector<int> seeds;
+		seeds.swap(qd);
+		for (int i : seeds) visB[(size_t)i] = 0;
+		bool open = true, got = false;
+		double bd = 1e18;
+		Mom bm;
 		dcMax = 0;
-		for (size_t h = 0; h < qd.size() && !(strict && open); h++) {
-			int lx = qd[h] % sideB, ly = qd[h] / sideB;
-			m.add(ex + lx - RB, ey + ly - RB);
-			dcMax = std::max(dcMax, (double)P.dc[(size_t)(ey + ly - RB) * W + ex + lx - RB]);
-			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
-				int nx = lx + dx, ny = ly + dy, x = ex + nx - RB, y = ey + ny - RB;
-				if (nx < 0 || ny < 0 || nx >= sideB || ny >= sideB) { open = true; continue; }
-				if (x < 0 || y < 0 || x >= W || y >= H || visB[(size_t)ny * sideB + nx] == stampB || !P.closed[(size_t)y * W + x]) continue;
-				Pt p{(double)x, (double)y};
-				if (inCap(p)) continue;
-				if (norm(p - E) > (strict ? 1.6 : 1.0) * S) { open = true; continue; }
-				visB[(size_t)ny * sideB + nx] = stampB;
-				qd.push_back(ny * sideB + nx);
+		for (int sd : seeds) {
+			if (visB[(size_t)sd] == stampB) continue;
+			visB[(size_t)sd] = stampB;
+			qd.assign(1, sd);
+			bool op = false;
+			double dc = 0, near = 1e18;
+			Mom q;
+			for (size_t h = 0; h < qd.size(); h++) {
+				int lx = qd[h] % sideB, ly = qd[h] / sideB;
+				q.add(ex + lx - RB, ey + ly - RB);
+				near = std::min(near, norm(Pt{(double)(ex + lx - RB), (double)(ey + ly - RB)} - E));
+				dc = std::max(dc, (double)P.dc[(size_t)(ey + ly - RB) * W + ex + lx - RB]);
+				for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+					int nx = lx + dx, ny = ly + dy, x = ex + nx - RB, y = ey + ny - RB;
+					if (nx < 0 || ny < 0 || nx >= sideB || ny >= sideB) { op = true; continue; }
+					if (x < 0 || y < 0 || x >= W || y >= H || visB[(size_t)ny * sideB + nx] == stampB || !P.closed[(size_t)y * W + x]) continue;
+					Pt p{(double)x, (double)y};
+					if (inCap(p)) continue;
+					if (norm(p - E) > (strict ? 1.6 : 1.0) * S) { op = true; continue; }
+					visB[(size_t)ny * sideB + nx] = stampB;
+					qd.push_back(ny * sideB + nx);
+				}
 			}
+			const bool full = q.n >= 0.25 * S * w;
+			if (strict) { bm.add(q); open = seeds.empty() || (got && open) || op; got = true; dcMax = std::max(dcMax, dc); } // (fără altă dovadă: tot ce stă lângă capăt)
+			else if (full > got || (full == got && near < bd)) { got = full; bd = near; bm = q; open = op; dcMax = dc; }
 		}
+		m = bm;
 		return open;
 	};
 	// cârligul de la un capăt: cerneala închisă în 1.6 S, o trăsătură de pix (aria cel mult de trei ori pixul pe lungimea ei,
@@ -1602,6 +1621,62 @@ void findSymbols(Page& P) {
 			}
 		}
 		P.beams.swap(out);
+	}
+	// tija acordului tăiată de capetele ei: două fâșii cu cap, pe aceeași dreaptă, cu cerneală neîntreruptă de la una la alta,
+	// sunt o singură tijă. Sensul: grinda stă la vârf; fără grindă, partea pe care stau capetele (stânga = tija în sus)
+	for (bool more = true; more;) {
+		more = false;
+		for (size_t i = 0; i < P.stems.size() && !more; i++) for (size_t j = 0; j < P.stems.size() && !more; j++) {
+			Stem &A = P.stems[i], &B = P.stems[j];
+			if (i == j || A.heads.empty() || B.heads.empty() || dot(B.s.a - A.s.a, P.n0) <= 0 || std::fabs(dot(B.s.a - A.s.b, P.d0)) > w) continue;
+			const Pt g = B.s.a - A.s.b;
+			if (dot(g, P.n0) < -w || dot(g, P.n0) > S) continue;
+			bool ba = false, bb = false;
+			for (const Beam& b : P.beams) { ba = ba || b.s1 == (int)i || b.s2 == (int)i; bb = bb || b.s1 == (int)j || b.s2 == (int)j; }
+			int left = 0, right = 0;
+			const Pt u = (B.s.b - A.s.a) * (1 / norm(B.s.b - A.s.a));
+			for (const Stem* t : {&A, &B}) for (int h : t->heads) (cross(u, P.heads[(size_t)h].c - A.s.a) > 0 ? left : right)++;
+			const int dir = A.dir == B.dir ? A.dir : left && right ? 0 : left ? 1 : -1;
+			if (!dir || (dir > 0 ? bb : ba) || (A.dir != B.dir && A.dir < 0)) continue; // (capete la ambele capete depărtate: două note)
+			bool ink = true;
+			for (double q = 0; q <= 1 && ink; q += 1 / std::max(1.0, 2 * norm(g))) {
+				ink = false;
+				for (int o = -1; o <= 1 && !ink; o++) ink = P.on(A.s.b + g * q + P.d0 * (double)o);
+			}
+			if (!ink) continue;
+			Stem &K = dir > 0 ? A : B, &D = dir > 0 ? B : A; // rămâne cea cu vârful
+			const int k = (int)(&K - P.stems.data());
+			const Pt top = A.dir > 0 ? A.tip : A.s.a, low = B.dir < 0 ? B.tip : B.s.b;
+			K.s.a = top; K.s.b = low; K.s.len = norm(low - top); K.dir = dir; K.tip = dir > 0 ? top : low; K.root = dir > 0 ? low : top;
+			for (int h : D.heads) { P.heads[(size_t)h].stem = k; K.heads.push_back(h); }
+			D.heads.clear(); prov[(size_t)(&D - P.stems.data())] = 1; prov[(size_t)k] = 0; more = true;
+		}
+	}
+	// tija continuă dincolo de un cap de acord: o fâșie liberă pe aceeași dreaptă, legată prin cerneală de capătul ei, e tot ea
+	for (size_t i = 0; i < P.stems.size(); i++) {
+		Stem& t = P.stems[i];
+		if (t.heads.empty()) continue;
+		bool held = false;
+		for (const Beam& b : P.beams) held = held || b.s1 == (int)i || b.s2 == (int)i;
+		if (held) continue;
+		for (Seg& g : P.segs) {
+			if (g.used || g.len < 0.3 * S || g.rms > 0.6 * w) continue;
+			for (int up : {1, -1}) {
+				const Pt a = up > 0 ? t.s.a : t.s.b, b = up > 0 ? g.b : g.a, far = up > 0 ? g.a : g.b;
+				const double d = dot(a - b, P.n0) * up;
+				const Pt o = up > 0 ? t.s.b : t.s.a, v = (far - o) * (1 / std::max(1.0, norm(far - o)));
+				// (aceeași dreaptă: niciun capăt din mijloc nu iese cu mai mult de un pix din dreapta întreagă)
+				if (std::fabs(cross(v, a - o)) > w || std::fabs(cross(v, b - o)) > w || d < -w || d > S || dot(a - far, P.n0) * up <= w) continue;
+				bool ink = true;
+				for (double q = 0; q <= 1 && ink; q += 1 / std::max(1.0, 2 * norm(b - a))) { ink = false; for (int o = -1; o <= 1 && !ink; o++) ink = P.on(a + (b - a) * q + P.d0 * (double)o); }
+				if (!ink) continue;
+				g.used = 1;
+				(up > 0 ? t.s.a : t.s.b) = far; t.s.len = norm(t.s.b - t.s.a);
+				t.tip = t.dir > 0 ? t.s.a : t.s.b; t.root = t.dir > 0 ? t.s.b : t.s.a;
+				prov[i] = 0;
+				break;
+			}
+		}
 	}
 	// tijele provizorii (scurte) fără grindă ies, cu capetele lor
 	std::vector<uint8_t> hasBeam(P.stems.size(), 0);

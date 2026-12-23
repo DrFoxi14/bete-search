@@ -48,7 +48,7 @@ void findStaves(Page& P) {
 	for (int k = 0; k < nStrips; k++) {
 		int xa = k * sw, xb = std::min(W, xa + sw);
 		std::fill(prof.begin(), prof.end(), 0.0);
-		for (int y = 0; y < H; y++) for (int x = xa; x < xb; x++) if (thin((size_t)y * W + x)) prof[y]++;
+		for (int y = 0; y < H; y++) for (int x = xa; x < xb; x++) if (thin((size_t)y * W + x)) prof[y] += P.I[(size_t)y * W + x];
 		double thr = 0.4 * (xb - xa);
 		std::vector<double> peaks;
 		for (int y = 0; y < H; y++) {
@@ -154,7 +154,11 @@ void findStaves(Page& P) {
 					double c = (y + e) / 2.0;
 					if (std::fabs(c - p) < bd) { bd = std::fabs(c - p); r0 = y; r1 = e; }
 				}
-				if (r0 >= 0) { meas[x - x0] = (r0 + r1) / 2.0f; L.r0[x - x0] = (int16_t)r0; L.r1[x - x0] = (int16_t)r1; ths.push_back((float)(r1 - r0 + 1)); }
+				if (r0 >= 0) { // (axa liniei: centrul de greutate al cernelii continue din secțiune, nu mijlocul conturului)
+					double m = 0, my = 0;
+					for (int y = std::max(0, r0 - 1); y <= std::min(H - 1, r1 + 1); y++) { const double v = P.I[(size_t)y * W + x]; m += v; my += v * y; }
+					meas[x - x0] = (float)(my / m); L.r0[x - x0] = (int16_t)r0; L.r1[x - x0] = (int16_t)r1; ths.push_back((float)(r1 - r0 + 1));
+				}
 			}
 			L.th = ths.empty() ? (float)tl : median(ths);
 			L.y.assign(n, 0);

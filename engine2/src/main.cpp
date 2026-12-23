@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); len(P.cal.headR); o.raw(",");
 	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(","); o.key("farDash"); o.num(P.cal.nFarDash); o.raw(",");
 	o.key("grid"); o.num(P.k); o.raw(",");
-	o.key("engraved"); o.raw(P.engraved ? "true" : "false"); o.raw(","); o.key("looks"); o.num(P.looks); o.raw(",");
+	o.key("looks"); o.num(P.looks); o.raw(",");
 	o.key("faces"); o.raw("[");
 	for (int k = 0; k < 3; k++) { if (k) o.raw(","); o.raw("{"); o.key("n"); o.num(P.faces[k].n); o.raw(","); o.key("pool"); o.num(P.faces[k].pool); o.raw(","); o.key("err"); o.num(100 * P.faces[k].err); o.raw(","); o.key("ok"); o.raw(P.faces[k].ok ? "true" : "false"); o.raw("}"); }
 	o.raw("]},");
@@ -150,9 +150,9 @@ int main(int argc, char** argv) {
 	o.key("residual"); o.raw("{"); o.key("inkPx"); o.num(P.inkPx); o.raw(","); o.key("px"); o.num(P.residPx); o.raw(","); o.key("runs"); o.raw("[");
 	bool first = true;
 	auto left = [&](int x, int y) { // (pixelul imaginii primite: cerneală pe care niciun obiect redesenat n-o acoperă)
-		if (P.src[(size_t)y * W + x] < 0.5f) return false;
 		const int xx = std::min(P.W - 1, (int)((x + 0.5) * P.k)), yy = std::min(P.H - 1, (int)((y + 0.5) * P.k));
-		return !P.rendered[(size_t)yy * P.W + xx];
+		const size_t i = (size_t)yy * P.W + xx;
+		return P.src[(size_t)y * W + x] >= P.edge[i] && !P.rendered[i];
 	};
 	for (int y = 0; y < H; y++) for (int x = 0; x < W;) {
 		if (!left(x, y)) { x++; continue; }

@@ -90,7 +90,13 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 	// aliniate: fapt al Stratului 3 (semnalul „aliniate”: tijele aceleiași coloane a portativului); u servește doar ordinii
 	std::map<int, int> col;
 	for (size_t i = 0; i < in.signals.size(); i++) if (in.signals[i].kind == "aliniate") for (int sid : in.signals[i].stems) col[sid] = (int)i;
-	const auto aligned = [&](int s1, int s2) { auto a = col.find(s1), b = col.find(s2); return s1 >= 0 && s2 >= 0 && a != col.end() && b != col.end() && a->second == b->second; };
+	// (notele legate de aceeași grindă se cântă una după alta: sunt ale unei singure voci și niciodată același moment)
+	std::map<int, int> bg;
+	const std::function<int(int)> root = [&](int x) { const auto f = bg.find(x); return f == bg.end() || f->second == x ? x : root(f->second); };
+	std::map<int, int> firstOf; // grinda → prima ei tijă
+	for (const auto& t : in.stems) for (int b : t.beams) { const auto f = firstOf.emplace(b, t.id); if (!f.second) bg[root(t.id)] = root(f.first->second); }
+	const auto tied = [&](int s1, int s2) { return s1 >= 0 && s2 >= 0 && s1 != s2 && root(s1) == root(s2); };
+	const auto aligned = [&](int s1, int s2) { auto a = col.find(s1), b = col.find(s2); return !tied(s1, s2) && s1 >= 0 && s2 >= 0 && a != col.end() && b != col.end() && a->second == b->second; };
 	// fără-ordine: fapt al Stratului 3 (două note prea apropiate pe portativ ca mâna să fi scris o ordine între ele)
 	std::set<std::pair<int, int>> unordered;
 	for (const auto& g : in.signals) if (g.kind == "fără-ordine" && g.stems.size() == 2) unordered.insert({std::min(g.stems[0], g.stems[1]), std::max(g.stems[0], g.stems[1])});
@@ -187,6 +193,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			Rat t[4];
 			for (size_t a = 0; a < n; a++) for (int v = 0; v < 4; v++) if (mask[a] >> v & 1) { at[a * 4 + v] = t[v]; t[v] = t[v] + U[a].d; en[a * 4 + v] = t[v]; notes[v] += U[a].note; }
 			for (int v = 0; v < 4; v++) if (!(t[v] == Rat(0)) && (!(t[v] == T) || !notes[v])) return false;
+			for (size_t a = 0; a < n; a++) for (size_t b = a + 1; b < n; b++) if (tied(U[a].stem, U[b].stem) && !(mask[a] & mask[b])) return false;
 			for (size_t a = 0; a < n; a++) { int v1 = -1; for (int v = 0; v < 4; v++) if (mask[a] >> v & 1) { if (v1 >= 0 && !(at[a * 4 + v] == at[a * 4 + v1])) return false; v1 = v; } } // (pauza comună: același moment)
 			const auto order = [&](bool fwd) {
 				for (size_t a = 0; a < n; a++) for (size_t b = a + 1; b < n; b++) for (int va = 0; va < 4; va++) for (int vb = 0; vb < 4; vb++) {
