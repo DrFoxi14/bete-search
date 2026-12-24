@@ -21,7 +21,7 @@ namespace brain {
 namespace detail {
 
 namespace {
-constexpr double EPS = 1e-6, SAME = 0.7, BESIDE = 2; // în S: până la SAME capetele se suprapun (decalajul se plătește de aici încolo); pauza mai departe de BESIDE respectă ordinea
+constexpr double EPS = 1e-6, SAME = 0.7; // în S: până la SAME semnele se suprapun (decalajul se plătește de aici încolo)
 constexpr int SHARED = 3;                // vocile nescrise dincolo de care o așezare nu mai e o citire
 constexpr size_t LIMIT = 20000;          // pașii căutării (resursă, nu criteriu)
 }
@@ -49,13 +49,19 @@ double TimeFacts::offset(double d) { return d > 1e8 ? 0 : std::max(0.0, d - SAME
 // secunda și treapta comună a capetelor
 TimeGraph::TimeGraph(const TimeFacts& F, std::vector<TimeNode> v, bool mirror) : n(std::move(v)) {
 	const size_t N = n.size();
+	for (TimeNode& x : n) { // (locul unei note e al capetelor ei; tija stă de o parte ori de alta, după sens)
+		double sum = 0, k = 0;
+		for (int h : x.heads) if (const auto f = F.head.find(h); f != F.head.end()) { sum += f->second->u; k++; }
+		if (k) x.u = sum / k;
+	}
 	for (size_t i = 0; i < N; i++) ord.push_back(i);
-	std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return mirror ? n[a].u > n[b].u : n[a].u < n[b].u; });
+	std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return n[a].part != n[b].part ? n[a].part < n[b].part : mirror ? n[a].u > n[b].u : n[a].u < n[b].u; });
 	rel.assign(N * N, Rel());
 	for (size_t a = 0; a < N; a++) for (size_t b = 0; b < N; b++) if (a != b) {
 		Rel& r = rel[a * N + b];
 		const TimeNode &x = n[a], &y = n[b];
-		if (!x.note || !y.note) { r.col = EPS; r.loose = std::fabs(x.u - y.u) <= BESIDE; continue; }
+		if (x.part != y.part) continue; // (două bucăți ale aceleiași măsuri, scrise în locuri diferite: una după alta)
+		if (!x.note || !y.note) { r.col = EPS + TimeFacts::offset(std::fabs(x.u - y.u)); r.loose = r.col <= FORK; continue; } // (pauza stă în dreptul momentului ei, cât de decalată a scris-o mâna)
 		const auto p = F.beam.find(x.stem), q = F.beam.find(y.stem);
 		r.tied = x.stem >= 0 && y.stem >= 0 && p != F.beam.end() && q != F.beam.end() && p->second == q->second;
 		if (r.tied) continue;
@@ -70,8 +76,13 @@ TimeGraph::TimeGraph(const TimeFacts& F, std::vector<TimeNode> v, bool mirror) :
 			r.twice = r.twice || !pos || dp < 0.5;
 			r.second = r.second || (pos && dp <= 0.5);
 		}
-		if (r.col > 0 && !r.second) r.col *= 2; // (capetele care nu se ating n-au de ce să stea decalate)
-		r.loose = r.col >= 0;
+		// sensul tijei e vocea: două tije opuse pot fi oricând două voci ale aceluiași moment, cât de decalate le-a scris mâna
+		// (energia decalajului); pe același sens ar fi aceeași voce, iar capetele care nu se ating n-au de ce să stea decalate
+		double du = std::fabs(x.u - y.u);
+		for (int h : x.heads) for (int k : y.heads) if (F.head.count(h) && F.head.count(k)) du = std::min(du, std::fabs(F.head.at(h)->u - F.head.at(k)->u));
+		r.anti = r.col >= 0 ? r.col : x.stem >= 0 && y.stem >= 0 ? TimeFacts::offset(du) : -1;
+		if (r.col > 0 && !r.second) r.col *= 2;
+		r.loose = r.anti >= 0 && r.anti <= FORK;
 	}
 }
 
@@ -129,9 +140,12 @@ double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& di
 	// fluxul minim: fiecare semn duce cel puțin o voce, iar câte voci intră într-un moment, atâtea ies; se numără vocile în
 	// plus duse de note
 	const auto shares = [&] {
-		struct Edge { int64_t a, b; bool note; };
+		struct Edge { int64_t a, b; bool note; size_t by; int many; }; // (note egale una peste alta: un acord ori tot atâtea voci, `many`; decalate pe sensuri opuse: două voci)
 		std::vector<Edge> E;
-		for (size_t e = 0; e < N; e++) if (std::none_of(E.begin(), E.end(), [&](const Edge& x) { return x.note && note(e) && x.a == at[e] && x.b == end[e]; })) E.push_back({at[e], end[e], note(e)});
+		for (size_t e = 0; e < N; e++) {
+			const auto x = std::find_if(E.begin(), E.end(), [&](const Edge& y) { return y.note && note(e) && y.a == at[e] && y.b == end[e] && (dir[id[y.by]] == dir[id[e]] || R(y.by, e).col == 0); });
+			if (x == E.end()) E.push_back({at[e], end[e], note(e), e, 1}); else x->many++;
+		}
 		std::sort(E.begin(), E.end(), [](const Edge& x, const Edge& y) { return x.a < y.a || (x.a == y.a && !x.note && y.note); });
 		std::vector<int> f(E.size(), 0);
 		int low = SHARED + 1;
@@ -142,7 +156,7 @@ double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& di
 				if (left > 0) return;
 				if (i) { left = 0; for (size_t q = 0; q < i; q++) if (E[q].b == E[i].a) left += f[q]; }
 			}
-			for (int v = 1; v <= (left < 0 ? 3 : left); v++) { f[i] = v; flow(i + 1, left < 0 ? -1 : left - v, c + (E[i].note ? v - 1 : 0)); }
+			for (int v = 1; v <= (left < 0 ? 3 : left); v++) { f[i] = v; flow(i + 1, left < 0 ? -1 : left - v, c + (E[i].note ? std::max(0, v - E[i].many) : 0)); }
 		};
 		flow(0, -1, 0);
 		return low > SHARED ? -1 : low;
@@ -164,10 +178,11 @@ double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& di
 			double w = 1e9;
 			for (size_t e = 0; e < i; e++) if (col[e] == c) {
 				const Rel& r = R(e, i);
-				const bool same = note(e) && note(i) && dir[id[e]] == dir[id[i]];
+				const bool both = note(e) && note(i), same = both && dir[id[e]] == dir[id[i]];
+				const double z = both && !same && !r.tied ? r.anti : r.col;
 				if (r.col == 0) fact = true;
-				no = no || r.col < 0 || (same && (r.twice || (r.col > 0 && !r.second)));
-				w = std::min(w, r.col);
+				no = no || z < 0 || (same && (r.twice || (r.col > 0 && !r.second)));
+				w = std::min(w, z);
 			}
 			if (fact && no) return;
 			if (fact) must = c;

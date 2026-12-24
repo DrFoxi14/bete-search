@@ -93,7 +93,7 @@ struct IStem {
 	int flagAlt = -1;                 // (Valul 1) alternatives[] cu source "steag": beamCount-ul citirii cu steaguri (−1 = niciuna)
 	int dots = 0;                     // (engine2) punctele de prelungire FAPT ale tijei (cerneala clară în slotul capului): × (2 − 2^−dots)
 };
-struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; int chord = -1; bool sure = false; }; // pos: treapta pe portativ (opțională); chord: capul fără tijă al cărui acord îl completează
+struct IHead { int id = 0, staff = 0; double u = 0; bool hollow = false; std::vector<int> stems; bool altFill = false; bool hasPos = false; double pos = 0; int chord = -1; double lack = 0; }; // pos: treapta pe portativ (opțională); chord: capul fără tijă al cărui acord îl completează
 // (2f′, H5) citire-concurentă: simbolul pe care Stratul 3 îl vede ca alternativă a obiectului cap + tijă — clasa și
 // faptele lui de formă (NICIO durată: duratele le dă Stratul 4, în measures.cpp)
 struct IAltSymbol { std::string cls, shape; int hooks = 0; };   // cls: pauză | alterație | cheie; shape (pauză): bloc-așezat | zigzag | cârlig (hooks ≥ 1)
@@ -338,7 +338,7 @@ void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
 // (timegraph.cpp) graful de timp: evenimentele cu durate date, fiecare pe un lanț complet 0 → T, în ordinea coloanelor
-struct TimeNode { double u = 0; bool note = false; int stem = -1; std::vector<int> heads; };
+struct TimeNode { double u = 0; bool note = false; int stem = -1, part = 0; std::vector<int> heads; }; // part: bucata măsurii (anacruza și finalul)
 struct TimeFacts {
 	std::map<int, const IHead*> head;
 	std::map<int, int> col, beam;             // tija → coloana ei (semnalul „aliniate”), respectiv grupa ei de grinzi
@@ -355,7 +355,7 @@ public:
 	// socotite simultane; d = duratele nodurilor (0 = absent), dir = sensurile tijelor
 	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, double cap = 1e9) const;
 private:
-	struct Rel { double col = -1; bool tied = false, twice = false, second = false, loose = false; };
+	struct Rel { double col = -1, anti = -1; bool tied = false, twice = false, second = false, loose = false; };
 	std::vector<TimeNode> n;
 	std::vector<size_t> ord;
 	std::vector<Rel> rel;

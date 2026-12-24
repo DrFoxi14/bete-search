@@ -24,7 +24,7 @@ constexpr double NEAR = 2;                             // în S: capetele alătu
 constexpr size_t STEPS = 3000000, CHECKS = 4000;
 
 struct Opt { double c = 0; Rat d; int dir = 0, l = 0, r = 0; };                     // d = 0: obiectul nu e un semn de ritm; l, r: nivelurile de grindă spre tija din stânga și spre cea din dreapta
-struct Obj { int ev = -1, cand = -1; bool note = false; double u = 0, pos = 2; std::vector<std::pair<int, int>> items; std::vector<double> left; std::vector<Opt> o; }; // ev = −1: cerneală necitită ori (cand ≥ 0) notă candidată; left: costul fiecărei bucăți (items) lăsate neexplicate
+struct Obj { int ev = -1, cand = -1, part = 0; bool note = false; double u = 0, pos = 2; std::vector<std::pair<int, int>> items; std::vector<double> left; std::vector<Opt> o; }; // ev = −1: cerneală necitită ori (cand ≥ 0) notă candidată; left: costul fiecărei bucăți (items) lăsate neexplicate
 
 struct Best { bool found = false, incomplete = false; double c1 = 0, c2 = 0, low = 1e9; std::vector<Opt> pick; std::vector<uint8_t> held; std::string how; }; // held: cerneala semnului e a unei note candidate din citire
 
@@ -65,6 +65,11 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		const auto a = restValues.find(e.vars[0]), b = restValues.find(e.vars[1]);
 		if (a != restValues.end() && b != restValues.end() && a->second.size() == 1 && b->second.size() == 1) rest[e.vars[0]] = *a->second.begin() + 2 * *b->second.begin();
 	}
+	std::set<int> common; // grupele de pauze ale paginii (cel puțin trei semne, măcar unul în portativ): forma e a unei pauze oriunde ar sta — vocile o împing afară
+	{
+		std::map<int, std::pair<int, int>> k;
+		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && e.hasPos) { auto& q = k[e.vars[0]]; q.first++; q.second += e.pos >= 0 && e.pos <= 4; if (q.first >= 3 && q.second) common.insert(e.vars[0]); }
+	}
 
 	const auto barU = [&](int id, int staff) { for (const auto& b : in.bars) if (b.id == id) for (const auto& u : b.u) if (u.first == staff) return u.second; return 1e18; };
 	const auto inGroup = [&](int stem) {
@@ -103,9 +108,9 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 				else if (r != rest.end()) b.o = {{0, restD[r->second], 0}, {2, Rat(0)}};
 				else { // (forma din portativ e cerneală care cere o explicație: „nimic” o lasă neexplicată; în afara lui e mai degrabă o literă, un ornament)
 					b.o = {{in5 ? NONE : 0, Rat(0)}};
-					for (const Rat& d : restD) b.o.push_back({in5 ? 0 : ALT + 1, d});
+					for (const Rat& d : restD) b.o.push_back({in5 ? 0 : common.count(e.vars[0]) ? ALT : ALT + 1, d});
 				}
-			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {!e.heads.empty() && hd.count(e.heads[0]) && hd.at(e.heads[0])->sure ? LIMIT + VOICES + 1 : 0, Rat(0)}}; // (capul fără tijă: nota întreagă, ori bucla altui semn — bemol, cifră)
+			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{!e.heads.empty() && hd.count(e.heads[0]) ? hd.at(e.heads[0])->lack : 0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {0, Rat(0)}}; // (capul fără tijă: nota întreagă, cu liniile ei suplimentare, ori bucla altui semn — bemol, cifră, literă)
 			else if (e.readable && e.single) b.o = {{0, e.dur, e.dir}};
 			else return false;
 			O.push_back(b);
@@ -170,7 +175,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		}
 		size_t checks = 0;
 		std::vector<TimeNode> node;
-		for (const Obj& b : O) node.push_back({b.u, b.note || (b.ev >= 0 && o.events[(size_t)b.ev].kind != "pauză"), stemId(b), b.cand >= 0 ? in.synth.cand[(size_t)b.cand].stem.heads : b.ev >= 0 ? o.events[(size_t)b.ev].heads : std::vector<int>()}); // (și capul gol fără tijă e notă: nota întreagă)
+		for (const Obj& b : O) node.push_back({b.u, b.note || (b.ev >= 0 && o.events[(size_t)b.ev].kind != "pauză"), stemId(b), b.part, b.cand >= 0 ? in.synth.cand[(size_t)b.cand].stem.heads : b.ev >= 0 ? o.events[(size_t)b.ev].heads : std::vector<int>()}); // (și capul gol fără tijă e notă: nota întreagă)
 		const TimeGraph G(F, node);
 		// o citire e validă dacă semnele ei formează un graf de timp 0 → T (timegraph.cpp)
 		const auto valid = [&](const std::vector<uint8_t>& ix, std::string& how, double cap) { // < 0, ori energia structurii
@@ -274,7 +279,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		std::vector<Obj> O;
 		std::vector<size_t> part{0};
 		double base = 0;
-		for (Measure* m : ms) { if (!objects(*m, O, base)) return; part.push_back(O.size()); }
+		for (Measure* m : ms) { if (!objects(*m, O, base)) return; for (size_t i = part.back(); i < O.size(); i++) O[i].part = (int)part.size(); part.push_back(O.size()); }
 		Best B;
 		try { B = search(O); } catch (const Overflow&) { return; }
 		if (ms.size() == 1) ms[0]->fit = B.low + base;

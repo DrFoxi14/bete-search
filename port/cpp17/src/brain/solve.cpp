@@ -91,7 +91,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 		const TimeFacts F(in);
 		std::vector<TimeNode> n;
 		std::vector<int> dir;
-		for (int id : m.events) { const Event& e = o.events[(size_t)id]; n.push_back({e.u, e.kind == "notă", e.stem, e.heads}); dir.push_back(e.dir); }
+		for (int id : m.events) { const Event& e = o.events[(size_t)id]; n.push_back({e.u, e.kind == "notă", e.stem, 0, e.heads}); dir.push_back(e.dir); }
 		const TimeGraph fwd(F, n), back(F, n, true);
 		for (uint32_t beta = 0; beta < (1u << nv); beta++) {
 			bool ok = true;

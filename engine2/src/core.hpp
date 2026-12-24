@@ -134,7 +134,7 @@ struct Page {
 	Fv edge;      // marginea cernelii în fiecare punct: jumătate din vârful local al lui I, deasupra granulației paginii
 	Fv I, src;    // cerneala continuă, la densitatea de lucru; aceeași, pe pixelii imaginii primite
 	Mask ink, inkNL, pure, closed, rendered, read, says; // read: clasa cernelii rămase (C_*); says: clasa pe care i-o dă alfabetul scribului
-	std::vector<Offer> offers, parked; // parked: notele scoase ca întoarse; revin dacă nimic mai bun nu se propune în locul lor
+	std::vector<Offer> offers, rivals, parked; // rivals: altă notă pe o tijă citită (st.as), e / none = energia ei / a celei citite; parked: notele scoase ca întoarse; revin dacă nimic mai bun nu se propune în locul lor
 	std::vector<double> turned; // pe tijă fără grindă: cu cât costă mai puțin nota întoarsă (capul la celălalt capăt) decât cea citită
 	U16 vr, hr;
 	Fv dc, ori, coh;
