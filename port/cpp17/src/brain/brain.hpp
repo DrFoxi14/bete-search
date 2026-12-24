@@ -69,6 +69,7 @@
 //                         niciodată „dovedit”.
 #pragma once
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -144,9 +145,10 @@ struct IFit { int dir = 0, k = 0; double c = 0; };
 // ICand: nota candidată — o tijă marcată „candidate” în contract (cu capul ei), pe care o vede doar solverul; items = cerneala
 // ei (sursă, id), din care un semn citit altfel (pauza, elementul neexplicat) nu mai poate exista odată cu ea
 struct IReads { std::vector<IFit> r; double foot = 1e9, alt = 0, dot0 = 0, dot1 = 0, none = 0, full = 0, hollow = 0; int level = 0; bool fill = false; };
-struct ICand { IStem stem; IHead head; IReads e; std::vector<std::pair<int, int>> items; std::vector<int> near; }; // near: tijele din coloana ei (fapt al producătorului)
+struct ICand { IStem stem; IHead head; IReads e; std::vector<std::pair<int, int>> items; std::vector<double> left; }; // left: cât costă fiecare bucată a ei lăsată neexplicată
 struct IGap { int a = -1, b = -1; double e[25] = {}; };
-struct ISynth { std::vector<ICand> cand; std::map<int, IReads> stems; std::vector<IGap> gaps; std::map<std::pair<int, int>, double> ink; };
+// rivals: perechi de tije (candidate ori citite) care sunt aceeași trăsătură: cel mult una e notă
+struct ISynth { std::vector<ICand> cand; std::map<int, IReads> stems; std::vector<IGap> gaps; std::set<std::pair<int, int>> rivals; std::map<std::pair<int, int>, double> ink, inkU; };
 struct In {
 	bool hasSynth = false;
 	ISynth synth;
@@ -179,6 +181,8 @@ struct Meter {
 	std::vector<int> witnesses;                         // (consistență) măsurile închise care îl dau
 	std::vector<std::pair<Rat, std::vector<int>>> totals; // (necunoscut, inconsistent) totalurile posibile și măsurile care le pot da
 	std::vector<Rat> candidates;                        // (necunoscut, metru-ambiguu) totalurile comune tuturor măsurilor
+	std::vector<int> scope;                             // măsurile în care e valabil metrul (gol = toate): doar ele votează grupele de pauze
+	bool covers(int id) const { return scope.empty() || std::find(scope.begin(), scope.end(), id) != scope.end(); }
 	std::vector<MeterSegment> segments;                 // (consistență, D-L2 b) segmentele metrului dedus, pe portative, în ordinea barelor
 };
 // absent / null → necunoscut (de dedus); "n/d" cu n, d întregi pozitivi → cerere; altfel eroare explicită
@@ -284,6 +288,7 @@ struct Measure {
 	// multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
 	std::string tupletForbidden;
 	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
+	double fit = 1e9;                                       // (sinteza) energia celei mai ieftine citiri care umple T, peste citirea liberă
 	int segment = -1;                                       // (D-L2 b) segmentul metrului dedus (indice în Meter::segments), −1 = fără T dedus
 	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
 	bool hasReal = false; Rat real;                         // totalul REAL al soluției unice (cu tupletele implicite), dacă există
@@ -332,8 +337,29 @@ void buildMeasures(const In& in, Out& o, const Meter& meter);
 void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
-// (solve.cpp) evenimentele cu durate date umplu măsura prin simultaneitate (acord pe tije separate, două ori k voci)?
-bool voicesFill(const In& in, Out& o, Measure& m, const Rat& T);
+// (timegraph.cpp) graful de timp: evenimentele cu durate date, fiecare pe un lanț complet 0 → T, în ordinea coloanelor
+struct TimeNode { double u = 0; bool note = false; int stem = -1; std::vector<int> heads; };
+struct TimeFacts {
+	std::map<int, const IHead*> head;
+	std::map<int, int> col, beam;             // tija → coloana ei (semnalul „aliniate”), respectiv grupa ei de grinzi
+	std::map<std::pair<int, int>, double> near; // tije cu capetele alăturate, fără ordine scrisă → energia decalajului
+	explicit TimeFacts(const In& in);
+	static double offset(double d);
+};
+constexpr double FORK = 2;                    // energia unei voci care apare ori dispare fără pauză scrisă (o notă duce două voci)
+int64_t ticks(const Rat& d);                  // durata în 1/1024 de pătrime; −1 dacă nu încape exact
+class TimeGraph {
+public:
+	TimeGraph(const TimeFacts& F, std::vector<TimeNode> n, bool mirror = false);
+	// < 0 = nicio așezare validă; altfel energia structurii: FORK pentru fiecare voce nescrisă + decalajele capetelor
+	// socotite simultane; d = duratele nodurilor (0 = absent), dir = sensurile tijelor
+	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, double cap = 1e9) const;
+private:
+	struct Rel { double col = -1; bool tied = false, twice = false, second = false, loose = false; };
+	std::vector<TimeNode> n;
+	std::vector<size_t> ord;
+	std::vector<Rel> rel;
+};
 // regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă
 // p/q → durata reală 2^⌊log₂p⌋/q; false dacă grupa e
 // deja binară (p putere a lui 2) sau suma nu e diadică

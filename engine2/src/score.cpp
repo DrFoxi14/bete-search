@@ -33,8 +33,8 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 			if (px < 0 || py < 0 || px >= W || py >= H) continue;
 			const size_t i = (size_t)py * W + px;
 			if (P.I[i] <= 0 || P.pure[i] || (lab[i] && freeInk[(size_t)lab[i]] && std::find(own[(size_t)s].begin(), own[(size_t)s].end(), lab[i]) == own[(size_t)s].end())) continue; // (cerneala altui semn; cea lipită de tijă ori din care e făcută nota candidată e a ei)
-			const int r = P.rendered[i], w0 = P.owner[i];
-			if ((r == R_STEM && w0 != s) || r == R_BEAM || r == R_BAR || (r == R_HEAD && P.heads[(size_t)w0].stem != s)) continue;
+			const int r = P.rendered[i], w0 = P.owner[i] == P.stems[(size_t)s].as && P.rendered[i] == R_STEM ? s : P.owner[i];
+			if ((r == R_STEM && w0 != s) || r == R_BEAM || r == R_BAR || (r == R_HEAD && P.heads[(size_t)w0].stem != s && P.heads[(size_t)w0].stem != P.stems[(size_t)s].as)) continue;
 			const int ct = (int)((t + S * 1.25) / S * CELL), cx = (int)((x + S * NX / 12.0) / S * CELL);
 			if (ct >= 0 && cx >= 0 && ct < NT && cx < NX) cnt[(size_t)(ct * NX + cx)] += P.I[i];
 		}
@@ -57,6 +57,36 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		const Pt a = t.dir > 0 ? t.tip : t.root, b = t.dir > 0 ? t.root : t.tip;
 		pt[(size_t)s] = {patch(s, a, b, 1), patch(s, a, b, 1), patch(s, b, a, 1), patch(s, b, a, -1)};
 		label[(size_t)s].dir = t.dir; label[(size_t)s].flags = std::min(3, flagN[(size_t)s]);
+	});
+	// capul desprins: aceeași notă, cu capul adus la locul obișnuit al scribului (mediana paginii); drumul lui se plătește
+	Pt place;
+	{
+		std::vector<double> a, b;
+		for (int s = 0; s < anchors; s++) if (const Stem& t = P.stems[(size_t)s]; t.heads.size() == 1) { const Pt u = (t.tip - t.root) * (1 / norm(t.tip - t.root)), v = P.heads[(size_t)t.heads[0]].c - t.root; a.push_back(dot(v, u)); b.push_back(dot(v, P.d0) * -t.dir); }
+		if (a.size()) place = {median(a), median(b)};
+	}
+	std::vector<Patch> moved((size_t)n);
+	std::vector<double> way((size_t)n, 1e9);
+	par(n, [&](int s) {
+		const Stem& t = P.stems[(size_t)s];
+		if (!t.far) return;
+		const Pt u = (t.tip - t.root) * (1 / norm(t.tip - t.root)), d = P.d0 * -t.dir, at = t.root + u * place.x + d * place.y, by = at - t.head;
+		std::array<double, NC> cnt{};
+		for (int y = std::max(0, (int)(t.head.y - 1.5 * S)); y <= std::min(H - 1, (int)(t.head.y + 1.5 * S)); y++) for (int x = std::max(0, (int)(t.head.x - 1.5 * S)); x <= std::min(W - 1, (int)(t.head.x + 1.5 * S)); x++) {
+			const size_t i = (size_t)y * W + x;
+			if (lab[i] != t.far) continue;
+			const Pt q = Pt{(double)x, (double)y} + by - t.root;
+			const int ct = (int)std::floor((dot(q, u) + S * 1.25) / S * CELL), cx = (int)std::floor((dot(q, d) + S * NX / 12.0) / S * CELL);
+			if (ct >= 0 && cx >= 0 && ct < NT && cx < NX) cnt[(size_t)(ct * NX + cx)] += P.I[i];
+		}
+		Patch p = pt[(size_t)s][t.dir > 0 ? 3 : 1];
+		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) { // (sub rădăcină rămâne doar capul)
+			uint8_t& c = p.on[(size_t)(ct * NX + cx)];
+			if (ct < (int)(1.25 * CELL)) c = 0;
+			c = (uint8_t)std::min(255.0, c + 255 * cnt[(size_t)(ct * NX + cx)] / std::pow(S / CELL, 2));
+		}
+		p.finish(); p.src = s;
+		moved[(size_t)s] = p; way[(size_t)s] = norm(by) / S;
 	});
 	// steagul de rezervă, când pagina nu are exemplare: o trăsătură de pix care pleacă din vârf și atârnă (dreaptă ori cârlig)
 	std::vector<std::vector<Patch>> spare(5);
@@ -145,11 +175,11 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 			if (!beamed[(size_t)s] && (l.flags || bare(tip(s, l.dir)))) font[(size_t)l.flags + 1].push_back(&tip(s, l.dir));
 		}
 		out.stems.assign((size_t)n, {});
-		bool moved = false;
+		bool again = false;
 		par(n, [&](int s) {
 			auto& o = out.stems[(size_t)s];
 			for (int dir : {1, -1}) {
-				const double r = std::min(cost(root(s, dir), 0, s), dir == P.stems[(size_t)s].dir && plainHead[(size_t)s] == 0 ? self[(size_t)s] : 1e9);
+				const double r = std::min(std::min(cost(root(s, dir), 0, s), way[(size_t)s] < 1e8 && dir == P.stems[(size_t)s].dir ? way[(size_t)s] + cost(moved[(size_t)s], 0, s) : 1e9), dir == P.stems[(size_t)s].dir && plainHead[(size_t)s] == 0 ? self[(size_t)s] : 1e9);
 				for (int k = 0; k <= 3; k++) o.push_back({dir, k, r, cost(tip(s, dir), (size_t)k + 1, s)});
 			}
 		});
@@ -160,9 +190,9 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 			double cur = 1e9;
 			Fit& l = label[(size_t)s];
 			for (const Fit& f : o) if (f.dir == l.dir && f.flags == l.flags) cur = f.root + f.tip;
-			if (s < anchors && cur - b.root - b.tip > 0.5) { l = b; moved = true; }
+			if (s < anchors && cur - b.root - b.tip > 0.5) { l = b; again = true; }
 		}
-		if (!moved) break;
+		if (!again) break;
 	}
 	return out;
 }

@@ -84,7 +84,7 @@ struct Staff {
 struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
 struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
-struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; }; // dir +1: capetele jos (tija în sus)
+struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; int as = -1, far = 0; Pt head; }; // dir +1: capetele jos (tija în sus); as: altă notă pe aceeași tijă; far: componenta capului desprins, cu centrul în head
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
 struct Bar { Seg s; double att = 0; };
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar

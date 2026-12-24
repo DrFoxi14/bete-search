@@ -81,9 +81,13 @@ In fromJSON(const JV& G) {
 		if (sy->get("cand")) for (const JV& t : arrOf(*sy, "cand", w).a) {
 			ICand c; c.stem.id = intOf(t, "id", w); c.e = reads(t);
 			if (c.e.r.empty()) bad(w + ".cand[] trebuie să aibă cel puțin o citire r");
-			for (const JV& q : arrOf(t, "items", w).a) { if (q.kind != JV::Arr || q.a.size() != 2) bad(w + ".cand[].items trebuie să aibă [trăsătură, id]"); c.items.push_back({toInt(q.a[0], w) ? U_STROKE : U_MASS, toInt(q.a[1], w)}); }
-			c.near = intsOf(t, "near", w);
+			for (const JV& q : arrOf(t, "items", w).a) { if (q.kind != JV::Arr || (q.a.size() != 2 && q.a.size() != 3)) bad(w + ".cand[].items trebuie să aibă [trăsătură, id, costul ei neexplicată]"); c.left.push_back(q.a.size() == 3 ? num(q.a[2]) : 0); c.items.push_back({toInt(q.a[0], w) ? U_STROKE : U_MASS, toInt(q.a[1], w)}); }
 			in.synth.cand.push_back(std::move(c));
+		}
+		if (sy->get("rivals")) for (const JV& t : arrOf(*sy, "rivals", w).a) {
+			if (t.kind != JV::Arr || t.a.size() != 2) bad(w + ".rivals[] trebuie să fie [tijă, tijă]");
+			const int a = toInt(t.a[0], w), b = toInt(t.a[1], w);
+			in.synth.rivals.insert({std::min(a, b), std::max(a, b)});
 		}
 		if (sy->get("gaps")) for (const JV& t : arrOf(*sy, "gaps", w).a) {
 			if (t.kind != JV::Arr || t.a.size() != 3 || t.a[2].kind != JV::Arr || t.a[2].a.size() != 25) bad(w + ".gaps[] trebuie să fie [tijă, tijă, 25 de energii]");
@@ -92,7 +96,8 @@ In fromJSON(const JV& G) {
 			in.synth.gaps.push_back(g);
 		}
 		for (const JV& t : arrOf(*sy, "ink", w).a) {
-			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".ink trebuie să aibă [trăsătură, id, cost]");
+			if (t.kind != JV::Arr || t.a.size() < 3 || t.a.size() > 4) bad(w + ".ink trebuie să aibă [trăsătură, id, cost, locul u]");
+			if (t.a.size() == 4 && t.a[3].kind == JV::Num) in.synth.inkU[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = t.a[3].n;
 			in.synth.ink[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = t.a[2].kind == JV::Num && t.a[2].n == -1 ? -1 : num(t.a[2]); // (−1: sigur un semn de ritm necitit)
 		}
 	}
@@ -350,7 +355,7 @@ In fromJSON(const JV& G) {
 			const JV& al = need(s, "alternative", w);
 			const std::string wa = w + ".alternative";
 			const JV& c = need(al, "class", wa);
-			if (c.kind != JV::Str || (c.s != "pauză" && c.s != "alterație" && c.s != "cheie" && c.s != "ornament" && c.s != "necitit")) bad(wa + ".class trebuie să fie \"pauză\", \"alterație\", \"cheie\", \"ornament\" sau \"necitit\"");
+			if (c.kind != JV::Str || (c.s != "pauză" && c.s != "alterație" && c.s != "cheie")) bad(wa + ".class trebuie să fie \"pauză\", \"alterație\" sau \"cheie\"");
 			o.alt.cls = c.s;
 			if (c.s == "pauză") {
 				if (o.stems.size() != 1) bad(w + ": o pauză concurentă numește exact o tijă (un simbol = un eveniment)");
