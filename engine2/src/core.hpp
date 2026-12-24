@@ -2,6 +2,7 @@
    C++17, numai biblioteca standard. Nicio scheletizare: motorul lucrează pe cerneala reală (pixeli, distanțe, momente).
    Toate mărimile sunt relative la S (spațierea portativului) și la parametrii scribului măsurați pe pagină. */
 #pragma once
+#include <array>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -88,15 +89,53 @@ struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vecto
 struct Bar { Seg s; double att = 0; };
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar
 
+enum { C_NONE, C_HEAD, C_FLAG, C_DOT, C_REST, C_SIGN, C_ARC, C_OTHER, C_N }; // clasa cernelii rămase, după citirea contractului
 enum { R_ROW = 1, R_STEM = 2, R_HEAD = 3, R_BEAM = 4, R_BAR = 5 }; // clasa pixelului redesenat
 
+// tiparul de comparat al unui semn: X × T celule, cerneala medie a fiecăreia 0 … 255, cu cele 9 așezări la ± o celulă și câmpul
+// de distanță al fiecăreia, trunchiat la τ = 3 celule (≈ grosimea a două penițe); cerneala parțială e o distanță parțială
+template <int X, int T> struct Raster {
+	static constexpr double TAU = 3;
+	using Cells = std::array<uint8_t, (size_t)(X * T)>;
+	Cells on{};
+	std::array<Cells, 9> mv{}, near{};
+	void finish() {
+		for (int k = 0; k < 9; k++) {
+			Cells &m = mv[(size_t)k], &o = near[(size_t)k];
+			const int st = k / 3 - 1, sx = k % 3 - 1, R = (int)TAU;
+			m.fill(0); o.fill(255);
+			for (int t = std::max(0, st); t < std::min(T, T + st); t++) for (int x = std::max(0, sx); x < std::min(X, X + sx); x++) m[(size_t)(t * X + x)] = on[(size_t)((t - st) * X + x - sx)];
+			for (int t = 0; t < T; t++) for (int x = 0; x < X; x++) if (const int v = m[(size_t)(t * X + x)]) for (int dt = -R; dt <= R; dt++) for (int dx = -R; dx <= R; dx++) {
+				if (t + dt < 0 || x + dx < 0 || t + dt >= T || x + dx >= X) continue;
+				uint8_t& z = o[(size_t)((t + dt) * X + x + dx)];
+				z = (uint8_t)std::min((int)z, 255 - (int)(v * std::max(0.0, 1 - std::sqrt(dt * dt + dx * dx) / TAU)));
+			}
+		}
+	}
+	// energia Chamfer în ambele sensuri, în celule, la cea mai bună așezare: cerneala neexplicată + cerneala inventată
+	double gap(const Raster& R) const {
+		uint32_t best = UINT32_MAX;
+		const uint8_t *i = on.data(), *f = near[4].data();
+		for (size_t k = 0; k < 9; k++) {
+			const uint8_t *r = R.mv[k].data(), *g = R.near[k].data();
+			uint32_t e = 0;
+			for (int c = 0; c < X * T; c++) e += (uint32_t)i[c] * g[c] + (uint32_t)r[c] * f[c];
+			best = std::min(best, e);
+		}
+		return best / (255.0 * 255.0);
+	}
+};
+
+struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
 struct Page {
 	int W = 0, H = 0, srcW = 0, srcH = 0;
 	double k = 1; // eșantioane ale câmpului pe un pixel al imaginii primite
 	double noise = 0; // σ a granulației hârtiei, din contrastul cernelii
 	Fv edge;      // marginea cernelii în fiecare punct: jumătate din vârful local al lui I, deasupra granulației paginii
 	Fv I, src;    // cerneala continuă, la densitatea de lucru; aceeași, pe pixelii imaginii primite
-	Mask ink, inkNL, pure, closed, rendered;
+	Mask ink, inkNL, pure, closed, rendered, read, says; // read: clasa cernelii rămase (C_*); says: clasa pe care i-o dă alfabetul scribului
+	std::vector<Offer> offers, parked; // parked: notele scoase ca întoarse; revin dacă nimic mai bun nu se propune în locul lor
+	std::vector<double> turned; // pe tijă fără grindă: cu cât costă mai puțin nota întoarsă (capul la celălalt capăt) decât cea citită
 	U16 vr, hr;
 	Fv dc, ori, coh;
 	Calib cal;
@@ -267,6 +306,8 @@ struct Gap { int a = -1, b = -1; double e[5][5]; }; // energia cernelii dintre d
 struct Synth { std::vector<std::vector<Fit>> stems; std::vector<double> none; };
 Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors, const std::vector<std::vector<int>>& own);
 std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<Stem>& stems, const std::vector<std::pair<int, int>>& pairs);
+void censusBeams(Page& P);
+int closeLoop(Page& P, int pass); // semnele propuse de cerneala neexplicată; întoarce câte au intrat
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 } // namespace e2

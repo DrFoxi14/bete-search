@@ -74,7 +74,8 @@ int main(int argc, char** argv) {
 	}
 	renderSubtract(P);
 	P.ms.push_back({"render", clk.lap()});
-	const std::string G = P.staves.empty() ? "null" : contractJSON(P);
+	std::string G = P.staves.empty() ? "null" : contractJSON(P);
+	for (int it = 0; it < 3 && !P.staves.empty(); it++) { const int in = closeLoop(P, it); if (it && !in) break; if (in) findSigns(P); renderSubtract(P); G = contractJSON(P); }
 	P.ms.push_back({"contract", clk.lap()});
 	P.ms.push_back({"total", all.lap()});
 

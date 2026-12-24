@@ -290,11 +290,11 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 		try { B = search(*ms[0], O); } catch (const Overflow&) { return; }
 		if (!B.found || B.incomplete) return;
 		const bool voices = B.how == "voci";
-		if (B.c2 < B.c1 + (voices ? VOICES : MARGIN) || (voices && (B.c1 > MARGIN / 4 || ms.size() > 1))) return;
+		if (B.c2 < B.c1 + (voices ? VOICES : MARGIN) || (voices && ms.size() > 1)) return;
 		for (size_t i = 0; i < O.size(); i++) {
-			if (voices && O[i].ev < 0 && O[i].cand < 0) return; // (nici cerneală rămasă)
 			const bool none = B.pick[i].d == Rat(0);
-			if (none && voices && O[i].note && O[i].cand < 0) return; // (vocile dau mai multă libertate decât o singură voce: acolo nu se aruncă nicio notă citită)
+			// (metrul doar încercat: o pauză posibilă din portativ n-are încă durată — aruncată, orice metru s-ar potrivi)
+			if (none && o.meter.tried && O[i].ev >= 0 && !O[i].note && !O[i].need && O[i].pos >= 0 && O[i].pos <= 4) return;
 			if (!none && O[i].cand < 0 && (O[i].ev < 0 || (!O[i].note && o.events[(size_t)O[i].ev].vars.size() == 2 && !rest.count(o.events[(size_t)O[i].ev].vars[0])))) return; // (un semn necitit, ori o pauză a cărei grupă n-are durată hotărâtă pe pagină)
 		}
 		std::vector<Rat> sum(ms.size(), Rat(0));

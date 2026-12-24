@@ -5,7 +5,6 @@
    deformabile de rezervă; grinzile, ca benzi libere între vârfurile a două tije vecine, cu orice număr de niveluri întregi și
    de cârlige la fiecare capăt. Nimic nu se decide aici: Stratul 4 caută peste toată măsura citirea validă cea mai ieftină. */
 #include "core.hpp"
-#include <array>
 
 namespace e2 {
 
@@ -13,41 +12,8 @@ namespace {
 
 constexpr int NT = 18, NX = 22, CELL = 6; // peticul: 3 S de-a lungul tijei × 3⅔ S de-a curmezișul, S/6 pe celulă
 constexpr int NC = NT * NX;
-using Cells = std::array<uint8_t, NC>; // cerneala medie a fiecărei celule, 0 … 255
-struct Patch { Cells on{}; std::array<Cells, 9> mv{}, near{}; int src = -1; }; // mv: așezările la ± o celulă; near: distanța până la cerneala lor, trunchiată la τ
+struct Patch : Raster<NX, NT> { int src = -1; };
 constexpr double BAND = 0.3; // o bandă în plus: explicația mai simplă câștigă la cerneală egal explicată
-constexpr double TAU = 3; // în celule: ≈ grosimea a două penițe
-
-Cells shift(const Cells& b, int dt, int dx) {
-	Cells o{};
-	for (int t = std::max(0, dt); t < std::min(NT, NT + dt); t++) for (int x = std::max(0, dx); x < std::min(NX, NX + dx); x++) o[(size_t)(t * NX + x)] = b[(size_t)((t - dt) * NX + x - dx)];
-	return o;
-}
-// câmpul de distanță al unui petic: min(1, d / τ), 0 … 255; cerneala parțială a unei celule e o distanță parțială
-Cells reach(const Cells& b) {
-	Cells o;
-	o.fill(255);
-	const int R = (int)TAU;
-	for (int t = 0; t < NT; t++) for (int x = 0; x < NX; x++) if (const int v = b[(size_t)(t * NX + x)]) for (int dt = -R; dt <= R; dt++) for (int dx = -R; dx <= R; dx++) {
-		if (t + dt < 0 || x + dx < 0 || t + dt >= NT || x + dx >= NX) continue;
-		uint8_t& z = o[(size_t)((t + dt) * NX + x + dx)];
-		z = (uint8_t)std::min((int)z, 255 - (int)(v * std::max(0.0, 1 - std::sqrt(dt * dt + dx * dx) / TAU)));
-	}
-	return o;
-}
-void finish(Patch& p) { for (int k = 0; k < 9; k++) { p.mv[(size_t)k] = shift(p.on, k / 3 - 1, k % 3 - 1); p.near[(size_t)k] = reach(p.mv[(size_t)k]); } }
-// energia în celule, la cea mai bună așezare: cerneala neexplicată + cerneala inventată
-double gap(const Patch& I, const Patch& R) {
-	uint32_t best = UINT32_MAX;
-	const uint8_t *i = I.on.data(), *f = I.near[4].data();
-	for (int k = 0; k < 9; k++) {
-		const uint8_t *r = R.mv[(size_t)k].data(), *g = R.near[(size_t)k].data();
-		uint32_t e = 0;
-		for (int c = 0; c < NC; c++) e += (uint32_t)i[c] * g[c] + (uint32_t)r[c] * f[c];
-		best = std::min(best, e);
-	}
-	return best / (255.0 * 255.0);
-}
 
 } // namespace
 
@@ -75,10 +41,10 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		const double full = std::pow(S / CELL / st, 2);
 		Patch p;
 		for (size_t c = 0; c < cnt.size(); c++) p.on[c] = (uint8_t)std::lround(255 * std::min(1.0, cnt[c] / full));
-		finish(p); p.src = s;
+		p.finish(); p.src = s;
 		return p;
 	};
-	auto diff = [&](const Patch& I, const Patch& R) { return gap(I, R) / unit; };
+	auto diff = [&](const Patch& I, const Patch& R) { return I.gap(R) / unit; };
 	// peticele tuturor tijelor, în ambele roluri; ancorele: citirea detecției
 	const int n = (int)P.stems.size();
 	std::vector<std::array<Patch, 4>> pt((size_t)n); // [capătul de sus: vârf, rădăcină; cel de jos: vârf, rădăcină]
@@ -100,17 +66,7 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		auto dab = [&](double x, double t) { for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) if (std::hypot((cx + 0.5) / CELL - NX / 12.0 - x, (ct + 0.5) / CELL - 1.25 - t) <= 0.5 * w / S + 0.03) p.on[(size_t)(ct * NX + cx)] = 255; };
 		for (double t = 0; t < 1.75; t += 0.05) dab(0, t);
 		for (int f = 0; f < k; f++) for (int g = 0; g < 3; g++) for (double q = 0; q <= 1; q += 0.1) dab(Q[shape][g][0] * (1 - q) + Q[shape][g + 1][0] * q, t0 + f * stp + Q[shape][g][1] * (1 - q) + Q[shape][g + 1][1] * q);
-		finish(p); spare[(size_t)k + 1].push_back(p);
-	}
-	// capul de rezervă, plin ori inel, la capătul tijei, pe partea convenției (pagina poate avea prea puține note goale)
-	for (double a : {0.5, 0.65}) for (double b : {0.35, 0.5}) for (int ring = 0; ring < 2; ring++) {
-		Patch p;
-		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) {
-			const double x = (cx + 0.5) / CELL - NX / 12.0, t = (ct + 0.5) / CELL - 1.25, ca = std::cos(0.45), sa = std::sin(0.45), dx = x - a, dt = t + 0.1;
-			const double r = std::hypot((dx * ca - dt * sa) / a, (dx * sa + dt * ca) / b);
-			if ((std::fabs(x) <= 0.5 * w / S + 0.03 && t >= 0) || (r <= 1 && (!ring || (1 - r) * b <= w / S))) p.on[(size_t)(ct * NX + cx)] = 255;
-		}
-		finish(p); spare[0].push_back(p);
+		p.finish(); spare[(size_t)k + 1].push_back(p);
 	}
 	// capul acestui scrib, pe feluri (bilă, inel, liniuță): axele, unghiul și golul, medianele ancorelor paginii
 	struct Form { double a, b, ang, ring; };
@@ -145,7 +101,7 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 			}
 			p.on[(size_t)(ct * NX + cx)] = (uint8_t)(255 * on / (Q * Q));
 		}
-		finish(p);
+		p.finish();
 		return p;
 	};
 	std::vector<double> self((size_t)n, 1e9);

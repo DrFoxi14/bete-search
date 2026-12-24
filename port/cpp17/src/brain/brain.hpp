@@ -170,7 +170,7 @@ In fromJSON(const JV& G);
 // martorii dintre prima și ultima ancoră și măsurile care îl primesc (cele de la prima la ultima ancoră, în ordinea barelor)
 struct MeterSegment { int staff = -1; Rat T; std::vector<int> anchors, witnesses, measures; };
 struct Meter {
-	bool tried = false;                    // un metru încercat, nu scris: durata unei grupe de pauze nu se votează sub el
+	bool tried = false;                    // un metru încercat, nu scris: durata unei grupe de pauze se votează sub el doar cu trei măsuri închise
 	bool known = false;
 	int64_t num = 0, den = 0;  // cifrele cerute ("n/d"); 0 dacă metrul e dedus
 	Rat T;                     // durata măsurii, în pătrimi: 4·n/d
