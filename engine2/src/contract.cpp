@@ -354,6 +354,25 @@ std::string contractJSON(Page& P) {
 	};
 	J un, rz, sg;
 	int nu = 0, nr = 0;
+	// restul unui cap deja citit: o bucată lipită doar de un cap, care împreună cu el se potrivește mai bine cu capul median
+	// al paginii (aria și cele două semiaxe) decât capul singur
+	std::vector<Mom> hm(P.heads.size());
+	for (size_t i = 0; i < N; i++) if (P.rendered[i] == R_HEAD && P.owner[i] >= 0) hm[(size_t)P.owner[i]].add((double)(i % (size_t)W), (double)(i / (size_t)W));
+	double typ[2] = {0, 0};
+	const auto axes = [](const Mom& m, double* q) { double l1, l2; Pt ax; m.pca(l1, l2, ax); q[0] = 2 * std::sqrt(l1); q[1] = 2 * std::sqrt(std::max(l2, 1e-6)); };
+	{
+		std::vector<double> t[2];
+		for (size_t h = 0; h < hm.size(); h++) if (hm[h].n > 0 && !P.heads[h].hollow && !P.heads[h].stack) { double q[2]; axes(hm[h], q); for (int z : {0, 1}) t[z].push_back(q[z]); }
+		if (!t[0].empty()) for (int z : {0, 1}) typ[z] = median(t[z]);
+	}
+	const auto remnant = [&](const Comp& c) {
+		if (typ[0] <= 0 || c.touch[R_HEAD].size() != 1 || !c.touch[R_STEM].empty() || !c.touch[R_BEAM].empty() || !c.touch[R_BAR].empty()) return false;
+		Mom one = hm[(size_t)c.touch[R_HEAD][0]], all = one;
+		if (one.n <= 0) return false;
+		all.add(c.m);
+		const auto off = [&](const Mom& m) { double q[2]; axes(m, q); return std::fabs(std::log(q[0] / typ[0])) + std::fabs(std::log(q[1] / typ[1])); };
+		return off(all) < off(one) && off(all) < std::log(1.5);
+	};
 	struct Item { int comp; std::string body; bool stroke; std::string cls; std::vector<int> lh; int k = 0, nFree = 0, nBody = 0; double band = 0, pos = 0; int chord = -1; };
 	std::vector<Item> items;
 	std::vector<double> ha;
@@ -463,6 +482,7 @@ std::string contractJSON(Page& P) {
 				return along >= 0.5 * norm(t.root - t.tip) || (side > 0.2 * S && along >= S); // (de partea capetelor, dincolo de locul steagului)
 			}()) { it.chord = c.touch[R_STEM][0]; it.cls = "cap-posibil"; } // (capul de acord se hotărăște după lanțul treptelor)
 		else if (e1 >= S && e1 >= e2 && straight(L, c)) { it.stroke = true; it.cls = "candidat-tijă"; }
+		else if (remnant(c)) it.cls = "neritmic";
 		else if (e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || c.dc >= 0.75 * P.cal.headR)) it.cls = "cap-posibil";
 		else if (st.size() && rhythmic(k, c, ctr, pos)) it.cls = "ritm-posibil";
 		// (la stânga barei care deschide sistemul nu e muzică: acolada, numele instrumentului)
@@ -1082,28 +1102,6 @@ std::string contractJSON(Page& P) {
 			sg.raw("{").key("kind").raw("\"aliniate\",").key("stems").ints(kv.second).raw("}");
 		}
 	}
-	// grinda care nu atinge tija: legătura e dedusă, nu scrisă, dacă pe drumul cel mai scurt de la corpul tijei la capătul
-	// grinzii e hârtie de cel puțin ½ de pix (Stratul 4, b8: ecuația nu alege între citiri sprijinite pe o deducție)
-	for (const Beam& b : P.beams) for (int end = 0; end < 2; end++) {
-		const int t = end ? b.s2 : b.s1;
-		if (t < 0 || b.level) continue;
-		const Stem& st = P.stems[(size_t)t];
-		const Pt z = end ? b.b : b.a, o = end ? b.a : b.b, u = (st.root - st.tip) * (1 / norm(st.root - st.tip)), v = (o - z) * (1 / std::max(1.0, norm(o - z)));
-		double paper = 1e9;
-		for (double x = 0; x <= 1.5 * w; x += 1) for (double y = -w; y <= w; y += 1) {
-			const Pt g = z + v * x + u * y;
-			if (!P.on(g)) continue;
-			const Pt f = st.tip + u * std::max(0.0, std::min(norm(st.root - st.tip), dot(g - st.tip, u)));
-			const double d = norm(g - f);
-			double gap = 0;
-			for (double c = 0; c < d; c += 0.5) gap += P.on(f + (g - f) * (c / d)) ? 0 : 0.5;
-			paper = std::min(paper, gap);
-		}
-		if (paper < 0.5 * w || paper > 1e8) continue;
-		if (!firstSg) sg.raw(",");
-		firstSg = false;
-		sg.raw("{").key("kind").raw("\"grindă-din-punte\",").key("stems").ints({t}).raw("}");
-	}
 	// două note ale aceluiași portativ, în coloane diferite, la cel mult ½ S una de alta: nicio ordine scrisă între ele
 	for (size_t s1 = 0; s1 < P.stems.size(); s1++) for (size_t s2 = s1 + 1; s2 < P.stems.size(); s2++) if (stemSt[s1] == stemSt[s2] && std::fabs(uOf(stemSt[s1], P.stems[s1].root) - uOf(stemSt[s1], P.stems[s2].root)) <= 0.5) {
 		if (!firstSg) sg.raw(",");
@@ -1136,11 +1134,11 @@ std::string contractJSON(Page& P) {
 	J sy;
 	// nota candidată: o fâșie liberă pe direcția tijelor cu o pată de cerneală la rădăcină (lipită ori desprinsă), în sensul
 	// convenției, eventual legată prin cerneală de vârful unei tije vecine. Stratul 4 o vede doar în solverul pe măsură
-	struct CandN { Stem st; Head hd; int staff = 0; std::vector<Fit> r; std::vector<int> comps; bool dot = false; double none = 0; }; // none: costul lipsei notei (cerneala tijei și a capului, câtă nu e deja explicată)
+	struct CandN { Stem st; Head hd; int staff = 0; std::vector<Fit> r; std::vector<int> comps; bool dot = false, tied = false; double none = 0; }; // none: costul lipsei notei (cerneala tijei și a capului, câtă nu e deja explicată)
 	std::vector<CandN> notes;
 	{
 		std::vector<uint8_t> fr(nc + 1, 0), bmd(P.stems.size(), 0);
-		for (const Item& it : items) fr[it.comp] = it.cls == "legătură" || it.cls == "linie-suplimentară" || it.cls == "alterație" || it.cls == "preambul" || it.cls == "punct" || it.cls == "pauză" || it.cls == "pauză-de-măsură";
+		for (const Item& it : items) fr[it.comp] = it.cls == "legătură" || it.cls == "linie-suplimentară" || it.cls == "alterație" || it.cls == "preambul" || it.cls == "punct" || (it.cls == "pauză" && solidC[it.comp]) || it.cls == "pauză-de-măsură"; // (o pauză-ipoteză poate fi capul unei note: cerneala ei cere o explicație)
 		for (size_t t = 0; t < P.stems.size(); t++) bmd[t] = !stemBeams[t].empty();
 		std::vector<int> fl = flagK;
 		for (size_t t = nStem0; t < P.stems.size(); t++) fl[t] = beamCount[t]; // (nota-ipoteză își ține steagurile în numărul de grinzi)
@@ -1208,14 +1206,18 @@ std::string contractJSON(Page& P) {
 					Beam b; b.t = tB; b.a = side > 0 ? B : P.stems[(size_t)nb].tip; b.b = side > 0 ? P.stems[(size_t)nb].tip : B; (side > 0 ? b.s1 : b.s2) = id;
 					P.beams.push_back(b); tied = true;
 				}
-				tries.push_back({P.stems.size(), n}); P.stems.push_back(n.st); fl.push_back(0); bmd.push_back(tied);
+				n.tied = tied; tries.push_back({P.stems.size(), n}); P.stems.push_back(n.st); fl.push_back(0); bmd.push_back(tied);
 			}
 		}
-		const Synth Y = synthesize(P, lab, fr, fl, bmd, (int)nS);
+		std::vector<std::vector<int>> mine(P.stems.size()); // cerneala fiecărei tije: componentele lipite de ea, ori cele din care e făcută nota candidată
+		for (int c = 1; c <= nc; c++) for (int t : C[(size_t)c].touch[R_STEM]) mine[(size_t)t].push_back(c);
+		for (const Try& t : tries) mine[t.s] = t.n.comps;
+		const Synth Y = score(P, lab, fr, fl, bmd, (int)nS, mine);
 		P.stems.resize(nS); P.beams.resize(nB);
 		// (nota intră doar dacă redesenarea ei explică mai multă cerneală decât inventează; din două fâșii pe aceeași pată, cea mai ieftină)
 		for (Try& t : tries) {
 			t.n.r = Y.stems[t.s];
+			if (t.n.none > 0) t.n.none = std::max(t.n.none, Y.none[t.s]);
 			// (nota din afara portativului cere câte o linie suplimentară până la ea: fiecare nescrisă e o trăsătură inventată)
 			const double hp = posOn(t.n.staff, t.n.hd.c);
 			double lack = 0;
@@ -1225,13 +1227,37 @@ std::string contractJSON(Page& P) {
 				lack += 1 - got / tot;
 			}
 			for (Fit& f : t.n.r) f.root += lack;
-			t.n.r.erase(std::remove_if(t.n.r.begin(), t.n.r.end(), [&](const Fit& f) { return f.dir != t.n.st.dir || f.root + f.tip > t.n.none + 1; }), t.n.r.end());
-			auto best = [](const CandN& n) { double c = 1e9; for (const Fit& f : n.r) c = std::min(c, f.root + f.tip); return c; };
+			t.n.r.erase(std::remove_if(t.n.r.begin(), t.n.r.end(), [&](const Fit& f) { return f.dir != t.n.st.dir || f.root + (t.n.tied ? 0 : f.tip) > t.n.none + 1; }), t.n.r.end());
+			auto best = [](const CandN& n) { double c = 1e9; for (const Fit& f : n.r) c = std::min(c, f.root + (n.tied ? 0 : f.tip)); return c; };
 			if (t.n.r.empty()) continue;
 			bool put = true;
 			for (CandN& o : notes) if (norm(o.hd.c - t.n.hd.c) <= 0.5 * S || norm((o.st.tip + o.st.root) * 0.5 - (t.n.st.tip + t.n.st.root) * 0.5) <= 0.5 * S) { put = false; if (best(t.n) < best(o)) o = t.n; break; }
 			if (put) notes.push_back(t.n);
 		}
+		// perechile de tije între care poate sta o grindă: vecine pe portativ, de același sens (ori legate deja), fără bară între
+		// ele; peste o tijă ori două, fiindcă fiecare dintre ele poate să nu fie o notă
+		std::vector<std::pair<int, int>> pairs;
+		std::vector<Stem> all = P.stems;
+		{
+			std::vector<int> ord, st = stemSt;
+			for (const CandN& n : notes) { all.push_back(n.st); st.push_back(n.staff); }
+			for (size_t t = 0; t < all.size(); t++) ord.push_back((int)t);
+			std::vector<double> u(all.size());
+			for (int t : ord) u[(size_t)t] = uOf(st[(size_t)t], all[(size_t)t].root);
+			std::sort(ord.begin(), ord.end(), [&](int a, int b) { return st[(size_t)a] != st[(size_t)b] ? st[(size_t)a] < st[(size_t)b] : u[(size_t)a] != u[(size_t)b] ? u[(size_t)a] < u[(size_t)b] : a < b; });
+			for (size_t i = 0; i < ord.size(); i++) for (size_t j = i + 1, seen = 0; j < ord.size() && seen < 3; j++) {
+				const int a = ord[i], b = ord[j];
+				if (st[(size_t)a] != st[(size_t)b] || u[(size_t)b] - u[(size_t)a] > 10) break;
+				bool bar = false, tied = false;
+				for (const auto& x : barsOn[(size_t)st[(size_t)a]]) bar = bar || (x.first > u[(size_t)a] && x.first < u[(size_t)b]);
+				if (bar) break;
+				for (const Beam& m : P.beams) tied = tied || (m.s1 == a && m.s2 == b) || (m.s1 == b && m.s2 == a);
+				if (u[(size_t)b] - u[(size_t)a] < 0.5 || (all[(size_t)a].dir != all[(size_t)b].dir && !tied)) continue;
+				if (b < (int)nS) seen++;
+				pairs.push_back({a, b});
+			}
+		}
+		const std::vector<Gap> gaps = beamsBetween(P, lab, fr, all, pairs);
 		// punctul posibil: o pată mică (≤ 0.55 S pe ambele direcții, cel puțin cât o treime de pătrat de pix) în dreapta
 		// capetelor tijei, citită direct pe cerneală (și peste rând, și lipită de altceva) — fără altă notă ori bară între ele
 		std::vector<double> blob(P.stems.size(), 0);
@@ -1274,7 +1300,7 @@ std::string contractJSON(Page& P) {
 		// costurile citirilor fiecărei tije, pentru solverul pe măsură al Stratului 4: r = [sens, niveluri, cost], d = costul
 		// fără punct / cu punct, x = costul tijei care nu e o notă (toată cerneala ei, tijă și cap, rămâne neexplicată). Citirea detecției are
 		// mărturia ei: orice altă citire plătește ALT în plus. Unitatea: o trăsătură de pix de lungime S
-		const double ALT = 0.5, HEAD_INK = 2.5, DOT = 1.5;
+		const double ALT = 0.5, DOT = 1.5;
 		// umplerea capetelor unei tije, redesenată: citit plin, un inel cere cerneală în toată cavitatea lui; citit gol, un cap
 		// plin lasă neexplicat miezul lui (cerneala mai adâncă decât o trăsătură) și cere restul conturului unui inel
 		auto fill = [&](const Stem& st) {
@@ -1297,36 +1323,44 @@ std::string contractJSON(Page& P) {
 		const double Lmed = lens.empty() ? 0 : median(lens);
 		sy.raw("\"stems\":[");
 		for (size_t t = 0; t < P.stems.size(); t++) {
-			const int k0 = beamCount[t] + (bmd[t] ? 0 : flagFact[t] || t >= nStem0 ? fl[t] * (t < nStem0) : 0);
-			// (o grindă citită are cerneala ei: citirea cu mai puține niveluri lasă neexplicate benzile cele mai scurte ale tijei)
-			std::vector<double> bl;
-			for (int b : stemBeams[t]) bl.push_back(norm(P.beams[(size_t)b].b - P.beams[(size_t)b].a) / S);
-			std::sort(bl.begin(), bl.end());
+			// r: tija singură, cu 0 … 3 steaguri; b: rădăcina ei când vârful e legat de o grindă (energia grinzii stă în „gaps”)
+			const int k0 = bmd[t] ? 0 : flagFact[t] || t >= nStem0 ? flagK[t] + (t >= nStem0) * beamCount[t] : 0;
+			double foot = 1e9;
 			sy.raw(t ? ",{" : "{").key("id").i((int)t).raw(",").key("r").raw("[");
 			for (size_t q = 0; q < Y.stems[t].size(); q++) {
 				const Fit& f = Y.stems[t][q];
-				sy.raw(q ? ",[" : "[").i(f.dir).raw(",").i(f.flags).raw(",").num(f.root + f.tip + (f.dir != P.stems[t].dir || f.flags != k0 ? std::max(ALT, bmd[t] ? std::accumulate(bl.begin(), bl.begin() + std::min((long)bl.size(), std::max(0L, (long)(k0 - f.flags))), 0.0) : 0) : 0)).raw("]");
+				if (f.dir == P.stems[t].dir) foot = std::min(foot, f.root + f.tip); // (cerneala vârfului pe care niciun steag n-o explică rămâne neexplicată și sub grindă)
+				sy.raw(q ? ",[" : "[").i(f.dir).raw(",").i(f.flags).raw(",").num(f.root + f.tip + (bmd[t] || f.dir != P.stems[t].dir || f.flags != k0 ? ALT : 0)).raw("]");
 			}
+			sy.raw("],").key("b").raw("[").num(foot + (bmd[t] ? 0 : ALT)).raw(",").i(beamCount[t]).raw(",").num(ALT);
 			// nota mică: tija sub ⅔ din mediana paginii, fără grindă, cu steag redesenat mai bine decât fără — citită ca
 			// ornament (durată 0), cerneala ei e explicată la fel de bine; plătește doar o altă citire decât a detecției
+			sy.raw("]");
 			double orn = 1e9, own = 1e9, bareTip = 1e9;
 			for (const Fit& f : Y.stems[t]) if (f.dir == P.stems[t].dir) (f.flags ? own : bareTip) = std::min(f.flags ? own : bareTip, f.root + f.tip);
 			if (!bmd[t] && own < bareTip && norm(P.stems[t].tip - P.stems[t].root) < Lmed * 2 / 3) orn = own + ALT;
 			const bool hasDot = dots.count((int)t) > 0;
-			sy.raw("],").key("d").raw("[").num(hasDot ? dotFact[t] ? DOT : 0.5 : 0).raw(",").num(hasDot || blob[t] >= 1 ? 0 : blob[t] > 0 ? 0.5 : 2 * DOT).raw("],").key("f").raw("[").num(fill(P.stems[t])[0]).raw(",").num(fill(P.stems[t])[1]).raw("],").key("x").num(std::min(orn, HEAD_INK + norm(P.stems[t].tip - P.stems[t].root) / S)).raw("}");
+			sy.raw(",").key("d").raw("[").num(hasDot ? dotFact[t] ? DOT : 0.5 : 0).raw(",").num(hasDot || blob[t] >= 1 ? 0 : blob[t] > 0 ? 0.5 : 2 * DOT).raw("],").key("f").raw("[").num(fill(P.stems[t])[0]).raw(",").num(fill(P.stems[t])[1]).raw("],").key("x").num(std::min(orn, Y.none[t])).raw("}");
 		}
 		sy.raw("],").key("cand").raw("[");
 		for (size_t q = 0; q < notes.size(); q++) {
 			const CandN& n = notes[q];
+			const auto tipOf = [](const CandN& c) { double t = 1e9; for (const Fit& f : c.r) t = std::min(t, f.tip); return t; };
 			sy.raw(q ? ",{" : "{").key("id").i((long)(P.stems.size() + q)).raw(",").key("r").raw("[");
 			for (size_t f = 0; f < n.r.size(); f++) sy.raw(f ? ",[" : "[").i(n.r[f].dir).raw(",").i(n.r[f].flags).raw(",").num(n.r[f].root + n.r[f].tip).raw("]");
-			sy.raw("],").key("d").raw("[").num(n.dot ? 0.5 : 0).raw(",").num(n.dot ? 0 : 2 * DOT).raw("],").key("x").num(n.none).raw(",").key("items").raw("[");
+			sy.raw("],").key("b").raw("[").num(std::min_element(n.r.begin(), n.r.end(), [](const Fit& x, const Fit& y) { return x.root + x.tip < y.root + y.tip; })->root + tipOf(n)).raw(",0,0],").key("d").raw("[").num(n.dot ? 0.5 : 0).raw(",").num(n.dot ? 0 : 2 * DOT).raw("],").key("x").num(n.none).raw(",").key("items").raw("[");
 			bool f1 = true;
 			for (int c : n.comps) if (compId[c] >= 0) { sy.raw(f1 ? "[" : ",[").i(isStroke[c]).raw(",").i(compId[c]).raw("]"); f1 = false; }
 			std::vector<int> nr; // (coloana ei: tijele la cel mult S)
 			for (size_t t = 0; t < P.stems.size(); t++) if (stemSt[t] == n.staff && std::fabs(uOf(n.staff, P.stems[t].root) - uOf(n.staff, n.st.root)) <= 1) nr.push_back((int)t);
 			for (size_t t = 0; t < notes.size(); t++) if (t != q && notes[t].staff == n.staff && std::fabs(uOf(n.staff, notes[t].st.root) - uOf(n.staff, n.st.root)) <= 1) nr.push_back((int)(P.stems.size() + t));
 			sy.raw("],").key("near").ints(nr).raw("}");
+		}
+		sy.raw("],").key("gaps").raw("[");
+		for (size_t q = 0; q < gaps.size(); q++) {
+			sy.raw(q ? ",[" : "[").i(gaps[q].a).raw(",").i(gaps[q].b).raw(",[");
+			for (int k = 0; k < 25; k++) { if (k) sy.raw(","); const double e = gaps[q].e[k / 5][k % 5]; sy.num(e > 1e8 ? -1 : e); }
+			sy.raw("]]");
 		}
 		// cerneala rămasă: cât costă s-o citești ca semn de ritm necunoscut (notă ori pauză de orice durată)
 		// (−1: o bandă groasă cât o grindă, lungă de cel puțin S, între vârfurile a două tije: grindă necitită — măsura ei nu se rezolvă)
@@ -1424,19 +1458,6 @@ std::string contractJSON(Page& P) {
 		j.key("x1").num(P.out(n.st.tip).x).raw(",").key("y1").num(P.out(n.st.tip).y).raw(",").key("x2").num(P.out(n.st.root).x).raw(",").key("y2").num(P.out(n.st.root).y).raw("}");
 	}
 	j.raw("],").key("heads").raw("[");
-	// (notele întregi ale unui acord, cu secundele deplasate: lanțul capetelor stivuite ori lipite în lateral pe trepte vecine)
-	std::vector<int> wholeOf(P.heads.size());
-	for (size_t h = 0; h < wholeOf.size(); h++) wholeOf[h] = (int)h;
-	for (bool more = true; more;) {
-		more = false;
-		for (size_t a = 0; a < P.heads.size(); a++) for (size_t b = 0; b < a; b++) {
-			const Head &x = P.heads[a], &y = P.heads[b];
-			if (x.face != 3 || y.face != 3 || headSt[a] != headSt[b] || wholeOf[a] == wholeOf[b]) continue;
-			const double du = std::fabs(dot(x.c - y.c, P.d0)), dv = std::fabs(dot(x.c - y.c, P.n0)), wd = 2 * P.faces[2].hw;
-			if (!(du <= 0.5 * S || (du <= wd + 0.3 * S && dv <= 0.75 * S))) continue;
-			wholeOf[a] = wholeOf[b] = std::min(wholeOf[a], wholeOf[b]); more = true;
-		}
-	}
 	// alterația necitită (formă de semn, dar a niciunui cap): e a primului acord din dreapta ei, pe oricare din treptele pe care le atinge
 	struct Doubt { int k; double at, lo, hi; };
 	std::vector<Doubt> doubt;
@@ -1463,10 +1484,7 @@ std::string contractJSON(Page& P) {
 		j.key("stems").raw("[");
 		if (hd.stem >= 0) j.i(hd.stem);
 		j.raw("],");
-		// (note întregi stivuite: un singur acord, numit după primul cap)
-		if (hd.face == 3) { if (wholeOf[h] != (int)h) j.key("chord").i((long)wholeOf[h]).raw(","); }
-		else if (hd.stem < 0) for (size_t g = 0; g < h; g++) if (P.heads[g].stem < 0 && P.heads[g].face != 3 && P.heads[g].hollow && hd.hollow && headSt[g] == headSt[h] && std::fabs(uOf(headSt[h], hd.c) - uOf(headSt[h], P.heads[g].c)) <= 0.5) { j.key("chord").i((long)g).raw(","); break; }
-		if (hd.face == 3) j.key("sure").raw("true,");
+		if (hd.stem < 0) for (size_t g = 0; g < h; g++) if (P.heads[g].stem < 0 && P.heads[g].hollow && hd.hollow && headSt[g] == headSt[h] && std::fabs(uOf(headSt[h], hd.c) - uOf(headSt[h], P.heads[g].c)) <= 0.5) { j.key("chord").i((long)g).raw(","); break; }
 		j.key("alternatives").raw("[],").key("x").num(P.out(hd.c).x).raw(",").key("y").num(P.out(hd.c).y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
 	}
 	for (size_t q = 0; q < notes.size(); q++) {

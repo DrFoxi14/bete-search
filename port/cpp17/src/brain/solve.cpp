@@ -46,6 +46,8 @@
 
 #include "brain.hpp"
 
+#include <functional>
+
 namespace brain {
 
 namespace {
@@ -728,7 +730,7 @@ bool detail::voicesFill(const In& in, Out& o, Measure& m, const Rat& T) {
 	return simultaneous(in, o, m, T, {}, byVar, sv, true);
 }
 
-Out run(const In& in0, const Meter& meter) {
+static Out runWith(const In& in0, const Meter& meter) {
 	Out o;
 	detail::buildMeasures(in0, o, meter);
 	detail::attachUnexplained(in0, o);
@@ -916,7 +918,7 @@ Out run(const In& in0, const Meter& meter) {
 		const auto bitsOf = [](int c, int k) { return (c >> k) & 1; };
 		std::set<std::vector<int>> groups;
 		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") groups.insert(e.vars);
-		for (bool again = M.source == "cerere"; again;) { // (doar sub metrul dat: sub unul dedus din măsuri, votul ar fi a doua deducție pe aceleași date)
+		for (bool again = M.source == "cerere" && !M.tried; again;) { // (doar sub metrul dat: sub unul dedus din măsuri, votul ar fi a doua deducție pe aceleași date)
 		again = false;
 		for (const auto& gr : groups) {
 			if (forced.count(gr[0])) continue;
@@ -1159,7 +1161,6 @@ Out run(const In& in0, const Meter& meter) {
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată
 		else if ((v == "rezolvat-prin-ecuație" || v == "ambiguu") && deducedM.count(m.id)) rule = "b8";
 		else if ((claims || v == "rezolvat-prin-tuplet-implicit") && branchMeasures.count(m.id)) rule = "ramură-acord";
-		else if (claims && in0.hasSynth && detail::redrawnElse(in0, o, m)) rule = "b11"; // (sinteza) suma iese, dar cerneala redesenată e altă citire
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }
@@ -1277,6 +1278,70 @@ Out run(const In& in0, const Meter& meter) {
 			o.measures[(size_t)ids[k]].signals.push_back(jobj({{"kind", jstr("portative-nealiniate")}, {"column", jnull()}, {"alignment", jstr("cerneală")}, {"measures", jints(ids)}, {"totals", totalsJV(c.totals)}, {"note", jstr("aceleași bare comune, totaluri diferite pe portative")}}));
 		}
 	}
+	return o;
+}
+
+// (sinteza) metrul nescris: solverul încearcă pe rând fiecare măsură standard T peste toată pagina. O măsură pe care un singur
+// T o redesenează curat e martor pentru el; un șir de cel puțin trei martori consecutivi ai aceluiași T, neîntrerupt de o măsură
+// pe care doar alte metre o închid, e un segment cu metrul T, iar citirile lui T dintre prima și ultima lui măsură se afirmă
+Out run(const In& in, const Meter& meter) {
+	Out o = runWith(in, meter);
+	if (meter.known || o.meter.known || !in.hasSynth || o.measures.empty()) return o;
+	const auto claimed = [](const Measure& m) { return m.verdict == "dovedit" || m.verdict == "rezolvat-prin-ecuație"; };
+	std::vector<Out> alt;
+	std::vector<std::vector<size_t>> by(o.measures.size());
+	for (const auto& nd : std::vector<std::pair<int, int>>{{3, 8}, {2, 4}, {3, 4}, {4, 4}, {9, 8}, {5, 4}, {3, 2}}) {
+		Meter M;
+		M.known = true; M.num = nd.first; M.den = nd.second; M.T = Rat::of(4 * nd.first, nd.second); M.source = "cerere"; M.tried = true;
+		alt.push_back(runWith(in, M));
+		for (size_t k = 0; k < o.measures.size(); k++) if (o.measures[k].barR >= 0 && claimed(alt.back().measures[k])) by[k].push_back(alt.size() - 1);
+	}
+	std::vector<size_t> ord(o.measures.size());
+	for (size_t k = 0; k < ord.size(); k++) ord[k] = k;
+	std::sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { const Measure &x = o.measures[a], &y = o.measures[b]; return x.staff != y.staff ? x.staff < y.staff : x.index < y.index; });
+	for (size_t i = 0; i < ord.size();) {
+		// (șirul începe la primul martor care admite T, chiar dacă nu numai pe el)
+		size_t u = i;
+		while (u < ord.size() && by[ord[u]].size() != 1) u++;
+		if (u == ord.size()) break;
+		const size_t q = by[ord[u]][0];
+		const auto fits = [&](size_t k) { const auto& b = by[ord[k]]; return std::find(b.begin(), b.end(), q) != b.end(); };
+		size_t f = u;
+		for (size_t k = u; k-- > i && (by[ord[k]].empty() || fits(k));) if (fits(k)) f = k;
+		i = f;
+		size_t last = u, n = 1, j = u + 1;
+		for (; j < ord.size() && (by[ord[j]].empty() || fits(j)); j++) if (fits(j)) { last = j; n += by[ord[j]].size() == 1; }
+		if (n >= 3) {
+			Meter& W = o.meter;
+			for (size_t k = i; k <= last; k++) {
+				const size_t id = ord[k];
+				Measure& m = o.measures[id];
+				if (W.segments.empty() || W.segments.back().staff != m.staff || k == i) { MeterSegment g; g.staff = m.staff; g.T = alt[q].meter.T; W.segments.push_back(g); }
+				MeterSegment& g = W.segments.back();
+				g.measures.push_back(m.id);
+				if (by[id].size() == 1) { g.anchors.push_back(m.id); g.witnesses.push_back(m.id); W.witnesses.push_back(m.id); }
+				const bool take = std::find(by[id].begin(), by[id].end(), q) != by[id].end() && m.verdict != "consistent";
+				if (take) {
+					Measure t = alt[q].measures[id];
+					if (t.verdict == "dovedit") t.verdict = "consistent";
+					std::map<int, int> now; // (notele candidate devin evenimente noi)
+					for (int& e : t.events) {
+						Event x = alt[q].events[(size_t)e];
+						if (x.stem >= 0 && std::none_of(in.stems.begin(), in.stems.end(), [&](const IStem& s) { return s.id == x.stem; })) { now[e] = x.id = (int)o.events.size(); o.events.push_back(x); e = x.id; }
+						else o.events[(size_t)e] = x;
+					}
+					std::function<void(JV&)> fix = [&](JV& v) { for (auto& c : v.a) fix(c); for (auto& kv : v.o) { if (kv.first == "event" && kv.second.kind == JV::Num && now.count((int)kv.second.n)) kv.second = jnum(now[(int)kv.second.n]); else fix(kv.second); } };
+					for (auto& kv : t.detail) fix(kv.second);
+					m = t;
+				}
+				m.segment = (int)W.segments.size() - 1;
+			}
+			W.source = "consistență"; W.reason = "metru-pe-segmente";
+		}
+		i = n >= 3 ? j : u + 1;
+	}
+	std::sort(o.meter.witnesses.begin(), o.meter.witnesses.end());
+	o.meter.witnesses.erase(std::unique(o.meter.witnesses.begin(), o.meter.witnesses.end()), o.meter.witnesses.end());
 	return o;
 }
 

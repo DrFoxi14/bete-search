@@ -54,38 +54,42 @@ In fromJSON(const JV& G) {
 		if (sy->kind != JV::Obj) bad(w + " trebuie să fie obiect");
 		const auto num = [&](const JV& v) { if (v.kind != JV::Num || !(v.n >= 0)) bad(w + ": un cost trebuie să fie un număr ≥ 0"); return v.n; };
 		in.hasSynth = true;
-		for (const JV& t : arrOf(*sy, "stems", w).a) {
-			const int id = intOf(t, "id", w);
+		const auto reads = [&](const JV& t) {
+			IReads e;
 			for (const JV& r : arrOf(t, "r", w).a) {
-				if (r.kind != JV::Arr || r.a.size() != 3) bad(w + ".stems[].r trebuie să aibă [sens, niveluri, cost]");
+				if (r.kind != JV::Arr || r.a.size() != 3) bad(w + "[].r trebuie să aibă [sens, steaguri, energie]");
 				const int d = toInt(r.a[0], w), k = toInt(r.a[1], w);
-				if ((d != 1 && d != -1) || k < 0 || k > 62) bad(w + ".stems[].r: sens ±1, niveluri între 0 și 62");
-				in.synth.r[id].push_back({d == 1 ? 1 : 2, k, num(r.a[2])});
+				if ((d != 1 && d != -1) || k < 0 || k > 62) bad(w + "[].r: sens ±1, steaguri între 0 și 62");
+				e.r.push_back({d == 1 ? 1 : 2, k, num(r.a[2])});
 			}
 			const JV& d = arrOf(t, "d", w);
-			if (d.a.size() != 2) bad(w + ".stems[].d trebuie să aibă două costuri");
-			in.synth.dot[id] = {num(d.a[0]), num(d.a[1])};
-			in.synth.none[id] = numOf(t, "x", w);
-			if (t.get("f")) { // (umplerea: costul citirii plin / gol)
+			if (d.a.size() != 2) bad(w + "[].d trebuie să aibă două energii");
+			if (t.get("b")) {
+				const JV& b = arrOf(t, "b", w);
+				if (b.a.size() != 3) bad(w + "[].b trebuie să fie [energie, niveluri, altă citire]");
+				e.foot = num(b.a[0]); e.level = toInt(b.a[1], w); e.alt = num(b.a[2]);
+			}
+			e.dot0 = num(d.a[0]); e.dot1 = num(d.a[1]); e.none = numOf(t, "x", w);
+			if (t.get("f")) { // (umplerea: energia citirii plin / gol)
 				const JV& f = arrOf(t, "f", w);
-				if (f.a.size() != 2) bad(w + ".stems[].f trebuie să aibă două costuri");
-				in.synth.fill[id] = {num(f.a[0]), num(f.a[1])};
+				if (f.a.size() != 2) bad(w + "[].f trebuie să aibă două energii");
+				e.fill = true; e.full = num(f.a[0]); e.hollow = num(f.a[1]);
 			}
-		}
+			return e;
+		};
+		for (const JV& t : arrOf(*sy, "stems", w).a) in.synth.stems[intOf(t, "id", w)] = reads(t);
 		if (sy->get("cand")) for (const JV& t : arrOf(*sy, "cand", w).a) {
-			ICand c; c.stem.id = intOf(t, "id", w);
-			for (const JV& r : arrOf(t, "r", w).a) {
-				if (r.kind != JV::Arr || r.a.size() != 3) bad(w + ".cand[].r trebuie să aibă [sens, niveluri, cost]");
-				const int d = toInt(r.a[0], w), k = toInt(r.a[1], w);
-				if ((d != 1 && d != -1) || k < 0 || k > 62) bad(w + ".cand[].r: sens ±1, niveluri între 0 și 62");
-				c.r.push_back({d == 1 ? 1 : 2, k, num(r.a[2])});
-			}
-			const JV& d = arrOf(t, "d", w);
-			if (d.a.size() != 2 || c.r.empty()) bad(w + ".cand[] trebuie să aibă două costuri d și cel puțin o citire r");
-			c.dot0 = num(d.a[0]); c.dot1 = num(d.a[1]); c.none = numOf(t, "x", w);
+			ICand c; c.stem.id = intOf(t, "id", w); c.e = reads(t);
+			if (c.e.r.empty()) bad(w + ".cand[] trebuie să aibă cel puțin o citire r");
 			for (const JV& q : arrOf(t, "items", w).a) { if (q.kind != JV::Arr || q.a.size() != 2) bad(w + ".cand[].items trebuie să aibă [trăsătură, id]"); c.items.push_back({toInt(q.a[0], w) ? U_STROKE : U_MASS, toInt(q.a[1], w)}); }
 			c.near = intsOf(t, "near", w);
 			in.synth.cand.push_back(std::move(c));
+		}
+		if (sy->get("gaps")) for (const JV& t : arrOf(*sy, "gaps", w).a) {
+			if (t.kind != JV::Arr || t.a.size() != 3 || t.a[2].kind != JV::Arr || t.a[2].a.size() != 25) bad(w + ".gaps[] trebuie să fie [tijă, tijă, 25 de energii]");
+			IGap g; g.a = toInt(t.a[0], w); g.b = toInt(t.a[1], w);
+			for (int k = 0; k < 25; k++) { const JV& v = t.a[2].a[(size_t)k]; g.e[k] = v.kind == JV::Num && v.n == -1 ? 1e9 : num(v); }
+			in.synth.gaps.push_back(g);
 		}
 		for (const JV& t : arrOf(*sy, "ink", w).a) {
 			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".ink trebuie să aibă [trăsătură, id, cost]");

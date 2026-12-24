@@ -69,7 +69,6 @@ int main(int argc, char** argv) {
 		findSegments(P);
 		P.ms.push_back({"fasii", clk.lap()});
 		findSymbols(P);
-		lookAgain(P);
 		findSigns(P);
 		P.ms.push_back({"simboluri", clk.lap()});
 	}
@@ -89,12 +88,8 @@ int main(int argc, char** argv) {
 	o.key("S"); len(P.cal.S); o.raw(","); o.key("tl"); len(P.cal.tl); o.raw(","); o.key("w"); len(P.cal.w); o.raw(",");
 	o.key("staffAngDeg"); o.num(P.cal.staffAng * 180 / PI); o.raw(","); o.key("stemAngDeg"); o.num(P.cal.stemAng * 180 / PI); o.raw(",");
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); len(P.cal.headR); o.raw(",");
-	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(","); o.key("dashCand"); o.num(P.cal.nDashCand); o.raw(","); o.key("farDash"); o.num(P.cal.nFarDash); o.raw(",");
-	o.key("grid"); o.num(P.k); o.raw(",");
-	o.key("looks"); o.num(P.looks); o.raw(",");
-	o.key("faces"); o.raw("[");
-	for (int k = 0; k < 3; k++) { if (k) o.raw(","); o.raw("{"); o.key("n"); o.num(P.faces[k].n); o.raw(","); o.key("pool"); o.num(P.faces[k].pool); o.raw(","); o.key("err"); o.num(100 * P.faces[k].err); o.raw(","); o.key("ok"); o.raw(P.faces[k].ok ? "true" : "false"); o.raw("}"); }
-	o.raw("]},");
+	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(",");
+	o.key("grid"); o.num(P.k); o.raw("},");
 	o.key("staves"); o.raw("[");
 	for (size_t k = 0; k < P.staves.size(); k++) {
 		const Staff& st = P.staves[k];

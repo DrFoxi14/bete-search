@@ -80,13 +80,12 @@ struct Staff {
 	}
 };
 
-struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0, nDashCand = 0, nFarDash = 0; };
+struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
-struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1, face = 0; }; // face: 1 + felul formei învățate cu care s-a recitit
+struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
 struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; }; // dir +1: capetele jos (tija în sus)
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
 struct Bar { Seg s; double att = 0; };
-struct Face { std::vector<int8_t> v; int RX = 0, RY = 0, nInk = 0, nHole = 0, n = 0, pool = 0; double hw = 0, cx = 0, err = 1; bool ok = false; Head like; std::vector<Pt> ink, hole; std::vector<float> m, inkM, holeM; }; // forma medie a unui fel de cap, m = cerneala medie pe celulă (−1 nu se știe); v: 1 cerneală, 2 golul, 0 în afară, −1 margine
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar
 
 enum { R_ROW = 1, R_STEM = 2, R_HEAD = 3, R_BEAM = 4, R_BAR = 5 }; // clasa pixelului redesenat
@@ -109,8 +108,6 @@ struct Page {
 	std::vector<Beam> beams;
 	std::vector<Bar> bars;
 	std::vector<Sign> signs;
-	Face faces[3]; // plin, doime, întreagă
-	int looks = 0;         // de câte ori s-a mai uitat motorul pe pagină
 	std::vector<int> owner; // obiectul redesenat care deține pixelul (indice în lista clasei din rendered), −1 = niciunul
 	double inkPx = 0, residPx = 0; // masa cernelii (ΣI) și partea ei pe care niciun obiect redesenat n-o acoperă
 	std::vector<std::pair<std::string, double>> ms;
@@ -264,11 +261,12 @@ double chordLeft(const Page& P, int h);
 void findSymbols(Page& P);
 void findBars(Page& P); // barele printre fâșiile libere (se adaugă la cele știute)
 void censusBeams(Page& P); // nivelurile grinzilor fiecărei perechi de tije
-void lookAgain(Page& P); // a doua privire, cu capetele învățate de pe pagină
 void renderSubtract(Page& P);
 struct Fit { int dir = 0, flags = 0; double root = 0, tip = 0; }; // o citire a tijei și costul ei (S · w de cerneală)
-struct Synth { std::vector<std::vector<Fit>> stems; };
-Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors);
+struct Gap { int a = -1, b = -1; double e[5][5]; }; // energia cernelii dintre două tije vecine, cu i niveluri de grindă la stânga și j la dreapta
+struct Synth { std::vector<std::vector<Fit>> stems; std::vector<double> none; };
+Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors, const std::vector<std::vector<int>>& own);
+std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<Stem>& stems, const std::vector<std::pair<int, int>>& pairs);
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 } // namespace e2

@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <queue>
 
 namespace brain {
 
@@ -19,33 +18,27 @@ namespace detail {
 
 namespace {
 
-constexpr double LIMIT = 1, MARGIN = 1, ALT = 0.5, VOICES = 1.3; // în trăsături de pix de lungime S; ALT: altă citire decât a detecției; VOICES: marja unei citiri pe mai multe voci
-constexpr size_t POPS = 60000, CHECKS = 600;
+constexpr double LIMIT = 0.75, MARGIN = 1, ALT = 0.5, VOICES = 1.3; // în trăsături de pix de lungime S; ALT: altă citire decât a detecției; VOICES: marja unei citiri pe mai multe voci
+constexpr size_t STEPS = 3000000, CHECKS = 600;
 
-struct Opt { double c = 0; Rat d; int dir = 0; };                                   // d = 0: obiectul nu e un semn de ritm
-struct Obj { int ev = -1, cand = -1; bool note = false, need = false; double u = 0, pos = 2, raw = 0; std::vector<std::pair<int, int>> items; std::vector<Opt> o; }; // ev = −1: cerneală necitită ori (cand ≥ 0) notă candidată; need: „nimic” cere nota candidată din aceeași cerneală
+struct Opt { double c = 0; Rat d; int dir = 0, l = 0, r = 0; };                     // d = 0: obiectul nu e un semn de ritm; l, r: nivelurile de grindă spre tija din stânga și spre cea din dreapta
+struct Obj { int ev = -1, cand = -1; bool note = false, need = false; double u = 0, pos = 2; std::vector<std::pair<int, int>> items; std::vector<Opt> o; }; // ev = −1: cerneală necitită ori (cand ≥ 0) notă candidată; need: „nimic” cere nota candidată din aceeași cerneală
 
 struct Best { bool found = false, incomplete = false; double c1 = 0, c2 = 0; std::vector<Opt> pick; std::string how; };
 
-} // namespace
-
-bool redrawnElse(const In& in, const Out& o, const Measure& m) {
-	for (int id : m.events) {
-		const Event& e = o.events[(size_t)id];
-		const auto r = in.synth.r.find(e.stem);
-		if (e.kind != "notă" || e.stem < 0 || r == in.synth.r.end() || e.fill != "plin" || e.member >= 0 || !(e.factor == Rat(1)) || (!e.hasValue && !e.single)) continue;
-		const Rat v = e.hasValue ? e.value : e.dur;
-		const auto dt = in.synth.dot.at(e.stem);
-		double best = 1e9, mine = 1e9;
-		for (const IFit& f : r->second) for (int d = 0; d < 2; d++) {
-			const double c = f.c + (d ? dt.second : dt.first);
-			best = std::min(best, c);
-			if (Rat::of(1, (int64_t)1 << f.k) * (d ? Rat::of(3, 2) : Rat(1)) == v) mine = std::min(mine, c);
-		}
-		if (mine < 1e9 && mine >= best + MARGIN) return true; // (citirea neredesenată nu e contrazisă de nimic)
+// citirile unei tije: singură, cu steaguri, ori legată prin grinzi (câte niveluri spre fiecare vecin)
+void readings(const IReads& e, int dir, bool left, bool right, std::vector<Opt>& o) {
+	for (int d = 0; d < 2; d++) for (int hollow = 0; hollow < 2; hollow++) {
+		if (hollow && !e.fill) continue;
+		const double c = (d ? e.dot1 : e.dot0) + (hollow ? e.hollow : e.full);
+		const Rat dot = d ? Rat::of(3, 2) : Rat(1);
+		for (const IFit& f : e.r) if (!hollow || f.k == 0) o.push_back({c + f.c, (hollow ? Rat(2) : Rat::of(1, (int64_t)1 << f.k)) * dot, f.dir, 0, 0});
+		if (hollow || e.foot > 1e8 || e.r.empty()) continue;
+		for (int l = 0; l <= (left ? 4 : 0); l++) for (int r = l ? 0 : 1; r <= (right ? 4 : 0); r++) o.push_back({c + e.foot + (e.level && std::max(l, r) != e.level ? e.alt : 0), Rat::of(1, (int64_t)1 << std::max(l, r)) * dot, dir, l, r});
 	}
-	return false;
 }
+
+} // namespace
 
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues) {
 	std::map<int, const IHead*> hd;
@@ -69,6 +62,10 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			for (int b : t.beams) if (std::find(me->beams.begin(), me->beams.end(), b) != me->beams.end()) (t.u < me->u ? left : right) = true;
 		return left && right;
 	};
+	std::map<std::pair<int, int>, const IGap*> gapOf;
+	std::set<int> hasL, hasR;
+	for (const IGap& g : in.synth.gaps) { gapOf[{g.a, g.b}] = &g; hasR.insert(g.a); hasL.insert(g.b); }
+	const auto linked = [&](int stem, bool right) { return (right ? hasR : hasL).count(stem) > 0; };
 	const auto shared = [](const Obj& a, const Obj& b) { for (const auto& x : a.items) if (std::find(b.items.begin(), b.items.end(), x) != b.items.end()) return true; return false; };
 
 	// obiectele unei măsuri, cu citirile lor; costurile relative la cea mai ieftină citire a obiectului
@@ -77,32 +74,23 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			const Event& e = o.events[(size_t)id];
 			Obj b; b.ev = id; b.u = e.u; b.note = e.kind != "pauză" && e.stem >= 0; b.pos = e.hasPos ? e.pos : 2;
 			if (b.note) {
-				const auto r = in.synth.r.find(e.stem);
-				if (r == in.synth.r.end() || e.heads.empty() || e.member >= 0 || !(e.factor == Rat(1)) || e.fill.empty()) return false;
-				const auto dt = in.synth.dot.at(e.stem);
-				// (umplerea se redesenează și ea; citirea detecției are mărturia ei, un acord citit și gol, și plin nu are niciuna)
-				const auto fl = in.synth.fill.find(e.stem);
-				for (int hollow = 0; hollow < 2; hollow++) {
-					const bool other = e.fill == (hollow ? "plin" : "gol");
-					if (other && fl == in.synth.fill.end()) continue;
-					const double fc = fl == in.synth.fill.end() ? 0 : (hollow ? fl->second.second : fl->second.first) + (other ? ALT : 0);
-					for (const IFit& f : r->second) for (int d = 0; d < 2; d++) {
-						if (hollow && f.k > 0) continue;
-						const Rat v = (hollow ? Rat(2) : Rat::of(1, (int64_t)1 << f.k)) * (d ? Rat::of(3, 2) : Rat(1));
-						b.o.push_back({fc + f.c + (d ? dt.second : dt.first), v, f.dir});
-					}
-				}
+				const auto r = in.synth.stems.find(e.stem);
+				if (r == in.synth.stems.end() || e.heads.empty() || e.member >= 0 || !(e.factor == Rat(1)) || e.fill.empty()) return false;
+				IReads q = r->second;
+				(e.fill == "gol" ? q.full : q.hollow) += ALT; // (umplerea se redesenează și ea; citirea detecției are mărturia ei)
+				if (!q.fill) { q.full = 0; if (e.fill == "gol") { q.hollow = 0; q.fill = true; q.full = 1e9; q.foot = 1e9; } }
+				readings(q, e.dir, linked(e.stem, false), linked(e.stem, true), b.o);
 				// (o notă legată prin grinzi și de vecina din stânga, și de cea din dreapta e în mijlocul unui grup: nu se aruncă)
-				if (!inGroup(e.stem)) b.o.push_back({in.synth.none.at(e.stem) + (e.fill == "plin" ? 0 : 1.5), Rat(0), 0}); // (inelul e o formă închisă: greu de luat drept altceva)
+				if (!inGroup(e.stem)) b.o.push_back({r->second.none + (e.fill == "plin" ? 0 : 1.5), Rat(0)}); // (inelul e o formă închisă: greu de luat drept altceva)
 			} else if (e.kind == "pauză" && e.vars.size() == 2) {
 				const auto r = rest.find(e.vars[0]);
 				if (e.symbol >= 0) for (int q : in.signals[(size_t)e.symbol].items) b.items.push_back({in.unexplained[(size_t)q].source, in.unexplained[(size_t)q].id});
-				if (r != rest.end()) b.o = {{0, restD[r->second], 0}, {2, Rat(0), 0}};
+				if (r != rest.end()) b.o = {{0, restD[r->second], 0}, {2, Rat(0)}};
 				else { // (o formă nehotărâtă din afara portativului e mai degrabă o literă, un ornament: ca orice cerneală nerecunoscută)
-					b.o = {{0, Rat(0), 0}};
-					for (const Rat& d : restD) b.o.push_back({b.pos >= 0 && b.pos <= 4 ? ALT : ALT + 1, d, 0});
+					b.o = {{0, Rat(0)}};
+					for (const Rat& d : restD) b.o.push_back({b.pos >= 0 && b.pos <= 4 ? ALT : ALT + 1, d});
 				}
-			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {!e.heads.empty() && hd.count(e.heads[0]) && hd.at(e.heads[0])->sure ? LIMIT + VOICES + 1 : ALT, Rat(0), 0}}; // (capul fără tijă: nota întreagă, ori bucla altui semn — bemol, cifră)
+			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {!e.heads.empty() && hd.count(e.heads[0]) && hd.at(e.heads[0])->sure ? LIMIT + VOICES + 1 : 0, Rat(0)}}; // (capul fără tijă: nota întreagă, ori bucla altui semn — bemol, cifră)
 			else if (e.readable && e.single) b.o = {{0, e.dur, e.dir}};
 			else return false;
 			O.push_back(b);
@@ -111,8 +99,8 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			const auto c = in.synth.ink.find({u.source, u.id});
 			if (c == in.synth.ink.end()) continue;
 			if (c->second < 0) return false; // (cerneală care e sigur un semn de ritm necitit)
-			Obj b; b.o = {{0, Rat(0), 0}}; b.items = {{u.source, u.id}};
-			for (const Rat& d : {Rat(3), Rat(2), Rat::of(3, 2), Rat(1), Rat::of(3, 4), Rat::of(1, 2), Rat::of(1, 4)}) b.o.push_back({c->second, d, 0});
+			Obj b; b.o = {{0, Rat(0)}}; b.items = {{u.source, u.id}};
+			for (const Rat& d : {Rat(3), Rat(2), Rat::of(3, 2), Rat(1), Rat::of(3, 4), Rat::of(1, 2), Rat::of(1, 4)}) b.o.push_back({c->second, d});
 			O.push_back(b);
 		}
 		// notele candidate din intervalul măsurii; un semn citit altfel pe cerneala lor există doar fără ele
@@ -120,17 +108,16 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			const ICand& c = in.synth.cand[q];
 			if (c.stem.staff != m.staff || (m.barL >= 0 && c.stem.u <= barU(m.barL, m.staff)) || c.stem.u >= barU(m.barR, m.staff)) continue;
 			Obj b; b.cand = (int)q; b.note = true; b.u = c.stem.u; b.pos = c.head.pos; b.items = c.items;
-			double none = c.none;
+			double none = c.e.none;
 			for (Obj& x : O) if (x.ev >= 0 && !x.note && shared(x, b)) for (Opt& z : x.o) if (z.d == Rat(0) && z.c > 0) { z.c = 0; x.need = true; none -= 2.5; }
-			for (const IFit& f : c.r) for (int d = 0; d < 2; d++) b.o.push_back({f.c + (d ? c.dot1 : c.dot0), Rat::of(1, (int64_t)1 << f.k) * (d ? Rat::of(3, 2) : Rat(1)), f.dir});
-			b.o.push_back({std::max(0.0, none), Rat(0), 0});
+			readings(c.e, c.e.r[0].dir, linked(c.stem.id, false), linked(c.stem.id, true), b.o);
+			b.o.push_back({std::max(0.0, none), Rat(0)});
 			O.push_back(b);
 		}
-		for (Obj& b : O) {
+		for (Obj& b : O) { // (aceeași durată, același sens și aceleași grinzi: doar cea mai ieftină)
 			std::stable_sort(b.o.begin(), b.o.end(), [](const Opt& x, const Opt& y) { return x.c < y.c; });
-			const double c0 = b.raw = b.o[0].c;
-			std::vector<Opt> k; // (aceeași durată și același sens: doar cea mai ieftină)
-			for (Opt x : b.o) { x.c -= c0; bool dup = false; for (const Opt& y : k) dup = dup || (y.d == x.d && y.dir == x.dir); if (!dup && x.c <= LIMIT + VOICES) k.push_back(x); }
+			std::vector<Opt> k;
+			for (const Opt& x : b.o) if (x.c < 1e8 && std::none_of(k.begin(), k.end(), [&](const Opt& y) { return y.d == x.d && y.dir == x.dir && y.l == x.l && y.r == x.r; })) k.push_back(x);
 			b.o = k;
 		}
 		return O.size() <= 24;
@@ -222,28 +209,72 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 			how = "voci";
 			return voicesFill(local, t, q, T);
 		};
-		struct Node { double c; std::vector<uint8_t> ix; size_t last; };
-		const auto later = [](const Node& a, const Node& b) { return a.c > b.c || (a.c == b.c && a.ix > b.ix); };
-		std::priority_queue<Node, std::vector<Node>, decltype(later)> Q(later);
-		Q.push({0, std::vector<uint8_t>(n, 0), 0});
-		size_t pops = 0;
+		// energia unei citiri întregi: Σ energiile obiectelor + Σ energiile dintre notele vecine; se enumeră, cu tăiere după
+		// marginea de jos, toate citirile la cel mult LIMIT + VOICES peste cea mai ieftină, apoi se validează în ordine
+		struct Pair { size_t a; const IGap* g; double base; };
+		std::vector<std::vector<Pair>> to(n);
+		for (size_t b = 0; b < n; b++) for (size_t a = 0; a < n; a++) if (O[a].note && O[b].note) {
+			const auto g = gapOf.find({stemId(O[a]), stemId(O[b])});
+			if (g != gapOf.end()) to[std::max(a, b)].push_back({std::min(a, b), g->second, *std::min_element(g->second->e, g->second->e + 25)});
+		}
+		std::vector<double> rest(n + 1, 0);
+		for (size_t i = n; i-- > 0;) rest[i] = rest[i + 1] + O[i].o[0].c;
+		std::vector<uint8_t> cur(n, 0);
+		std::vector<std::pair<double, std::vector<uint8_t>>> all;
+		std::map<std::vector<uint8_t>, size_t> seen;
+		double low = 1e9;
+		size_t steps = 0;
+		bool collect = false;
+		const auto on = [&](size_t i) { return !(O[i].o[cur[i]].d == Rat(0)); };
+		// (vecinul: între cele două nu mai stă altă notă activă a aceluiași șir)
+		const auto apart = [&](size_t a, size_t b) { for (size_t c = std::min(a, b) + 1; c < std::max(a, b); c++) if (O[c].note && on(c) && (gapOf.count({stemId(O[a]), stemId(O[c])}) || gapOf.count({stemId(O[c]), stemId(O[a])})) && (gapOf.count({stemId(O[c]), stemId(O[b])}) || gapOf.count({stemId(O[b]), stemId(O[c])}))) return true; return false; };
+		std::function<void(size_t, double)> walk = [&](size_t i, double c) {
+			if (B.incomplete || c + rest[i] > (collect ? low + LIMIT + VOICES : low - 1e-9)) return;
+			if (++steps > STEPS) { B.incomplete = true; return; }
+			if (i == n) {
+				for (size_t b = 0; b < n; b++) if (O[b].note && (O[b].o[cur[b]].l || O[b].o[cur[b]].r)) { // (fiecare grindă ajunge la o vecină)
+					bool l = !O[b].o[cur[b]].l, r = !O[b].o[cur[b]].r;
+					for (size_t q = 0; q < n; q++) for (const Pair& p : to[q]) { if (!on(p.a) || !on(q) || apart(p.a, q)) continue; l = l || p.g->b == stemId(O[b]); r = r || p.g->a == stemId(O[b]); }
+					if (!l || !r) return;
+				}
+				if (!collect) { low = c; return; }
+				// (aceleași durate și sensuri, prin alte grinzi: o singură citire, cu cea mai mică energie)
+				std::vector<uint8_t> key;
+				for (size_t b = 0; b < n; b++) { uint8_t k = 0; while (!(O[b].o[k].d == O[b].o[cur[b]].d && O[b].o[k].dir == O[b].o[cur[b]].dir)) k++; key.push_back(k); }
+				const auto g = seen.emplace(key, all.size());
+				if (g.second) all.push_back({c, cur}); else if (c < all[g.first->second].first) all[g.first->second] = {c, cur};
+				return;
+			}
+			for (size_t k = 0; k < O[i].o.size(); k++) {
+				cur[i] = (uint8_t)k;
+				const Opt& x = O[i].o[k];
+				double z = c + x.c;
+				if (z + rest[i + 1] > (collect ? low + LIMIT + VOICES : low)) break;
+				if (O[i].note && !(x.d == Rat(0))) for (const Pair& p : to[i]) if (on(p.a) && !apart(p.a, i)) {
+					const bool fwd = p.g->b == stemId(O[i]); // (tija din stânga e obiectul de dinainte)
+					const Opt& y = O[p.a].o[cur[p.a]];
+					z += p.g->e[fwd ? 5 * y.r + x.l : 5 * x.r + y.l] - p.base;
+				}
+				walk(i + 1, z);
+			}
+			cur[i] = 0;
+		};
+		walk(0, 0);
+		if (low > 1e8) B.incomplete = true;
+		collect = true; steps = 0;
+		if (!B.incomplete) walk(0, 0);
+		std::sort(all.begin(), all.end());
 		std::vector<uint8_t> first;
-		while (!Q.empty() && !B.incomplete) {
-			const Node x = Q.top(); Q.pop();
-			if (x.c > (B.found ? B.c1 + (B.how == "voci" ? VOICES : MARGIN) : LIMIT)) { if (B.found) B.c2 = x.c; break; }
-			if (++pops > POPS) { B.incomplete = true; break; }
+		for (const auto& x : all) {
+			const double c = x.first - low;
+			if (B.incomplete || c > (B.found ? B.c1 + (B.how == "voci" ? VOICES : MARGIN) : LIMIT)) break;
+			bool same = B.found;
+			for (size_t i = 0; i < n && same; i++) same = O[i].o[x.second[i]].d == O[i].o[first[i]].d;
 			std::string how;
-			if (valid(x.ix, how)) {
-				bool same = B.found;
-				for (size_t i = 0; i < n && same; i++) same = O[i].o[x.ix[i]].d == O[i].o[first[i]].d;
-				if (!B.found) { B.found = true; B.c1 = x.c; B.c2 = 1e9; B.how = how; first = x.ix; for (size_t i = 0; i < n; i++) B.pick.push_back(O[i].o[x.ix[i]]); }
-				else if (!same) { B.c2 = x.c; break; }
-			}
-			// urmașii: o singură poziție avansează, de la ultima avansată încolo (fiecare combinație apare o singură dată)
-			for (size_t i = x.last; i < n; i++) if ((size_t)x.ix[i] + 1 < O[i].o.size()) {
-				Node y = x; y.ix[i]++; y.last = i; y.c += O[i].o[y.ix[i]].c - O[i].o[x.ix[i]].c;
-				if (y.c <= LIMIT + VOICES) Q.push(std::move(y));
-			}
+			if (same || !valid(x.second, how)) continue;
+			if (B.found) { B.c2 = c; break; }
+			B.found = true; B.c1 = c; B.c2 = 1e9; B.how = how; first = x.second;
+			for (size_t i = 0; i < n; i++) { B.pick.push_back(O[i].o[first[i]]); B.pick.back().c -= O[i].o[0].c; }
 		}
 		return B;
 	};
@@ -251,11 +282,7 @@ void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restVal
 	// (prima măsură a unui portativ nu are bară la stânga: începutul rândului o închide; o anacruză nu umple T)
 	const auto open = [&](const Measure& m) { return (m.barL >= 0 || m.index == 0) && m.barR >= 0 && m.guests.empty() && !m.events.empty() && m.verdict != "dovedit" && m.verdict != "consistent" && m.verdict != "rezolvat-prin-ecuație"; };
 	// o ecuație: o măsură cu Σ = T, ori două bucăți ale aceleiași măsuri (anacruza și finalul secțiunii) cu Σ₁ + Σ₂ = T
-	// (b8: tijele cu grinda dedusă, nu scrisă — ecuația nu alege între citiri sprijinite pe o deducție)
-	std::set<int> ded;
-	for (const auto& g : in.signals) if (g.kind == "grindă-din-punte" || g.kind == "tijă-din-punte") ded.insert(g.stems.begin(), g.stems.end());
 	const auto solve = [&](const std::vector<Measure*>& ms) {
-		for (const Measure* m : ms) for (int id : m->events) if (ded.count(o.events[(size_t)id].stem)) return;
 		std::vector<Obj> O;
 		std::vector<size_t> part{0};
 		for (Measure* m : ms) { if (!objects(*m, O)) return; part.push_back(O.size()); }

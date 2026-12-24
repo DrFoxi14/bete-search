@@ -135,14 +135,18 @@ struct IUnexplained {
 	std::vector<IUMeasure> measures;
 	std::vector<std::pair<int, int>> contacts;   // (tijă, loc)
 };
-// (engine2 · sinteza) costurile citirilor, date de producătorul care redesenează cerneala cu fontul paginii (cheia opțională
-// G.synth): pentru o tijă, r = (sens 1 sus / 2 jos, niveluri de steag ori grindă, cost), dot = costul fără / cu punct, none =
-// costul „nu e o notă”; pentru un element neexplicat, costul de a-l citi ca semn de ritm de durată necunoscută
+// (engine2 · sinteza) energiile citirilor, date de producătorul care redesenează cerneala (cheia opțională G.synth): pentru o
+// tijă, r = (sens 1 sus / 2 jos, steaguri, energie) când stă singură, foot = energia ei când vârful e legat de o grindă, cu
+// level nivelurile citite de detecție și alt prețul altei citiri; dot = energia fără / cu punct, none = energia „nu e o notă”;
+// gaps = energia cernelii dintre două tije cu i niveluri de grindă lângă prima și j lângă a doua (−1 = imposibil); ink =
+// energia citirii unui element neexplicat ca semn de ritm de durată necunoscută
 struct IFit { int dir = 0, k = 0; double c = 0; };
 // ICand: nota candidată — o tijă marcată „candidate” în contract (cu capul ei), pe care o vede doar solverul; items = cerneala
 // ei (sursă, id), din care un semn citit altfel (pauza, elementul neexplicat) nu mai poate exista odată cu ea
-struct ICand { IStem stem; IHead head; std::vector<IFit> r; double dot0 = 0, dot1 = 0, none = 0; std::vector<std::pair<int, int>> items; std::vector<int> near; }; // near: tijele din coloana ei (fapt al producătorului)
-struct ISynth { std::vector<ICand> cand; std::map<int, std::vector<IFit>> r; std::map<int, std::pair<double, double>> dot; std::map<int, double> none; std::map<int, std::pair<double, double>> fill; std::map<std::pair<int, int>, double> ink; };
+struct IReads { std::vector<IFit> r; double foot = 1e9, alt = 0, dot0 = 0, dot1 = 0, none = 0, full = 0, hollow = 0; int level = 0; bool fill = false; };
+struct ICand { IStem stem; IHead head; IReads e; std::vector<std::pair<int, int>> items; std::vector<int> near; }; // near: tijele din coloana ei (fapt al producătorului)
+struct IGap { int a = -1, b = -1; double e[25] = {}; };
+struct ISynth { std::vector<ICand> cand; std::map<int, IReads> stems; std::vector<IGap> gaps; std::map<std::pair<int, int>, double> ink; };
 struct In {
 	bool hasSynth = false;
 	ISynth synth;
@@ -166,6 +170,7 @@ In fromJSON(const JV& G);
 // martorii dintre prima și ultima ancoră și măsurile care îl primesc (cele de la prima la ultima ancoră, în ordinea barelor)
 struct MeterSegment { int staff = -1; Rat T; std::vector<int> anchors, witnesses, measures; };
 struct Meter {
+	bool tried = false;                    // un metru încercat, nu scris: durata unei grupe de pauze nu se votează sub el
 	bool known = false;
 	int64_t num = 0, den = 0;  // cifrele cerute ("n/d"); 0 dacă metrul e dedus
 	Rat T;                     // durata măsurii, în pătrimi: 4·n/d
@@ -326,8 +331,6 @@ void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
-// citirea afirmată a unei note e contrazisă de redesenare: aceeași notă, cu altă durată, explică cerneala cu cel puțin o trăsătură mai bine
-bool redrawnElse(const In& in, const Out& o, const Measure& m);
 void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
 // (solve.cpp) evenimentele cu durate date umplu măsura prin simultaneitate (acord pe tije separate, două ori k voci)?
 bool voicesFill(const In& in, Out& o, Measure& m, const Rat& T);

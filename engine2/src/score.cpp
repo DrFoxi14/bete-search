@@ -1,9 +1,9 @@
-/* engine2 · sinteza R(M): fontul scribului și costul fiecărei citiri, pe cerneala originală.
-   Fontul = petice reale de cerneală de pe aceeași pagină: ce stă la capătul unei tije (capul de la rădăcină, vârful gol,
-   vârful cu n steaguri), în cadrul tijei (originea la capăt, de-a lungul tijei × direcția portativului), pe un raster de
-   S/6. O citire a unei tije (sensul, steagurile) se redesenează punând la fiecare capăt cel mai apropiat petic al clasei
-   ei; costul = cerneala neexplicată + cerneala inventată, în trăsături de pix de lungime S (S · w). Nicio regulă de formă:
-   doar diferența față de ce a scris aceeași mână în altă parte a paginii. */
+/* engine2 · R(M): redesenarea unei măsuri și energia ei Chamfer față de cerneala originală, în ambele sensuri.
+   E(I, R) = Σ cerneală · min(1, d(cerneală, R) / τ) + Σ R · min(1, d(R, cerneală) / τ), în trăsături de pix de lungime S
+   (S · w): tremuratul mâinii costă cât s-a abătut, o trăsătură lipsă ori inventată costă întreagă.
+   Capetele, tijele și steagurile se redesenează cu petice reale de pe aceeași pagină (fontul scribului) și cu primitive
+   deformabile de rezervă; grinzile, ca benzi libere între vârfurile a două tije vecine, cu orice număr de niveluri întregi și
+   de cârlige la fiecare capăt. Nimic nu se decide aici: Stratul 4 caută peste toată măsura citirea validă cea mai ieftină. */
 #include "core.hpp"
 #include <array>
 
@@ -14,34 +14,44 @@ namespace {
 constexpr int NT = 18, NX = 22, CELL = 6; // peticul: 3 S de-a lungul tijei × 3⅔ S de-a curmezișul, S/6 pe celulă
 constexpr int NC = NT * NX;
 using Cells = std::array<uint8_t, NC>; // cerneala medie a fiecărei celule, 0 … 255
-struct Patch { Cells on{}, fat{}; std::array<Cells, 9> mv{}, mvFat{}; int src = -1; }; // fat: cu o celulă de toleranță; mv: așezările la ± o celulă
+struct Patch { Cells on{}; std::array<Cells, 9> mv{}, near{}; int src = -1; }; // mv: așezările la ± o celulă; near: distanța până la cerneala lor, trunchiată la τ
+constexpr double BAND = 0.3; // o bandă în plus: explicația mai simplă câștigă la cerneală egal explicată
+constexpr double TAU = 3; // în celule: ≈ grosimea a două penițe
 
 Cells shift(const Cells& b, int dt, int dx) {
 	Cells o{};
 	for (int t = std::max(0, dt); t < std::min(NT, NT + dt); t++) for (int x = std::max(0, dx); x < std::min(NX, NX + dx); x++) o[(size_t)(t * NX + x)] = b[(size_t)((t - dt) * NX + x - dx)];
 	return o;
 }
-Cells fatten(const Cells& b) { Cells o{}; for (int dt = -1; dt <= 1; dt++) for (int dx = -1; dx <= 1; dx++) { const Cells q = shift(b, dt, dx); for (int i = 0; i < NC; i++) o[(size_t)i] = std::max(o[(size_t)i], q[(size_t)i]); } return o; }
-void finish(Patch& p) {
-	p.fat = fatten(p.on);
-	for (int k = 0; k < 9; k++) { p.mv[(size_t)k] = shift(p.on, k / 3 - 1, k % 3 - 1); p.mvFat[(size_t)k] = fatten(p.mv[(size_t)k]); }
+// câmpul de distanță al unui petic: min(1, d / τ), 0 … 255; cerneala parțială a unei celule e o distanță parțială
+Cells reach(const Cells& b) {
+	Cells o;
+	o.fill(255);
+	const int R = (int)TAU;
+	for (int t = 0; t < NT; t++) for (int x = 0; x < NX; x++) if (const int v = b[(size_t)(t * NX + x)]) for (int dt = -R; dt <= R; dt++) for (int dx = -R; dx <= R; dx++) {
+		if (t + dt < 0 || x + dx < 0 || t + dt >= NT || x + dx >= NX) continue;
+		uint8_t& z = o[(size_t)((t + dt) * NX + x + dx)];
+		z = (uint8_t)std::min((int)z, 255 - (int)(v * std::max(0.0, 1 - std::sqrt(dt * dt + dx * dx) / TAU)));
+	}
+	return o;
 }
-// ‖I − R‖ în celule, la cea mai bună așezare: cerneala neexplicată și cea inventată întregi, cea din toleranță un sfert
+void finish(Patch& p) { for (int k = 0; k < 9; k++) { p.mv[(size_t)k] = shift(p.on, k / 3 - 1, k % 3 - 1); p.near[(size_t)k] = reach(p.mv[(size_t)k]); } }
+// energia în celule, la cea mai bună așezare: cerneala neexplicată + cerneala inventată
 double gap(const Patch& I, const Patch& R) {
 	uint32_t best = UINT32_MAX;
-	const uint8_t *i = I.on.data(), *f = I.fat.data();
+	const uint8_t *i = I.on.data(), *f = I.near[4].data();
 	for (int k = 0; k < 9; k++) {
-		const uint8_t *r = R.mv[(size_t)k].data(), *g = R.mvFat[(size_t)k].data();
-		uint32_t far = 0, near = 0;
-		for (int c = 0; c < NC; c++) { far += (uint32_t)(i[c] > g[c] ? i[c] - g[c] : 0) + (uint32_t)(r[c] > f[c] ? r[c] - f[c] : 0); near += (uint32_t)(i[c] > r[c] ? i[c] - r[c] : r[c] - i[c]); }
-		best = std::min(best, 4 * far + (near - far));
+		const uint8_t *r = R.mv[(size_t)k].data(), *g = R.near[(size_t)k].data();
+		uint32_t e = 0;
+		for (int c = 0; c < NC; c++) e += (uint32_t)i[c] * g[c] + (uint32_t)r[c] * f[c];
+		best = std::min(best, e);
 	}
-	return best / (4 * 255.0);
+	return best / (255.0 * 255.0);
 }
 
 } // namespace
 
-Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors) {
+Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<int>& flagN, const std::vector<uint8_t>& beamed, int anchors, const std::vector<std::vector<int>>& own) {
 	const double S = P.cal.S, w = P.cal.w, unit = CELL * CELL * w / S;
 	const int W = P.W, H = P.H;
 	Synth out;
@@ -56,7 +66,7 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 			const int px = (int)std::lround(q.x), py = (int)std::lround(q.y);
 			if (px < 0 || py < 0 || px >= W || py >= H) continue;
 			const size_t i = (size_t)py * W + px;
-			if (P.I[i] <= 0 || P.pure[i] || (lab[i] && freeInk[(size_t)lab[i]])) continue;
+			if (P.I[i] <= 0 || P.pure[i] || (lab[i] && freeInk[(size_t)lab[i]] && std::find(own[(size_t)s].begin(), own[(size_t)s].end(), lab[i]) == own[(size_t)s].end())) continue; // (cerneala altui semn; cea lipită de tijă ori din care e făcută nota candidată e a ei)
 			const int r = P.rendered[i], w0 = P.owner[i];
 			if ((r == R_STEM && w0 != s) || r == R_BEAM || r == R_BAR || (r == R_HEAD && P.heads[(size_t)w0].stem != s)) continue;
 			const int ct = (int)((t + S * 1.25) / S * CELL), cx = (int)((x + S * NX / 12.0) / S * CELL);
@@ -163,6 +173,13 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 		for (int t = CELL; t < NT; t++) for (int x = 0; x < NX; x++) if (std::fabs(x + 0.5 - NX / 2.0) > 1.5) off += I.on[(size_t)(t * NX + x)];
 		return off < 255 * unit;
 	};
+	// tija care nu e o notă: toată cerneala celor două capete și a corpului dintre ele rămâne neexplicată
+	for (int s = 0; s < n; s++) {
+		const Stem& t = P.stems[(size_t)s];
+		double q = 0;
+		for (const Patch* p : {&root(s, t.dir), &tip(s, t.dir)}) for (int c = 0; c < NC; c++) q += p->on[(size_t)c] / 255.0;
+		out.none.push_back(q / unit + std::max(0.0, norm(t.root - t.tip) / S - 3.5));
+	}
 	// fontul se curăță singur: exemplarele se reașază după citirea pe care o susține restul paginii (cel mult 4 treceri)
 	for (int it = 0; it < 4; it++) {
 		for (auto& f : font) f.clear();
@@ -191,65 +208,100 @@ Synth synthesize(const Page& P, const std::vector<int>& lab, const std::vector<u
 		}
 		if (!moved) break;
 	}
-	// numărul de grinzi la o tijă legată: profilul cernelii pe direcția tijei, mediat pe coloanele de lângă ea (pe fiecare
-	// parte pe care o ține o grindă, de-a lungul grinzii), redesenat ca j benzi de grosimea grinzilor paginii; j benzi
-	// lipite, subțiri ori despărțite de un fir de hârtie se compară toate cu aceeași cerneală
+	return out;
+}
+
+std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<Stem>& stems, const std::vector<std::pair<int, int>>& pairs) {
+	const double S = P.cal.S, w = P.cal.w;
+	const int W = P.W, H = P.H;
+	std::vector<Gap> out;
+	// grinzile dintre două tije vecine ale aceluiași sens: cerneala dintre vârfuri, îndreptată (coloane de la o tijă la alta,
+	// rânduri de-a lungul tijelor), redesenată cu benzi libere de grosimea grinzilor paginii. O bandă merge de la o tijă la
+	// alta ori e un cârlig la un capăt; fiecare explică cerneala la cel mult τ de ea și plătește hârtia pe care stă.
+	// E[a][b] = energia cu a niveluri la tija din stânga și b la cea din dreapta (min(a, b) întregi, restul cârlige)
+	Mask bi((size_t)W * H, 0);
+	for (size_t i = 0; i < bi.size(); i++) bi[i] = P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl);
+	Fv d2;
+	edt(bi, W, H, d2);
 	std::vector<double> ts;
 	for (const Beam& b : P.beams) if (!b.level) ts.push_back(b.t);
-	const double tB = ts.empty() ? w : median(ts), hs = 0.5;
-	auto bands = [&](const Stem& st, const Beam& bm, bool left, double (&c)[6]) {
-		const Pt u = (st.root - st.tip) * (1 / norm(st.root - st.tip));
-		const Pt p0 = left ? bm.b : bm.a, p1 = left ? bm.a : bm.b;
-		const double L = norm(p1 - p0), D = std::min(2.8 * S, norm(st.root - st.tip) - 0.9 * S);
-		const Pt v = (p1 - p0) * (1 / std::max(1.0, L));
-		const int m = std::max(2, (int)((D + 0.6 * S) / hs));
-		std::vector<double> pr((size_t)m, 0);
-		int cols = 0;
-		for (double x = 1.5 * w; x <= std::min(S, 0.5 * L); x += 1, cols++) for (int q = 0; q < m; q++) {
-			const Pt z = p0 + v * x + u * (q * hs - 0.6 * S);
+	const double tB = ts.empty() ? 1.5 * w : median(ts), tau = std::max(1.0, w);
+	auto between = [&](const Stem& A, const Stem& B, Gap& g) {
+		const double hx = S / 10, hy = std::max(0.5, S / 24), L = norm(B.tip - A.tip);
+		Pt ua = (A.root - A.tip) * (1 / norm(A.root - A.tip)), ub = (B.root - B.tip) * (1 / norm(B.root - B.tip));
+		if (dot(ua, ub) < 0) ub = ua; // (grinda dintre o tijă în sus și una în jos)
+		const double y0 = -0.8 * S, len = std::min(2.8 * S, std::min(norm(A.root - A.tip), norm(B.root - B.tip)) - 0.7 * S);
+		const int nx = (int)((L - 2 * w) / hx), ny = (int)((len - y0) / hy);
+		if (nx < 4 || ny < 8) return false;
+		std::vector<float> J((size_t)nx * ny, 0), D((size_t)nx * ny, 1);
+		double all = 0;
+		for (int x = 0; x < nx; x++) for (int y = 0; y < ny; y++) {
+			const double q = (w + (x + 0.5) * hx) / L;
+			const Pt z = A.tip * (1 - q) + B.tip * q + (ua * (1 - q) + ub * q) * (y0 + (y + 0.5) * hy);
 			const int px = (int)std::lround(z.x), py = (int)std::lround(z.y);
 			if (px < 0 || py < 0 || px >= W || py >= H) continue;
-			const size_t i = (size_t)py * W + px;
-			if (!(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl) && P.rendered[i] != R_HEAD && P.rendered[i] != R_BAR) pr[(size_t)q] += P.I[i];
+			const size_t i = (size_t)py * W + px, k = (size_t)x * ny + y;
+			D[k] = (float)std::min(1.0, std::sqrt((double)d2[i]) / tau);
+			if (bi[i] && !(lab[i] && freeInk[(size_t)lab[i]]) && P.rendered[i] != R_HEAD && P.rendered[i] != R_BAR && P.rendered[i] != R_STEM) all += J[k] = P.I[i];
 		}
-		if (!cols) return false;
-		std::vector<double> A((size_t)m + 1, 0), B((size_t)m + 1, 0); // sume prefix: cerneala; hârtia
-		for (int q = 0; q < m; q++) { A[(size_t)q + 1] = A[(size_t)q] + pr[(size_t)q] / cols; B[(size_t)q + 1] = B[(size_t)q] + 1 - pr[(size_t)q] / cols; }
-		// best[j][q] = costul minim cu j benzi, ultima terminată la q (cerneala de după e încă neexplicată)
-		const double far = 1e9;
-		std::vector<std::vector<double>> best(6, std::vector<double>((size_t)m + 1, far));
-		c[0] = A[(size_t)m];
-		for (int j = 1; j <= 5; j++) {
-			c[j] = far;
-			for (int q = 1; q <= m; q++) for (double f : {0.75, 1.0, 1.25}) {
-				const int h = std::max(1, (int)std::lround(f * tB / hs)), a = q - h;
-				if (a < 0) continue;
-				double pre = far;
-				if (j == 1) { if (a * hs <= 1.1 * S) pre = A[(size_t)a]; }
-				else for (int e = std::max(1, a - (int)(1.0 * S / hs)); e <= a; e++) if (best[(size_t)j - 1][(size_t)e] < far) pre = std::min(pre, best[(size_t)j - 1][(size_t)e] + A[(size_t)a] - A[(size_t)e] + (e == a ? 0.3 * tB / hs : 0));
-				if (pre >= far) continue;
-				const double v1 = pre + B[(size_t)q] - B[(size_t)a] + std::fabs(f - 1) * 0.5 * tB / hs;
-				best[(size_t)j][(size_t)q] = std::min(best[(size_t)j][(size_t)q], v1);
-				c[j] = std::min(c[j], v1 + A[(size_t)m] - A[(size_t)q]);
+		const double cell = hx * hy / (S * w);
+		const int rT = (int)std::ceil(tau / hy), off = (int)(0.6 * S / hy), stepL = std::max(1, (int)(0.12 * S / hy));
+		struct Line { int a = 0, b = 0, h = 0; double full = -1e9, left = -1e9, right = -1e9; int nl = 0, nr = 0; };
+		std::vector<float> G((size_t)nx * ny);
+		std::vector<double> pre((size_t)nx + 1);
+		// banda cu cel mai mare câștig (cerneală explicată − hârtie acoperită), pe tot intervalul ori ca un cârlig (½–1¼ S)
+		auto seek = [&](const std::vector<float>& J1, int what, int first) {
+			Line best;
+			double bv = -1e9;
+			for (double f : {0.7, 1.0, 1.3}) {
+				const int h = std::max(1, (int)std::lround(0.5 * f * tB / hy));
+				for (int x = 0; x < nx; x++) {
+					const float *j = &J1[(size_t)x * ny], *d = &D[(size_t)x * ny];
+					for (int c = 0; c < ny; c++) {
+						double v = 0;
+						for (int y = std::max(0, c - h - rT); y <= std::min(ny - 1, c + h + rT); y++) { const int o = std::max(0, std::abs(y - c) - h); if (j[y] > 0) v += j[y] * std::max(0.0, 1 - o * hy / tau); if (!o) v -= d[y]; }
+						if (c - h < 0 || c + h >= ny) v -= h;
+						G[(size_t)x * ny + c] = (float)v;
+					}
+				}
+				const int base = (int)(-y0 / hy);
+				for (int a = first < 0 ? std::max(0, base - off) : first; a <= (first < 0 ? std::min(ny - 1, base + off) : ny - 1); a += stepL) for (int b = first < 0 ? std::max(0, base - off) : std::max(0, a - (int)(S / hy)); b <= (first < 0 ? std::min(ny - 1, base + off) : std::min(ny - 1, a + (int)(S / hy))); b += stepL) {
+					for (int x = 0; x < nx; x++) pre[(size_t)x + 1] = pre[(size_t)x] + G[(size_t)x * ny + (size_t)std::min(ny - 1, std::max(0, (int)std::lround(a + (b - a) * (x + 0.5) / nx)))];
+					if (what == 0) { if (pre[(size_t)nx] > bv) { bv = pre[(size_t)nx]; best.a = a; best.b = b; best.h = h; best.full = bv; } continue; }
+					for (int n = (int)(0.4 * S / hx); n <= std::min((int)(0.65 * nx), (int)(1.3 * S / hx)); n++) {
+						const double v = what == 1 ? pre[(size_t)n] : pre[(size_t)nx] - pre[(size_t)(nx - n)];
+						if (v > bv) { bv = v; best.a = a; best.b = b; best.h = h; best.full = v; best.nl = n; }
+					}
+				}
+			}
+			return best;
+		};
+		auto paint = [&](std::vector<float>& J1, const Line& l, int what) {
+			for (int x = what == 2 ? nx - l.nl : 0; x < (what == 1 ? l.nl : nx); x++) {
+				const int c = (int)std::lround(l.a + (l.b - l.a) * (x + 0.5) / nx);
+				for (int y = std::max(0, c - l.h - rT); y <= std::min(ny - 1, c + l.h + rT); y++) J1[(size_t)x * ny + y] *= (float)std::min(1.0, std::max(0, std::abs(y - c) - l.h) * hy / tau);
+			}
+		};
+		double acc = all;
+		std::vector<float> J1 = J;
+		int top = -1;
+		for (int m = 0; m <= 4; m++) {
+			if (m) { const Line l = seek(J1, 0, top); if (l.full < -1e8) break; acc -= l.full - BAND / cell; paint(J1, l, 0); if (m == 1) top = std::max(0, std::min(l.a, l.b) - (int)(0.5 * S / hy)); }
+			g.e[m][m] = std::max(0.0, acc * cell);
+			if (!m) continue; // (un cârlig stă doar lângă o grindă întreagă)
+			for (int what = 1; what <= 2; what++) {
+				std::vector<float> J2 = J1;
+				double c = acc;
+				for (int n = 1; n <= 2 && m + n <= 4; n++) { const Line l = seek(J2, what, top); if (l.full < -1e8) break; c -= l.full - BAND / cell; paint(J2, l, what); (what == 1 ? g.e[m + n][m] : g.e[m][m + n]) = std::max(0.0, c * cell); }
 			}
 		}
-		for (double& x : c) x *= hs / w;
 		return true;
 	};
-	for (int s = 0; s < n; s++) {
-		if (!beamed[(size_t)s]) continue;
-		const Stem& t = P.stems[(size_t)s];
-		double side[2][6] = {{0, 1e9, 1e9, 1e9, 1e9, 1e9}, {0, 1e9, 1e9, 1e9, 1e9, 1e9}};
-		for (const Beam& b : P.beams) if (!b.level && b.s1 != b.s2 && (b.s1 == s || b.s2 == s)) { double c[6]; const bool left = b.s2 == s; if (bands(t, b, left, c)) for (int j = 0; j < 6; j++) side[left][j] = j ? c[j] : 1e9; }
-		double r = 1e9;
-		for (const Fit& f : out.stems[(size_t)s]) if (f.dir == t.dir) r = std::min(r, f.root);
-		out.stems[(size_t)s].clear();
-		for (int k = 1; k <= 5; k++) {
-			double c = 1e9;
-			for (int a = 0; a <= k; a++) c = std::min({c, side[0][k] + side[1][a], side[0][a] + side[1][k]});
-			if (c < 1e8) out.stems[(size_t)s].push_back({t.dir, k, r, c});
-		}
-	}
+	std::vector<Gap> gaps;
+	for (const auto& q : pairs) { Gap g; g.a = q.first; g.b = q.second; for (auto& r : g.e) for (double& x : r) x = 1e9; gaps.push_back(g); }
+	std::vector<uint8_t> ok(gaps.size(), 0);
+	par((int)gaps.size(), [&](int k) { Gap& g = gaps[(size_t)k]; ok[(size_t)k] = between(stems[(size_t)g.a], stems[(size_t)g.b], g); });
+	for (size_t k = 0; k < gaps.size(); k++) if (ok[k]) out.push_back(gaps[k]);
 	return out;
 }
 
