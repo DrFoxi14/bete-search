@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
 			g[i] = (uint8_t)std::lround(l * a + 255 * (1 - a));
 		}
 	}
+	adopt(P, readMarks(sfield(head, "scribe")));
 	inkField(P, g, (int)W, (int)H);
 	P.ms.push_back({"citire", clk.lap()});
 	findStaves(P);
@@ -158,6 +159,19 @@ int main(int argc, char** argv) {
 		x = e + 1;
 	}
 	o.raw("]},");
+	// exemplarele scribului de pe pagina aceasta, fiecare cu nota ori locul lui, și cum ține penița
+	o.key("scribe"); o.raw("{"); o.key("marks"); o.raw("[");
+	for (size_t i = 0; i < P.found.size(); i++) {
+		const Found& f = P.found[i];
+		o.raw(i ? ",{" : "{"); o.key("m"); o.raw("\""); o.s += writeMark(f.m); o.raw("\"");
+		if (f.head >= 0) { o.raw(","); o.key("head"); o.s += std::to_string(f.head); }
+		if (f.stem >= 0) { o.raw(","); o.key("stem"); o.s += std::to_string(f.stem); }
+		if (f.staff >= 0) { o.raw(","); o.key("staff"); o.s += std::to_string(f.staff); o.raw(","); o.key("u"); o.num(f.u); }
+		o.raw("}");
+	}
+	o.raw("],"); o.key("pen"); o.raw("{");
+	if (P.cal.S > 0) { o.key("w"); o.num(P.cal.w / P.cal.S); o.raw(","); o.key("lean"); o.num(P.cal.stemAng * 180 / PI); o.raw(","); o.key("spread"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("head"); o.num(P.cal.headR / P.cal.S); o.raw(","); o.key("shift"); o.num(P.shift); }
+	o.raw("}},");
 	o.key("relations"); o.s += G; o.raw(",");
 	o.key("ms"); o.raw("{");
 	for (size_t i = 0; i < P.ms.size(); i++) { if (i) o.raw(","); o.key(P.ms[i].first.c_str()); o.num(P.ms[i].second); }

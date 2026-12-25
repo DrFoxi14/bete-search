@@ -78,6 +78,18 @@ void cast(const Page& P, const std::vector<int>& lab, Piece& q) {
 	q.finish();
 }
 
+// un exemplar al profilului scribului, pe celulele alfabetului
+void lay(const Mark& m, Piece& q) {
+	std::array<double, NC> s{};
+	const double r = (double)GC / MARK;
+	for (int y = 0; y < m.h; y++) for (int x = 0; x < m.w; x++) if (m.on[(size_t)(y * m.w + x)]) {
+		const int a = (int)std::floor((x + 0.5 - m.w / 2.0) * r + GW / 2.0), b = (int)std::floor((y + 0.5 - m.h / 2.0) * r + GH / 2.0);
+		if (a >= 0 && b >= 0 && a < GW && b < GH) s[(size_t)(b * GW + a)] += r * r;
+	}
+	for (size_t i = 0; i < NC; i++) { q.on[i] = (uint8_t)std::lround(255 * std::min(1.0, s[i])); q.mass += q.on[i] / 255.0; }
+	q.finish();
+}
+
 // alfabetul paginii: bucățile de cerneală, clasa citirii și votul celor mai apropiate exemplare. `whole`: cu tija la un loc
 // (nota întreagă, alterația, litera); altfel fără tije (capul, steagul, punctul, liniuța)
 Alphabet learn(const Page& P, bool whole) {
@@ -109,10 +121,16 @@ Alphabet learn(const Page& P, bool whole) {
 	}
 	std::vector<Piece>& G = A.G;
 	par((int)G.size(), [&](int k) { cast(P, A.lab, G[(size_t)k]); });
+	// (și exemplarele aceleiași mâini de pe alte pagini, ori hotărâte de om; bucata lor nu e pe pagina aceasta: id 0)
+	const size_t here = G.size();
+	if (!whole) for (const Mark& m : P.hand) {
+		const int c = std::strchr("HO", m.k) ? C_HEAD : std::strchr("fgh", m.k) ? C_FLAG : m.k == 'p' ? C_DOT : std::strchr("qestw", m.k) ? C_REST : std::strchr("#bn", m.k) ? C_SIGN : m.k == '-' ? C_OTHER : C_NONE;
+		if (c != C_NONE) { Piece q; q.cls = c; q.mass = 0; G.push_back(q); lay(m, G.back()); }
+	}
 	std::vector<std::array<std::pair<double, int>, K>> nb(G.size());
 	par((int)G.size(), [&](int k) { nb[(size_t)k] = A.closest(G[(size_t)k], k); });
 	std::vector<double> rad;
-	for (size_t k = 0; k < G.size(); k++) if (G[k].cls == C_HEAD) rad.push_back(nb[k][K - 1].first);
+	for (size_t k = 0; k < here; k++) if (G[k].cls == C_HEAD) rad.push_back(nb[k][K - 1].first);
 	if (rad.size() < 2 * K) return A;
 	A.R = quantile(rad, 0.95);
 	for (const Piece& q : G) A.many[(size_t)q.cls]++;
@@ -277,7 +295,7 @@ int closeLoop(Page& P, int pass) {
 	}
 	// 3. capetele care lipsesc tijelor citite
 	for (const Piece& q : A.G) {
-		if (q.head >= 0 || !(q.cls == C_HEAD || A.wins(q) == C_HEAD)) continue;
+		if (!q.id || q.head >= 0 || !(q.cls == C_HEAD || A.wins(q) == C_HEAD)) continue;
 		Head h = headOf(q.m, false);
 		if (std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& o) { return norm(o.c - h.c) <= 0.3 * S; })) continue;
 		int best = -1; double bd = Q;

@@ -51,6 +51,7 @@ static int across(const Page& P, std::vector<int>& lab, int nc) {
 }
 
 std::string contractJSON(Page& P) {
+	P.found.clear();
 	const double S = P.cal.S, w = P.cal.w;
 	const int W = P.W, H = P.H;
 	const double ik = 1 / P.k; // (ieșirea e în pixelii imaginii primite)
@@ -1486,6 +1487,19 @@ std::string contractJSON(Page& P) {
 			const Comp& c = C[(size_t)it.comp];
 			if (c.m.n >= 0.5 * headArea && c.dc >= 0.6 * P.cal.headR) for (int h : c.touch[R_HEAD]) P.tone[(size_t)h].near = true;
 		}
+	}
+	// exemplarele scribului: pauzele, steagurile, punctele și cheile, cu locul ori nota lor (capetele și alterațiile: readTones)
+	{
+		std::vector<std::vector<int>> of(nc + 1);
+		std::vector<uint8_t> want(nc + 1, 0);
+		for (const RestC& r : rc) if (restOf[r.comp] >= 0 || r.solid) want[r.comp] = 1;
+		for (const auto& f : flags) want[(size_t)f.second] = 1;
+		for (const auto& kv : dots) for (const Dot& d : kv.second) want[(size_t)d.comp] = 1;
+		for (size_t i = 0; i < N; i++) if (lab[i] && want[(size_t)lab[i]] && P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl)) of[(size_t)lab[i]].push_back((int)i);
+		for (const RestC& r : rc) if (want[r.comp] && !of[r.comp].empty()) { want[r.comp] = 0; const char c = r.solid ? 'w' : restShape(P, r.staff, of[r.comp], nullptr); P.found.push_back({markOf(P, of[r.comp], c ? c : 'r'), -1, -1, r.staff, r.u, 0}); }
+		for (const auto& f : flags) P.found.push_back({markOf(P, of[(size_t)f.second], (char)('e' + std::max(1, std::min(3, flagK[(size_t)f.first])))), -1, f.first, -1, 0, 0});
+		for (const auto& kv : dots) for (const Dot& d : kv.second) P.found.push_back({markOf(P, of[(size_t)d.comp], 'p'), -1, kv.first, -1, 0, 0});
+		for (size_t k = 0; k < P.pre.size(); k++) if (const Preamble& p = P.pre[k]; !p.mark.empty()) P.found.push_back({markOf(P, p.mark, p.clef == "sol" ? 'G' : p.clef == "fa" ? 'F' : 'A'), -1, -1, (int)k, 0, 0}); else if (!p.doubt.empty()) P.found.push_back({markOf(P, p.doubt, '?'), -1, -1, (int)k, 0, 0});
 	}
 	J j;
 	j.raw("{").key("strict").raw("true,").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");
