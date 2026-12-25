@@ -64,7 +64,7 @@ function solve(relations, meter, timeoutMs = 60000) {
 			const T = new Map((b.proposals || []).map((p) => [p.measure, p]));
 			resolve({
 				T: b.meter.T, segments: (b.meter.segments || []).map((s) => ({ staff: s.staff, T: s.T, n: s.measures.length })), rank: b.meterRank || [],
-				measures: b.measures.map((m) => { const p = T.get(m.id); if (p && CLAIM.has(m.verdict) && ((!meter && !TEXT[p.T]) || !fills(p))) return open(m, p, !!TEXT[p.T]); return { staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule, T: p ? p.T : null, assumed: p ? p.assumed : true, options: p ? p.options : [] }; }),
+				measures: b.measures.map((m) => { const p = T.get(m.id); if (p && CLAIM.has(m.verdict) && ((!meter && !TEXT[p.T]) || !fills(m, p))) return open(m, p, !!TEXT[p.T]); return { staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule, T: p ? p.T : null, assumed: p ? p.assumed : true, options: p ? p.options : [] }; }),
 				events: b.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, symbol: e.symbol, duration: e.duration, value: e.value })),
 			});
 		});
@@ -76,7 +76,9 @@ function solve(relations, meter, timeoutMs = 60000) {
 // nu se scrie (13/4, 5/2: note citite greșit la fel de multe ori), ori când notele ei nu dau durata pe care o are
 // măsura pe celelalte portative. Citirea directă rămâne la îndemâna omului (events)
 const open = (m, p, keep) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: 'contradicție', total: m.total, events: m.events, T: keep ? p.T : null, assumed: true, options: [] });
-const fills = (p) => !p.options.length || Math.abs(Math.max(0, ...p.options[0].notes.map((n) => value(n.on) + value(n.duration))) - value(p.T)) < 1e-9;
+const same = (a, b) => Math.abs(value(a) - value(b)) < 1e-9, endOf = (o) => Math.max(0, ...o.notes.map((n) => value(n.on) + value(n.duration)));
+// (și suma proprie a măsurii: un triolet citit ca note obișnuite dă 13/4, iar pe două voci ar părea că umple 3)
+const fills = (m, p) => (m.total == null || same(m.total, p.T)) && (!p.options.length || same(endOf(p.options[0]), p.T));
 const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
 const TEXT = { '3/2': '3/8', 2: '2/4', 3: '3/4', 4: '4/4', '9/2': '9/8', 5: '5/4', 6: '3/2' }; // T în pătrimi → scrierea obișnuită
 const quarters = (t) => { const [n, d] = t.split('/').map(Number); return 4 * n / d; };
@@ -101,4 +103,4 @@ async function withBrain(buf, meter) {
 	return Buffer.from(JSON.stringify(R));
 }
 
-module.exports = { BIN, ensure, run, brain, withBrain };
+module.exports = { BIN, ensure, run, brain, withBrain, fills };

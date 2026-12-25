@@ -147,6 +147,12 @@ const SOL = { clef: 'sol', fifths: 0 }, four = (p = 2) => ({ notes: [0, 1, 2, 3]
 			valid(w, s, { proposals: true }); valid(w, s, {});
 		}
 	}
+	{
+		// o măsură dovedită trebuie să dea metrul și ca sumă proprie, nu doar în citirea propusă (triolet citit ca note obișnuite)
+		const p = { T: '3', options: [{ notes: [{ on: '0', duration: '3' }] }] };
+		ok(engine2.fills({ total: '3' }, p) && engine2.fills({ total: null }, p) && !engine2.fills({ total: '13/4' }, p), 'suma proprie diferită de metru: nu e verde');
+		ok(!engine2.fills({ total: null }, { T: '3', options: [{ notes: [{ on: '0', duration: '5/2' }] }] }), 'citire mai scurtă decât metrul: nu e verde');
+	}
 	console.log(`\nprodus: ${pass} verificări trecute, ${fail} eșuate`);
 	process.exit(fail ? 1 : 0);
 })();
