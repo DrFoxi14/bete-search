@@ -174,10 +174,15 @@ int closeLoop(Page& P, int pass) {
 			for (size_t i : on) cut[i] = 0;
 			return A.share(q, C_HEAD);
 		};
+		// (cerneala cheii, a armurii și a cifrelor metrului e citită: nu mai poate fi o notă)
+		const auto figure = [&](Pt c) {
+			const auto on = [&](const std::vector<int>& l) { int x0 = P.W, x1 = -1, y0 = P.H, y1 = -1; for (int i : l) { x0 = std::min(x0, i % P.W); x1 = std::max(x1, i % P.W); y0 = std::min(y0, i / P.W); y1 = std::max(y1, i / P.W); } return c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1; };
+			return std::any_of(P.pre.begin(), P.pre.end(), [&](const Preamble& p) { return (p.key != 99 && on(p.signs)) || std::any_of(p.ink.begin(), p.ink.end(), on); });
+		};
 		std::vector<Offer> in;
 		std::sort(P.offers.begin(), P.offers.end(), [](const Offer& a, const Offer& b) { return a.e < b.e; });
 		for (const Offer& o : P.offers) {
-			if (o.e >= 0.8 * o.none) continue;
+			if (o.e >= 0.8 * o.none || figure(o.hd.c)) continue;
 			double v = std::max(N.ok ? at(N, o.st.root, o.st.tip, 0) : 0, at(A, o.hd.c - P.n0 * (0.3 * S), o.hd.c + P.n0 * (0.3 * S), 0.3 * S));
 			if (!o.tie.empty()) v = std::max(v, alone(o.hd)); // (grinda care o leagă de vecină e al doilea martor)
 			if (v < (o.tie.empty() ? 0.7 : 0.5)) continue;

@@ -84,10 +84,10 @@ struct Staff {
 
 struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
-struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
+struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false, sure = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
 struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; int as = -1; }; // dir +1: capetele jos (tija în sus); as: altă notă pe aceeași tijă
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
-struct Bar { Seg s; double att = 0; };
+struct Bar { Seg s; double att = 0; bool thick = false; };
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar
 
 enum { C_NONE, C_HEAD, C_FLAG, C_DOT, C_REST, C_SIGN, C_ARC, C_OTHER, C_N }; // clasa cernelii rămase, după citirea contractului
@@ -128,7 +128,7 @@ template <int X, int T> struct Raster {
 };
 
 struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
-struct Preamble { std::string clef; int key = 99; std::vector<std::pair<double, std::string>> times, turns; std::vector<std::vector<int>> ink; std::vector<int> signs; std::vector<double> trios; std::vector<std::pair<double, int>> keys; }; // cheia, armura (99 = necitită), metrii (u, scrierea), cheile noi de pe rând (u, cheia; „” = necitită); cerneala lor (signs: a armurii); trios: locul fiecărui „3” scris lângă note; keys: armurile noi de pe rând (99 = necitită)
+struct Preamble { std::string clef; int key = 99; std::vector<std::pair<double, std::string>> times, turns; std::vector<std::vector<int>> ink; std::vector<int> mark, signs; std::vector<double> trios; std::vector<std::pair<double, int>> keys; }; // cheia, armura (99 = necitită), metrii (u, scrierea), cheile noi de pe rând (u, cheia; „” = necitită); cerneala lor (mark: a cheii, signs: a armurii); trios: locul fiecărui „3” scris lângă note; keys: armurile noi de pe rând (99 = necitită)
 struct Tone { Pt c; int kind = 0, skip = 0; bool near = false, odd = false; std::vector<Pt> also; }; // un cap, pentru înălțime: centrul petei lui, alterația (1, −1, 2; 99 = cerneală necitită în locul ei), skip: 1 = aceeași pată ca alt cap al tijei, 2 = e chiar semnul din fața capului; near: între două trepte; also: alte capete ale aceleiași tije, găsite în pata lui; odd: împărțirea petei nu e sigură
 struct Page {
 	std::vector<Preamble> pre;
@@ -313,7 +313,22 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<Stem>& stems, const std::vector<std::pair<int, int>>& pairs);
 void censusBeams(Page& P);
 int closeLoop(Page& P, int pass); // semnele propuse de cerneala neexplicată; întoarce câte au intrat
-void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt); // treapta și alterația fiecărui cap
+void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int>& headSt); // treapta și alterația fiecărui cap
+int voltaDigit(const Page& P, int k, const std::vector<int>& px, double* e);
+char digitShape(const Page& P, int k, const std::vector<int>& px, double* e);
+// (marks.cpp) tupletul: p note în timpul a q; u0, u1: locul lui de-a lungul portativului (în puncte), stems: tijele de sub el;
+// comps: cerneala cifrei și a acoladei
+struct Tuplet { int staff = -1, p = 3, q = 2; double u = 0, u0 = 0, u1 = -1; std::vector<int> stems, comps; };
+// bara cu semnele ei: punctele de repetiție din stânga ori din dreapta ei; volta: paranteza de deasupra portativului, cu numărul ei
+struct BarSign { bool left = false, right = false; };
+struct Volta { int staff = -1, n = 0; double u0 = 0, u1 = 0; bool shut = false; };
+// arcul: capetele lui pe portativ (u în cadrul paginii, p = poziția pe rânduri), încotro se boltește; tie: leagă două capete de pe
+// aceeași treaptă ori pornește de la un cap și iese din rând (hotărârea, cu timpul notelor, e a modelului de partitură)
+struct Arc { int staff = -1; double u0 = 0, p0 = 0, u1 = 0, p1 = 0; bool up = false, tie = false; std::vector<int> comps; };
+std::vector<Arc> readArcs(const Page& P, const std::vector<int>& lab, int nc);
+std::vector<BarSign> readBars(const Page& P, const std::vector<int>& lab, int nc, const std::vector<std::vector<int>>& barSt, std::vector<Volta>& voltas, std::vector<int>& used);
+std::vector<Tuplet> readTuplets(const Page& P, const std::vector<int>& lab, int nc, const std::vector<int>& stemSt, const std::vector<int>& group);
+char restShape(const Page& P, int k, const std::vector<int>& px, double* e = nullptr); // desenul unei pauze
 void readPreambles(Page& P); // cheile, armurile, cifrele metrului
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 

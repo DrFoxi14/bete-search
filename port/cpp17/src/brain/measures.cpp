@@ -339,10 +339,12 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		if (sg.kind != "pauză") continue;
 		Event e;
 		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
+		e.factor = in.factorAt(e.staff, e.u); // (pauza de sub un tuplet)
 		std::vector<Reading> rs;
 		if (sg.restShape == "cârlig") rs.push_back(Reading{Rat::pow2neg(sg.alt.hooks), false});
 		else if (sg.restShape == "zigzag") rs.push_back(Reading{Rat(1), false});
 		else { rs.push_back(Reading{Rat(2), false}); rs.push_back(Reading{Rat(4), false}); addSrc(e, "pauză-bloc"); }
+		for (Reading& r : rs) r.dur = r.dur * e.factor;
 		if (rs.size() == 1) { e.single = true; e.dur = rs[0].dur; }
 		e.byBeta.push_back(std::move(rs));
 		e.readable = true;
@@ -373,8 +375,8 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		}
 		Event e;
 		e.id = (int)o.events.size(); e.staff = sg.restStaff; e.u = sg.restU; e.kind = "pauză"; e.symbol = (int)si; e.hasPos = sg.restHasPos; e.pos = sg.restPos;
-		e.vars = gv->second;
-		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
+		e.vars = gv->second; e.factor = in.factorAt(e.staff, e.u);
+		for (Rat d : {Rat::pow2neg(2), Rat::pow2neg(1), Rat(1), Rat(2)}) e.byBeta.push_back({Reading{d * e.factor, false}}); // β: bitul 0 = vars[0], bitul 1 = vars[1]
 		addSrc(e, "pauză-ipoteză");
 		e.readable = true;
 		for (int v : gv->second) o.vars[(size_t)v].events.push_back(e.id);

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 
 namespace e2 {
@@ -50,12 +51,15 @@ static const std::vector<Ideal>& ideals() {
 		add('2', {{{0.05, 0.4}, {0.3, 0.05}, {0.75, 0}, {1, 0.45}, {0.7, 1.05}, {0, 1.95}, {1.1, 1.95}}});
 		add('3', {{{0.05, 0.25}, {0.45, 0}, {0.9, 0.2}, {0.85, 0.7}, {0.4, 0.92}, {0.95, 1.2}, {0.95, 1.7}, {0.5, 2}, {0, 1.75}}});
 		add('3', {{{0, 0.05}, {0.95, 0}, {0.4, 0.8}, {0.95, 1.15}, {0.9, 1.7}, {0.4, 2}, {0, 1.85}}});
+		add('3', {{{0.35, 0.35}, {0.65, 0}, {1.1, 0}, {1.2, 0.4}, {0.6, 0.9}, {0.95, 1.2}, {0.8, 1.75}, {0.3, 2}, {0, 1.6}}}); // cursiv
 		add('4', {{{0.8, 2}, {0.8, 0}, {0, 1.4}, {1.15, 1.4}}});
 		add('4', {{{0.1, 0}, {0, 0.95}, {1.05, 0.9}}, {{0.85, 0.1}, {0.8, 2}}});
 		add('4', {{{0.5, 0}, {0, 1.25}, {1.05, 1.2}}, {{0.7, 0.7}, {0.65, 2}}});
 		add('5', {{{1, 0}, {0.15, 0}, {0.1, 0.85}, {0.6, 0.75}, {1, 1.2}, {0.85, 1.75}, {0.4, 2}, {0, 1.8}}});
 		add('6', {{{0.85, 0}, {0.35, 0.35}, {0.03, 1.05}, {0.1, 1.75}, {0.5, 2}, {0.95, 1.7}, {0.85, 1.15}, {0.45, 1.05}, {0.05, 1.4}}});
 		add('7', {{{0, 0.05}, {1, 0}, {0.4, 2}}});
+		add('1', {{{0, 0.45}, {0.55, 0}, {0.55, 2}}, {{0.1, 2}, {1, 2}}}); // (numai pentru numărul voltei)
+		add('1', {{{0, 0.5}, {0.4, 0}, {0.4, 2}}});
 		add('8', {{{0.5, 0.95}, {0.1, 0.6}, {0.2, 0.1}, {0.7, 0}, {0.92, 0.4}, {0.5, 0.95}, {0.02, 1.45}, {0.2, 1.95}, {0.75, 2}, {1, 1.5}, {0.5, 0.95}}});
 		add('T', {{{0, 0.45}, {0.4, 0}, {0.4, 2}}, {{0.95, 0.4}, {1.2, 0.05}, {1.65, 0}, {1.9, 0.45}, {1.6, 1.05}, {0.9, 1.95}, {2, 1.95}}}); // 12
 		add('9', {{{0.9, 0.55}, {0.6, 0.95}, {0.12, 0.8}, {0.08, 0.25}, {0.5, 0}, {0.88, 0.25}, {0.92, 0.9}, {0.65, 2}}});
@@ -69,6 +73,13 @@ static const std::vector<Ideal>& ideals() {
 		add('A', {{{0, 0}, {0, 4}}, {{0.6, 0}, {0.6, 4}}, {{1.6, 0.2}, {1.4, 1.4}, {0.6, 2}, {1.4, 2.6}, {1.6, 3.9}}});
 		add('G', {{{1.3, 4.3}, {1, 4.6}, {1, 5}, {1.4, 5.3}, {1.9, 5.1}, {2.1, 4.6}, {1.8, 4.1}, {1.2, 3.9}, {0.5, 4.2}, {0.1, 4.9}, {0.4, 5.6}, {1.3, 5.9}, {2.2, 5.6}, {2.5, 4.9}, {2.2, 4}, {1.4, 3.7}, {0.4, 4.2}}, {{0.1, 4.7}, {0.6, 3.3}, {1.7, 2}, {1.9, 0.8}, {1.6, 0}, {1.1, 0.6}, {1, 1.6}, {1.6, 6.3}, {1.2, 7}, {0.6, 6.8}}});
 		add('G', {{{1.1, 4.4}, {1.5, 3.9}, {2.1, 4.3}, {2, 5}, {1.2, 5.4}, {0.3, 5}, {0.1, 4.2}, {0.6, 3.1}, {1.5, 1.8}, {1.8, 0.7}, {1.5, 0}, {1.1, 0.6}, {1.1, 2}, {1.4, 7}}});
+		// pauzele (de pătrime, de optime cu un cârlig, cu două, cu trei), tipărite și scrise de mână
+		add('q', {{{0.3, 0}, {0.85, 0.75}, {0.45, 1.25}, {1, 2}, {0.35, 1.95}, {0.3, 2.4}, {0.65, 2.8}}, {{0.5, 0.35}, {0.75, 0.75}, {0.55, 1.1}}});
+		add('q', {{{0.2, 0}, {0.75, 0.7}, {0.2, 1.2}, {0.8, 1.9}, {0.2, 1.9}, {0.25, 2.4}, {0.6, 2.7}}});
+		add('e', {{{0.1, 0.25}, {0.25, 0.45}, {0.6, 0.4}, {0.95, 0.1}, {0.5, 1.75}}, {{0.15, 0.2}, {0.25, 0.25}, {0.2, 0.35}}});
+		add('e', {{{0, 0}, {0.3, 0.35}, {0.85, 0.1}, {0.35, 1.7}}});
+		add('s', {{{0.4, 0.25}, {0.55, 0.45}, {0.9, 0.4}, {1.25, 0.1}, {0.5, 2.75}}, {{0.1, 1.25}, {0.25, 1.45}, {0.6, 1.4}, {0.95, 1.1}}, {{0.45, 0.2}, {0.5, 0.35}}, {{0.15, 1.2}, {0.2, 1.35}}});
+		add('t', {{{0.6, 0.25}, {0.75, 0.45}, {1.1, 0.4}, {1.45, 0.1}, {0.5, 3.75}}, {{0.35, 1.25}, {0.5, 1.45}, {0.85, 1.4}, {1.2, 1.1}}, {{0.1, 2.25}, {0.25, 2.45}, {0.6, 2.4}, {0.95, 2.1}}});
 		return v;
 	}();
 	return all;
@@ -90,17 +101,24 @@ struct Reader {
 	}
 	static void join(Ink& a, const Ink& b) { a.u0 = std::min(a.u0, b.u0); a.u1 = std::max(a.u1, b.u1); a.p0 = std::min(a.p0, b.p0); a.p1 = std::max(a.p1, b.p1); a.n += b.n; a.px.insert(a.px.end(), b.px.begin(), b.px.end()); }
 	// costul fiecărui semn dintre cele cerute: aria nepotrivită (Chamfer) din toată cerneala, plus proporția cutiei
-	std::map<char, double> look(const Ink& k, const char* among) const {
+	// desenul bucății, pe cutia ei normată
+	Cell cast(const Ink& k, int& w, int& h, double& sum) const {
 		Cell c; std::array<int, GX * GT> hit{}, all{};
 		int x0 = W, x1 = -1, y0 = 1 << 30, y1 = -1;
 		for (int i : k.px) { x0 = std::min(x0, i % W); x1 = std::max(x1, i % W); y0 = std::min(y0, i / W); y1 = std::max(y1, i / W); }
-		const int w = x1 - x0 + 1, h = y1 - y0 + 1, f = std::max(1, (int)std::ceil(2 * std::max((double)GX / w, (double)GT / h)));
+		w = x1 - x0 + 1; h = y1 - y0 + 1;
+		const int f = std::max(1, (int)std::ceil(2 * std::max((double)GX / w, (double)GT / h)));
 		Mask m((size_t)w * h, 0);
 		for (int i : k.px) m[(size_t)(i / W - y0) * w + i % W - x0] = 1;
 		for (int y = 0; y < h * f; y++) for (int x = 0; x < w * f; x++) { const size_t q = (size_t)((int)((y + 0.5) / (h * f) * GT) * GX + (int)((x + 0.5) / (w * f) * GX)); all[q]++; hit[q] += m[(size_t)(y / f) * w + x / f]; }
-		double sum = 0;
+		sum = 0;
 		for (size_t q = 0; q < hit.size(); q++) { c.on[q] = all[q] ? (uint8_t)(255 * hit[q] / all[q]) : 0; sum += c.on[q] / 255.0; }
 		c.finish();
+		return c;
+	}
+	std::map<char, double> look(const Ink& k, const char* among) const {
+		int w = 1, h = 1; double sum = 0;
+		const Cell c = cast(k, w, h, sum);
 		std::map<char, double> best;
 		for (const Ideal& I : ideals()) if (std::strchr(among, I.cls)) {
 			const double e = c.gap(I.r) / (sum + I.sum) + 0.25 * std::max(0.0, std::fabs(std::log(((double)w / h) / (I.w / I.h))) - 0.2);
@@ -305,7 +323,17 @@ void readPreambles(Page& P) {
 				double cost = g.e, end = g.ink.u1;
 				bool bad = false;
 				// (un cap imediat în dreapta, pe treapta semnului: semnul e alterația notei, nu al armurii)
-				auto noted = [&](const Ink& c, double at) { return std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& h) { const double u = Q.uAt(h.c.x) - (h.a + h.ring) / P.staves[(size_t)k].S; return u > c.u1 - 0.4 && u < c.u1 + 1.2 && std::fabs(Q.pAt(h.c.x, h.c.y) - at) <= 0.35; }); };
+				// (inelul din bucla unei cifre a metrului nu e un cap)
+				std::map<const Head*, bool> figure;
+				auto digit = [&](const Head& h) {
+					if (h.stem >= 0 || !h.hollow) return false;
+					auto it = figure.find(&h);
+					if (it != figure.end()) return it->second;
+					bool in = false; const double u = Q.uAt(h.c.x), p = Q.pAt(h.c.x, h.c.y);
+					for (int j = 0; j < (int)Q.ink.size() && !in; j++) if (const Ink& c = Q.ink[(size_t)j]; !used[(size_t)j] && u > c.u0 - 0.5 && u < c.u1 + 0.5 && p > c.p0 - 0.5 && p < c.p1 + 0.5) in = Q.time(j, used).best <= 0.3;
+					return figure[&h] = in;
+				};
+				auto noted = [&](const Ink& c, double at) { return std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& h) { if (digit(h)) return false; const double u = Q.uAt(h.c.x) - (h.a + h.ring) / P.staves[(size_t)k].S; return u > c.u1 - 0.4 && u < c.u1 + 1.2 && std::fabs(Q.pAt(h.c.x, h.c.y) - at) <= 0.35; }); };
 				for (int guard = 0; guard < 24; guard++) {
 					int i = -1;
 					for (int j = 0; j < (int)Q.ink.size(); j++) if (!used[(size_t)j] && Q.ink[(size_t)j].u1 > g.ink.u0 + 0.6 * g.ink.w() && Q.ink[(size_t)j].p0 < 4.6 && Q.ink[(size_t)j].p1 > -0.8 && (i < 0 || Q.ink[(size_t)j].u0 < Q.ink[(size_t)i].u0)) i = j;
@@ -316,7 +344,7 @@ void readPreambles(Page& P) {
 					const Reader::Time t = Q.time(i, used);
 					Ink rest;
 					const Glyph s = z.key < 7 ? Q.signAt(i, used, kind, z.key, shift, &rest) : Glyph{};
-					if (s.e <= (z.key ? std::min(0.5, z.keyE / z.key + 0.16) : 0.5) && s.e < t.best + 0.1 && s.ink.u0 < end + (z.key ? 1.7 : 3.4)) {
+					if (s.e <= (z.key ? std::min(0.5, z.keyE / z.key + 0.16) : 0.5) && s.e < t.best + (z.key ? 0 : 0.1) && s.ink.u0 < end + (z.key ? 1.7 : 3.4)) {
 						for (int j : s.of) used[(size_t)j] = 1;
 						if (rest.px.size() > 0.35 * P.staves[(size_t)k].S * P.staves[(size_t)k].S) { Q.ink.push_back(rest); used.push_back(0); }
 						if (noted(s.ink, s.at)) { bad = z.key == 0 && s.ink.w() > 1.9; break; }
@@ -363,6 +391,15 @@ void readPreambles(Page& P) {
 			double u;
 			if (!on(b, k, u) || u < 3) continue;
 			std::vector<char> used(R.ink.size(), 0);
+			// (metrul scris chiar înaintea barei de repetiție: e al măsurii de după ea)
+			bool early = false;
+			if (b.thick) for (int i = 0; i < (int)R.ink.size() && !early; i++) if (const Ink& c = R.ink[(size_t)i]; c.u1 < u + 0.1 && c.u0 > u - 4 && c.n > 0.15 && c.n < 4) {
+				Reader::Time t = R.time(i, used);
+				if (t.best > 0.3 || t.ink.u1 > u + 0.1) continue;
+				early = std::none_of(R.ink.begin(), R.ink.end(), [&](const Ink& z) { return z.n > 0.12 && z.u0 > t.ink.u1 && z.u1 < u && z.p1 > -0.3 && z.p0 < 4.3; });
+				if (early) seen[k].push_back({k, P.staves[k].x0 + (u + 1.3) * P.staves[k].S, t, false}); // (după amândouă trăsăturile barei)
+			}
+			if (early) continue;
 			for (int i = 0; i < (int)R.ink.size(); i++) if (R.ink[(size_t)i].u0 > u + 0.1 && R.ink[(size_t)i].u0 < u + 14 && R.ink[(size_t)i].n > 0.15 && R.ink[(size_t)i].n < 4) {
 				Reader::Time t = R.time(i, used);
 				if (t.best > 0.3) continue;
@@ -401,6 +438,17 @@ void readPreambles(Page& P) {
 			Preamble& R = P.pre[all[b].k];
 			R.times.push_back({readers[all[b].k].uAt(all[b].x), first});
 			R.ink.push_back(all[b].t.ink.px);
+			// (capul „citit” în cifra metrului iese din pagină)
+			const Reader& Q = readers[all[b].k]; const Ink& c = all[b].t.ink;
+			// (la fel bara „citită” în piciorul cifrelor lui: doar pe portativul acesta, între marginile lor)
+			P.bars.erase(std::remove_if(P.bars.begin(), P.bars.end(), [&](const Bar& z) { double u; return z.s.len < 6 * P.cal.S && on(z, all[b].k, u) && u > c.u0 && u < c.u1; }), P.bars.end());
+			for (size_t h = P.heads.size(); h-- > 0;) {
+				const double u = Q.uAt(P.heads[h].c.x), p = Q.pAt(P.heads[h].c.x, P.heads[h].c.y);
+				if (P.heads[h].stem >= 0 || u < c.u0 || u > c.u1 || p < c.p0 || p > c.p1) continue;
+				P.heads.erase(P.heads.begin() + (long)h);
+				for (Stem& t : P.stems) for (int& q : t.heads) if (q > (int)h) q--;
+				for (size_t z = P.signs.size(); z-- > 0;) { if (P.signs[z].head == (int)h) P.signs.erase(P.signs.begin() + (long)z); else if (P.signs[z].head > (int)h) P.signs[z].head--; }
+			}
 		}
 	}
 	// cerneala notelor citite (tija cu capetele ei și grinda)
@@ -453,8 +501,15 @@ void readPreambles(Page& P) {
 		for (const Turn& t : all) {
 			if (t.cls == 'A' && (t.at < 1 || t.at > 4)) continue;
 			if (barred(t.ink) || column(t.ink)) continue;
+			// (două cifre una peste alta: un metru seamănă de departe cu cheia do)
+			{
+				const std::vector<char> none(R.ink.size(), 0);
+				bool digits = false;
+				for (int j = 0; j < (int)R.ink.size() && !digits; j++) if (const Ink& c = R.ink[(size_t)j]; c.n > 0.15 && c.u0 > t.ink.u0 - 0.1 && c.u1 < t.ink.u1 + 0.1 && c.p0 > t.ink.p0 - 0.1 && c.p1 < t.ink.p1 + 0.1) digits = R.time(j, none).best < t.e;
+				if (digits) continue;
+			}
 			const Preamble& p = P.pre[(size_t)k];
-			if (std::any_of(p.times.begin(), p.times.end(), [&](const std::pair<double, std::string>& q) { return std::fabs(q.first - t.u) < 1.5; }) || std::any_of(keep.begin(), keep.end(), [&](const Turn& q) { return std::fabs(q.u - t.u) < 2.5; })) continue;
+			if (std::any_of(p.times.begin(), p.times.end(), [&](const std::pair<double, std::string>& q) { return std::fabs(q.first - t.u) < 1.5; }) || std::any_of(p.ink.begin(), p.ink.end(), [&](const std::vector<int>& l) { std::vector<int> c; std::set_intersection(l.begin(), l.end(), t.ink.px.begin(), t.ink.px.end(), std::back_inserter(c)); return 2 * c.size() > l.size(); }) || std::any_of(keep.begin(), keep.end(), [&](const Turn& q) { return std::fabs(q.u - t.u) < 2.5; })) continue;
 			const double busy = (double)std::count_if(t.ink.px.begin(), t.ink.px.end(), [&](int i) { return notes[(size_t)i]; }) / (double)t.ink.px.size();
 			if (t.e <= 0.3 || (t.e <= 0.34 && busy < 0.2 && t.cls != 'G')) keep.push_back(t);
 			else if (busy < 0.2 && t.ink.h() >= 3.5 && t.ink.w() >= 1.2) { keep.push_back(t); keep.back().cls = 0; }
@@ -470,6 +525,7 @@ void readPreambles(Page& P) {
 		R.clef = clefName(z.clef.cls, z.clef.at);
 		R.key = z.key;
 		R.ink.push_back(z.clef.ink.px);
+		R.mark = z.clef.ink.px;
 		R.signs = z.signs;
 		// (linia groasă a cheii do, după linia de la începutul rândului, nu e o bară)
 		if (z.clef.cls == 'A') {
@@ -484,7 +540,8 @@ void readPreambles(Page& P) {
 // singură pată: două capete ale aceleiași tije pe aceeași pată sunt unul singur, iar pe aceeași treaptă a aceleiași tije nu
 // stau două capete — cel din stânga e semnul din fața celuilalt. Semnul se citește din cerneala liberă din stânga acordului,
 // cu aceleași desene ca armura, pe treapta capului lui; cerneala cât un semn care nu se poate citi lasă înălțimea nesigură
-void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
+// `bow`: cerneala arcelor citite (arcul lipit de cap nu e din pata lui)
+void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int>& headSt) {
 	const int W = P.W, H = P.H;
 	const double S = P.cal.S, w = P.cal.w;
 	const size_t n = P.heads.size();
@@ -492,9 +549,9 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 	for (Preamble& p : P.pre) { p.trios.clear(); p.keys.clear(); }
 	// pata: pixelii cu miez mai gros decât pixul (raza > 0.7 w), umflați înapoi
 	std::vector<Mom> blob(n);
-	std::vector<std::vector<int>> px(n);
+	std::vector<std::vector<int>> px(n), tall(n); // (tall: pata întreagă a acordului, când iese din fereastra capului)
 	Mask fat(P.closed.size(), 0);
-	for (size_t i = 0; i < fat.size(); i++) fat[i] = P.closed[i] && P.dc[i] > 0.75 * w;
+	for (size_t i = 0; i < fat.size(); i++) fat[i] = P.closed[i] && !bow[i] && P.dc[i] > 0.75 * w;
 	std::vector<uint8_t> flat(n, 0);
 	std::vector<double> whole(n, 0); // aria petei întregi, cu linia suplimentară cu tot
 	auto pos = [&](size_t h, Pt c) { const Staff& st = P.staves[(size_t)headSt[h]]; const double a = st.yAt(0, c.x), b = st.yAt(4, c.x); return 4 * (c.y - a) / (b - a); };
@@ -508,22 +565,32 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 		auto lying = [&](double r2, Pt u) { return out && r2 > 5 && std::fabs(dot(u, P.d0)) > 0.94 && std::fabs(p - std::round(p)) < 0.25; };
 		flat[(size_t)h] = lying(hd.a * hd.a / std::max(1e-9, hd.b * hd.b), {std::cos(hd.ang), std::sin(hd.ang)});
 		const double R = 1.1 * S, r = 0.75 * w;
-		std::vector<int> core;
-		for (int y = std::max(0, (int)(hd.c.y - R)); y <= std::min(H - 1, (int)(hd.c.y + R)); y++) for (int x = std::max(0, (int)(hd.c.x - R)); x <= std::min(W - 1, (int)(hd.c.x + R)); x++) {
-			const size_t i = (size_t)y * W + x;
-			if (fat[i] && P.rendered[i] != R_BEAM && std::hypot(x - hd.c.x, y - hd.c.y) <= R) core.push_back((int)i);
-		}
-		if (core.empty()) return;
-		// (bucata miezului cea mai apropiată de centrul capului)
-		std::map<int, int> at; for (int i : core) at[i] = 0;
-		int seed = core[0]; double bd = 1e18;
-		for (int i : core) { const double d = std::hypot(i % W - hd.c.x, i / W - hd.c.y); if (d < bd) { bd = d; seed = i; } }
-		if (bd > 0.6 * S) return;
-		std::vector<int> q{seed}; at[seed] = 1;
-		for (size_t k = 0; k < q.size(); k++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { auto it = at.find(q[k] + dy * W + dx); if (it != at.end() && !it->second) { it->second = 1; q.push_back(it->first); } }
-		std::map<int, char> on;
+		// bucata miezului cea mai apropiată de centrul capului, într-o fereastră cât un cap; `far`: oricât de-a lungul tijei
+		// (capetele stivuite ale unui acord sunt o singură pată)
+		auto grow = [&](double V) {
+			std::vector<int> core, q;
+			for (int y = std::max(0, (int)(hd.c.y - V)); y <= std::min(H - 1, (int)(hd.c.y + V)); y++) for (int x = std::max(0, (int)(hd.c.x - V)); x <= std::min(W - 1, (int)(hd.c.x + V)); x++) {
+				const size_t i = (size_t)y * W + x; const Pt d{x - hd.c.x, y - hd.c.y};
+				if (fat[i] && P.rendered[i] != R_BEAM && (V > R ? std::fabs(dot(d, P.d0)) <= R && std::fabs(dot(d, P.n0)) <= V : norm(d) <= R)) core.push_back((int)i);
+			}
+			std::map<int, int> at; for (int i : core) at[i] = 0;
+			int seed = -1; double bd = 0.6 * S;
+			for (int i : core) { const double d = std::hypot(i % W - hd.c.x, i / W - hd.c.y); if (d <= bd) { bd = d; seed = i; } }
+			if (seed < 0) return q;
+			q.push_back(seed); at[seed] = 1;
+			for (size_t k = 0; k < q.size(); k++) for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { auto it = at.find(q[k] + dy * W + dx); if (it != at.end() && !it->second) { it->second = 1; q.push_back(it->first); } }
+			return q;
+		};
 		const int k = (int)std::ceil(r);
-		for (int i : q) for (int dy = -k; dy <= k; dy++) for (int dx = -k; dx <= k; dx++) if (dx * dx + dy * dy <= r * r) { const int x = i % W + dx, y = i / W + dy; if (x >= 0 && y >= 0 && x < W && y < H && P.closed[(size_t)y * W + x]) on[y * W + x] = 1; }
+		auto swell = [&](const std::vector<int>& q) {
+			std::map<int, char> on;
+			for (int i : q) for (int dy = -k; dy <= k; dy++) for (int dx = -k; dx <= k; dx++) if (dx * dx + dy * dy <= r * r) { const int x = i % W + dx, y = i / W + dy; if (x >= 0 && y >= 0 && x < W && y < H && P.closed[(size_t)y * W + x] && !bow[(size_t)y * W + x]) on[y * W + x] = 1; }
+			return on;
+		};
+		const std::vector<int> q = grow(R);
+		if (q.empty()) return;
+		if (const std::vector<int> z = grow(6 * S); z.size() > 1.2 * q.size()) for (const auto& o : swell(z)) tall[(size_t)h].push_back(o.first);
+		const std::map<int, char> on = swell(q);
 		// (în afara portativului, linia suplimentară care trece prin cap nu e a lui: trăsătură orizontală mai lungă decât un cap)
 		Mom all;
 		for (const auto& o : on) { px[(size_t)h].push_back(o.first); all.add(o.first % W, o.first / W); if (!out || P.hr[(size_t)o.first] < 1.5 * S) blob[(size_t)h].add(o.first % W, o.first / W); }
@@ -538,42 +605,65 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 	for (int one = 1; one >= 0 && area.size() < 5; one--) { area.clear(); for (size_t h = 0; h < n; h++) if (blob[h].n > 0 && (!one || (P.heads[h].stem >= 0 && P.stems[(size_t)P.heads[h].stem].heads.size() == 1))) area.push_back(blob[h].n); }
 	const double A = area.empty() ? 0.5 * S * S : median(area);
 	for (size_t h = 0; h < n; h++) if (blob[h].n >= 0.4 * A && blob[h].n <= 1.5 * A) P.tone[h].c = blob[h].mean();
+	// (capul paginii: elipsa cu aria petelor singure, cu proporția și înclinarea lor)
+	std::vector<double> ra, an;
+	for (size_t h = 0; h < n; h++) if (blob[h].n >= 0.8 * A && blob[h].n <= 1.2 * A) { double l1, l2; Pt u; blob[h].pca(l1, l2, u); ra.push_back(std::sqrt(l1 / std::max(1e-9, l2))); an.push_back(std::remainder(std::atan2(u.y, u.x), PI)); }
+	const double ratio = ra.empty() ? 1.3 : median(ra), tilt = an.empty() ? 0 : median(an), oneB = std::sqrt(A / (PI * ratio)), oneA = ratio * oneB, oneC = std::cos(tilt), oneS = std::sin(tilt);
 	auto lat = [&](Pt a) { return dot(a, P.d0); };
 	auto ver = [&](Pt a) { return dot(a, P.n0); };
 	// o pată cu aria a K capete sunt K capete: centrele lor sunt centrele celor K jumătăți ale petei, oricâte s-au găsit înainte
 	std::vector<uint8_t> split(n, 0);
 	for (const Stem& t : P.stems) for (int a0 : t.heads) {
 		const size_t a = (size_t)a0;
-		if (split[a] || P.heads[a].hollow || whole[a] <= 1.5 * A) continue;
-		std::vector<int> all = px[a], in{a0};
-		for (int b : t.heads) if (b != a0 && !split[(size_t)b] && !px[(size_t)b].empty()) {
+		if (split[a] || P.heads[a].hollow || (whole[a] <= 1.5 * A && tall[a].empty())) continue;
+		for (const bool high : {true, false}) {
+		if (split[a] || (high ? tall[a].empty() : whole[a] <= 1.5 * A)) continue;
+		std::vector<int> all = high ? tall[a] : px[a], in{a0};
+		for (int b : t.heads) if (b != a0 && !split[(size_t)b] && !P.tone[(size_t)b].skip && !px[(size_t)b].empty()) {
 			const std::vector<int>& pb = px[(size_t)b];
-			size_t same = 0; for (int i : pb) same += std::binary_search(px[a].begin(), px[a].end(), i);
-			if (5 * same > std::min(px[a].size(), pb.size())) { in.push_back(b); std::vector<int> u; std::set_union(all.begin(), all.end(), pb.begin(), pb.end(), std::back_inserter(u)); all.swap(u); }
+			size_t same = 0; for (int i : pb) same += std::binary_search(all.begin(), all.end(), i);
+			if (5 * same > std::min(all.size(), pb.size())) { in.push_back(b); std::vector<int> u; std::set_union(all.begin(), all.end(), pb.begin(), pb.end(), std::back_inserter(u)); all.swap(u); }
 		}
 		const double p = pos(a, P.heads[a].c);
 		if (p < -0.4 || p > 4.4) { std::vector<int> f; for (int i : all) if (P.hr[(size_t)i] < 1.5 * S) f.push_back(i); if (f.size() >= 0.5 * all.size()) all.swap(f); }
 		const double q = (double)all.size() / A;
-		int K = std::max(2, std::min(5, (int)std::lround(q)));
 		Mom mo; for (int i : all) mo.add(i % W, i / W);
 		double l1, l2; Pt u; mo.pca(l1, l2, u);
 		// (două capete ale unei tije stau la o terță sau mai mult unul de altul ori, la secundă, de o parte și de alta a tijei;
 		// altfel pata e un singur cap, scris mare)
 		const Pt axis = (t.root - t.tip) * (1 / std::max(1.0, norm(t.root - t.tip)));
 		auto side = [&](Pt z) { const Pt d = z - t.tip; return d.x * axis.y - d.y * axis.x; };
+		// analiza prin sinteză: K capete ale paginii, desenate în centrele lor, trebuie să redea pata; câte sunt spune numărul
+		// care o redă cel mai bine, iar el e sigur doar dacă o redă aproape întreagă și niciun alt număr nu o face la fel
+		auto draw = [&](const std::vector<Pt>& c) {
+			std::set<int> on;
+			for (Pt z : c) for (int y = (int)(z.y - oneA); y <= z.y + oneA; y++) for (int x = (int)(z.x - oneA); x <= z.x + oneA; x++) { const double dx = x - z.x, dy = y - z.y; if (x >= 0 && y >= 0 && x < W && y < H && std::hypot((dx * oneC + dy * oneS) / oneA, (dy * oneC - dx * oneS) / oneB) <= 1) on.insert(y * W + x); }
+			size_t both = 0; for (int i : all) both += on.count(i);
+			return (double)both / (double)(all.size() + on.size() - both);
+		};
 		std::vector<Pt> c;
-		for (;; K--) {
-			c.clear();
-			for (int i = 0; i < K; i++) c.push_back(mo.mean() + u * ((2.0 * (i + 0.5) / K - 1) * std::sqrt(3 * l1)));
-			for (int it = 0; it < 12; it++) { std::vector<Mom> g((size_t)K); for (int i : all) { size_t bj = 0; double bd = 1e18; for (size_t j = 0; j < c.size(); j++) { const double d = std::hypot(i % W - c[j].x, i / W - c[j].y); if (d < bd) { bd = d; bj = j; } } g[bj].add(i % W, i / W); } for (size_t j = 0; j < c.size(); j++) if (g[j].n > 0) c[j] = g[j].mean(); }
+		double fit = -1, next = -1;
+		for (int K = 1; K <= 6; K++) {
+			if (std::fabs(q - K) > 1.3) continue;
+			std::vector<Pt> z;
+			for (int i = 0; i < K; i++) z.push_back(mo.mean() + u * ((2.0 * (i + 0.5) / K - 1) * std::sqrt(3 * l1)));
+			for (int it = 0; it < 12; it++) { std::vector<Mom> g((size_t)K); for (int i : all) { size_t bj = 0; double bd = 1e18; for (size_t j = 0; j < z.size(); j++) { const double d = std::hypot(i % W - z[j].x, i / W - z[j].y); if (d < bd) { bd = d; bj = j; } } g[bj].add(i % W, i / W); } for (size_t j = 0; j < z.size(); j++) if (g[j].n > 0) z[j] = g[j].mean(); }
 			bool ok = true;
-			for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < i; j++) { const double v = std::fabs(ver(c[i] - c[j])), x = side(c[i]), y = side(c[j]); ok = ok && (v >= 0.75 * S || (v >= 0.3 * S && x * y < 0 && std::min(std::fabs(x), std::fabs(y)) >= 0.3 * S)); }
-			if (ok || K == 1) break;
+			for (size_t i = 0; i < z.size(); i++) for (size_t j = 0; j < i; j++) { const double v = std::fabs(ver(z[i] - z[j])), x = side(z[i]), y = side(z[j]); ok = ok && (v >= 0.75 * S || (v >= 0.3 * S && x * y < 0 && std::min(std::fabs(x), std::fabs(y)) >= 0.3 * S)); }
+			if (!ok) continue;
+			const double f = draw(z);
+			if (f > fit) { next = fit; fit = f; c = z; } else next = std::max(next, f);
 		}
+		if (high && (c.size() < 2 || fit < 0.8 || fit < next + 0.08)) continue; // (pata lungă nu e un acord: rămâne cea din fereastră)
+		if (c.empty()) c.push_back(mo.mean());
+		const int K = (int)c.size();
 		std::vector<char> took((size_t)K, 0);
 		for (int b : in) { split[(size_t)b] = 1; int bj = -1; double bd = 1e18; for (int j = 0; j < K; j++) if (!took[(size_t)j]) { const double d = norm(c[(size_t)j] - P.heads[(size_t)b].c); if (d < bd) { bd = d; bj = j; } } if (bj < 0) P.tone[(size_t)b].skip = 1; else { took[(size_t)bj] = 1; P.tone[(size_t)b].c = c[(size_t)bj]; } }
 		for (int j = 0; j < K; j++) if (!took[(size_t)j]) P.tone[a].also.push_back(c[(size_t)j]);
-		if ((int)in.size() != K || (K == 1 ? q > 2.5 : std::fabs(q - K) > 0.35)) P.tone[a].odd = true;
+		// (ori: capetele găsite sunt chiar atâtea câte are pata, iar aria ei e a lor)
+		if ((fit < 0.8 || fit < next + 0.08) && ((int)in.size() != K || (K == 1 ? q > 2.5 : std::fabs(q - K) > 0.35))) P.tone[a].odd = true;
+		if (high) px[a] = all;
+		}
 	}
 	for (const Stem& t : P.stems) for (int a : t.heads) for (int b : t.heads) if (a != b && !P.tone[(size_t)a].skip && !P.tone[(size_t)b].skip && !(split[(size_t)a] && split[(size_t)b])) {
 		const Pt d = P.heads[(size_t)b].c - P.heads[(size_t)a].c;
@@ -598,6 +688,10 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 	bridge(P, m);
 	std::vector<Reader> R = readers(P, m);
 	struct Want { int h, k; double pos, left; };
+	struct Step { int h; double shape, core, dy; }; // treapta capului după pata lui și după miezul lui; dy: o treaptă, în puncte
+	std::vector<Step> steps;
+	struct Sign { int h; double e, sum; Cell c; }; // diezele citite pe pagină, cu desenul lor
+	std::vector<Sign> sharps;
 	for (size_t k = 0; k < P.staves.size(); k++) {
 		Reader& Q = R[k];
 		std::vector<Want> want;
@@ -640,6 +734,7 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 			double rival = 1e9; // (al doilea fel, pentru aceeași cerneală)
 			for (const Cand& d : cand) if (d.kind != c.kind && d.of == c.of) rival = std::min(rival, d.e);
 			got[c.w] = c.e <= 0.38 && rival - c.e >= 0.04 ? (c.kind == '#' ? 1 : c.kind == 'b' ? -1 : 2) : 99;
+			if (got[c.w] == 1) { int a = 0, b = 0; Sign z{want[c.w].h, c.e, 0, {}}; z.c = Q.cast(Q.merge(c.of), a, b, z.sum); sharps.push_back(z); }
 			for (int i : c.of) used[(size_t)i] = 1;
 			for (int i = 0; i < (int)Q.ink.size(); i++) if (!used[(size_t)i]) { const Ink a = Q.merge(c.of), & b = Q.ink[(size_t)i]; if (b.u0 > a.u0 - 0.2 && b.u1 < a.u1 + 0.2 && b.p0 > a.p0 - 0.2 && b.p1 < a.p1 + 0.2) used[(size_t)i] = 1; }
 		}
@@ -657,13 +752,16 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 		for (const Bar& b : P.bars) {
 			const double x = (b.s.a.x + b.s.b.x) / 2;
 			if (x < Q.st.x0 || x > Q.st.x0 + (double)Q.st.L[0].y.size() || std::min(b.s.a.y, b.s.b.y) > Q.st.yAt(2, x) || std::max(b.s.a.y, b.s.b.y) < Q.st.yAt(2, x)) continue;
-			const double from = Q.uAt(x);
-			double to = from + 9;
+			const double at = Q.uAt(x);
+			double from = at, to = from + 9;
 			for (const Want& z : want) if (z.left > from) to = std::min(to, z.left);
 			bool timed = false; // (urmată de un metru nou)
 			for (const auto& t : P.pre[k].times) if (t.first > from && t.first - 0.6 < to) { to = t.first - 0.6; timed = true; }
+			// (scrisă chiar înaintea barei de repetiție, cu metrul ei cu tot)
+			if (b.thick && !timed) { from = at - 14; to = at - 0.2; for (const Want& z : want) if (z.left < at) from = std::max(from, z.left + 1.6); }
+			else if (b.thick) for (size_t t = 0; t < P.pre[k].times.size(); t++) if (std::fabs(P.pre[k].times[t].first - at - 1.3) < 0.3) { double u0 = 1e9; for (int i : P.pre[k].ink[t]) u0 = std::min(u0, Q.uAt(i % W)); if (u0 < at) { to = u0; from = at - 14; for (const Want& z : want) if (z.left < at) from = std::max(from, z.left + 1.6); } }
 			std::string clef = P.pre[k].clef;
-			for (const auto& t : P.pre[k].turns) if (t.first <= from) clef = t.second;
+			for (const auto& t : P.pre[k].turns) if (t.first <= at) clef = t.second;
 			const double shift = clef == "fa" ? 1 : clef.rfind("do", 0) == 0 ? 5 - (clef[2] - '0') - 1.5 : 0;
 			int gone = 0, f = 0, odd = 0;
 			char kind = 0;
@@ -683,7 +781,7 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 				if (best.cls == 'n') gone++; else { kind = best.cls; f += kind == '#' ? 1 : -1; }
 			}
 			if (gone + std::abs(f) == 0) continue;
-			P.pre[k].keys.push_back({from, odd || (gone + std::abs(f) == 1 && !timed) ? 99 : f}); // (un singur semn poate fi și al unei note necitite)
+			P.pre[k].keys.push_back({at, odd || (gone + std::abs(f) == 1 && !timed) ? 99 : f}); // (un singur semn poate fi și al unei note necitite)
 		}
 		// un cap rămas pe tijă: cerneală liberă cât un cap, lipită de o tijă cu capete. Rotundă și la fel de goală ca vecinul ei e
 		// încă un cap al acordului; altfel numărul capetelor rămâne nesigur
@@ -694,6 +792,7 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 			// (un cap gol se închide în jurul hârtiei din mijloc; un accent e deschis într-o parte)
 			auto ring = [&] { int side = 0; double u = 0, p = 0; for (int q : c.px) { u += Q.uAt(q % W) / (double)c.px.size(); p += Q.pAt(q % W, q / W) / (double)c.px.size(); } for (int q : c.px) { const double a = Q.uAt(q % W) - u, b = Q.pAt(q % W, q / W) - p; if (std::fabs(b) < 0.25 && std::fabs(a) > 0.3) side |= a < 0 ? 1 : 2; if (std::fabs(b) < 0.12 && std::fabs(a) < 0.15) side |= 16; if (std::fabs(a) < 0.12) side |= b < -0.1 ? 4 : b > 0.1 ? 8 : 0; } return side == 15; };
 			if (c.w() < 0.6 || c.w() > 3.2 || c.h() < (c.mid() > -0.3 && c.mid() < 4.3 ? 0.2 : 0.45) || c.h() > 5 || c.n < 0.18) continue; // (în afara portativului, trăsătura subțire e linia suplimentară)
+			if (c.n * S * S < 0.4 * A && !ring()) continue; // (prea puțină cerneală pentru un cap al paginii: un arc, o bucată de acoladă)
 			int bh = -1; double bd = 1e18;
 			for (const Want& z : want) {
 				const Head& hd = P.heads[(size_t)z.h];
@@ -731,10 +830,103 @@ void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt) {
 		for (size_t q = 0; q < want.size(); q++) {
 			Tone& t = P.tone[(size_t)want[q].h];
 			t.kind = got[q];
-			const double d = 2 * want[q].pos;
-			t.near = std::fabs(d - std::round(d)) > 0.36;
+			steps.push_back({want[q].h, 2 * want[q].pos, split[(size_t)want[q].h] ? 1e9 : 2 * Q.pAt(P.heads[(size_t)want[q].h].c.x, P.heads[(size_t)want[q].h].c.y), (Q.st.yAt(4, t.c.x) - Q.st.yAt(0, t.c.x)) / 8});
 		}
 	}
+	// scribul își așază capetele puțin mai sus ori mai jos decât treapta lor, la fel pe toată pagina: deplasarea se scade. Capul
+	// e sigur pe treapta lui când pata și miezul lui spun aceeași treaptă, iar pata nu e la jumătatea dintre două
+	double shift = 0;
+	for (int k = 0; k < 10 && steps.size() >= 15; k++) {
+		std::vector<double> d;
+		for (const Step& z : steps) d.push_back(z.shape - shift - std::round(z.shape - shift));
+		shift += median(d);
+	}
+	for (const Step& z : steps) {
+		Tone& t = P.tone[(size_t)z.h];
+		const double d = z.shape - shift;
+		t.near = std::fabs(d - std::round(d)) > 0.36 || (z.core < 1e9 && std::round(z.core - shift) != std::round(d)); // (capul desfăcut din coloana lui e deja așezat după formă)
+		t.c.y -= shift * z.dy;
+	}
+	// acordul întreg, pe fiecare tijă
+	for (const Stem& t : P.stems) {
+		const Pt ax = (t.root - t.tip) * (1 / std::max(1.0, norm(t.root - t.tip)));
+		const auto side = [&](Pt z) { const Pt d = z - t.tip; return d.x * ax.y - d.y * ax.x > 0; };
+		for (int h : t.heads) {
+			Tone& m = P.tone[(size_t)h];
+			const Head& hd = P.heads[(size_t)h];
+			if (m.skip) continue;
+			// (pata mult mai mică decât un cap al paginii: o bucată de linie suplimentară, de tijă)
+			if (!hd.hollow) { if (t.heads.size() > 1 && blob[(size_t)h].n < 0.4 * A) m.odd = true; continue; }
+			// (hârtia dintre două inele de aceeași parte a tijei nu e un al treilea cap: secunda stă de cealaltă parte)
+			bool over = false, under = false;
+			for (int o : t.heads) if (o != h && !P.tone[(size_t)o].skip && P.heads[(size_t)o].hollow && side(P.heads[(size_t)o].c) == side(hd.c)) { const double v = ver(P.heads[(size_t)o].c - hd.c) / S; over = over || (v < 0 && v > -0.8); under = under || (v > 0 && v < 0.8); }
+			if (over && under) { m.skip = 1; continue; }
+			if (over || under) m.odd = true;
+			// (terța goală nedetectată: conturul unui cap ca el, la o treaptă deasupra ori dedesubt, e aproape întreg pe foaie)
+			for (double q : {-1.0, 1.0}) {
+				const double r = hd.ring / 2 + 0.5 * w, ca = std::cos(hd.ang), sa = std::sin(hd.ang);
+				double best = 0;
+				for (double dx = -0.15; dx <= 0.16; dx += 0.05) for (double dy = -0.1; dy <= 0.11; dy += 0.05) {
+					const Pt c = hd.c + P.n0 * ((q + dy) * S) + P.d0 * (dx * S);
+					int on = 0, all = 0;
+					for (int k = 0; k < 40; k++) {
+						const double f = 2 * PI * k / 40, x = (hd.a + r / 2) * std::cos(f), y = (hd.b + r / 2) * std::sin(f);
+						const int px = (int)std::lround(c.x + x * ca - y * sa), py = (int)std::lround(c.y + x * sa + y * ca);
+						if (px < 0 || py < 0 || px >= W || py >= H || P.pure[(size_t)py * W + px]) continue;
+						all++; on += P.ink[(size_t)py * W + px];
+					}
+					if (all >= 20) best = std::max(best, (double)on / all);
+				}
+				const Pt c = hd.c + P.n0 * (q * S);
+				const bool known = std::any_of(t.heads.begin(), t.heads.end(), [&](int o) { return !P.tone[(size_t)o].skip && std::fabs(ver(P.heads[(size_t)o].c - c)) < 0.6 * S; }) || std::any_of(m.also.begin(), m.also.end(), [&](Pt o) { return std::fabs(ver(o - c)) < 0.6 * S; });
+				if (!known && best >= 0.7) m.odd = true;
+			}
+		}
+	}
+	// diezul desenat neclar (un becar scris în fugă îi seamănă): sigur doar dacă scribul paginii îl desenează așa — la fel de
+	// aproape de diezele ei clare cât sunt ele între ele
+	const auto apart = [](const Sign& a, const Sign& b) { return a.c.gap(b.c) / std::max(1e-9, a.sum + b.sum); };
+	const auto close = [&](const Sign& a) { double d = 1e9; for (const Sign& b : sharps) if (&a != &b && b.e <= 0.25) d = std::min(d, apart(a, b)); return d; };
+	std::vector<double> self;
+	for (const Sign& a : sharps) if (a.e <= 0.25) if (const double d = close(a); d < 1e9) self.push_back(d);
+	std::sort(self.begin(), self.end());
+	const double lim = self.empty() ? 0 : self[(size_t)(0.8 * (double)(self.size() - 1))];
+	for (const Sign& a : sharps) if (a.e > 0.25 && close(a) > lim) P.tone[(size_t)a.h].kind = 99;
+}
+
+// desenul unei pauze: 'q' pătrime, 'e' / 's' / 't' unu, două, trei cârlige; 0 dacă niciunul nu se desprinde. Al doilea martor
+// al duratei: ecuația măsurii spune cât lipsește, forma spune ce semn e
+char restShape(const Page& P, int k, const std::vector<int>& px, double* e) {
+	Reader R{P, P.staves[(size_t)k], {}};
+	const Ink c = R.of(px);
+	auto l = R.look(c, "qest");
+	const auto size = [&](char g, double h0, double h1) { l[g] += 0.3 * (Reader::off(c.h(), h0, h1) + Reader::off(c.w(), 0.4, 1.9)); };
+	size('q', 2.2, 3.4); size('e', 1.3, 2.2); size('s', 2.2, 3.4); size('t', 3.2, 4.4);
+	std::vector<std::pair<double, char>> v;
+	for (const auto& z : l) v.push_back({z.second, z.first});
+	std::sort(v.begin(), v.end());
+	if (e) { e[0] = v[0].first; e[1] = v[1].first; }
+	return v[0].first <= 0.26 && v[1].first >= v[0].first + 0.05 ? v[0].second : 0;
+}
+
+// cifra unui tuplet (3, 5, 6, 7), scrisă lângă note; 0 dacă nu e una, clar
+char digitShape(const Page& P, int k, const std::vector<int>& px, double* e) {
+	Reader R{P, P.staves[(size_t)k], {}};
+	const auto l = R.look(R.of(px), "23456789bneTqest");
+	char best = 0; double lo = 1e9, next = 1e9;
+	for (const auto& z : l) if (z.second < lo) { next = lo; lo = z.second; best = z.first; } else next = std::min(next, z.second);
+	if (e) *e = lo;
+	return lo <= 0.32 && next >= lo + 0.03 && std::strchr("3567", best) ? best : 0;
+}
+
+// numărul unei volte (1, 2, 3); 0 dacă nu se citește
+int voltaDigit(const Page& P, int k, const std::vector<int>& px, double* e) {
+	Reader R{P, P.staves[(size_t)k], {}};
+	const auto l = R.look(R.of(px), "1234");
+	char best = 0; double lo = 1e9;
+	for (const auto& z : l) if (z.second < lo) { lo = z.second; best = z.first; }
+	if (e) *e = lo;
+	return lo <= 0.4 && best != '4' ? best - '0' : 0;
 }
 
 } // namespace e2

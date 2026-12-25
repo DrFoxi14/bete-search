@@ -21,8 +21,9 @@
 			const k = (TOP[h.clef || ctx.clef] || TOP.sol) - Math.round(2 * h.pos), step = ((k % 7) + 7) % 7, oct = Math.floor(k / 7);
 			if (h.sign === 'necitit' || (h.after != null && Math.abs(h.after - h.pos) <= 0.5)) doubt.add(k);
 			else if (h.sign) { acc.set(k, SIGN[h.sign]); doubt.delete(k); }
-			const alter = acc.has(k) ? acc.get(k) : keyAlter(ctx.fifths || 0, step);
-			return { midi: 12 * (oct + 1) + SEMI[step] + alter, step, alter, oct, name: NAMES[step] + ({ 1: '♯', 2: '𝄪', '-1': '♭', '-2': '𝄫' }[alter] || ''), sure: ctx.sure && !doubt.has(k) && !h.near }; // (near: centrul capului e între două trepte)
+			// (held: nota ținută de o ligatură rămâne pe înălțimea celei dinainte, fără alterația ei pentru notele care urmează)
+			const alter = h.held ? h.held.alter : acc.has(k) ? acc.get(k) : keyAlter(ctx.fifths || 0, step);
+			return { midi: 12 * (oct + 1) + SEMI[step] + alter, step, alter, oct, name: NAMES[step] + ({ 1: '♯', 2: '𝄪', '-1': '♭', '-2': '𝄫' }[alter] || ''), sure: ctx.sure && (h.held ? h.held.sure && h.sign !== 'necitit' : !doubt.has(k)) && !h.near }; // (near: centrul capului e între două trepte)
 		});
 	}
 	const api = { contexts, measure, keyAlter, TOP, SIGN };

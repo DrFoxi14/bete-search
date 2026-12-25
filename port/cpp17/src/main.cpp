@@ -330,7 +330,9 @@ int brainOnly() {
 			if (q.kind != io::JV::Obj) throw std::runtime_error("cererea: linia trebuie să fie un obiect JSON");
 			id = q.get("id");
 			if (id && id->kind != io::JV::Null && id->kind != io::JV::Str && id->kind != io::JV::Num) { id = nullptr; throw std::runtime_error("cererea: \"id\" trebuie să fie șir sau număr"); }
-			const brain::Meter meter = brain::parseMeter(q.get("meter"));
+			brain::Meter meter = brain::parseMeter(q.get("meter"));
+			// (o pagină cu mai multe metre scrise: măsurile în care e valabil cel cerut — doar ele leagă între ele duratele pauzelor)
+			if (const io::JV* sc = q.get("scope")) { if (sc->kind != io::JV::Arr) throw std::runtime_error("cererea: \"scope\" trebuie să fie un șir de măsuri"); for (const auto& z : sc->a) { if (z.kind != io::JV::Num) throw std::runtime_error("cererea: \"scope\" conține numere de măsuri"); meter.scope.push_back((int)z.n); } }
 			const io::JV* G = q.get("relations");
 			if (!G) throw std::runtime_error("cererea: lipsește \"relations\" (G, contractul nucleului)");
 			brain::In in = brain::fromJSON(*G);

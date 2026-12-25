@@ -24,11 +24,11 @@ namespace {
 constexpr double EPS = 1e-6, SAME = 0.7; // în S: până la SAME semnele se suprapun (decalajul se plătește de aici încolo)
 constexpr int SHARED = 3;                // cel mult atâtea voci pornesc împreună dintr-un semn, la începutul măsurii
 constexpr double SYNC = 0.5;              // intrarea unei voci în afara grilei metrului
-constexpr int64_t GRID = 512; // jumătatea de timp, în 1/1024 de pătrime
+constexpr int64_t GRID = TICK / 2; // jumătatea de timp
 constexpr int BACK = 3;                  // coloanele încă deschise
 }
 
-TimeFacts::TimeFacts(const In& in) {
+TimeFacts::TimeFacts(const In& in) : in(&in) {
 	for (const auto& h : in.heads) head[h.id] = &h;
 	for (size_t i = 0; i < in.signals.size(); i++) if (in.signals[i].kind == "aliniate") for (int s : in.signals[i].stems) col[s] = (int)i;
 	for (const auto& g : in.signals) if (g.kind == "fără-ordine" && g.stems.size() == 2) near[{std::min(g.stems[0], g.stems[1]), std::max(g.stems[0], g.stems[1])}] = 0;
@@ -59,6 +59,16 @@ TimeGraph::TimeGraph(const TimeFacts& F, std::vector<TimeNode> v, bool mirror) :
 	for (size_t i = 0; i < N; i++) ord.push_back(i);
 	std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return n[a].part != n[b].part ? n[a].part < n[b].part : mirror ? n[a].u > n[b].u : n[a].u < n[b].u; });
 	rel.assign(N * N, Rel());
+	// tupletul fiecărui semn (după tija lui, altfel după locul lui) și primul semn al fiecărui tuplet
+	std::map<int, int> staff, seen;
+	for (const TimeNode& x : n) for (int h : x.heads) if (const auto f = F.head.find(h); f != F.head.end()) staff.emplace(x.part, f->second->staff);
+	tup.assign(N, -1); lead.assign(N, 0);
+	for (size_t i : ord) {
+		const TimeNode& x = n[i];
+		for (size_t t = 0; t < F.in->tuplets.size(); t++) if (const auto& l = F.in->tuplets[t].stems; x.stem >= 0 && std::find(l.begin(), l.end(), x.stem) != l.end()) tup[i] = (int)t;
+		if (tup[i] < 0 && staff.count(x.part)) tup[i] = F.in->tupletAt(staff[x.part], x.u);
+		if (tup[i] >= 0) lead[i] = seen.emplace(tup[i], 1).second;
+	}
 	for (const TimeNode& x : n) { const auto f = F.beam.find(x.stem); grp.push_back(x.stem < 0 || f == F.beam.end() ? -1 : f->second); }
 	for (size_t a = 0; a < N; a++) for (size_t b = 0; b < N; b++) if (a != b) {
 		Rel& r = rel[a * N + b];
@@ -154,6 +164,7 @@ void TimeGraph::close(const State& s, int64_t T, double c, const Emit& emit) con
 	for (const Item& e : s.item) {
 		if (e.col) { q.item.push_back(e); q.item.back().col--; continue; }
 		if (t + e.d > T) return;
+		if (t % ODD && (tup[e.i] < 0 || lead[e.i])) return; // (în afara unui tuplet, și la începutul lui, timpul se împarte doar la 2)
 		if (q.trace) q.at.push_back({e.i, t});
 		(n[e.i].note ? note : rest) = true;
 		const auto x = std::find_if(E.begin(), E.end(), [&](const Edge& y) { return y.note && n[e.i].note && y.end == t + e.d && (y.dir == e.dir || rel[y.i * M + e.i].col == 0); });
@@ -161,7 +172,7 @@ void TimeGraph::close(const State& s, int64_t T, double c, const Emit& emit) con
 	}
 	// grila metrului: cât sună altă voce, o grupă de grinzi ori un semn cât o jumătate de timp intră pe o jumătate de timp;
 	// altfel e o sincopă, pe care cerneala trebuie s-o merite
-	if (t % GRID && !q.pend.empty()) for (const Item& e : s.item) if (!e.col && (grp[e.i] < 0 ? e.d >= GRID : std::none_of(s.group.begin(), s.group.end(), [&](const Group& x) { return x.g == grp[e.i]; }))) { c += SYNC; break; }
+	if (t % GRID && !q.pend.empty()) for (const Item& e : s.item) if (!e.col && tup[e.i] < 0 && (grp[e.i] < 0 ? e.d >= GRID : std::none_of(s.group.begin(), s.group.end(), [&](const Group& x) { return x.g == grp[e.i]; }))) { c += SYNC; break; }
 	// grinda: nota următoare a grupei începe unde se termină cea dinainte, ori după o pauză de sub grindă
 	for (const Item& e : s.item) if (!e.col && grp[e.i] >= 0) {
 		const auto g = std::find_if(q.group.begin(), q.group.end(), [&](const Group& x) { return x.g == grp[e.i]; });
@@ -231,7 +242,7 @@ double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& di
 	return best ? best->second : -1;
 }
 
-int64_t ticks(const Rat& d) { return 1024 % d.den() ? -1 : d.num() * (1024 / d.den()); }
+int64_t ticks(const Rat& d) { return TICK % d.den() ? -1 : d.num() * (TICK / d.den()); }
 
 } // namespace detail
 

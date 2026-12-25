@@ -81,7 +81,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 	}
 	for (int id : m.events) {
 		const Event& e = o.events[(size_t)id];
-		if (!e.readable || e.concurrent >= 0 || e.member >= 0 || !(e.factor == Rat(1)) || (!e.single && e.vars.empty())) return false;
+		if (!e.readable || e.concurrent >= 0 || e.member >= 0 || (!e.single && e.vars.empty())) return false;
 		if (e.kind == "pauză" ? !e.hasPos : e.kind != "notă" || (e.stem < 0 && !in.strict)) return false;
 	}
 	const size_t nv = m.vars.size();
@@ -739,7 +739,7 @@ static Out runWith(const In& in0, const Meter& meter) {
 					}
 				}
 			}
-			if (!x.own.all.isZero() && !m.anyUnexplained() && !hypM(o, m)) constraining.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu constrânge variabilele; Valul 1: nici una cu o ipoteză de ritm — ipoteza o decide ecuația ei)
+			if (!x.own.all.isZero() && !m.anyUnexplained() && !hypM(o, m) && M.covers(m.id)) constraining.push_back(m.id); // (2f, 2f′: o măsură cu cerneală neexplicată nu constrânge variabilele; Valul 1: nici una cu o ipoteză de ritm — ipoteza o decide ecuația ei)
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
@@ -912,6 +912,17 @@ static Out runWith(const In& in0, const Meter& meter) {
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată
 		else if ((v == "rezolvat-prin-ecuație" || v == "ambiguu") && deducedM.count(m.id)) rule = "b8";
 		else if ((claims || v == "rezolvat-prin-tuplet-implicit") && branchMeasures.count(m.id)) rule = "ramură-acord";
+		// (tupletul) notele lui la un loc țin o durată obișnuită (o pătrime, o doime…): altfel îi lipsește una ori are una în
+		// plus, chiar dacă suma măsurii iese. Pe mai multe voci o cere graful de timp
+		if (claims && rule.empty() && m.via != "graf-de-timp" && !in0.tuplets.empty()) {
+			std::map<int, Rat> of;
+			for (int id : m.events) {
+				const Event& e = o.events[(size_t)id];
+				const int t = !e.tuplets.empty() ? e.tuplets[0] : e.stem < 0 ? in0.tupletAt(e.staff, e.u) : -1;
+				if (t >= 0) of[t] = (of.count(t) ? of[t] : Rat(0)) + (e.hasValue ? e.value : e.dur);
+			}
+			for (const auto& t : of) { const int64_t n = t.second.num(), d = t.second.den(); if (n <= 0 || (n & (n - 1)) || (d & (d - 1))) rule = "tuplet"; }
+		}
 		if (rule.empty()) continue;
 		m.blocked = m.verdict; m.verdict = "incomplet"; m.rule = rule;
 		for (int id : m.events) { Event& e = o.events[id]; if (owns(e, false, away)) { e.hasValue = false; e.options.clear(); } }

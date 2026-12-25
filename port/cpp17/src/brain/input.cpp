@@ -459,6 +459,7 @@ In fromJSON(const JV& G) {
 			for (int sid : o.stems) if (!stemAt.count(sid)) bad(w + ": tija " + std::to_string(sid) + " nu există");
 			o.p = intOf(t, "p", w); o.q = intOf(t, "q", w);
 			if (o.p <= 0 || o.q <= 0) bad(w + ": p și q trebuie să fie întregi strict pozitivi (p în timpul lui q)");
+			if (t.get("staff")) { o.staff = intOf(t, "staff", w); o.u0 = numOf(t, "u0", w); o.u1 = numOf(t, "u1", w); }
 			in.tuplets.push_back(std::move(o));
 		}
 	}

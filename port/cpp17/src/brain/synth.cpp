@@ -93,13 +93,17 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask) {
 			Obj b; b.ev = id; b.u = e.u; b.note = e.kind != "pauză" && e.stem >= 0; b.pos = e.hasPos ? e.pos : 2;
 			if (b.note) {
 				const auto r = in.synth.stems.find(e.stem);
-				if (r == in.synth.stems.end() || e.heads.empty() || e.member >= 0 || !(e.factor == Rat(1)) || e.fill.empty()) { if (!ask) return false; vague(e, b); O.push_back(b); continue; }
+				if (r == in.synth.stems.end() || e.heads.empty() || e.member >= 0 || e.fill.empty()) { if (!ask) return false; vague(e, b); O.push_back(b); continue; }
 				IReads q = r->second;
 				(e.fill == "gol" ? q.full : q.hollow) += ALT; // (umplerea se redesenează și ea; citirea detecției are mărturia ei)
 				if (!q.fill) { q.full = 0; if (e.fill == "gol") { q.hollow = 0; q.fill = true; q.full = 1e9; q.foot = 1e9; } }
 				readings(q, e.dir, linked(e.stem, false), linked(e.stem, true), b.o);
+				for (Opt& x : b.o) x.d = x.d * e.factor;
 				// (o notă legată prin grinzi și de vecina din stânga, și de cea din dreapta e în mijlocul unui grup: nu se aruncă)
-				if (!inGroup(e.stem)) b.o.push_back({r->second.none + (e.fill == "plin" ? 0 : 1.5), Rat(0)}); // (inelul e o formă închisă: greu de luat drept altceva)
+				// (nici capul, tija și steagul ei — ori bucata de grindă de la vârful ei —, găsite fiecare separat; două tije scrise una peste alta sunt una singură)
+				const auto self = std::find_if(in.stems.begin(), in.stems.end(), [&](const IStem& t) { return t.id == e.stem; });
+				const bool flagged = self != in.stems.end() && (self->beamCount > 0 || std::any_of(in.unexplained.begin(), in.unexplained.end(), [&](const IUnexplained& q) { return !q.beams.empty() && std::find(q.contacts.begin(), q.contacts.end(), std::make_pair(e.stem, (int)AT_FREE)) != q.contacts.end(); })) && std::none_of(in.stems.begin(), in.stems.end(), [&](const IStem& t) { return t.id != e.stem && t.staff == self->staff && !t.heads.empty() && std::fabs(t.u - self->u) < 1; });
+				if (!flagged && !inGroup(e.stem)) b.o.push_back({r->second.none + (e.fill == "plin" ? 0 : 1.5), Rat(0)}); // (inelul e o formă închisă: greu de luat drept altceva)
 			} else if (e.kind == "pauză" && e.vars.size() == 2) {
 				const auto r = rest.find(e.vars[0]);
 				if (e.symbol >= 0) for (int q : in.signals[(size_t)e.symbol].items) b.items.push_back({in.unexplained[(size_t)q].source, in.unexplained[(size_t)q].id});
@@ -108,10 +112,10 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask) {
 				for (const auto& x : b.items) { const auto c = in.synth.rest.find(x); if (c != in.synth.rest.end()) left += c->second; }
 				left = std::max(1.0, left);
 				if (r != rest.end() && r->second == 4) { b.o = {{0, Rat(0)}}; base += in5 ? left : 0; } // (pagina a hotărât: forma nu e o pauză)
-				else if (r != rest.end()) b.o = {{0, restD[r->second], 0}, {2, Rat(0)}};
+				else if (r != rest.end()) b.o = {{0, restD[r->second] * e.factor, 0}, {2, Rat(0)}};
 				else { // (forma din portativ e cerneală care cere o explicație: „nimic” o lasă neexplicată; în afara lui e mai degrabă o literă, un ornament)
 					b.o = {{in5 ? left : 0, Rat(0)}};
-					for (const Rat& d : restD) b.o.push_back({in5 ? 0 : common.count(e.vars[0]) ? ALT : ALT + 1, d});
+					for (const Rat& d : restD) b.o.push_back({in5 ? 0 : common.count(e.vars[0]) ? ALT : ALT + 1, d * e.factor});
 				}
 			} else if (e.kind != "pauză" && e.stem < 0) b.o = {{!e.heads.empty() && hd.count(e.heads[0]) ? hd.at(e.heads[0])->lack : 0, e.readable && e.single ? e.dur : Rat(4), e.dir}, {0, Rat(0)}}; // (capul fără tijă: nota întreagă, cu liniile ei suplimentare, ori bucla altui semn — bemol, cifră, literă)
 			else if (e.readable && e.single) b.o = {{0, e.dur, e.dir}};
@@ -124,7 +128,7 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask) {
 			if (c == in.synth.ink.end()) continue;
 			if (c->second < 0 && !ask) return false; // (cerneală care e sigur un semn de ritm necitit)
 			Obj b; b.o = {{0, Rat(0)}}; b.items = {{u.source, u.id}}; b.u = in.synth.inkU.count({u.source, u.id}) ? in.synth.inkU.at({u.source, u.id}) : 0;
-			for (const Rat& d : {Rat(3), Rat(2), Rat::of(3, 2), Rat(1), Rat::of(3, 4), Rat::of(1, 2), Rat::of(1, 4)}) b.o.push_back({std::max(0.0, c->second), d});
+			for (const Rat& d : {Rat(3), Rat(2), Rat::of(3, 2), Rat(1), Rat::of(3, 4), Rat::of(1, 2), Rat::of(1, 4)}) b.o.push_back({std::max(0.0, c->second), d * in.factorAt(m.staff, b.u)});
 			O.push_back(b);
 		}
 		// notele candidate din intervalul măsurii; un semn citit altfel pe cerneala lor există doar fără ele
@@ -134,6 +138,7 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask) {
 			Obj b; b.cand = (int)q; b.note = true; b.u = c.stem.u; b.pos = c.head.pos; b.items = c.items;
 			b.left = c.left; // (fără notă, cerneala ei rămâne neexplicată, bucată cu bucată: o plătește căutarea)
 			readings(c.e, c.e.r[0].dir, linked(c.stem.id, false), linked(c.stem.id, true), b.o);
+			for (Opt& x : b.o) x.d = x.d * in.factorAt(m.staff, c.head.u);
 			b.o.push_back({0, Rat(0)});
 			O.push_back(b);
 		}
@@ -445,7 +450,7 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask) {
 			for (const Rat& x : d) t.push_back(ticks(x));
 			std::vector<int64_t> at;
 			if (std::any_of(t.begin(), t.end(), [](int64_t x) { return x < 0; }) || G.cost(t, dir, ticks(whole), &at) < 0) return false;
-			for (size_t i = 0; i < nd.size(); i++) on[i] = Rat::of(at[i], 1024);
+			for (size_t i = 0; i < nd.size(); i++) on[i] = Rat::of(at[i], TICK);
 			return true;
 		};
 		for (Measure& m : o.measures) {

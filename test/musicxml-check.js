@@ -24,8 +24,8 @@ function parse(xml) {
 const ORDER = {
 	'score-partwise': ['work', 'identification', 'part-list', 'part'],
 	attributes: ['divisions', 'key', 'time', 'staves', 'clef'], key: ['fifths'], time: ['beats', 'beat-type'], clef: ['sign', 'line', 'clef-octave-change'],
-	note: ['chord', 'pitch', 'rest', 'duration', 'voice', 'type', 'dot', 'accidental', 'stem', 'staff'], pitch: ['step', 'alter', 'octave'],
-	measure: null, part: ['measure'], direction: ['direction-type', 'staff'], barline: ['bar-style'], backup: ['duration'], forward: ['duration'],
+	note: ['chord', 'pitch', 'rest', 'duration', 'tie', 'voice', 'type', 'dot', 'accidental', 'time-modification', 'stem', 'staff', 'notations'], pitch: ['step', 'alter', 'octave'],
+	measure: null, part: ['measure'], direction: ['direction-type', 'staff'], barline: ['bar-style', 'ending', 'repeat'], 'time-modification': ['actual-notes', 'normal-notes'], notations: ['tied', 'tuplet'], backup: ['duration'], forward: ['duration'],
 };
 const TYPE = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625 };
 function check(xml) {
@@ -43,7 +43,7 @@ function check(xml) {
 	if (ids.join() !== parts.map((p) => p.attr.id).join()) bad('part-list ≠ part');
 	const length = [];
 	parts.forEach((p, pi) => {
-		let div = 0, T = 0, staves = 1;
+		let div = 0, T = 0, staves = 1, volta = null, group = new Map();
 		const ms = p.kids;
 		if (pi && ms.length !== parts[0].kids.length) bad(`partida ${p.attr.id}: ${ms.length} măsuri, prima are ${parts[0].kids.length}`);
 		ms.forEach((m, mi) => {
@@ -62,14 +62,22 @@ function check(xml) {
 					const on = chord ? prev.on : t;
 					if (!chord) { if (on < (voice.get(v) || 0)) bad(`${w}: vocea ${v} se suprapune`); voice.set(v, on + d); t += d; prev = { on, d }; }
 					const ty = kid(k, 'type');
-					if (ty) { const n = k.kids.filter((c) => c.name === 'dot').length; if (Math.abs(TYPE[ty.text] * (2 - 2 ** -n) * div - d) > 1e-6) bad(`${w}: <type> ${ty.text} ≠ durata ${d / div}`); } else if (!rest || rest.attr.measure !== 'yes') bad(w + ': notă fără <type>');
+					if (ty) { const n = k.kids.filter((c) => c.name === 'dot').length; const tm = kid(k, 'time-modification'), f = tm ? num(tm, 'normal-notes') / num(tm, 'actual-notes') : 1; if (Math.abs(TYPE[ty.text] * (2 - 2 ** -n) * div * f - d) > (tm ? 1 : 1e-6)) bad(`${w}: <type> ${ty.text} ≠ durata ${d / div}`); } else if (!rest || rest.attr.measure !== 'yes') bad(w + ': notă fără <type>');
 					if (kid(k, 'staff') && num(k, 'staff') > staves) bad(w + ': portativ inexistent');
-					if (pt) { if (!/^[A-G]$/.test(kid(pt, 'step').text) || !(num(pt, 'octave') >= 0 && num(pt, 'octave') <= 9)) bad(w + ': înălțime invalidă'); notes.push({ part: pi, measure: mi, on: on / div, dur: d / div, midi: 12 * (num(pt, 'octave') + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[kid(pt, 'step').text] + (num(pt, 'alter') || 0) }); }
+					if (pt) { if (!/^[A-G]$/.test(kid(pt, 'step').text) || !(num(pt, 'octave') >= 0 && num(pt, 'octave') <= 9)) bad(w + ': înălțime invalidă'); const ties = k.kids.filter((c) => c.name === 'tie').map((c) => c.attr.type), tied = (kid(k, 'notations') || { kids: [] }).kids.filter((c) => c.name === 'tied').map((c) => c.attr.type); if (ties.join() !== tied.join()) bad(w + ': <tie> ≠ <tied>'); notes.push({ tie: ties, tuplet: !!kid(k, 'time-modification'), part: pi, measure: mi, on: on / div, dur: d / div, midi: 12 * (num(pt, 'octave') + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[kid(pt, 'step').text] + (num(pt, 'alter') || 0) }); }
 				}
+				if (k.name === 'barline') {
+					const e = kid(k, 'ending'), z = kid(k, 'repeat');
+					if (z && (z.attr.direction === 'forward') !== (k.attr.location === 'left')) bad(w + ': repetiția pe partea greșită a barei');
+					if (e && (e.attr.type === 'start') !== (volta === null)) bad(w + ': voltă nepereche');
+					if (e) volta = e.attr.type === 'start' ? e.attr.number : null;
+				}
+				if (k.name === 'note') for (const z of (kid(k, 'notations') || { kids: [] }).kids) if (z.name === 'tuplet') { const v = kid(k, 'voice').text, on = group.get(v) || 0; if ((z.attr.type === 'start') === !!on) bad(w + ': tuplet nepereche'); group.set(v, z.attr.type === 'start' ? 1 : 0); }
 				end = Math.max(end, t);
 			}
 			if (m.attr.implicit !== 'yes' && end !== T) bad(`${w}: ține ${end / div} pătrimi, metrul cere ${T / div}`);
 			if (end > T) bad(w + ': mai lungă decât metrul');
+			for (const [v, on] of group) if (on) { bad(`${w}: tuplet deschis în vocea ${v}`); group.set(v, 0); }
 			if (pi && length[mi] !== end) bad(w + ': altă lungime decât în prima partidă'); else length[mi] = end;
 		});
 	});

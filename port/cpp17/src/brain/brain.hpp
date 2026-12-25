@@ -123,7 +123,8 @@ struct IColumn {
 };
 // tuplet EXPLICIT (cheia opțională G.tuplets — Stratul 3 nu o dă încă): „p în timpul lui q” pe tijele numite: fiecare
 // durată nominală se înmulțește exact cu q/p
-struct ITuplet { std::vector<int> stems; int64_t p = 0, q = 0; };
+// (engine2) staff, u0, u1: locul lui pe portativ — pauzele și notele candidate de acolo sunt și ele ale lui
+struct ITuplet { std::vector<int> stems; int64_t p = 0, q = 0; int staff = -1; double u0 = 0, u1 = -1; };
 // (2f) un element neexplicat al straturilor de dedesubt, cu contextul Stratului 2: ce atinge (prin incidență), portativul
 // și măsurile lui (bara de o parte și de alta — −1 = marginea portativului — și barele traversate) și, pentru o trăsătură /
 // masă neclasificată de Stratul 3, contactul cu fiecare tijă
@@ -161,6 +162,8 @@ struct In {
 	std::vector<std::vector<int>> beamGroups;
 	std::vector<ISignal> signals;
 	std::vector<ITuplet> tuplets;
+	int tupletAt(int staff, double u) const { for (size_t i = 0; i < tuplets.size(); i++) if (tuplets[i].staff == staff && u >= tuplets[i].u0 && u <= tuplets[i].u1) return (int)i; return -1; }
+	Rat factorAt(int staff, double u) const { const int i = tupletAt(staff, u); return i < 0 ? Rat(1) : Rat::of(tuplets[(size_t)i].q, tuplets[(size_t)i].p); }
 	std::vector<IUnexplained> unexplained;   // G.unexplained, apoi G.residual, apoi G.disagree
 	std::vector<IGroup> groups, compound;    // (M3) G.groups, G.compound
 	std::vector<IColumn> columns;            // (M3) G.columns
@@ -354,13 +357,15 @@ void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask = nullptr);
 struct TimeNode { double u = 0; bool note = false; int stem = -1, part = 0; std::vector<int> heads; }; // part: bucata măsurii (anacruza și finalul)
 struct TimeFacts {
 	std::map<int, const IHead*> head;
+	const In* in = nullptr;
 	std::map<int, int> col, beam;             // tija → coloana ei (semnalul „aliniate”), respectiv grupa ei de grinzi
 	std::map<std::pair<int, int>, double> near; // tije cu capetele alăturate, fără ordine scrisă → energia decalajului
 	explicit TimeFacts(const In& in);
 	static double offset(double d);
 };
 constexpr double FORK = 2;                    // energia unei voci care apare ori dispare fără pauză scrisă (o notă duce două voci)
-int64_t ticks(const Rat& d);                  // durata în 1/1024 de pătrime; −1 dacă nu încape exact
+constexpr int64_t ODD = 105, TICK = 1024 * ODD; // pătrimea în unități: puterile lui 2 și tupletele de 3, 5, 7 încap exact
+int64_t ticks(const Rat& d);                  // durata în unități de timp; −1 dacă nu încape exact
 class TimeGraph {
 public:
 	// frontiera unei citiri pe jumătate: capetele încă necontinuate (cu vocile lor), grupele de grinzi deschise și ultimele
@@ -388,6 +393,8 @@ private:
 	std::vector<TimeNode> n;
 	std::vector<size_t> ord;
 	std::vector<int> grp;   // grupa de grinzi a fiecărui semn (−1: niciuna)
+	std::vector<int> tup;   // tupletul fiecărui semn (−1: niciunul)
+	std::vector<char> lead; // primul semn al tupletului lui
 	std::vector<Rel> rel;
 };
 // regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă

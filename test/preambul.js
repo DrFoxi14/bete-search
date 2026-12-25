@@ -112,8 +112,8 @@ const BARS = { '2/4': [[2, 1], [1.5, 2.5], [3, 2]], '3/4': [[2, 1, 2.5], [1.5, 2
 		s = await status(row([[[2.5, 2], 2, 2.5], [1.5, 2.5, 3], [3, 2, 1]]));
 		ok(s.measures[0].status !== 'dovedit' || pos(s.measures[0]) === '2+2.5 2 2.5', `secunda lipită: citită ca două capete ori nesigură (${s.measures[0].status} ${pos(s.measures[0])})`);
 		// o pată neclară pe tija acordului, și un semn mâzgălit în fața unui cap
-		s = await status(row(BARS['3/4']), { extra: (q) => { if (q.k === 0 && q.m === 0 && q.i === 0) q.line([q.X(q.at + 0.55), q.Y(q.top - 1.5)], [q.X(q.at + 1.45), q.Y(q.top - 1.5)], 0.13 * S); } });
-		ok(s.measures[0].status !== 'dovedit', `o pată lipită de tijă, prea subțire ca să fie sigur un cap: nu e verde (${s.measures[0].status})`);
+		s = await status(row(BARS['3/4']), { extra: (q) => { if (q.k === 0 && q.m === 0 && q.i === 0) q.line([q.X(q.at + 0.55), q.Y(q.top - 1.5)], [q.X(q.at + 1.45), q.Y(q.top - 1.5)], 0.45 * S); } });
+		ok(s.measures[0].status !== 'dovedit', `o pată lipită de tijă, prea turtită ca să fie sigur un cap: nu e verde (${s.measures[0].status})`);
 		s = await status(row(BARS['3/4']), { extra: (q) => { if (q.k === 0 && q.m === 0 && q.i === 1) for (const [x0, y0, x1, y1] of [[-1.9, -1, -1.1, 0.9], [-1.1, -0.9, -1.9, 0.2], [-1.9, 0.2, -1.2, 1]]) q.line([q.X(q.at + x0), q.Y(q.top + y0)], [q.X(q.at + x1), q.Y(q.top + y1)], q.pen); } });
 		ok(s.measures[0].status !== 'dovedit', `semn necitit în fața capului: nu e verde (${s.measures[0].status})`);
 		ok(s.measures[2].status === 'dovedit', 'celelalte măsuri rămân verzi');

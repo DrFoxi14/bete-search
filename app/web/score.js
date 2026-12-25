@@ -11,10 +11,12 @@
 	const PITCH = node ? require('./pitch.js') : root.PITCH, MEASURES = node ? require('./measures.js') : root.MEASURES;
 	const DIV = 960, CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
 	const ticks = (s) => { const [a, b] = String(s).split('/').map(Number), t = DIV * (b ? a / b : a); return Math.round(t); };
+	// (sfârșitul notei, rotunjit o singură dată: și notele unui septolet umplu exact timpul lor)
+	const endTicks = (n) => { const v = (s) => { const [a, b] = String(s).split('/').map(Number); return b ? a / b : a; }; return Math.round(DIV * (v(n.on) + v(n.duration))); };
 	const TEXT = { '3/2': '3/8', 2: '2/4', 3: '3/4', 4: '4/4', '9/2': '9/8', 5: '5/4', 6: '3/2' };
 	const meterTicks = (m) => { const [n, d] = m.split('/').map(Number); return 4 * DIV * n / d; };
 	const endOf = (notes) => notes.reduce((a, n) => Math.max(a, n.on + n.dur), 0);
-	const WHY = { suma: 'un semn dintre note nu s-a citit; durata lui iese doar din sumă', b7: 'o pată cât un cap de notă a rămas necitită', b6: 'o trăsătură care poate fi tija unei note a rămas necitită', b9: 'un semn mic, poate un punct sau un steag, a rămas necitit', b5: 'un semn, probabil o pauză, are mai multe citiri' };
+	const WHY = { tuplet: 'notele de sub cifra tupletului nu dau împreună durata lui', suma: 'un semn dintre note nu s-a citit; durata lui iese doar din sumă', b7: 'o pată cât un cap de notă a rămas necitită', b6: 'o trăsătură care poate fi tija unei note a rămas necitită', b9: 'un semn mic, poate un punct sau un steag, a rămas necitit', b5: 'un semn, probabil o pauză, are mai multe citiri' };
 	const VERDICT = { gol: 'nu am citit nicio notă în ea', necitit: 'are un semn pe care nu l-am putut citi', incomplet: 'a rămas cerneală neexplicată care ar putea schimba ritmul', 'contradicție': 'ce am citit nu dă suma metrului', nedeterminat: 'nicio citire nu e detașată de celelalte' };
 
 	// sistemele unei pagini: portativele legate prin bare comune (sau câte `per`, dacă spune omul), de sus în jos
@@ -30,27 +32,34 @@
 	const beamOf = (G, stem) => (stem == null ? -1 : (G.beamGroups || []).findIndex((g) => g.includes(stem)));
 	function reading(G, o, events) {
 		const gone = o.dropped.map((e) => events.get(e)).filter((e) => e && e.heads.length && G.heads[e.heads[0]]).map((e) => G.heads[e.heads[0]]);
+		const mine = (stem) => (stem == null ? -1 : (G.tuplets || []).findIndex((t) => t.stems.includes(stem)));
 		return o.notes.map((n) => ({
-			on: ticks(n.on), dur: ticks(n.duration), rest: n.rest, unread: !!n.unread, dir: n.dir || null, beam: n.rest ? -1 : beamOf(G, n.stem),
+			on: ticks(n.on), dur: endTicks(n) - ticks(n.on), rest: n.rest, ...(mine(n.stem) >= 0 ? { tup: { p: G.tuplets[mine(n.stem)].p, q: G.tuplets[mine(n.stem)].q, g: mine(n.stem) } } : {}), unread: !!n.unread, dir: n.dir || null, beam: n.rest ? -1 : beamOf(G, n.stem),
 			heads: n.heads.filter((h) => G.heads[h] && !G.heads[h].skip).flatMap((h) => { // (skip: aceeași pată citită de două ori, ori semnul din fața capului)
 				// (o notă respinsă chiar dinaintea capului, pe treapta lui, putea fi alterația lui)
 				const z = G.heads[h], near = gone.find((q) => q.u < z.u && z.u - q.u < 3 && Math.abs(q.pos - z.pos) <= 0.5);
-				// (also: capetele lipite de el, găsite în aceeași pată; near, odd: treapta ori numărul lor nu e sigur)
-				const me = { id: h, pos: z.pos, sign: z.sign || null, after: near ? near.pos : null, x: z.x, u: z.u, near: !!z.near || !!z.odd };
+				// (also: capetele lipite de el, găsite în aceeași pată; near, odd: treapta ori numărul lor nu e sigur; pe o tijă, capetele sunt toate pline ori toate goale)
+				const me = { id: h, pos: z.pos, sign: z.sign || null, after: near ? near.pos : null, x: z.x, u: z.u, near: !!z.near || !!z.odd || n.heads.some((q) => G.heads[q] && !G.heads[q].skip && !!G.heads[q].hollow !== !!z.hollow) };
 				return [me, ...(z.also || []).map((pos) => ({ ...me, pos, sign: null, after: null }))];
 			}).sort((a, b) => b.pos - a.pos),
 		}));
 	}
+	// barele unei granițe (bara dublă, de repetiție: două trăsături) și semnele lor
+	const edgeBars = (G, id) => (id == null ? [] : ((G.compound || []).find((c) => c.bars.includes(id)) || { bars: [id] }).bars.map((b) => G.barlines[b]).filter(Boolean));
+	// (repetiția care deschide rândul stă imediat după cheie, armură și metru: înaintea ei nu e o măsură)
+	const opens = (G, bar, k) => edgeBars(G, bar.id).some((b) => b.dotsRight) && bar.u[k] <= 6.5 + 1.2 * Math.abs(G.staves[k].fifths == null ? 3 : G.staves[k].fifths) + ((G.staves[k].times || []).some((t) => t.u < bar.u[k]) ? 4 : 0);
+	// (după ultima bară a rândului: doar armura și metrul rândului următor, scrise din timp)
+	const courtesy = (G, m, k) => m.bars[1] == null && m.bars[0] != null && !m.raw.some((e) => e.heads && e.heads.length) && [...(G.staves[k].keys || []), ...(G.staves[k].times || [])].some((x) => x.u >= G.barlines[m.bars[0]].u[k] - 0.1);
 	function pageMeasures(R, p) {
 		if (!R.brain || !R.brain.measures) return [];
 		const G = R.relations, ev = new Map(R.brain.events.map((e) => [e.id, e])), yAt = MEASURES.yAt;
 		return R.staves.flatMap((sf, k) => {
 			const S = sf.S, L0 = sf.lines[0].pts, L4 = sf.lines[4].pts;
 			const xb = (id, def) => { if (id == null) return def; const b = G.barlines[id], c = (b.x1 + b.x2) / 2, ym = (yAt(L0, c) + yAt(L4, c)) / 2; return b.y2 === b.y1 ? b.x1 : b.x1 + (b.x2 - b.x1) * (ym - b.y1) / (b.y2 - b.y1); };
-			let mine = R.brain.measures.filter((m) => m.staff === k);
+			let mine = R.brain.measures.filter((m) => m.staff === k && !(m.bars[1] != null && G.barlines[m.bars[1]].u && opens(G, G.barlines[m.bars[1]], k)));
 			// (măsura dinaintea primei bare, în care nu s-a citit nimic: Stratul 4 nu o numără, dar pe foaie există)
 			const bar = G.barlines.filter((b) => b.staves.includes(k)).sort((a, b) => a.x1 - b.x1)[0];
-			if (bar && bar.x1 - sf.x0 >= 4 * S && !mine.some((m) => m.bars[0] == null)) mine = [{ staff: k, index: -1, bars: [null, bar.id], verdict: 'gol', events: [], options: [], T: null, assumed: true }, ...mine];
+			if (bar && !opens(G, bar, k) && bar.x1 - sf.x0 >= 4 * S && !mine.some((m) => m.bars[0] == null)) mine = [{ staff: k, index: -1, bars: [null, bar.id], verdict: 'gol', events: [], options: [], T: null, assumed: true }, ...mine];
 			return mine.map((m) => {
 				const x0 = xb(m.bars[0], sf.x0), x1 = xb(m.bars[1], sf.x1);
 				const poly = [[x0, yAt(L0, x0) - S / 2], [x1, yAt(L0, x1) - S / 2], [x1, yAt(L4, x1) + S / 2], [x0, yAt(L4, x0) + S / 2]];
@@ -59,10 +68,17 @@
 				// (un „3” scris lângă notele măsurii, fără ca vreo durată citită să fie de triolet: ritmul nu e dovedit)
 				const edge = (id, def) => (id == null ? def : G.barlines[id].u[k]), trios = G.staves[k].trios || [];
 				const three = trios.some((u) => u > edge(m.bars[0], -1e9) && u < edge(m.bars[1], 1e9)) && !((m.options[0] || {}).notes || []).some((n) => /\/(3|6|12|24)$/.test(n.duration));
-				const loose = CLAIM.has(m.verdict) && ((raw.length > 1 && raw.some((e) => e.duration == null)) || three);
+				// (al doilea martor, citit fără ecuație: desenul pauzei spune aceeași durată, steagul pleacă din vârful tijei)
+				const flagged = new Set((G.signals || []).filter((s) => s.kind === 'steag-ambiguu' && s.look).flatMap((s) => s.stems.filter((t) => G.stems[t].beamCount === 0 && !(G.stems[t].dots > 0)).map((t) => t + ':' + 2 ** -s.flags)));
+				const worth = (v) => { const [a, b] = String(v).split('/').map(Number); return a / (b || 1); };
+				// (sub cifra unui tuplet, desenul spune durata scrisă: p note scrise țin cât q)
+				const sign = (e) => (e.symbol == null ? {} : (G.signals || [])[e.symbol] || {}), under = (e) => (G.tuplets || []).find((t) => (e.stem != null ? t.stems.includes(e.stem) : t.staff === k && sign(e).u >= t.u0 && sign(e).u <= t.u1));
+				const says = (e) => { const t = under(e); return t ? worth(e.value) * t.p / t.q : worth(e.value); };
+				const seen = (e) => e.duration != null || (e.value != null && ((e.symbol != null && sign(e).look != null && Math.abs(worth(sign(e).look) - says(e)) < 1e-9) || (e.stem != null && [...flagged].some((f) => f.startsWith(e.stem + ':') && Math.abs(+f.slice(f.indexOf(':') + 1) - says(e)) < 1e-9))));
+				const loose = CLAIM.has(m.verdict) && ((raw.length > 1 && !raw.every(seen)) || three);
 				return { id: `${p}:${k}:${m.index}`, page: p, staff: k, index: m.index, bars: m.bars, verdict: m.verdict, rule: loose ? 'suma' : m.rule, claim: CLAIM.has(m.verdict) && !loose, T: m.T ? ticks(m.T) : null, text: m.meter || null, assumed: m.assumed !== false,
 					options: (m.options || []).map((o) => ({ cost: o.cost, notes: reading(G, o, ev) })), raw, poly, box: [Math.min(x0, x1), Math.min(poly[0][1], poly[1][1]), Math.max(x0, x1), Math.max(poly[2][1], poly[3][1])], S };
-			}).filter((m) => m.box[2] - m.box[0] >= S && (m.claim || m.box[2] - m.box[0] >= 3 * S || (m.raw.length && m.bars[1] != null))); // (spațiul dintre două bare alăturate, ori cel de după ultima bară, nu e o măsură)
+			}).filter((m) => !courtesy(G, m, k)).filter((m) => m.box[2] - m.box[0] >= S && (m.claim || m.box[2] - m.box[0] >= 3 * S || (m.raw.length && m.bars[1] != null))); // (spațiul dintre două bare alăturate, ori cel de după ultima bară, nu e o măsură)
 		});
 	}
 	// coloanele unui sistem: aceeași măsură pe toate portativele — aceeași ordine, dacă numărul e același; altfel barele comune
@@ -72,21 +88,48 @@
 		const base = lists.reduce((a, l) => (l.length > a.length ? l : a), []);
 		const cols = base.map(() => lists.map(() => null));
 		lists.forEach((l, k) => l.forEach((m, i) => {
-			let at = l === base ? i : base.findIndex((b) => m.bars[1] != null && b.bars[1] === m.bars[1]);
-			if (at < 0) at = base.findIndex((b) => m.bars[0] != null && b.bars[0] === m.bars[0]);
+			// (altfel după locul barelor pe pagină: fiecare portativ poate avea barele lui, trase una sub alta)
+			const near = (e) => { let z = -1, d = 2 * m.S; base.forEach((b, q) => { const g = Math.abs(b.box[e] - m.box[e]); if (g < d) { d = g; z = q; } }); return z; };
+			let at = l === base ? i : near(2);
+			if (at < 0) at = near(0);
 			if (at >= 0 && !cols[at][k]) cols[at][k] = m;
 		}));
 		return cols;
 	}
-	// portativul i din fiecare sistem e aceeași partidă (dacă sistemele au tot atâtea portative): cheia și armura se votează de-a
+	// un portativ care tace poate lipsi de pe un rând: portativele rândului rămân în ordine, iar locul fiecăruia îl spun cheia
+	// lui și legătura prin bare cu portativul de sub el (pianul, corul), ca pe rândurile întregi. `sure`: o singură așezare iese
+	// cea mai bună; altfel o confirmă omul (said: partidele rândului)
+	function seats(rows, width, said) { // rows: [[{ clef, tied }]]
+		const full = rows.filter((r) => r.length === width), ref = [...Array(width).keys()].map((i) => ({ clefs: new Set(full.map((r) => r[i].clef).filter(Boolean)), tied: 2 * full.filter((r) => r[i].tied).length > full.length }));
+		return rows.map((r, q) => {
+			if (said && said[q] && said[q].length === r.length) return { parts: said[q], sure: true, options: [said[q]] };
+			if (r.length === width) return { parts: ref.map((_, i) => i), sure: true, options: [] };
+			const all = [];
+			const go = (j, from, at, cost) => {
+				if (j === r.length) { all.push({ at, cost }); return; }
+				for (let i = from; i <= width - (r.length - j); i++) {
+					let c = r[j].clef && ref[i].clefs.size && !ref[i].clefs.has(r[j].clef) ? 1 : 0;
+					if (j) c += (r[j - 1].tied !== (ref[at[j - 1]].tied && i === at[j - 1] + 1) ? 1 : 0);
+					if (j && ref[at[j - 1]].tied && i !== at[j - 1] + 1) c += 1; // (un instrument pe două portative nu se scrie pe jumătate)
+					if (i && ref[i - 1].tied && !(j && at[j - 1] === i - 1)) c += 1;
+					if (j === r.length - 1 && ref[i].tied) c += 1;
+					go(j + 1, i + 1, [...at, i], cost + c);
+				}
+			};
+			go(0, 0, [], 0);
+			all.sort((a, b) => a.cost - b.cost);
+			return { parts: all[0].at, sure: all.length < 2 || all[1].cost > all[0].cost, options: all.filter((x) => x.cost === all[0].cost).map((x) => x.at) };
+		});
+	}
+	// partida i e aceeași pe toate rândurile (read[rând][partidă], null unde lipsește): cheia și armura se votează de-a
 	// lungul ei. Cheia citită rămâne a rândului ei (se scrie la fiecare rând; o cheie nouă e un semn explicit); cea necitită vine
 	// de la vecini, sigură doar dacă toată partida are o singură cheie. Armura: cea citită pe cele mai multe rânduri; o altă
 	// armură e o schimbare adevărată doar dacă o confirmă încă un portativ — rândul vecin ori restul sistemului
 	function party(read) {
-		const out = read.map((s) => s.map(() => ({ clef: null, fifths: null, clefSure: false, keySure: false }))), group = new Map();
-		read.forEach((s, q) => { if (!group.has(s.length)) group.set(s.length, []); group.get(s.length).push(q); });
+		const out = read.map((s) => s.map(() => ({ clef: null, fifths: null, clefSure: false, keySure: false }))), width = Math.max(0, ...read.map((s) => s.length));
 		const most = (l) => { const n = new Map(); for (const v of l) n.set(v, (n.get(v) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1]); };
-		for (const [width, rows] of group) for (let i = 0; i < width; i++) {
+		for (let i = 0; i < width; i++) {
+			const rows = read.map((_, q) => q).filter((q) => read[q][i]); // (rândurile pe care partida e scrisă)
 			const clefs = rows.map((q) => read[q][i].clef || null), kinds = [...new Set(clefs.filter(Boolean))];
 			rows.forEach((q, r) => {
 				const back = clefs.slice(0, r).reverse().find(Boolean) || clefs.slice(r).find(Boolean) || null;
@@ -101,8 +144,8 @@
 				const next = keys.slice(r + 1).find((x) => x != null), prev = keys.slice(0, r).reverse().find((x) => x != null);
 				if (next === k || prev === k) return true;
 				// (armura nouă scrisă chiar pe rândul dinainte)
-				if (r > 0 && (read[rows[r - 1]][i].keys || []).some((x) => x.f === k)) return true;
-				return width > 1 && read[rows[r]].every((st, j) => { const l = most(rows.map((q) => read[q][j].fifths).filter((x) => x != null)); return st.fifths == null || !l.length || st.fifths !== l[0][0]; }) && read[rows[r]].filter((st) => st.fifths != null).length > 1;
+				if (r > 0 && (read[rows[r - 1]][i].keys || []).some((x) => x.f === k || x.f == null)) return true; // (ori scrisă acolo cu semne necitite: o citește rândul acesta)
+				return width > 1 && read[rows[r]].every((st, j) => { const l = !st ? [] : most(rows.map((q) => read[q][j] && read[q][j].fifths).filter((x) => x != null)); if (!st) return true; return st.fifths == null || !l.length || st.fifths !== l[0][0]; }) && read[rows[r]].filter((st) => st && st.fifths != null).length > 1;
 			};
 			let now = null;
 			rows.forEach((q, r) => {
@@ -111,9 +154,11 @@
 				const changes = rows.some((_, z) => turn(z));
 				o.fifths = keys[r] != null && (real || keys[r] === main) ? keys[r] : now != null ? now : main;
 				if (main == null) { o.fifths = null; return; }
-				if (known.length > 1) o.keySure = real || (o.fifths === main && (keys[r] === main || !changes) && top[0][1] >= 2 && (top.length < 2 || top[0][1] > top[1][1]));
+				// (confirmată de un rând vecin al partidei)
+				const beside = keys[r] != null && (keys.slice(r + 1).find((x) => x != null) === keys[r] || keys.slice(0, r).reverse().find((x) => x != null) === keys[r]);
+				if (known.length > 1) o.keySure = real || (o.fifths === main && beside) || (o.fifths === main && (keys[r] === main || !changes) && top[0][1] >= 2 && (top.length < 2 || top[0][1] > top[1][1]));
 				// (un singur rând citit: armura lui, dacă nu o contrazice niciun alt portativ citit al sistemului ori măcar unul o are la fel)
-				else o.keySure = keys[r] != null && (width === 1 || read[q].some((st, j) => j !== i && st.fifths === keys[r]) || read[q].every((st, j) => j === i || st.fifths == null));
+				else o.keySure = keys[r] != null && (width === 1 || read[q].some((st, j) => st && j !== i && st.fifths === keys[r]) || read[q].every((st, j) => !st || j === i || st.fifths == null));
 			});
 		}
 		return out;
@@ -125,15 +170,21 @@
 			const ms = pageMeasures(R, p);
 			for (const staves of systems(R, doc.per)) {
 				const lists = staves.map((k) => ms.filter((m) => m.staff === k).sort((a, b) => a.box[0] - b.box[0]));
-				sys.push({ page: p, staves, cols: columns(lists).map((cells) => ({ cells })) });
+				// (legat de portativul de sub el: o bară din rând, nu linia de la începutul lui, trece peste amândouă)
+				const tied = (a, b) => b != null && R.relations.barlines.filter((x) => x.staves.includes(a) && x.staves.includes(b) && x.x1 > R.staves[a].x0 + 3 * R.staves[a].S).length > 0;
+				sys.push({ page: p, staves, tied: staves.map((k, i) => tied(k, staves[i + 1])), cols: columns(lists).map((cells) => ({ cells })) });
 			}
 		});
 		const width = Math.max(0, ...sys.map((s) => s.staves.length));
 		// cheia și armura fiecărui portativ: spuse de om (portativul, apoi partida), altfel votul partidei (party, mai jos)
 		const facts = doc.facts || {}, parts = [...Array(width).keys()].map((k) => ({ clefs: [], keys: [], missing: { clef: 0, key: 0 }, rows: 0, said: (facts.parts || [])[k] || {} }));
-		const read = sys.map((s) => s.staves.map((k) => doc.pages[s.page].relations.staves[k]));
+		const seat = seats(sys.map((s) => s.staves.map((k, i) => ({ clef: doc.pages[s.page].relations.staves[k].clef || null, tied: s.tied[i] }))), width, sys.map((s) => ((facts.rows || {})[`${s.page}:${s.staves[0]}`])));
+		const spread = (l, at) => { const o = Array(width).fill(null); at.forEach((i, j) => { o[i] = l[j]; }); return o; };
+		sys.forEach((s, q) => { s.parts = seat[q].parts; s.seatSure = seat[q].sure; s.seats = seat[q].options; for (const c of s.cols) c.cells = spread(c.cells, s.parts); });
+		const read = sys.map((s) => spread(s.staves.map((k) => doc.pages[s.page].relations.staves[k]), s.parts));
 		const voted = party(read);
-		sys.forEach((s, q) => { s.ctx = s.staves.map((k, i) => {
+		sys.forEach((s, q) => { s.ctx = spread(s.staves, s.parts).map((k, i) => {
+			if (k == null) return null;
 			const own = (facts.staves || {})[`${s.page}:${k}`] || {}, P = parts[i], V = voted[q][i];
 			P.rows++;
 			if (V.clefSure) { if (!P.clefs.includes(V.clef)) P.clefs.push(V.clef); } else P.missing.clef++;
@@ -151,7 +202,7 @@
 			col.text = wrote ? wrote.text : null;
 			col.cells.forEach((m, k) => {
 				if (!m) return;
-				Object.assign(m, { sys: si, col: ci, part: k, ctx: turned(doc.pages[m.page].relations, m, s.ctx[k]), T: col.T || m.T });
+				Object.assign(m, { sys: si, col: ci, part: k, ctx: { ...turned(doc.pages[m.page].relations, m, s.ctx[k]), held: new Map() }, tieOut: new Set(), tieIn: new Set(), T: col.T || m.T });
 				const e = (doc.edits || {})[m.id];
 				const read = m.raw.every((x) => x.duration != null) ? m.raw : null;
 				if (m.claim && m.options.length) m.read = m.options[0].notes;
@@ -168,12 +219,128 @@
 				m.final = e ? e.notes : m.claim && m.read ? m.read : null;
 				m.by = e ? e.by : null; m.short = !!(e && e.short);
 				m.pitch = m.final ? pitches(m.final, m.ctx) : null;
-				m.status = !m.final ? 'deschis' : !m.ctx.sure || !m.pitch.every((n) => n.every((x) => x.sure)) ? 'inaltime' : e ? 'verificat' : 'dovedit';
-				m.why = m.status !== 'deschis' ? '' : WHY[m.rule] || VERDICT[m.verdict] || 'nu am destule dovezi';
 				measures.push(m); byId.set(m.id, m);
 			});
+			signs(doc.pages[s.page].relations, s, col, ci);
 		}));
-		return { systems: sys, parts, width, measures, byId, meter: doc.meter };
+		voltas(doc, sys);
+		for (let i = 0; i < width; i++) ties(doc, sys, i);
+		for (const m of measures) {
+			const lost = !sys[m.sys].seatSure; // (rândul pe care nu se știe care portativ lipsește)
+			m.status = !m.final ? 'deschis' : lost || !m.ctx.sure || !m.pitch.every((n) => n.every((x) => x.sure)) ? 'inaltime' : m.by ? 'verificat' : 'dovedit';
+			m.why = m.status === 'deschis' ? WHY[m.rule] || VERDICT[m.verdict] || 'nu am destule dovezi' : lost ? 'pe rândul acesta lipsește un portativ și nu e sigur care' : '';
+		}
+		const full = sys.filter((s) => s.staves.length === width);
+		return { systems: sys, parts, width, measures, byId, meter: doc.meter, tied: [...Array(width).keys()].map((i) => 2 * full.filter((s) => s.tied[i]).length > full.length) };
+	}
+	// semnele barelor unei coloane, hotărâte de cel puțin jumătate din portativele ei: repetiția de la stânga, cea de la dreapta, bara dublă ori finală
+	function signs(G, s, col, ci) {
+		const cells = col.cells.filter(Boolean), most = (f) => cells.length > 0 && 2 * cells.filter(f).length >= cells.length;
+		const L = (m) => edgeBars(G, m.bars[0]), R = (m) => edgeBars(G, m.bars[1]);
+		col.from = most((m) => L(m).some((b) => b.dotsRight)); // (începe o repetiție)
+		// (repetiția care deschide rândul poate fi citită ca prima bară de după cheie)
+		if (!ci && !col.from) col.from = most((m) => G.barlines.some((b) => b.staves.includes(m.staff) && b.dotsRight && b.x1 < m.box[2] - 2 * m.S && opens(G, b, m.staff)));
+		col.to = most((m) => R(m).some((b) => b.dotsLeft));
+		col.bar = col.to || most((m) => { const b = R(m); return b.some((x) => x.thick) && !b.some((x) => x.dotsRight); }) ? 'light-heavy' : most((m) => R(m).length === 2 && !R(m).some((x) => x.thick)) ? 'light-light' : null;
+	}
+	// voltele: paranteza acoperă coloanele de sub ea; cea deschisă la capătul rândului continuă pe rândul următor, unde n-are număr
+	function voltas(doc, sys) {
+		let open = null;
+		sys.forEach((s) => {
+			const R = doc.pages[s.page], l = (R.relations.voltas || []).filter((v) => s.staves.includes(v.staff)), last = s.cols[s.cols.length - 1];
+			for (const v of l) {
+				const st = R.staves[v.staff], x0 = st.x0 + v.u0 * st.S, x1 = st.x0 + v.u1 * st.S;
+				const under = s.cols.filter((c) => { const m = c.cells.find(Boolean); if (!m) return false; const w = Math.min(m.box[2], x1) - Math.max(m.box[0], x0); return w > 0.5 * (m.box[2] - m.box[0]); });
+				if (!under.length) continue;
+				const n = v.n || (open && under[0] === s.cols[0] ? open : 0);
+				if (!n) continue;
+				under.forEach((c, i) => { if (!c.volta) c.volta = { n, start: !i && !!v.n, stop: i === under.length - 1 && (v.shut || c !== last), shut: v.shut }; });
+			}
+			open = last && last.volta && !last.volta.shut && !last.to ? last.volta.n : null;
+			if (last && last.volta && last.to) last.volta.stop = last.volta.shut = true;
+		});
+		// (a doua voltă, lăsată deschisă, se termină cu ultima măsură acoperită)
+		const all = sys.flatMap((s) => s.cols);
+		all.forEach((c, i) => { if (c.volta && (!all[i + 1] || !all[i + 1].volta || all[i + 1].volta.n !== c.volta.n)) c.volta.stop = true; });
+	}
+	// ligaturile de prelungire ale unei partide: arcul unește două capete de pe aceeași treaptă, iar al doilea începe exact când se
+	// termină primul (altfel e o legătură de frazare). Peste capătul rândului: arcul iese din rând ori intră în cel următor.
+	// Omul poate spune el (head.tie: true / false). Nota ținută ia înălțimea celei dinainte
+	function ties(doc, sys, part) {
+		let prev = null; // sfârșitul rândului dinainte: { ends, n }
+		const join = (A, B) => {
+			const a = A.m.pitch[A.i][A.j], b = B.m.pitch[B.i][B.j];
+			if (A.h.tie === false || B.taken || A.m.tieOut.has(A.h) || (B.h.sign && B.h.sign !== 'necitit' && PITCH.SIGN[B.h.sign] !== a.alter)) return false;
+			B.taken = true; A.m.tieOut.add(A.h); B.m.tieIn.add(B.h);
+			B.m.ctx.held.set(B.h, { alter: a.alter, sure: a.sure || b.sure && a.alter === b.alter });
+			B.m.pitch = pitches(B.m.final, B.m.ctx);
+			return true;
+		};
+		sys.forEach((s) => {
+			const j = s.parts.indexOf(part);
+			if (j < 0) { prev = null; return; }
+			const k = s.staves[j], R = doc.pages[s.page], G = R.relations, sf = R.staves[k], seq = [], end = (sf.x1 - sf.x0) / sf.S;
+			let t = 0;
+			for (const c of s.cols) {
+				const m = c.cells[part];
+				if (m && m.final) m.final.forEach((n, i) => { if (!n.rest) n.heads.forEach((h, q) => seq.push({ m, i, j: q, h, on: t + n.on, off: t + n.on + n.dur, u: h.u })); });
+				t += m && m.final && m.short ? endOf(m.final) : c.T || 1e9;
+			}
+			const arcs = (G.arcs || []).filter((a) => a.staff === k), used = new Set(), pairs = [];
+			const left = (a, x) => x.u != null && x.u >= a.u0 - 1.7 && x.u <= a.u0 + 0.7, right = (a, x) => x.u != null && x.u >= a.u1 - 0.7 && x.u <= a.u1 + 1.7;
+			const miss = (a, p, x) => Math.abs(p + (a.up ? 0.4 : -0.4) - x.h.pos);
+			arcs.forEach((a, q) => { for (const A of seq) if (left(a, A)) for (const B of seq) if (B.on === A.off && B.h.pos === A.h.pos && right(a, B)) { const cost = miss(a, a.p0, A) + miss(a, a.p1, B); if (cost <= 2) pairs.push({ q, A, B, cost }); } });
+			const links = [];
+			for (const p of pairs.sort((a, b) => a.cost - b.cost)) if (!used.has(p.q) && !links.some((l) => l.A === p.A || l.B === p.B)) { used.add(p.q); links.push(p); }
+			for (const A of seq) if (A.h.tie === true && !links.some((l) => l.A === A)) { const B = seq.find((x) => x.on === A.off && x.h.pos === A.h.pos); if (B) links.push({ A, B }); }
+			// arcele care intră din rândul dinainte
+			const into = arcs.filter((a, q) => !used.has(q) && seq.some((B) => B.on === 0 && right(a, B)) && !seq.some((A) => A.u != null && A.u < a.u0 + 0.7));
+			if (prev) {
+				const both = [], name = (x) => { const p = x.m.pitch[x.i][x.j]; return 7 * p.oct + p.step; };
+				for (const A of prev.ends) for (const B of seq) if (B.on === 0 && name(A) === name(B)) both.push({ A, B, cost: Math.min(9, ...into.map((a) => miss(a, a.p1, B)), ...prev.arcs.map((a) => miss(a, a.p0, A))) });
+				const n = Math.max(prev.arcs.length, into.length), said = both.filter((x) => x.A.h.tie === true);
+				for (const x of both.sort((a, b) => a.cost - b.cost).slice(0, n).concat(said)) join(x.A, x.B);
+			}
+			for (const l of links.sort((a, b) => a.B.on - b.B.on)) join(l.A, l.B);
+			// (după bară, aceeași treaptă fără semn, iar înaintea barei cu alterație: dacă între ele e cerneală necitită, poate fi un arc)
+			for (const B of seq) if (!B.taken && !B.h.sign && B.h.x != null) for (const A of seq) if (A.off === B.on && A.m !== B.m && A.h.pos === B.h.pos && A.h.x != null && A.m.pitch[A.i][A.j].alter !== B.m.pitch[B.i][B.j].alter
+				&& (G.unexplained || []).some((z) => z.box && (z.staves || []).includes(k) && !/linie|contur/.test(z.class) && z.box[0] >= A.h.x - sf.S / 2 && z.box[2] <= B.h.x + sf.S / 2)) { B.m.ctx.held.set(B.h, { alter: B.m.pitch[B.i][B.j].alter, sure: false }); B.m.pitch = pitches(B.m.final, B.m.ctx); }
+			const ends = seq.filter((x) => x.off === t);
+			prev = { ends, arcs: arcs.filter((a, q) => !used.has(q) && a.u1 >= end - 1.5 && ends.some((A) => left(a, A))) };
+		});
+	}
+	// grupele de tuplet ale unei măsuri, pe voci: pentru fiecare notă { p, q, start, stop } ori null. Notele unei grupe se țin lanț până când umplu
+	// un timp întreg; pauza dintre ele, ori de la marginea lor, e a grupei
+	function groups(notes) {
+		const out = notes.map(() => null), even = (d) => Math.abs(d / (DIV / 16) - Math.round(d / (DIV / 16))) < 0.02;
+		for (const v of voices(notes)) for (let i = 0; i < v.length; i++) {
+			const tup = (c) => (c ? c.notes.map((n) => notes[n].tup).find(Boolean) || null : null), odd = (c) => !even(c.dur);
+			if (!tup(v[i]) && !odd(v[i])) continue;
+			const z = tup(v[i]) || tup(v[i + 1]) || { p: 3, q: 2 }, run = [v[i]];
+			const same = (c) => tup(c) && tup(c).g != null && tup(c).g === z.g;
+			while (i + 1 < v.length && v[i + 1].on === run[run.length - 1].on + run[run.length - 1].dur) {
+				const total = run.reduce((a, c) => a + c.dur, 0);
+				if (!(run.length > 1 && even(total) && !same(v[i + 1]) && !run.every((c) => c.rest)) && (tup(v[i + 1]) || odd(v[i + 1]) || !even(total))) run.push(v[++i]); else break;
+			}
+			run.forEach((c, q) => c.notes.forEach((n) => { out[n] = { p: z.p, q: z.q, start: !q, stop: q === run.length - 1 }; }));
+		}
+		return out;
+	}
+	// durata scrisă a unei note: sub cifra unui tuplet, p note scrise țin cât q
+	const written = (dur, g) => (g ? Math.round(dur * g.p / g.q) : dur);
+	// ordinea în care se cântă coloanele: repetițiile de două ori, fiecare voltă la rândul ei
+	function order(cols) {
+		const out = []; let from = 0, pass = 1;
+		for (let i = 0, guard = 0; i < cols.length && guard < 8 * cols.length; guard++) {
+			const c = cols[i];
+			if (c.from && i !== from) { from = i; pass = 1; }
+			if (c.volta && c.volta.n !== pass) { i++; continue; }
+			out.push(i);
+			if (c.to && pass < 2 + (c.volta && c.volta.n > 1 ? c.volta.n - 1 : 0)) { pass++; i = from; continue; }
+			i++;
+			if (c.to || (c.volta && c.volta.stop && cols[i] && !cols[i].volta)) { from = i; pass = 1; }
+		}
+		return out;
 	}
 	// cheia de la începutul măsurii, după cheile noi scrise pe rând (turns); cele din măsură vin odată cu capetele de după ele
 	function turned(G, m, ctx) {
@@ -192,7 +359,7 @@
 		const flat = [];
 		notes.map((n, i) => [n, i]).sort((a, b) => a[0].on - b[0].on || a[1] - b[1]).forEach(([n, i]) => { if (!n.rest) n.heads.forEach((h, k) => flat.push({ i, k, h })); });
 		const turn = (h) => (ctx.turns && h.u != null ? ctx.turns.filter((t) => t.u < h.u).pop() : null);
-		const P = PITCH.measure({ clef: ctx.clef, fifths: ctx.fifths, sure: ctx.sure }, flat.map((f) => { const t = turn(f.h); return t ? { ...f.h, clef: t.clef, near: f.h.near || !t.clef } : f.h; })), out = notes.map(() => []);
+		const P = PITCH.measure({ clef: ctx.clef, fifths: ctx.fifths, sure: ctx.sure }, flat.map((f) => { const t = turn(f.h), held = ctx.held && ctx.held.get(f.h); return t || held ? { ...f.h, ...(held ? { held } : {}), ...(t ? { clef: t.clef, near: f.h.near || !t.clef } : {}) } : f.h; })), out = notes.map(() => []);
 		flat.forEach((f, q) => { out[f.i][f.k] = P[q]; });
 		return out;
 	}
@@ -230,6 +397,6 @@
 	}
 	// metrul scris al unei durate de măsură: cel spus de om, altfel scrierea obișnuită
 	const textOf = (score, T, triple = '3/4', wrote = null) => { if (score.meter && meterTicks(score.meter) === T) return score.meter; if (wrote && meterTicks(wrote) === T) return wrote; const k = Object.keys(TEXT).find((x) => ticks(x) === T), t = TEXT[k]; return t === '3/4' ? triple : t || `${T / (DIV / 4)}/16`; };
-	const api = { build, systems, party, pitches, voices, ticks, meterTicks, textOf, threeOrSix, endOf, DIV };
+	const api = { build, systems, party, groups, written, order, pitches, voices, ticks, meterTicks, textOf, threeOrSix, endOf, DIV };
 	if (node) module.exports = api; else root.SCORE = api;
 })(this);

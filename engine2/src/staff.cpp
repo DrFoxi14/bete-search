@@ -213,7 +213,11 @@ void findStaves(Page& P) {
 		for (int i = 0; i < (int)L.y.size(); i++) {
 			if (L.r0[i] < 0) continue;
 			if (std::fabs((L.r0[i] + L.r1[i]) / 2.0 - L.y[i]) > std::max(1.0, 0.5 * tl)) continue;
-			for (int y = L.r0[i]; y <= L.r1[i]; y++) P.pure[(size_t)y * W + st.x0 + i] = 1;
+			for (int y = L.r0[i]; y <= L.r1[i]; y++) {
+				const size_t q = (size_t)y * W + st.x0 + i;
+				if (!P.pure[q]) P.vr[q] = (decltype(P.vr)::value_type)std::lround(P.vr[q] * std::min(1.0, tl / L.th)); // (grosimea rândului se judecă față de a lui: un rând tras mai gros nu e o grindă)
+				P.pure[q] = 1;
+			}
 		}
 		angs.push_back(std::atan2(L.y.back() - L.y.front(), (double)(st.x1 - st.x0)));
 	}
