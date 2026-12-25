@@ -52,6 +52,7 @@ function sheet(staves, measures, o = {}) {
 	const S = 20, W = 100 + 300 * measures[0].length, G = { staves: [], barlines: [], heads: [], stems: [] }, R = { width: W + 100, height: 200 * staves.length + 100, calib: { S }, staves: [], relations: G, brain: { measures: [], events: [], rank: [] } };
 	staves.forEach((f, k) => { const y = 100 + 200 * k; R.staves.push({ S, x0: 50, x1: W, lines: [0, 1, 2, 3, 4].map((l) => ({ th: 2, pts: [[50, y + l * S], [W, y + l * S]] })) }); G.staves.push(f); });
 	for (let i = 0; i < measures[0].length; i++) { const x = 100 + 300 * (i + 1); if (o.apart) staves.forEach((_, k) => G.barlines.push({ id: G.barlines.length, x1: x, x2: x, y1: 100 + 200 * k, y2: 180 + 200 * k, staves: [k] })); else G.barlines.push({ id: i, x1: x, x2: x, y1: 100, y2: 180 + 200 * (staves.length - 1), staves: staves.map((_, k) => k) }); }
+	G.barlines.forEach((b) => { b.u = Object.fromEntries(b.staves.map((k) => [k, (b.x1 - 50) / S])); });
 	measures.forEach((row, k) => row.forEach((m, i) => {
 		const bar = (j) => (j < 0 ? null : o.apart ? j * staves.length + k : j);
 		const note = (n) => { const [on, duration, pos, sign] = n, h = pos == null ? [] : [].concat(pos).map((p) => { G.heads.push({ pos: p, x: 120 + 300 * i + 60 * SCORE.ticks(on) / D, u: 0, ...(sign ? { sign } : {}) }); return G.heads.length - 1; }); return { event: null, stem: null, heads: h, rest: pos == null, duration, on, dir: 'sus', u: 0 }; };
@@ -123,6 +124,91 @@ const SOL = { clef: 'sol', fifths: 0 }, four = (p = 2) => ({ notes: [0, 1, 2, 3]
 		G.beamGroups = [[0, 1, 2], [3, 4, 5]]; beams.brain.measures[0].options[0].notes.forEach((n, i) => { n.stem = i; });
 		const e6 = { pages: [beams], facts: {}, edits: {} };
 		ok(SCORE.threeOrSix(e6, SCORE.build(e6)) === '6/8', 'optimi legate trei câte trei: 6/8');
+	}
+	console.log('— triolete, ligaturi, repetiții, portative lipsă');
+	const place = (R) => { R.relations.heads.forEach((h) => { h.u = (h.x - 50) / 20; }); return R; }, U = (i, q) => (120 + 300 * i + 60 * q - 50) / 20;
+	{
+		// un triolet de optimi, unul cu pătrime + optime: durate exacte, cifra o singură dată pe grupă
+		const R = place(sheet([SOL], [[{ T: '3', notes: [['0', '1/3', 2], ['1/3', '1/3', 1.5], ['2/3', '1/3', 1], ['1', '2/3', 2], ['5/3', '1/3', 2], ['2', '1', 2]] }]]));
+		R.brain.measures[0].options[0].notes.forEach((n, i) => { n.stem = i; });
+		R.relations.tuplets = [{ stems: [0, 1, 2], p: 3, q: 2, staff: 0 }, { stems: [3, 4], p: 3, q: 2, staff: 0 }];
+		const s = SCORE.build({ pages: [R], facts: {}, edits: {} }), m = s.measures[0], g = SCORE.groups(m.final), v = valid('triolete', s, {});
+		ok(m.status === 'dovedit' && m.final.map((n) => n.dur).join() === '320,320,320,640,320,960', 'trioletul: durate exacte ' + m.final.map((n) => n.dur));
+		ok(g.map((x) => (x ? (x.start ? '[' : '') + x.p + (x.stop ? ']' : '') : '-')).join(' ') === '[3 3 3] [3 3] -', 'grupele: ' + g.map((x) => (x ? x.p : '-')));
+		ok(v.xml.split('<time-modification>').length === 6 && v.xml.split('<tuplet ').length === 5 && /<type>quarter<\/type><time-modification>/.test(v.xml.replace(/\s*\n\s*/g, '')), 'MusicXML: time-modification pe cinci note, două grupe');
+		ok(v.midi.map((n) => n.dur).join() === '320,320,320,640,320,960', 'MIDI: duratele trioletului');
+		const svg = NOTATION.draw(m.final, m.ctx, m.T, { time: '3/4', ties: m });
+		ok(svg.split('>3</text>').length >= 3 && NOTATION.nameOf(m.final[3], m.T, g[3]) === 'pătrime de triolet', 'desenul: cifra 3 pe fiecare grupă; ' + NOTATION.nameOf(m.final[3], m.T, g[3]));
+	}
+	{
+		// legată peste bară (nota ținută ia diezul celei dinainte), legată în măsură, și un arc de frazare care nu leagă nimic
+		const make = () => { const R = place(sheet([SOL], [[{ notes: [['0', '2', 1], ['2', '1', 1], ['3', '1', 2, 'diez']] }, { notes: [['0', '1', 2], ['1', '1', 3], ['2', '2', 2]] }]])); R.relations.arcs = [{ staff: 0, u0: U(0, 3), u1: U(1, 0), p0: 2.6, p1: 2.6, up: false }, { staff: 0, u0: U(0, 0), u1: U(0, 2), p0: 1.6, p1: 1.6, up: false }, { staff: 0, u0: U(1, 1), u1: U(1, 2), p0: 3.6, p1: 2.6, up: false }]; return R; };
+		const doc = { pages: [make()], facts: {}, edits: {} }, s = SCORE.build(doc), v = valid('ligaturi', s, {}), P = s.byId.get('0:0:1').pitch;
+		ok(v.xml.split('<tie type="start"/>').length === 3 && v.xml.split('<tie type="stop"/>').length === 3, 'două ligaturi, arcul de frazare nu leagă');
+		ok(P[0][0].midi === 72 && P[2][0].midi === 71, `nota ținută păstrează diezul, următoarea nu: ${P[0][0].midi}, ${P[2][0].midi}`);
+		ok(v.midi.length === 4 && v.midi.map((n) => n.dur).sort((a, b) => a - b).join() === '960,1920,1920,2880', 'MIDI: notele legate sună o dată: ' + v.midi.map((n) => n.dur));
+		const notes = JSON.parse(JSON.stringify(s.byId.get('0:0:0').final)); notes[2].heads[0].tie = false;
+		doc.edits['0:0:0'] = { notes, short: false, by: { edit: true } };
+		ok(valid('ligatură scoasă', SCORE.build(doc), {}).xml.split('<tie type="start"/>').length === 2, 'omul scoate ligatura');
+	}
+	{
+		// |: 1 | volta 1 :| volta 2 |  → 1 2 1 3, iar MIDI o cântă desfășurat
+		const R = place(sheet([SOL], [[four(1), four(2), four(3)]]));
+		R.relations.barlines[1].dotsLeft = true; R.relations.barlines[1].thick = true;
+		R.relations.voltas = [{ staff: 0, u0: 17.5, u1: 32.4, n: 1, shut: true }, { staff: 0, u0: 32.6, u1: 47.4, n: 2, shut: false }];
+		const s = SCORE.build({ pages: [R], facts: {}, edits: {} }), v = valid('repetiție', s, {});
+		ok(/<repeat direction="backward"\/>/.test(v.xml) && v.xml.split('<ending ').length === 5, 'repetiția și cele două volte');
+		ok(v.midi.length === 16 && [0, 4, 8, 12].map((i) => v.midi[i].midi).join() === '74,71,74,67', 'MIDI: 1 2 1 3: ' + [0, 4, 8, 12].map((i) => v.midi[i] && v.midi[i].midi));
+	}
+	{
+		// trei portative cu chei diferite, apoi un rând fără cel din mijloc: pauze pe el, notele rămân la partida lor
+		const C = { clef: 'do3', fifths: 0 }, F = { clef: 'fa', fifths: 0 }, doc = { pages: [sheet([SOL, C, F], [[four()], [four()], [four()]]), sheet([SOL, F], [[four()], [four()]])], facts: {}, edits: {} };
+		let s = SCORE.build(doc), v = valid('portativ ascuns', s, {});
+		ok(s.width === 3 && s.systems[1].parts.join() === '0,2' && s.systems[1].seatSure && v.c.parts === 3 && v.c.notes.length === 20, 'rândul fără portativul din mijloc: ' + s.systems[1].parts);
+		// toate cheile la fel: nu se știe care lipsește → albastru, până spune omul
+		const same = { pages: [sheet([SOL, SOL, SOL], [[four()], [four()], [four()]]), sheet([SOL, SOL], [[four()], [four()]])], facts: {}, edits: {} };
+		s = SCORE.build(same);
+		ok(!s.systems[1].seatSure && s.systems[1].seats.length === 3 && s.byId.get('1:0:0').status === 'inaltime', 'portativul lipsă nesigur: întreabă, nu ghicește');
+		same.facts.rows = { '1:0': [1, 2] }; s = SCORE.build(same);
+		ok(s.systems[1].parts.join() === '1,2' && s.byId.get('1:0:0').status === 'dovedit', 'omul spune care sunt');
+	}
+	{
+		// armura nouă după o bară: pe un portativ citită, pe altul scăpată, pe altul citită pe jumătate; rândul următor o confirmă
+		const K = (f) => ({ clef: 'sol', fifths: f }), rows = (last) => { const a = sheet([K(-2), K(-2), K(-2)], [[four(), four(3.5)], [four(), four(3.5)], [four(), four(3.5)]]); a.relations.staves[0].keys = [{ u: 17.5, f: 3 }]; a.relations.staves[2].keys = [{ u: 17.5, f: 2 }]; a.relations.barlines.forEach((b) => { b.u = [0, 1, 2].map(() => (b.x1 - 50) / 20); }); return { pages: [a, ...(last ? [sheet([K(3), K(3), K(3)], [[four(), four()], [four(), four()], [four(), four()]]), sheet([K(3), K(3), K(3)], [[four()], [four()], [four()]])] : [])], facts: {}, edits: {} }; };
+		let s = SCORE.build(rows(true));
+		ok([0, 1, 2].every((k) => s.byId.get(`0:${k}:1`).pitch[0][0].midi === 66 && s.byId.get(`0:${k}:1`).status === 'dovedit' && s.byId.get(`0:${k}:0`).pitch[0][0].midi === 70), 'armura nouă, confirmată de rândul următor, pe toate portativele: ' + [0, 1, 2].map((k) => s.byId.get(`0:${k}:1`).pitch[0][0].midi));
+		s = SCORE.build(rows(false));
+		ok([0, 1, 2].every((k) => s.byId.get(`0:${k}:1`).status === 'inaltime'), 'armura nouă neconfirmată: înălțimi nesigure pe tot sistemul, nu verzi');
+	}
+	{
+		// cheia ori armura schimbată undeva pe rând și scăpată: rândul următor începe cu alta → înălțimile rândului nu mai sunt sigure
+		const row = (f) => sheet([f], [[four(), four()]]), F = { clef: 'fa', fifths: 0 }, st = (pages, facts = {}) => { const s = SCORE.build({ pages, facts, edits: {} }); return s.systems.map((y, q) => y.cols.map((c) => c.cells[0].status).join()).join(' | '); };
+		ok(st([row(SOL), row(SOL)]) === 'dovedit,dovedit | dovedit,dovedit', 'aceeași cheie pe rândul următor: verde');
+		ok(st([row(SOL), row(F)]).startsWith('inaltime,inaltime | dovedit'), 'altă cheie pe rândul următor, schimbarea necitită: albastru; ' + st([row(SOL), row(F)]));
+		const read = row(SOL); read.relations.staves[0].turns = [{ u: 17.5, clef: 'fa' }];
+		ok(st([read, row(F)]).startsWith('dovedit,dovedit'), 'schimbarea citită explică rândul următor: verde; ' + st([read, row(F)]));
+	}
+	console.log('— proiectele salvate');
+	{
+		const PROJECTS = require(path.join(ROOT, 'app/web/projects.js'));
+		let t = 1000;
+		const mem = PROJECTS.memoryStore(), S = PROJECTS.projects(mem, () => t++), R = sheet([SOL], [[four(), four()]]);
+		const doc = { title: 'Sonată', cur: 1, meter: '4/4', per: 0, facts: { parts: [{ clef: 'sol' }], staves: {}, rows: {} }, edits: {}, files: 1, pages: [{ state: 'gata', turn: 0, no: 1, f: 0, R, image: new Blob(['x']) }, { state: 'citesc', turn: 1, no: 2, f: 0 }] };
+		S.create(doc, [new Blob(['pdf'])]); doc.pages.forEach((_, k) => S.savePage(doc, k)); S.save(doc, { ok: 2, n: 2, read: 1 });
+		doc.edits['0:0:1'] = { notes: [{ on: 0, dur: 4 * D, rest: true, dir: null, heads: [] }], short: false, by: { edit: true } };
+		S.save(doc, { ok: 2, n: 2, read: 1 }); doc.edits = {}; // (ce se schimbă după salvare nu ajunge în ea)
+		await S.idle();
+		const d = await PROJECTS.projects(mem).load(doc.id);
+		ok(d && d.title === 'Sonată' && d.cur === 1 && d.meter === '4/4' && d.facts.parts[0].clef === 'sol' && d.pages.length === 2, 'redeschis după închidere');
+		ok(d.pages[1].state === 'asteapta' && d.pages[1].turn === 1 && await d.pages[1].file.text() === 'pdf', 'pagina pe jumătate citită se citește din fișierul păstrat');
+		ok(SCORE.build({ ...d, pages: d.pages.map((p) => p.R) }).byId.get('0:0:1').status === 'verificat', 'corecția omului e la locul ei');
+		const other = { ...doc, title: 'Alta', edits: {} }; S.create(other, [new Blob(['b'])]); S.save(other, {}); await S.idle();
+		ok((await S.list()).map((p) => p.title).join() === 'Alta,Sonată', 'lista: cea mai nouă întâi');
+		await S.remove(doc.id);
+		ok((await S.list()).length === 1 && (await mem.all('pagini')).length === 0 && (await mem.all('fisiere')).length === 1, 'ștergerea ia și paginile, și fișierul, doar ale ei');
+		const bad = PROJECTS.projects({ ...PROJECTS.memoryStore(), put: async () => { throw new Error('plin'); } });
+		await bad.save(doc, {}).catch(() => {});
+		ok(bad.error() && bad.error().message === 'plin', 'salvarea eșuată se vede');
 	}
 	console.log('— verificatorul prinde fișierele stricate');
 	{

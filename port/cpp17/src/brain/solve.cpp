@@ -907,6 +907,8 @@ static Out runWith(const In& in0, const Meter& meter) {
 		else if (claims && (hypOff.count(m.id) || (!closedM(m) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză") { const auto f = J.varOptions.find(vv); if (f == J.varOptions.end() || f->second.size() != 1) return true; } return false; }())
 			|| (v == "ambiguu" && in0.strict) || (v == "parțială" && in0.strict)
 			|| (in0.strict && (M.source != "cerere" || M.tried) && [&] { for (int vv : m.vars) if (o.vars[(size_t)vv].kind == "pauză-ipoteză" && !forced.count(vv)) return true; return false; }()))) rule = "b5"; // (engine2) o pauză-ipoteză nehotărâtă de pagină într-o măsură deschisă: Σ ≤ T nu o decide; (G.strict) producătorul nu admite decât citiri unice: mai multe soluții = nehotărât; o lipsă într-o măsură deschisă e anacruză doar la începutul piesei (altundeva e o citire ratată); sub un metru dedus, durata unei grupe de pauze nu se hotărăște (ar fi a doua deducție pe aceleași date)
+		// (o pauză cu forma citită nu dispare ca să iasă suma: altceva din măsură e citit greșit)
+		else if (claims && std::any_of(m.events.begin(), m.events.end(), [&](int id) { const Event& e = o.events[(size_t)id]; return e.kind == "nimic" && e.symbol >= 0 && in0.signals[(size_t)e.symbol].restLook; })) rule = "b5";
 		else if (claims && m.anyStemInk()) rule = "b6";
 		else if (claims && m.anyHeadInk()) rule = "b7";
 		else if (claims && m.anyRhythmInk()) rule = "b9"; // (engine2) un punct ori un steag necitit compensează exact o altă durată

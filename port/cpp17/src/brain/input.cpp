@@ -434,6 +434,7 @@ In fromJSON(const JV& G) {
 			if (const JV* ps = s.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.restHasPos = true; o.restPos = ps->n; }
 			o.restGroup = intOf(s, "group", w);
 			if (o.restGroup < 0) bad(w + ".group trebuie să fie ≥ 0");
+			o.restLook = s.get("look") != nullptr;
 			const JV& its = arrOf(s, "items", w);
 			std::vector<std::pair<int, int>> L;
 			for (size_t k = 0; k < its.a.size(); k++) {

@@ -932,7 +932,9 @@ std::string contractJSON(Page& P) {
 		if (accSlot()) return true;
 		const bool headLike = e1 <= 1.5 * S && e2 <= 1.5 * S && (c.m.n >= 0.5 * headArea || thick) && l2 >= 0.16 * l1;
 		const bool restLike = c.m.n >= 0.5 * headArea && e1 >= 0.5 * S && e1 <= 3.5 * S && e2 <= 1.5 * S;
-		return !headLike && !restLike && it.cls != "candidat-tijă";
+		// (lată și groasă ca o grindă, cu cel puțin cerneala unui cap: poate o grindă cu tija ei rămasă necitită — nu e fără durată)
+		const bool beamLike = c.m.n >= headArea && e2 > 1.5 * S && 2 * c.dc > 1.6 * w;
+		return !headLike && !restLike && !beamLike && it.cls != "candidat-tijă";
 	};
 	// (restul unui cap citit ori secunda lui: o bucată mai mică decât un cap, lipită doar de capetele aceleiași note, în
 	// afara slotului punctului — același moment, aceeași durată)
@@ -960,6 +962,9 @@ std::string contractJSON(Page& P) {
 		return w.size() >= 3;
 	};
 	for (Item& it : items) if (!hyp[it.comp] && (it.cls.empty() || it.cls == "cap-posibil" || it.cls == "ritm-posibil" || it.cls == "candidat-tijă") && (slotFree(it) || same(it) || letter(it))) it.cls = "neritmic";
+	// (pata necitită din portativ, cu cerneala și cu grosimea unui cap, mai mare decât orice pauză: oricât de lungă, poate ține un
+	// acord lipit de un arc — măsura ei nu se afirmă)
+	for (Item& it : items) if (const Comp& c = C[it.comp]; !hyp[it.comp] && it.cls.empty() && !it.stroke && it.band <= 0.5 * S && c.m.n >= headArea && c.dc >= 0.75 * P.cal.headR && (c.e[1] - c.e[0] + 1 > 3.5 * S || c.e[3] - c.e[2] + 1 > 1.5 * S)) it.cls = "cap-posibil";
 	// faptele de ritm: un punct clar în slotul capului, un steag clar la vârful liber al tijei — intră în durata tijei
 	// (obligatorii în ecuație); doar cazurile de frontieră rămân ipoteze
 	std::vector<uint8_t> dotFact(P.stems.size(), 0), flagFact(P.stems.size(), 0);
@@ -986,6 +991,13 @@ std::string contractJSON(Page& P) {
 			if (clear) for (const Dot& d : kv.second) { dotFact[kv.first] = 1; hyp[d.comp] = 0; if (itemOf[d.comp] >= 0) items[itemOf[d.comp]].cls = "punct"; }
 		}
 		for (const auto& f : flags) if (!edge[f.second]) { flagFact[f.first] = 1; hyp[f.second] = 0; if (itemOf[f.second] >= 0) items[itemOf[f.second]].cls = "steag"; }
+		// (o trăsătură care atinge și capul altei note, o grindă ori o bară nu e doar steagul tijei: rămâne cerneală necitită)
+		flags.erase(std::remove_if(flags.begin(), flags.end(), [&](const std::pair<int, int>& f) {
+			const Comp& c = C[(size_t)f.second]; const std::vector<int>& own = P.stems[(size_t)f.first].heads;
+			if (flagFact[(size_t)f.first] || (c.touch[R_BEAM].empty() && c.touch[R_BAR].empty() && std::all_of(c.touch[R_HEAD].begin(), c.touch[R_HEAD].end(), [&](int h) { return std::find(own.begin(), own.end(), h) != own.end(); }))) return false;
+			hyp[(size_t)f.second] = 0; flagK[(size_t)f.first] = 0;
+			return true;
+		}), flags.end());
 	}
 	std::vector<uint8_t> isStroke(nc + 1, 0), clsOf(nc + 1, C_NONE);
 	for (const Item& it : items) clsOf[it.comp] = it.cls == "steag" ? C_FLAG : it.cls == "punct" ? C_DOT : it.cls == "pauză" || it.cls == "pauză-de-măsură" ? C_REST : it.cls == "alterație" ? C_SIGN : it.cls == "legătură" || it.cls == "linie-suplimentară" ? C_ARC : it.cls == "neritmic" || it.cls == "preambul" ? C_OTHER : C_NONE;
@@ -1464,6 +1476,16 @@ std::string contractJSON(Page& P) {
 		Mask bow(N, 0);
 		for (const Arc& q : arcs) for (int L : q.comps) for (int y = C[(size_t)L].y0; y <= C[(size_t)L].y1; y++) for (int x = C[(size_t)L].x0; x <= C[(size_t)L].x1; x++) if (lab[(size_t)y * W + x] == L) bow[(size_t)y * W + x] = busy[(size_t)y * W + x] = 1;
 		readTones(P, busy, bow, headSt);
+		// (două capete pe aceeași treaptă, de o parte și de alta a tijei, iar unul ține și alte capete lipite de el: acela e acordul tijei vecine)
+		for (const Stem& t : P.stems) for (int a : t.heads) for (int b : t.heads) if (a < b && headSt[(size_t)a] == headSt[(size_t)b]) {
+			const Pt d = P.heads[(size_t)a].c - P.heads[(size_t)b].c;
+			if ((!P.tone[(size_t)a].also.empty() || !P.tone[(size_t)b].also.empty()) && std::fabs(dot(d, P.n0)) < 0.25 * S && std::fabs(dot(d, P.d0)) > 0.75 * S) P.tone[(size_t)a].near = P.tone[(size_t)b].near = true;
+		}
+		// (lipită de cap, cerneală neexplicată cât un cap: poate capul adevărat, când cel citit e linia suplimentară care taie tija)
+		for (const Item& it : items) if ((it.cls.empty() || it.cls == "cap-posibil") && !hyp[(size_t)it.comp]) {
+			const Comp& c = C[(size_t)it.comp];
+			if (c.m.n >= 0.5 * headArea && c.dc >= 0.6 * P.cal.headR) for (int h : c.touch[R_HEAD]) P.tone[(size_t)h].near = true;
+		}
 	}
 	J j;
 	j.raw("{").key("strict").raw("true,").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");

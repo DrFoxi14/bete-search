@@ -39,6 +39,9 @@
 		#drop { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); padding: 20px; z-index: 1; }
 		#drop > div { width: min(640px, 100%); border: 2px dashed #4b5468; border-radius: 14px; padding: 36px 24px; text-align: center; font-size: 16px; }
 		#drop h1 { font-size: 25px; margin: 0 0 8px; } #drop p { color: #aab1c3; margin: 8px 0 18px; } #drop button { font-size: 17px; padding: 11px 20px; }
+		#saved { color: var(--muted); }
+		#drop { overflow-y: auto; } #recent { text-align: left; margin-top: 22px; } #recent h2 { font-size: 16px; margin: 0 0 8px; } #recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+		#recentList li { display: flex; gap: 6px; } #recentList button { font-size: 14px; padding: 8px 12px; } #recentList [data-open] { flex: 1; min-width: 0; text-align: left; } #recentList b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #recentList small { color: var(--muted); }
 		body.over #drop > div, body.over #wrap { outline: 3px solid var(--open); outline-offset: -3px; }
 		#busy { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #111; border: 1px solid var(--open); border-radius: 8px; padding: 9px 15px; z-index: 3; }
 		#side { width: 440px; flex: none; max-width: 100%; overflow-y: auto; background: #f7f6f2; color: #1b1d22; border-left: 1px solid var(--line); padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 11px; }
@@ -63,9 +66,11 @@
 		<div class="row">
 			<b class="logo">IDSR</b>
 			<button id="pick" class="main">Încarcă partitura</button>
+			<button id="home" hidden>Partiturile mele</button>
 			<input id="file" type="file" accept="image/*,application/pdf,.pdf,.heic,.heif,.tif,.tiff" multiple hidden>
 			<span id="title"></span>
 			<span id="stats" role="status"></span>
+			<small id="saved" role="status"></small>
 			<span class="gap"></span>
 			<span id="acts" class="row" hidden>
 				<button id="undo" title="Înapoi (⌘Z)" disabled>↶ Înapoi</button><button id="redo" title="Înainte (⇧⌘Z)" disabled aria-label="Înainte">↷</button>
@@ -101,7 +106,8 @@
 			<h1>Pune aici o partitură</h1>
 			<p>Un PDF cu oricâte pagini, un scan sau poze. Trage fișierele aici, lipește o captură cu ⌘V sau alege-le.</p>
 			<button id="pick2" class="main">Alege fișierele</button>
-			<p>Partitura rămâne pe calculatorul pe care rulează aplicația și nu e salvată.</p>
+			<p>Partitura și corecțiile tale se salvează singure, doar în browserul acesta.</p>
+			<section id="recent" hidden><h2>Partiturile mele</h2><ul id="recentList"></ul></section>
 		</div></div>
 		<div id="busy" role="status" hidden></div>
 		<div id="toast" role="status" hidden></div>
@@ -111,6 +117,7 @@
 	<script src="score.js"></script>
 	<script src="notation.js"></script>
 	<script src="export.js"></script>
+	<script src="projects.js"></script>
 	<script src="v2.js"></script>
 </body>
 </html>

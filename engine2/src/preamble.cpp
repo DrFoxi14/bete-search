@@ -381,7 +381,7 @@ void readPreambles(Page& P) {
 		return u > -1.5 && u < R.uAt(P.staves[k].x1) + 1.5;
 	};
 	for (const Bar& b : P.bars) { int f = -1; double u; for (size_t k = 0; k < sys.size(); k++) if (on(b, k, u)) { if (f < 0) f = sys[k]; else { const int o = sys[k]; for (int& g : sys) if (g == o) g = f; } } }
-	struct Seen { size_t k; double x; Reader::Time t; bool start; };
+	struct Seen { size_t k; double x; Reader::Time t; bool start; double bar = 1e9; };
 	std::vector<std::vector<Seen>> seen(P.staves.size());
 	par((int)readers.size(), [&](int ki) {
 		const size_t k = (size_t)ki;
@@ -416,7 +416,7 @@ void readPreambles(Page& P) {
 					for (int q : g.of) mid[(size_t)q] = 1;
 				}
 				first = first && t.ink.u0 < end + 3;
-				if (first) { seen[k].push_back({k, P.staves[k].x0 + (t.ink.u0 + t.ink.u1) / 2 * P.staves[k].S, t, false}); break; }
+				if (first) { seen[k].push_back({k, P.staves[k].x0 + (t.ink.u0 + t.ink.u1) / 2 * P.staves[k].S, t, false, u}); break; }
 			}
 		}
 	});
@@ -436,6 +436,7 @@ void readPreambles(Page& P) {
 		if ((e2 - e1) * (double)same.size() < 0.02) { std::string second; for (const auto& z : sum) if (z.first != first && z.second == e2) second = z.first; first += " " + second; } // (două scrieri la fel de apropiate: măsurile aleg)
 		if (ok) for (size_t b : same) {
 			Preamble& R = P.pre[all[b].k];
+			done[b] = 2;
 			R.times.push_back({readers[all[b].k].uAt(all[b].x), first});
 			R.ink.push_back(all[b].t.ink.px);
 			// (capul „citit” în cifra metrului iese din pagină)
@@ -450,6 +451,17 @@ void readPreambles(Page& P) {
 				for (size_t z = P.signs.size(); z-- > 0;) { if (P.signs[z].head == (int)h) P.signs.erase(P.signs.begin() + (long)z); else if (P.signs[z].head > (int)h) P.signs[z].head--; }
 			}
 		}
+	}
+	// (între bară și metrul nou de după ea stau doar semnele armurii: nota „citită” acolo e făcută din ele)
+	{
+		Mask out(P.stems.size(), 0), drop(P.heads.size(), 0);
+		for (const Seen& s : all) if (s.bar < 1e9 && done[(size_t)(&s - &all[0])] == 2) {
+			const Reader& Q = readers[s.k];
+			auto in = [&](Pt c) { const double u = Q.uAt(c.x), p = Q.pAt(c.x, c.y); return u > s.bar + 0.3 && u < s.t.ink.u0 && p > -2.5 && p < 6.5; };
+			for (size_t t = 0; t < P.stems.size(); t++) out[t] |= in((P.stems[t].s.a + P.stems[t].s.b) * 0.5);
+			for (size_t h = 0; h < P.heads.size(); h++) drop[h] |= P.heads[h].stem < 0 && in(P.heads[h].c);
+		}
+		discard(P, out, drop);
 	}
 	// cerneala notelor citite (tija cu capetele ei și grinda)
 	Mask notes(P.closed.size(), 0);
@@ -510,7 +522,17 @@ void readPreambles(Page& P) {
 			}
 			const Preamble& p = P.pre[(size_t)k];
 			if (std::any_of(p.times.begin(), p.times.end(), [&](const std::pair<double, std::string>& q) { return std::fabs(q.first - t.u) < 1.5; }) || std::any_of(p.ink.begin(), p.ink.end(), [&](const std::vector<int>& l) { std::vector<int> c; std::set_intersection(l.begin(), l.end(), t.ink.px.begin(), t.ink.px.end(), std::back_inserter(c)); return 2 * c.size() > l.size(); }) || std::any_of(keep.begin(), keep.end(), [&](const Turn& q) { return std::fabs(q.u - t.u) < 2.5; })) continue;
+			// (cheia do are la stânga o bară plină, cât toată înălțimea ei)
+			const auto wall = [&](const Ink& c) {
+				const int nu = std::max(1, (int)(c.w() / 0.12)), np = std::max(1, (int)(c.h() / 0.12));
+				std::vector<char> at((size_t)(nu * np), 0);
+				for (int q : c.px) at[(size_t)(std::min(nu - 1, std::max(0, (int)((R.uAt(q % W) - c.u0) / c.w() * nu))) * np + std::min(np - 1, std::max(0, (int)((R.pAt(q % W, q / W) - c.p0) / c.h() * np))))] = 1;
+				double best = 0;
+				for (int i = 0; 2 * i < nu; i++) best = std::max(best, (double)std::count(at.begin() + i * np, at.begin() + (i + 1) * np, 1) / np);
+				return best;
+			};
 			const double busy = (double)std::count_if(t.ink.px.begin(), t.ink.px.end(), [&](int i) { return notes[(size_t)i]; }) / (double)t.ink.px.size();
+			if (t.cls == 'A' && wall(t.ink) < 0.95) { if (t.e <= 0.34 && busy < 0.2) { keep.push_back(t); keep.back().cls = 0; } continue; }
 			if (t.e <= 0.3 || (t.e <= 0.34 && busy < 0.2 && t.cls != 'G')) keep.push_back(t);
 			else if (busy < 0.2 && t.ink.h() >= 3.5 && t.ink.w() >= 1.2) { keep.push_back(t); keep.back().cls = 0; }
 		}

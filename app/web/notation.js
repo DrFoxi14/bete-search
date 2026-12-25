@@ -1,11 +1,13 @@
 /* IDSR · desenul unei măsuri pe portativ (SVG), pentru variantele propuse și pentru corectare. Doar formă: notele, pauzele
-   și alterațiile vin gata hotărâte. draw(notes, ctx, T, { pick, was, time }) → șirul SVG; fiecare notă are data-n = indicele ei. */
+   și alterațiile vin gata hotărâte. draw(notes, ctx, T, { pick, was, time, ties }) → șirul SVG; fiecare notă are data-n = indicele ei;
+   ties = { tieIn, tieOut }, capetele legate prin ligaturi de prelungire. */
 'use strict';
 (function (root) {
 	const node = typeof module !== 'undefined', SCORE = node ? require('./score.js') : root.SCORE, DIV = SCORE.DIV, S = 10;
 	const GLYPH = { sol: ['𝄞', 30, 3.2 * S], sol8: ['𝄞', 30, 3.2 * S], fa: ['𝄢', 30, 2.6 * S], do1: ['𝄡', 30, 5.4 * S], do2: ['𝄡', 30, 4.4 * S], do3: ['𝄡', 30, 3.4 * S], do4: ['𝄡', 30, 2.4 * S] };
 	const SIGN = { diez: '♯', bemol: '♭', becar: '♮', 'dublu-diez': '𝄪', 'dublu-bemol': '𝄫', necitit: '?' };
-	const base = (d) => { for (const b of [4, 2, 1, 0.5, 0.25, 0.125, 0.0625]) for (const [n, f] of [[0, 1], [1, 1.5], [2, 1.75]]) if (Math.abs(b * f * DIV - d) < 1e-6) return { b, dots: n }; return { b: d >= 4 * DIV ? 4 : d >= 2 * DIV ? 2 : d >= DIV ? 1 : 0.5, dots: 0 }; };
+	// (durata scrisă: sub un tuplet g, p note scrise țin cât q)
+	const base = (dur, g) => { const d = SCORE.written(dur, g); for (const b of [4, 2, 1, 0.5, 0.25, 0.125, 0.0625]) for (const [n, f] of [[0, 1], [1, 1.5], [2, 1.75]]) if (Math.abs(b * f * DIV - d) < (g ? 0.02 * d : 1e-6)) return { b, dots: n }; return { b: d >= 4 * DIV ? 4 : d >= 2 * DIV ? 2 : d >= DIV ? 1 : 0.5, dots: 0 }; };
 	const flags = (b) => (b < 1 ? Math.round(-Math.log2(b)) : 0);
 
 	function draw(notes, ctx, T, opts = {}) {
@@ -18,9 +20,10 @@
 			x += signed ? 12 : 0; X.set(at[i], x);
 			x += 22 + 12 * Math.log2(1 + 2 * ((at[i + 1] || Math.max(T || 0, SCORE.endOf(notes))) - at[i]) / DIV);
 		}
+		const Q = SCORE.groups(notes), of = (c) => base(c.dur, Q[c.notes[0]]);
 		const W = Math.max(120, x + 6),
 			// (loc pentru tije doar în partea în care pot merge)
-			reach = (up) => notes.flatMap((n) => n.heads.map((h) => (up ? -1 : 1) * (n.dir !== (up ? 'jos' : 'sus') ? 4.2 : 1.3) + h.pos)), top = Math.min(-1.6, ...reach(true)) * S, bot = Math.max(5.6, ...reach(false)) * S;
+			reach = (up) => notes.flatMap((n, i) => n.heads.map((h) => (up ? -1 : 1) * (n.dir !== (up ? 'jos' : 'sus') ? (Q[i] ? 5.4 : 4.2) : 1.3) + h.pos)).concat(Q.some(Boolean) ? [up ? -2.2 : 6.2] : []), top = Math.min(-1.6, ...reach(true)) * S, bot = Math.max(5.6, ...reach(false)) * S;
 		const o = [];
 		for (let l = 0; l < 5; l++) o.push(`<path d="M0 ${l * S}H${W}" class="l"/>`);
 		o.push(`<path d="M0 0V${4 * S}M${W} 0V${4 * S}" class="b"/>`);
@@ -39,15 +42,15 @@
 				if (run.length > 1) for (let k = 1; k <= 4; k++) {
 					const y = (end + (up ? 1 : -1) * 0.75 * (k - 1)) * S, dx = up ? 0.6 * S : -0.6 * S;
 					for (let i = 0; i < run.length; i++) {
-						if (flags(base(run[i].dur).b) < k) continue;
-						const nx = i + 1 < run.length && flags(base(run[i + 1].dur).b) >= k, pv = i > 0 && flags(base(run[i - 1].dur).b) >= k, a = X.get(run[i].on) + dx;
+						if (flags(of(run[i]).b) < k) continue;
+						const nx = i + 1 < run.length && flags(of(run[i + 1]).b) >= k, pv = i > 0 && flags(of(run[i - 1]).b) >= k, a = X.get(run[i].on) + dx;
 						if (nx) o.push(`<path d="M${a} ${y}H${X.get(run[i + 1].on) + dx}" class="g"/>`); else if (!pv) o.push(`<path d="M${a} ${y}h${i ? -8 : 8}" class="g"/>`);
 					}
 				}
 				run = [];
 			};
 			for (const c of v) {
-				if (c.rest || base(c.dur).b >= 1) { flush(); if (!c.rest) { run = [c]; flush(); } continue; }
+				if (c.rest || of(c).b >= 1) { flush(); if (!c.rest) { run = [c]; flush(); } continue; }
 				const q = run[run.length - 1];
 				if (q && (q.on + q.dur !== c.on || Math.floor(q.on / beat) !== Math.floor(c.on / beat))) flush();
 				run.push(c);
@@ -55,7 +58,7 @@
 			flush();
 		});
 		V.forEach((v, vi) => v.forEach((c) => {
-			const { b, dots } = base(c.dur), cx = X.get(c.on), wide = notes.length === 1 && c.rest ? W / 2 : cx;
+			const { b, dots } = of(c), cx = X.get(c.on), wide = notes.length === 1 && c.rest ? W / 2 : cx;
 			const cls = `n${c.notes.some((i) => opts.pick === i) ? ' p' : ''}${c.notes.some((i) => opts.was && opts.was(notes[i])) ? ' d' : ''}${c.notes.some((i) => notes[i].unread) ? ' u' : ''}`;
 			o.push(`<g class="${cls}" data-n="${c.notes[0]}"><rect x="${wide - 11}" y="${top}" width="22" height="${bot - top}" class="hit"/>`);
 			const dot = (dx, y) => { for (let k = 0; k < dots; k++) o.push(`<circle cx="${wide + dx + 5 * k}" cy="${y}" r="1.7"/>`); };
@@ -84,10 +87,26 @@
 			}
 			o.push('</g>');
 		}));
+		// cifra tupletului, deasupra ori dedesubtul grupei, de partea tijelor
+		V.forEach((v) => { let from = null; v.forEach((c) => {
+			const g = Q[c.notes[0]];
+			if (!g) return;
+			if (g.start) from = c;
+			if (!g.stop || !from) return;
+			const l = v.slice(v.indexOf(from), v.indexOf(c) + 1), a = X.get(from.on) - 5, z = X.get(c.on) + 5, st = l.map((q) => stems.get(q)).find(Boolean), up = st ? st.up : true, hs = l.flatMap((q) => q.notes.flatMap((i) => notes[i].heads.map((h) => h.pos)));
+			const y = (up ? Math.min(0, ...hs.map((p) => p - 3.4)) - 0.7 : Math.max(4, ...hs.map((p) => p + 3.4)) + 0.7) * S, m = (a + z) / 2, k = up ? 5 : -5;
+			o.push(`<path d="M${a} ${y + k}V${y}H${m - 7}M${m + 7} ${y}H${z}V${y + k}" class="l"/><text x="${m}" y="${y + 4.5}" font-size="13" font-style="italic" font-weight="700" text-anchor="middle">${g.p}</text>`);
+		}); });
+		// ligaturile de prelungire: între capetele legate din măsură, ori până la marginea ei
+		if (opts.ties) notes.forEach((n) => n.heads.forEach((h) => {
+			const y = h.pos * S + 6, arc = (a, z) => o.push(`<path d="M${a} ${y}Q${(a + z) / 2} ${y + 7} ${z} ${y}" class="q" style="stroke-width:1.4"/>`), x0 = X.get(n.on);
+			if (opts.ties.tieOut.has(h)) arc(x0 + 5, X.has(n.on + n.dur) ? X.get(n.on + n.dur) - 5 : W - 1);
+			if (opts.ties.tieIn.has(h) && !notes.some((q) => q.on + q.dur === n.on && q.heads.some((z) => z.pos === h.pos && opts.ties.tieOut.has(z)))) arc(Math.max(1, x0 - 24), x0 - 5);
+		}));
 		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 ${top} ${W + 4} ${bot - top}" class="nt" style="max-width:${1.6 * W}px" role="img">${o.join('')}</svg>`;
 	}
 	const NAME = { 4: 'întreagă', 2: 'doime', 1: 'pătrime', 0.5: 'optime', 0.25: 'șaisprezecime', 0.125: 'treizecișidoime', 0.0625: 'șaizecișipătrime' };
-	const nameOf = (n, T) => (n.rest && n.dur === T ? 'pauză toată măsura' : (() => { const { b, dots } = base(n.dur); return (n.rest ? 'pauză de ' : '') + NAME[b] + (dots ? ' cu punct' : ''); })());
+	const nameOf = (n, T, g) => { if (n.rest && n.dur === T) return 'pauză toată măsura'; const { b, dots } = base(n.dur, g); return (n.rest ? 'pauză de ' : '') + NAME[b] + (dots ? ' cu punct' : '') + (!g ? '' : g.p === 3 ? ' de triolet' : ` (${g.p} în loc de ${g.q})`); };
 	const api = { draw, nameOf, base };
 	if (node) module.exports = api; else root.NOTATION = api;
 })(this);

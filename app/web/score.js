@@ -101,6 +101,10 @@
 	// cea mai bună; altfel o confirmă omul (said: partidele rândului)
 	function seats(rows, width, said) { // rows: [[{ clef, tied }]]
 		const full = rows.filter((r) => r.length === width), ref = [...Array(width).keys()].map((i) => ({ clefs: new Set(full.map((r) => r[i].clef).filter(Boolean)), tied: 2 * full.filter((r) => r[i].tied).length > full.length }));
+		// (portativele unite prin bare fac un grup, și când unul din ele tace; grupul de două e un instrument — pianul — și nu se
+		// scrie pe jumătate)
+		const group = []; ref.forEach((_, i) => group.push(i && ref[i - 1].tied ? group[i - 1] : i));
+		const pair = (i) => group.filter((g) => g === group[i]).length === 2;
 		return rows.map((r, q) => {
 			if (said && said[q] && said[q].length === r.length) return { parts: said[q], sure: true, options: [said[q]] };
 			if (r.length === width) return { parts: ref.map((_, i) => i), sure: true, options: [] };
@@ -109,10 +113,10 @@
 				if (j === r.length) { all.push({ at, cost }); return; }
 				for (let i = from; i <= width - (r.length - j); i++) {
 					let c = r[j].clef && ref[i].clefs.size && !ref[i].clefs.has(r[j].clef) ? 1 : 0;
-					if (j) c += (r[j - 1].tied !== (ref[at[j - 1]].tied && i === at[j - 1] + 1) ? 1 : 0);
-					if (j && ref[at[j - 1]].tied && i !== at[j - 1] + 1) c += 1; // (un instrument pe două portative nu se scrie pe jumătate)
-					if (i && ref[i - 1].tied && !(j && at[j - 1] === i - 1)) c += 1;
-					if (j === r.length - 1 && ref[i].tied) c += 1;
+					if (j) c += r[j - 1].tied !== (group[i] === group[at[j - 1]]) ? 1 : 0;
+					if (j && pair(at[j - 1]) && group[at[j - 1]] === at[j - 1] && i !== at[j - 1] + 1) c += 1;
+					if (pair(i) && group[i] !== i && !(j && at[j - 1] === i - 1)) c += 1;
+					if (j === r.length - 1 && pair(i) && group[i] === i) c += 1;
 					go(j + 1, i + 1, [...at, i], cost + c);
 				}
 			};
@@ -195,6 +199,7 @@
 			c.sure = c.clefSure && c.keySure;
 			return c;
 		}); });
+		turns(doc, sys, voted);
 		sys.forEach((s, si) => s.cols.forEach((col, ci) => {
 			const known = col.cells.filter((m) => m && m.T && !m.assumed), any = col.cells.find((m) => m && m.T);
 			col.T = known.length ? known[0].T : any ? any.T : doc.meter ? meterTicks(doc.meter) : null;
@@ -202,7 +207,7 @@
 			col.text = wrote ? wrote.text : null;
 			col.cells.forEach((m, k) => {
 				if (!m) return;
-				Object.assign(m, { sys: si, col: ci, part: k, ctx: { ...turned(doc.pages[m.page].relations, m, s.ctx[k]), held: new Map() }, tieOut: new Set(), tieIn: new Set(), T: col.T || m.T });
+				Object.assign(m, { sys: si, col: ci, part: k, ctx: { ...turned(doc.pages[m.page].relations, m, s.ctx[k], s.keys[k], s.lost[k], parts[k].said), held: new Map() }, tieOut: new Set(), tieIn: new Set(), T: col.T || m.T });
 				const e = (doc.edits || {})[m.id];
 				const read = m.raw.every((x) => x.duration != null) ? m.raw : null;
 				if (m.claim && m.options.length) m.read = m.options[0].notes;
@@ -342,14 +347,52 @@
 		}
 		return out;
 	}
+	// armura nouă din mijlocul rândului: se scrie pe toate portativele sistemului, la aceeași bară, cu aceeași deplasare de cvinte
+	// (și la instrumentele transpozitorii), iar rândul următor începe cu ea. O hotărăște citirea celor mai multe portative, ori una
+	// confirmată de rândul următor; altfel armura rămâne nesigură pe toate, de acolo încolo. s.keys[partidă] = [{ u, f | null }]
+	function turns(doc, sys, voted) {
+		sys.forEach((s, q) => {
+			const R = doc.pages[s.page], G = R.relations, seen = [], now = s.parts.map((i) => (s.ctx[i].keySure ? s.ctx[i].fifths : null));
+			s.keys = {}; s.lost = {}; s.parts.forEach((i) => { s.keys[i] = []; });
+			s.staves.forEach((k, j) => (G.staves[k].keys || []).forEach((t) => seen.push({ j, f: t.f, x: R.staves[k].x0 + t.u * R.staves[k].S })));
+			seen.sort((a, b) => a.x - b.x);
+			const at = [];
+			for (const t of seen) { const c = at[at.length - 1]; if (c && t.x - c[0].x < 2 * R.staves[s.staves[t.j]].S) c.push(t); else at.push([t]); }
+			at.forEach((c, n) => {
+				const votes = new Map();
+				for (const t of c) if (t.f != null && now[t.j] != null && !c.some((o) => o !== t && o.j === t.j && o.x < t.x)) votes.set(t.f - now[t.j], (votes.get(t.f - now[t.j]) || 0) + 1);
+				const after = n === at.length - 1 && sys[q + 1] ? [...new Set(s.parts.map((i, j) => (now[j] != null && sys[q + 1].parts.includes(i) && voted[q + 1][i].keySure ? voted[q + 1][i].fifths - now[j] : null)).filter((d) => d != null))] : [];
+				const [d, v] = after.length === 1 && votes.has(after[0]) ? [after[0], 1] : [...votes].sort((a, b) => b[1] - a[1])[0] || [null, 0], ok = after.length ? after.length === 1 && after[0] === d : 2 * v > s.staves.length;
+				// (rândul următor are armura dinainte: semnele citite pe un singur portativ sunt ale altcuiva)
+				const alone = after.length === 1 && after[0] === 0 && 2 * new Set(c.map((t) => t.j)).size < s.staves.length;
+				s.parts.forEach((i, j) => {
+					if (alone && !c.some((t) => t.j === j)) return;
+					now[j] = ok && now[j] != null ? now[j] + d : null;
+					const st = R.staves[s.staves[j]];
+					s.keys[i].push({ u: (c[0].x - st.x0) / st.S, f: now[j] });
+				});
+			});
+			// (rândul următor începe cu altă cheie ori altă armură decât cea cu care se termină acesta: schimbarea, scrisă undeva pe
+			// rând, nu s-a citit — de la ultima citită încolo nu se știe de unde ține)
+			s.parts.forEach((i, j) => {
+				const z = sys.slice(q + 1).find((x) => x.parts.includes(i)), k = s.staves[j];
+				if (!z) return;
+				const t = G.staves[k].turns || [], clef = t.length ? t[t.length - 1].clef : s.ctx[i].clefSure ? s.ctx[i].clef : null, next = doc.pages[z.page].relations.staves[z.staves[z.parts.indexOf(i)]].clef;
+				const v = voted[sys.indexOf(z)][i], K = s.keys[i];
+				s.lost[i] = { clef: clef && next && clef !== next ? (t.length ? t[t.length - 1].u : -1e9) : null, key: now[j] != null && v.keySure && v.fifths !== now[j] ? (K.length ? K[K.length - 1].u : -1e9) : null };
+			});
+		});
+	}
 	// cheia de la începutul măsurii, după cheile noi scrise pe rând (turns); cele din măsură vin odată cu capetele de după ele
-	function turned(G, m, ctx) {
-		const l = G.staves[m.staff].turns || [], K = G.staves[m.staff].keys || [];
-		if (!l.length && !K.length) return ctx;
+	function turned(G, m, ctx, K, lost = {}, said = {}) {
+		const l = G.staves[m.staff].turns || [];
+		if (!l.length && !K.length && lost.clef == null && lost.key == null) return ctx;
 		const u = (id, def) => { const b = id == null ? null : G.barlines.find((x) => x.id === id); return b ? b.u[m.staff] : def; }, u0 = u(m.bars[0], -1e9), u1 = u(m.bars[1], 1e9);
 		const was = l.filter((t) => t.u <= u0).pop(), now = was ? { ...ctx, clef: was.clef || ctx.clef, clefSure: !!was.clef } : { ...ctx };
 		const key = K.filter((t) => t.u < u1 - 1).sort((a, b) => a.u - b.u);
 		if (key.length) { const f = key[key.length - 1].f; now.keySure = f != null; if (f != null) now.fifths = f; }
+		if (lost.clef != null && u1 > lost.clef + 1) { now.clefSure = !!said.clef; now.clef = said.clef || now.clef; }
+		if (lost.key != null && u1 > lost.key + 1) { now.keySure = said.fifths != null; if (now.keySure) now.fifths = said.fifths; }
 		now.sure = now.clefSure && now.keySure;
 		now.turns = l.filter((t) => t.u > u0 && t.u < u1);
 		return now;

@@ -175,8 +175,17 @@ std::vector<Tuplet> readTuplets(const Page& P, const std::vector<int>& lab, int 
 		double best = 4.5 * S;
 		// (portativul: al notelor celor mai apropiate de cifră)
 		const auto far = [&](const std::vector<int>& in) { double z = 1e18; for (int s : in) { const Stem& st = P.stems[(size_t)s]; const double a = dot(st.tip, P.n0), b = dot(st.root, P.n0); z = std::min(z, cy < std::min(a, b) ? std::min(a, b) - cy : cy > std::max(a, b) ? cy - std::max(a, b) : 0); } return z; };
-		if (left && right) {
-			t.u0 = B[(size_t)left].x0; t.u1 = B[(size_t)right].x1;
+		// (o jumătate de acoladă s-a lipit de alt semn: cifra stă la mijloc, deci cealaltă jumătate e cât ea; la amândouă capetele
+		// trebuie să fie câte o notă)
+		bool half = false;
+		if (!left != !right) {
+			t.u0 = left ? B[(size_t)left].x0 : 2 * cx - B[(size_t)right].x1; t.u1 = right ? B[(size_t)right].x1 : 2 * cx - B[(size_t)left].x0;
+			bool a = false, z = false;
+			for (const Head& q : P.heads) if (q.stem >= 0 && std::fabs(dot(q.c, P.n0) - cy) < 8 * S) { const double u = dot(q.c, P.d0); a = a || (u > t.u0 - 0.6 * S && u < t.u0 + 1.4 * S); z = z || (u > t.u1 - 1.4 * S && u < t.u1 + 0.6 * S); }
+			half = a && z && t.u1 - t.u0 > 2.5 * S;
+		}
+		if (half || (left && right)) {
+			if (!half) { t.u0 = B[(size_t)left].x0; t.u1 = B[(size_t)right].x1; }
 			std::map<int, std::vector<int>> in;
 			for (size_t s = 0; s < P.stems.size(); s++) if (!P.stems[s].heads.empty()) {
 				double u = 0; for (int q : P.stems[s].heads) u += dot(P.heads[(size_t)q].c, P.d0) / (double)P.stems[s].heads.size();
@@ -184,7 +193,7 @@ std::vector<Tuplet> readTuplets(const Page& P, const std::vector<int>& lab, int 
 			}
 			for (const auto& q : in) if (const double z = far(q.second); z < best) { best = z; t.staff = q.first; t.stems = q.second; }
 			t.u0 -= 0.4 * S; t.u1 += 0.4 * S;
-			t.comps.push_back(left); t.comps.push_back(right);
+			for (int M : {left, right}) if (M) t.comps.push_back(M);
 		} else {
 			std::map<int, std::vector<int>> g;
 			for (size_t s = 0; s < P.stems.size(); s++) if (group[s] >= 0 && !P.stems[s].heads.empty()) g[group[s]].push_back((int)s);

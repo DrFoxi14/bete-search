@@ -9,6 +9,20 @@
 
 namespace e2 {
 
+// tijele scoase (cu capetele și grinzile lor) și capetele scoase ies din pagină; indicii celorlalte se refac
+void discard(Page& P, const Mask& out, Mask drop) {
+	drop.resize(P.heads.size(), 0);
+	std::vector<int> sm(P.stems.size(), -1), hm(P.heads.size(), -1);
+	std::vector<Stem> ns; std::vector<Head> nh;
+	for (size_t s = 0; s < P.stems.size(); s++) if (!out[s]) { sm[s] = (int)ns.size(); ns.push_back(P.stems[s]); ns.back().heads.clear(); } else P.segs[(size_t)P.stems[s].seg].used = 0;
+	for (size_t q = 0; q < P.heads.size(); q++) if (Head h = P.heads[q]; !drop[q] && (h.stem < 0 || sm[(size_t)h.stem] >= 0)) { hm[q] = (int)nh.size(); if (h.stem >= 0) { h.stem = sm[(size_t)h.stem]; ns[(size_t)h.stem].heads.push_back((int)nh.size()); } nh.push_back(h); }
+	P.beams.erase(std::remove_if(P.beams.begin(), P.beams.end(), [&](const Beam& b) { return (b.s1 >= 0 && out[(size_t)b.s1]) || (b.s2 >= 0 && out[(size_t)b.s2]); }), P.beams.end());
+	for (Beam& b : P.beams) { if (b.s1 >= 0) b.s1 = sm[(size_t)b.s1]; if (b.s2 >= 0) b.s2 = sm[(size_t)b.s2]; }
+	P.signs.erase(std::remove_if(P.signs.begin(), P.signs.end(), [&](const Sign& z) { return z.head >= 0 && z.head < (int)hm.size() && hm[(size_t)z.head] < 0; }), P.signs.end());
+	for (Sign& z : P.signs) if (z.head >= 0 && z.head < (int)hm.size()) z.head = hm[(size_t)z.head];
+	P.stems.swap(ns); P.heads.swap(nh);
+}
+
 namespace {
 
 constexpr int GW = 22, GH = 26, GC = 6, NC = GW * GH; // tiparul: 3⅔ S × 4⅓ S, S/6 pe celulă
@@ -238,6 +252,17 @@ int closeLoop(Page& P, int pass) {
 		turn = true; found++;
 	}
 	P.rivals.clear();
+	// (steagul unei tije în jos, citit drept altă notă: tijuța urcă pe lângă ea, la dreapta, iar capul ei stă chiar în vârful tijei.
+	// Doi scribi nu pun un cap acolo: ar fi un acord al tijei)
+	for (size_t s = 0; s < P.stems.size(); s++) if (const Stem& b = P.stems[s]; !out[s] && b.heads.size() == 1 && std::none_of(P.beams.begin(), P.beams.end(), [&](const Beam& g) { return g.s1 == (int)s || g.s2 == (int)s; })) {
+		const Pt h = P.heads[(size_t)b.heads[0]].c;
+		out[s] = std::any_of(P.stems.begin(), P.stems.end(), [&](const Stem& a) {
+			if (&a == &b || out[(size_t)(&a - P.stems.data())] || a.heads.empty() || a.dir != -b.dir || norm(h - a.tip) > 0.9 * S || norm(b.tip - b.root) > norm(a.tip - a.root)) return false;
+			const Pt u = (a.root - a.tip) * (1 / std::max(1e-9, norm(a.root - a.tip)));
+			for (Pt e : {b.tip, b.root}) { const Pt v = e - a.tip; const double t = dot(v, u), d = dot(v - u * t, P.d0) / S; if (d < 0.2 || d > 1.4 || t < -0.5 * S || t > norm(a.tip - a.root) + 0.5 * S) return false; }
+			return true;
+		});
+	}
 	// (cârligul unui steag citit drept o tijuță legată cu o grindă de vârful tijei din stânga lui: mai scurtă decât aproape
 	// toate tijele paginii și la cel mult un steag de ea)
 	{
@@ -299,13 +324,7 @@ int closeLoop(Page& P, int pass) {
 		}
 	}
 	if (!turn && std::find(out.begin(), out.end(), 1) == out.end()) return found;
-	drop.resize(P.heads.size(), 0);
-	std::vector<int> sm(P.stems.size(), -1);
-	std::vector<Stem> ns; std::vector<Head> nh;
-	for (size_t s = 0; s < P.stems.size(); s++) if (!out[s]) { sm[s] = (int)ns.size(); ns.push_back(P.stems[s]); ns.back().heads.clear(); } else P.segs[(size_t)P.stems[s].seg].used = 0;
-	for (size_t q = 0; q < P.heads.size(); q++) if (Head h = P.heads[q]; !drop[q] && (h.stem < 0 || sm[(size_t)h.stem] >= 0)) { if (h.stem >= 0) { h.stem = sm[(size_t)h.stem]; ns[(size_t)h.stem].heads.push_back((int)nh.size()); } nh.push_back(h); }
-	for (Beam& b : P.beams) { if (b.s1 >= 0) b.s1 = sm[(size_t)b.s1]; if (b.s2 >= 0) b.s2 = sm[(size_t)b.s2]; }
-	P.stems.swap(ns); P.heads.swap(nh);
+	discard(P, out, drop);
 	return found + 1;
 }
 

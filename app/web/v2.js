@@ -1,14 +1,14 @@
 /* IDSR · partitura utilizatorului, cap-coadă: PDF cu oricâte pagini / scanuri / poze → fiecare pagină citită de motor, fără
    nimic spus dinainte → măsurile sigure (VERDE), cele cu ritmul dovedit și o înălțime nesigură (ALBASTRU) și cele de
    rezolvat (PORTOCALIU) → un click pe o variantă (sau corectarea notelor) → MusicXML / MIDI.
-   Modelul e în score.js, desenul variantelor în notation.js, exportul în export.js; aici e doar pagina.
+   Modelul e în score.js, desenul variantelor în notation.js, exportul în export.js, salvarea în projects.js; aici e doar pagina.
    Paginile de test MUSCIMA: ?pagina=W-27. */
 'use strict';
 (function () {
 	const $ = (s) => document.querySelector(s), { yAt } = MEASURES, DIV = SCORE.DIV;
 	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {} }, edits: {} });
-	const st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, playing: null };
+	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {} });
+	const store = PROJECTS.projects(PROJECTS.browserStore()), st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, playing: null };
 	const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
 	const COLOR = { dovedit: '#16a34a', verificat: '#16a34a', inaltime: '#0891b2', deschis: '#f59e0b' };
 	const CLEFS = { sol: 'Sol 𝄞', fa: 'Fa 𝄢', do3: 'Do pe linia 3 (alto)', do4: 'Do pe linia 4 (tenor)', do2: 'Do pe linia 2 (mezzosopran)', do1: 'Do pe linia 1 (sopran)', sol8: 'Sol cu 8 jos (tenor)' };
@@ -23,14 +23,22 @@
 		st.triple = SCORE.threeOrSix(d, st.score);
 		paint();
 	}
+	// salvarea: după fiecare schimbare, în browser; o pagină se scrie când s-a citit ori i s-a judecat din nou ritmul
+	const stats = () => { const c = count(st.score.measures); return { ok: c.ok, n: c.n, read: st.doc.pages.filter((p) => p.state === 'gata' || p.state === 'gol').length }; };
+	let warned = false;
+	const trouble = (e) => { if (!warned) toast('Nu pot salva partitura în browserul acesta (' + ((e && e.message) || e) + '). Export-o înainte să închizi pagina.'); warned = true; paintSaved(); };
+	function save() { if (!st.doc.id) return; store.save(st.doc, stats()).then(() => { warned = false; paintSaved(); }, trouble); paintSaved(); }
+	function savePage(p) { const k = st.doc.pages.indexOf(p); if (st.doc.id && k >= 0) store.savePage(st.doc, k).then(paintSaved, trouble); }
+	function paintSaved() { $('#saved').textContent = !st.doc.id ? '' : store.error() ? 'nesalvat' : store.busy() ? 'se salvează…' : 'salvat'; }
 	const snap = () => JSON.stringify({ meter: st.doc.meter, per: st.doc.per, facts: st.doc.facts, edits: st.doc.edits });
-	function change(fn) { st.undo.push(snap()); st.redo = []; fn(st.doc); rebuild(); }
+	function change(fn) { st.undo.push(snap()); st.redo = []; fn(st.doc); rebuild(); save(); }
 	function travel(from, to) {
 		if (!from.length) return;
 		to.push(snap());
 		const meter = st.doc.meter;
 		Object.assign(st.doc, JSON.parse(from.pop()));
 		st.draft = null;
+		save();
 		if (st.doc.meter !== meter) reread(); else rebuild();
 	}
 	const count = (l) => { const c = { ok: 0, half: 0, open: 0, n: l.length }; for (const m of l) c[solved(m) ? 'ok' : m.status === 'inaltime' ? 'half' : 'open']++; return c; };
@@ -69,12 +77,12 @@
 		for (const m of mine) {
 			const notes = m.final || (m.options[0] && m.options[0].notes);
 			if (!notes || !($('#lDur').checked || $('#lName').checked)) continue;
-			const P = m.pitch || SCORE.pitches(notes, m.ctx), sf = R.staves[m.staff];
+			const P = m.pitch || SCORE.pitches(notes, m.ctx), Q = SCORE.groups(notes), sf = R.staves[m.staff];
 			ctx.fillStyle = m.final ? '#14532d' : '#b45309'; ctx.font = `600 ${Math.max(9, 0.95 * S)}px -apple-system, sans-serif`; ctx.textAlign = 'center';
 			notes.forEach((n, i) => {
 				if (n.rest || !n.heads.length || n.heads[0].x == null) return;
 				const x = n.heads[0].x;
-				if ($('#lDur').checked) { ctx.textBaseline = 'bottom'; const { b, dots } = NOTATION.base(n.dur); ctx.fillText((b === 4 ? '1' : '1/' + 4 / b) + '·'.repeat(dots), x, yAt(sf.lines[0].pts, x) - 0.6 * S); }
+				if ($('#lDur').checked) { ctx.textBaseline = 'bottom'; const { b, dots } = NOTATION.base(n.dur, Q[i]); ctx.fillText((b === 4 ? '1' : '1/' + 4 / b) + '·'.repeat(dots) + (Q[i] ? ` (${Q[i].p})` : ''), x, yAt(sf.lines[0].pts, x) - 0.6 * S); }
 				if ($('#lName').checked && m.ctx.clef) { ctx.textBaseline = 'top'; P[i].forEach((q, k) => ctx.fillText(q.name + (q.sure ? '' : '?'), x, yAt(sf.lines[4].pts, x) + (1 + 1.1 * k) * S)); }
 			});
 		}
@@ -111,12 +119,12 @@
 	const STATE = { asteapta: 'așteaptă', citesc: 'se citește…', gol: 'fără note', eroare: 'eroare' };
 	function paint() {
 		const d = st.doc, s = st.score, c = count(s.measures), read = d.pages.filter((p) => !['asteapta', 'citesc'].includes(p.state)).length, all = d.pages.length;
-		$('#drop').hidden = all > 0; $('#acts').hidden = !all;
+		$('#drop').hidden = all > 0 && !st.home; $('#acts').hidden = !all || !!st.home; $('#home').hidden = !all; $('#home').textContent = st.home ? 'Înapoi la partitură' : 'Partiturile mele'; paintSaved();
 		$('#title').textContent = d.title; $('#title').title = d.title;
 		const p = page();
 		$('#stats').innerHTML = !all ? '' : (read < all ? `citite ${read} din ${all} pagini · ` : '') + (c.n ? `<i class="c-ok">${c.ok}</i> din ${c.n} măsuri sigure` + (c.half ? ` · <i class="c-half">${c.half}</i> cu înălțimea nesigură` : '') + (c.open ? ` · <i class="c-open">${c.open}</i> de rezolvat` : '') : p && p.state === 'gol' ? 'N-am găsit niciun portativ pe pagină. Dacă e culcată: Vedere → rotește.' : p && p.state === 'eroare' ? esc(p.error) : '');
 		$('#bar').hidden = read === all; $('#bar i').style.width = 100 * read / Math.max(1, all) + '%';
-		$('#pages').hidden = all < 2;
+		$('#pages').hidden = all < 2 || !!st.home;
 		$('#pages').innerHTML = d.pages.map((q, i) => { const k = count(s.measures.filter((m) => m.page === i)); return `<button data-p="${i}" aria-current="${i === d.cur}">${i + 1}<small>${q.state === 'gata' ? (k.open + k.half ? `${k.ok}/${k.n} sigure` : `<span class="c-ok">${k.n} ✓</span>`) : STATE[q.state]}</small></button>`; }).join('');
 		$('#undo').disabled = !st.undo.length; $('#redo').disabled = !st.redo.length;
 		$('#next').disabled = !(c.open + c.half);
@@ -125,7 +133,7 @@
 	const wroteOf = (m) => { const s = st.score.systems[m.sys]; return (s && s.cols[m.col] && s.cols[m.col].text) || null; };
 	function paintFacts() {
 		const d = st.doc, s = st.score, el = $('#facts');
-		el.hidden = !s.parts.length;
+		el.hidden = !s.parts.length || !!st.home;
 		if (el.hidden) return;
 		const T = new Map();
 		// (metrul scris pe foaie, unde s-a citit; altfel cel dedus din sume)
@@ -165,7 +173,7 @@
 		});
 	});
 	$('#facts').addEventListener('click', (e) => { if (e.target.dataset.m) setMeter(e.target.dataset.m); if (e.target.dataset.open != null) { st.openFacts = !!e.target.dataset.open; paintFacts(); } if (e.target.dataset.split) { st.split = true; paintFacts(); } });
-	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; reread(); }
+	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; save(); reread(); }
 	// metrul de la sfârșitul unei pagini e în vigoare și pe următoarea, până la alt metru scris: paginile citite în paralel se
 	// judecă din nou, în ordine, doar dacă metrul cu care intră în pagină e altul decât cel cu care au fost judecate
 	let chain = Promise.resolve();
@@ -178,7 +186,7 @@
 			if ((p.carry || null) !== carry) {
 				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter: null, relations: p.R.relations, carry }) });
 				if (!live() || st.doc.meter) return;
-				p.carry = carry; p.R.brain = b;
+				p.carry = carry; p.R.brain = b; savePage(p);
 			}
 			carry = p.R.brain.written ? p.R.brain.end || null : null;
 		}
@@ -191,12 +199,12 @@
 			await Promise.all(st.doc.pages.map(async (p) => {
 				if (p.state !== 'gata') return;
 				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter, relations: p.R.relations, carry: p.carry || null }) });
-				if (st.rejob === job) p.R.brain = b;
+				if (st.rejob === job) { p.R.brain = b; savePage(p); }
 			}));
 			await settle(() => st.rejob === job);
 		} catch (e) { toast('Verificarea ritmului a eșuat: ' + e.message); }
 		if (st.rejob !== job) return;
-		busy(''); rebuild();
+		busy(''); rebuild(); save();
 	}
 
 	// --- măsura aleasă: originalul, variantele, corectarea ---
@@ -226,7 +234,7 @@
 		if (st.img) g.drawImage(st.img, x0, y0, w, h, 0, 0, c.width, c.height);
 		return c;
 	}
-	const tell = (o, m) => { const P = SCORE.pitches(o.notes, m.ctx); return o.notes.map((n, i) => `${m.ctx.clef && !n.rest ? P[i].map((q) => q.name).join('+') + ' ' : ''}${NOTATION.nameOf(n, m.T)}`).join(' · '); };
+	const tell = (o, m) => { const P = SCORE.pitches(o.notes, m.ctx), Q = SCORE.groups(o.notes); return o.notes.map((n, i) => `${m.ctx.clef && !n.rest ? P[i].map((q) => q.name).join('+') + ' ' : ''}${NOTATION.nameOf(n, m.T, Q[i])}${m.final === o.notes && n.heads.some((x) => m.tieOut.has(x)) ? ', legată de următoarea' : ''}`).join(' · '); };
 	function paintSide() {
 		const el = $('#side'), m = st.sel && st.score.byId.get(st.sel);
 		if (!m) { el.hidden = true; st.sel = null; return; }
@@ -235,6 +243,8 @@
 		const T = { dovedit: 'dovedită', verificat: m.by && m.by.edit ? 'corectată de tine' : 'verificată de tine', inaltime: 'ritm sigur, înălțime nesigură', deschis: 'de rezolvat' };
 		let h = `<div class="row"><h2>${where(m).replace(/^./, (c) => c.toUpperCase())}</h2><span class="gap"></span><button data-a="prev" aria-label="Măsura nerezolvată dinainte">‹</button><button data-a="next" aria-label="Următoarea măsură nerezolvată">›</button><button data-a="close" aria-label="Închide">×</button></div>`;
 		h += `<p><strong style="color:${COLOR[m.status] === '#f59e0b' ? '#b45309' : COLOR[m.status]}">${T[m.status]}</strong>${m.status === 'deschis' ? `: ${esc(m.why)}.` : ''}</p><div id="origBox"></div>`;
+		const sys = st.score.systems[m.sys];
+		if (!sys.seatSure) h += `<p>Pe rândul acesta sunt doar ${sys.staves.length} din cele ${st.score.width} portative. Care sunt?</p><div class="tools">${sys.seats.map((x, i) => `<button data-row="${i}">${x.map((k) => k + 1).join(', ')}</button>`).join('')}</div>`;
 		if (!m.ctx.clefSure) h += `<p>Cheia acestui rând nu s-a citit${m.ctx.clef ? `; presupun ${CLEFS[m.ctx.clef]}, ca pe rândul dinainte` : ''}. Care e?</p><div class="tools">${['sol', 'fa', 'do3', 'do4'].map((c) => `<button data-clef="${c}">${CLEFS[c].replace(/ \(.*/, '')}</button>`).join('')}</div>`;
 		for (const x of dl) h += `<div><p>Semnul din fața notei ${x.i + 1} (${esc(x.p.name)}) nu s-a citit. Ce scrie?</p><div class="tools">${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'niciun semn']].map(([v, t]) => `<button data-sign="${x.i}:${x.k}:${v}">${t}</button>`).join('')}</div></div>`;
 		const o = m.options, open = m.status === 'deschis' || pick != null;
@@ -242,7 +252,7 @@
 			const d = o.length > 1 && o[1].cost != null ? o[1].cost - o[0].cost : null, first = o[0].notes;
 			h += `<p>${o.length > 1 ? `Alege citirea care e pe foaie${d != null ? (d < 0.5 ? '. Primele două sunt aproape la fel de probabile' : '') : ''}. Cu roșu: ce diferă de prima.` : !m.raw.length ? 'E goală sau are doar o pauză? Atunci:' : 'Singura citire găsită:'}</p>`;
 			o.forEach((x, i) => { h += `<div class="card${pick === i ? ' on' : ''}"><button class="pick" data-pick="${i}">${NOTATION.draw(x.notes, m.ctx, m.T, { time, was: i ? (n) => !first.some((y) => same(n, y)) : null })}<span class="key">${i + 1}</span><small>${esc(tell(x, m))}${x.short ? ` — măsură incompletă (${+(SCORE.endOf(x.notes) / DIV).toFixed(2)} pătrimi)` : ''}${x.notes.some((n) => n.unread) ? ' — un semn necitit luat drept pauză' : ''}</small></button><button class="play" data-play="${i}" aria-label="Ascultă varianta ${i + 1}">▶</button></div>`; });
-		} else if (m.final) h += `<div class="card on">${NOTATION.draw(m.final, m.ctx, m.T, { time })}<button class="play" data-play="f" aria-label="Ascultă măsura">▶</button></div><small>${esc(tell({ notes: m.final }, m))}</small>`;
+		} else if (m.final) h += `<div class="card on">${NOTATION.draw(m.final, m.ctx, m.T, { time, ties: m })}<button class="play" data-play="f" aria-label="Ascultă măsura">▶</button></div><small>${esc(tell({ notes: m.final }, m))}</small>`;
 		else h += '<p>N-am nicio citire care să umple măsura. Scrie-o tu mai jos.</p>';
 		h += `<div class="tools"><button data-a="edit">${open ? 'Niciuna nu e bună: corectez notele' : 'Corectez notele'}</button>${m.by ? '<button data-a="reset">Renunț la alegerea mea</button>' : ''}</div>`;
 		el.innerHTML = h;
@@ -259,13 +269,14 @@
 	// corectarea: notele fiecărei voci stau una după alta; golurile vocii sunt pauze scrise
 	function startEdit(m) {
 		const src = m.final || (m.options[0] && m.options[0].notes) || [{ on: 0, dur: m.T || 4 * DIV, rest: true, dir: null, heads: [] }];
-		const V = [];
+		const V = [], Q = SCORE.groups(src);
 		SCORE.voices(src).forEach((v, vi) => {
 			let t = 0; const l = [];
 			for (const c of v) {
 				if (c.on > t) l.push(...restsFor(c.on - t));
-				const heads = c.notes.flatMap((i) => src[i].heads.map((h) => ({ pos: h.pos, sign: h.sign || null })));
-				l.push({ dur: c.dur, rest: c.rest, dir: c.dir, heads }); t = c.on + c.dur;
+				// (locul capului pe foaie rămâne: de el se leagă arcele citite)
+				const heads = c.notes.flatMap((i) => src[i].heads.map((h) => ({ id: h.id, x: h.x, u: h.u, pos: h.pos, sign: h.sign || null, tie: h.tie != null ? h.tie : m.tieOut.has(h) ? true : undefined }))), g = Q[c.notes[0]];
+				l.push({ dur: c.dur, rest: c.rest, dir: c.dir, heads, ...(g ? { tup: { p: g.p, q: g.q } } : {}) }); t = c.on + c.dur;
 			}
 			V.push(l);
 			void vi;
@@ -273,16 +284,17 @@
 		st.draft = { V, v: 0, i: 0, short: m.short, log: [] };
 		paintSide();
 	}
-	const restsFor = (d) => { const out = []; for (const q of [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25, 0.125, 0.0625]) while (d >= q * DIV) { out.push({ dur: q * DIV, rest: true, dir: null, heads: [] }); d -= q * DIV; } return out; };
-	const flat = (D) => D.V.flatMap((l, v) => { let t = 0; return l.map((n, i) => { const o = { on: t, dur: n.dur, rest: n.rest, unread: false, dir: n.dir || (D.V.length > 1 ? (v ? 'jos' : 'sus') : null), beam: -1, heads: n.rest ? [] : [...n.heads].sort((a, b) => b.pos - a.pos), v, i }; t += n.dur; return o; }); });
+	const restsFor = (d) => { const out = []; if (d % (DIV / 16)) return [{ dur: d, rest: true, dir: null, heads: [] }]; for (const q of [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25, 0.125, 0.0625]) while (d >= q * DIV) { out.push({ dur: q * DIV, rest: true, dir: null, heads: [] }); d -= q * DIV; } return out; };
+	const flat = (D) => D.V.flatMap((l, v) => { let t = 0; return l.map((n, i) => { const o = { on: t, dur: n.dur, rest: n.rest, unread: false, dir: n.dir || (D.V.length > 1 ? (v ? 'jos' : 'sus') : null), beam: -1, ...(n.tup ? { tup: n.tup } : {}), heads: n.rest ? [] : [...n.heads].sort((a, b) => b.pos - a.pos), v, i }; t += n.dur; return o; }); });
 	function paintEdit(m) {
 		const D = st.draft, el = $('#side'), notes = flat(D), cur = D.V[D.v][D.i], T = m.T, tot = D.V.map((l) => l.reduce((a, n) => a + n.dur, 0)), num = (x) => String(+(x / DIV).toFixed(3)).replace('.', ',');
 		const max = Math.max(...tot), good = T && tot.every((x) => x <= T) && (max === T || (D.short && max > 0));
-		const b = cur ? NOTATION.base(cur.dur) : { b: 1, dots: 0 }, on = (x) => ` aria-pressed="${!!x}"`, h0 = cur && !cur.rest && cur.heads[D.h || 0];
-		let h = `<div class="row"><h2>Corectez ${where(m)}</h2></div><div id="origBox"></div><div class="card edit">${NOTATION.draw(notes, m.ctx, T, { time: T ? SCORE.textOf(st.score, T, st.triple, wroteOf(m)) : null, pick: notes.findIndex((n) => n.v === D.v && n.i === D.i) })}</div>`;
+		const at = notes.findIndex((n) => n.v === D.v && n.i === D.i), b = cur ? NOTATION.base(cur.dur, cur.tup) : { b: 1, dots: 0 }, on = (x) => ` aria-pressed="${!!x}"`, h0 = cur && !cur.rest && cur.heads[D.h || 0];
+		let h = `<div class="row"><h2>Corectez ${where(m)}</h2></div><div id="origBox"></div><div class="card edit">${NOTATION.draw(notes, m.ctx, T, { time: T ? SCORE.textOf(st.score, T, st.triple, wroteOf(m)) : null, pick: at, ties: { tieIn: new Set(), tieOut: new Set(notes.flatMap((n) => n.heads.filter((x) => x.tie))) } })}</div>`;
 		h += `<p>${tot.map((x, i) => `${tot.length > 1 ? `vocea ${i + 1}: ` : ''}<strong style="color:${x === T ? '#15803d' : '#b45309'}">${num(x)}</strong>`).join(', ')} din ${num(T || 0)} pătrimi${max < T ? `, mai lipsesc ${num(T - max)}` : max > T ? `, prea mult cu ${num(max - T)}` : ' ✓'}</p>`;
-		h += `<div class="tools" aria-label="Durata">${[[4, '1'], [2, '1/2'], [1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([q, t]) => `<button data-d="${q}"${on(cur && b.b === q)}>${t}</button>`).join('')}<button data-e="dot"${on(b.dots)}>punct</button><button data-e="rest"${on(cur && cur.rest)}>pauză</button></div>`;
+		h += `<div class="tools" aria-label="Durata">${[[4, '1'], [2, '1/2'], [1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([q, t]) => `<button data-d="${q}"${on(cur && b.b === q)}>${t}</button>`).join('')}<button data-e="dot"${on(b.dots)}>punct</button><button data-e="tup"${on(cur && cur.tup)} title="trei note în timpul a două">triolet</button><button data-e="rest"${on(cur && cur.rest)}>pauză</button></div>`;
 		if (cur && !cur.rest) h += `<div class="tools" aria-label="Înălțimea">${cur.heads.length > 1 ? cur.heads.map((q, i) => `<button data-h="${i}"${on((D.h || 0) === i)}>nota ${i + 1}</button>`).join('') : ''}<button data-e="up" aria-label="o treaptă mai sus">↑</button><button data-e="down" aria-label="o treaptă mai jos">↓</button>${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'fără']].map(([v, t]) => `<button data-s="${v}"${on((h0.sign || '') === v)}>${t}</button>`).join('')}<button data-e="chord">+ în acord</button>${cur.heads.length > 1 ? '<button data-e="unchord">− din acord</button>' : ''}</div>`;
+		if (cur && !cur.rest) h += `<div class="tools"><button data-e="tie"${on(cur.heads.some((x) => x.tie))}>legată de nota următoare</button></div>`;
 		h += `<div class="tools"><button data-e="left" aria-label="nota dinainte">◀</button><button data-e="right" aria-label="nota următoare">▶</button><button data-e="add">+ notă după</button><button data-e="del">șterge</button><button data-e="voice">+ voce</button><button data-e="listen">ascultă</button></div>`;
 		h += `<label><input type="checkbox" data-e="short"${D.short ? ' checked' : ''}> măsura e scrisă incompletă (anacruză)</label>`;
 		h += `<div class="tools"><button class="good" data-e="save"${good ? '' : ' disabled'}>Gata, așa e pe foaie</button><button data-e="cancel">Renunț</button></div>`;
@@ -292,21 +304,33 @@
 	function edit(a, t, m) {
 		const D = st.draft, l = D.V[D.v], cur = l[D.i], d = t.dataset;
 		const seth = (f) => { if (cur && !cur.rest) f(cur.heads[Math.min(D.h || 0, cur.heads.length - 1)]); };
-		if (d.d) { if (cur) cur.dur = +d.d * DIV * (NOTATION.base(cur.dur).dots ? 1.5 : 1); }
+		// (durata scrisă w a notei; sub un triolet ține w · q / p)
+		const lasts = (n, w) => { n.dur = Math.round(n.tup ? w * n.tup.q / n.tup.p : w); }, whole = (x) => Math.abs(x / (DIV / 2) - Math.round(x / (DIV / 2))) < 1e-6;
+		if (d.d) { if (cur) lasts(cur, +d.d * DIV * (NOTATION.base(cur.dur, cur.tup).dots ? 1.5 : 1)); }
 		else if (d.h) D.h = +d.h;
 		else if (d.s != null) seth((h) => { h.sign = d.s || null; });
-		else if (a === 'dot') { if (cur) { const b = NOTATION.base(cur.dur); cur.dur = b.b * DIV * (b.dots ? 1 : 1.5); } }
+		else if (a === 'dot') { if (cur) { const b = NOTATION.base(cur.dur, cur.tup); lasts(cur, b.b * DIV * (b.dots ? 1 : 1.5)); } }
+		else if (a === 'tup') {
+			if (cur && cur.tup) { // (toată grupa redevine de note obișnuite)
+				let i = D.i, z = D.i; while (l[i - 1] && l[i - 1].tup) i--; while (l[z + 1] && l[z + 1].tup) z++;
+				for (const n of l.slice(i, z + 1)) { const w = SCORE.written(n.dur, n.tup); delete n.tup; n.dur = w; }
+			} else if (cur) { // (nota și cele de după ea, până când grupa umple un timp)
+				let sum = 0;
+				for (let i = D.i; l[i] && !l[i].tup && (i === D.i || !whole(sum)); i++) { const w = l[i].dur; l[i].tup = { p: 3, q: 2 }; lasts(l[i], w); sum += w * 2 / 3; }
+			}
+		}
+		else if (a === 'tie') { if (cur && !cur.rest) { const to = !cur.heads.some((x) => x.tie); for (const x of cur.heads) x.tie = to; } }
 		else if (a === 'rest') { if (cur) { cur.rest = !cur.rest; if (!cur.rest && !cur.heads.length) cur.heads = [{ pos: 2, sign: null }]; } }
 		else if (a === 'up') seth((h) => { h.pos -= 0.5; });
 		else if (a === 'down') seth((h) => { h.pos += 0.5; });
 		else if (a === 'chord') { cur.heads.push({ pos: Math.min(...cur.heads.map((h) => h.pos)) - 1, sign: null }); D.h = cur.heads.length - 1; }
 		else if (a === 'unchord') { cur.heads.splice(D.h || 0, 1); D.h = 0; }
-		else if (a === 'add') { l.splice(l.length ? D.i + 1 : 0, 0, { dur: cur ? cur.dur : DIV, rest: false, dir: cur ? cur.dir : null, heads: [{ pos: cur && cur.heads[0] ? cur.heads[0].pos : 2, sign: null }] }); D.i = l.length > 1 ? D.i + 1 : 0; D.h = 0; }
+		else if (a === 'add') { l.splice(l.length ? D.i + 1 : 0, 0, { dur: cur ? cur.dur : DIV, ...(cur && cur.tup ? { tup: cur.tup } : {}), rest: false, dir: cur ? cur.dir : null, heads: [{ pos: cur && cur.heads[0] ? cur.heads[0].pos : 2, sign: null }] }); D.i = l.length > 1 ? D.i + 1 : 0; D.h = 0; }
 		else if (a === 'del') { l.splice(D.i, 1); if (!l.length && D.V.length > 1) { D.V.splice(D.v, 1); D.v = 0; } D.i = Math.max(0, Math.min(D.i, D.V[D.v].length - 1)); D.h = 0; }
 		else if (a === 'voice') { D.V.push([{ dur: DIV, rest: false, dir: 'jos', heads: [{ pos: 3, sign: null }] }]); D.v = D.V.length - 1; D.i = D.h = 0; }
 		else if (a === 'left' || a === 'right') { const f = flat(D), k = f.findIndex((n) => n.v === D.v && n.i === D.i) + (a === 'left' ? -1 : 1); if (f[k]) { D.v = f[k].v; D.i = f[k].i; D.h = 0; } }
 		else if (a === 'short') D.short = t.checked;
-		else if (a === 'listen') return play([{ notes: flat(D), ctx: m.ctx, len: m.T, id: m.id }]);
+		else if (a === 'listen') return play(single({ notes: flat(D), ctx: m.ctx, len: m.T, id: m.id }));
 		else if (a === 'cancel') st.draft = null;
 		else if (a === 'save') {
 			const notes = flat(D).map(({ v, i, ...n }) => n), short = D.short && SCORE.endOf(notes) < m.T;
@@ -323,7 +347,8 @@
 		const d = t.dataset;
 		if (st.draft) { if (t.tagName === 'g') { const n = flat(st.draft)[+d.n]; Object.assign(st.draft, { v: n.v, i: n.i, h: 0 }); return paintSide(); } return edit(d.e, t, m); }
 		if (d.pick) return choose(m, +d.pick);
-		if (d.play) return play([{ notes: d.play === 'f' ? m.final : m.options[+d.play].notes, ctx: m.ctx, len: m.T, id: m.id }]);
+		if (d.play) return play(single({ notes: d.play === 'f' ? m.final : m.options[+d.play].notes, ctx: m.ctx, len: m.T, id: m.id }));
+		if (d.row) { const y = st.score.systems[m.sys]; return change((q) => { q.facts.rows = { ...q.facts.rows, [`${y.page}:${y.staves[0]}`]: y.seats[+d.row] }; }); }
 		if (d.clef) return change((q) => { q.facts.parts[m.part] = { ...(q.facts.parts[m.part] || {}), clef: d.clef }; for (let i = 0; i < m.part; i++) q.facts.parts[i] = q.facts.parts[i] || {}; });
 		if (d.sign != null) {
 			const [i, k, v] = d.sign.split(':'), notes = JSON.parse(JSON.stringify(m.final));
@@ -335,26 +360,29 @@
 		if (d.a === 'prev') step(-1); else if (d.a === 'next') step(1); else if (d.a === 'close') select(null); else if (d.a === 'edit') startEdit(m); else if (d.a === 'reset') change((q) => { delete q.edits[m.id]; });
 	});
 
-	// --- redarea: o pătrime = 0,6 s; list = [{ notes, ctx, len, id }], cele cu același `at` sună împreună ---
+	// --- redarea: o pătrime = 0,6 s. song = { notes: [{ on, dur, midi }], marks: [{ at, ids }], end }, în tici ---
 	let actx = null, timers = [], voices = [];
-	async function play(list) {
+	const single = ({ notes, ctx, len, id }) => { const P = SCORE.pitches(notes, ctx); return { notes: notes.flatMap((n, i) => P[i].map((p) => ({ on: n.on, dur: n.dur, midi: p.midi }))), marks: [{ at: 0, ids: [id] }], end: len || SCORE.endOf(notes) }; };
+	async function play(song) {
 		actx = actx || new (window.AudioContext || window.webkitAudioContext)();
 		if (actx.state === 'suspended') await actx.resume();
 		timers.forEach(clearTimeout); timers = []; voices.forEach((o) => { try { o.stop(); } catch (e) { /* s-a oprit deja */ } }); voices = [];
-		const Q = 0.6 / DIV, groups = [];
-		for (const c of list) { const g = groups[groups.length - 1]; if (g && c.at != null && g[0].at === c.at) g.push(c); else groups.push([c]); }
-		let t0 = actx.currentTime + 0.08;
-		for (const g of groups) {
-			for (const c of g) { const P = SCORE.pitches(c.notes, c.ctx); c.notes.forEach((n, i) => { for (const p of P[i]) {
-				const o = actx.createOscillator(), a = actx.createGain(), at = t0 + n.on * Q, d = Math.max(0.05, n.dur * Q * 0.92);
-				o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (p.midi - 69) / 12);
-				a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(0.2, at + 0.01); a.gain.setTargetAtTime(0, at + d - 0.04, 0.02);
-				o.connect(a).connect(actx.destination); o.start(at); o.stop(at + d + 0.1); voices.push(o);
-			} }); }
-			timers.push(setTimeout(() => { st.playing = g.map((c) => c.id); draw(); }, (t0 - actx.currentTime) * 1000));
-			t0 += Math.max(...g.map((c) => c.len || SCORE.endOf(c.notes))) * Q;
+		const Q = 0.6 / DIV, t0 = actx.currentTime + 0.08, later = (at, f) => timers.push(setTimeout(f, (t0 + at * Q - actx.currentTime) * 1000));
+		for (const n of song.notes) {
+			const o = actx.createOscillator(), a = actx.createGain(), at = t0 + n.on * Q, d = Math.max(0.05, n.dur * Q * 0.92);
+			o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n.midi - 69) / 12);
+			a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(0.2, at + 0.01); a.gain.setTargetAtTime(0, at + d - 0.04, 0.02);
+			o.connect(a).connect(actx.destination); o.start(at); o.stop(at + d + 0.1); voices.push(o);
 		}
-		timers.push(setTimeout(() => { st.playing = null; draw(); }, (t0 - actx.currentTime) * 1000));
+		for (const k of song.marks) later(k.at, () => { st.playing = k.ids; draw(); });
+		later(song.end, () => { st.playing = null; draw(); });
+	}
+	// pagina, cu notele legate sunând o singură dată; repetițiile se cântă doar în MIDI
+	function playPage() {
+		const s = st.score, cols = s.systems.flatMap((y) => y.cols.map((c) => ({ page: y.page, c }))), on = cols.map((x, i) => (x.page === st.doc.cur ? i : -1)).filter((i) => i >= 0);
+		if (!on.some((i) => cols[i].c.cells.some((m) => m && m.final))) return toast('Nicio măsură rezolvată pe pagină.');
+		const o = EXPORT.play(s, {}, [on[0], on[on.length - 1]]);
+		play({ notes: o.notes, marks: o.list.map((i, k) => ({ at: o.at[k], ids: cols[i].c.cells.filter((m) => m && m.final).map((m) => m.id) })), end: o.end });
 	}
 
 	// --- exportul ---
@@ -436,27 +464,60 @@
 	}
 	const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || '');
 	const pdf = async (f, k) => { const r = await fetch('/v2/pdf?pagina=' + k, { method: 'POST', body: f }); if (!r.ok) throw new Error((await r.json()).error); return { n: +r.headers.get('X-Pagini'), blob: await r.blob() }; };
+	// partitura de pe ecran se închide (salvată deja); întoarce numărul lucrării noi
+	function leave() {
+		for (const p of st.doc.pages) if (p.url && !p.test) URL.revokeObjectURL(p.url);
+		Object.assign(st, { doc: fresh(), sel: null, draft: null, undo: [], redo: [], img: null, resid: null, zoom: 0, split: false, home: false });
+		history.replaceState(null, '', '/partitura');
+		return ++st.job;
+	}
+	const readAll = async (job) => {
+		// (două pagini deodată: cât motorul citește una, următoarea se desenează)
+		const work = async () => { for (;;) { if (job !== st.job) return; const c = page(), p = c && c.state === 'asteapta' ? c : st.doc.pages.find((q) => q.state === 'asteapta'); if (!p) return; await readPage(p, job); } };
+		await Promise.all([work(), work()]);
+	};
+	async function openProject(id) {
+		busy('Deschid partitura…');
+		let d = null;
+		try { d = await store.load(id); } catch (e) { toast('Nu am putut deschide partitura: ' + e.message); }
+		busy('');
+		if (!d || !d.pages.length) { history.replaceState(null, '', '/partitura'); if (d) toast('Partitura salvată nu are nicio pagină.'); return recents(); }
+		const job = leave();
+		history.replaceState(null, '', '/partitura?proiect=' + id);
+		for (const p of d.pages) if (p.image) p.url = URL.createObjectURL(p.image);
+		st.doc = d;
+		await go(d.cur);
+		await readAll(job);
+	}
+	// partiturile salvate, cu cea mai nouă întâi
+	async function recents() {
+		let l = [];
+		try { l = await store.list(); } catch (e) { trouble(e); }
+		const when = (t) => new Date(t).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+		$('#recent').hidden = !l.length;
+		$('#recentList').innerHTML = l.map((p) => `<li><button data-open="${esc(p.id)}"><b>${esc(p.title)}</b><small>${p.n === 1 ? 'o pagină' : p.n + ' pagini'}${p.stats && p.stats.n ? ` · ${p.stats.ok} din ${p.stats.n} măsuri sigure` : ''}${p.stats && p.stats.read < p.n ? ` · ${p.n - p.stats.read} de citit` : ''} · ${when(p.saved)}</small></button><button data-del="${esc(p.id)}" aria-label="Șterge ${esc(p.title)}">×</button></li>`).join('');
+	}
 	async function openFiles(files) {
 		files = [...files];
-		if (!files.length || (Object.keys(st.doc.edits).length && !confirm('Deschizi altă partitură? Corecțiile făcute la cea de acum se pierd.'))) return;
-		const job = ++st.job;
-		for (const p of st.doc.pages) if (p.url) URL.revokeObjectURL(p.url);
-		Object.assign(st, { doc: fresh(), sel: null, draft: null, undo: [], redo: [], img: null, resid: null, zoom: 0, split: false });
-		history.replaceState(null, '', '/partitura');
+		if (!files.length) return;
+		const job = leave();
 		st.doc.title = (files[0].name || 'Partitură').replace(/\.[^.]+$/, '');
 		busy('Deschid fișierul…');
 		try {
 			for (const f of files) {
-				if (!isPdf(f)) { st.doc.pages.push({ state: 'asteapta', file: f, turn: 0 }); continue; }
+				if (!isPdf(f)) { st.doc.pages.push({ state: 'asteapta', file: f, f: files.indexOf(f), turn: 0 }); continue; }
 				const first = await pdf(f, 1);
 				if (job !== st.job) return;
-				for (let k = 1; k <= first.n; k++) st.doc.pages.push({ state: 'asteapta', file: f, no: k, blob: k === 1 ? first.blob : null, turn: 0 });
+				for (let k = 1; k <= first.n; k++) st.doc.pages.push({ state: 'asteapta', file: f, f: files.indexOf(f), no: k, blob: k === 1 ? first.blob : null, turn: 0 });
 			}
 		} catch (e) { busy(''); rebuild(); return toast('Nu am putut deschide fișierul: ' + e.message); }
-		busy(''); rebuild();
-		// (două pagini deodată: cât motorul citește una, următoarea se desenează)
-		const work = async () => { for (;;) { if (job !== st.job) return; const c = page(), p = c && c.state === 'asteapta' ? c : st.doc.pages.find((q) => q.state === 'asteapta'); if (!p) return; await readPage(p, job); } };
-		await Promise.all([work(), work()]);
+		busy('');
+		st.doc.files = files.length;
+		store.create(st.doc, files).catch(trouble);
+		if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+		history.replaceState(null, '', '/partitura?proiect=' + st.doc.id);
+		rebuild(); st.doc.pages.forEach(savePage); save();
+		await readAll(job);
 	}
 	async function readPage(p, job) {
 		p.state = 'citesc'; paint();
@@ -470,12 +531,14 @@
 			if (R.staves.length && Math.abs(R.calib.staffAngDeg) > 0.2) { g = pose(base, p.turn, R.calib.staffAngDeg); R = await read(g); }
 			if (!live()) return;
 			if (R.brain && R.brain.error) throw new Error('verificarea ritmului: ' + R.brain.error);
-			p.url = URL.createObjectURL(await new Promise((ok) => g.canvas.toBlob(ok, 'image/jpeg', 0.9)));
+			if (p.url) URL.revokeObjectURL(p.url);
+			p.image = await new Promise((ok) => g.canvas.toBlob(ok, 'image/jpeg', 0.9)); p.url = URL.createObjectURL(p.image);
 			p.R = R; p.state = R.staves.length ? 'gata' : 'gol'; p.carry = null;
 			await settle(live);
 			if (!live()) return;
 		} catch (e) { if (!live()) return; p.state = 'eroare'; p.error = 'Nu am putut citi pagina: ' + e.message; }
 		if (p === page()) await go(st.doc.cur); else rebuild();
+		savePage(p); save();
 	}
 	async function go(k) {
 		st.doc.cur = k;
@@ -485,8 +548,7 @@
 		rebuild();
 	}
 	async function load(key) {
-		const job = ++st.job;
-		Object.assign(st, { doc: fresh(), sel: null, draft: null, undo: [], redo: [], img: null, resid: null, zoom: 0 });
+		const job = leave();
 		history.replaceState(null, '', `/v2.html?pagina=${encodeURIComponent(key)}&motor=v2`);
 		st.doc.title = key; const p = { state: 'citesc', test: true, url: `/api/muscima/${encodeURIComponent(key)}/image.png` }; st.doc.pages = [p];
 		rebuild();
@@ -499,13 +561,24 @@
 	$('#pick').onclick = $('#pick2').onclick = () => $('#file').click();
 	$('#file').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; openFiles(f); };
 	$('#pages').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.sel = null; go(+b.dataset.p); } };
+	$('#home').onclick = async () => { st.home = !st.home; if (st.home) { select(null); await recents(); } paint(); };
+	$('#recentList').onclick = async (e) => {
+		const b = e.target.closest('button');
+		if (!b) return;
+		if (b.dataset.open) { if (b.dataset.open === st.doc.id) { st.home = false; return paint(); } return openProject(b.dataset.open); }
+		const name = b.closest('li').querySelector('b').textContent;
+		if (!confirm(`Ștergi „${name}” din browserul acesta, cu toate corecțiile ei? Nu se mai poate recupera.`)) return;
+		if (b.dataset.del === st.doc.id) { leave(); rebuild(); }
+		await store.remove(b.dataset.del).catch(trouble);
+		recents();
+	};
 	$('#undo').onclick = () => travel(st.undo, st.redo);
 	$('#redo').onclick = () => travel(st.redo, st.undo);
 	$('#next').onclick = () => step(1);
 	$('#xXml').onclick = () => exportAs('xml');
 	$('#xMid').onclick = () => exportAs('mid');
-	$('#play').onclick = () => { const l = st.score.systems.flatMap((s, si) => (s.page !== st.doc.cur ? [] : s.cols.flatMap((c, ci) => c.cells.filter((m) => m && m.final).map((m) => ({ notes: m.final, ctx: m.ctx, len: m.T, id: m.id, at: si + ':' + ci }))))); if (l.length) play(l); else toast('Nicio măsură rezolvată pe pagină.'); };
-	$('#turn').onclick = async () => { const p = page(); if (!p || !p.file) return; p.turn = (p.turn + 1) % 4; p.R = null; st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; await readPage(p, st.job); };
+	$('#play').onclick = playPage;
+	$('#turn').onclick = async () => { const p = page(); if (!p || !p.file) return; p.turn = (p.turn + 1) % 4; p.R = null; p.state = 'asteapta'; savePage(p); st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; await readPage(p, st.job); };
 	$('#zi').onclick = () => zoomBy(1.5);
 	$('#zo').onclick = () => zoomBy(1 / 1.5);
 	$('#zf').onclick = () => { st.zoom = fitZoom(); applyZoom(); };
@@ -519,7 +592,7 @@
 	window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); });
 	window.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('over'); openFiles(e.dataTransfer.files); });
 	window.addEventListener('paste', (e) => openFiles(e.clipboardData.files));
-	window.addEventListener('beforeunload', (e) => { if (Object.keys(st.doc.edits).length) e.preventDefault(); });
+	window.addEventListener('beforeunload', (e) => { if (st.doc.id && (store.busy() || store.error())) e.preventDefault(); });
 	window.addEventListener('keydown', (e) => {
 		if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
 		const m = st.sel && st.score.byId.get(st.sel);
@@ -531,7 +604,7 @@
 	});
 	fetch('/api/muscima?toate=1').then((r) => r.json()).then((list) => { const sel = $('#page'); sel.add(new Option('pagini de test', '')); for (const p of list) sel.add(new Option(p.key, p.key)); sel.hidden = !list.length; }).catch(() => {});
 	window.IDSRv2 = st;
-	const key = new URLSearchParams(location.search).get('pagina');
+	const ask = new URLSearchParams(location.search), key = ask.get('pagina'), project = ask.get('proiect');
 	rebuild();
-	if (key) load(key);
+	if (key) load(key); else if (project) openProject(project); else recents();
 })();

@@ -330,6 +330,7 @@ std::vector<BarSign> readBars(const Page& P, const std::vector<int>& lab, int nc
 std::vector<Tuplet> readTuplets(const Page& P, const std::vector<int>& lab, int nc, const std::vector<int>& stemSt, const std::vector<int>& group);
 char restShape(const Page& P, int k, const std::vector<int>& px, double* e = nullptr); // desenul unei pauze
 void readPreambles(Page& P); // cheile, armurile, cifrele metrului
+void discard(Page& P, const Mask& out, Mask drop);
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 // scriitorul de JSON
