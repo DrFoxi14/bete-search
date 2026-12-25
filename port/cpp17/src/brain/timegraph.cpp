@@ -15,7 +15,6 @@
 #include <array>
 #include <cmath>
 #include <functional>
-#include <unordered_map>
 
 namespace brain {
 
@@ -143,7 +142,7 @@ void TimeGraph::settle(const State& s, size_t p, int64_t T, double c, const Emit
 
 void TimeGraph::close(const State& s, int64_t T, double c, const Emit& emit) const {
 	const size_t M = n.size();
-	State q; q.begun = true; q.cols = s.cols - 1; q.group = s.group;
+	State q; q.begun = true; q.cols = s.cols - 1; q.group = s.group; q.trace = s.trace; q.at = s.at;
 	int64_t t = 0;
 	if (s.begun) { t = T; for (const Pend& x : s.pend) t = std::min(t, x.end); }
 	int left = s.begun ? 0 : -1; // vocile care pleacă de aici: câte au ajuns (la începutul măsurii, oricâte)
@@ -155,6 +154,7 @@ void TimeGraph::close(const State& s, int64_t T, double c, const Emit& emit) con
 	for (const Item& e : s.item) {
 		if (e.col) { q.item.push_back(e); q.item.back().col--; continue; }
 		if (t + e.d > T) return;
+		if (q.trace) q.at.push_back({e.i, t});
 		(n[e.i].note ? note : rest) = true;
 		const auto x = std::find_if(E.begin(), E.end(), [&](const Edge& y) { return y.note && n[e.i].note && y.end == t + e.d && (y.dir == e.dir || rel[y.i * M + e.i].col == 0); });
 		if (x == E.end()) E.push_back({t + e.d, e.i, e.dir, 1, n[e.i].note}); else x->many++;
@@ -209,22 +209,26 @@ std::string TimeGraph::key(const State& s) {
 	return k;
 }
 
-double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T) const {
+double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, std::vector<int64_t>* at) const {
 	bool notes = false;
 	for (size_t i = 0; i < n.size(); i++) notes = notes || (d[i] > 0 && n[i].note);
 	if (!notes) return -1;
-	std::unordered_map<std::string, std::pair<State, double>> now{{"", {State(), 0}}}, next;
+	std::map<std::string, std::pair<State, double>> now, next;
+	now[""] = {State(), 0};
+	now[""].first.trace = at != nullptr;
 	for (size_t p = 0; p < n.size(); p++) {
 		next.clear();
 		for (const auto& s : now) add(s.second.first, p, d[ord[p]], dir[ord[p]], T, [&](const State& q, double c) {
-			const auto f = next.emplace(key(q), std::make_pair(q, s.second.second + c));
-			if (!f.second) f.first->second.second = std::min(f.first->second.second, s.second.second + c);
+			const double z = s.second.second + c;
+			const auto f = next.emplace(key(q), std::make_pair(q, z));
+			if (!f.second && z < f.first->second.second) f.first->second = {q, z};
 		});
 		now.swap(next);
 	}
-	double best = -1;
-	for (const auto& s : now) if (done(s.second.first, T) && (best < 0 || s.second.second < best)) best = s.second.second;
-	return best;
+	const std::pair<State, double>* best = nullptr;
+	for (const auto& s : now) if (done(s.second.first, T) && (!best || s.second.second < best->second)) best = &s.second;
+	if (best && at) { at->assign(n.size(), 0); for (const auto& x : best->first.at) (*at)[x.first] = x.second; }
+	return best ? best->second : -1;
 }
 
 int64_t ticks(const Rat& d) { return 1024 % d.den() ? -1 : d.num() * (1024 / d.den()); }

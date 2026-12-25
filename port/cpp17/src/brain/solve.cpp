@@ -43,6 +43,7 @@
 #include <future>
 #include <map>
 #include <set>
+#include <thread>
 #include <string>
 
 #include "brain.hpp"
@@ -1037,7 +1038,7 @@ static Out runWith(const In& in0, const Meter& meter) {
 // singure. Aceeași formă de pauză are aceeași durată pe toată pagina, oricare ar fi metrul fiecărui rând: întâi, pentru
 // fiecare grupă, durata al cărei șir de metre e detașat cel mai ieftin; apoi șirul, cu duratele hotărâte. Pe segmentele
 // lui, pagina se rezolvă din nou, cu metrul lor
-Out run(const In& in, const Meter& meter) {
+static Out solvePage(const In& in, const Meter& meter, std::map<int, Rat>& guess) {
 	Out o = runWith(in, meter);
 	if (meter.known || o.meter.known || !in.hasSynth || o.measures.empty()) return o;
 	constexpr double CAP = 2, SWITCH = 4, DETACH = 4, CLEAN = 0.75;
@@ -1082,6 +1083,10 @@ Out run(const In& in, const Meter& meter) {
 	}
 	if (!rest.empty()) all();
 	path(E);
+	for (size_t i = 0; i < N; i++) guess[o.measures[ord[i]].id] = Rat::of(4 * std7[pick[i]].first, std7[pick[i]].second);
+	for (size_t q = 0; q < Q; q++) { double e = 0; for (size_t i = 0; i < N; i++) e += E(i, q); o.rank.push_back({std7[q], e}); }
+	std::stable_sort(o.rank.begin(), o.rank.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+	o.meter.rest = rest;
 	struct Seg { size_t a, b, q; std::vector<int> own; };
 	std::vector<Seg> segs;
 	for (size_t a = 0, b; a < N; a = b) {
@@ -1123,6 +1128,35 @@ Out run(const In& in, const Meter& meter) {
 	}
 	std::sort(W.witnesses.begin(), W.witnesses.end());
 	W.witnesses.erase(std::unique(W.witnesses.begin(), W.witnesses.end()), W.witnesses.end());
+	return o;
+}
+
+Out run(const In& in, const Meter& meter) {
+	std::map<int, Rat> guess;
+	Out o = solvePage(in, meter, guess);
+	if (!in.propose || !in.hasSynth) return o;
+	// (durata fiecărei măsuri: metrul scris ori dedus; altfel cea a drumului cel mai ieftin al paginii, marcată presupusă)
+	std::map<int, Rat> ask;
+	std::set<int> assumed;
+	for (const Measure& m : o.measures) {
+		if (const Rat* t = measureT(o.meter, m)) { ask[m.id] = *t; continue; }
+		const auto g = guess.find(m.id);
+		const Rat* near = nullptr;
+		for (const auto& s : o.meter.segments) if (!near || s.staff == m.staff) near = &s.T;
+		if (g != guess.end()) ask[m.id] = g->second; else if (near) ask[m.id] = *near; else if (!guess.empty()) ask[m.id] = guess.begin()->second; else continue;
+		assumed.insert(m.id);
+	}
+	// (fiecare măsură e independentă: câte un fir pentru fiecare a k-a măsură, adunate în ordinea măsurilor)
+	const size_t C = std::max(2u, std::min(8u, std::thread::hardware_concurrency()));
+	std::vector<std::map<int, Rat>> part(C);
+	{ size_t k = 0; for (const auto& a : ask) part[k++ % C].insert(a); }
+	std::vector<std::future<std::vector<Proposal>>> job;
+	for (const auto& a : part) job.push_back(std::async(std::launch::async, [&in, &o, &a] { Out c = o; detail::synthesis(in, c, &a); return c.proposals; }));
+	std::vector<Proposal> all;
+	for (auto& j : job) for (const Proposal& p : j.get()) all.push_back(p);
+	std::sort(all.begin(), all.end(), [](const Proposal& a, const Proposal& b) { return a.measure < b.measure; });
+	o.proposals = all;
+	for (Proposal& p : o.proposals) p.assumed = assumed.count(p.measure) > 0;
 	return o;
 }
 

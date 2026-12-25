@@ -23,9 +23,10 @@
      GET  /v2/:cheie.json         engine2 (motorul nou, engine2/) pe pagina V1: obiectele reconstruite + cerneala reziduală
                                   + contractul G și verdictele Stratului 4 (idsr-app --brain, cu metrul scris al paginii)
                                   (app/web/v2.html, deschisă și cu /?pagina=W-27&motor=v2)
-     POST /v2/citire              partitura utilizatorului (/partitura): linia JSON {"width":W,"height":H} + W·H octeți gray8
-                                  → JSON-ul engine2 (fără verdicte: metrul îl spune omul)
-     POST /v2/metru               {"meter":"4/4","relations":G} → verdictele Stratului 4 cu metrul ales de om
+     POST /v2/citire              partitura utilizatorului (/partitura): linia JSON {"width":W,"height":H,"meter":"auto"|"n/d"?}
+                                  + W·H octeți gray8 → JSON-ul engine2; cu "meter", și citirea Stratului 4 (cheia "brain":
+                                  verdictele, metrul dedus, cele mai bune trei citiri ale fiecărei măsuri nedovedite)
+     POST /v2/metru               {"meter":"4/4"|null,"relations":G} → aceeași citire a Stratului 4 (null: metrul dedus)
      POST /v2/pdf?pagina=k        corpul = un PDF → pagina k ca PNG gri (antetul X-Pagini = câte are); app/server/import.js
      POST /v2/imagine             corpul = o imagine pe care browserul nu o deschide (HEIC, TIFF…) → PNG
                                   (nimic din partitura utilizatorului nu se păstrează pe server)
@@ -258,12 +259,16 @@ async function userScore(req, res, what, url) {
 			const W = h && h.width, H = h && h.height;
 			if (!Number.isInteger(W) || !Number.isInteger(H) || W < 8 || H < 8 || W * H > MAX_PIXELS || body.length - nl - 1 !== W * H) return sendJSON(res, 400, { error: 'aștept o linie JSON {"width","height"} urmată de width·height octeți gri' });
 			engine2.ensure();
-			return sendCompact(req, res, await withSlot(() => engine2.run(W, H, body.subarray(nl + 1), 'gray8')));
+			if (h.meter != null && h.meter !== 'auto' && !METER.test(h.meter)) return sendJSON(res, 400, { error: 'meter trebuie să fie "n/d", "auto" sau absent' });
+			return sendCompact(req, res, await withSlot(async () => {
+				const buf = await engine2.run(W, H, body.subarray(nl + 1), 'gray8');
+				return h.meter ? engine2.withBrain(buf, h.meter === 'auto' ? null : h.meter) : buf;
+			}));
 		}
 		if (what === 'metru') {
 			let q = null;
 			try { q = JSON.parse(body.toString('utf8')); } catch (e) { /* refuzat mai jos */ }
-			if (!q || !METER.test(q.meter) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d","relations":{…}}' });
+			if (!q || !(q.meter === null || METER.test(q.meter)) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d" sau null,"relations":{…}}' });
 			return sendCompact(req, res, Buffer.from(JSON.stringify(await withSlot(() => engine2.brain(q.relations, q.meter)))));
 		}
 		if (what === 'pdf') {

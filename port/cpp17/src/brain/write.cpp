@@ -1,5 +1,6 @@
 // IDSR · port C++17 · STRATUL 4 — scrierea ieșirii ("brain"). Toate duratele sunt fracții exacte în pătrimi, ca șiruri
 // "n" sau "n/d"; numărările (citiri, soluții) sunt naturali zecimali, ca șiruri (pot depăși 2^53).
+#include <cmath>
 #include <string>
 
 #include "brain.hpp"
@@ -83,6 +84,32 @@ void write(io::JW& j, const Out& o) {
 	}
 	j.endObj();
 
+	if (!o.rank.empty() && !o.proposals.empty()) {
+		j.key("meterRank"); j.beginArr();
+		for (const auto& r : o.rank) { j.beginObj(); j.ks("text", std::to_string(r.first.first) + "/" + std::to_string(r.first.second)); j.key("cost"); j.num(std::round(100 * r.second) / 100); j.endObj(); }
+		j.endArr();
+	}
+	if (!o.proposals.empty()) { // (produs) citirile propuse omului: niciuna nu e o afirmație
+		j.key("proposals"); j.beginArr();
+		for (const auto& p : o.proposals) {
+			j.beginObj(); j.ki("measure", p.measure); j.ks("T", p.T.str()); j.kb("assumed", p.assumed);
+			j.key("options"); j.beginArr();
+			for (const auto& x : p.options) {
+				j.beginObj(); j.key("cost"); j.num(std::round(100 * x.cost) / 100);
+				j.key("dropped"); ints(j, x.dropped);
+				j.key("notes"); j.beginArr();
+				for (const auto& n : x.notes) {
+					j.beginObj(); idOrNull(j, "event", n.event); idOrNull(j, "stem", n.stem); j.key("heads"); ints(j, n.heads);
+					j.kb("rest", n.rest); if (n.unread) j.kb("unread", true);
+					j.ks("duration", n.dur.str()); j.ks("on", n.on.str()); j.ks("dir", n.dir == 1 ? "sus" : n.dir == 2 ? "jos" : ""); j.key("u"); j.num(n.u);
+					j.endObj();
+				}
+				j.endArr(); j.endObj();
+			}
+			j.endArr(); j.endObj();
+		}
+		j.endArr();
+	}
 	j.key("measures"); j.beginArr();
 	for (const auto& m : o.measures) {
 		j.beginObj();

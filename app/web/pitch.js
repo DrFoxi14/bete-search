@@ -4,7 +4,9 @@
 (function (root) {
 	const SHARPS = [3, 0, 4, 1, 5, 2, 6]; // fa do sol re la mi si, ca trepte (do = 0)
 	const NAMES = ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'], SEMI = [0, 2, 4, 5, 7, 9, 11];
-	const SIGN = { diez: 1, bemol: -1, becar: 0 };
+	const SIGN = { diez: 1, bemol: -1, becar: 0, 'dublu-diez': 2, 'dublu-bemol': -2 };
+	// cheia → treapta liniei de sus (7 · octava + treapta): sol, sol cu octava jos (tenor vocal), fa, do pe linia 3 / 4 / 1
+	const TOP = { sol: 38, sol8: 31, fa: 26, do3: 32, do4: 30, do1: 36 };
 	// contextul fiecărui portativ: { clef, fifths, sure }
 	function contexts(relations) {
 		const st = relations.staves, read = st.filter((s) => s.fifths != null).map((s) => s.fifths);
@@ -16,13 +18,13 @@
 	function measure(ctx, heads) {
 		const acc = new Map(), doubt = new Set(); // (doubt: trepte cu o alterație văzută, dar necitită; after = treapta notei respinse chiar dinaintea capului: putea fi alterația lui)
 		return heads.map((h) => {
-			const k = (ctx.clef === 'fa' ? 26 : 38) - Math.round(2 * h.pos), step = ((k % 7) + 7) % 7, oct = Math.floor(k / 7);
+			const k = (TOP[ctx.clef] || TOP.sol) - Math.round(2 * h.pos), step = ((k % 7) + 7) % 7, oct = Math.floor(k / 7);
 			if (h.sign === 'necitit' || (h.after != null && Math.abs(h.after - h.pos) <= 0.5)) doubt.add(k);
 			else if (h.sign) { acc.set(k, SIGN[h.sign]); doubt.delete(k); }
 			const alter = acc.has(k) ? acc.get(k) : keyAlter(ctx.fifths || 0, step);
-			return { midi: 12 * (oct + 1) + SEMI[step] + alter, step, alter, oct, name: NAMES[step] + (alter > 0 ? '♯' : alter < 0 ? '♭' : ''), sure: ctx.sure && !doubt.has(k) };
+			return { midi: 12 * (oct + 1) + SEMI[step] + alter, step, alter, oct, name: NAMES[step] + ({ 1: '♯', 2: '𝄪', '-1': '♭', '-2': '𝄫' }[alter] || ''), sure: ctx.sure && !doubt.has(k) };
 		});
 	}
-	const api = { contexts, measure };
+	const api = { contexts, measure, keyAlter, TOP, SIGN };
 	if (typeof module !== 'undefined') module.exports = api; else root.PITCH = api;
 })(this);

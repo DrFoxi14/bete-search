@@ -164,6 +164,7 @@ struct In {
 	std::vector<IUnexplained> unexplained;   // G.unexplained, apoi G.residual, apoi G.disagree
 	std::vector<IGroup> groups, compound;    // (M3) G.groups, G.compound
 	std::vector<IColumn> columns;            // (M3) G.columns
+	bool propose = false;                    // (produs) cererea vrea și propunerile
 	bool strict = false;                     // (engine2) G.strict: producătorul cere doar citiri unice — un „ambiguu” devine incomplet (b5)
 };
 // citire STRICTĂ: o cheie lipsă, un tip greșit, un id necunoscut sau o legătură nesimetrică (cap ↔ tijă) = eroare
@@ -319,7 +320,14 @@ struct Column {
 	std::vector<std::string> excluded;         // per măsură: de ce e scoasă (verdictul ei, „fără-măsură”), "" = comparată
 	std::vector<Rat> common;                   // intersecția totalurilor măsurilor comparate
 };
+// (produs) propunerile pentru om, cerute explicit (In::propose): cele mai ieftine citiri valide ale fiecărei măsuri
+// neafirmate, fiecare semn cu durata și momentul lui; pentru o măsură afirmată, citirea ei cu momentele. Nu sunt afirmații
+struct ProposalNote { int event = -1, stem = -1; std::vector<int> heads; bool rest = false, unread = false; Rat dur, on; int dir = 0; double u = 0; }; // unread: cerneală necitită luată drept pauză
+struct ProposalOption { double cost = 0; std::vector<ProposalNote> notes; std::vector<int> dropped; }; // dropped: evenimentele citite pe care varianta nu le ia drept note
+struct Proposal { int measure = -1; Rat T; bool assumed = false; std::vector<ProposalOption> options; }; // assumed: metrul măsurii e presupus, nu scris ori dedus
 struct Out {
+	std::vector<Proposal> proposals;
+	std::vector<std::pair<std::pair<int, int>, double>> rank; // (fără metru dat) metrele standard și energia paginii sub fiecare
 	Meter meter;
 	std::vector<Measure> measures;
 	std::vector<Event> events;
@@ -340,7 +348,8 @@ void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
-void synthesis(const In& in, Out& o);
+// cu `ask` (măsura → durata ei) nu hotărăște nimic: scrie doar propunerile (Out::proposals)
+void synthesis(const In& in, Out& o, const std::map<int, Rat>* ask = nullptr);
 // (timegraph.cpp) graful de timp: evenimentele cu durate date, fiecare pe un lanț complet 0 → T, în ordinea coloanelor
 struct TimeNode { double u = 0; bool note = false; int stem = -1, part = 0; std::vector<int> heads; }; // part: bucata măsurii (anacruza și finalul)
 struct TimeFacts {
@@ -360,7 +369,7 @@ public:
 	struct Pend { int64_t end; int f; bool ok, need; };         // f: vocile care se termină aici; ok: lanțul are deja o notă; need: o pauză încă fără notă
 	struct Group { int g; int64_t end; bool rest; };            // end: capătul ultimei note a grupei (−1: a trecut); rest: acolo a început o pauză
 	struct Item { size_t i; int64_t d; int dir, col; };
-	struct State { bool begun = false; int cols = 0; std::vector<Pend> pend; std::vector<Group> group; std::vector<Item> item; };
+	struct State { bool begun = false; int cols = 0; std::vector<Pend> pend; std::vector<Group> group; std::vector<Item> item; bool trace = false; std::vector<std::pair<size_t, int64_t>> at; }; // at: (doar cu trace) momentele semnelor așezate
 	using Emit = std::function<void(const State&, double)>;     // starea următoare și energia structurii adăugată
 
 	TimeGraph(const TimeFacts& F, std::vector<TimeNode> n, bool mirror = false);
@@ -370,8 +379,8 @@ public:
 	static bool done(const State& s, int64_t T);
 	static std::string key(const State& s);
 	// < 0 = nicio așezare validă; altfel energia structurii: FORK pentru fiecare voce nescrisă + decalajele capetelor
-	// socotite simultane; d = duratele nodurilor (0 = absent), dir = sensurile tijelor
-	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T) const;
+	// socotite simultane; d = duratele nodurilor (0 = absent), dir = sensurile tijelor; at: momentele semnelor în ea
+	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, std::vector<int64_t>* at = nullptr) const;
 private:
 	struct Rel { double col = -1, anti = -1; bool tied = false, twice = false, second = false, loose = false; };
 	void settle(const State& s, size_t p, int64_t T, double c, const Emit& emit) const; // închide coloanele în care nu mai poate intra nimic

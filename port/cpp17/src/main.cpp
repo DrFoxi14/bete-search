@@ -25,7 +25,7 @@
 //
 //   idsr --brain
 //     Stratul 4 singur, pe un G dat din afară (teste izolate de Straturile 1–3). stdin: o linie JSON pe cerere,
-//     {"id":…, "meter":"n/d"|null, "relations":{…G, contractul nucleului…}}; stdout: {"id":…,"ok":true,"brain":{…}} sau
+//     {"id":…, "meter":"n/d"|null, "relations":{…G, contractul nucleului…}[,"propose":true]}; stdout: {"id":…,"ok":true,"brain":{…}} sau
 //     {"id":…,"ok":false,"error":"…"} (o linie greșită nu oprește lotul). G poate avea, opțional, "tuplets":
 //     [{"stems":[…],"p":p,"q":q}] — tupletele explicite (p în timpul lui q), pe care Stratul 3 nu le dă încă.
 //
@@ -333,7 +333,10 @@ int brainOnly() {
 			const brain::Meter meter = brain::parseMeter(q.get("meter"));
 			const io::JV* G = q.get("relations");
 			if (!G) throw std::runtime_error("cererea: lipsește \"relations\" (G, contractul nucleului)");
-			const brain::Out o = brain::run(brain::fromJSON(*G), meter);
+			brain::In in = brain::fromJSON(*G);
+			const auto* pr = q.get("propose");
+			in.propose = pr && pr->kind == io::JV::Bool && pr->b;
+			const brain::Out o = brain::run(in, meter);
 			j.beginObj(); writeId(j, id); j.kb("ok", true);
 			j.key("brain"); brain::write(j, o);
 			j.endObj();

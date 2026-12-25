@@ -15,7 +15,9 @@
       randat element cu element, inclusiv pe o pagină „niciun-portativ”; (M3) paginile multi-portativ P10 (pian, paranteză,
       cap în golul dintre portative): sistemele, coloanele cu proveniența și verificarea lor, granița compusă,
       bară-sau-paranteză, portativ-ambiguu, cheile provizorii, chunk-ul SYST — fără nicio eroare în consolă;
-   7. oprește serverul curat (SIGTERM → ieșire 0).
+   7. produsul (/partitura): PDF de trei pagini fără metru injectat, variantele unei măsuri portocalii, un click, înapoi,
+      MusicXML și MIDI (modelul și exportul singure: test/produs.js);
+   8. oprește serverul curat (SIGTERM → ieșire 0).
    Rulare: node test/app-e2e.js [--no-browser] */
 'use strict';
 const { spawn, spawnSync } = require('child_process');
@@ -45,6 +47,23 @@ function cppDecode(bytes) {
 }
 const post = (base, header, pixels) => fetch(base + 'api/reconstruct', { method: 'POST', body: Buffer.concat([Buffer.from(JSON.stringify(header) + '\n'), pixels || Buffer.alloc(0)]) });
 
+// un PDF cu câte o imagine gri pe pagină
+function pdfOf(pages) {
+	const obj = [null, '<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] >>`];
+	for (const { w, h, gray } of pages) {
+		const n = obj.length, paint = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+		obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${n + 1} 0 R /Resources << /XObject << /I ${n + 2} 0 R >> >> >>`, `<< /Length ${paint.length} >>\nstream\n${paint}\nendstream`,
+			Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Length ${w * h} >>\nstream\n`), gray, Buffer.from('\nendstream')]));
+	}
+	const out = [Buffer.from('%PDF-1.4\n')], at = [0];
+	let len = out[0].length;
+	for (let i = 1; i < obj.length; i++) { const b = Buffer.concat([Buffer.from(`${i} 0 obj\n`), Buffer.from(obj[i]), Buffer.from('\nendobj\n')]); at.push(len); out.push(b); len += b.length; }
+	out.push(Buffer.from(`xref\n0 ${obj.length}\n0000000000 65535 f \n${at.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${len}\n%%EOF\n`));
+	return Buffer.concat(out);
+}
+const grayOf = (cfg) => { const d = SCN.build('SINT-e2e', 'e2e', cfg); return { w: d.w, h: d.h, gray: Buffer.from(Array.from(d.gray, (v) => Math.round(v * 255))) }; };
+const threePages = () => { const l = Object.values(SCN.SYNTH).map((x) => grayOf(x.cfg)); return pdfOf([l[0], l[1], l[0]]); };
+
 async function startServer() {
 	const child = spawn(process.execPath, [path.join(ROOT, 'app/server/server.js'), '--port=0'], { stdio: ['ignore', 'pipe', 'pipe'] });
 	let out = '';
@@ -71,6 +90,11 @@ async function api(base) {
 		const b = await (await up('metru', JSON.stringify({ meter: '4/4', relations: R.relations }))).json();
 		ok(b.meter === '4/4' && Array.isArray(b.measures) && Array.isArray(b.events), 'v2/metru: verdictele măsurilor');
 		ok((await up('citire', 'x')).status === 400 && (await up('metru', '{"meter":"4","relations":{}}')).status === 400, 'v2: cereri greșite → 400');
+		ok((await (await up('citire', Buffer.concat([Buffer.from(JSON.stringify({ width: d.w, height: d.h, meter: 'auto' }) + '\n'), g]))).json()).brain.measures.every((m) => Array.isArray(m.options)), 'v2/citire cu "auto": verdictele și propunerile, fără metru injectat');
+		ok((await up('metru', JSON.stringify({ meter: null, relations: R.relations }))).status === 200, 'v2/metru: null = metrul dedus');
+		const pdf = threePages();
+		for (const k of [1, 3]) { const q = await up('pdf?pagina=' + k, pdf); ok(q.status === 200 && q.headers.get('x-pagini') === '3' && Buffer.from(await q.arrayBuffer()).readUInt32BE(0) === 0x89504e47, 'v2/pdf: pagina ' + k + ' din 3'); }
+		ok((await up('pdf?pagina=4', pdf)).status === 422, 'v2/pdf: pagina 4 din 3 → 422');
 		ok((await up('pdf', 'nu e pdf')).status === 422 && (await up('imagine', 'nu e imagine')).status === 422, 'v2: fișiere necunoscute → 422');
 		ok((await fetch(base + 'v2/citire')).status === 405 && (await fetch(base + 'partitura')).status === 200, 'v2: GET refuzat; pagina /partitura există');
 	}
@@ -439,6 +463,42 @@ async function browser(base) {
 		})()`);
 		ok(nst.staves === 0 && /niciun-portativ/.test(nst.signal) && nst.data > 0 && nst.drawn === nst.data, 'S1 pe o pagină „niciun-portativ” ' + JSON.stringify(nst));
 		await ev(`(() => { for (const id of ['#chkS1Lines', '#chkS1Graph']) if (document.querySelector(id).checked) document.querySelector(id).click(); IDSRApp.setMode('over'); })()`);
+		// produsul (/partitura): un PDF de trei pagini, fără niciun metru spus → citire pe rând, un click, înapoi, export
+		await send('Page.navigate', { url: base + 'partitura' });
+		for (let i = 0; i < 100; i++) { await sleep(50); if (await ev(`document.readyState === 'complete' && !!window.IDSRv2`)) break; }
+		const pr = await ev(`(async () => {
+			const $ = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+			const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob('${threePages().toString('base64')}'), (c) => c.charCodeAt(0))], 'trei pagini.pdf', { type: 'application/pdf' }));
+			$('#file').files = t.files; $('#file').dispatchEvent(new Event('change'));
+			for (let i = 0; i < 600 && !(IDSRv2.doc.pages.length === 3 && IDSRv2.doc.pages.every((p) => !['asteapta', 'citesc'].includes(p.state))); i++) await wait(50);
+			await wait(300);
+			out.states = IDSRv2.doc.pages.map((p) => p.state + (p.error || '')).join(); out.tabs = document.querySelectorAll('#pages button').length; out.bar = $('#bar').hidden;
+			$('#xXml').click(); out.refused = /cheie/i.test($('#toast').textContent);
+			const set = (f, v) => { const s = $('[data-f="' + f + '"]'); if (!s) { $('[data-open]').click(); return set(f, v); } s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); };
+			set('clef:0', 'sol'); set('key:*', '0');
+			const open = IDSRv2.score.measures.find((m) => m.status === 'deschis' && m.options.length > 1), state = () => IDSRv2.score.byId.get(open.id).status;
+			out.open = !!open;
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' })); await wait(300);
+			for (let i = 0; i < 20 && IDSRv2.sel !== open.id; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n' })); await wait(300); }
+			out.cards = document.querySelectorAll('#side .card svg').length; out.play = document.querySelectorAll('#side [data-play]').length;
+			$('#side [data-pick="1"]').click(); out.picked = state();
+			$('#undo').click(); out.undone = state(); $('#redo').click(); out.redone = state();
+			const got = [], ob = URL.createObjectURL; let last; URL.createObjectURL = (b) => { last = b; return ob.call(URL, b); };
+			const oc = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { got.push([this.download, last]); };
+			$('#expP').checked = true; $('#xXml').click(); $('#xMid').click();
+			HTMLAnchorElement.prototype.click = oc; URL.createObjectURL = ob;
+			out.names = got.map((g) => g[0]).join(); out.xml = got[0] ? await got[0][1].text() : ''; out.mid = got[1] ? [...new Uint8Array(await got[1][1].arrayBuffer())].slice(0, 4).join() : '';
+			document.querySelectorAll('#pages button')[2].click(); await wait(400); out.cur = IDSRv2.doc.cur; out.drawn = $('#cv').width > 100;
+			IDSRv2.doc.edits = {};
+			return out;
+		})()`);
+		const xc = require('./musicxml-check.js').check(pr.xml);
+		ok(pr.states === 'gata,gata,gata' && pr.tabs === 3 && pr.bar, 'produs: trei pagini citite ' + pr.states);
+		ok(pr.refused, 'produs: fără cheie, exportul cere cheia');
+		ok(pr.open && pr.cards >= 2 && pr.play >= 2, `produs: portocalia arată variantele (${pr.cards}) cu redare`);
+		ok(pr.picked === 'verificat' && pr.undone === 'deschis' && pr.redone === 'verificat', `produs: un click, înapoi, înainte (${pr.picked}, ${pr.undone}, ${pr.redone})`);
+		ok(pr.names === 'trei pagini.musicxml,trei pagini.mid' && !xc.errors.length && xc.notes.length > 0 && pr.mid === '77,84,104,100', `produs: MusicXML și MIDI descărcate (${pr.names}; ${xc.errors.slice(0, 2).join(' | ')}; ${xc.notes.length} note)`);
+		ok(pr.cur === 2 && pr.drawn, 'produs: navigarea la pagina 3');
 		ok(logs.length === 0, 'browser: erori în consolă: ' + logs.join(' | '));
 	} catch (e) {
 		ok(false, 'browser: ' + e.message);

@@ -43,33 +43,60 @@ function run(width, height, pixels, format = 'rgba8', { timeoutMs = 60000 } = {}
 	});
 }
 
-// Stratul 4 (port/cpp17, `idsr-app --brain`, neschimbat) pe contractul G scris de engine2, cu metrul scris al paginii:
-// ieșirea engine2 primește cheia "brain" = {meter, measures, events} (verdictele măsurilor și duratele evenimentelor)
+// Stratul 4 (port/cpp17, `idsr-app --brain`) pe contractul G scris de engine2: verdictele măsurilor, duratele, propunerile
+// pentru om. meter = "n/d" (scris pe foaie, spus de om) sau null (dedus din măsuri)
 const BRAIN_BIN = path.join(__dirname, '..', '..', 'port', 'cpp17', 'build', 'idsr-app');
-function brain(relations, meter, timeoutMs = 60000) {
+function solve(relations, meter, timeoutMs = 60000) {
 	return new Promise((resolve) => {
 		const child = spawn(BRAIN_BIN, ['--brain'], { stdio: ['pipe', 'pipe', 'pipe'] });
 		const out = [], err = [];
 		const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
 		child.stdout.on('data', (b) => out.push(b));
 		child.stderr.on('data', (b) => err.push(b));
-		child.on('error', (e) => { clearTimeout(timer); resolve({ meter, error: e.message }); });
+		child.on('error', (e) => { clearTimeout(timer); resolve({ error: e.message }); });
 		child.on('close', (code) => {
 			clearTimeout(timer);
 			let r;
 			try { r = JSON.parse(Buffer.concat(out).toString('utf8').split('\n').find(Boolean)); }
 			catch (e) { r = { ok: false, error: Buffer.concat(err).toString('utf8').slice(0, 300) || `Stratul 4 a ieșit cu codul ${code}` }; }
-			resolve(r.ok && !r.brain.error
-				? { meter, measures: r.brain.measures.map((m) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule })), events: r.brain.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, duration: e.duration, value: e.value })) }
-				: { meter, error: r.error || (r.brain && r.brain.error) });
+			const b = r.brain;
+			if (!r.ok || b.error) return resolve({ error: r.error || (b && b.error) });
+			const T = new Map((b.proposals || []).map((p) => [p.measure, p]));
+			resolve({
+				T: b.meter.T, segments: (b.meter.segments || []).map((s) => ({ staff: s.staff, T: s.T, n: s.measures.length })), rank: b.meterRank || [],
+				measures: b.measures.map((m) => { const p = T.get(m.id); if (p && CLAIM.has(m.verdict) && ((!meter && !TEXT[p.T]) || !fills(p))) return open(m, p, !!TEXT[p.T]); return { staff: m.staff, index: m.index, bars: m.bars, verdict: m.verdict, total: m.total, events: m.events, rule: m.rule, T: p ? p.T : null, assumed: p ? p.assumed : true, options: p ? p.options : [] }; }),
+				events: b.events.map((e) => ({ id: e.id, stem: e.stem, heads: e.heads, kind: e.kind, symbol: e.symbol, duration: e.duration, value: e.value })),
+			});
 		});
 		child.stdin.on('error', () => {});
-		child.stdin.end(JSON.stringify({ id: 'p', meter, relations }) + '\n');
+		child.stdin.end(JSON.stringify({ id: 'p', meter, relations, propose: true }) + '\n');
 	});
+}
+// o măsură rămâne deschisă, când metrul ei nu ține: dedus din câteva măsuri, dar unul care
+// nu se scrie (13/4, 5/2: note citite greșit la fel de multe ori), ori când notele ei nu dau durata pe care o are
+// măsura pe celelalte portative. Citirea directă rămâne la îndemâna omului (events)
+const open = (m, p, keep) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: 'contradicție', total: m.total, events: m.events, T: keep ? p.T : null, assumed: true, options: [] });
+const fills = (p) => !p.options.length || Math.abs(Math.max(0, ...p.options[0].notes.map((n) => value(n.on) + value(n.duration))) - value(p.T)) < 1e-9;
+const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
+const TEXT = { '3/2': '3/8', 2: '2/4', 3: '3/4', 4: '4/4', '9/2': '9/8', 5: '5/4', 6: '3/2' }; // T în pătrimi → scrierea obișnuită
+const quarters = (t) => { const [n, d] = t.split('/').map(Number); return 4 * n / d; };
+const value = (s) => { const [a, b] = String(s).split('/').map(Number); return b ? a / b : a; };
+// metrul spus de om e valabil peste tot, afară de rândurile pe care măsurile însele dovedesc alt metru (segmentele deduse).
+// Fără metru spus: dacă toată pagina are un singur T dedus, măsurile rămase se rezolvă cu el
+async function brain(relations, meter) {
+	const free = solve(relations, null);
+	let text = meter, F = null;
+	if (!text) { F = await free; if (F.error) return { meter: null, error: F.error }; if (F.T == null || !TEXT[F.T]) return { meter: null, deduced: null, ...F }; text = TEXT[F.T]; }
+	const [A, f] = await Promise.all([solve(relations, text), F || free]);
+	if (A.error) return { meter, error: A.error };
+	if (f.error) return { meter, deduced: null, ...A };
+	const other = new Map(f.measures.filter((m) => !m.assumed && Math.abs(value(m.T) - quarters(text)) > 1e-9).map((m) => [m.staff + ':' + m.index, m]));
+	const off = A.events.length, shift = (m) => ({ ...m, events: m.events.map((e) => e + off), options: m.options.map((o) => ({ ...o, dropped: o.dropped.map((e) => e + off), notes: o.notes.map((n) => ({ ...n, event: n.event == null ? null : n.event + off })) })) });
+	return { meter, deduced: meter ? null : text, segments: f.segments, rank: f.rank, measures: A.measures.map((m) => { const o = other.get(m.staff + ':' + m.index); return o ? shift(o) : m; }), events: A.events.concat(f.events.map((e) => ({ ...e, id: e.id + off }))) };
 }
 async function withBrain(buf, meter) {
 	const R = JSON.parse(buf.toString('utf8'));
-	if (!meter || !R.relations || !fs.existsSync(BRAIN_BIN)) return buf;
+	if (!R.relations || !fs.existsSync(BRAIN_BIN)) return buf;
 	R.brain = await brain(R.relations, meter);
 	return Buffer.from(JSON.stringify(R));
 }
