@@ -47,21 +47,7 @@ function valid(what, score, opts) {
 	return { xml: x, c, midi: m };
 }
 
-// o pagină scrisă de mână în contract: portative cu bare comune, măsuri cu verdictul și citirile date
-function sheet(staves, measures, o = {}) {
-	const S = 20, W = 100 + 300 * measures[0].length, G = { staves: [], barlines: [], heads: [], stems: [] }, R = { width: W + 100, height: 200 * staves.length + 100, calib: { S }, staves: [], relations: G, brain: { measures: [], events: [], rank: [] } };
-	staves.forEach((f, k) => { const y = 100 + 200 * k; R.staves.push({ S, x0: 50, x1: W, lines: [0, 1, 2, 3, 4].map((l) => ({ th: 2, pts: [[50, y + l * S], [W, y + l * S]] })) }); G.staves.push(f); });
-	for (let i = 0; i < measures[0].length; i++) { const x = 100 + 300 * (i + 1); if (o.apart) staves.forEach((_, k) => G.barlines.push({ id: G.barlines.length, x1: x, x2: x, y1: 100 + 200 * k, y2: 180 + 200 * k, staves: [k] })); else G.barlines.push({ id: i, x1: x, x2: x, y1: 100, y2: 180 + 200 * (staves.length - 1), staves: staves.map((_, k) => k) }); }
-	G.barlines.forEach((b) => { b.u = Object.fromEntries(b.staves.map((k) => [k, (b.x1 - 50) / S])); });
-	measures.forEach((row, k) => row.forEach((m, i) => {
-		const bar = (j) => (j < 0 ? null : o.apart ? j * staves.length + k : j);
-		const note = (n) => { const [on, duration, pos, sign] = n, h = pos == null ? [] : [].concat(pos).map((p) => { G.heads.push({ pos: p, x: 120 + 300 * i + 60 * SCORE.ticks(on) / D, u: 0, ...(sign ? { sign } : {}) }); return G.heads.length - 1; }); return { event: null, stem: null, heads: h, rest: pos == null, duration, on, dir: 'sus', u: 0 }; };
-		const ev = (m.events || []).map((kind) => { R.brain.events.push({ id: R.brain.events.length, stem: null, heads: [], kind, duration: null }); return R.brain.events.length - 1; });
-		R.brain.measures.push({ staff: k, index: i, bars: [bar(i - 1), bar(i)], verdict: m.verdict || 'dovedit', rule: m.rule, T: m.T === undefined ? '4' : m.T, assumed: !!m.assumed, events: ev, options: (m.options || [m.notes]).map((l, q) => ({ cost: q, dropped: [], notes: l.map(note) })) });
-	}));
-	return R;
-}
-const SOL = { clef: 'sol', fifths: 0 }, four = (p = 2) => ({ notes: [0, 1, 2, 3].map((i) => [String(i), '1', p]) });
+const { sheet, SOL, four } = require('./sheet.js');
 
 (async () => {
 	console.log('— partitura din contract');
@@ -190,25 +176,34 @@ const SOL = { clef: 'sol', fifths: 0 }, four = (p = 2) => ({ notes: [0, 1, 2, 3]
 	}
 	console.log('— proiectele salvate');
 	{
-		const PROJECTS = require(path.join(ROOT, 'app/web/projects.js'));
+		const PROJECTS = require(path.join(ROOT, 'app/web/projects.js')), DOC = require(path.join(ROOT, 'app/web/document.js'));
 		let t = 1000;
-		const mem = PROJECTS.memoryStore(), S = PROJECTS.projects(mem, () => t++), R = sheet([SOL], [[four(), four()]]);
-		const doc = { title: 'Sonată', cur: 1, meter: '4/4', per: 0, facts: { parts: [{ clef: 'sol' }], staves: {}, rows: {} }, edits: {}, files: 1, pages: [{ state: 'gata', turn: 0, no: 1, f: 0, R, image: new Blob(['x']) }, { state: 'citesc', turn: 1, no: 2, f: 0 }] };
-		S.create(doc, [new Blob(['pdf'])]); doc.pages.forEach((_, k) => S.savePage(doc, k)); S.save(doc, { ok: 2, n: 2, read: 1 });
+		const mem = PROJECTS.memoryStore(), S = PROJECTS.projects(mem, () => t++), R = sheet([SOL], [[four(), four()]]), enc = (x) => new TextEncoder().encode(x), text = (b) => new TextDecoder().decode(b);
+		const save = (P, d, info) => { const w = DOC.write(d, DOC.buildScore(d)); DOC.check(w); return P.save(d, w, info); };
+		const doc = { title: 'Sonată', cur: 1, meter: '4/4', per: 0, facts: { parts: [{ clef: 'sol' }], staves: {}, rows: {} }, edits: {}, files: [{ name: 'a.pdf', type: 'application/pdf', data: enc('pdf') }], pages: [{ state: 'gata', turn: 0, no: 1, f: 0, R, image: enc('x'), imageType: 'image/jpeg' }, { state: 'citesc', turn: 1, no: 2, f: 0 }] };
+		save(S, doc, { stats: { ok: 2, n: 2, read: 1 } });
 		doc.edits['0:0:1'] = { notes: [{ on: 0, dur: 4 * D, rest: true, dir: null, heads: [] }], short: false, by: { edit: true } };
-		S.save(doc, { ok: 2, n: 2, read: 1 }); doc.edits = {}; // (ce se schimbă după salvare nu ajunge în ea)
+		save(S, doc, { stats: { ok: 2, n: 2, read: 1 }, disk: { path: '/x/Sonata.idsr', name: 'Sonata.idsr', dirty: true } }); doc.edits = {}; // (ce se schimbă după salvare nu ajunge în ea)
 		await S.idle();
-		const d = await PROJECTS.projects(mem).load(doc.id);
-		ok(d && d.title === 'Sonată' && d.cur === 1 && d.meter === '4/4' && d.facts.parts[0].clef === 'sol' && d.pages.length === 2, 'redeschis după închidere');
-		ok(d.pages[1].state === 'asteapta' && d.pages[1].turn === 1 && await d.pages[1].file.text() === 'pdf', 'pagina pe jumătate citită se citește din fișierul păstrat');
-		ok(SCORE.build({ ...d, pages: d.pages.map((p) => p.R) }).byId.get('0:0:1').status === 'verificat', 'corecția omului e la locul ei');
-		const other = { ...doc, title: 'Alta', edits: {} }; S.create(other, [new Blob(['b'])]); S.save(other, {}); await S.idle();
+		const o = await PROJECTS.projects(mem).load(doc.id), d = o.doc;
+		ok(d && d.title === 'Sonată' && d.cur === 1 && d.meter === '4/4' && d.facts.parts[0].clef === 'sol' && d.pages.length === 2 && o.changed === 0, 'redeschis după închidere, din .idsr');
+		ok(d.pages[1].state === 'asteapta' && d.pages[1].turn === 1 && text(d.files[d.pages[1].f].data) === 'pdf' && text(d.pages[0].image) === 'x', 'pagina pe jumătate citită se citește din fișierul păstrat');
+		ok(o.score.byId.get('0:0:1').status === 'verificat' && o.disk.dirty && o.disk.name === 'Sonata.idsr', 'corecția omului e la locul ei, iar fișierul ei de pe disc e știut');
+		const other = { ...doc, id: undefined, title: 'Alta', edits: {} }; save(S, other); await S.idle();
 		ok((await S.list()).map((p) => p.title).join() === 'Alta,Sonată', 'lista: cea mai nouă întâi');
 		await S.remove(doc.id);
-		ok((await S.list()).length === 1 && (await mem.all('pagini')).length === 0 && (await mem.all('fisiere')).length === 1, 'ștergerea ia și paginile, și fișierul, doar ale ei');
-		const bad = PROJECTS.projects({ ...PROJECTS.memoryStore(), put: async () => { throw new Error('plin'); } });
-		await bad.save(doc, {}).catch(() => {});
+		ok((await S.list()).length === 1 && (await mem.all('bucati')).length === 4, 'ștergerea ia și paginile, și fișierul, doar ale ei');
+		const bad = PROJECTS.projects({ ...PROJECTS.memoryStore(), write: async () => { throw new Error('plin'); } });
+		await save(bad, doc).catch(() => {});
 		ok(bad.error() && bad.error().message === 'plin', 'salvarea eșuată se vede');
+		// un proiect vechi, dinainte de .idsr
+		await mem.write([['proiecte', 'vechi', { id: 'vechi', v: 1, title: 'Veche', cur: 0, meter: null, per: 0, facts: { parts: [] }, edits: { '0:0:1': { notes: [{ on: 0, dur: 4 * D, rest: true, dir: null, heads: [] }], short: false, by: { edit: true } } }, n: 1, files: 1, saved: 5 }], ['fisiere', 'vechi:0', new Blob(['pdf'])], ['pagini', 'vechi:0', { state: 'gata', turn: 0, no: 1, f: 0, carry: null, R, image: new Blob(['x']) }]]);
+		const v = await PROJECTS.projects(mem).load('vechi');
+		ok(v.old === 'vechi' && v.score.byId.get('0:0:1').status === 'verificat' && DOC.read(DOC.bytes(DOC.write(v.doc, v.score))).changed === 0, 'un proiect dinainte de .idsr se deschide și devine .idsr');
+		// metrul schimbat după o corectură: notele ei nu mai umplu măsura
+		const late = { ...d, cur: 0, meter: '3/4', pages: [{ ...d.pages[0], R: { ...R, brain: { ...R.brain, measures: R.brain.measures.map((m) => ({ ...m, T: '3' })) } } }] }, L = DOC.buildScore(late).byId.get('0:0:1');
+		ok(L.status === 'deschis' && !L.final && L.stale, 'o corectură care nu mai umple măsura nu rămâne verde');
+		DOC.check(DOC.write(late, DOC.buildScore(late)));
 	}
 	console.log('— verificatorul prinde fișierele stricate');
 	{

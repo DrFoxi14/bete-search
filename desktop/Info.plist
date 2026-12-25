@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>app.idsr.desktop</string>
+	<key>CFBundleName</key><string>IDSR</string>
+	<key>CFBundleDisplayName</key><string>IDSR</string>
+	<key>CFBundleExecutable</key><string>IDSR</string>
+	<key>CFBundleIconFile</key><string>IDSR</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key><string>ro</string>
+	<key>CFBundleLocalizations</key><array><string>ro</string></array>
+	<key>LSMinimumSystemVersion</key><string>13.3</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Partitură IDSR</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>app.idsr.partitura</string></array>
+			<key>CFBundleTypeIconFile</key><string>IDSR</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>PDF sau imagine</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string><string>public.image</string></array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>app.idsr.partitura</string>
+			<key>UTTypeDescription</key><string>Partitură IDSR</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+			<key>UTTypeIconFile</key><string>IDSR</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key><array><string>idsr</string></array>
+				<key>public.mime-type</key><array><string>application/x-idsr</string></array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

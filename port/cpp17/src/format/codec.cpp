@@ -4,6 +4,7 @@
 // explicită cu cod, mesaj și deplasament — niciodată o valoare reparată în tăcere.
 #pragma STDC FP_CONTRACT OFF
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <set>
@@ -31,6 +32,8 @@ namespace {
 
 constexpr int NTAGS = 6;
 const char* const TAGS[NTAGS] = {"HEAD", "GEOM", "MUSC", "SYST", "PERF", "AMBG"};
+constexpr int NEXTRA = 3; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie)
+const char* const EXTRA[NEXTRA] = {"SCOR", "PAGE", "FILE"};
 
 // UTF-8 strict (aceleași reguli ca TextDecoder fatal: fără supra-lungi, fără surogate, cel mult U+10FFFF)
 bool validUtf8(const std::string& s) {
@@ -246,6 +249,39 @@ void ambg(W& w, const Ambg& a) {
 	w.vals(a.staffSignals); w.vals(a.scoreSignals); w.strs(a.uncovered);
 	w.count(a.unexplained.size()); for (const auto& u : a.unexplained) uelem(w, u);
 }
+
+// ------------------------------------------------------------------ v1.1: SCOR, PAGE, FILE
+void snotes(W& w, const std::vector<SNote>& a) {
+	w.count(a.size());
+	for (const auto& n : a) {
+		w.rat(n.on); w.rat(n.dur); w.u8(n.flags); w.u8(n.dir); w.i32(n.beam); w.u32(n.p); w.u32(n.q); w.i32(n.group); w.count(n.heads.size());
+		for (const auto& h : n.heads) { w.i32(h.head); w.f64(h.pos); w.str(h.sign); w.u8(h.flags); w.f64(h.after); w.f64(h.x); w.f64(h.u); w.u8(h.tie); w.u8(h.pitch); w.i8(h.step); w.i8(h.oct); w.i8(h.alter); w.i32(h.midi); }
+	}
+}
+void sfact(W& w, const SFact& f) { w.str(f.clef); w.u8(f.hasKey); w.i8(f.fifths); }
+void scor(W& w, const Scor& s) {
+	w.str(s.title); w.u32(s.cur); w.str(s.meter); w.u32(s.per);
+	w.count(s.parts.size()); for (const auto& f : s.parts) sfact(w, f);
+	w.count(s.staffFacts.size()); for (const auto& f : s.staffFacts) { w.i32(f.page); w.i32(f.staff); sfact(w, f.f); }
+	w.count(s.rowFacts.size()); for (const auto& f : s.rowFacts) { w.i32(f.page); w.i32(f.staff); w.i32s(f.parts); }
+	w.count(s.pages.size()); for (const auto& p : s.pages) { w.f64(p.originY); w.i32s(p.staves); }
+	w.count(s.systems.size());
+	for (const auto& y : s.systems) {
+		w.i32(y.page); w.i32s(y.staves); w.i32s(y.parts); w.u8(y.seatSure); w.count(y.cols.size());
+		for (const auto& c : y.cols) { w.u8(c.flags); w.rat(c.T); w.str(c.meter); w.u8(c.bar); w.u32(c.volta); w.u8(c.vflags); w.i32s(c.cells); }
+	}
+	w.count(s.measures.size());
+	for (const auto& m : s.measures) {
+		for (int32_t x : {m.page, m.staff, m.index, m.measure, m.system, m.column, m.part}) w.i32(x);
+		w.u8(m.status); w.u8(m.by); w.u8(m.flags); w.str(m.verdict); w.str(m.why); w.str(m.clef); w.i8(m.fifths); w.rat(m.T); snotes(w, m.notes); w.count(m.options.size());
+		for (const auto& o : m.options) { w.u8(o.flags); w.f64(o.cost); snotes(w, o.notes); }
+	}
+	w.count(s.decisions.size());
+	for (const auto& d : s.decisions) { w.i32(d.page); w.i32(d.staff); w.i32(d.index); w.u8(d.by); w.i32(d.pick); w.u8(d.isShort); snotes(w, d.notes); }
+}
+void blob(W& w, const std::string& b) { w.count(b.size()); w.b += b; }
+void page(W& w, const Page& p) { w.u8(p.state); w.u8(p.turn); w.i32(p.no); w.i32(p.file); w.str(p.carry); w.f64(p.width); w.f64(p.height); w.str(p.imageType); blob(w, p.image); w.val(p.reading); }
+void file(W& w, const File& f) { w.str(f.name); w.str(f.type); blob(w, f.data); }
 
 // ------------------------------------------------------------------ citirea
 class Rd {
@@ -501,6 +537,122 @@ void ambg(Rd& r, Ambg& a) {
 	for (auto& u : a.unexplained) uelem(r, u);
 }
 
+// ------------------------------------------------------------------ v1.1: SCOR, PAGE, FILE
+std::vector<SNote> snotes(Rd& r) {
+	std::vector<SNote> a(r.count(54));
+	for (auto& n : a) {
+		n.on = r.rat(); n.dur = r.rat(); n.flags = r.e8(3, "SCOR.note.flags"); n.dir = r.e8(2, "SCOR.note.dir"); n.beam = r.i32();
+		const size_t at = r.i;
+		n.p = r.u32(); n.q = r.u32(); n.group = r.i32();
+		if ((n.p == 0) != (n.q == 0) || (n.p == 0 && n.group != -1)) { r.i = at; r.fail("valoare", "SCOR.note: tupletul cere p și q ≥ 1"); }
+		n.heads.resize(r.count(50));
+		for (auto& h : n.heads) {
+			h.head = r.i32(); h.pos = r.f64(); h.sign = r.str(); h.flags = r.e8(7, "SCOR.head.flags"); h.after = r.f64(); h.x = r.f64(); h.u = r.f64();
+			h.tie = r.e8(2, "SCOR.head.tie"); h.pitch = r.e8(15, "SCOR.head.pitch"); h.step = r.i8(); h.oct = r.i8(); h.alter = r.i8(); h.midi = r.i32();
+		}
+	}
+	return a;
+}
+SFact sfact(Rd& r) { SFact f; f.clef = r.str(); f.hasKey = r.e8(1, "SCOR.fact.hasKey"); f.fifths = r.i8(); return f; }
+void scor(Rd& r, Scor& s) {
+	s.title = r.str(); s.cur = r.u32(); s.meter = r.str(); s.per = r.u32();
+	s.parts.resize(r.count(6)); for (auto& f : s.parts) f = sfact(r);
+	s.staffFacts.resize(r.count(14)); for (auto& f : s.staffFacts) { f.page = r.i32(); f.staff = r.i32(); f.f = sfact(r); }
+	s.rowFacts.resize(r.count(12)); for (auto& f : s.rowFacts) { f.page = r.i32(); f.staff = r.i32(); f.parts = r.i32s(); }
+	s.pages.resize(r.count(12)); for (auto& p : s.pages) { p.originY = r.f64(); p.staves = r.i32s(); }
+	s.systems.resize(r.count(17));
+	for (auto& y : s.systems) {
+		y.page = r.i32(); y.staves = r.i32s(); y.parts = r.i32s(); y.seatSure = r.e8(1, "SCOR.system.seatSure"); y.cols.resize(r.count(31));
+		for (auto& c : y.cols) { c.flags = r.e8(7, "SCOR.column.flags"); c.T = r.unusedRat(c.flags & 1); c.meter = r.str(); c.bar = r.e8(2, "SCOR.column.bar"); c.volta = r.u32(); c.vflags = r.e8(7, "SCOR.column.volta"); c.cells = r.i32s(); }
+	}
+	s.measures.resize(r.count(68));
+	for (auto& m : s.measures) {
+		m.page = r.i32(); m.staff = r.i32(); m.index = r.i32(); m.measure = r.i32(); m.system = r.i32(); m.column = r.i32(); m.part = r.i32();
+		m.status = r.e8(3, "SCOR.measure.status"); m.by = r.e8(3, "SCOR.measure.by"); m.flags = r.e8(63, "SCOR.measure.flags"); m.verdict = r.str(); m.why = r.str(); m.clef = r.str(); m.fifths = r.i8(); m.T = r.unusedRat(m.flags & 1);
+		m.notes = snotes(r); m.options.resize(r.count(13));
+		for (auto& o : m.options) { o.flags = r.e8(3, "SCOR.option.flags"); o.cost = r.f64(); o.notes = snotes(r); }
+	}
+	s.decisions.resize(r.count(22));
+	for (auto& d : s.decisions) {
+		d.page = r.i32(); d.staff = r.i32(); d.index = r.i32();
+		{ const size_t at = r.i; d.by = r.e8(3, "SCOR.decision.by"); if (!d.by) { r.i = at; r.fail("enum", "SCOR.decision.by: valoare necunoscută 0"); } }
+		d.pick = r.i32(); d.isShort = r.e8(1, "SCOR.decision.short"); d.notes = snotes(r);
+	}
+}
+std::string blob(Rd& r) { const size_t n = r.count(1); std::string b((const char*)r.p + r.i, n); r.i += n; return b; }
+void page(Rd& r, Page& p) {
+	p.state = r.e8(2, "PAGE.state"); p.turn = r.e8(3, "PAGE.turn"); p.no = r.i32(); p.file = r.i32(); p.carry = r.str(); p.width = r.f64(); p.height = r.f64(); p.imageType = r.str(); p.image = blob(r); p.reading = r.val();
+}
+void file(Rd& r, File& f) { f.name = r.str(); f.type = r.str(); f.data = blob(r); }
+
+// partitura: fiecare referință există, fiecare stare e susținută de ce scrie în fișier
+bool sameNotes(const std::vector<SNote>& a, const std::vector<SNote>& b) {
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++) {
+		if (!(a[i].on == b[i].on) || !(a[i].dur == b[i].dur) || a[i].flags != b[i].flags || a[i].heads.size() != b[i].heads.size()) return false;
+		for (size_t k = 0; k < a[i].heads.size(); k++) if (a[i].heads[k].head != b[i].heads[k].head || a[i].heads[k].pos != b[i].heads[k].pos || a[i].heads[k].sign != b[i].heads[k].sign || a[i].heads[k].tie != b[i].heads[k].tie) return false;
+	}
+	return true;
+}
+void checkScore(const Doc& d, uint64_t at) {
+	const Scor& s = d.scor;
+	const auto ref = [&](const std::string& m) { throw Error("referință", m, (long long)at); };
+	const auto bad = [&](const std::string& m) { throw Error("valoare", m, (long long)at); };
+	const auto str = [](long long v) { return std::to_string(v); };
+	std::unordered_set<int32_t> staves, heads, measures;
+	for (const auto& x : d.head.staves) staves.insert(x.id);
+	for (const auto& x : d.geom.heads) heads.insert(x.id);
+	for (const auto& x : d.musc.measures) measures.insert(x.id);
+	if (s.pages.size() != d.pages.size()) ref("SCOR.pages: " + str((long long)s.pages.size()) + " pagini, dar fișierul are " + str((long long)d.pages.size()) + " chunk-uri PAGE");
+	if (s.cur && s.cur >= s.pages.size()) ref("SCOR.cur: pagina " + str(s.cur) + " nu există");
+	std::unordered_set<int32_t> placed;
+	for (const auto& p : s.pages) for (int32_t k : p.staves) { if (!staves.count(k)) ref("SCOR.page.staves: id necunoscut " + str(k)); if (!placed.insert(k).second) ref("SCOR.page.staves: portativul " + str(k) + " stă pe două pagini"); }
+	if (placed.size() != staves.size()) ref("SCOR.page.staves: " + str((long long)(staves.size() - placed.size())) + " portative fără pagină");
+	for (const auto& p : d.pages) if (p.file != -1 && (p.file < 0 || (size_t)p.file >= d.files.size())) ref("PAGE.file: fișierul " + str(p.file) + " nu există");
+	const auto pageOk = [&](int32_t p, const char* what) { if (p < 0 || (size_t)p >= s.pages.size()) ref(std::string(what) + ": pagina " + str(p) + " nu există"); };
+	const auto notesOk = [&](const std::vector<SNote>& a, const char* what) {
+		for (const auto& n : a) {
+			if (n.on.n < 0 || n.dur.n <= 0) bad(std::string(what) + ": o notă începe înaintea măsurii ori nu durează nimic");
+			if (((n.flags & 1) != 0) != n.heads.empty()) bad(std::string(what) + ": o pauză n-are capete, iar o notă are cel puțin unul");
+			for (const auto& h : n.heads) if (h.head != -1 && !heads.count(h.head)) ref(std::string(what) + ".head: id necunoscut " + str(h.head));
+		}
+	};
+	const auto endOf = [](const std::vector<SNote>& a) { double z = 0; for (const auto& n : a) z = std::max(z, (double)n.on.n / (double)n.on.d + (double)n.dur.n / (double)n.dur.d); return z; };
+	for (const auto& f : s.staffFacts) pageOk(f.page, "SCOR.staffFact");
+	for (const auto& f : s.rowFacts) pageOk(f.page, "SCOR.rowFact");
+	const auto key = [&](int32_t p, int32_t k, int32_t i) { return str(p) + ":" + str(k) + ":" + str(i); };
+	std::unordered_map<std::string, const SDecision*> said;
+	for (const auto& x : s.decisions) { pageOk(x.page, "SCOR.decision"); notesOk(x.notes, "SCOR.decision"); if (!said.emplace(key(x.page, x.staff, x.index), &x).second) ref("SCOR.decisions: măsura " + key(x.page, x.staff, x.index) + " are două decizii"); }
+	std::unordered_set<std::string> seen;
+	for (size_t i = 0; i < s.measures.size(); i++) {
+		const auto& m = s.measures[i]; const std::string id = key(m.page, m.staff, m.index), w = "SCOR.measure " + id;
+		pageOk(m.page, "SCOR.measure"); notesOk(m.notes, "SCOR.measure"); for (const auto& o : m.options) notesOk(o.notes, "SCOR.option");
+		if (!seen.insert(id).second) ref("SCOR.measures: măsura " + id + " apare de două ori");
+		if (m.measure != -1 && !measures.count(m.measure)) ref(w + ": măsura MUSC necunoscută " + str(m.measure));
+		if (m.system < 0 || (size_t)m.system >= s.systems.size() || m.column < 0 || (size_t)m.column >= s.systems[(size_t)m.system].cols.size()) ref(w + ": coloana ei nu există");
+		const auto& cells = s.systems[(size_t)m.system].cols[(size_t)m.column].cells;
+		if (m.part < 0 || (size_t)m.part >= cells.size() || cells[(size_t)m.part] != (int32_t)i) ref(w + ": nu stă în coloana pe care o numește");
+		// (o stare nu se poate scrie fără dovada ei: notele, suma, decizia omului)
+		if ((m.status == 2) != !(m.flags & 2)) bad(w + ": deschisă înseamnă fără note hotărâte, iar orice altă stare cere notele");
+		if (!(m.flags & 2) && !m.notes.empty()) bad(w + ": are note fără să fie hotărâte");
+		const auto it = said.find(id);
+		// (o decizie ale cărei note nu mai umplu măsura — metrul s-a schimbat după ea — rămâne scrisă, iar măsura redevine deschisă)
+		if ((m.by != 0) != (it != said.end()) || (it != said.end() && (it->second->by != m.by || ((m.flags & 4) != 0) != (it->second->isShort != 0) || ((m.flags & 2) && !sameNotes(it->second->notes, m.notes))))) bad(w + ": nu se potrivește cu decizia omului");
+		if ((m.status == 0 && m.by) || (m.status == 3 && !m.by)) bad(w + ": starea nu se potrivește cu cine a hotărât-o");
+		if ((m.status == 0 || m.status == 3) && (!(m.flags & 8) || !(m.flags & 32))) bad(w + ": sigură fără cheie ori armură sigură");
+		if ((m.status == 0 || m.status == 3) && (m.flags & 1)) {
+			const double T = (double)m.T.n / (double)m.T.d, z = endOf(m.notes);
+			if ((m.flags & 4) ? z > T + 2e-3 : std::fabs(z - T) > 2e-3) bad(w + ": sigură, dar notele nu umplu măsura");
+		}
+	}
+	for (const auto& y : s.systems) {
+		pageOk(y.page, "SCOR.system");
+		if (y.staves.size() != y.parts.size()) bad("SCOR.system: fiecare portativ are o partidă");
+		for (int32_t k : y.staves) if (!staves.count(k)) ref("SCOR.system.staves: id necunoscut " + str(k));
+		for (const auto& c : y.cols) for (int32_t i : c.cells) if (i != -1 && (i < 0 || (size_t)i >= s.measures.size())) ref("SCOR.column.cells: măsura " + str(i) + " nu există");
+	}
+}
+
 // ------------------------------------------------------------------ referințele dintre chunk-uri
 struct Refs {
 	uint64_t at;
@@ -646,7 +798,8 @@ std::string encode(const Doc& d) {
 	if (!d.head.staves.empty()) flags |= FLAG_HAS_STAVES;
 	if (d.ambg.ok) flags |= FLAG_L4_OK;
 	if (d.head.meter.known) flags |= FLAG_METER_KNOWN;
-	w.b += "IDSR"; w.u16(MAJOR); w.u16(MINOR); w.u32(HEADER_SIZE); w.u32(flags);
+	if (F.minor == 0 && (d.hasScor || !d.pages.empty() || !d.files.empty())) throw Error("versiune", "codare: SCOR, PAGE și FILE cer v1.1", 6);
+	w.b += "IDSR"; w.u16(MAJOR); w.u16(std::min(F.minor, MINOR)); w.u32(HEADER_SIZE); w.u32(flags);
 	w.u64(0); w.u32(0); // lungimea și CRC-ul: completate la sfârșit
 	w.u8(F.precision); w.u8(0); w.u16(0);
 	w.f64(F.width); w.f64(F.height); w.f64(F.mmPerUnit);
@@ -660,6 +813,9 @@ std::string encode(const Doc& d) {
 	{ W c; syst(c, d.syst); chunk("SYST", c.b); }
 	{ W c; perf(c, d.perf); chunk("PERF", c.b); }
 	{ W c; ambg(c, d.ambg); chunk("AMBG", c.b); }
+	if (d.hasScor) { W c; scor(c, d.scor); chunk("SCOR", c.b); }
+	for (const auto& p : d.pages) { W c; page(c, p); chunk("PAGE", c.b); }
+	for (const auto& f : d.files) { W c; file(c, f); chunk("FILE", c.b); }
 	const uint64_t size = w.b.size();
 	for (int k = 0; k < 8; k++) w.b[16 + (size_t)k] = (char)((size >> (8 * k)) & 0xFF);
 	putU32(w.b, 24, crc32((const uint8_t*)w.b.data(), w.b.size()));
@@ -702,10 +858,11 @@ Doc decode(const std::string& bytes) {
 	if (strict && reserved != 0) throw Error("antet", "câmpul rezervat trebuie să fie 0", 30);
 	if (F.precision == 0 ? F.mmPerUnit != 0 : !(std::isfinite(F.mmPerUnit) && F.mmPerUnit > 0)) throw Error("antet", "mm_per_unit trebuie să fie 0 (relative_only) sau finit și > 0", 48);
 	if (!(std::isfinite(F.width) && F.width >= 0 && std::isfinite(F.height) && F.height >= 0)) throw Error("antet", "dimensiunile paginii trebuie să fie finite și ≥ 0", 32);
-	if (strict && (F.flags & ~7u)) throw Error("antet", "flag-uri necunoscute în v1.0", 12);
+	if (strict && (F.flags & ~7u)) throw Error("antet", "flag-uri necunoscute în v1." + std::to_string(F.minor), 12);
 
 	// chunk-urile: TLV până la sfârșitul exact al fișierului
 	size_t at = F.headerSize;
+	int extra = 0; // (v1.1) cel mai din urmă fel de chunk adăugat, citit până acum
 	int next = 0; // următorul chunk cunoscut așteptat (ordinea HEAD, GEOM, MUSC, SYST, PERF, AMBG)
 	while (at < n) {
 		if (n - at < 8) throw Error("chunk", "antet de chunk trunchiat la sfârșitul fișierului", (long long)at);
@@ -732,6 +889,16 @@ Doc decode(const std::string& bytes) {
 			}
 			if (strict && r.i != r.n) r.fail("structură", "octeți în plus la sfârșitul chunk-ului " + tag);
 			next++;
+		} else if (F.minor >= 1) {
+			for (int k = 0; k < NEXTRA; k++) if (tag == EXTRA[k]) {
+				if (next < NTAGS || k < extra || (k == 0 && d.hasScor)) throw Error("chunk", "chunk-ul " + tag + " e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE", (long long)at);
+				extra = k; ci.known = true;
+				Rd r(p + at + 8, len, at + 8);
+				if (k == 0) { d.hasScor = true; scor(r, d.scor); }
+				else if (k == 1) { d.pages.emplace_back(); page(r, d.pages.back()); }
+				else { d.files.emplace_back(); file(r, d.files.back()); }
+				if (strict && r.i != r.n) r.fail("structură", "octeți în plus la sfârșitul chunk-ului " + tag);
+			}
 		}
 		d.chunks.push_back(ci);
 		at += 8 + (size_t)len;
@@ -740,6 +907,8 @@ Doc decode(const std::string& bytes) {
 	if (((F.flags & FLAG_HAS_STAVES) != 0) != !d.head.staves.empty() || ((F.flags & FLAG_L4_OK) != 0) != (d.ambg.ok != 0) || ((F.flags & FLAG_METER_KNOWN) != 0) != (d.head.meter.known != 0))
 		throw Error("antet", "flag-urile antetului nu se potrivesc cu conținutul", 12);
 	checkRefs(d, F.headerSize);
+	if (d.hasScor) checkScore(d, F.headerSize);
+	else if (!d.pages.empty() || !d.files.empty()) throw Error("chunk", "lipsește chunk-ul SCOR înaintea paginilor", (long long)n);
 	return d;
 }
 

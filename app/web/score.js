@@ -221,7 +221,10 @@
 						if (m.T && on < m.T) m.options = [...m.options.slice(0, 3), { cost: null, short: true, notes }];
 					}
 				}
-				m.final = e ? e.notes : m.claim && m.read ? m.read : null;
+				// (notele hotărâte de om care nu mai umplu măsura, pentru că metrul s-a schimbat după ele: rămân scrise, dar măsura redevine deschisă)
+				const fits = e && (!m.T || (e.short ? endOf(e.notes) <= m.T + 1 : Math.abs(endOf(e.notes) - m.T) <= 1));
+				m.stale = e && !fits ? e.notes : null;
+				m.final = e ? (fits ? e.notes : null) : m.claim && m.read && (!m.T || Math.abs(endOf(m.read) - m.T) <= 1) ? m.read : null; // (o măsură sigură umple coloana ei, ca pe celelalte portative)
 				m.by = e ? e.by : null; m.short = !!(e && e.short);
 				m.pitch = m.final ? pitches(m.final, m.ctx) : null;
 				measures.push(m); byId.set(m.id, m);
@@ -233,7 +236,7 @@
 		for (const m of measures) {
 			const lost = !sys[m.sys].seatSure; // (rândul pe care nu se știe care portativ lipsește)
 			m.status = !m.final ? 'deschis' : lost || !m.ctx.sure || !m.pitch.every((n) => n.every((x) => x.sure)) ? 'inaltime' : m.by ? 'verificat' : 'dovedit';
-			m.why = m.status === 'deschis' ? WHY[m.rule] || VERDICT[m.verdict] || 'nu am destule dovezi' : lost ? 'pe rândul acesta lipsește un portativ și nu e sigur care' : '';
+			m.why = m.stale ? 'metrul s-a schimbat după corectura ta, iar notele ei nu mai umplu măsura' : m.status === 'deschis' ? WHY[m.rule] || VERDICT[m.verdict] || 'nu am destule dovezi' : lost ? 'pe rândul acesta lipsește un portativ și nu e sigur care' : '';
 		}
 		const full = sys.filter((s) => s.staves.length === width);
 		return { systems: sys, parts, width, measures, byId, meter: doc.meter, tied: [...Array(width).keys()].map((i) => 2 * full.filter((s) => s.tied[i]).length > full.length) };

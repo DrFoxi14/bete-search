@@ -4,3 +4,4 @@ node_modules/
 data/
 test/corpus/png/
 engine2/build/
+desktop/build/

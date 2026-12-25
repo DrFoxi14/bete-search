@@ -29,6 +29,7 @@ const path = require('path');
 const SCN = require('./pentest-scenes.js');
 const EC = require('./parity/engine-cpp.js');
 const IDSR = require('../app/web/idsr-decoder.js');
+const ENC = require('../app/web/idsr-encoder.js');
 
 const BIN = process.env.IDSR_BIN || path.join(__dirname, '..', 'port', 'cpp17', 'build', 'idsr');
 const SIZES = process.argv.includes('--sizes');
@@ -143,6 +144,7 @@ for (const s of scenes) {
 		check(C.ok === true, `${tag}: decoderul C++ acceptă fișierul (${C.error || ''})`);
 		check(J.ok === true, `${tag}: decoderul JS acceptă fișierul (${J.error || ''})`);
 		check(cj(C) === cj(J), `${tag}: paritate decoder C++ ↔ decoder web (JSON canonic)`);
+		check(J.ok === true && Buffer.compare(Buffer.from(ENC.encode(IDSR.diagnostic(J))), a) === 0, `${tag}: scriitorul web (idsr-encoder.js) dă exact aceiași octeți`);
 		check(C.file && C.file.size === a.length, `${tag}: antetul declară lungimea fișierului`);
 		if (meter) {
 			sizes.push({ id: s.id, total: a.length, chunks: C.chunks.map((c) => [c.tag, c.length]) });
@@ -282,9 +284,9 @@ negative('surogat UTF-8 (ED A0 80) în numele sursei', refit(set(base, (b) => { 
 
 // compatibilitatea înainte: o versiune minoră mai nouă poate adăuga câmpuri la sfârșitul unui chunk cunoscut
 {
-	const fut = refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => { b.writeUInt16LE(1, 6); b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4); }), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)]));
+	const fut = refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => { b.writeUInt16LE(2, 6); b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4); }), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)]));
 	const C = cppDecode(fut), J = jsDecode(fut);
-	check(C.ok && J.ok && cj(C) === cj(J) && C.file.minor === 1 && cj(strip(C)) === cj(strip(cppDecode(base))), 'v1.1 (viitoare): câmpurile noi de la sfârșitul lui HEAD sunt ignorate, conținutul v1.0 rămâne');
+	check(C.ok && J.ok && cj(C) === cj(J) && C.file.minor === 2 && cj(strip(C)) === cj(strip(cppDecode(base))), 'v1.2 (viitoare): câmpurile noi de la sfârșitul lui HEAD sunt ignorate, conținutul v1.0 rămâne');
 	negative('aceiași octeți în plus într-un fișier v1.0', refit(Buffer.concat([set(base.subarray(0, T.GEOM.at), (b) => b.writeUInt32LE(T.HEAD.len + 5, T.HEAD.at + 4)), Buffer.from([1, 2, 3, 4, 5]), base.subarray(T.GEOM.at)])), 'structură');
 }
 

@@ -38,7 +38,80 @@ const char* PRECISION[3] = {"relative_only", "calibrated_paper", "exact_pdf"};
 const char* FILL[4] = {"plin", "gol", "mixt", ""};
 const char* EVENT_KINDS[4] = {"notă", "pauză", "nimic", "nedecis"};
 const char* BOUNDS[4] = {"închisă", "deschisă-la-început", "deschisă-la-sfârșit", "deschisă"};
+void blob(io::JW& j, const char* k, const std::string& b) { char h[16]; std::snprintf(h, sizeof h, "%08x", crc32((const uint8_t*)b.data(), b.size())); j.key(k); j.beginObj(); j.ki("size", (long long)b.size()); j.ks("crc", h); j.endObj(); }
+void kstrOr(io::JW& j, const char* k, const std::string& s) { j.key(k); if (s.empty()) j.null(); else j.str(s); } // ("" = nimic)
 void kdir(io::JW& j, const char* k, uint8_t d) { j.key(k); if (d == 0) j.null(); else j.str(d == 1 ? "sus" : "jos"); }
+
+// (v1.1) partitura
+void snotes(io::JW& j, const std::vector<SNote>& a) {
+	j.key("notes"); j.beginArr();
+	for (const auto& n : a) {
+		j.beginObj(); krat(j, "on", n.on); krat(j, "duration", n.dur); j.kb("rest", n.flags & 1); j.kb("unread", n.flags & 2); kdir(j, "dir", n.dir); kid(j, "beam", n.beam);
+		j.key("tuplet"); if (!n.p) j.null(); else { j.beginObj(); j.ki("p", n.p); j.ki("q", n.q); kid(j, "group", n.group); j.endObj(); }
+		j.key("heads"); j.beginArr();
+		for (const auto& h : n.heads) {
+			j.beginObj(); kid(j, "head", h.head); kn(j, "pos", h.pos); kstrOr(j, "sign", h.sign);
+			j.key("after"); if (h.flags & 1) num(j, h.after); else j.null();
+			j.kb("near", h.flags & 2);
+			j.key("place"); if (h.flags & 4) pt(j, h.x, h.u); else j.null();
+			j.key("tie"); if (h.tie) j.boolean(h.tie == 1); else j.null();
+			j.key("pitch"); if (!(h.pitch & 1)) j.null(); else { j.beginObj(); j.ki("step", h.step); j.ki("oct", h.oct); j.ki("alter", h.alter); j.ki("midi", h.midi); j.kb("sure", h.pitch & 2); j.kb("tieIn", h.pitch & 4); j.kb("tieOut", h.pitch & 8); j.endObj(); }
+			j.endObj();
+		}
+		j.endArr(); j.endObj();
+	}
+	j.endArr();
+}
+void sfact(io::JW& j, const SFact& f) { kstrOr(j, "clef", f.clef); j.key("fifths"); if (f.hasKey) j.integer(f.fifths); else j.null(); }
+void scor(io::JW& j, const Scor& s) {
+	static const char* const BAR[] = {"simplă", "dublă", "finală"};
+	static const char* const STATUS[] = {"dovedită", "înălțime-nesigură", "deschisă", "verificată"};
+	static const char* const BY[] = {"", "aleasă", "corectată", "semn-spus"};
+	const auto by = [&](uint8_t b) { j.key("by"); if (b) j.str(BY[b]); else j.null(); };
+	j.key("scor"); j.beginObj();
+	j.ks("title", s.title); j.ki("cur", s.cur); kstrOr(j, "meter", s.meter); j.ki("per", s.per);
+	j.key("parts"); j.beginArr(); for (const auto& f : s.parts) { j.beginObj(); sfact(j, f); j.endObj(); } j.endArr();
+	j.key("staffFacts"); j.beginArr(); for (const auto& f : s.staffFacts) { j.beginObj(); j.ki("page", f.page); j.ki("staff", f.staff); sfact(j, f.f); j.endObj(); } j.endArr();
+	j.key("rowFacts"); j.beginArr(); for (const auto& f : s.rowFacts) { j.beginObj(); j.ki("page", f.page); j.ki("staff", f.staff); kints(j, "parts", f.parts); j.endObj(); } j.endArr();
+	j.key("pages"); j.beginArr(); for (const auto& p : s.pages) { j.beginObj(); kn(j, "originY", p.originY); kints(j, "staves", p.staves); j.endObj(); } j.endArr();
+	j.key("systems"); j.beginArr();
+	for (const auto& y : s.systems) {
+		j.beginObj(); j.ki("page", y.page); kints(j, "staves", y.staves); kints(j, "parts", y.parts); j.kb("seatSure", y.seatSure);
+		j.key("columns"); j.beginArr();
+		for (const auto& c : y.cols) {
+			j.beginObj(); kratOr(j, "T", c.flags & 1, c.T); kstrOr(j, "meter", c.meter); j.kb("repeatStart", c.flags & 2); j.kb("repeatEnd", c.flags & 4); j.ks("bar", BAR[c.bar]);
+			j.key("volta"); if (!c.volta) j.null(); else { j.beginObj(); j.ki("number", c.volta); j.kb("start", c.vflags & 1); j.kb("stop", c.vflags & 2); j.kb("closed", c.vflags & 4); j.endObj(); }
+			j.key("cells"); j.beginArr(); for (int32_t i : c.cells) if (i == -1) j.null(); else j.integer(i); j.endArr();
+			j.endObj();
+		}
+		j.endArr(); j.endObj();
+	}
+	j.endArr();
+	j.key("measures"); j.beginArr();
+	for (const auto& m : s.measures) {
+		j.beginObj(); j.ki("page", m.page); j.ki("staff", m.staff); j.ki("index", m.index); kid(j, "measure", m.measure); j.ki("system", m.system); j.ki("column", m.column); j.ki("part", m.part);
+		j.ks("status", STATUS[m.status]); by(m.by); j.kb("resolved", m.flags & 2); j.kb("short", m.flags & 4); j.ks("verdict", m.verdict); j.ks("why", m.why);
+		kstrOr(j, "clef", m.clef); j.kb("clefSure", m.flags & 8); j.key("fifths"); if (m.flags & 16) j.integer(m.fifths); else j.null(); j.kb("keySure", m.flags & 32); kratOr(j, "T", m.flags & 1, m.T);
+		snotes(j, m.notes);
+		j.key("options"); j.beginArr(); for (const auto& o : m.options) { j.beginObj(); j.key("cost"); if (o.flags & 1) num(j, o.cost); else j.null(); j.kb("short", o.flags & 2); snotes(j, o.notes); j.endObj(); } j.endArr();
+		j.endObj();
+	}
+	j.endArr();
+	j.key("decisions"); j.beginArr();
+	for (const auto& d : s.decisions) { j.beginObj(); j.ki("page", d.page); j.ki("staff", d.staff); j.ki("index", d.index); by(d.by); kid(j, "pick", d.pick); j.kb("short", d.isShort); snotes(j, d.notes); j.endObj(); }
+	j.endArr();
+	j.endObj();
+}
+void pages(io::JW& j, const Doc& d) {
+	static const char* const STATE[] = {"necitită", "citită", "fără-portative"};
+	j.key("pages"); j.beginArr();
+	for (const auto& p : d.pages) {
+		j.beginObj(); j.ks("state", STATE[p.state]); j.ki("turn", p.turn); j.key("no"); if (p.no) j.integer(p.no); else j.null(); kid(j, "file", p.file); kstrOr(j, "carry", p.carry);
+		kn(j, "width", p.width); kn(j, "height", p.height); j.ks("imageType", p.imageType); blob(j, "image", p.image); j.key("reading"); val(j, p.reading); j.endObj();
+	}
+	j.endArr();
+	j.key("files"); j.beginArr(); for (const auto& f : d.files) { j.beginObj(); j.ks("name", f.name); j.ks("type", f.type); blob(j, "data", f.data); j.endObj(); } j.endArr();
+}
 
 } // namespace
 
@@ -309,6 +382,7 @@ void writeJSON(io::JW& j, const Doc& d) {
 	kvals(j, "staffSignals", a.staffSignals); kvals(j, "scoreSignals", a.scoreSignals); kstrs(j, "uncovered", a.uncovered);
 	uelems("unexplained", a.unexplained);
 	j.endObj();
+	if (d.hasScor) { scor(j, d.scor); pages(j, d); }
 	j.endObj();
 }
 

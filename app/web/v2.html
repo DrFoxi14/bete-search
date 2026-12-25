@@ -65,9 +65,10 @@
 	<header id="hdr">
 		<div class="row">
 			<b class="logo">IDSR</b>
-			<button id="pick" class="main">Încarcă partitura</button>
+			<button id="pick" class="main">Deschide</button>
+			<button id="save" title="Salvează partitura într-un fișier .idsr (⌘S)" disabled>Salvează</button>
 			<button id="home" hidden>Partiturile mele</button>
-			<input id="file" type="file" accept="image/*,application/pdf,.pdf,.heic,.heif,.tif,.tiff" multiple hidden>
+			<input id="file" type="file" accept=".idsr,image/*,application/pdf,.pdf,.heic,.heif,.tif,.tiff" multiple hidden>
 			<span id="title"></span>
 			<span id="stats" role="status"></span>
 			<small id="saved" role="status"></small>
@@ -77,6 +78,7 @@
 				<button id="next" title="Următoarea măsură de rezolvat (N)">Următoarea de rezolvat</button>
 				<button id="play" title="Redă pagina: doar măsurile rezolvate">▶ Pagina</button>
 				<details id="exp"><summary class="main">Exportă</summary><div>
+					<button id="saveAs">Salvează ca… (.idsr)</button>
 					<span id="expT"></span>
 					<label><input type="checkbox" id="expP"> pune și propunerile neverificate, cu portocaliu</label>
 					<button id="xXml" class="main">MusicXML (.musicxml)</button>
@@ -104,9 +106,9 @@
 		<aside id="side" aria-label="Măsura aleasă" hidden></aside>
 		<div id="drop" hidden><div>
 			<h1>Pune aici o partitură</h1>
-			<p>Un PDF cu oricâte pagini, un scan sau poze. Trage fișierele aici, lipește o captură cu ⌘V sau alege-le.</p>
+			<p>Un PDF cu oricâte pagini, un scan, poze sau o partitură salvată (.idsr). Trage fișierele aici, lipește o captură cu ⌘V sau alege-le.</p>
 			<button id="pick2" class="main">Alege fișierele</button>
-			<p>Partitura și corecțiile tale se salvează singure, doar în browserul acesta.</p>
+			<p>Partitura e fișierul tău <b>.idsr</b>: îl salvezi unde vrei și îl redeschizi cu tot cu corecturi. Până atunci, o copie automată rămâne aici, pe calculatorul tău.</p>
 			<section id="recent" hidden><h2>Partiturile mele</h2><ul id="recentList"></ul></section>
 		</div></div>
 		<div id="busy" role="status" hidden></div>
@@ -117,7 +119,12 @@
 	<script src="score.js"></script>
 	<script src="notation.js"></script>
 	<script src="export.js"></script>
+	<script src="idsr-decoder.js"></script>
+	<script src="idsr-encoder.js"></script>
+	<script src="document.js"></script>
 	<script src="projects.js"></script>
+	<script src="brain.js"></script>
+	<script src="backend.js"></script>
 	<script src="v2.js"></script>
 </body>
 </html>

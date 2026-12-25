@@ -333,7 +333,7 @@ const server = http.createServer(async (req, res) => {
 			if (req.method !== 'GET' && req.method !== 'HEAD') return sendJSON(res, 405, { error: 'folosește GET' });
 			return await muscimaPage(req, res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));
 		}
-		if (p === '/api/health') return sendJSON(res, 200, { ok: true, engine: ENGINE_VERSION, format: 'idsr v1.0' });
+		if (p === '/api/health') return sendJSON(res, 200, { ok: true, engine: ENGINE_VERSION, format: 'idsr v1.1' });
 		if (p === '/api/demos' || p.startsWith('/api/demos/')) {
 			if (req.method !== 'GET') return sendJSON(res, 405, { error: 'folosește GET' });
 			return await demo(res, p.split('/').slice(3).filter(Boolean).map(decodeURIComponent));

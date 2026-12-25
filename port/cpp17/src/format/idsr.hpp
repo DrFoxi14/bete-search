@@ -5,7 +5,9 @@
 //     totală a fișierului, CRC-32 al întregului fișier (cu câmpul CRC citit ca zero), precizia scării, dimensiunile
 //     paginii și factorul fizic mm_per_unit;
 //   • apoi chunk-uri TLV: tag de 4 octeți ASCII + lungime uint32 little-endian + payload. Un cititor sare peste orice
-//     chunk necunoscut; cele cunoscute (HEAD, GEOM, MUSC, SYST, PERF, AMBG) apar exact o dată, în această ordine.
+//     chunk necunoscut; cele cunoscute (HEAD, GEOM, MUSC, SYST, PERF, AMBG) apar exact o dată, în această ordine;
+//   • v1.1 (partitura): după ele, SCOR (partitura cu stările și deciziile omului), câte un PAGE pe pagină (imaginea și
+//     citirea ei) și câte un FILE pe fișierul de pornire. Un cititor v1.0 le sare.
 //
 // Stratul formatului NU interpretează nimic: copiază fidel ieșirea Straturilor 1–4 (geometria 1:1 în unitățile paginii,
 // fracțiile exacte Rat, verdictele, variabilele și alternativele, structura sistemelor) și derivă determinist doar stratul de
@@ -30,7 +32,7 @@
 namespace format {
 
 constexpr uint16_t MAJOR = 1;
-constexpr uint16_t MINOR = 0;
+constexpr uint16_t MINOR = 1;         // cel mai nou minor citit strict; un fișier scrie minorul de care are nevoie (Doc.file.minor)
 constexpr uint32_t HEADER_SIZE = 56;  // antetul fix scris de v1.0
 constexpr int VAL_MAX_DEPTH = 64;     // adâncimea maximă a unui arbore de valori (VAL)
 
@@ -53,7 +55,7 @@ using I32s = std::vector<int32_t>;
 
 // ------------------------------------------------------------------ antetul fix
 struct FileHeader {
-	uint16_t major = MAJOR, minor = MINOR;
+	uint16_t major = MAJOR, minor = 0;
 	uint32_t headerSize = HEADER_SIZE;
 	uint32_t flags = 0;          // bit 0 HAS_STAVES · bit 1 L4_OK · bit 2 METER_KNOWN (restul: 0 în v1.0)
 	uint64_t fileSize = 0;
@@ -229,6 +231,35 @@ struct Ambg {
 	std::vector<UElem> unexplained;   // (2f) elementele neexplicate din afara oricărei măsuri
 };
 
+// ------------------------------------------------------------------ v1.1: SCOR, PAGE, FILE (§8b–8d)
+// un cap al unei note: head = GEOM.heads (−1 = scris de om); flags bit 0 hasAfter · 1 near · 2 hasPlace (x, u, în
+// coordonatele paginii); tie 0 nespus · 1 legată · 2 nelegată (spus de om); pitch bit 0 hasPitch · 1 sigură · 2 ține
+// nota dinainte · 3 ținută de următoarea
+struct SHead { int32_t head = -1; double pos = 0; std::string sign; uint8_t flags = 0; double after = 0, x = 0, u = 0; uint8_t tie = 0, pitch = 0; int8_t step = 0, oct = 0, alter = 0; int32_t midi = 0; };
+// o notă (acord) ori o pauză: flags bit 0 pauză · 1 semn necitit; dir 0 nedecis · 1 sus · 2 jos; p = 0: fără tuplet
+struct SNote { Rat64 on, dur; uint8_t flags = 0, dir = 0; int32_t beam = -1; uint32_t p = 0, q = 0; int32_t group = -1; std::vector<SHead> heads; };
+struct SOption { uint8_t flags = 0; double cost = 0; std::vector<SNote> notes; }; // flags bit 0 hasCost · 1 măsură scurtă
+struct SFact { std::string clef; uint8_t hasKey = 0; int8_t fifths = 0; };        // ce a spus omul ("" / 0 = nimic)
+struct SStaffFact { int32_t page = 0, staff = 0; SFact f; };
+struct SRowFact { int32_t page = 0, staff = 0; I32s parts; };
+struct SDecision { int32_t page = 0, staff = 0, index = 0; uint8_t by = 0; int32_t pick = -1; uint8_t isShort = 0; std::vector<SNote> notes; };
+// flags bit 0 hasT · 1 începe o repetiție · 2 se întoarce; bar 0 simplă · 1 dublă · 2 finală; volta 0 = niciuna; vflags
+// bit 0 început · 1 sfârșit · 2 închisă
+struct SCol { uint8_t flags = 0; Rat64 T; std::string meter; uint8_t bar = 0; uint32_t volta = 0; uint8_t vflags = 0; I32s cells; };
+struct SSystem { int32_t page = 0; I32s staves, parts; uint8_t seatSure = 0; std::vector<SCol> cols; };
+// status 0 dovedită · 1 înălțime nesigură · 2 deschisă (portocalie) · 3 verificată de om; by 0 motorul · 1 aleasă · 2 corectată
+// · 3 semn spus; flags bit 0 hasT · 1 hasNotes · 2 scurtă · 3 cheia sigură · 4 hasKey · 5 armura sigură
+struct SMeasure { int32_t page = 0, staff = 0, index = 0, measure = -1, system = 0, column = 0, part = 0; uint8_t status = 0, by = 0, flags = 0; std::string verdict, why, clef; int8_t fifths = 0; Rat64 T; std::vector<SNote> notes; std::vector<SOption> options; };
+struct SPage { double originY = 0; I32s staves; }; // locul paginii în GEOM (paginile stau una sub alta) și portativele ei
+struct Scor {
+	std::string title; uint32_t cur = 0; std::string meter; uint32_t per = 0;
+	std::vector<SFact> parts; std::vector<SStaffFact> staffFacts; std::vector<SRowFact> rowFacts;
+	std::vector<SPage> pages; std::vector<SSystem> systems; std::vector<SMeasure> measures; std::vector<SDecision> decisions;
+};
+// state 0 necitită · 1 citită · 2 fără portative; no = pagina din PDF (0 = nu e PDF); reading = ieșirea motorului (Val)
+struct Page { uint8_t state = 0, turn = 0; int32_t no = 0, file = -1; std::string carry; double width = 0, height = 0; std::string imageType, image; Val reading; };
+struct File { std::string name, type, data; };
+
 // ------------------------------------------------------------------ documentul
 struct ChunkInfo { std::string tag; uint64_t offset = 0; uint32_t length = 0; bool known = false; };
 struct Doc {
@@ -239,6 +270,10 @@ struct Doc {
 	Syst syst;
 	Perf perf;
 	Ambg ambg;
+	bool hasScor = false;             // v1.1
+	Scor scor;
+	std::vector<Page> pages;
+	std::vector<File> files;
 	std::vector<ChunkInfo> chunks; // (doar la decodare) tabelul chunk-urilor citite, cunoscute și sărite
 };
 

@@ -1,14 +1,16 @@
 /* IDSR · partitura utilizatorului, cap-coadă: PDF cu oricâte pagini / scanuri / poze → fiecare pagină citită de motor, fără
    nimic spus dinainte → măsurile sigure (VERDE), cele cu ritmul dovedit și o înălțime nesigură (ALBASTRU) și cele de
    rezolvat (PORTOCALIU) → un click pe o variantă (sau corectarea notelor) → MusicXML / MIDI.
-   Modelul e în score.js, desenul variantelor în notation.js, exportul în export.js, salvarea în projects.js; aici e doar pagina.
+   Documentul e fișierul `.idsr` (document.js): citirea îl face, fiecare corectură îl schimbă, el se salvează și se deschide de pe
+   disc (backend.js), iar MusicXML și MIDI se scriu din el. Modelul e în score.js, desenul variantelor în notation.js, exportul în
+   export.js, salvarea automată în projects.js; aici e doar pagina.
    Paginile de test MUSCIMA: ?pagina=W-27. */
 'use strict';
 (function () {
 	const $ = (s) => document.querySelector(s), { yAt } = MEASURES, DIV = SCORE.DIV;
 	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {} });
-	const store = PROJECTS.projects(PROJECTS.browserStore()), st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, playing: null };
+	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {}, files: [] });
+	const store = PROJECTS.projects(PROJECTS.browserStore()), st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, disk: null, playing: null };
 	const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
 	const COLOR = { dovedit: '#16a34a', verificat: '#16a34a', inaltime: '#0891b2', deschis: '#f59e0b' };
 	const CLEFS = { sol: 'Sol 𝄞', fa: 'Fa 𝄢', do3: 'Do pe linia 3 (alto)', do4: 'Do pe linia 4 (tenor)', do2: 'Do pe linia 2 (mezzosopran)', do1: 'Do pe linia 1 (sopran)', sol8: 'Sol cu 8 jos (tenor)' };
@@ -19,17 +21,45 @@
 	const solved = (m) => m.status === 'dovedit' || m.status === 'verificat';
 	function rebuild() {
 		const d = st.doc;
-		st.score = SCORE.build({ pages: d.pages.map((p) => p.R), meter: d.meter, per: d.per, facts: d.facts, edits: d.edits });
+		st.score = DOC.buildScore(d);
 		st.triple = SCORE.threeOrSix(d, st.score);
 		paint();
 	}
-	// salvarea: după fiecare schimbare, în browser; o pagină se scrie când s-a citit ori i s-a judecat din nou ritmul
+	// documentul scris: `.idsr`, din ce e pe ecran. Se verifică întâi cu cititorul strict al formatului (idsr-decoder.js); un document
+	// care n-ar trece nu ajunge nicăieri
+	const written = () => { const w = DOC.write(st.doc, st.score); DOC.check(w); return w; };
+	// salvarea automată, după fiecare schimbare; fișierul de pe disc îl scrie omul (⌘S)
 	const stats = () => { const c = count(st.score.measures); return { ok: c.ok, n: c.n, read: st.doc.pages.filter((p) => p.state === 'gata' || p.state === 'gol').length }; };
 	let warned = false;
-	const trouble = (e) => { if (!warned) toast('Nu pot salva partitura în browserul acesta (' + ((e && e.message) || e) + '). Export-o înainte să închizi pagina.'); warned = true; paintSaved(); };
-	function save() { if (!st.doc.id) return; store.save(st.doc, stats()).then(() => { warned = false; paintSaved(); }, trouble); paintSaved(); }
-	function savePage(p) { const k = st.doc.pages.indexOf(p); if (st.doc.id && k >= 0) store.savePage(st.doc, k).then(paintSaved, trouble); }
-	function paintSaved() { $('#saved').textContent = !st.doc.id ? '' : store.error() ? 'nesalvat' : store.busy() ? 'se salvează…' : 'salvat'; }
+	const trouble = (e) => { if (!warned) toast('Salvarea automată nu merge (' + ((e && e.message) || e) + '). Salvează partitura într-un fișier.'); warned = true; paintSaved(); };
+	function save(changed = true) {
+		if (!st.doc.pages.length || st.doc.pages[0].test) return;
+		if (changed) { st.disk = { ...(st.disk || {}), dirty: true }; }
+		let w;
+		try { w = written(); } catch (e) { return trouble(e); }
+		store.save(st.doc, w, { stats: stats(), disk: st.disk }).then(() => { warned = false; paintSaved(); }, trouble); paintSaved();
+	}
+	const onDisk = () => !!(st.disk && st.disk.name), fileName = (ext) => (st.doc.title.replace(/[^\p{L}\p{N} ._-]+/gu, '_') || 'partitura') + ext;
+	function paintSaved() {
+		const open = st.doc.pages.length > 0 && !st.doc.pages[0].test;
+		$('#saved').textContent = !open ? '' : store.error() ? 'salvarea automată nu merge' : !onDisk() ? 'nesalvată într-un fișier' : st.disk.dirty ? st.disk.name + ' · modificată' : st.disk.name + ' · salvată';
+		$('#save').disabled = !open || (onDisk() && !st.disk.dirty);
+		BACKEND.tell({ title: open ? st.doc.title : '', path: (st.disk && st.disk.path) || null, dirty: open && !(onDisk() && !st.disk.dirty), open });
+	}
+	// salvarea în fișierul .idsr: în cel deschis, ori într-unul nou (as). Întoarce true dacă s-a scris
+	async function saveFile(as = false) {
+		if (!st.doc.pages.length || st.doc.pages[0].test) return false;
+		const job = st.job;
+		try {
+			const w = written(), b = DOC.bytes(w), text = snap();
+			DOC.read(b); // (fișierul întreg, așa cum îl va citi la deschidere)
+			const at = await BACKEND.save(as || !onDisk() ? fileName('.idsr') : st.disk.name, b, as || !onDisk() ? null : st.disk);
+			if (!at || job !== st.job) return !!at;
+			st.disk = { ...at, dirty: snap() !== text };
+			save(false);
+			return true;
+		} catch (e) { toast('Nu am putut salva fișierul: ' + e.message); return false; }
+	}
 	const snap = () => JSON.stringify({ meter: st.doc.meter, per: st.doc.per, facts: st.doc.facts, edits: st.doc.edits });
 	function change(fn) { st.undo.push(snap()); st.redo = []; fn(st.doc); rebuild(); save(); }
 	function travel(from, to) {
@@ -38,8 +68,8 @@
 		const meter = st.doc.meter;
 		Object.assign(st.doc, JSON.parse(from.pop()));
 		st.draft = null;
-		save();
-		if (st.doc.meter !== meter) reread(); else rebuild();
+		rebuild(); save();
+		if (st.doc.meter !== meter) reread();
 	}
 	const count = (l) => { const c = { ok: 0, half: 0, open: 0, n: l.length }; for (const m of l) c[solved(m) ? 'ok' : m.status === 'inaltime' ? 'half' : 'open']++; return c; };
 
@@ -173,7 +203,7 @@
 		});
 	});
 	$('#facts').addEventListener('click', (e) => { if (e.target.dataset.m) setMeter(e.target.dataset.m); if (e.target.dataset.open != null) { st.openFacts = !!e.target.dataset.open; paintFacts(); } if (e.target.dataset.split) { st.split = true; paintFacts(); } });
-	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; save(); reread(); }
+	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; rebuild(); save(); reread(); }
 	// metrul de la sfârșitul unei pagini e în vigoare și pe următoarea, până la alt metru scris: paginile citite în paralel se
 	// judecă din nou, în ordine, doar dacă metrul cu care intră în pagină e altul decât cel cu care au fost judecate
 	let chain = Promise.resolve();
@@ -184,9 +214,9 @@
 			if (p.state === 'gol') continue;
 			if (p.state !== 'gata' || !p.R.brain) { carry = null; continue; }
 			if ((p.carry || null) !== carry) {
-				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter: null, relations: p.R.relations, carry }) });
+				const b = await BACKEND.judge(p.R.relations, null, carry);
 				if (!live() || st.doc.meter) return;
-				p.carry = carry; p.R.brain = b; savePage(p);
+				p.carry = carry; p.R.brain = b;
 			}
 			carry = p.R.brain.written ? p.R.brain.end || null : null;
 		}
@@ -198,8 +228,8 @@
 		try {
 			await Promise.all(st.doc.pages.map(async (p) => {
 				if (p.state !== 'gata') return;
-				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter, relations: p.R.relations, carry: p.carry || null }) });
-				if (st.rejob === job) { p.R.brain = b; savePage(p); }
+				const b = await BACKEND.judge(p.R.relations, meter, p.carry || null);
+				if (st.rejob === job) p.R.brain = b;
 			}));
 			await settle(() => st.rejob === job);
 		} catch (e) { toast('Verificarea ritmului a eșuat: ' + e.message); }
@@ -268,7 +298,7 @@
 
 	// corectarea: notele fiecărei voci stau una după alta; golurile vocii sunt pauze scrise
 	function startEdit(m) {
-		const src = m.final || (m.options[0] && m.options[0].notes) || [{ on: 0, dur: m.T || 4 * DIV, rest: true, dir: null, heads: [] }];
+		const src = m.final || m.stale || (m.options[0] && m.options[0].notes) || [{ on: 0, dur: m.T || 4 * DIV, rest: true, dir: null, heads: [] }];
 		const V = [], Q = SCORE.groups(src);
 		SCORE.voices(src).forEach((v, vi) => {
 			let t = 0; const l = [];
@@ -386,16 +416,17 @@
 	}
 
 	// --- exportul ---
-	function exportAs(kind) {
-		const s = st.score, no = EXPORT.missing(s);
-		if (st.doc.pages.some((p) => ['asteapta', 'citesc'].includes(p.state))) return toast('Mai sunt pagini de citit. Așteaptă să se termine.');
-		if (no.length) { $('#exp').open = false; return toast(`Fără cheie nu știu înălțimile. Spune-mi cheia ${s.width > 1 ? `pentru portativul ${no.map((k) => k + 1).join(', ')}` : ''} în bara de sus.`); }
-		const opts = { title: st.doc.title, proposals: $('#expP').checked, triple: st.triple };
-		const data = kind === 'xml' ? EXPORT.musicxml(s, opts) : EXPORT.midi(s, opts), a = document.createElement('a');
-		a.href = URL.createObjectURL(new Blob([data], { type: kind === 'xml' ? 'application/vnd.recordare.musicxml+xml' : 'audio/midi' }));
-		a.download = (st.doc.title.replace(/[^\p{L}\p{N} ._-]+/gu, '_') || 'partitura') + (kind === 'xml' ? '.musicxml' : '.mid');
-		a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+	// (din fișierul .idsr: ce iese în MusicXML ori MIDI e exact ce scrie în el)
+	async function exportAs(kind) {
 		$('#exp').open = false;
+		if (st.doc.pages.some((p) => ['asteapta', 'citesc'].includes(p.state))) return toast('Mai sunt pagini de citit. Așteaptă să se termine.');
+		try {
+			const { doc, score: s } = DOC.read(DOC.bytes(written())), no = EXPORT.missing(s);
+			if (no.length) return toast(`Fără cheie nu știu înălțimile. Spune-mi cheia ${s.width > 1 ? `pentru portativul ${no.map((k) => k + 1).join(', ')}` : ''} în bara de sus.`);
+			const opts = { title: doc.title, proposals: $('#expP').checked, triple: SCORE.threeOrSix(doc, s) };
+			const at = await (kind === 'xml' ? BACKEND.exportFile(fileName('.musicxml'), EXPORT.musicxml(s, opts), 'application/vnd.recordare.musicxml+xml', 'musicxml') : BACKEND.exportFile(fileName('.mid'), EXPORT.midi(s, opts), 'audio/midi', 'mid'));
+			if (at && BACKEND.NATIVE) toast('Am exportat „' + at.name + '”.');
+		} catch (e) { toast('Exportul nu a mers: ' + e.message); }
 	}
 	$('#exp').addEventListener('toggle', () => { const c = count(st.score.measures); $('#expT').textContent = c.open ? `${c.open} măsuri nerezolvate ies ca pauze, cu textul „necitită” deasupra.` : 'Toate măsurile au o citire.'; if (c.half) $('#expT').textContent += ` La ${c.half}, o înălțime e nesigură.`; });
 
@@ -456,18 +487,14 @@
 	}
 	async function decode(blob) {
 		try { return await createImageBitmap(blob); }
-		catch (e) {
-			const r = await fetch('/v2/imagine', { method: 'POST', body: blob });
-			if (!r.ok) throw new Error((await r.json()).error);
-			return createImageBitmap(await r.blob());
-		}
+		catch (e) { return createImageBitmap(await BACKEND.image(await blob.arrayBuffer())); }
 	}
 	const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || '');
-	const pdf = async (f, k) => { const r = await fetch('/v2/pdf?pagina=' + k, { method: 'POST', body: f }); if (!r.ok) throw new Error((await r.json()).error); return { n: +r.headers.get('X-Pagini'), blob: await r.blob() }; };
+	const isIdsr = (f) => /\.idsr$/i.test(f.name || '') || (f.data.length > 4 && String.fromCharCode(...f.data.subarray(0, 4)) === 'IDSR');
 	// partitura de pe ecran se închide (salvată deja); întoarce numărul lucrării noi
 	function leave() {
 		for (const p of st.doc.pages) if (p.url && !p.test) URL.revokeObjectURL(p.url);
-		Object.assign(st, { doc: fresh(), sel: null, draft: null, undo: [], redo: [], img: null, resid: null, zoom: 0, split: false, home: false });
+		Object.assign(st, { doc: fresh(), sel: null, draft: null, undo: [], redo: [], img: null, resid: null, zoom: 0, split: false, home: false, disk: null });
 		history.replaceState(null, '', '/partitura');
 		return ++st.job;
 	}
@@ -476,18 +503,39 @@
 		const work = async () => { for (;;) { if (job !== st.job) return; const c = page(), p = c && c.state === 'asteapta' ? c : st.doc.pages.find((q) => q.state === 'asteapta'); if (!p) return; await readPage(p, job); } };
 		await Promise.all([work(), work()]);
 	};
+	// o partitură gata scrisă (din fișier ori din salvarea automată) ajunge pe ecran; paginile încă necitite se citesc acum
+	async function show(o) {
+		const job = leave();
+		for (const p of o.doc.pages) if (p.image) p.url = URL.createObjectURL(new Blob([p.image], { type: p.imageType }));
+		st.doc = o.doc; st.disk = o.disk;
+		if (o.changed) toast(`Fișierul a fost scris de altă versiune: ${o.changed === 1 ? 'o măsură iese' : o.changed + ' măsuri ies'} acum altfel. Uită-te la ele înainte să salvezi peste el.`);
+		await go(o.doc.cur);
+		save(!!o.changed);
+		history.replaceState(null, '', '/partitura?proiect=' + st.doc.id);
+		await readAll(job);
+	}
 	async function openProject(id) {
 		busy('Deschid partitura…');
-		let d = null;
-		try { d = await store.load(id); } catch (e) { toast('Nu am putut deschide partitura: ' + e.message); }
+		let o = null;
+		try { o = await store.load(id); } catch (e) { toast('Nu am putut deschide partitura: ' + e.message); }
 		busy('');
-		if (!d || !d.pages.length) { history.replaceState(null, '', '/partitura'); if (d) toast('Partitura salvată nu are nicio pagină.'); return recents(); }
-		const job = leave();
-		history.replaceState(null, '', '/partitura?proiect=' + id);
-		for (const p of d.pages) if (p.image) p.url = URL.createObjectURL(p.image);
-		st.doc = d;
-		await go(d.cur);
-		await readAll(job);
+		if (!o || !o.doc.pages.length) { history.replaceState(null, '', '/partitura'); if (o) toast('Partitura salvată nu are nicio pagină.'); return recents(); }
+		await show(o);
+		await store.idle();
+		if (o.old && !store.error()) store.remove(o.old).catch(trouble); // (proiectul vechi a fost scris din nou, ca .idsr)
+	}
+	// fișierul .idsr de pe disc. Dacă aici au rămas corecturi nesalvate în el, omul alege
+	async function openIdsr(f) {
+		busy('Deschid partitura…');
+		try {
+			const o = DOC.read(f.data), mine = f.path ? (await store.list()).filter((p) => p.disk && p.disk.path === f.path) : [];
+			const kept = mine.find((p) => p.disk.dirty);
+			busy('');
+			if (kept && confirm(`„${f.name}” are corecturi pe care nu le-ai salvat în fișier. Le deschid pe acelea? (Altfel deschid fișierul așa cum e pe disc.)`)) return await openProject(kept.id);
+			for (const p of mine) if (!p.disk.dirty) await store.remove(p.id);
+			o.disk = { path: f.path || null, handle: f.handle || null, name: f.name, crc: new DataView(f.data.buffer, f.data.byteOffset).getUint32(24, true), dirty: false };
+			await show(o);
+		} catch (e) { busy(''); toast(`Nu am putut deschide „${f.name}”: ${e.message}`); }
 	}
 	// partiturile salvate, cu cea mai nouă întâi
 	async function recents() {
@@ -495,50 +543,53 @@
 		try { l = await store.list(); } catch (e) { trouble(e); }
 		const when = (t) => new Date(t).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 		$('#recent').hidden = !l.length;
-		$('#recentList').innerHTML = l.map((p) => `<li><button data-open="${esc(p.id)}"><b>${esc(p.title)}</b><small>${p.n === 1 ? 'o pagină' : p.n + ' pagini'}${p.stats && p.stats.n ? ` · ${p.stats.ok} din ${p.stats.n} măsuri sigure` : ''}${p.stats && p.stats.read < p.n ? ` · ${p.n - p.stats.read} de citit` : ''} · ${when(p.saved)}</small></button><button data-del="${esc(p.id)}" aria-label="Șterge ${esc(p.title)}">×</button></li>`).join('');
+		$('#recentList').innerHTML = l.map((p) => `<li><button data-open="${esc(p.id)}"><b>${esc(p.title)}</b><small>${p.n === 1 ? 'o pagină' : p.n + ' pagini'}${p.stats && p.stats.n ? ` · ${p.stats.ok} din ${p.stats.n} măsuri sigure` : ''}${p.stats && p.stats.read < p.n ? ` · ${p.n - p.stats.read} de citit` : ''}${p.disk && p.disk.name ? ` · ${esc(p.disk.name)}${p.disk.dirty ? ', cu modificări nesalvate în fișier' : ''}` : ' · nesalvată într-un fișier'} · ${when(p.saved)}</small></button><button data-del="${esc(p.id)}" aria-label="Șterge ${esc(p.title)}">×</button></li>`).join('');
 	}
-	async function openFiles(files) {
-		files = [...files];
-		if (!files.length) return;
+	async function openFiles(list) {
+		if (!list.length) return;
+		const files = list[0].data ? list : await BACKEND.fromBrowser(list), ready = files.find(isIdsr);
+		if (ready) return openIdsr(ready);
 		const job = leave();
 		st.doc.title = (files[0].name || 'Partitură').replace(/\.[^.]+$/, '');
 		busy('Deschid fișierul…');
 		try {
-			for (const f of files) {
-				if (!isPdf(f)) { st.doc.pages.push({ state: 'asteapta', file: f, f: files.indexOf(f), turn: 0 }); continue; }
-				const first = await pdf(f, 1);
+			for (const [i, f] of files.entries()) {
+				st.doc.files.push({ name: f.name || '', type: f.type || (isPdf(f) ? 'application/pdf' : ''), data: f.data });
+				if (!isPdf(f)) { st.doc.pages.push({ state: 'asteapta', f: i, turn: 0 }); continue; }
+				const first = await BACKEND.pdf(f.data, 1);
 				if (job !== st.job) return;
-				for (let k = 1; k <= first.n; k++) st.doc.pages.push({ state: 'asteapta', file: f, f: files.indexOf(f), no: k, blob: k === 1 ? first.blob : null, turn: 0 });
+				for (let k = 1; k <= first.n; k++) st.doc.pages.push({ state: 'asteapta', f: i, no: k, blob: k === 1 ? first.blob : null, turn: 0 });
 			}
-		} catch (e) { busy(''); rebuild(); return toast('Nu am putut deschide fișierul: ' + e.message); }
+		} catch (e) { busy(''); leave(); rebuild(); return toast('Nu am putut deschide fișierul: ' + e.message); }
 		busy('');
-		st.doc.files = files.length;
-		store.create(st.doc, files).catch(trouble);
 		if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+		rebuild(); save();
 		history.replaceState(null, '', '/partitura?proiect=' + st.doc.id);
-		rebuild(); st.doc.pages.forEach(savePage); save();
 		await readAll(job);
 	}
 	async function readPage(p, job) {
 		p.state = 'citesc'; paint();
 		const live = () => job === st.job;
 		try {
-			const blob = p.blob || (p.no ? (await pdf(p.file, p.no)).blob : p.file);
+			const src = st.doc.files[p.f];
+			if (!src) throw new Error('fișierul de pornire lipsește');
+			const blob = p.blob || (p.no ? (await BACKEND.pdf(src.data, p.no)).blob : new Blob([src.data], { type: src.type }));
 			p.blob = null;
 			const base = flatten(await decode(blob));
-			const read = (g) => getJSON('/v2/citire', { method: 'POST', body: new Blob([JSON.stringify({ width: g.W, height: g.H, meter: st.doc.meter || 'auto' }) + '\n', g.v]) });
+			const read = (g) => BACKEND.read(g.W, g.H, g.v, st.doc.meter);
 			let g = pose(base, p.turn, 0), R = await read(g);
 			if (R.staves.length && Math.abs(R.calib.staffAngDeg) > 0.2) { g = pose(base, p.turn, R.calib.staffAngDeg); R = await read(g); }
 			if (!live()) return;
 			if (R.brain && R.brain.error) throw new Error('verificarea ritmului: ' + R.brain.error);
 			if (p.url) URL.revokeObjectURL(p.url);
-			p.image = await new Promise((ok) => g.canvas.toBlob(ok, 'image/jpeg', 0.9)); p.url = URL.createObjectURL(p.image);
+			const image = await new Promise((ok) => g.canvas.toBlob(ok, 'image/jpeg', 0.9)); p.url = URL.createObjectURL(image);
+			p.image = new Uint8Array(await image.arrayBuffer()); p.imageType = image.type;
 			p.R = R; p.state = R.staves.length ? 'gata' : 'gol'; p.carry = null;
 			await settle(live);
 			if (!live()) return;
 		} catch (e) { if (!live()) return; p.state = 'eroare'; p.error = 'Nu am putut citi pagina: ' + e.message; }
 		if (p === page()) await go(st.doc.cur); else rebuild();
-		savePage(p); save();
+		save();
 	}
 	async function go(k) {
 		st.doc.cur = k;
@@ -558,7 +609,10 @@
 
 	for (const id of ['#lRes', '#lMeas', '#lDur', '#lName']) $(id).addEventListener('change', draw);
 	for (const r of document.querySelectorAll('[name=view]')) r.addEventListener('change', draw);
-	$('#pick').onclick = $('#pick2').onclick = () => $('#file').click();
+	const pickFiles = async () => { if (!BACKEND.pick) return $('#file').click(); try { const f = await BACKEND.pick(); if (f.length) await openFiles(f); } catch (e) { toast(e.message); } };
+	$('#pick').onclick = $('#pick2').onclick = pickFiles;
+	$('#save').onclick = () => saveFile(false);
+	$('#saveAs').onclick = () => { $('#exp').open = false; saveFile(true); };
 	$('#file').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; openFiles(f); };
 	$('#pages').onclick = (e) => { const b = e.target.closest('button'); if (b) { st.sel = null; go(+b.dataset.p); } };
 	$('#home').onclick = async () => { st.home = !st.home; if (st.home) { select(null); await recents(); } paint(); };
@@ -567,7 +621,7 @@
 		if (!b) return;
 		if (b.dataset.open) { if (b.dataset.open === st.doc.id) { st.home = false; return paint(); } return openProject(b.dataset.open); }
 		const name = b.closest('li').querySelector('b').textContent;
-		if (!confirm(`Ștergi „${name}” din browserul acesta, cu toate corecțiile ei? Nu se mai poate recupera.`)) return;
+		if (!confirm(`Ștergi „${name}” din salvarea automată, cu toate corecțiile ei? Fișierele .idsr de pe disc rămân.`)) return;
 		if (b.dataset.del === st.doc.id) { leave(); rebuild(); }
 		await store.remove(b.dataset.del).catch(trouble);
 		recents();
@@ -578,7 +632,7 @@
 	$('#xXml').onclick = () => exportAs('xml');
 	$('#xMid').onclick = () => exportAs('mid');
 	$('#play').onclick = playPage;
-	$('#turn').onclick = async () => { const p = page(); if (!p || !p.file) return; p.turn = (p.turn + 1) % 4; p.R = null; p.state = 'asteapta'; savePage(p); st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; await readPage(p, st.job); };
+	$('#turn').onclick = async () => { const p = page(); if (!p || p.f == null || p.state === 'citesc') return; p.turn = (p.turn + 1) % 4; p.R = null; p.state = 'asteapta'; st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; await readPage(p, st.job); };
 	$('#zi').onclick = () => zoomBy(1.5);
 	$('#zo').onclick = () => zoomBy(1 / 1.5);
 	$('#zf').onclick = () => { st.zoom = fitZoom(); applyZoom(); };
@@ -592,19 +646,23 @@
 	window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); });
 	window.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('over'); openFiles(e.dataTransfer.files); });
 	window.addEventListener('paste', (e) => openFiles(e.clipboardData.files));
-	window.addEventListener('beforeunload', (e) => { if (st.doc.id && (store.busy() || store.error())) e.preventDefault(); });
+	window.addEventListener('beforeunload', (e) => { if (!BACKEND.NATIVE && st.doc.id && (store.busy() || store.error())) e.preventDefault(); });
 	window.addEventListener('keydown', (e) => {
 		if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
 		const m = st.sel && st.score.byId.get(st.sel);
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? travel(st.redo, st.undo) : travel(st.undo, st.redo); }
+		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); return saveFile(e.shiftKey); }
+		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') { e.preventDefault(); return pickFiles(); }
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key.toLowerCase() === 'n') return step(1);
 		if (e.key === 'Escape' && m) { if (st.draft) { st.draft = null; return paintSide(); } return select(null); }
 		if (m && !st.draft && m.status === 'deschis' && /^[1-4]$/.test(e.key)) choose(m, +e.key - 1);
 	});
-	fetch('/api/muscima?toate=1').then((r) => r.json()).then((list) => { const sel = $('#page'); sel.add(new Option('pagini de test', '')); for (const p of list) sel.add(new Option(p.key, p.key)); sel.hidden = !list.length; }).catch(() => {});
+	if (!BACKEND.NATIVE) fetch('/api/muscima?toate=1').then((r) => r.json()).then((list) => { const sel = $('#page'); sel.add(new Option('pagini de test', '')); for (const p of list) sel.add(new Option(p.key, p.key)); sel.hidden = !list.length; }).catch(() => {});
 	window.IDSRv2 = st;
+	// ce cere aplicația nativă: meniurile, fișierele deschise din Finder, închiderea ferestrei
+	window.IDSRapp = { open: async (l) => openFiles(await BACKEND.fromNative(l)), pick: pickFiles, save: () => saveFile(false), saveAs: () => saveFile(true), xml: () => exportAs('xml'), midi: () => exportAs('mid'), undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo), idle: () => store.idle() };
 	const ask = new URLSearchParams(location.search), key = ask.get('pagina'), project = ask.get('proiect');
 	rebuild();
-	if (key) load(key); else if (project) openProject(project); else recents();
+	BACKEND.ready().then((l) => { if (l.length) openFiles(l); else if (key) load(key); else if (project) openProject(project); else recents(); }, (e) => { toast(e.message); recents(); });
 })();

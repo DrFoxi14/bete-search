@@ -14,8 +14,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
 	'use strict';
 
-	const MAJOR = 1, MINOR = 0, HEADER_SIZE = 56, VAL_MAX_DEPTH = 64;
+	const MAJOR = 1, MINOR = 1, HEADER_SIZE = 56, VAL_MAX_DEPTH = 64;
 	const TAGS = ['HEAD', 'GEOM', 'MUSC', 'SYST', 'PERF', 'AMBG'];
+	const EXTRA = ['SCOR', 'PAGE', 'FILE']; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie)
+	const BAR = ['simplă', 'dublă', 'finală'], STATUS = ['dovedită', 'înălțime-nesigură', 'deschisă', 'verificată'], BY = [null, 'aleasă', 'corectată', 'semn-spus'], STATE = ['necitită', 'citită', 'fără-portative'];
 	const FLAG_HAS_STAVES = 1, FLAG_L4_OK = 2, FLAG_METER_KNOWN = 4;
 	const PRECISION = ['relative_only', 'calibrated_paper', 'exact_pdf'];
 	const FILL = ['plin', 'gol', 'mixt', ''];
@@ -329,6 +331,121 @@
 		return a;
 	}
 
+	// ------------------------------------------------------------------ v1.1: partitura, paginile, fișierele de pornire
+	const orNull = (s) => (s === '' ? null : s);
+	function snotes(r) {
+		const a = [];
+		for (let c = r.count(54); c--;) {
+			const n = { on: r.rat(), duration: r.rat() }, f = r.e8(3, 'SCOR.note.flags');
+			n.rest = !!(f & 1); n.unread = !!(f & 2); n.dir = DIR[r.e8(2, 'SCOR.note.dir')]; n.beam = r.id();
+			const at = r.i, p = r.u32(), q = r.u32(), group = r.id();
+			if ((p === 0) !== (q === 0) || (p === 0 && group !== null)) { r.i = at; r.fail('valoare', 'SCOR.note: tupletul cere p și q ≥ 1'); }
+			n.tuplet = p ? { p, q, group } : null; n.heads = [];
+			for (let k = r.count(50); k--;) {
+				const h = { head: r.id(), pos: r.f64(), sign: orNull(r.str()) }, g = r.e8(7, 'SCOR.head.flags'), after = r.f64(), x = r.f64(), u = r.f64();
+				h.after = g & 1 ? after : null; h.near = !!(g & 2); h.place = g & 4 ? [x, u] : null; h.tie = [null, true, false][r.e8(2, 'SCOR.head.tie')];
+				const v = r.e8(15, 'SCOR.head.pitch'), step = r.i8(), oct = r.i8(), alter = r.i8(), midi = r.i32();
+				h.pitch = v & 1 ? { step, oct, alter, midi, sure: !!(v & 2), tieIn: !!(v & 4), tieOut: !!(v & 8) } : null;
+				n.heads.push(h);
+			}
+			a.push(n);
+		}
+		return a;
+	}
+	function sfact(r, o) { o.clef = orNull(r.str()); const has = r.e8(1, 'SCOR.fact.hasKey'), f = r.i8(); o.fifths = has ? f : null; return o; }
+	function scor(r) {
+		const s = { title: r.str(), cur: r.u32(), meter: orNull(r.str()), per: r.u32(), parts: [], staffFacts: [], rowFacts: [], pages: [], systems: [], measures: [], decisions: [] };
+		for (let c = r.count(6); c--;) s.parts.push(sfact(r, {}));
+		for (let c = r.count(14); c--;) s.staffFacts.push(sfact(r, { page: r.i32(), staff: r.i32() }));
+		for (let c = r.count(12); c--;) s.rowFacts.push({ page: r.i32(), staff: r.i32(), parts: r.i32s() });
+		for (let c = r.count(12); c--;) s.pages.push({ originY: r.f64(), staves: r.i32s() });
+		for (let c = r.count(17); c--;) {
+			const y = { page: r.i32(), staves: r.i32s(), parts: r.i32s(), seatSure: !!r.e8(1, 'SCOR.system.seatSure'), columns: [] };
+			for (let k = r.count(31); k--;) {
+				const f = r.e8(7, 'SCOR.column.flags'), x = { T: r.ratOr(f & 1), meter: orNull(r.str()), repeatStart: !!(f & 2), repeatEnd: !!(f & 4), bar: BAR[r.e8(2, 'SCOR.column.bar')] };
+				const number = r.u32(), v = r.e8(7, 'SCOR.column.volta');
+				x.volta = number ? { number, start: !!(v & 1), stop: !!(v & 2), closed: !!(v & 4) } : null;
+				x.cells = r.i32s().map((i) => (i === -1 ? null : i));
+				y.columns.push(x);
+			}
+			s.systems.push(y);
+		}
+		for (let c = r.count(68); c--;) {
+			const m = { page: r.i32(), staff: r.i32(), index: r.i32(), measure: r.id(), system: r.i32(), column: r.i32(), part: r.i32(), status: STATUS[r.e8(3, 'SCOR.measure.status')], by: BY[r.e8(3, 'SCOR.measure.by')] };
+			const f = r.e8(63, 'SCOR.measure.flags');
+			m.resolved = !!(f & 2); m.short = !!(f & 4); m.verdict = r.str(); m.why = r.str(); m.clef = orNull(r.str()); m.clefSure = !!(f & 8);
+			const k = r.i8(); m.fifths = f & 16 ? k : null; m.keySure = !!(f & 32); m.T = r.ratOr(f & 1); m.notes = snotes(r); m.options = [];
+			for (let q = r.count(13); q--;) { const g = r.e8(3, 'SCOR.option.flags'), cost = r.f64(); m.options.push({ cost: g & 1 ? cost : null, short: !!(g & 2), notes: snotes(r) }); }
+			s.measures.push(m);
+		}
+		for (let c = r.count(22); c--;) {
+			const d = { page: r.i32(), staff: r.i32(), index: r.i32() }, at = r.i, b = r.e8(3, 'SCOR.decision.by');
+			if (!b) { r.i = at; r.fail('enum', 'SCOR.decision.by: valoare necunoscută 0'); }
+			d.by = BY[b]; d.pick = r.id(); d.short = !!r.e8(1, 'SCOR.decision.short'); d.notes = snotes(r);
+			s.decisions.push(d);
+		}
+		return s;
+	}
+	function blob(r) { const n = r.count(1), b = new Uint8Array(r.dv.buffer, r.dv.byteOffset + r.start + r.i, n).slice(); r.i += n; return b; }
+	function page(r) {
+		const p = { state: STATE[r.e8(2, 'PAGE.state')], turn: r.e8(3, 'PAGE.turn') }, no = r.i32();
+		p.no = no || null; p.file = r.id(); p.carry = orNull(r.str()); p.width = r.f64(); p.height = r.f64(); p.imageType = r.str(); p.image = blob(r); p.reading = r.val();
+		return p;
+	}
+	const file = (r) => ({ name: r.str(), type: r.str(), data: blob(r) });
+
+	// partitura: fiecare referință există, fiecare stare e susținută de ce scrie în fișier (aceleași mesaje ca în C++)
+	const sameNotes = (a, b) => a.length === b.length && a.every((n, i) => n.on === b[i].on && n.duration === b[i].duration && n.rest === b[i].rest && n.unread === b[i].unread && n.heads.length === b[i].heads.length
+		&& n.heads.every((h, k) => { const g = b[i].heads[k]; return h.head === g.head && h.pos === g.pos && h.sign === g.sign && h.tie === g.tie; }));
+	function checkScore(d, at) {
+		const s = d.scor, ref = (m) => { throw new IdsrError('referință', m, at); }, bad = (m) => { throw new IdsrError('valoare', m, at); };
+		const staves = new Set(d.head.staves.map((x) => x.id)), heads = new Set(d.geom.heads.map((x) => x.id)), measures = new Set(d.musc.measures.map((x) => x.id)), none = (i) => (i === null ? -1 : i);
+		if (s.pages.length !== d.pages.length) ref(`SCOR.pages: ${s.pages.length} pagini, dar fișierul are ${d.pages.length} chunk-uri PAGE`);
+		if (s.cur && s.cur >= s.pages.length) ref(`SCOR.cur: pagina ${s.cur} nu există`);
+		const placed = new Set();
+		for (const p of s.pages) for (const k of p.staves) { if (!staves.has(k)) ref(`SCOR.page.staves: id necunoscut ${k}`); if (placed.has(k)) ref(`SCOR.page.staves: portativul ${k} stă pe două pagini`); placed.add(k); }
+		if (placed.size !== staves.size) ref(`SCOR.page.staves: ${staves.size - placed.size} portative fără pagină`);
+		for (const p of d.pages) if (p.file !== null && (p.file < 0 || p.file >= d.files.length)) ref(`PAGE.file: fișierul ${p.file} nu există`);
+		const pageOk = (p, what) => { if (p < 0 || p >= s.pages.length) ref(`${what}: pagina ${p} nu există`); };
+		const notesOk = (a, what) => {
+			for (const n of a) {
+				if (ratParts(n.on)[0] < 0n || ratParts(n.duration)[0] <= 0n) bad(`${what}: o notă începe înaintea măsurii ori nu durează nimic`);
+				if (n.rest !== (n.heads.length === 0)) bad(`${what}: o pauză n-are capete, iar o notă are cel puțin unul`);
+				for (const h of n.heads) if (h.head !== null && !heads.has(h.head)) ref(`${what}.head: id necunoscut ${h.head}`);
+			}
+		};
+		const endOf = (a) => a.reduce((z, n) => Math.max(z, ratValue(n.on) + ratValue(n.duration)), 0);
+		for (const f of s.staffFacts) pageOk(f.page, 'SCOR.staffFact');
+		for (const f of s.rowFacts) pageOk(f.page, 'SCOR.rowFact');
+		const key = (x) => `${x.page}:${x.staff}:${x.index}`, said = new Map(), seen = new Set();
+		for (const x of s.decisions) { pageOk(x.page, 'SCOR.decision'); notesOk(x.notes, 'SCOR.decision'); if (said.has(key(x))) ref(`SCOR.decisions: măsura ${key(x)} are două decizii`); said.set(key(x), x); }
+		s.measures.forEach((m, i) => {
+			const id = key(m), w = 'SCOR.measure ' + id;
+			pageOk(m.page, 'SCOR.measure'); notesOk(m.notes, 'SCOR.measure'); for (const o of m.options) notesOk(o.notes, 'SCOR.option');
+			if (seen.has(id)) ref(`SCOR.measures: măsura ${id} apare de două ori`);
+			seen.add(id);
+			if (m.measure !== null && !measures.has(m.measure)) ref(`${w}: măsura MUSC necunoscută ${m.measure}`);
+			const col = (s.systems[m.system] || { columns: [] }).columns[m.column];
+			if (!col) ref(`${w}: coloana ei nu există`);
+			if (m.part < 0 || m.part >= col.cells.length || col.cells[m.part] !== i) ref(`${w}: nu stă în coloana pe care o numește`);
+			if ((m.status === 'deschisă') !== !m.resolved) bad(`${w}: deschisă înseamnă fără note hotărâte, iar orice altă stare cere notele`);
+			if (!m.resolved && m.notes.length) bad(`${w}: are note fără să fie hotărâte`);
+			const e = said.get(id);
+			// (o decizie ale cărei note nu mai umplu măsura — metrul s-a schimbat după ea — rămâne scrisă, iar măsura redevine deschisă)
+			if ((m.by !== null) !== !!e || (e && (e.by !== m.by || m.short !== e.short || (m.resolved && !sameNotes(e.notes, m.notes))))) bad(`${w}: nu se potrivește cu decizia omului`);
+			if ((m.status === 'dovedită' && m.by !== null) || (m.status === 'verificată' && m.by === null)) bad(`${w}: starea nu se potrivește cu cine a hotărât-o`);
+			const sure = m.status === 'dovedită' || m.status === 'verificată';
+			if (sure && (!m.clefSure || !m.keySure)) bad(`${w}: sigură fără cheie ori armură sigură`);
+			if (sure && m.T !== null) { const T = ratValue(m.T), z = endOf(m.notes); if (m.short ? z > T + 2e-3 : Math.abs(z - T) > 2e-3) bad(`${w}: sigură, dar notele nu umplu măsura`); }
+		});
+		for (const y of s.systems) {
+			pageOk(y.page, 'SCOR.system');
+			if (y.staves.length !== y.parts.length) bad('SCOR.system: fiecare portativ are o partidă');
+			for (const k of y.staves) if (!staves.has(k)) ref(`SCOR.system.staves: id necunoscut ${k}`);
+			for (const c of y.columns) for (const i of c.cells) if (i !== null && (i < 0 || i >= s.measures.length)) ref(`SCOR.column.cells: măsura ${none(i)} nu există`);
+		}
+	}
+
 	// ------------------------------------------------------------------ referințele dintre chunk-uri
 	function checkRefs(d, at) {
 		const fail = (m) => { throw new IdsrError('referință', m, at); };
@@ -464,14 +581,15 @@
 		if (strict && reserved !== 0) throw new IdsrError('antet', 'câmpul rezervat trebuie să fie 0', 30);
 		if (precision === 0 ? mmPerUnit !== 0 : !(Number.isFinite(mmPerUnit) && mmPerUnit > 0)) throw new IdsrError('antet', 'mm_per_unit trebuie să fie 0 (relative_only) sau finit și > 0', 48);
 		if (!(Number.isFinite(width) && width >= 0 && Number.isFinite(height) && height >= 0)) throw new IdsrError('antet', 'dimensiunile paginii trebuie să fie finite și ≥ 0', 32);
-		if (strict && (flags & ~7) >>> 0) throw new IdsrError('antet', 'flag-uri necunoscute în v1.0', 12);
+		if (strict && (flags & ~7) >>> 0) throw new IdsrError('antet', `flag-uri necunoscute în v1.${minor}`, 12);
 
 		const doc = {
 			ok: true,
 			file: { size: Number(fileSize), major, minor, headerSize, flags: { value: flags, hasStaves: !!(flags & FLAG_HAS_STAVES), l4ok: !!(flags & FLAG_L4_OK), meterKnown: !!(flags & FLAG_METER_KNOWN) }, crc: crc.toString(16).padStart(8, '0'), precision: PRECISION[precision], unit: 'pixel-sursă', width, height, mmPerUnit },
 			chunks: [],
 		};
-		let at = headerSize, next = 0;
+		let at = headerSize, next = 0, extra = 0;
+		const more = { pages: [], files: [] };
 		const parsers = [head, geom, musc, syst, perf, ambg], keys = ['head', 'geom', 'musc', 'syst', 'perf', 'ambg'];
 		while (at < n) {
 			if (n - at < 8) throw new IdsrError('chunk', 'antet de chunk trunchiat la sfârșitul fișierului', at);
@@ -492,21 +610,42 @@
 				if (strict && r.i !== r.n) r.fail('structură', `octeți în plus la sfârșitul chunk-ului ${tag}`);
 				next++;
 			}
-			doc.chunks.push({ tag, offset: at, length: len, known: known >= 0 });
+			const k = minor >= 1 ? EXTRA.indexOf(tag) : -1;
+			if (k >= 0) {
+				if (next < TAGS.length || k < extra || (k === 0 && more.scor)) throw new IdsrError('chunk', `chunk-ul ${tag} e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE`, at);
+				extra = k;
+				const r = new Rd(dv, at + 8, len, at + 8);
+				if (k === 0) more.scor = scor(r); else if (k === 1) more.pages.push(page(r)); else more.files.push(file(r));
+				if (strict && r.i !== r.n) r.fail('structură', `octeți în plus la sfârșitul chunk-ului ${tag}`);
+			}
+			doc.chunks.push({ tag, offset: at, length: len, known: known >= 0 || k >= 0 });
 			at += 8 + len;
 		}
 		if (next < TAGS.length) throw new IdsrError('chunk', `lipsește chunk-ul ${TAGS[next]}`, n);
 		if (doc.file.flags.hasStaves !== (doc.head.staves.length > 0) || doc.file.flags.l4ok !== doc.ambg.ok || doc.file.flags.meterKnown !== doc.head.meter.known)
 			throw new IdsrError('antet', 'flag-urile antetului nu se potrivesc cu conținutul', 12);
 		checkRefs(doc, headerSize);
+		if (more.scor) checkScore({ ...doc, ...more }, headerSize);
+		else if (more.pages.length || more.files.length) throw new IdsrError('chunk', 'lipsește chunk-ul SCOR înaintea paginilor', n);
 		// (ordinea cheilor de nivel superior: ca în JSON-ul C++)
-		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, syst: doc.syst, perf: doc.perf, ambg: doc.ambg };
+		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, syst: doc.syst, perf: doc.perf, ambg: doc.ambg, ...(more.scor ? { scor: more.scor, pages: more.pages, files: more.files } : {}) };
 	}
+	// un chunk scris singur (salvarea automată le ține separat): valoarea lui, fără verificările dintre chunk-uri
+	function part(bytes) {
+		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = String.fromCharCode(...bytes.subarray(0, 4)), read = { SCOR: scor, PAGE: page, FILE: file }[tag];
+		const r = new Rd(dv, 8, dv.getUint32(4, true), 8), v = read(r);
+		if (r.i !== r.n || bytes.length !== r.n + 8) r.fail('structură', `octeți în plus la sfârșitul chunk-ului ${tag}`);
+		return v;
+	}
+	// JSON-ul de diagnostic: octeții unei imagini ori ai unui fișier devin mărimea și CRC-ul lor, ca în C++
+	const blobInfo = (b) => ({ size: b.length, crc: crc32(b).toString(16).padStart(8, '0') });
+	const diagnostic = (d) => (d.scor ? { ...d, pages: d.pages.map((p) => ({ ...p, image: blobInfo(p.image) })), files: d.files.map((f) => ({ ...f, data: blobInfo(f.data) })) } : d);
 
 	// ------------------------------------------------------------------ ajutoare pentru aplicație (fracții exacte)
 	// "n" | "n/d" → [BigInt n, BigInt d]; și valoarea aproximativă (doar pentru afișare / redare, niciodată pentru logică)
 	function ratParts(s) { const k = s.indexOf('/'); return k < 0 ? [BigInt(s), 1n] : [BigInt(s.slice(0, k)), BigInt(s.slice(k + 1))]; }
 	function ratValue(s) { if (s === null || s === undefined) return NaN; const [n, d] = ratParts(s); return Number(n) / Number(d); }
 
-	return { decode, IdsrError, crc32, ratParts, ratValue, MAJOR, MINOR, HEADER_SIZE, TAGS };
+	const WORDS = { PRECISION, FILL, EVENT_KINDS, BOUNDS, DIR, PROOF, CHECK, U_SOURCES, U_ROLES, U_PLACES, BAR, STATUS, BY, STATE };
+	return { decode, part, diagnostic, WORDS, IdsrError, crc32, ratParts, ratValue, MAJOR, MINOR, HEADER_SIZE, TAGS };
 });

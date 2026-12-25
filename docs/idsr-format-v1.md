@@ -1,4 +1,4 @@
-# Formatul nativ `.idsr` — versiunea 1.0
+# Formatul nativ `.idsr` — versiunea 1.1
 
 `.idsr` e formatul binar de salvare și schimb al IDSR: sursa de adevăr a unei reconstrucții. Nu e ZIP, nu e XML, nu are
 dependențe: un antet fix urmat de chunk-uri TLV. MusicXML / MIDI rămân, cel mult, exporturi secundare.
@@ -58,7 +58,7 @@ Adâncimea maximă: 64. Orice alt octet de tip, o cheie dublă sau o adâncime m
 |---|---|---|---|
 | 0 | 4 × u8 | magic | `49 44 53 52` = `"IDSR"` |
 | 4 | u16 | major | `1`; alt major = fișier necitibil (eroare `versiune`) |
-| 6 | u16 | minor | `0`; un minor mai mare e citit (vezi §9) |
+| 6 | u16 | minor | `1` când fișierul are partitura aplicației (§8b–8d), altfel `0`; un minor mai mare e citit (vezi §9) |
 | 8 | u32 | headerSize | `56` în v1.0; ≥ 56; chunk-urile încep la `headerSize` |
 | 12 | u32 | flags | bit 0 `HAS_STAVES` (≥ 1 portativ în HEAD) · bit 1 `L4_OK` (Stratul 4 a rulat) · bit 2 `METER_KNOWN` (metrul e cunoscut); restul 0 în v1.0. Trebuie să corespundă conținutului |
 | 16 | u64 | fileSize | lungimea totală a fișierului, în octeți |
@@ -354,6 +354,53 @@ fără ipoteză. O măsură cu ipoteze evaluate nu e martor al metrului și se c
 citire, verdictul `rezolvat-prin-ecuație` revine la cel fără ipoteze (`dovedit` / `consistent`). Tupletul implicit
 peste o ipoteză e interzis de H6 (evenimentul are două citiri).
 
+## 8b. `SCOR` — partitura (v1.1)
+
+Ce vede și ce hotărăște omul: partida, sistemele, măsurile cu starea lor, candidații, deciziile. O dată, după `AMBG`, înaintea
+paginilor. Un fișier cu `SCOR` are minorul ≥ 1; chunk-urile de bază descriu atunci **toate** paginile deodată: paginile stau una sub
+alta în `GEOM` (`originY` = suma înălțimilor dinainte) și au un singur spațiu de id-uri. **Sursa** sunt citirile din `PAGE` și deciziile
+omului; `SCOR` și chunk-urile de bază sunt derivate determinist din ele. La deschidere aplicația le reface și spune câte măsuri ies altfel
+(0 pentru un fișier scris de aceeași versiune). MusicXML și MIDI sunt exporturi generate din fișier, niciodată sursă.
+
+| câmp | tip | |
+|---|---|---|
+| title, cur, meter, per | `str`, `u32`, `str`, `u32` | titlul, pagina deschisă, metrul spus de om (`""` = cel citit), portative pe rând spuse de om (0 = citite) |
+| parts | list(`fact`) | ce a spus omul despre fiecare partidă; `fact` = `str clef`, `u8 hasKey`, `i8 fifths` |
+| staffFacts | list(`i32 page`, `i32 staff`, `fact`) | ce a spus despre un portativ anume (`staff` = poziția lui **în pagină**) |
+| rowFacts | list(`i32 page`, `i32 staff`, list(`i32`) parts) | ce partide are un rând cu portative ascunse |
+| pages | list(`f64 originY`, list(`i32`) staves) | locul paginii și portativele ei (id-uri `HEAD`); fiecare portativ stă pe exact o pagină |
+| systems | list | `i32 page`, list(`i32`) staves (`HEAD`), list(`i32`) parts, `u8 seatSure`, list(`column`) |
+| measures | list(`measure`) | în ordinea partiturii |
+| decisions | list | `i32 page, staff, index`, `u8 by` (1–3, ca la măsură), `i32 pick`, `u8 short`, list(`note`) |
+
+`column` = `u8 flags` (1 are T · 2 repetiția începe · 4 se termină), `rat T`, `str meter`, `u8 bar` (simplă, dublă, finală),
+`u32 volta` (0 = niciuna), `u8` (1 începe · 2 se termină · 4 e închisă), list(`i32`) cells: indicele măsurii pe fiecare partidă, −1 = tace.
+
+`measure` = `i32 page, staff, index, measure` (id `MUSC`, −1 = niciuna), `system, column, part`; `u8 status` (0 dovedită, 1 înălțime nesigură,
+2 deschisă, 3 verificată), `u8 by` (0 motorul, 1 aleasă, 2 corectată, 3 un semn spus de om), `u8 flags` (1 are T · 2 hotărâtă · 4 incompletă cu voie · 8 cheia sigură · 16 are armură ·
+32 armura sigură), `str verdict, why, clef`, `i8 fifths`, `rat T`, list(`note`) notes, list(`option`) = `u8` (1 are cost · 2 incompletă),
+`f64 cost`, list(`note`): candidații, cel mai ieftin întâi.
+
+`note` = `rat on, duration` (în pătrimi, exacte: o optime de triolet e `1/3`), `u8 flags` (1 pauză · 2 necitită), `u8 dir`, `i32 beam`,
+`u32 p, q`, `i32 group` (tupletul; 0, 0, −1 = niciunul), list(`head`). `head` = `i32 head` (id `GEOM`, −1 = scris de om), `f64 pos`,
+`str sign`, `u8 flags`, `f64 after, x, u`, `u8 tie` (nespus, legată, nelegată de om), `u8` (1 are înălțime · 2 sigură · 4 legată de
+dinainte · 8 legată de următoarea), `i8 step, oct, alter`, `i32 midi`.
+
+**Ce verifică cititorul** (cod `referință` sau `valoare`): id-urile există; deschisă ⇔ fără note hotărâte; dovedită / verificată cer cheie și
+armură sigure, iar notele umplu exact T (sau cel mult T, dacă e incompletă cu voie); dovedită ⇒ nehotărâtă de om, verificată ⇒ hotărâtă
+de om; notele unei măsuri hotărâte de om sunt cele din decizia lui. Dacă metrul s-a schimbat după decizie și notele ei nu mai umplu
+măsura, decizia rămâne scrisă, iar măsura e din nou deschisă. Un fișier care declară dovedit ceva ce nu se susține e refuzat.
+
+## 8c. `PAGE` — pagina citită (v1.1)
+
+Câte un chunk pe pagină, în ordine: `u8 state` (0 necitită, 1 citită, 2 fără portative), `u8 turn` (sferturi de rotire), `i32 no` (pagina din
+PDF, 0 = imagine), `i32 file` (indicele `FILE`, −1), `str carry` (metrul purtat de pe pagina dinainte), `f64 width, height`,
+`str imageType`, `blob image` (imaginea citită), `val reading` (citirea motorului, întreagă). `blob` = `u32` lungimea + octeții.
+
+## 8d. `FILE` — fișierul de pornire (v1.1)
+
+Câte un chunk pe fișier, după pagini: `str name`, `str type`, `blob data` (PDF-ul sau poza, neatinse). O pagină necitită se citește de aici.
+
 ## 9. Citirea (strictă) și compatibilitatea
 
 Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de eroare stabil, mesaj, deplasament):
@@ -385,6 +432,9 @@ noi (sărite de cititorii vechi) și câmpuri noi la **sfârșitul** payload-ulu
 (`headerSize` crește). Un cititor v1.0 care citește un fișier v1.x (x > 0) ignoră octeții de după câmpurile cunoscute
 ale unui chunk, câmpul rezervat și flag-urile necunoscute; pe un fișier v1.0 ele sunt erori.
 
+`SCOR`, `PAGE` și `FILE` se citesc doar de la minorul 1 în sus; un cititor v1.0 le sare și citește partitura din chunk-urile de bază.
+Un fișier fără ele se scrie cu minorul 0, octet cu octet ca înainte.
+
 **Dus-întors.** Decodare → codare dă exact aceiași octeți (fracțiile nefolosite sunt 0/1, listele în ordinea dată,
 chunk-urile cunoscute în ordinea fixă); chunk-urile necunoscute nu se re-scriu.
 
@@ -403,9 +453,13 @@ measure, totals, excluded }] }], staffAmbiguous: [{ signal, system, staves: [A, 
 measures: [A, B] }] }], barOrBracket: [{ signal, system, bar, compound, edge, staves }] }`; `perf.clefs` → `[{ staff,
 clef, status: "provizorie" }]`.
 
+(v1.1) `scor`, `pages`, `files`: câmpurile din §8b–8d; un `blob` → `{ size, crc }`.
+
 ## 11. Producerea
 
 `idsr --encode-idsr` primește o cerere ca `--batch` (antet JSON pe o linie + octeții imaginii, `gray-f32le` sau `rgba8`),
 cu câmpurile opționale `meter` (`"n/d"`), `source.name` și `scale` (`{ "precision": "calibrated_paper", "mmPerUnit": x }`),
 rulează Straturile 1–4 (`INSPECT=0` e suficient) și scrie octeții `.idsr` pe stdout. Codarea e deterministă: aceeași
 imagine și aceeași cerere → aceiași octeți (fără timpi, fără dată).
+
+În aplicație, `app/web/document.js` scrie și citește fișierul (peste `idsr-encoder.js` și `idsr-decoder.js`); verificarea: `test/idsr-document.js`.
