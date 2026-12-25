@@ -27,6 +27,19 @@ static Fv normalize(const std::vector<uint8_t>& g, int W, int H, double& sigma) 
 			dark[(size_t)j * nx + i] = (float)a; paper[(size_t)j * nx + i] = (float)b;
 		}
 	});
+	// (o placă acoperită de cerneală — un cap de notă pe un decupaj mic — nu are hârtie a ei: o insulă de cel mult trei plăci
+	// închise între plăci deschise ia hârtia vecinelor; o umbră e mai lată)
+	{
+		const std::vector<float> p0 = paper;
+		for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
+			std::vector<float> l; float lo = 255;
+			for (int b = std::max(0, j - 1); b <= std::min(ny - 1, j + 1); b++) for (int a = std::max(0, i - 1); a <= std::min(nx - 1, i + 1); a++) if (a != i || b != j) { l.push_back(p0[(size_t)b * nx + a]); lo = std::min(lo, dark[(size_t)b * nx + a]); }
+			if (l.size() < 3) continue;
+			std::sort(l.begin(), l.end());
+			const float mid = l[l.size() / 2], half = (mid + lo) / 2;
+			if (p0[(size_t)j * nx + i] < half && std::count_if(l.begin(), l.end(), [&](float v) { return v < half; }) <= 2) paper[(size_t)j * nx + i] = mid;
+		}
+	}
 	// cerneala de referință: cea mai închisă din plăcile vecine; o zonă fără cerneală ia contrastul paginii
 	std::vector<float> con((size_t)nx * ny);
 	for (size_t i = 0; i < con.size(); i++) con[i] = paper[i] - dark[i];

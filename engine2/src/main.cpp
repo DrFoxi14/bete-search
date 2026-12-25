@@ -66,6 +66,7 @@ int main(int argc, char** argv) {
 		P.ms.push_back({"fasii", clk.lap()});
 		findSymbols(P);
 		findSigns(P);
+		readPreambles(P);
 		P.ms.push_back({"simboluri", clk.lap()});
 	}
 	renderSubtract(P);

@@ -3,4 +3,4 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p build
-${CXX:-clang++} -std=c++17 -O2 -Wall -Wextra -pedantic -o build/engine2 src/main.cpp src/ink.cpp src/staff.cpp src/field.cpp src/detect.cpp src/render.cpp src/score.cpp src/loop.cpp src/contract.cpp
+${CXX:-clang++} -std=c++17 -O2 -Wall -Wextra -pedantic -o build/engine2 src/main.cpp src/ink.cpp src/staff.cpp src/field.cpp src/detect.cpp src/render.cpp src/score.cpp src/loop.cpp src/preamble.cpp src/contract.cpp

@@ -11,7 +11,7 @@
 	const st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, playing: null };
 	const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
 	const COLOR = { dovedit: '#16a34a', verificat: '#16a34a', inaltime: '#0891b2', deschis: '#f59e0b' };
-	const CLEFS = { sol: 'Sol 𝄞', fa: 'Fa 𝄢', do3: 'Do pe linia 3 (alto)', do4: 'Do pe linia 4 (tenor)', do1: 'Do pe linia 1 (sopran)', sol8: 'Sol cu 8 jos (tenor)' };
+	const CLEFS = { sol: 'Sol 𝄞', fa: 'Fa 𝄢', do3: 'Do pe linia 3 (alto)', do4: 'Do pe linia 4 (tenor)', do2: 'Do pe linia 2 (mezzosopran)', do1: 'Do pe linia 1 (sopran)', sol8: 'Sol cu 8 jos (tenor)' };
 	const keyName = (k) => (k === 0 ? 'fără semne' : k > 0 ? `${k} ♯` : `${-k} ♭`);
 	const page = () => st.doc.pages[st.doc.cur];
 
@@ -122,13 +122,16 @@
 		$('#next').disabled = !(c.open + c.half);
 		paintFacts(); paintSide(); draw();
 	}
+	const wroteOf = (m) => { const s = st.score.systems[m.sys]; return (s && s.cols[m.col] && s.cols[m.col].text) || null; };
 	function paintFacts() {
 		const d = st.doc, s = st.score, el = $('#facts');
 		el.hidden = !s.parts.length;
 		if (el.hidden) return;
 		const T = new Map();
-		for (const m of s.measures) if (m.claim && m.T) T.set(m.T, (T.get(m.T) || 0) + 1);
-		const ded = [...T].sort((a, b) => b[1] - a[1]).map((x) => SCORE.textOf({ meter: null }, x[0], st.triple));
+		// (metrul scris pe foaie, unde s-a citit; altfel cel dedus din sume)
+		const timeOf = (m) => SCORE.textOf({ meter: null }, m.T, st.triple, wroteOf(m)), wrote = d.pages.some((q) => q.R && q.R.brain && q.R.brain.written);
+		for (const m of s.measures) if (m.T && (m.claim || wroteOf(m))) T.set(timeOf(m), (T.get(timeOf(m)) || 0) + 1);
+		const ded = [...T].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 		// (niciun metru dedus: clasamentul paginilor, adunat)
 		const sum = {}; for (const q of d.pages) for (const r of (q.R && q.R.brain && q.R.brain.rank) || []) sum[r.text] = (sum[r.text] || 0) + r.cost;
 		const guess = Object.keys(sum).sort((a, b) => sum[a] - sum[b])[0];
@@ -137,7 +140,7 @@
 		const METERS = ['4/4', '3/4', '2/4', '2/2', '6/8', '3/8', '9/8', '12/8', '5/4', '6/4', '3/2'];
 		const sel = (id, cls, l) => `<select data-f="${id}" class="${cls}">${l.map(([v, t, on]) => `<option value="${v}"${on ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
 		let h = `<strong>${need ? 'Spune-mi ce scrie la începutul rândurilor:' : 'La începutul rândurilor:'}</strong>`;
-		h += `<label>metrul ${sel('meter', !d.meter && !ded.length ? 'need' : '', [['', ded.length ? 'dedus: ' + ded.slice(0, 3).join(', ') : 'nededus', !d.meter], ...METERS.map((m) => [m, m, d.meter === m])])}</label>`;
+		h += `<label>metrul ${sel('meter', !d.meter && !ded.length ? 'need' : '', [['', ded.length ? (wrote ? 'citit: ' : 'dedus: ') + ded.slice(0, 3).join(', ') : 'nededus', !d.meter], ...METERS.map((m) => [m, m, d.meter === m])])}</label>`;
 		if (!d.meter && !ded.length && guess) h += `<button data-m="${guess === '3/4' ? st.triple : guess}">cel mai probabil ${guess}: confirmă</button>`;
 		// cheile: câte o alegere pe portativ; armura: una pentru toate, sau câte una (instrumente transpozitorii)
 		const some = (q, p) => (q === p.rows ? 'necitită' : `necitită pe ${q} din ${p.rows}`), noC = (p) => p.missing.clef && !p.said.clef, noK = (p) => p.missing.key && p.said.fifths == null;
@@ -163,6 +166,23 @@
 	});
 	$('#facts').addEventListener('click', (e) => { if (e.target.dataset.m) setMeter(e.target.dataset.m); if (e.target.dataset.open != null) { st.openFacts = !!e.target.dataset.open; paintFacts(); } if (e.target.dataset.split) { st.split = true; paintFacts(); } });
 	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; reread(); }
+	// metrul de la sfârșitul unei pagini e în vigoare și pe următoarea, până la alt metru scris: paginile citite în paralel se
+	// judecă din nou, în ordine, doar dacă metrul cu care intră în pagină e altul decât cel cu care au fost judecate
+	let chain = Promise.resolve();
+	const settle = (live) => (chain = chain.catch(() => {}).then(async () => {
+		let carry = null;
+		for (const p of st.doc.pages) {
+			if (!live() || st.doc.meter) return;
+			if (p.state === 'gol') continue;
+			if (p.state !== 'gata' || !p.R.brain) { carry = null; continue; }
+			if ((p.carry || null) !== carry) {
+				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter: null, relations: p.R.relations, carry }) });
+				if (!live() || st.doc.meter) return;
+				p.carry = carry; p.R.brain = b;
+			}
+			carry = p.R.brain.written ? p.R.brain.end || null : null;
+		}
+	}));
 	// metrul spus de om: Stratul 4 judecă din nou paginile citite (cerneala nu se recitește)
 	async function reread() {
 		const job = ++st.rejob || (st.rejob = 1), meter = st.doc.meter;
@@ -170,9 +190,10 @@
 		try {
 			await Promise.all(st.doc.pages.map(async (p) => {
 				if (p.state !== 'gata') return;
-				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter, relations: p.R.relations }) });
+				const b = await getJSON('/v2/metru', { method: 'POST', body: JSON.stringify({ meter, relations: p.R.relations, carry: p.carry || null }) });
 				if (st.rejob === job) p.R.brain = b;
 			}));
+			await settle(() => st.rejob === job);
 		} catch (e) { toast('Verificarea ritmului a eșuat: ' + e.message); }
 		if (st.rejob !== job) return;
 		busy(''); rebuild();
@@ -210,7 +231,7 @@
 		const el = $('#side'), m = st.sel && st.score.byId.get(st.sel);
 		if (!m) { el.hidden = true; st.sel = null; return; }
 		if (st.draft) return paintEdit(m);
-		const time = m.T ? SCORE.textOf(st.score, m.T, st.triple) : null, dl = doubts(m), pick = m.by && m.by.pick;
+		const time = m.T ? SCORE.textOf(st.score, m.T, st.triple, wroteOf(m)) : null, dl = doubts(m), pick = m.by && m.by.pick;
 		const T = { dovedit: 'dovedită', verificat: m.by && m.by.edit ? 'corectată de tine' : 'verificată de tine', inaltime: 'ritm sigur, înălțime nesigură', deschis: 'de rezolvat' };
 		let h = `<div class="row"><h2>${where(m).replace(/^./, (c) => c.toUpperCase())}</h2><span class="gap"></span><button data-a="prev" aria-label="Măsura nerezolvată dinainte">‹</button><button data-a="next" aria-label="Următoarea măsură nerezolvată">›</button><button data-a="close" aria-label="Închide">×</button></div>`;
 		h += `<p><strong style="color:${COLOR[m.status] === '#f59e0b' ? '#b45309' : COLOR[m.status]}">${T[m.status]}</strong>${m.status === 'deschis' ? `: ${esc(m.why)}.` : ''}</p><div id="origBox"></div>`;
@@ -258,7 +279,7 @@
 		const D = st.draft, el = $('#side'), notes = flat(D), cur = D.V[D.v][D.i], T = m.T, tot = D.V.map((l) => l.reduce((a, n) => a + n.dur, 0)), num = (x) => String(+(x / DIV).toFixed(3)).replace('.', ',');
 		const max = Math.max(...tot), good = T && tot.every((x) => x <= T) && (max === T || (D.short && max > 0));
 		const b = cur ? NOTATION.base(cur.dur) : { b: 1, dots: 0 }, on = (x) => ` aria-pressed="${!!x}"`, h0 = cur && !cur.rest && cur.heads[D.h || 0];
-		let h = `<div class="row"><h2>Corectez ${where(m)}</h2></div><div id="origBox"></div><div class="card edit">${NOTATION.draw(notes, m.ctx, T, { time: T ? SCORE.textOf(st.score, T, st.triple) : null, pick: notes.findIndex((n) => n.v === D.v && n.i === D.i) })}</div>`;
+		let h = `<div class="row"><h2>Corectez ${where(m)}</h2></div><div id="origBox"></div><div class="card edit">${NOTATION.draw(notes, m.ctx, T, { time: T ? SCORE.textOf(st.score, T, st.triple, wroteOf(m)) : null, pick: notes.findIndex((n) => n.v === D.v && n.i === D.i) })}</div>`;
 		h += `<p>${tot.map((x, i) => `${tot.length > 1 ? `vocea ${i + 1}: ` : ''}<strong style="color:${x === T ? '#15803d' : '#b45309'}">${num(x)}</strong>`).join(', ')} din ${num(T || 0)} pătrimi${max < T ? `, mai lipsesc ${num(T - max)}` : max > T ? `, prea mult cu ${num(max - T)}` : ' ✓'}</p>`;
 		h += `<div class="tools" aria-label="Durata">${[[4, '1'], [2, '1/2'], [1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([q, t]) => `<button data-d="${q}"${on(cur && b.b === q)}>${t}</button>`).join('')}<button data-e="dot"${on(b.dots)}>punct</button><button data-e="rest"${on(cur && cur.rest)}>pauză</button></div>`;
 		if (cur && !cur.rest) h += `<div class="tools" aria-label="Înălțimea">${cur.heads.length > 1 ? cur.heads.map((q, i) => `<button data-h="${i}"${on((D.h || 0) === i)}>nota ${i + 1}</button>`).join('') : ''}<button data-e="up" aria-label="o treaptă mai sus">↑</button><button data-e="down" aria-label="o treaptă mai jos">↓</button>${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'fără']].map(([v, t]) => `<button data-s="${v}"${on((h0.sign || '') === v)}>${t}</button>`).join('')}<button data-e="chord">+ în acord</button>${cur.heads.length > 1 ? '<button data-e="unchord">− din acord</button>' : ''}</div>`;
@@ -450,7 +471,9 @@
 			if (!live()) return;
 			if (R.brain && R.brain.error) throw new Error('verificarea ritmului: ' + R.brain.error);
 			p.url = URL.createObjectURL(await new Promise((ok) => g.canvas.toBlob(ok, 'image/jpeg', 0.9)));
-			p.R = R; p.state = R.staves.length ? 'gata' : 'gol';
+			p.R = R; p.state = R.staves.length ? 'gata' : 'gol'; p.carry = null;
+			await settle(live);
+			if (!live()) return;
 		} catch (e) { if (!live()) return; p.state = 'eroare'; p.error = 'Nu am putut citi pagina: ' + e.message; }
 		if (p === page()) await go(st.doc.cur); else rebuild();
 	}

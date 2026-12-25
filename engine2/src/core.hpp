@@ -128,7 +128,11 @@ template <int X, int T> struct Raster {
 };
 
 struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
+struct Preamble { std::string clef; int key = 99; std::vector<std::pair<double, std::string>> times, turns; std::vector<std::vector<int>> ink; std::vector<int> signs; std::vector<double> trios; std::vector<std::pair<double, int>> keys; }; // cheia, armura (99 = necitită), metrii (u, scrierea), cheile noi de pe rând (u, cheia; „” = necitită); cerneala lor (signs: a armurii); trios: locul fiecărui „3” scris lângă note; keys: armurile noi de pe rând (99 = necitită)
+struct Tone { Pt c; int kind = 0, skip = 0; bool near = false, odd = false; std::vector<Pt> also; }; // un cap, pentru înălțime: centrul petei lui, alterația (1, −1, 2; 99 = cerneală necitită în locul ei), skip: 1 = aceeași pată ca alt cap al tijei, 2 = e chiar semnul din fața capului; near: între două trepte; also: alte capete ale aceleiași tije, găsite în pata lui; odd: împărțirea petei nu e sigură
 struct Page {
+	std::vector<Preamble> pre;
+	std::vector<Tone> tone;
 	int W = 0, H = 0, srcW = 0, srcH = 0;
 	double k = 1; // eșantioane ale câmpului pe un pixel al imaginii primite
 	double noise = 0; // σ a granulației hârtiei, din contrastul cernelii
@@ -309,6 +313,8 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const std::vector<uint8_t>& freeInk, const std::vector<Stem>& stems, const std::vector<std::pair<int, int>>& pairs);
 void censusBeams(Page& P);
 int closeLoop(Page& P, int pass); // semnele propuse de cerneala neexplicată; întoarce câte au intrat
+void readTones(Page& P, const Mask& busy, const std::vector<int>& headSt); // treapta și alterația fiecărui cap
+void readPreambles(Page& P); // cheile, armurile, cifrele metrului
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
 
 // scriitorul de JSON

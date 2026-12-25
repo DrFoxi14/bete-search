@@ -8,7 +8,7 @@
 	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
 	const TYPES = [['whole', 4], ['half', 2], ['quarter', 1], ['eighth', 0.5], ['16th', 0.25], ['32nd', 0.125], ['64th', 0.0625]];
 	const typeOf = (d) => { for (const [name, q] of TYPES) for (const [dots, f] of [[0, 1], [1, 1.5], [2, 1.75]]) if (Math.abs(q * f * DIV - d) < 1e-6) return { name, dots }; return null; };
-	const CLEF = { sol: ['G', 2], sol8: ['G', 2, -1], fa: ['F', 4], do1: ['C', 1], do3: ['C', 3], do4: ['C', 4] };
+	const CLEF = { sol: ['G', 2], sol8: ['G', 2, -1], fa: ['F', 4], do1: ['C', 1], do2: ['C', 2], do3: ['C', 3], do4: ['C', 4] };
 	const STEP = ['C', 'D', 'E', 'F', 'G', 'A', 'B'], ACC = { diez: 'sharp', bemol: 'flat', becar: 'natural', 'dublu-diez': 'double-sharp', 'dublu-bemol': 'flat-flat' };
 	const ORANGE = '#E07000';
 
@@ -27,9 +27,9 @@
 				const guess = !m.final && opts.proposals && m.options.length ? m.options[0].notes : null;
 				return { m, notes: m.final || guess, guess: !!guess, ctx: m.ctx };
 			});
-			const full = c.T || 4 * DIV, ends = cells.filter((x) => x.notes).map((x) => SCORE.endOf(x.notes));
+			const full = c.T || 4 * DIV, text = c.text, ends = cells.filter((x) => x.notes).map((x) => SCORE.endOf(x.notes));
 			const length = ends.length && cells.some((x) => x.m && x.m.short) ? Math.min(full, Math.max(...ends)) : full;
-			out.push({ cells, full, length, first: ci === 0, page: s.page, sys: si });
+			out.push({ cells, text, full, length, first: ci === 0, page: s.page, sys: si });
 		}));
 		return out;
 	}
@@ -47,7 +47,7 @@
 				const short = c.length < c.full;
 				x.push(`<measure number="${i === 0 && short ? (number = 0) : ++number}"${short ? ' implicit="yes"' : ''}>`);
 				if (i && c.first) x.push(`<print ${c.page !== T[i - 1].page ? 'new-page' : 'new-system'}="yes"/>`);
-				const at = [], key = (c.cells[p.staves[0]].ctx || {}).fifths, time = SCORE.textOf(score, c.full, opts.triple);
+				const at = [], key = (c.cells[p.staves[0]].ctx || {}).fifths, time = SCORE.textOf(score, c.full, opts.triple, c.text);
 				if (!i) at.push(`<divisions>${DIV}</divisions>`);
 				const k = key == null ? was.key || 0 : key;
 				if (k !== was.key) at.push(`<key><fifths>${k}</fifths></key>`);
@@ -108,7 +108,7 @@
 		const us = Math.round(6e7 / (opts.bpm || 100)), head = [[0, 0, text(3, opts.title || 'Partitură')], [0, 1, [255, 81, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]];
 		let at = 0, time = null, key = null;
 		for (const c of T) {
-			const t = SCORE.textOf(score, c.full, opts.triple), k = c.cells[0].ctx ? c.cells[0].ctx.fifths : null;
+			const t = SCORE.textOf(score, c.full, opts.triple, c.text), k = c.cells[0].ctx ? c.cells[0].ctx.fifths : null;
 			if (t !== time) { const [n, d] = t.split('/').map(Number); head.push([at, 2, [255, 88, 4, n, Math.log2(d), 24, 8]]); time = t; }
 			if (k != null && k !== key) { head.push([at, 3, [255, 89, 2, k & 255, 0]]); key = k; }
 			at += c.length;

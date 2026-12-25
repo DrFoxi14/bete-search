@@ -136,16 +136,24 @@ const SOL = { clef: 'sol', fifths: 0 }, four = (p = 2) => ({ notes: [0, 1, 2, 3]
 		const d = SCN.build('SINT-produs', name, sc.cfg), g = Buffer.from(Array.from(d.gray, (v) => Math.round(v * 255)));
 		engine2.ensure();
 		const raw = JSON.parse(await engine2.run(d.w, d.h, g, 'gray8'));
-		for (const meter of [null, '4/4']) {
-			const b = await engine2.brain(raw.relations, meter), w = name + ' ' + (meter || 'fără metru');
+		// scena curată se citește într-un singur fel; cu o pată pe câte un cap, unele măsuri rămân cu mai multe citiri
+		const pages = [raw, ...await Promise.all(raw.relations.heads.slice(0, 9).map((h) => {
+			const q = Buffer.from(g), S = raw.staves[0].S;
+			for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) if (g[y * d.w + x] < 200 && (x + y) % 2 && Math.hypot(x - h.x, y - h.y) < 0.25 * S) q[y * d.w + x] = 255;
+			return engine2.run(d.w, d.h, q, 'gray8').then(JSON.parse);
+		}))];
+		let many = 0;
+		for (const meter of [null, '4/4']) for (const [at, raw] of pages.entries()) {
+			const b = await engine2.brain(raw.relations, meter), w = name + ' ' + (meter || 'fără metru') + (at ? ' pata ' + at : '');
 			ok(!b.error && b.measures.length > 0, w + ': ' + b.error);
 			ok(b.measures.every((m) => m.options.length <= 3 && m.options.every((o, i) => !i || o.cost >= m.options[i - 1].cost)), w + ': cel mult trei, în ordinea costului');
-			ok(b.measures.some((m) => m.options.length > 1), w + ': există măsuri cu mai multe citiri');
+			many += b.measures.some((m) => m.options.length > 1);
 			ok(b.measures.every((m) => new Set(m.options.map((o) => JSON.stringify(o.notes.map((n) => [n.on, n.duration, n.rest, n.heads])))).size === m.options.length), w + ': citirile sunt diferite');
 			ok(b.measures.every((m) => m.T == null || m.options.every((o) => SCORE.endOf(o.notes.map((n) => ({ on: SCORE.ticks(n.on), dur: SCORE.ticks(n.duration) }))) === SCORE.ticks(m.T))), w + ': fiecare citire umple exact măsura');
 			const s = SCORE.build({ pages: [{ ...raw, brain: b }], meter, facts: { parts: [{ clef: 'sol', fifths: 0 }] }, edits: {} });
 			valid(w, s, { proposals: true }); valid(w, s, {});
 		}
+		ok(many > 0, name + ': există măsuri cu mai multe citiri');
 	}
 	{
 		// o măsură dovedită trebuie să dea metrul și ca sumă proprie, nu doar în citirea propusă (triolet citit ca note obișnuite)

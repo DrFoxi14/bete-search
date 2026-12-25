@@ -262,14 +262,14 @@ async function userScore(req, res, what, url) {
 			if (h.meter != null && h.meter !== 'auto' && !METER.test(h.meter)) return sendJSON(res, 400, { error: 'meter trebuie să fie "n/d", "auto" sau absent' });
 			return sendCompact(req, res, await withSlot(async () => {
 				const buf = await engine2.run(W, H, body.subarray(nl + 1), 'gray8');
-				return h.meter ? engine2.withBrain(buf, h.meter === 'auto' ? null : h.meter) : buf;
+				return h.meter ? engine2.withBrain(buf, h.meter === 'auto' ? null : h.meter, h.carry && METER.test(h.carry) ? h.carry : null) : buf;
 			}));
 		}
 		if (what === 'metru') {
 			let q = null;
 			try { q = JSON.parse(body.toString('utf8')); } catch (e) { /* refuzat mai jos */ }
 			if (!q || !(q.meter === null || METER.test(q.meter)) || !q.relations || typeof q.relations !== 'object') return sendJSON(res, 400, { error: 'aștept {"meter":"n/d" sau null,"relations":{…}}' });
-			return sendCompact(req, res, Buffer.from(JSON.stringify(await withSlot(() => engine2.brain(q.relations, q.meter)))));
+			return sendCompact(req, res, Buffer.from(JSON.stringify(await withSlot(() => engine2.brain(q.relations, q.meter, q.carry && METER.test(q.carry) ? q.carry : null)))));
 		}
 		if (what === 'pdf') {
 			const r = await withSlot(() => imports.pdfPage(body, Number(url.searchParams.get('pagina') || 1)));

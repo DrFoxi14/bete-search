@@ -3,7 +3,7 @@
 'use strict';
 (function (root) {
 	const node = typeof module !== 'undefined', SCORE = node ? require('./score.js') : root.SCORE, DIV = SCORE.DIV, S = 10;
-	const GLYPH = { sol: ['𝄞', 30, 3.2 * S], sol8: ['𝄞', 30, 3.2 * S], fa: ['𝄢', 30, 2.6 * S], do1: ['𝄡', 30, 5.4 * S], do3: ['𝄡', 30, 3.4 * S], do4: ['𝄡', 30, 2.4 * S] };
+	const GLYPH = { sol: ['𝄞', 30, 3.2 * S], sol8: ['𝄞', 30, 3.2 * S], fa: ['𝄢', 30, 2.6 * S], do1: ['𝄡', 30, 5.4 * S], do2: ['𝄡', 30, 4.4 * S], do3: ['𝄡', 30, 3.4 * S], do4: ['𝄡', 30, 2.4 * S] };
 	const SIGN = { diez: '♯', bemol: '♭', becar: '♮', 'dublu-diez': '𝄪', 'dublu-bemol': '𝄫', necitit: '?' };
 	const base = (d) => { for (const b of [4, 2, 1, 0.5, 0.25, 0.125, 0.0625]) for (const [n, f] of [[0, 1], [1, 1.5], [2, 1.75]]) if (Math.abs(b * f * DIV - d) < 1e-6) return { b, dots: n }; return { b: d >= 4 * DIV ? 4 : d >= 2 * DIV ? 2 : d >= DIV ? 1 : 0.5, dots: 0 }; };
 	const flags = (b) => (b < 1 ? Math.round(-Math.log2(b)) : 0);

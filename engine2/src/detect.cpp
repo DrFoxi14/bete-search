@@ -677,7 +677,7 @@ void findSymbols(Page& P) {
 		return n >= 0.65 * S && n <= 1.3 * S && std::fabs(dot(v, P.d0)) <= 0.35 * S;
 	};
 	for (size_t j = 0; j < hol.size(); j++) if (!dropH[j] && hol[j].area < 0.15 * S * S) for (size_t a = 0; a < full.size(); a++) for (size_t b = a + 1; b < full.size(); b++)
-		if (full[a].stack && full[b].stack && norm(full[a].c - hol[j].c) <= S && norm(full[b].c - hol[j].c) <= S && piled(full[a], full[b])) dropH[j] = 1;
+		if (norm(full[a].c - hol[j].c) <= S && norm(full[b].c - hol[j].c) <= S && piled(full[a], full[b])) dropH[j] = 1;
 	std::vector<Head> heads;
 	// acordul: capete la fel de groase, stivuite la un spațiu unul de altul pe direcția tijelor (terța le lipește într-o pată)
 	for (size_t i = 0; i < full.size(); i++) if (full[i].stack && full[i].peak >= 0.35 * S)

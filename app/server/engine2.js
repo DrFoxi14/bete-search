@@ -4,6 +4,7 @@
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { systems } = require('../web/score.js');
 
 const DIR = path.join(__dirname, '..', '..', 'engine2');
 const BIN = path.join(DIR, 'build', 'engine2');
@@ -83,24 +84,53 @@ const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
 const TEXT = { '3/2': '3/8', 2: '2/4', 3: '3/4', 4: '4/4', '9/2': '9/8', 5: '5/4', 6: '3/2' }; // T în pătrimi → scrierea obișnuită
 const quarters = (t) => { const [n, d] = t.split('/').map(Number); return 4 * n / d; };
 const value = (s) => { const [a, b] = String(s).split('/').map(Number); return b ? a / b : a; };
-// metrul spus de om e valabil peste tot, afară de rândurile pe care măsurile însele dovedesc alt metru (segmentele deduse).
-// Fără metru spus: dacă toată pagina are un singur T dedus, măsurile rămase se rezolvă cu el
-async function brain(relations, meter) {
-	const free = solve(relations, null);
-	let text = meter, F = null;
-	if (!text) { F = await free; if (F.error) return { meter: null, error: F.error }; if (F.T == null || !TEXT[F.T]) return { meter: null, deduced: null, ...F }; text = TEXT[F.T]; }
-	const [A, f] = await Promise.all([solve(relations, text), F || free]);
-	if (A.error) return { meter, error: A.error };
-	if (f.error) return { meter, deduced: null, ...A };
-	const other = new Map(f.measures.filter((m) => !m.assumed && Math.abs(value(m.T) - quarters(text)) > 1e-9).map((m) => [m.staff + ':' + m.index, m]));
-	const off = A.events.length, shift = (m) => ({ ...m, events: m.events.map((e) => e + off), options: m.options.map((o) => ({ ...o, dropped: o.dropped.map((e) => e + off), notes: o.notes.map((n) => ({ ...n, event: n.event == null ? null : n.event + off })) })) });
-	return { meter, deduced: meter ? null : text, segments: f.segments, rank: f.rank, measures: A.measures.map((m) => { const o = other.get(m.staff + ':' + m.index); return o ? shift(o) : m; }), events: A.events.concat(f.events.map((e) => ({ ...e, id: e.id + off }))) };
+// metrul scris pe foaie: cifrele citite la începutul rândului sau după o bară guvernează măsurile până la următorul semn, peste
+// rânduri și pagini (carry = metrul cu care s-a încheiat pagina dinainte). Două scrieri la fel de apropiate („3/4 5/4”): o
+// alege metrul dedus din măsuri; dacă nu e niciunul, semnul rămâne necitit
+const READ = { C: '4/4', 'C|': '2/2' };
+function written(relations, T, carry) {
+	const G = relations, bars = new Map(G.barlines.map((b) => [b.id, b])), of = new Map();
+	const pick = (t) => { const l = t.split(' ').map((x) => READ[x] || x); return l.length === 1 ? l[0] : l.find((x) => T != null && Math.abs(value(T) - quarters(x)) < 1e-9) || null; };
+	const sys = systems({ staves: G.staves, relations: G }).map((staves) => {
+		const src = staves.find((k) => (G.staves[k].times || []).length), l = src == null ? [] : G.staves[src].times.map((x) => ({ u: x.u, t: pick(x.t) })).filter((x) => x.t).sort((x, y) => x.u - y.u);
+		const s = { times: l, before: carry };
+		if (l.length) carry = l[l.length - 1].t;
+		for (const k of staves) of.set(k, s);
+		return s;
+	});
+	return { end: carry || null, any: sys.some((s) => s.times.length), at: (m) => { const s = of.get(m.staff), b = m.bars[1] == null ? null : bars.get(m.bars[1]), z = b ? b.u[m.staff] : 1e9; const l = s.times.filter((x) => x.u < z); return l.length ? l[l.length - 1].t : s.before || null; } };
 }
-async function withBrain(buf, meter) {
+// metrul spus de om e valabil peste tot, afară de rândurile pe care măsurile însele dovedesc alt metru (segmentele deduse).
+// Fără metru spus: cel scris pe foaie; unde nu s-a citit niciunul, singurul T dedus al paginii
+async function brain(relations, meter, carry = null) {
+	const free = await solve(relations, null);
+	if (free.error) return { meter: meter || null, error: free.error };
+	const W = written(relations, free.T, carry), only = free.T != null && TEXT[free.T] ? TEXT[free.T] : null;
+	const want = (m) => meter || W.at(m) || only;
+	const texts = [...new Set(free.measures.map(want).filter(Boolean))], list = await Promise.all(texts.map((t) => solve(relations, t)));
+	const bad = list.find((r) => r.error);
+	if (bad) return { meter: meter || null, error: bad.error };
+	// (fiecare rezolvare își are evenimentele ei, puse una după alta)
+	const events = free.events.slice(), by = new Map([[null, { r: free, off: 0 }]]);
+	texts.forEach((t, i) => { by.set(t, { r: list[i], off: events.length }); for (const e of list[i].events) events.push({ ...e, id: e.id + by.get(t).off }); });
+	const key = (m) => m.staff + ':' + m.index, find = new Map([...by].map(([t, x]) => [t, new Map(x.r.measures.map((m) => [key(m), m]))]));
+	const shift = (m, off) => ({ ...m, events: m.events.map((e) => e + off), options: m.options.map((o) => ({ ...o, dropped: o.dropped.map((e) => e + off), notes: o.notes.map((n) => ({ ...n, event: n.event == null ? null : n.event + off })) })) });
+	const measures = free.measures.map((f) => {
+		let t = want(f), m = t && find.get(t).get(key(f));
+		if (!m || (!f.assumed && f.T != null && Math.abs(value(f.T) - quarters(t)) > 1e-9)) {
+			// (sumele dau altă măsură decât metrul scris pe foaie: una din ele e citită greșit, deci nimic nu e dovedit)
+			const against = m && !meter && W.at(f) && f.T != null;
+			t = null; m = against ? { ...f, verdict: 'contradicție', rule: 'metru-scris' } : f;
+		}
+		return { ...shift(m, by.get(t).off), meter: t };
+	});
+	return { meter: meter || null, deduced: meter ? null : W.any || carry ? null : only, written: W.any || carry ? texts : null, end: meter || W.end || null, segments: free.segments, rank: free.rank, measures, events };
+}
+async function withBrain(buf, meter, carry) {
 	const R = JSON.parse(buf.toString('utf8'));
 	if (!R.relations || !fs.existsSync(BRAIN_BIN)) return buf;
-	R.brain = await brain(R.relations, meter);
+	R.brain = await brain(R.relations, meter, carry);
 	return Buffer.from(JSON.stringify(R));
 }
 
-module.exports = { BIN, ensure, run, brain, withBrain, fills };
+module.exports = { BIN, ensure, run, brain, withBrain, fills, written };

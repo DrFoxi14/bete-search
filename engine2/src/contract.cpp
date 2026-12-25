@@ -813,72 +813,15 @@ std::string contractJSON(Page& P) {
 			if (!restLike) it.cls = "preambul";
 		}
 	}
-	// cheia și armura fiecărui portativ (fapte pentru înălțime, fără durată): semnele dinaintea primului eveniment, ca intervale
-	// de trepte. Cheia: cea sol trece și peste prima linie, și sub ultima; cea fa stă în cele trei spații de sus, cu două puncte
-	// în primele două, în dreapta ei. Armura: șirul diezilor / bemolilor are o singură ordine și un singur loc pe portativ —
-	// se citește doar dacă fiecare semn stă exact la locul lui; altfel rămâne necitită (99)
-	struct Preamble { char clef = 0; int key = 99; };
-	std::vector<Preamble> sign(F.size());
-	for (size_t k = 0; k < F.size(); k++) {
-		double fu = 1e18;
-		for (size_t h = 0; h < P.heads.size(); h++) if (headSt[h] == (int)k) fu = std::min(fu, uOf((int)k, P.heads[h].c) - 1);
-		for (size_t t = 0; t < P.stems.size(); t++) if (stemSt[t] == (int)k) fu = std::min(fu, uOf((int)k, P.stems[t].root) - 0.2);
-		double fs = 1e18; // alterația primei note
-		struct Box { double u0, u1, p0, p1; bool pause; int comp; };
-		std::vector<Box> clef, dots2, rest, key;
-		for (const Item& it : items) {
-			if (it.k != (int)k) continue;
+	// cerneala citită ca metru (cifrele, C) nu poartă durată
+	{
+		std::vector<int> in(C.size(), 0), of(C.size(), 0);
+		for (int L : lab) if (L > 0) of[(size_t)L]++;
+		for (const Preamble& p : P.pre) for (const auto& l : p.ink) for (int i : l) if (lab[(size_t)i] > 0) in[(size_t)lab[(size_t)i]]++;
+		for (Item& it : items) if (it.cls != "preambul" && restOf[it.comp] < 0 && !hyp[it.comp] && !signOf[it.comp]) {
 			const Comp& c = C[it.comp];
-			Box b{uOf((int)k, {(double)c.x0, (double)c.y0}), uOf((int)k, {(double)c.x1, (double)c.y1}), 0, 0, restOf[it.comp] >= 0 || it.cls == "pauză" || it.cls == "pauză-de-măsură", it.comp};
-			if (signOf[it.comp]) { fs = std::min(fs, b.u0); continue; }
-			locate({(c.x0 + c.x1) / 2.0, (double)c.y0}, nullptr, &b.p0); locate({(c.x0 + c.x1) / 2.0, (double)c.y1}, nullptr, &b.p1);
-			if (b.u0 < 0 || b.u1 >= std::min(fu, 16.0) || b.p1 < -2.5 || b.p0 > 6 || (b.p1 < -0.6 && b.p1 - b.p0 < 2)) continue; // (numărul de măsură stă deasupra)
-			if (b.u0 < 2.6) clef.push_back(b);
-			else if (b.u0 < 4 && b.p1 - b.p0 <= 0.8 && b.u1 - b.u0 <= 0.8) dots2.push_back(b);
-			else rest.push_back(b);
-		}
-		if (clef.empty()) continue;
-		double a = 1e9, z = -1e9, cu = 0;
-		for (const Box& b : clef) { a = std::min(a, b.p0); z = std::max(z, b.p1); cu = std::max(cu, b.u1); }
-		int up = 0, mid = 0;
-		for (const Box& b : dots2) { const double p = (b.p0 + b.p1) / 2; up += p > 0.1 && p < 0.9; mid += p > 1.1 && p < 1.9; }
-		if (a <= -0.5 && z >= 4.5) sign[k].clef = 'G';
-		else if (a >= -0.5 && z >= 2.2 && z <= 3.8 && up == 1 && mid == 1) sign[k].clef = 'F';
-		if (!sign[k].clef) continue;
-		// semnele armurii: o bucată înaltă de cel puțin 2 spații, cu bucățile mici de lângă ea (linia portativului o taie)
-		for (const Box& b : rest) if (b.p1 - b.p0 >= 1.9) key.push_back(b);
-		std::sort(key.begin(), key.end(), [](const Box& x, const Box& y) { return x.u0 + x.u1 < y.u0 + y.u1; });
-		std::vector<Box> spare;
-		std::vector<double> reach; // marginea dreaptă a semnului, cu bucățile lui
-		for (const Box& b : key) reach.push_back(b.u1);
-		for (const Box& b : rest) if (b.p1 - b.p0 < 1.9) {
-			int to = -1; double bd = 0.4;
-			for (size_t q = 0; q < key.size(); q++) { const double d = std::max({0.0, b.u0 - key[q].u1, key[q].u0 - b.u1}); if (d <= bd && b.p0 >= key[q].p0 - 0.4 && b.p1 <= key[q].p1 + 0.4) { bd = d; to = (int)q; } }
-			if (to < 0) spare.push_back(b); else reach[(size_t)to] = std::max(reach[(size_t)to], b.u1);
-		}
-		static const double SH[7] = {0, 1.5, -0.5, 1, 2.5, 0.5, 2}, FL[7] = {2, 0.5, 2.5, 1, 3, 1.5, 3.5};
-		const double sh = sign[k].clef == 'F' ? 1 : 0;
-		int nS = 0, nF = 0;
-		auto near = [&](size_t q) { return q == 0 ? key[q].u0 <= cu + 3.2 : key[q].u0 <= reach[q - 1] + 1; };
-		while (nS < 7 && (size_t)nS < key.size() && near((size_t)nS) && std::fabs((key[(size_t)nS].p0 + key[(size_t)nS].p1) / 2 - SH[nS] - sh) <= 0.3 && key[(size_t)nS].p1 - key[(size_t)nS].p0 >= 2.4) nS++;
-		while (nF < 7 && (size_t)nF < key.size() && near((size_t)nF) && std::min(std::fabs(key[(size_t)nF].p1 - 0.75 - FL[nF] - sh), std::fabs(key[(size_t)nF].p0 + 1.8 - FL[nF] - sh)) <= 0.3 && key[(size_t)nF].p1 - key[(size_t)nF].p0 <= 3) nF++;
-		if (nS && nF) { if (nS != nF) (nS > nF ? nF : nS) = 0; else continue; }
-		const int n = nS + nF;
-		// (după armură: nimic, ori metrul — cifre stivuite sau semnul C —, dincolo de ultimul semn —, simetric față de linia din mijloc)
-		std::vector<Box> tail(key.begin() + n, key.end());
-		tail.insert(tail.end(), spare.begin(), spare.end());
-		// (o pauză desprinsă de ultimul semn e primul eveniment: de la ea încolo nu mai e preambul)
-		double ev = 1e18;
-		for (const Box& b : tail) if (b.pause && (n == 0 || b.u0 >= reach[(size_t)n - 1] + 1)) ev = std::min(ev, b.u0);
-		tail.erase(std::remove_if(tail.begin(), tail.end(), [&](const Box& b) { return b.u0 >= std::min(ev, fs) - 0.2; }), tail.end());
-		if (n && fs < reach[(size_t)n - 1] + 0.6) continue; // (lipită de șir: poate fi încă un semn al armurii)
-		double p0 = 1e9, p1 = -1e9, l0 = 1e9, l1 = -1e9;
-		for (const Box& b : tail) { p0 = std::min(p0, b.p0); p1 = std::max(p1, b.p1); l0 = std::min(l0, b.u0); l1 = std::max(l1, b.u1); }
-		bool clean = tail.empty() || (std::fabs(p0 + p1 - 4) <= 0.8 && (p1 - p0 >= 3.5 || (p1 - p0 >= 1.5 && p1 - p0 <= 2.3)) && l1 - l0 <= 3 && (n == 0 || l0 >= reach[(size_t)n - 1] - 0.2));
-		for (const Box& b : tail) clean = clean && (b.p1 - b.p0 < 1.5 || (b.u0 <= (l0 + l1) / 2 && b.u1 >= (l0 + l1) / 2));
-		if (clean) {
-			sign[k].key = nS ? nS : -nF;
-			for (const Box& b : tail) for (Item& it : items) if (it.comp == b.comp && it.cls == "alterație") it.cls = "preambul"; // (cifrele metrului)
+			if (!c.touch[R_HEAD].empty() || !c.touch[R_STEM].empty() || !c.touch[R_BEAM].empty()) continue;
+			if (2 * in[(size_t)it.comp] > of[(size_t)it.comp]) it.cls = "preambul";
 		}
 	}
 	// sloturile ritmice: cerneala reziduală poate purta un ritm necitit doar acolo unde scribul îl scrie — în slotul
@@ -1395,6 +1338,7 @@ std::string contractJSON(Page& P) {
 			const Comp& c = C[it.comp];
 			if (c.e[1] - c.e[0] < 2.5 * S || !(it.cls.empty() || it.cls == "candidat-tijă" || it.cls == "ritm-posibil")) return false;
 			for (const CandN& n : notes) if (std::find(n.comps.begin(), n.comps.end(), it.comp) != n.comps.end()) return false; // (solverul o are deja drept candidată)
+			if (c.m.n >= (c.e[1] - c.e[0]) * w + 1.5 * headArea) return true; // (cu cerneala a cel puțin unui cap pe lângă tijă: un acord întreg necitit)
 			for (const Head& h : P.loose) if (h.c.x > c.x0 - S && h.c.x < c.x1 + S && h.c.y > c.y0 - S && h.c.y < c.y1 + S) return true;
 			return false;
 		};
@@ -1447,6 +1391,13 @@ std::string contractJSON(Page& P) {
 		}
 	}
 	// G
+	{
+		Mask busy(P.closed.size(), 0);
+		std::vector<uint8_t> no(C.size(), 0);
+		for (const Item& it : items) no[(size_t)it.comp] = it.cls == "punct" || it.cls == "steag" || it.cls == "legătură" || it.cls.rfind("pauză", 0) == 0 || restOf[it.comp] >= 0;
+		for (size_t i = 0; i < busy.size(); i++) busy[i] = lab[i] > 0 && no[(size_t)lab[i]];
+		readTones(P, busy, headSt);
+	}
 	J j;
 	j.raw("{").key("strict").raw("true,").key("frame").raw("{").key("d0").raw("[").num(P.d0.x).raw(",").num(P.d0.y).raw("],").key("n0").raw("[").num(P.n0.x).raw(",").num(P.n0.y).raw("],").key("sign").i(1).raw("},");
 	j.key("staves").raw("[");
@@ -1455,8 +1406,13 @@ std::string contractJSON(Page& P) {
 		j.raw("{").key("id").i((long)k).raw(",").key("S").num(F[k].S * ik).raw(",").key("U0").num(F[k].U0 * ik + dot(org, P.d0)).raw(",").key("U1").num(F[k].U1 * ik + dot(org, P.d0)).raw(",").key("rows").raw("[");
 		for (int li = 0; li < 5; li++) { if (li) j.raw(","); j.raw("{").key("a").num(F[k].a[li] * ik + dot(org, P.n0) - F[k].b[li] * dot(org, P.d0)).raw(",").key("b").num(F[k].b[li]).raw("}"); }
 		j.raw("]");
-		if (sign[k].clef) j.raw(",").key("clef").raw(sign[k].clef == 'G' ? "\"sol\"" : "\"fa\"");
-		if (sign[k].clef && sign[k].key != 99) j.raw(",").key("fifths").i(sign[k].key);
+		const Preamble& p = P.pre[k];
+		if (!p.clef.empty()) j.raw(",").key("clef").raw(("\"" + p.clef + "\"").c_str());
+		if (p.key != 99) j.raw(",").key("fifths").i(p.key);
+		if (!p.turns.empty()) { j.raw(",").key("turns").raw("["); for (size_t q = 0; q < p.turns.size(); q++) j.raw(q ? "," : "").raw("{").key("u").num(p.turns[q].first).raw(",").key("clef").raw((p.turns[q].second.empty() ? "null}" : "\"" + p.turns[q].second + "\"}").c_str()); j.raw("]"); }
+		if (!p.keys.empty()) { j.raw(",").key("keys").raw("["); for (size_t q = 0; q < p.keys.size(); q++) j.raw(q ? "," : "").raw("{").key("u").num(p.keys[q].first).raw(",").key("f").raw((p.keys[q].second == 99 ? "null}" : std::to_string(p.keys[q].second) + "}").c_str()); j.raw("]"); }
+		if (!p.trios.empty()) { j.raw(",").key("trios").raw("["); for (size_t q = 0; q < p.trios.size(); q++) j.raw(q ? "," : "").num(p.trios[q]); j.raw("]"); }
+		if (!p.times.empty()) { j.raw(",").key("times").raw("["); for (size_t q = 0; q < p.times.size(); q++) j.raw(q ? "," : "").raw("{").key("u").num(p.times[q].first).raw(",").key("t").raw(("\"" + p.times[q].second + "\"}").c_str()); j.raw("]"); }
 		j.raw("}");
 	}
 	j.raw("],").key("barlines").raw("[");
@@ -1484,29 +1440,19 @@ std::string contractJSON(Page& P) {
 		j.key("x1").num(P.out(n.st.tip).x).raw(",").key("y1").num(P.out(n.st.tip).y).raw(",").key("x2").num(P.out(n.st.root).x).raw(",").key("y2").num(P.out(n.st.root).y).raw("}");
 	}
 	j.raw("],").key("heads").raw("[");
-	// alterația necitită (formă de semn, dar a niciunui cap): e a primului acord din dreapta ei, pe oricare din treptele pe care le atinge
-	struct Doubt { int k; double at, lo, hi; };
-	std::vector<Doubt> doubt;
-	for (const Item& it : items) {
-		if (it.cls != "alterație" || signOf[it.comp]) continue;
-		const Comp& c = C[it.comp];
-		if (c.ea[1] - c.ea[0] < S) continue;
-		const double u = dot(c.ma.mean(), P.d0);
-		double at = 1e18;
-		for (size_t h = 0; h < P.heads.size(); h++) { const double l = dot(P.heads[h].c, P.d0) - chordLeft(P, (int)h); if (headSt[h] == it.k && l >= u + 0.6 * S && l <= u + 5 * S) at = std::min(at, l); }
-		if (at < 1e17) doubt.push_back({it.k, at, c.ea[0], c.ea[1]});
-	}
 	for (size_t h = 0; h < P.heads.size(); h++) {
 		const Head& hd = P.heads[h];
 		if (h) j.raw(",");
-		const double pos = posOn(headSt[h], hd.c); // (pe portativul acordului: capul de sus poate fi mai aproape de portativul vecin)
+		const double pos = posOn(headSt[h], P.tone[h].c); // (pe portativul acordului: capul de sus poate fi mai aproape de portativul vecin)
 		j.raw("{").key("id").i((long)h).raw(",").key("staff").i(headSt[h]).raw(",").key("u").num(uOf(headSt[h], hd.c)).raw(",").key("hollow").raw(hd.hollow ? "true" : "false").raw(",");
-		if (std::none_of(P.signs.begin(), P.signs.end(), [&](const Sign& z) { return z.head == (int)h; })) { // (cerneală în locul unei alterații, fără formă recunoscută: înălțimea nu e sigură)
-			const double left = dot(hd.c, P.d0) - chordLeft(P, (int)h);
-			const bool un = std::any_of(doubt.begin(), doubt.end(), [&](const Doubt& d) { return d.k == headSt[h] && std::fabs(d.at - left) <= 0.5 * S && dot(hd.c, v) >= d.lo && dot(hd.c, v) <= d.hi; });
-			if (un) j.key("sign").raw("\"necitit\",");
-		}
-		for (const Sign& z : P.signs) if (z.head == (int)h) j.key("sign").raw(z.kind == 1 ? "\"diez\"," : z.kind == 2 ? "\"becar\"," : "\"bemol\",");
+		const Tone& tone = P.tone[h];
+		int kind = tone.kind;
+		for (const Sign& z : P.signs) if (z.head == (int)h && (kind == 0 || kind == 99)) kind = z.kind;
+		if (kind) j.key("sign").raw(kind == 1 ? "\"diez\"," : kind == 2 ? "\"becar\"," : kind == -1 ? "\"bemol\"," : "\"necitit\",");
+		if (tone.skip) j.key("skip").raw(tone.skip == 1 ? "\"dublu\"," : "\"semn\",");
+		if (tone.near) j.key("near").raw("true,");
+		if (tone.odd) j.key("odd").raw("true,");
+		if (!tone.also.empty()) { j.key("also").raw("["); for (size_t q = 0; q < tone.also.size(); q++) j.raw(q ? "," : "").num(std::round(2 * posOn(headSt[h], tone.also[q])) / 2); j.raw("],"); }
 		j.key("stems").raw("[");
 		if (hd.stem >= 0) j.i(hd.stem);
 		j.raw("],");
