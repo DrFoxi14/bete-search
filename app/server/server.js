@@ -53,7 +53,7 @@ const HOST = arg('host', '127.0.0.1');
 const OPEN = argv.includes('--open');
 const WEB = path.join(__dirname, '..', 'web');
 const MAX_PIXELS = 50e6;            // ~200 MB de rgba8; motorul acceptă până la 2^31 − 1, browserul rareori trece de atât
-const MAX_HEADER = 64 * 1024;
+const MAX_HEADER = 64 * 1024, MAX_SCRIBE = 1 << 20; // (antetul citirii unei partituri poate purta profilul scribului)
 const MAX_CONCURRENT = 2;           // reconstrucții simultane (fiecare e un proces)
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.md': 'text/markdown; charset=utf-8' };
@@ -255,13 +255,13 @@ async function userScore(req, res, what, url) {
 		if (what === 'citire') {
 			const nl = body.indexOf(0x0A);
 			let h = null;
-			try { h = JSON.parse(body.subarray(0, Math.max(0, Math.min(nl, MAX_HEADER))).toString('utf8')); } catch (e) { /* refuzat mai jos */ }
+			try { h = JSON.parse(body.subarray(0, Math.max(0, Math.min(nl, MAX_SCRIBE))).toString('utf8')); } catch (e) { /* refuzat mai jos */ }
 			const W = h && h.width, H = h && h.height;
 			if (!Number.isInteger(W) || !Number.isInteger(H) || W < 8 || H < 8 || W * H > MAX_PIXELS || body.length - nl - 1 !== W * H) return sendJSON(res, 400, { error: 'aștept o linie JSON {"width","height"} urmată de width·height octeți gri' });
 			engine2.ensure();
 			if (h.meter != null && h.meter !== 'auto' && !METER.test(h.meter)) return sendJSON(res, 400, { error: 'meter trebuie să fie "n/d", "auto" sau absent' });
 			return sendCompact(req, res, await withSlot(async () => {
-				const buf = await engine2.run(W, H, body.subarray(nl + 1), 'gray8');
+				const buf = await engine2.run(W, H, body.subarray(nl + 1), 'gray8', { scribe: typeof h.scribe === 'string' ? h.scribe : undefined, rung: typeof h.rung === 'string' ? h.rung : undefined });
 				return h.meter ? engine2.withBrain(buf, h.meter === 'auto' ? null : h.meter, h.carry && METER.test(h.carry) ? h.carry : null) : buf;
 			}));
 		}

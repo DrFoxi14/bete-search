@@ -39,7 +39,7 @@
 		#drop { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); padding: 20px; z-index: 1; }
 		#drop > div { width: min(640px, 100%); border: 2px dashed #4b5468; border-radius: 14px; padding: 36px 24px; text-align: center; font-size: 16px; }
 		#drop h1 { font-size: 25px; margin: 0 0 8px; } #drop p { color: #aab1c3; margin: 8px 0 18px; } #drop button { font-size: 17px; padding: 11px 20px; }
-		#saved { color: var(--muted); }
+		#saved { color: var(--muted); } #handT { max-width: 300px; color: var(--muted); } #hand input[type=text] { background: #232834; color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; font: inherit; }
 		#drop { overflow-y: auto; } #recent { text-align: left; margin-top: 22px; } #recent h2 { font-size: 16px; margin: 0 0 8px; } #recentList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 		#recentList li { display: flex; gap: 6px; } #recentList button { font-size: 14px; padding: 8px 12px; } #recentList [data-open] { flex: 1; min-width: 0; text-align: left; } #recentList b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #recentList small { color: var(--muted); }
 		body.over #drop > div, body.over #wrap { outline: 3px solid var(--open); outline-offset: -3px; }
@@ -84,6 +84,15 @@
 					<button id="xXml" class="main">MusicXML (.musicxml)</button>
 					<button id="xMid">MIDI (.mid)</button>
 				</div></details>
+				<details id="hand"><summary>Scrisul</summary><div>
+					<span id="handT"></span>
+					<label>al cui e <input id="handN" type="text" maxlength="80" placeholder="numele scribului" size="16"></label>
+					<button id="handKeep">Ține minte scrisul pe calculatorul acesta</button>
+					<label id="handL">scrisuri știute <select id="handS"></select></label>
+					<span class="row"><button id="handOut">Salvează profilul (.scrib)</button><button id="handIn">Încarcă un profil</button></span>
+					<button id="handOff">Citește fără profilul încărcat</button>
+					<input id="handF" type="file" accept=".scrib" hidden>
+				</div></details>
 				<details id="see"><summary>Vedere</summary><div>
 					<label><input type="radio" name="view" value="both" checked> citirea peste original</label>
 					<label><input type="radio" name="view" value="orig"> doar originalul</label>
@@ -116,7 +125,9 @@
 	</main>
 	<script src="pitch.js"></script>
 	<script src="measures.js"></script>
+	<script src="proposals.js"></script>
 	<script src="score.js"></script>
+	<script src="scribe.js"></script>
 	<script src="notation.js"></script>
 	<script src="export.js"></script>
 	<script src="idsr-decoder.js"></script>

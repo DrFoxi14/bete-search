@@ -62,6 +62,14 @@ Cell cellOf(const Mask& m, int w, int h, double& sum) {
 void adopt(Page& P, std::vector<Mark> all) {
 	P.hand.swap(all);
 	for (const Mark& m : P.hand) if (std::strchr("#bn-FAGqest", m.k)) { Ideal I; I.cls = m.k; I.w = (double)m.w / MARK; I.h = (double)m.h / MARK; I.r = cellOf(m.on, m.w, m.h, I.sum); P.own.push_back(I); }
+	// (un semn nou e al clasei lui numai dacă e la fel de aproape de un exemplar cât sunt exemplarele clasei între ele)
+	for (const char* k = "#bn-FAGqest"; *k; k++) {
+		std::vector<double> near;
+		for (const Ideal& a : P.own) if (a.cls == *k) { double d = 9; for (const Ideal& b : P.own) if (&a != &b && b.cls == *k) d = std::min(d, unlike(a.r, a.sum, a.w / a.h, b)); near.push_back(d); }
+		std::sort(near.begin(), near.end());
+		const double far = near.size() < 3 ? 0.15 : std::max(0.15, std::min(0.2, near[4 * near.size() / 5]));
+		for (Ideal& a : P.own) if (a.cls == *k) a.far = far;
+	}
 }
 
 } // namespace e2

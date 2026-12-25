@@ -131,7 +131,9 @@ template <int X, int T> struct Raster {
 // desenul unui semn pe cutia lui normată, cu mărimea lui în S
 constexpr int GX = 16, GT = 24;
 using Cell = Raster<GX, GT>;
-struct Ideal { char cls; Cell r; double sum = 0, w = 0, h = 0; };
+struct Ideal { char cls; Cell r; double sum = 0, w = 0, h = 0, far = 9; }; // far: cât de departe de el mai e același semn (pentru exemplarele scribului)
+// cât diferă două desene: cerneala neexplicată a amândurora și forma cutiei
+inline double unlike(const Cell& c, double sum, double flat, const Ideal& I) { return c.gap(I.r) / (sum + I.sum) + 0.25 * std::max(0.0, std::fabs(std::log(flat / (I.w / I.h))) - 0.2); }
 // un exemplar al scribului: felul (# b n alterații, - cerneală care nu e semn, F A G chei, q e s t pauze, H O capete plin / gol, f g h steaguri 1 / 2 / 3, p punct), pe celule de S / 12
 constexpr int MARK = 12;
 struct Mark { char k = 0; int w = 0, h = 0; Mask on; };
@@ -140,7 +142,8 @@ struct Found { Mark m; int head = -1, stem = -1, staff = -1; double u = 0, e = 0
 struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
 // (doubt: cerneala cheii necitite)
 struct Preamble { std::string clef; int key = 99; std::vector<std::pair<double, std::string>> times, turns; std::vector<std::vector<int>> ink; std::vector<int> mark, signs, doubt; std::vector<double> trios; std::vector<std::pair<double, int>> keys; }; // cheia, armura (99 = necitită), metrii (u, scrierea), cheile noi de pe rând (u, cheia; „” = necitită); cerneala lor (mark: a cheii, signs: a armurii); trios: locul fiecărui „3” scris lângă note; keys: armurile noi de pe rând (99 = necitită)
-struct Tone { Pt c; int kind = 0, skip = 0; bool near = false, odd = false; std::vector<Pt> also; }; // un cap, pentru înălțime: centrul petei lui, alterația (1, −1, 2; 99 = cerneală necitită în locul ei), skip: 1 = aceeași pată ca alt cap al tijei, 2 = e chiar semnul din fața capului; near: între două trepte; also: alte capete ale aceleiași tije, găsite în pata lui; odd: împărțirea petei nu e sigură
+// (alt: cealaltă treaptă posibilă a capului; may: cât de departe e semnul necitit de diez, bemol, becar; more: treptele unde poate sta un cap necitit al acordului)
+struct Tone { Pt c; int kind = 0, skip = 0; bool near = false, odd = false; std::vector<Pt> also; double alt = 99; std::array<double, 3> may{{9, 9, 9}}; std::vector<double> more; }; // un cap, pentru înălțime: centrul petei lui, alterația (1, −1, 2; 99 = cerneală necitită în locul ei), skip: 1 = aceeași pată ca alt cap al tijei, 2 = e chiar semnul din fața capului; near: între două trepte; also: alte capete ale aceleiași tije, găsite în pata lui; odd: împărțirea petei nu e sigură
 struct Page {
 	std::vector<Preamble> pre;
 	std::vector<Tone> tone;
@@ -168,6 +171,8 @@ struct Page {
 	std::vector<std::pair<std::string, double>> ms;
 	std::string log;
 	std::vector<Mark> hand; std::vector<Ideal> own; // profilul scribului primit și desenele din el
+	double onto = 0.12, past = 0.28; // cât trece capul scribului de ultima linie suplimentară când stă pe ea (cel mult) și când stă dincolo (cel puțin)
+	std::vector<std::array<double, 2>> climbs; // pe cap: cât trece de ultima linie (99 = nu e la o linie suplimentară ori liniile sunt neregulate)
 	double shift = 0; // cu cât își așază scribul capetele mai jos decât treapta lor, în S
 	std::vector<Found> found; // exemplarele de pe pagina aceasta
 	// cerneala într-un punct oarecare (interpolare biliniară)
@@ -351,7 +356,7 @@ struct Knot { char cls = 0; bool closed = false, full = false; double turn = 0, 
 Knot knot(const Page& P, const std::vector<int>& px, double S);
 struct Climb { int n = 0; double t = 0, last = 0, tilt = 0, far = 0, wide = 0, in = 0, out = 0, raw = 0, deep = 0, most = 0, least = 9; bool up = false; }; // liniile suplimentare de la portativ până la cap: câte, cât trece capul de ultima (S)
 Climb climb(const Page& P, const Staff& st, Pt c, int stem, const Mask& body);
-double rung(const Climb& q, bool hollow, bool dash, bool* sure); // spațiile dintre portativ și cap, din liniile numărate: întreg = pe linie, jumătate = dincolo de ultima
+double rung(const Page& P, const Climb& q, bool hollow, bool dash, bool* sure); // spațiile dintre portativ și cap, din liniile numărate: întreg = pe linie, jumătate = dincolo de ultima
 char restShape(const Page& P, int k, const std::vector<int>& px, double* e = nullptr); // desenul unei pauze
 void readPreambles(Page& P); // cheile, armurile, cifrele metrului
 void discard(Page& P, const Mask& out, Mask drop);

@@ -84,6 +84,19 @@ trip('o anacruză', { ...doc, edits: { '0:0:0': { notes: edit.notes.slice(0, 1),
 	const r = trip('corectura rămasă în urmă', late);
 	ok(r && r.J.scor.decisions.length === 1 && r.s.byId.get('0:2:1').status === 'deschis', 'corectura care nu mai umple măsura nu rămâne verde și nu se pierde');
 }
+// (paginile de manuscris V1, dacă sunt pe disc: orice hotărâre a Stratului 4 — cap care nu e notă, cerneală care nu e pauză — se salvează)
+{
+	const dir = require('path').join(__dirname, '..', 'data', 'muscima-pp'), fs = require('fs');
+	if (fs.existsSync(dir)) {
+		const { decodeGray } = require('../tools/muscima/png.js'), E2 = require('../app/server/engine2.js'), cp = require('child_process');
+		for (const f of ['W-01_N-14', 'W-05_N-11', 'W-37_N-13', 'W-38_N-18', 'W-48_N-02'].map((w) => `CVC-MUSCIMA_${w}_D-ideal.png`).filter((f) => fs.existsSync(`${dir}/images/${f}`))) {
+			const im = decodeGray(`${dir}/images/${f}`), run = (bin, args, input) => JSON.parse(cp.spawnSync(bin, args, { input, maxBuffer: 1 << 29 }).stdout.toString());
+			const R = run(E2.BIN, [], Buffer.concat([Buffer.from(JSON.stringify({ width: im.width, height: im.height, format: 'gray8' }) + '\n'), Buffer.from(im.v.map((x) => 255 - x))]));
+			R.brain = run(BIN, ['--brain'], JSON.stringify(R.relations));
+			trip(`manuscris ${f.slice(12, 16)}`, { ...doc, title: f, cur: 0, meter: null, edits: {}, facts: { parts: [], staves: {}, rows: {} }, files: [], pages: [{ state: 'gata', turn: 0, no: null, f: null, carry: null, R, image: new Uint8Array([1]), imageType: 'image/png' }] });
+		}
+	}
+}
 trip('o partitură încă necitită', { ...doc, cur: 0, facts: { parts: [], staves: {}, rows: {} }, pages: [{ state: 'asteapta', turn: 0, no: 1, f: 0 }] });
 
 console.log('— fișiere stricate');

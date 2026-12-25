@@ -111,6 +111,7 @@ void pages(io::JW& j, const Doc& d) {
 	}
 	j.endArr();
 	j.key("files"); j.beginArr(); for (const auto& f : d.files) { j.beginObj(); j.ks("name", f.name); j.ks("type", f.type); blob(j, "data", f.data); j.endObj(); } j.endArr();
+	if (d.hasScribe) { j.key("scribe"); val(j, d.scribe); }
 }
 
 } // namespace

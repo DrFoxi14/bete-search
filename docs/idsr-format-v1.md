@@ -401,6 +401,20 @@ PDF, 0 = imagine), `i32 file` (indicele `FILE`, −1), `str carry` (metrul purta
 
 Câte un chunk pe fișier, după pagini: `str name`, `str type`, `blob data` (PDF-ul sau poza, neatinse). O pagină necitită se citește de aici.
 
+## 8e. `SCRB` — profilul scribului (v1.1, opțional)
+
+Cel mult unul, ultimul, scris doar când documentul are un profil. Payload: un singur `val` (§1.1), un obiect:
+`v` = 1; `base` — profilul încărcat de om, de la care s-a pornit (ori `null`); `profile` — ce se știe acum despre mâna
+aceasta (ori `null`); `learned` — ce a ieșit din recitirea cu profilul: `{ "pagină:portativ:măsură": citirea }`, doar
+pentru măsuri care nu erau sigure și pe care omul nu le-a hotărât.
+Un profil: `{ v: 1, name, marks: [{ k, m, by }], pen, space, rungs: { on, off } }`. `marks` sunt exemplare de cerneală
+(`k` = felul: `H` cap plin, `O` cap gol, `f` `g` `h` steaguri, `q` `e` `s` `t` `w` pauze, `p` punct, `G` `F` `A` chei,
+`#` `b` `n` alterații, `-` cerneală care nu e semn; `m` = `lățime:înălțime:biți` în base64, în unități
+de S; `by` = 1 când felul l-a hotărât omul), cel mult 48 de un fel; `pen` — grosimea, înclinarea și
+împrăștierea tijelor, mărimea și deplasarea capului; `space` — spațierea duratelor; `rungs` — locul capetelor față de
+ultima linie suplimentară. Fișierul `.scrib` e același profil ca JSON, cu `"idsr": "profil-scrib"`.
+Un cititor care nu cunoaște chunk-ul îl sare: partitura din `SCOR` e completă fără el.
+
 ## 9. Citirea (strictă) și compatibilitatea
 
 Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de eroare stabil, mesaj, deplasament):
@@ -422,7 +436,8 @@ Un cititor v1.0 verifică, în această ordine, și refuză explicit (cod de ero
    o coloană a cărei `alignment` nu se potrivește cu `proof` (proveniența re-etichetată) sau un `staffAmbiguous` cu
    A = B → `valoare`; (2f′) un eveniment `notă` cu `symbol` ≠ −1, ori unul `pauză` / `nimic` / `nedecis` al cărui
    `symbol` nu e un semnal `citire-concurentă`, `pauză-de-măsură` ori `pauză` → `valoare` (în afara `AMBG.layer3Signals` → `referință`);
-   un eveniment care numește un semnal `pauză-de-măsură` ori `pauză` fără să fie o `pauză` cu `stem` −1 și fără capete → `valoare`; doi sau trei
+   fac excepție evenimentele `nimic`: cu tijă ori capete și `symbol` −1 (cerneala lor nu e o notă), și cele fără tijă și fără
+   capete care numesc un semnal `pauză` (cerneala nu e o pauză); altfel un eveniment care numește un semnal `pauză-de-măsură` ori `pauză` fără să fie o `pauză` cu `stem` −1 și fără capete → `valoare`; doi sau trei
    dintre biții 3, 4, 5 ai flag-urilor unei măsuri `AMBG` împreună → `valoare` (la citire; bitul 6 sau 7 → `enum`); (Valul 1) un eveniment cu `hypFlags` > 0 fără
    exact o variabilă `steag-ambiguu` în `vars` (sau invers; la fel `hypDots` / `punct-ambiguu`), ori un `uelem.var` ≠ −1
    care nu e o variabilă `steag-ambiguu` / `punct-ambiguu` → `referință`; `hypFlags` / `hypDots` > 62 → `enum`.
@@ -432,7 +447,7 @@ noi (sărite de cititorii vechi) și câmpuri noi la **sfârșitul** payload-ulu
 (`headerSize` crește). Un cititor v1.0 care citește un fișier v1.x (x > 0) ignoră octeții de după câmpurile cunoscute
 ale unui chunk, câmpul rezervat și flag-urile necunoscute; pe un fișier v1.0 ele sunt erori.
 
-`SCOR`, `PAGE` și `FILE` se citesc doar de la minorul 1 în sus; un cititor v1.0 le sare și citește partitura din chunk-urile de bază.
+`SCOR`, `PAGE`, `FILE` și `SCRB` se citesc doar de la minorul 1 în sus; un cititor v1.0 le sare și citește partitura din chunk-urile de bază.
 Un fișier fără ele se scrie cu minorul 0, octet cu octet ca înainte.
 
 **Dus-întors.** Decodare → codare dă exact aceiași octeți (fracțiile nefolosite sunt 0/1, listele în ordinea dată,
@@ -453,7 +468,7 @@ measure, totals, excluded }] }], staffAmbiguous: [{ signal, system, staves: [A, 
 measures: [A, B] }] }], barOrBracket: [{ signal, system, bar, compound, edge, staves }] }`; `perf.clefs` → `[{ staff,
 clef, status: "provizorie" }]`.
 
-(v1.1) `scor`, `pages`, `files`: câmpurile din §8b–8d; un `blob` → `{ size, crc }`.
+(v1.1) `scor`, `pages`, `files`: câmpurile din §8b–8d; un `blob` → `{ size, crc }`; `scribe` (doar când există `SCRB`): `val`-ul din §8e.
 
 ## 11. Producerea
 

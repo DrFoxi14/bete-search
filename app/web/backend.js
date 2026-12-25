@@ -11,11 +11,12 @@
 	const json = async (url, body) => { const j = await (await send(url, body)).json(); if (j.ok === false) throw new Error(j.error || 'eroare'); return j; };
 	const B = NATIVE ? root.BRAIN.make((q) => send('/v2/strat4', JSON.stringify(q) + '\n').then((r) => r.json())) : null;
 	const plain = (v) => JSON.parse(JSON.stringify(v));
-	const page = (W, H, meter, v) => { const h = new TextEncoder().encode(JSON.stringify({ width: W, height: H, format: 'gray8', meter }) + '\n'), b = new Uint8Array(h.length + v.length); b.set(h); b.set(v, h.length); return b; };
+	const page = (W, H, meter, v, scribe) => { const h = new TextEncoder().encode(JSON.stringify({ width: W, height: H, format: 'gray8', meter, ...scribe }) + '\n'), b = new Uint8Array(h.length + v.length); b.set(h); b.set(v, h.length); return b; };
 
-	const read = async (W, H, v, meter) => {
-		if (!B) return json('/v2/citire', page(W, H, meter || 'auto', v));
-		const R = await json('/v2/motor', page(W, H, undefined, v));
+	// scribe: ce știe profilul scribului (SCRIBE.ask), sau nimic
+	const read = async (W, H, v, meter, scribe) => {
+		if (!B) return json('/v2/citire', page(W, H, meter || 'auto', v, scribe));
+		const R = await json('/v2/motor', page(W, H, undefined, v, scribe));
 		if (R.relations) R.brain = plain(await B.brain(R.relations, meter || null));
 		return R;
 	};
@@ -67,7 +68,7 @@
 	}
 	const fromNative = (l) => Promise.all((l || []).map(async (f) => { const r = await fetch('/disc/citeste?cale=' + encodeURIComponent(f.path)); if (!r.ok) throw new Error(`„${f.name}” nu se poate citi`); return { name: f.name, type: '', path: f.path, data: new Uint8Array(await r.arrayBuffer()) }; }));
 	const fromBrowser = (l) => Promise.all([...l].map(async (f) => ({ name: f.name || '', type: f.type || '', handle: f.handle || null, data: new Uint8Array(await f.arrayBuffer()) })));
-	const pick = NATIVE ? async () => fromNative(await native('open')) : null; // (în browser, dialogul e al câmpului de fișiere)
+	const pick = NATIVE ? async (kind) => fromNative(await native('open', { kind })) : null; // (în browser, dialogul e al câmpului de fișiere)
 	const tell = (state) => { if (NATIVE) native('state', state); };
 	const ready = () => (NATIVE ? native('ready').then(fromNative) : Promise.resolve([]));
 	root.BACKEND = { NATIVE, read, judge, pdf, image, save, exportFile, pick, fromNative, fromBrowser, tell, ready, native };

@@ -274,6 +274,8 @@ struct Doc {
 	Scor scor;
 	std::vector<Page> pages;
 	std::vector<File> files;
+	bool hasScribe = false;           // profilul scribului (SCRB)
+	Val scribe;
 	std::vector<ChunkInfo> chunks; // (doar la decodare) tabelul chunk-urilor citite, cunoscute și sărite
 };
 

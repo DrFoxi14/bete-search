@@ -1,0 +1,115 @@
+/* IDSR · variantele unei măsuri portocalii, pornind de la ce s-a citit direct pe foaie: aceleași semne, așezate în coloane (ce
+   stă unul sub altul începe deodată), cu cel mult câteva îndoieli rezolvate altfel — o notă dublată, o grindă ori un punct
+   scăpat, durata unui semn necitit — astfel încât măsura să se umple exact. Costul unei variante spune câte dintre dovezile de
+   pe foaie calcă: semnul citit, locul lui față de vecini (spațierea scribului, din măsurile lui sigure), grinzile.
+   Sunt doar propuneri: omul alege, nimic de aici nu devine sigur singur.
+   PROPOSE.spacing(pagini) → spațierea   PROPOSE.more(G, m, spațierea, reading) → [{ cost, notes }] */
+'use strict';
+(function (root) {
+	const DIV = 960, Q = (x) => Math.round(x * DIV), PLAIN = [4, 2, 1, 0.5, 0.25, 0.125].map(Q), WIDE = 160, KEEP = 8;
+	const median = (l) => { const s = [...l].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+	// câte S lasă scribul după o coloană care ține atât: { ticuri: S }, din coloanele măsurilor citite sigur
+	function spacing(measures, was = null) {
+		const by = new Map(was ? Object.entries(was).map(([d, g]) => [+d, [g, g, g]]) : []);
+		for (const m of measures) {
+			const c = new Map();
+			for (const n of m) if (n.u != null) c.set(n.on, Math.min(n.u, c.has(n.on) ? c.get(n.on) : 1e9));
+			const l = [...c].sort((a, b) => a[0] - b[0]);
+			for (let i = 1; i < l.length; i++) if (l[i][1] > l[i - 1][1]) { const d = l[i][0] - l[i - 1][0]; if (!by.has(d)) by.set(d, []); by.get(d).push(l[i][1] - l[i - 1][1]); }
+		}
+		return Object.fromEntries([...by].filter(([, l]) => l.length >= 3).map(([d, l]) => [d, median(l)]));
+	}
+	// cât de nepotrivit e un gol de g S după o coloană de d tici (necunoscută: din cea mai apropiată durată știută, ca rădăcina ei)
+	function odd(space, d, g) {
+		const k = Object.keys(space).map(Number);
+		if (!k.length || g <= 0) return 0;
+		const near = k.reduce((a, b) => (Math.abs(Math.log(b / d)) < Math.abs(Math.log(a / d)) ? b : a));
+		return Math.max(0, Math.abs(Math.log(g / (space[near] * Math.sqrt(d / near)))) - 0.3);
+	}
+
+	// o notă care începe pe o diviziune mai mică decât a ei calcă scrierea obișnuită a timpilor (cea cu punct: după partea ei scurtă)
+	function beat(on, dur) {
+		const dot = !PLAIN.includes(dur) && PLAIN.includes(Math.round(dur / 1.5)), d = dot ? Math.round(dur / 1.5) : dur;
+		if (!PLAIN.includes(d) || on % (DIV / 32)) return 0; // (tuplete)
+		return on % Math.min(d, DIV) === 0 || (dot && (on - d / 2) % (2 * d) === 0) ? 0 : on % Math.min(d / 2, DIV) === 0 && d >= DIV ? 0.2 : 0.4;
+	}
+	const beats = (notes) => { const v = new Map(); for (const n of notes) { const k = n.on + ':' + n.dur; v.set(k, beat(n.on, n.dur)); } return [...v.values()].reduce((a, b) => a + b, 0); };
+
+	// ce poate fi fiecare semn citit: { d: ticuri (0 = nu e un semn de ritm), c: cost }
+	function readings(G, e, all) {
+		const o = new Map(), put = (d, c) => { d = Math.round(d); if (d >= 0 && !(o.get(d) <= c)) o.set(d, c); };
+		const val = (v) => { const [a, b] = String(v).split('/').map(Number); return Q(b ? a / b : a); }, known = e.duration != null ? val(e.duration) : null, says = e.value != null ? val(e.value) : null;
+		if (e.kind === 'pauză') {
+			const sg = e.symbol != null ? G.signals[e.symbol] : null, look = sg && sg.look ? val(sg.look) : null; // (desenul ei, după exemplare)
+			for (const d of PLAIN.slice(0, 5)) put(d, known === d || look === d ? 0 : says === d ? (look ? 0.7 : 0.2) : known != null ? 1.2 : look ? 1.1 : 0.8);
+			put(0, known != null ? 1.6 : 0.9);
+			return [...o].map(([d, c]) => ({ d, c }));
+		}
+		const st = e.stem != null ? G.stems[e.stem] : null, hollow = e.heads.some((h) => G.heads[h] && G.heads[h].hollow);
+		const base = known != null && known > 0 ? known : says > 0 ? says : null;
+		if (base) {
+			put(base, known != null ? 0 : 0.3);
+			const dotted = !PLAIN.includes(base), flat = dotted ? Math.round(base / 1.5) : base;
+			if (dotted) put(flat, 0.8); else put(flat * 1.5, 1.2);
+			if (!hollow) for (const [d, c] of [[flat / 2, 1.2], [flat * 2, 1]]) if (d <= DIV && d >= DIV / 8) { put(d, c); put(d * 1.5, c + 1); }
+			put(hollow ? DIV : 2 * DIV, 1.8);
+		} else for (const d of hollow ? [2 * DIV, 3 * DIV, 4 * DIV] : [DIV, DIV / 2, DIV / 4, 1.5 * DIV, DIV / 8]) put(d, 0.5 + (d === 1.5 * DIV ? 0.6 : 0));
+		// (aceeași notă citită de două ori: alt semn, la cel mult un cap de ea, cu un cap pe aceeași treaptă)
+		const twin = all.some((x) => x !== e && x.heads.length && Math.abs(x.u - e.u) < 1.1 && x.heads.some((a) => e.heads.some((b) => G.heads[a] && G.heads[b] && Math.abs(G.heads[a].pos - G.heads[b].pos) <= 0.5)));
+		// (o notă scurtă chiar dinaintea alteia, pe treapta ei: poate alterația acesteia)
+		const mark = e.heads.length === 1 && G.heads[e.heads[0]] && all.some((x) => x.u > e.u + 0.8 && x.u - e.u < 3 && x.heads.some((b) => G.heads[b] && Math.abs(G.heads[b].pos - G.heads[e.heads[0]].pos) <= 0.5));
+		put(0, twin ? 0.4 : (mark ? -0.5 : 0) + 1.5 - (e.heads.every((h) => G.heads[h] && (G.heads[h].near || G.heads[h].odd)) ? 0.3 : 0) - (known == null ? 0.4 : 0) + (st && st.beamCount ? 0.2 : 0));
+		return [...o].map(([d, c]) => ({ d, c }));
+	}
+
+	function more(G, m, space) {
+		const T = m.T;
+		const uOf = (e) => (e.heads && e.heads.length && G.heads[e.heads[0]] ? Math.min(...e.heads.map((h) => (G.heads[h] ? G.heads[h].u : 1e9))) : e.symbol != null && G.signals[e.symbol] ? G.signals[e.symbol].u : null);
+		const ev = m.raw.map((e) => ({ ...e, u: uOf(e) })).filter((e) => e.u != null).sort((a, b) => a.u - b.u);
+		if (!T || !ev.length || ev.length > 40) return [];
+		const opt = ev.map((e) => readings(G, e, ev)), group = ev.map((e) => (e.stem == null ? -1 : (G.beamGroups || []).findIndex((g) => g.includes(e.stem))));
+		// drumul: coloana de acum (at, u), sfârșiturile vocilor care sună, notele alese
+		let L = [{ c: 0, at: 0, u: null, first: 0, ends: [], took: 0, notes: [], g: -1, gs: 0 }];
+		const shut = (s) => (s.g >= 0 && s.gs % (DIV / 2) ? 0.5 : 0); // (o grupă de grinzi umple jumătăți de timp întregi)
+		for (let i = 0; i < ev.length; i++) {
+			const N = [], e = ev[i];
+			for (const s of L) for (const x of opt[i]) {
+				if (s.c + x.c > 6) continue;
+				if (!x.d) { N.push({ ...s, c: s.c + x.c }); continue; }
+				const place = (at, c, fresh) => {
+					const end = at + x.d;
+					if (end > T + 1) return;
+					const ng = group[i], same = ng >= 0 && ng === s.g, dur = e.kind === 'pauză' ? 0 : x.d;
+					N.push({ c: c + x.c + beat(at, x.d) + (same || s.g < 0 ? 0 : shut(s)), at, u: fresh ? e.u : s.u, first: i, ends: (fresh ? s.ends.filter((q) => q > at + 1) : s.ends).concat(end), took: fresh ? 1 : s.took + 1,
+						free: fresh ? s.ends.filter((q) => Math.abs(q - at) <= 1).length : s.free, notes: s.notes.concat([[i, at, x.d]]), g: ng >= 0 ? ng : same ? s.g : -1, gs: same ? s.gs + (fresh ? dur : 0) : ng >= 0 ? dur : 0 });
+				};
+				if (s.u == null) { place(0, s.c, true); continue; }
+				const gap = e.u - s.u;
+				if (gap < 2 && !(group[i] >= 0 && group[i] === s.g && gap > 0.9)) place(s.at, s.c + Math.max(0, gap - 1) * 2, false); // (dedesubtul celei dinainte)
+				const next = Math.min(...s.ends);
+				if (gap > 0.3) place(next, s.c + Math.max(0, 1.2 - gap) * 2 + 0.6 * Math.min(1.5, odd(space, next - s.at, gap)) + 0.5 * Math.max(0, s.ends.filter((q) => Math.abs(q - next) <= 1).length - 1 - (s.took - 1)), true);
+			}
+			// (începuturile cu aceeași coloană și aceleași sfârșituri: cele mai ieftine câteva)
+			N.sort((a, b) => a.c - b.c);
+			const seen = new Map(); L = [];
+			for (const s of N) { const k = s.at + '|' + [...new Set(s.ends)].sort((a, b) => a - b).join() + '|' + (s.u == null ? '' : s.u.toFixed(1)); const n = seen.get(k) || 0; if (n >= 4) continue; seen.set(k, n + 1); L.push(s); if (L.length >= WIDE) break; }
+		}
+		const out = [], had = new Set();
+		for (const s of L) if (s.ends.length) s.c += shut(s);
+		for (const s of L.sort((a, b) => a.c - b.c)) {
+			if (!s.notes.length || Math.abs(Math.max(...s.ends) - T) > 1 || s.ends.some((q) => q < T - 1)) continue; // (toate vocile de la sfârșit ajung la bară)
+			if (!s.notes.some(([i]) => ev[i].kind !== 'pauză') && s.notes.length > 1) continue;
+			const k = JSON.stringify(s.notes);
+			if (had.has(k)) continue;
+			had.add(k);
+			out.push({ cost: s.c, notes: s.notes.map(([i, on, dur]) => ({ e: ev[i], on, dur })) });
+			if (out.length >= KEEP) break;
+		}
+		return out;
+	}
+	// aceeași muzică: aceleași momente, durate și trepte
+	const key = (notes) => notes.map((n) => `${n.on}:${n.dur}:${n.rest ? 'p' : n.heads.map((h) => h.pos).sort((a, b) => a - b).join('+')}`).sort().join('|');
+	const api = { spacing, more, key, beats };
+	if (typeof module !== 'undefined') module.exports = api; else root.PROPOSE = api;
+})(typeof self !== 'undefined' ? self : this);

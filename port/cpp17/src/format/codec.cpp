@@ -32,8 +32,8 @@ namespace {
 
 constexpr int NTAGS = 6;
 const char* const TAGS[NTAGS] = {"HEAD", "GEOM", "MUSC", "SYST", "PERF", "AMBG"};
-constexpr int NEXTRA = 3; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie)
-const char* const EXTRA[NEXTRA] = {"SCOR", "PAGE", "FILE"};
+constexpr int NEXTRA = 4; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie, SCRB cel mult o dată)
+const char* const EXTRA[NEXTRA] = {"SCOR", "PAGE", "FILE", "SCRB"};
 
 // UTF-8 strict (aceleași reguli ca TextDecoder fatal: fără supra-lungi, fără surogate, cel mult U+10FFFF)
 bool validUtf8(const std::string& s) {
@@ -706,11 +706,11 @@ void checkRefs(const Doc& d, uint64_t at) {
 		// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3; (pauza de
 		// măsură) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură
 		if (e.kind == 0) { if (e.symbol != -1) throw Error("valoare", "MUSC.event.symbol: evenimentul " + std::to_string(e.id) + " e o notă, dar numește simbolul " + std::to_string(e.symbol), (long long)at); }
-		else {
+		else if (!(e.kind == 2 && e.symbol == -1 && (e.stem != -1 || !e.heads.empty()))) { // (tija ori capul care nu e o notă: `nimic`, fără semnal)
 			if (e.symbol < 0 || (size_t)e.symbol >= d.ambg.layer3Signals.size()) R.fail("MUSC.event.symbol: indice în afara semnalelor Stratului 3: " + std::to_string(e.symbol));
 			const Val* k = d.ambg.layer3Signals[(size_t)e.symbol].get("kind");
 			const bool rest = k && k->kind == Val::Str && (k->s == "pauză-de-măsură" || k->s == "pauză"); // (pauza) și simbolul de pauză al Stratului 3
-			if (rest && (e.kind != 1 || e.stem != -1 || !e.heads.empty())) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " e o " + k->s + ", dar evenimentul " + std::to_string(e.id) + " nu e o pauză fără tijă și fără capete", (long long)at);
+			if (rest && ((e.kind != 1 && !(e.kind == 2 && k->s == "pauză")) || e.stem != -1 || !e.heads.empty())) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " e o " + k->s + ", dar evenimentul " + std::to_string(e.id) + " nu e o pauză fără tijă și fără capete", (long long)at);
 			if (!rest && (!k || k->kind != Val::Str || k->s != "citire-concurentă")) throw Error("valoare", "MUSC.event.symbol: semnalul " + std::to_string(e.symbol) + " (evenimentul " + std::to_string(e.id) + ") nu e o citire-concurentă", (long long)at);
 		}
 	}
@@ -798,7 +798,7 @@ std::string encode(const Doc& d) {
 	if (!d.head.staves.empty()) flags |= FLAG_HAS_STAVES;
 	if (d.ambg.ok) flags |= FLAG_L4_OK;
 	if (d.head.meter.known) flags |= FLAG_METER_KNOWN;
-	if (F.minor == 0 && (d.hasScor || !d.pages.empty() || !d.files.empty())) throw Error("versiune", "codare: SCOR, PAGE și FILE cer v1.1", 6);
+	if (F.minor == 0 && (d.hasScor || !d.pages.empty() || !d.files.empty() || d.hasScribe)) throw Error("versiune", "codare: SCOR, PAGE, FILE și SCRB cer v1.1", 6);
 	w.b += "IDSR"; w.u16(MAJOR); w.u16(std::min(F.minor, MINOR)); w.u32(HEADER_SIZE); w.u32(flags);
 	w.u64(0); w.u32(0); // lungimea și CRC-ul: completate la sfârșit
 	w.u8(F.precision); w.u8(0); w.u16(0);
@@ -816,6 +816,7 @@ std::string encode(const Doc& d) {
 	if (d.hasScor) { W c; scor(c, d.scor); chunk("SCOR", c.b); }
 	for (const auto& p : d.pages) { W c; page(c, p); chunk("PAGE", c.b); }
 	for (const auto& f : d.files) { W c; file(c, f); chunk("FILE", c.b); }
+	if (d.hasScribe) { W c; c.val(d.scribe); chunk("SCRB", c.b); }
 	const uint64_t size = w.b.size();
 	for (int k = 0; k < 8; k++) w.b[16 + (size_t)k] = (char)((size >> (8 * k)) & 0xFF);
 	putU32(w.b, 24, crc32((const uint8_t*)w.b.data(), w.b.size()));
@@ -891,12 +892,13 @@ Doc decode(const std::string& bytes) {
 			next++;
 		} else if (F.minor >= 1) {
 			for (int k = 0; k < NEXTRA; k++) if (tag == EXTRA[k]) {
-				if (next < NTAGS || k < extra || (k == 0 && d.hasScor)) throw Error("chunk", "chunk-ul " + tag + " e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE", (long long)at);
+				if (next < NTAGS || k < extra || (k == 0 && d.hasScor) || (k == 3 && d.hasScribe)) throw Error("chunk", "chunk-ul " + tag + " e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE, SCRB", (long long)at);
 				extra = k; ci.known = true;
 				Rd r(p + at + 8, len, at + 8);
 				if (k == 0) { d.hasScor = true; scor(r, d.scor); }
 				else if (k == 1) { d.pages.emplace_back(); page(r, d.pages.back()); }
-				else { d.files.emplace_back(); file(r, d.files.back()); }
+				else if (k == 2) { d.files.emplace_back(); file(r, d.files.back()); }
+				else { d.hasScribe = true; d.scribe = r.val(); }
 				if (strict && r.i != r.n) r.fail("structură", "octeți în plus la sfârșitul chunk-ului " + tag);
 			}
 		}
@@ -908,7 +910,7 @@ Doc decode(const std::string& bytes) {
 		throw Error("antet", "flag-urile antetului nu se potrivesc cu conținutul", 12);
 	checkRefs(d, F.headerSize);
 	if (d.hasScor) checkScore(d, F.headerSize);
-	else if (!d.pages.empty() || !d.files.empty()) throw Error("chunk", "lipsește chunk-ul SCOR înaintea paginilor", (long long)n);
+	else if (!d.pages.empty() || !d.files.empty() || d.hasScribe) throw Error("chunk", "lipsește chunk-ul SCOR înaintea paginilor", (long long)n);
 	return d;
 }
 

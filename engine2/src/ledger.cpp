@@ -72,16 +72,16 @@ Climb climb(const Page& P, const Staff& st, Pt c, int stem, const Mask& body) {
 }
 
 // dash: capul e o liniuță, fără pată proprie
-double rung(const Climb& q, bool hollow, bool dash, bool* sure) {
+double rung(const Page& P, const Climb& q, bool hollow, bool dash, bool* sure) {
 	const double on = q.n, off = q.n + 0.5;
 	*sure = false;
 	if (!q.n) { *sure = q.t >= 0.15 && q.t <= 0.62; return *sure ? 0.5 : std::max(0.5, std::round(2 * q.far) / 2); }
 	// linii la depărtări prea inegale: una lipsește sau una nu e a capului
 	const bool even = q.most <= 1.45 && q.most <= 1.7 * q.least && (q.n > 1 || q.last >= 0.45) && q.t >= -0.2 && q.t <= 0.56 && (!dash || hollow || q.deep <= 0.7);
 	if (!hollow && q.deep < 0.17) { *sure = even && q.out >= 0.1 && std::fabs(q.far - off) <= 0.45; return off; } // (tot capul stă pe linie)
-	if (q.t <= 0.12) { *sure = even && q.out <= 0.3 && q.out >= 0.03 && q.deep >= 0.2; return on; }
-	*sure = even && q.t >= 0.28;
-	return q.t >= 0.2 ? off : on;
+	if (q.t <= P.onto) { *sure = even && q.out <= 0.3 && q.out >= 0.03 && q.deep >= 0.2; return on; }
+	*sure = even && q.t >= P.past;
+	return q.t >= (P.onto + P.past) / 2 ? off : on;
 }
 
 } // namespace e2

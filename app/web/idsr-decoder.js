@@ -16,7 +16,7 @@
 
 	const MAJOR = 1, MINOR = 1, HEADER_SIZE = 56, VAL_MAX_DEPTH = 64;
 	const TAGS = ['HEAD', 'GEOM', 'MUSC', 'SYST', 'PERF', 'AMBG'];
-	const EXTRA = ['SCOR', 'PAGE', 'FILE']; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie)
+	const EXTRA = ['SCOR', 'PAGE', 'FILE', 'SCRB']; // (v1.1, după AMBG, în această ordine: SCOR cel mult o dată, PAGE și FILE de câte ori e nevoie, SCRB cel mult o dată)
 	const BAR = ['simplă', 'dublă', 'finală'], STATUS = ['dovedită', 'înălțime-nesigură', 'deschisă', 'verificată'], BY = [null, 'aleasă', 'corectată', 'semn-spus'], STATE = ['necitită', 'citită', 'fără-portative'];
 	const FLAG_HAS_STAVES = 1, FLAG_L4_OK = 2, FLAG_METER_KNOWN = 4;
 	const PRECISION = ['relative_only', 'calibrated_paper', 'exact_pdf'];
@@ -477,12 +477,13 @@
 			}
 			// (2f′ H5) o notă n-are simbol; pauza / nimic / nedecis numesc un semnal citire-concurentă al Stratului 3
 			if (e.kind === 'notă') { if (e.symbol !== null) throw new IdsrError('valoare', `MUSC.event.symbol: evenimentul ${e.id} e o notă, dar numește simbolul ${e.symbol}`, at); }
-			else {
+			// (tija ori capul care nu e o notă: `nimic`, fără semnal)
+			else if (!(e.kind === 'nimic' && e.symbol === null && (e.stem !== null || e.heads.length))) {
 				if (e.symbol === null || e.symbol < 0 || e.symbol >= d.ambg.layer3Signals.length) fail(`MUSC.event.symbol: indice în afara semnalelor Stratului 3: ${e.symbol === null ? -1 : e.symbol}`);
 				const k = d.ambg.layer3Signals[e.symbol] && d.ambg.layer3Signals[e.symbol].kind;
-				// (pauza de măsură · pauza) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură ori pauză
+				// (pauza de măsură · pauza) o pauză fără tijă și fără capete numește semnalul ei pauză-de-măsură ori pauză; `nimic`: cerneala care semăna cu o pauză nu e una
 				const rest = k === 'pauză-de-măsură' || k === 'pauză';
-				if (rest && (e.kind !== 'pauză' || e.stem !== null || e.heads.length)) throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} e o ${k}, dar evenimentul ${e.id} nu e o pauză fără tijă și fără capete`, at);
+				if (rest && ((e.kind !== 'pauză' && !(e.kind === 'nimic' && k === 'pauză')) || e.stem !== null || e.heads.length)) throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} e o ${k}, dar evenimentul ${e.id} nu e o pauză fără tijă și fără capete`, at);
 				if (!rest && k !== 'citire-concurentă') throw new IdsrError('valoare', `MUSC.event.symbol: semnalul ${e.symbol} (evenimentul ${e.id}) nu e o citire-concurentă`, at);
 			}
 		}
@@ -571,7 +572,7 @@
 		if (fileSize < BigInt(n)) throw new IdsrError('lungime', `octeți după sfârșitul declarat al fișierului (${n} > ${fileSize})`, Number(fileSize));
 		if (headerSize > n) throw new IdsrError('trunchiat', 'antetul declarat depășește fișierul', n);
 		{
-			const z = bytes.slice();
+			const z = new Uint8Array(bytes); // (o copie: slice pe un Buffer ar fi aceeași memorie)
 			z[24] = z[25] = z[26] = z[27] = 0;
 			const c = crc32(z);
 			if (c !== crc) throw new IdsrError('crc', `CRC-32 ${c.toString(16).padStart(8, '0')} ≠ ${crc.toString(16).padStart(8, '0')} declarat`, 24);
@@ -612,10 +613,10 @@
 			}
 			const k = minor >= 1 ? EXTRA.indexOf(tag) : -1;
 			if (k >= 0) {
-				if (next < TAGS.length || k < extra || (k === 0 && more.scor)) throw new IdsrError('chunk', `chunk-ul ${tag} e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE`, at);
+				if (next < TAGS.length || k < extra || (k === 0 && more.scor) || (k === 3 && more.scribe !== undefined)) throw new IdsrError('chunk', `chunk-ul ${tag} e dublu sau în afara ordinii AMBG, SCOR, PAGE, FILE, SCRB`, at);
 				extra = k;
 				const r = new Rd(dv, at + 8, len, at + 8);
-				if (k === 0) more.scor = scor(r); else if (k === 1) more.pages.push(page(r)); else more.files.push(file(r));
+				if (k === 0) more.scor = scor(r); else if (k === 1) more.pages.push(page(r)); else if (k === 2) more.files.push(file(r)); else more.scribe = r.val();
 				if (strict && r.i !== r.n) r.fail('structură', `octeți în plus la sfârșitul chunk-ului ${tag}`);
 			}
 			doc.chunks.push({ tag, offset: at, length: len, known: known >= 0 || k >= 0 });
@@ -626,13 +627,13 @@
 			throw new IdsrError('antet', 'flag-urile antetului nu se potrivesc cu conținutul', 12);
 		checkRefs(doc, headerSize);
 		if (more.scor) checkScore({ ...doc, ...more }, headerSize);
-		else if (more.pages.length || more.files.length) throw new IdsrError('chunk', 'lipsește chunk-ul SCOR înaintea paginilor', n);
+		else if (more.pages.length || more.files.length || more.scribe !== undefined) throw new IdsrError('chunk', 'lipsește chunk-ul SCOR înaintea paginilor', n);
 		// (ordinea cheilor de nivel superior: ca în JSON-ul C++)
-		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, syst: doc.syst, perf: doc.perf, ambg: doc.ambg, ...(more.scor ? { scor: more.scor, pages: more.pages, files: more.files } : {}) };
+		return { ok: doc.ok, file: doc.file, chunks: doc.chunks, head: doc.head, geom: doc.geom, musc: doc.musc, syst: doc.syst, perf: doc.perf, ambg: doc.ambg, ...(more.scor ? { scor: more.scor, pages: more.pages, files: more.files, ...(more.scribe !== undefined ? { scribe: more.scribe } : {}) } : {}) };
 	}
 	// un chunk scris singur (salvarea automată le ține separat): valoarea lui, fără verificările dintre chunk-uri
 	function part(bytes) {
-		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = String.fromCharCode(...bytes.subarray(0, 4)), read = { SCOR: scor, PAGE: page, FILE: file }[tag];
+		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), tag = String.fromCharCode(...bytes.subarray(0, 4)), read = { SCOR: scor, PAGE: page, FILE: file, SCRB: (x) => x.val() }[tag];
 		const r = new Rd(dv, 8, dv.getUint32(4, true), 8), v = read(r);
 		if (r.i !== r.n || bytes.length !== r.n + 8) r.fail('structură', `octeți în plus la sfârșitul chunk-ului ${tag}`);
 		return v;

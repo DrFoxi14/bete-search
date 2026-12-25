@@ -9,7 +9,7 @@
 (function () {
 	const $ = (s) => document.querySelector(s), { yAt } = MEASURES, DIV = SCORE.DIV;
 	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {}, files: [] });
+	const fresh = () => ({ title: '', pages: [], cur: 0, meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {}, files: [], base: null, scribe: null, learned: {} });
 	const store = PROJECTS.projects(PROJECTS.browserStore()), st = { doc: fresh(), score: null, sel: null, draft: null, zoom: 0, img: null, resid: null, undo: [], redo: [], job: 0, disk: null, playing: null };
 	const cv = $('#cv'), ctx = cv.getContext('2d'), wrap = $('#wrap');
 	const COLOR = { dovedit: '#16a34a', verificat: '#16a34a', inaltime: '#0891b2', deschis: '#f59e0b' };
@@ -60,8 +60,65 @@
 			return true;
 		} catch (e) { toast('Nu am putut salva fișierul: ' + e.message); return false; }
 	}
-	const snap = () => JSON.stringify({ meter: st.doc.meter, per: st.doc.per, facts: st.doc.facts, edits: st.doc.edits });
-	function change(fn) { st.undo.push(snap()); st.redo = []; fn(st.doc); rebuild(); save(); }
+	const snap = () => JSON.stringify({ meter: st.doc.meter, per: st.doc.per, facts: st.doc.facts, edits: st.doc.edits, learned: st.doc.learned || {}, scribe: st.doc.scribe || null });
+	function change(fn) {
+		const d = st.doc, said = () => JSON.stringify([d.facts, d.per, d.meter]), was = said(), had = Object.keys(d.edits);
+		st.undo.push(snap()); st.redo = []; fn(d);
+		// (altă cheie ori o hotărâre retrasă: ce s-a învățat pe baza lor se învață din nou)
+		if (said() !== was || had.some((k) => !d.edits[k])) d.learned = {};
+		rebuild(); save(); adapt();
+	}
+	// --- scrisul: ce e sigur ori hotărât de om învață profilul scribului; paginile se recitesc cu el, iar măsurile încă nerezolvate
+	// primesc ce iese acum sigur sau variante mai bune (scribe.js). Nimic din ce e deja sigur ori hotărât nu se schimbă
+	let teaching = null, again = false;
+	const used = new WeakMap(); // (pagina → profilul și partitura cu care a fost recitită)
+	async function pixels(p) {
+		const blob = new Blob([p.image], { type: p.imageType }), g = pose(flatten(await decode(blob)), 0, 0);
+		return g.W === p.R.width && g.H === p.R.height ? g : null;
+	}
+	function adapt() {
+		again = true;
+		if (!teaching) teaching = (async () => { try { while (again) { again = false; await teach(); } } catch (e) { toast('Învățarea scrisului a eșuat: ' + e.message); } finally { teaching = null; paintHand(); } })();
+		return teaching;
+	}
+	async function teach() {
+		const job = st.job, d = st.doc, live = () => job === st.job && !again;
+		if (!d.pages.length || d.pages[0].test || d.pages.some((p) => p.state === 'asteapta' || p.state === 'citesc')) return;
+		const P = SCRIBE.gather(d, st.score), ask = SCRIBE.ask(P), key = JSON.stringify([ask, d.meter]);
+		let green = 0, better = 0;
+		for (const [k, p] of d.pages.entries()) {
+			if (p.state !== 'gata' || !p.image || !SCRIBE.worth(d, st.score, k) || !st.score.measures.some((m) => m.page === k && !solved(m)) || used.get(p) === key) continue;
+			paintHand(true);
+			const g = await pixels(p);
+			if (!live()) return;
+			if (!g) continue;
+			const R = await BACKEND.read(g.W, g.H, g.v, d.meter, ask);
+			if (R.brain && p.carry && !d.meter) R.brain = await BACKEND.judge(R.relations, null, p.carry);
+			if (!live()) return;
+			used.set(p, key);
+			const was = st.score, got = SCRIBE.learn({ ...d, scribe: P }, was, k, R);
+			if (!Object.keys(got).length) continue;
+			d.scribe = P; d.learned = { ...(d.learned || {}), ...got };
+			const draft = st.draft; rebuild(); st.draft = draft; save();
+			for (const m of st.score.measures) if (m.page === k) { const o = was.byId.get(m.id); if (o && solved(m) && !solved(o)) green++; else if (o && !solved(m) && got[m.id]) better++; }
+		}
+		if (!d.scribe || !SCRIBE.same(d.scribe, P)) { d.scribe = P; rebuild(); save(); }
+		if (green) toast(`Am învățat din scrisul tău: ${green === 1 ? 'încă o măsură e sigură' : 'încă ' + green + ' măsuri sunt sigure'}.`);
+		else if (better && st.score.measures.some((m) => m.by)) toast('Am recitit măsurile rămase cu scrisul tău. Variantele lor sunt la zi.');
+	}
+	async function paintHand(busy) {
+		const d = st.doc, P = d.scribe || d.base, n = P ? SCRIBE.sum(P) : {}, l = Object.entries(n).sort((a, b) => b[1] - a[1]);
+		$('#hand summary').textContent = busy ? 'Învăț scrisul…' : 'Scrisul';
+		$('#handT').textContent = l.length ? 'Știu cum scrie mâna aceasta: ' + l.map(([k, c]) => `${c} ${k}`).join(', ') + '.' + (d.base ? ` Pornit de la profilul „${d.base.name || 'fără nume'}”.` : '') : 'Scrisul se învață din măsurile sigure și din corecturile tale.';
+		if (document.activeElement !== $('#handN')) $('#handN').value = (P && P.name) || (d.base && d.base.name) || '';
+		$('#handKeep').disabled = $('#handOut').disabled = !l.length; $('#handOff').hidden = !d.base;
+		let all = [];
+		try { all = await store.scribes(); } catch (e) { /* salvarea automată nu merge: rămân fișierele */ }
+		$('#handL').hidden = !all.length;
+		$('#handS').innerHTML = '<option value="">alege…</option>' + all.map((x) => `<option${d.base && d.base.name === x.name ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+	}
+	function useHand(P) { st.doc.base = P; st.doc.learned = {}; st.doc.scribe = null; rebuild(); save(); paintHand(); return adapt(); }
+	const named = () => { const P = st.doc.scribe || st.doc.base, name = $('#handN').value.trim(); if (!P) return null; if (!name) { toast('Scrie întâi al cui e scrisul.'); $('#handN').focus(); return null; } if (st.doc.scribe && st.doc.scribe.name !== name) { st.doc.scribe = { ...st.doc.scribe, name }; save(); } return { ...P, name }; };
 	function travel(from, to) {
 		if (!from.length) return;
 		to.push(snap());
@@ -69,7 +126,7 @@
 		Object.assign(st.doc, JSON.parse(from.pop()));
 		st.draft = null;
 		rebuild(); save();
-		if (st.doc.meter !== meter) reread();
+		if (st.doc.meter !== meter) reread(); else adapt();
 	}
 	const count = (l) => { const c = { ok: 0, half: 0, open: 0, n: l.length }; for (const m of l) c[solved(m) ? 'ok' : m.status === 'inaltime' ? 'half' : 'open']++; return c; };
 
@@ -203,7 +260,7 @@
 		});
 	});
 	$('#facts').addEventListener('click', (e) => { if (e.target.dataset.m) setMeter(e.target.dataset.m); if (e.target.dataset.open != null) { st.openFacts = !!e.target.dataset.open; paintFacts(); } if (e.target.dataset.split) { st.split = true; paintFacts(); } });
-	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; rebuild(); save(); reread(); }
+	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; st.doc.learned = {}; rebuild(); save(); reread(); }
 	// metrul de la sfârșitul unei pagini e în vigoare și pe următoarea, până la alt metru scris: paginile citite în paralel se
 	// judecă din nou, în ordine, doar dacă metrul cu care intră în pagină e altul decât cel cu care au fost judecate
 	let chain = Promise.resolve();
@@ -234,7 +291,7 @@
 			await settle(() => st.rejob === job);
 		} catch (e) { toast('Verificarea ritmului a eșuat: ' + e.message); }
 		if (st.rejob !== job) return;
-		busy(''); rebuild(); save();
+		busy(''); rebuild(); save(); adapt();
 	}
 
 	// --- măsura aleasă: originalul, variantele, corectarea ---
@@ -272,12 +329,12 @@
 		const time = m.T ? SCORE.textOf(st.score, m.T, st.triple, wroteOf(m)) : null, dl = doubts(m), pick = m.by && m.by.pick;
 		const T = { dovedit: 'dovedită', verificat: m.by && m.by.edit ? 'corectată de tine' : 'verificată de tine', inaltime: 'ritm sigur, înălțime nesigură', deschis: 'de rezolvat' };
 		let h = `<div class="row"><h2>${where(m).replace(/^./, (c) => c.toUpperCase())}</h2><span class="gap"></span><button data-a="prev" aria-label="Măsura nerezolvată dinainte">‹</button><button data-a="next" aria-label="Următoarea măsură nerezolvată">›</button><button data-a="close" aria-label="Închide">×</button></div>`;
-		h += `<p><strong style="color:${COLOR[m.status] === '#f59e0b' ? '#b45309' : COLOR[m.status]}">${T[m.status]}</strong>${m.status === 'deschis' ? `: ${esc(m.why)}.` : ''}</p><div id="origBox"></div>`;
+		h += `<p><strong style="color:${COLOR[m.status] === '#f59e0b' ? '#b45309' : COLOR[m.status]}">${m.learned && m.status === 'dovedit' ? 'dovedită, cu scrisul învățat' : T[m.status]}</strong>${m.status === 'deschis' ? `: ${esc(m.why)}.` : ''}</p><div id="origBox"></div>`;
 		const sys = st.score.systems[m.sys];
 		if (!sys.seatSure) h += `<p>Pe rândul acesta sunt doar ${sys.staves.length} din cele ${st.score.width} portative. Care sunt?</p><div class="tools">${sys.seats.map((x, i) => `<button data-row="${i}">${x.map((k) => k + 1).join(', ')}</button>`).join('')}</div>`;
 		if (!m.ctx.clefSure) h += `<p>Cheia acestui rând nu s-a citit${m.ctx.clef ? `; presupun ${CLEFS[m.ctx.clef]}, ca pe rândul dinainte` : ''}. Care e?</p><div class="tools">${['sol', 'fa', 'do3', 'do4'].map((c) => `<button data-clef="${c}">${CLEFS[c].replace(/ \(.*/, '')}</button>`).join('')}</div>`;
 		for (const x of dl) h += `<div><p>Semnul din fața notei ${x.i + 1} (${esc(x.p.name)}) nu s-a citit. Ce scrie?</p><div class="tools">${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'niciun semn']].map(([v, t]) => `<button data-sign="${x.i}:${x.k}:${v}">${t}</button>`).join('')}</div></div>`;
-		const o = m.options, open = m.status === 'deschis' || pick != null;
+		const o = m.options, open = m.status === 'deschis' || (m.status === 'inaltime' && o.length > 1) || pick != null;
 		if (open && o.length) {
 			const d = o.length > 1 && o[1].cost != null ? o[1].cost - o[0].cost : null, first = o[0].notes;
 			h += `<p>${o.length > 1 ? `Alege citirea care e pe foaie${d != null ? (d < 0.5 ? '. Primele două sunt aproape la fel de probabile' : '') : ''}. Cu roșu: ce diferă de prima.` : !m.raw.length ? 'E goală sau are doar o pauză? Atunci:' : 'Singura citire găsită:'}</p>`;
@@ -499,9 +556,11 @@
 		return ++st.job;
 	}
 	const readAll = async (job) => {
+		const told = st.doc.scribe && !st.doc.pages.some((q) => q.state === 'asteapta'); // (salvată cu tot ce s-a învățat: se deschide exact așa)
 		// (două pagini deodată: cât motorul citește una, următoarea se desenează)
 		const work = async () => { for (;;) { if (job !== st.job) return; const c = page(), p = c && c.state === 'asteapta' ? c : st.doc.pages.find((q) => q.state === 'asteapta'); if (!p) return; await readPage(p, job); } };
 		await Promise.all([work(), work()]);
+		if (job === st.job && !told) await adapt();
 	};
 	// o partitură gata scrisă (din fișier ori din salvarea automată) ajunge pe ecran; paginile încă necitite se citesc acum
 	async function show(o) {
@@ -626,13 +685,22 @@
 		await store.remove(b.dataset.del).catch(trouble);
 		recents();
 	};
+	$('#handN').onchange = () => { if ($('#handN').value.trim()) named(); };
+	$('#hand').addEventListener('toggle', () => paintHand(!!teaching));
+	$('#handKeep').onclick = async () => { const P = named(); if (!P) return; try { await store.keepScribe(P); toast(`Am ținut minte scrisul „${P.name}”. Îl poți alege la orice partitură a lui.`); paintHand(); } catch (e) { trouble(e); } };
+	$('#handS').onchange = async (e) => { const P = (await store.scribes()).find((x) => x.name === e.target.value); if (P) useHand(P); };
+	$('#handOut').onclick = async () => { const P = named(); if (!P) return; try { const at = await BACKEND.exportFile(P.name.replace(/[^\p{L}\p{N} ._-]+/gu, '_') + '.scrib', SCRIBE.text(P), 'application/json', 'scrib'); if (at && BACKEND.NATIVE) toast('Am salvat „' + at.name + '”.'); } catch (e) { toast('Nu am putut salva profilul: ' + e.message); } };
+	const takeHand = (f) => { if (f) try { useHand(SCRIBE.parse(new TextDecoder().decode(f.data))); } catch (e) { toast(`„${f.name}”: ${e.message}`); } };
+	$('#handIn').onclick = async () => { if (!BACKEND.pick) return $('#handF').click(); try { takeHand((await BACKEND.pick('scrib'))[0]); } catch (e) { toast(e.message); } };
+	$('#handF').onchange = async (e) => { const f = await BACKEND.fromBrowser(e.target.files); e.target.value = ''; takeHand(f[0]); };
+	$('#handOff').onclick = () => useHand(null);
 	$('#undo').onclick = () => travel(st.undo, st.redo);
 	$('#redo').onclick = () => travel(st.redo, st.undo);
 	$('#next').onclick = () => step(1);
 	$('#xXml').onclick = () => exportAs('xml');
 	$('#xMid').onclick = () => exportAs('mid');
 	$('#play').onclick = playPage;
-	$('#turn').onclick = async () => { const p = page(); if (!p || p.f == null || p.state === 'citesc') return; p.turn = (p.turn + 1) % 4; p.R = null; p.state = 'asteapta'; st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; await readPage(p, st.job); };
+	$('#turn').onclick = async () => { const p = page(); if (!p || p.f == null || p.state === 'citesc') return; p.turn = (p.turn + 1) % 4; p.R = null; p.state = 'asteapta'; st.sel = null; for (const k of Object.keys(st.doc.edits)) if (k.startsWith(st.doc.cur + ':')) delete st.doc.edits[k]; for (const k of Object.keys(st.doc.learned || {})) if (k.startsWith(st.doc.cur + ':')) delete st.doc.learned[k]; await readPage(p, st.job); };
 	$('#zi').onclick = () => zoomBy(1.5);
 	$('#zo').onclick = () => zoomBy(1 / 1.5);
 	$('#zf').onclick = () => { st.zoom = fitZoom(); applyZoom(); };
@@ -656,12 +724,12 @@
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key.toLowerCase() === 'n') return step(1);
 		if (e.key === 'Escape' && m) { if (st.draft) { st.draft = null; return paintSide(); } return select(null); }
-		if (m && !st.draft && m.status === 'deschis' && /^[1-4]$/.test(e.key)) choose(m, +e.key - 1);
+		if (m && !st.draft && !solved(m) && /^[1-4]$/.test(e.key)) choose(m, +e.key - 1);
 	});
 	if (!BACKEND.NATIVE) fetch('/api/muscima?toate=1').then((r) => r.json()).then((list) => { const sel = $('#page'); sel.add(new Option('pagini de test', '')); for (const p of list) sel.add(new Option(p.key, p.key)); sel.hidden = !list.length; }).catch(() => {});
 	window.IDSRv2 = st;
 	// ce cere aplicația nativă: meniurile, fișierele deschise din Finder, închiderea ferestrei
-	window.IDSRapp = { open: async (l) => openFiles(await BACKEND.fromNative(l)), pick: pickFiles, save: () => saveFile(false), saveAs: () => saveFile(true), xml: () => exportAs('xml'), midi: () => exportAs('mid'), undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo), idle: () => store.idle() };
+	window.IDSRapp = { open: async (l) => openFiles(await BACKEND.fromNative(l)), pick: pickFiles, save: () => saveFile(false), saveAs: () => saveFile(true), xml: () => exportAs('xml'), midi: () => exportAs('mid'), undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo), idle: () => store.idle(), settled: async () => { while (teaching) await teaching; } };
 	const ask = new URLSearchParams(location.search), key = ask.get('pagina'), project = ask.get('proiect');
 	rebuild();
 	BACKEND.ready().then((l) => { if (l.length) openFiles(l); else if (key) load(key); else if (project) openProject(project); else recents(); }, (e) => { toast(e.message); recents(); });

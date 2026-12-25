@@ -142,9 +142,9 @@
 	function page(w, p) { w.u8(state(p.state)); w.u8(p.turn); w.i32(p.no || 0); w.id(p.file); w.str(p.carry); w.f64(p.width); w.f64(p.height); w.str(p.imageType); w.blob(p.image); w.val(p.reading); }
 	function file(w, f) { w.str(f.name); w.str(f.type); w.blob(f.data); }
 
-	const WRITE = { HEAD: head, GEOM: geom, MUSC: musc, SYST: syst, PERF: perf, AMBG: ambg, SCOR: scor, PAGE: page, FILE: file };
+	const WRITE = { HEAD: head, GEOM: geom, MUSC: musc, SYST: syst, PERF: perf, AMBG: ambg, SCOR: scor, PAGE: page, FILE: file, SCRB: (w, v) => w.val(v) };
 	function chunk(tag, v) {
-		const w = new W(v.data ? v.data.length + 1024 : 1 << 14);
+		const w = new W(v && v.data ? v.data.length + 1024 : 1 << 14);
 		w.raw(UTF8.encode(tag)); w.u32(0); WRITE[tag](w, v); w.dv.setUint32(4, w.n - 8, true);
 		return w.done();
 	}
@@ -160,7 +160,7 @@
 		new DataView(b.buffer).setUint32(24, IDSR.crc32(b), true);
 		return b;
 	}
-	const encode = (d) => assemble(d.file, [chunk('HEAD', d.head), chunk('GEOM', d.geom), chunk('MUSC', d.musc), chunk('SYST', d.syst), chunk('PERF', d.perf), chunk('AMBG', d.ambg), ...(d.scor ? [chunk('SCOR', d.scor)] : []), ...(d.pages || []).map((p) => chunk('PAGE', p)), ...(d.files || []).map((f) => chunk('FILE', f))]);
+	const encode = (d) => assemble(d.file, [chunk('HEAD', d.head), chunk('GEOM', d.geom), chunk('MUSC', d.musc), chunk('SYST', d.syst), chunk('PERF', d.perf), chunk('AMBG', d.ambg), ...(d.scor ? [chunk('SCOR', d.scor)] : []), ...(d.pages || []).map((p) => chunk('PAGE', p)), ...(d.files || []).map((f) => chunk('FILE', f)), ...(d.scribe !== undefined ? [chunk('SCRB', d.scribe)] : [])]);
 	const api = { encode, chunk, assemble };
 	if (typeof module !== 'undefined') module.exports = api; else root.IDSR_ENCODER = api;
 })(typeof self !== 'undefined' ? self : this);

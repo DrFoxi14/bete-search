@@ -25,7 +25,8 @@ function ensure(log = console.log) {
 	return src;
 }
 
-function run(width, height, pixels, format = 'rgba8', { timeoutMs = 60000 } = {}) {
+// scribe, rung: profilul scribului (app/web/scribe.js, SCRIBE.ask)
+function run(width, height, pixels, format = 'rgba8', { timeoutMs = 60000, scribe, rung } = {}) {
 	return new Promise((resolve, reject) => {
 		const child = spawn(BIN, [], { stdio: ['pipe', 'pipe', 'pipe'] });
 		const out = [], err = [];
@@ -39,7 +40,7 @@ function run(width, height, pixels, format = 'rgba8', { timeoutMs = 60000 } = {}
 			else reject(Object.assign(new Error(Buffer.concat(out).toString('utf8').slice(0, 300) + Buffer.concat(err).toString('utf8').slice(0, 300) || `engine2 a ieșit cu codul ${code}`), { engine: true }));
 		});
 		child.stdin.on('error', () => {});
-		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format }) + '\n'), pixels]));
+		child.stdin.end(Buffer.concat([Buffer.from(JSON.stringify({ width, height, format, scribe, rung }) + '\n'), pixels]));
 	});
 }
 

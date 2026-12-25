@@ -56,6 +56,7 @@ int main(int argc, char** argv) {
 		}
 	}
 	adopt(P, readMarks(sfield(head, "scribe")));
+	{ double a = 0, b = 0; if (std::sscanf(sfield(head, "rung").c_str(), "%lf,%lf", &a, &b) == 2 && a >= 0 && a < b && b <= 0.5) { P.onto = std::max(P.onto, a); P.past = std::min(P.past, b); } }
 	inkField(P, g, (int)W, (int)H);
 	P.ms.push_back({"citire", clk.lap()});
 	findStaves(P);
@@ -169,6 +170,8 @@ int main(int argc, char** argv) {
 		if (f.staff >= 0) { o.raw(","); o.key("staff"); o.s += std::to_string(f.staff); o.raw(","); o.key("u"); o.num(f.u); }
 		o.raw("}");
 	}
+	o.raw("],"); o.key("rungs"); o.raw("[");
+	{ bool first = true; for (size_t h = 0; h < P.climbs.size() && h < P.heads.size(); h++) if (P.climbs[h][0] < 99) { o.raw(first ? "[" : ",["); first = false; o.s += std::to_string(h) + ","; o.num(P.climbs[h][0]); o.raw(","); o.num(P.climbs[h][1]); o.raw("]"); } }
 	o.raw("],"); o.key("pen"); o.raw("{");
 	if (P.cal.S > 0) { o.key("w"); o.num(P.cal.w / P.cal.S); o.raw(","); o.key("lean"); o.num(P.cal.stemAng * 180 / PI); o.raw(","); o.key("spread"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("head"); o.num(P.cal.headR / P.cal.S); o.raw(","); o.key("shift"); o.num(P.shift); }
 	o.raw("}},");

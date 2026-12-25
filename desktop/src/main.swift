@@ -161,7 +161,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 			reply(nil, nil)
 		case "open":
 			let p = NSOpenPanel()
-			p.allowsMultipleSelection = true; p.allowedContentTypes = [IDSR_TYPE, .pdf, .image]; p.message = "Alege un PDF, imagini sau o partitură salvată (.idsr)"
+			p.allowsMultipleSelection = true; let scribe = b["kind"] as? String == "scrib"
+			p.allowedContentTypes = scribe ? [UTType(filenameExtension: "scrib") ?? .data] : [IDSR_TYPE, .pdf, .image]; p.message = scribe ? "Alege un profil de scrib (.scrib)" : "Alege un PDF, imagini sau o partitură salvată (.idsr)"
 			p.beginSheetModal(for: window) { r in reply(r == .OK ? self.listed(p.urls) : [], nil) }
 		case "where":
 			if probe != nil { return reply(listed([URL(fileURLWithPath: probeDir + "/" + (b["name"] as? String ?? "partitura"))])[0], nil) }

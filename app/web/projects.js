@@ -5,11 +5,11 @@
 'use strict';
 (function (root) {
 	const node = typeof module !== 'undefined', DOC = node ? require('./document.js') : root.DOC, ENC = node ? require('./idsr-encoder.js') : root.IDSR_ENCODER;
-	const TABLES = ['proiecte', 'pagini', 'fisiere', 'bucati']; // (pagini, fisiere: proiectele vechi, dinainte de .idsr; se citesc și se mută)
+	const TABLES = ['proiecte', 'pagini', 'fisiere', 'bucati', 'scribi']; // (pagini, fisiere: proiectele vechi, dinainte de .idsr; se citesc și se mută)
 	function browserStore(name = 'idsr') {
 		let db = null;
 		const open = () => (db = db || new Promise((ok, no) => {
-			const q = indexedDB.open(name, 2);
+			const q = indexedDB.open(name, 3);
 			q.onupgradeneeded = () => { for (const t of TABLES) if (!q.result.objectStoreNames.contains(t)) q.result.createObjectStore(t); };
 			q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); db = null; }; ok(q.result); };
 			q.onerror = () => { db = null; no(q.error); }; q.onblocked = () => { db = null; no(new Error('partiturile sunt deschise și în altă fereastră, cu o versiune mai veche: închide-o')); };
@@ -29,7 +29,7 @@
 		const kept = new Map(); // (bucățile scrise deja: cheia → octeții)
 		// (scrierile merg una după alta: ultima schimbare e ultima scrisă)
 		const queue = (f) => { waiting++; const p = line.then(f); line = p.catch(() => {}).then(() => { waiting--; }); return p.then((v) => { failed = null; return v; }, (e) => { failed = e; throw e; }); };
-		const gone = (r) => [['proiecte', r.id, undefined], ...(r.v === 2 ? [['bucati', r.id + ':partitura', undefined]] : []), ...[...Array(r.n).keys()].map((k) => [r.v === 2 ? 'bucati' : 'pagini', r.id + ':' + (r.v === 2 ? 'p' : '') + k, undefined]), ...[...Array(r.files).keys()].map((i) => [r.v === 2 ? 'bucati' : 'fisiere', r.id + ':' + (r.v === 2 ? 'f' : '') + i, undefined])];
+		const gone = (r) => [['proiecte', r.id, undefined], ...(r.v === 2 ? [['bucati', r.id + ':partitura', undefined], ['bucati', r.id + ':scrib', undefined]] : []), ...[...Array(r.n).keys()].map((k) => [r.v === 2 ? 'bucati' : 'pagini', r.id + ':' + (r.v === 2 ? 'p' : '') + k, undefined]), ...[...Array(r.files).keys()].map((i) => [r.v === 2 ? 'bucati' : 'fisiere', r.id + ':' + (r.v === 2 ? 'f' : '') + i, undefined])];
 		return {
 			// written = DOC.write(doc, score); info = { stats, disk: { path, name, crc, dirty } | null }: starea pe scurt, pentru listă
 			save: (doc, written, info = {}) => {
@@ -38,7 +38,7 @@
 				const l = [...written.pages.map((b, k) => ['bucati', id + ':p' + k, b]), ...written.files.map((b, i) => ['bucati', id + ':f' + i, b])];
 				return queue(async () => {
 					const fresh = l.filter(([, k, b]) => kept.get(k) !== b);
-					await store.write([...fresh, ['bucati', id + ':partitura', written.core], ['proiecte', id, rec]]);
+					await store.write([...fresh, ['bucati', id + ':partitura', written.core], ['bucati', id + ':scrib', written.tail && written.tail.length ? written.tail : undefined], ['proiecte', id, rec]]);
 					for (const [, k, b] of fresh) kept.set(k, b);
 				});
 			},
@@ -53,7 +53,7 @@
 					const core = await get('partitura'), pages = [], files = [];
 					for (let k = 0; k < r.n; k++) pages.push(await get('p' + k));
 					for (let i = 0; i < r.files; i++) files.push(await get('f' + i));
-					const o = DOC.read(ENC.assemble(r.file, [...core, ...pages, ...files]));
+					const o = DOC.read(ENC.assemble(r.file, [...core, ...pages, ...files, ...((await store.get('bucati', id + ':scrib')) || [])]));
 					o.doc.id = id;
 					return { ...o, disk: r.disk || null };
 				}
@@ -65,6 +65,10 @@
 				return { doc, score: DOC.buildScore(doc), changed: 0, disk: null, old: id };
 			},
 			remove: (id) => queue(async () => { const r = await store.get('proiecte', id); if (r) { await store.write(gone(r)); for (const k of [...kept.keys()]) if (k.startsWith(id + ':')) kept.delete(k); } }),
+			// profilurile de scrib ținute minte, după nume
+			scribes: async () => (await store.all('scribi')).sort((a, b) => a.name.localeCompare(b.name)),
+			keepScribe: (P) => queue(() => store.write([['scribi', P.name, structuredClone(P)]])),
+			dropScribe: (name) => queue(() => store.write([['scribi', name, undefined]])),
 			idle: () => line, busy: () => waiting > 0, error: () => failed,
 		};
 	}

@@ -8,6 +8,7 @@
 'use strict';
 (function (root) {
 	const node = typeof module !== 'undefined';
+	const PROPOSE = node ? require('./proposals.js') : root.PROPOSE;
 	const PITCH = node ? require('./pitch.js') : root.PITCH, MEASURES = node ? require('./measures.js') : root.MEASURES;
 	const DIV = 960, CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
 	const ticks = (s) => { const [a, b] = String(s).split('/').map(Number), t = DIV * (b ? a / b : a); return Math.round(t); };
@@ -34,7 +35,7 @@
 		const gone = o.dropped.map((e) => events.get(e)).filter((e) => e && e.heads.length && G.heads[e.heads[0]]).map((e) => G.heads[e.heads[0]]);
 		const mine = (stem) => (stem == null ? -1 : (G.tuplets || []).findIndex((t) => t.stems.includes(stem)));
 		return o.notes.map((n) => ({
-			on: ticks(n.on), dur: endTicks(n) - ticks(n.on), rest: n.rest, ...(mine(n.stem) >= 0 ? { tup: { p: G.tuplets[mine(n.stem)].p, q: G.tuplets[mine(n.stem)].q, g: mine(n.stem) } } : {}), unread: !!n.unread, dir: n.dir || null, beam: n.rest ? -1 : beamOf(G, n.stem),
+			on: ticks(n.on), dur: endTicks(n) - ticks(n.on), rest: n.rest, u: n.u, ...(mine(n.stem) >= 0 ? { tup: { p: G.tuplets[mine(n.stem)].p, q: G.tuplets[mine(n.stem)].q, g: mine(n.stem) } } : {}), unread: !!n.unread, dir: n.dir || null, beam: n.rest ? -1 : beamOf(G, n.stem),
 			heads: n.heads.filter((h) => G.heads[h] && !G.heads[h].skip).flatMap((h) => { // (skip: aceeași pată citită de două ori, ori semnul din fața capului)
 				// (o notă respinsă chiar dinaintea capului, pe treapta lui, putea fi alterația lui)
 				const z = G.heads[h], near = gone.find((q) => q.u < z.u && z.u - q.u < 3 && Math.abs(q.pos - z.pos) <= 0.5);
@@ -43,6 +44,52 @@
 				return [me, ...(z.also || []).map((pos) => ({ ...me, pos, sign: null, after: null }))];
 			}).sort((a, b) => b.pos - a.pos),
 		}));
+	}
+	const headed = (o) => o.notes.every((n) => n.rest || n.heads.length); // (o notă rămasă fără niciun cap nu e o citire)
+	// variantele pentru om: ale Stratului 4 și cele pornite de la citirea directă (proposals.js), cele mai ieftine întâi; aceeași
+	// muzică o singură dată, cu costul ei cel mai mic
+	function blend(G, m, space) {
+		const stem = (e) => (e.stem != null && G.stems[e.stem] ? G.stems[e.stem].dir : '');
+		const mine = PROPOSE.more(G, m, space).map((o) => ({ cost: o.cost, notes: reading(G, { dropped: [], notes: o.notes.map((n) => ({ on: `${n.on}/${DIV}`, duration: `${n.dur}/${DIV}`, rest: n.e.kind === 'pauză', heads: n.e.heads || [], stem: n.e.stem, dir: stem(n.e), u: n.e.u })) }, new Map()) })).filter(headed);
+		const all = new Map(), low = Math.min(...m.options.filter((o) => o.cost != null).map((o) => o.cost));
+		m.options.forEach((o, i) => { const k = PROPOSE.key(o.notes); if (!all.has(k)) all.set(k, { o, c: o.cost == null ? 0.9 : 0.5 + (o.cost - low) + 0.3 * i + PROPOSE.beats(o.notes) }); });
+		for (const o of mine) { const k = PROPOSE.key(o.notes), z = all.get(k); if (z) z.c = Math.min(z.c, o.cost) - 0.5; else all.set(k, { o, c: o.cost }); } // (găsită și de Stratul 4, și de aici)
+		return [...all.values()].sort((a, b) => a.c - b.c).slice(0, 4).map((x) => x.o);
+	}
+	// ritmul e sigur, o înălțime nu: variantele semnelor îndoielnice — cealaltă treaptă a capului, semnul necitit, capul în plus al
+	// acordului — cele mai ieftine întâi. Omul alege una cu un click, iar ce a ales nu mai e îndoielnic
+	function tones(G, m) {
+		const spots = [];
+		m.final.forEach((n, i) => { if (!n.rest) n.heads.forEach((h, k) => {
+			const z = h.id == null ? null : G.heads[h.id], p = m.pitch[i][k];
+			if (p.sure || !z || (z.also || []).includes(h.pos)) return;
+			// (un semn care nu schimbă nimic — becar pe o treaptă nealterată, diezul din armură — se scrie rar)
+			const now = p.alter, idle = (s) => (PITCH.SIGN[s] === now ? 0.5 : 0), sign = h.sign === 'necitit', after = h.after != null && Math.abs(h.after - h.pos) <= 0.5;
+			if (z.near) spots.push([{ c: 0 }, { c: 0.4, pos: z.alt != null ? z.alt : h.pos - 0.5 }].map((v) => ({ ...v, i, k })));
+			if (sign || after) {
+				const e = z.may || [0.4, 0.45, 0.45], low = Math.min(...e);
+				spots.push([...['diez', 'bemol', 'becar'].map((s, q) => ({ c: 2 * (e[q] - low) + idle(s) + (sign ? 0 : 0.5), sign: s })), { c: sign ? 0.35 + 2 * Math.max(0, 0.36 - low) : 0, sign: null }].map((v) => ({ ...v, i, k })));
+			}
+			if (z.odd) spots.push([{ c: 0 }, ...(z.more ? [{ c: 0.2, more: z.more }] : [])].map((v) => ({ ...v, i, k })));
+		}); });
+		let L = [{ c: 0, v: [] }];
+		for (const s of spots) L = L.flatMap((x) => s.map((v) => ({ c: x.c + v.c, v: [...x.v, v] }))).sort((a, b) => a.c - b.c).slice(0, 24);
+		const seen = new Set(), out = [];
+		for (const x of L) {
+			const notes = m.final.map((n) => ({ ...n, heads: n.heads.map((h) => ({ ...h, near: false, after: null, sign: h.sign === 'necitit' ? null : h.sign })) }));
+			for (const v of x.v) {
+				const h = notes[v.i].heads[v.k];
+				if (v.pos != null) h.pos = v.pos;
+				if (v.sign !== undefined) h.sign = v.sign;
+				if (v.more) for (const pos of v.more) if (!notes[v.i].heads.some((q) => q.pos === pos)) notes[v.i].heads.push({ pos, sign: null, after: null, near: false });
+			}
+			for (const n of notes) n.heads.sort((a, b) => b.pos - a.pos);
+			const k = JSON.stringify(notes.map((n) => n.heads.map((h) => [h.pos, h.sign])));
+			if (seen.has(k)) continue;
+			seen.add(k); out.push({ cost: x.c, notes });
+			if (out.length === 4) break;
+		}
+		return out;
 	}
 	// barele unei granițe (bara dublă, de repetiție: două trăsături) și semnele lor
 	const edgeBars = (G, id) => (id == null ? [] : ((G.compound || []).find((c) => c.bars.includes(id)) || { bars: [id] }).bars.map((b) => G.barlines[b]).filter(Boolean));
@@ -76,8 +123,9 @@
 				const says = (e) => { const t = under(e); return t ? worth(e.value) * t.p / t.q : worth(e.value); };
 				const seen = (e) => e.duration != null || (e.value != null && ((e.symbol != null && sign(e).look != null && Math.abs(worth(sign(e).look) - says(e)) < 1e-9) || (e.stem != null && [...flagged].some((f) => f.startsWith(e.stem + ':') && Math.abs(+f.slice(f.indexOf(':') + 1) - says(e)) < 1e-9))));
 				const loose = CLAIM.has(m.verdict) && ((raw.length > 1 && !raw.every(seen)) || three);
-				return { id: `${p}:${k}:${m.index}`, page: p, staff: k, index: m.index, bars: m.bars, verdict: m.verdict, rule: loose ? 'suma' : m.rule, claim: CLAIM.has(m.verdict) && !loose, T: m.T ? ticks(m.T) : null, text: m.meter || null, assumed: m.assumed !== false,
-					options: (m.options || []).map((o) => ({ cost: o.cost, notes: reading(G, o, ev) })), raw, poly, box: [Math.min(x0, x1), Math.min(poly[0][1], poly[1][1]), Math.max(x0, x1), Math.max(poly[2][1], poly[3][1])], S };
+				const opts = (m.options || []).map((o) => ({ cost: o.cost, notes: reading(G, o, ev) }));
+				return { id: `${p}:${k}:${m.index}`, page: p, staff: k, index: m.index, bars: m.bars, verdict: m.verdict, rule: loose ? 'suma' : m.rule, claim: CLAIM.has(m.verdict) && !loose && (!opts.length || headed(opts[0])), T: m.T ? ticks(m.T) : null, text: m.meter || null, assumed: m.assumed !== false,
+					options: opts.filter(headed), raw, poly, box: [Math.min(x0, x1), Math.min(poly[0][1], poly[1][1]), Math.max(x0, x1), Math.max(poly[2][1], poly[3][1])], S };
 			}).filter((m) => !courtesy(G, m, k)).filter((m) => m.box[2] - m.box[0] >= S && (m.claim || m.box[2] - m.box[0] >= 3 * S || (m.raw.length && m.bars[1] != null))); // (spațiul dintre două bare alăturate, ori cel de după ultima bară, nu e o măsură)
 		});
 	}
@@ -200,6 +248,8 @@
 			return c;
 		}); });
 		turns(doc, sys, voted);
+		// (spațierea scribului: din măsurile cu ritm dovedit ale paginii)
+		const space = doc.pages.map((_, p) => PROPOSE.spacing(sys.filter((s) => s.page === p).flatMap((s) => s.cols.flatMap((c) => c.cells.filter((m) => m && m.claim && m.options.length).map((m) => m.options[0].notes.map((n) => ({ on: n.on, u: n.u })))))), doc.scribe && doc.scribe.space);
 		sys.forEach((s, si) => s.cols.forEach((col, ci) => {
 			const known = col.cells.filter((m) => m && m.T && !m.assumed), any = col.cells.find((m) => m && m.T);
 			col.T = known.length ? known[0].T : any ? any.T : doc.meter ? meterTicks(doc.meter) : null;
@@ -220,11 +270,16 @@
 						for (const n of notes) { n.on = on; on += n.dur; }
 						if (m.T && on < m.T) m.options = [...m.options.slice(0, 3), { cost: null, short: true, notes }];
 					}
+					m.options = blend(doc.pages[m.page].relations, m, space[m.page]);
 				}
 				// (notele hotărâte de om care nu mai umplu măsura, pentru că metrul s-a schimbat după ele: rămân scrise, dar măsura redevine deschisă)
 				const fits = e && (!m.T || (e.short ? endOf(e.notes) <= m.T + 1 : Math.abs(endOf(e.notes) - m.T) <= 1));
 				m.stale = e && !fits ? e.notes : null;
 				m.final = e ? (fits ? e.notes : null) : m.claim && m.read && (!m.T || Math.abs(endOf(m.read) - m.T) <= 1) ? m.read : null; // (o măsură sigură umple coloana ei, ca pe celelalte portative)
+				// (recitită cu profilul scribului: scribe.js; o hotărâre a omului trece înaintea ei)
+				const L = !e && (doc.learned || {})[m.id];
+				if (L && L.notes && m.T && Math.abs(endOf(L.notes) - m.T) <= 1) { m.final = L.notes; m.learned = true; m.ctx = { ...m.ctx, clef: L.clef, fifths: L.fifths, clefSure: true, keySure: true, sure: true }; }
+				else if (L && L.options) m.more = L.options;
 				m.by = e ? e.by : null; m.short = !!(e && e.short);
 				m.pitch = m.final ? pitches(m.final, m.ctx) : null;
 				measures.push(m); byId.set(m.id, m);
@@ -236,8 +291,13 @@
 		for (const m of measures) {
 			const lost = !sys[m.sys].seatSure; // (rândul pe care nu se știe care portativ lipsește)
 			m.status = !m.final ? 'deschis' : lost || !m.ctx.sure || !m.pitch.every((n) => n.every((x) => x.sure)) ? 'inaltime' : m.by ? 'verificat' : 'dovedit';
+			if (m.status === 'inaltime' && !m.by) m.options = tones(doc.pages[m.page].relations, m);
+			// (variantele recitirii, printre cele dintâi)
+			if (m.more && !m.by && m.status !== 'dovedit') { const all = new Map(); for (let i = 0; i < 4; i++) for (const l of [m.more, m.options]) if (l[i] && !all.has(PROPOSE.key(l[i].notes) + l[i].notes.map((n) => n.heads.map((h) => h.sign)))) all.set(PROPOSE.key(l[i].notes) + l[i].notes.map((n) => n.heads.map((h) => h.sign)), l[i]); m.options = [...all.values()].slice(0, 4); }
 			m.why = m.stale ? 'metrul s-a schimbat după corectura ta, iar notele ei nu mai umplu măsura' : m.status === 'deschis' ? WHY[m.rule] || VERDICT[m.verdict] || 'nu am destule dovezi' : lost ? 'pe rândul acesta lipsește un portativ și nu e sigur care' : '';
 		}
+		// (locul fiecărei note pe foaie stă lângă variantă, nu în notele ei: o variantă aleasă e muzică, scrisă la fel în fișier)
+		for (const m of measures) for (const o of m.options) if (!o.at) { o.at = o.notes.map((n) => (n.u != null ? n.u : (n.heads[0] || {}).u)); for (const n of o.notes) delete n.u; }
 		const full = sys.filter((s) => s.staves.length === width);
 		return { systems: sys, parts, width, measures, byId, meter: doc.meter, tied: [...Array(width).keys()].map((i) => 2 * full.filter((s) => s.tied[i]).length > full.length) };
 	}

@@ -76,18 +76,17 @@ std::string contractJSON(Page& P) {
 	}
 	// portativul unui punct = cel al cărui bandă de rânduri e cea mai apropiată pe normală; u = (U − U0) / S
 	auto locate = [&](Pt p, double* band = nullptr, double* pos = nullptr) {
-		Pt q = UV(p);
 		int best = 0; double bd = 1e18;
 		for (size_t k = 0; k < F.size(); k++) {
-			double v0 = F[k].a[0] + F[k].b[0] * q.x, v4 = F[k].a[4] + F[k].b[4] * q.x, lo = std::min(v0, v4), hi = std::max(v0, v4);
-			double d = q.y < lo ? lo - q.y : q.y > hi ? q.y - hi : 0;
+			const Staff& st = P.staves[k]; // (liniile urmărite, nu dreapta prin ele: hârtia se curbează)
+			double y0 = st.yAt(0, p.x), y4 = st.yAt(4, p.x), d = p.y < y0 ? y0 - p.y : p.y > y4 ? p.y - y4 : 0;
 			if (d < bd) { bd = d; best = (int)k; }
 		}
 		if (band) *band = bd;
-		if (pos) { double v0 = F[best].a[0] + F[best].b[0] * q.x, v4 = F[best].a[4] + F[best].b[4] * q.x; *pos = 4 * (q.y - v0) / (v4 - v0); }
+		if (pos) { const Staff& st = P.staves[(size_t)best]; const double y0 = st.yAt(0, p.x); *pos = 4 * (p.y - y0) / (st.yAt(4, p.x) - y0); }
 		return best;
 	};
-	auto posOn = [&](int k, Pt p) { const Pt q = UV(p); const double v0 = F[k].a[0] + F[k].b[0] * q.x, v4 = F[k].a[4] + F[k].b[4] * q.x; return 4 * (q.y - v0) / (v4 - v0); };
+	auto posOn = [&](int k, Pt p) { const Staff& st = P.staves[(size_t)k]; const double y0 = st.yAt(0, p.x), y4 = st.yAt(4, p.x); return 4 * (p.y - y0) / (y4 - y0); }; // (pe liniile urmărite, care se curbează odată cu hârtia, nu pe dreapta prin ele)
 	auto uOf = [&](int k, Pt p) { return (UV(p).x - F[k].U0) / F[k].S; };
 	// barele: portativele pe care le traversează de la prima la ultima linie
 	std::vector<std::vector<int>> barSt(P.bars.size());
@@ -96,7 +95,7 @@ std::string contractJSON(Page& P) {
 		Pt qa = UV(P.bars[b].s.a), qb = UV(P.bars[b].s.b);
 		double U = (qa.x + qb.x) / 2, lo = std::min(qa.y, qb.y) - 0.6 * S, hi = std::max(qa.y, qb.y) + 0.6 * S;
 		for (size_t k = 0; k < F.size(); k++) {
-			double v0 = F[k].a[0] + F[k].b[0] * U, v4 = F[k].a[4] + F[k].b[4] * U;
+			const double xm = (P.bars[b].s.a.x + P.bars[b].s.b.x) / 2, v0 = UV({xm, P.staves[k].yAt(0, xm)}).y, v4 = UV({xm, P.staves[k].yAt(4, xm)}).y;
 			if (U < F[k].U0 - S || U > F[k].U1 + S || std::min(v0, v4) < lo || std::max(v0, v4) > hi) continue;
 			barSt[b].push_back((int)k);
 			barsOn[k].push_back({uOf((int)k, (P.bars[b].s.a + P.bars[b].s.b) * 0.5), (int)b});
@@ -1562,6 +1561,9 @@ std::string contractJSON(Page& P) {
 		if (tone.skip) j.key("skip").raw(tone.skip == 1 ? "\"dublu\"," : "\"semn\",");
 		if (tone.near) j.key("near").raw("true,");
 		if (tone.odd) j.key("odd").raw("true,");
+		if (tone.near && tone.alt != 99) j.key("alt").num(tone.alt).raw(",");
+		if (kind == 99 && tone.may[0] < 9) j.key("may").raw("[").num(tone.may[0]).raw(",").num(tone.may[1]).raw(",").num(tone.may[2]).raw("],");
+		if (tone.odd && !tone.more.empty()) { j.key("more").raw("["); for (size_t q = 0; q < tone.more.size(); q++) j.raw(q ? "," : "").num(std::round(2 * tone.more[q]) / 2); j.raw("],"); }
 		if (!tone.also.empty()) { j.key("also").raw("["); for (size_t q = 0; q < tone.also.size(); q++) j.raw(q ? "," : "").num(std::round(2 * posOn(headSt[h], tone.also[q])) / 2); j.raw("],"); }
 		j.key("stems").raw("[");
 		if (hd.stem >= 0) j.i(hd.stem);

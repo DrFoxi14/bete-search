@@ -185,26 +185,26 @@
 		const B = bases(doc.pages), V = readingChunks(doc.pages, B), h = head(doc, score, B);
 		const F = { minor: 1, flags: { hasStaves: h.staves.length > 0, l4ok: V.ok, meterKnown: h.meter.known }, precision: 'relative_only', width: h.sourceWidth, height: h.sourceHeight, mmPerUnit: 0 };
 		const core = [ENC.chunk('HEAD', h), V.geom, V.musc, ENC.chunk('SYST', syst(doc, score, B, V.ids)), ENC.chunk('PERF', perf(doc, score, B, V.ids, V.event)), V.ambg, ENC.chunk('SCOR', scor(doc, score, B, V.ids))];
-		return { file: F, core, pages: doc.pages.map(pageChunk), files: (doc.files || []).map(fileChunk) };
+		return { file: F, core, pages: doc.pages.map(pageChunk), files: (doc.files || []).map(fileChunk), tail: doc.scribe || doc.base ? [ENC.chunk('SCRB', { v: 1, base: doc.base || null, profile: doc.scribe || null, learned: doc.learned || {} })] : [] };
 	}
 	// verificarea strictă a ce se schimbă la o corectură (chunk-urile de bază + SCOR), cu paginile și fișierele goale: ele nu s-au schimbat
 	const STUB = { PAGE: ENC.chunk('PAGE', { state: 'necitită', turn: 0, no: null, file: null, carry: null, width: 0, height: 0, imageType: '', image: null, reading: null }) };
-	const check = (w) => { IDSR.decode(ENC.assemble(w.file, [...w.core, ...w.pages.map(() => STUB.PAGE)])); };
-	const bytes = (w) => ENC.assemble(w.file, [...w.core, ...w.pages, ...w.files]);
+	const check = (w) => { IDSR.decode(ENC.assemble(w.file, [...w.core, ...w.pages.map(() => STUB.PAGE), ...w.tail])); };
+	const bytes = (w) => ENC.assemble(w.file, [...w.core, ...w.pages, ...w.files, ...w.tail]);
 
 	// --- citirea ---
-	const buildScore = (doc) => SCORE.build({ pages: doc.pages.map((p) => p.R), meter: doc.meter, per: doc.per, facts: doc.facts, edits: doc.edits });
-	function open(s, pages, files) {
+	const buildScore = (doc) => SCORE.build({ pages: doc.pages.map((p) => p.R), meter: doc.meter, per: doc.per, facts: doc.facts, edits: doc.edits, scribe: doc.scribe, learned: doc.learned });
+	function open(s, pages, files, scribe) {
 		const out = pages.map((p) => ({ state: { 'citită': 'gata', 'fără-portative': 'gol' }[p.state] || 'asteapta', turn: p.turn, no: p.no, f: p.file, carry: p.carry, R: p.reading, image: p.image && p.image.length ? p.image : null, imageType: p.imageType }));
 		const B = bases(out), said = (f) => ({ ...(f.clef ? { clef: f.clef } : {}), ...(f.fifths == null ? {} : { fifths: f.fifths }) }), at = (x) => x.page + ':' + x.staff;
 		return { title: s.title, cur: s.cur, meter: s.meter, per: s.per, facts: { parts: s.parts.map(said), staves: Object.fromEntries(s.staffFacts.map((f) => [at(f), said(f)])), rows: Object.fromEntries(s.rowFacts.map((f) => [at(f), f.parts])) },
-			edits: Object.fromEntries(s.decisions.map((d) => [at(d) + ':' + d.index, { notes: notesIn(d.notes, B[d.page]), short: d.short, by: d.by === 'aleasă' ? { pick: d.pick } : d.by === 'corectată' ? { edit: true } : { sign: true } }])), pages: out, files };
+			edits: Object.fromEntries(s.decisions.map((d) => [at(d) + ':' + d.index, { notes: notesIn(d.notes, B[d.page]), short: d.short, by: d.by === 'aleasă' ? { pick: d.pick } : d.by === 'corectată' ? { edit: true } : { sign: true } }])), pages: out, files, ...(scribe ? { base: scribe.base || null, scribe: scribe.profile || null, learned: scribe.learned || {} } : {}) };
 	}
 	// changed: câte măsuri ies altfel acum decât când s-a scris fișierul (o versiune mai nouă a programului)
 	function read(b) {
 		const d = IDSR.decode(b);
 		if (!d.scor) throw new IDSR.IdsrError('conținut', 'fișierul .idsr nu conține o partitură a aplicației (doar citirea unei imagini)', 0);
-		const doc = open(d.scor, d.pages, d.files), score = buildScore(doc), B = bases(doc.pages), ids = reading(doc.pages, B).ids;
+		const doc = open(d.scor, d.pages, d.files, d.scribe), score = buildScore(doc), B = bases(doc.pages), ids = reading(doc.pages, B).ids;
 		const now = new Map(scor(doc, score, B, ids).measures.map((m) => [`${m.page}:${m.staff}:${m.index}`, JSON.stringify(m)]));
 		const changed = d.scor.measures.filter((m) => now.get(`${m.page}:${m.staff}:${m.index}`) !== JSON.stringify(m)).length + Math.max(0, now.size - d.scor.measures.length);
 		return { doc, score, changed };
