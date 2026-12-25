@@ -116,11 +116,11 @@ int closeLoop(Page& P, int pass) {
 	P.says.assign(P.ink.size(), C_NONE);
 	int found = 0;
 	// 1. notele întregi: tija fără grindă a cărei bucată seamănă cu semnele care nu sunt note mai mult decât aproape orice
-	// notă sigură a paginii (cea legată prin grinzi) iese din citire
+	// notă sigură a paginii (cea legată prin grinzi) iese din citire (o singură dată: pe citirea detecției)
 	const Alphabet N = learn(P, true);
 	std::vector<uint8_t> out(P.stems.size(), 0), tied(P.stems.size(), 0);
 	for (const Beam& b : P.beams) for (int s : {b.s1, b.s2}) if (s >= 0) tied[(size_t)s] = 1;
-	if (N.ok) {
+	if (N.ok && !pass) {
 		const auto odd = [&](const Piece& q) { return N.share(q, C_SIGN) + N.share(q, C_REST) + N.share(q, C_OTHER); };
 		std::vector<double> sure;
 		for (const Piece& q : N.G) if (q.stem >= 0 && tied[(size_t)q.stem]) sure.push_back(odd(q));
@@ -132,13 +132,21 @@ int closeLoop(Page& P, int pass) {
 		}
 	}
 	// (nota citită invers: steagul luat drept cap; cerneala ei se propune din nou, în ambele sensuri)
-	if (!pass) for (size_t s = 0; s < out.size(); s++) if (!tied[s] && P.stems[s].heads.size() == 1 && P.turned[s] > 0.5) { out[s] = 1; Offer o; o.st = P.stems[s]; o.hd = P.heads[(size_t)P.stems[s].heads[0]]; P.parked.push_back(o); }
+	const auto park = [&](size_t s) { out[s] = 1; Offer o; o.st = P.stems[s]; o.hd = P.heads[(size_t)P.stems[s].heads[0]]; P.parked.push_back(o); };
+	if (!pass) for (size_t s = 0; s < out.size(); s++) if (!tied[s] && P.stems[s].heads.size() == 1 && P.turned[s] > 0.5) park(s);
 	// bucățile fără tije
 	const Alphabet A = learn(P, false);
 	if (!A.ok) return 0;
 	std::vector<int> cls((size_t)*std::max_element(A.lab.begin(), A.lab.end()) + 1, C_NONE);
 	for (const Piece& q : A.G) if (q.cls == C_NONE || q.cls == C_OTHER) cls[(size_t)q.id] = A.wins(q);
 	for (size_t i = 0; i < P.says.size(); i++) if (A.lab[i]) P.says[i] = (uint8_t)cls[(size_t)A.lab[i]];
+	// steag ori cap: „capul” unei tije fără grindă, scris mai degrabă ca steagurile paginii decât ca notele ei, și pe care
+	// întoarcerea notei nu-l contrazice, e un steag
+	std::vector<uint8_t> hook(P.stems.size(), 0);
+	for (const Piece& q : A.G) if (q.head >= 0) if (const int s = P.heads[(size_t)q.head].stem; s >= 0 && !tied[(size_t)s] && P.stems[(size_t)s].heads.size() == 1) {
+		const double d = A.share(q, C_FLAG) - A.share(q, C_HEAD);
+		hook[(size_t)s] = d > 0 && P.turned[(size_t)s] + d > 0;
+	}
 	// 2. notele propuse de cerneala rămasă (fâșie + pată la rădăcină): intră cele a căror bucată, întreagă ori doar capul, e
 	// scrisă ca notele paginii și care, redesenate, lasă mult mai puțină cerneală neexplicată decât lipsa lor
 	{
@@ -206,7 +214,7 @@ int closeLoop(Page& P, int pass) {
 	std::sort(P.rivals.begin(), P.rivals.end(), [](const Offer& a, const Offer& b) { return a.none - a.e > b.none - b.e; });
 	for (const Offer& o : P.rivals) {
 		const size_t s = (size_t)o.st.as;
-		if (o.none - o.e <= 0.5 || out[s] || std::any_of(P.stems[s].heads.begin(), P.stems[s].heads.end(), [&](int h) { return drop[(size_t)h] || h >= was; })) continue;
+		if ((o.none - o.e <= 0.5 && !hook[s]) || out[s] || std::any_of(P.stems[s].heads.begin(), P.stems[s].heads.end(), [&](int h) { return drop[(size_t)h] || h >= was; })) continue;
 		// (capul e al ei: nu e al altei tije și niciuna, citită, nu-l are mai la locul lui)
 		const double at = fit(place(o.st, o.hd.c));
 		bool taken = at > Q || std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& h) { return h.stem >= 0 && h.stem != (int)s && norm(h.c - o.hd.c) < 0.5 * S; });

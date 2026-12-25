@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <thread>
 #include <utility>
@@ -84,7 +85,7 @@ struct Staff {
 struct Calib { double S = 0, tl = 0, w = 0, staffAng = 0, stemAng = 0, stemTol = 0, headR = 0; int nHeadStems = 0; };
 struct Seg { Pt a, b; double w = 0, len = 0, ang = 0, rms = 0; int used = 0; }; // a = capătul de sus (spre −n0)
 struct Head { Pt c; bool hollow = false, dash = false, weak = false, stack = false; double a = 0, b = 0, ang = 0, peak = 0, ring = 0, area = 0; int stem = -1; };
-struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; int as = -1, far = 0; Pt head; }; // dir +1: capetele jos (tija în sus); as: altă notă pe aceeași tijă; far: componenta capului desprins, cu centrul în head
+struct Stem { Seg s; std::vector<int> heads; int dir = 0, seg = -1; Pt tip, root; int as = -1; }; // dir +1: capetele jos (tija în sus); as: altă notă pe aceeași tijă
 struct Beam { Pt a, b; double t = 0; int s1 = -1, s2 = -1, level = 0; std::vector<Pt> pts; }; // pts: axa reală a benzii
 struct Bar { Seg s; double att = 0; };
 struct Sign { Pt c; int kind = 0, head = -1; }; // alterația dinaintea unui cap: +1 diez, −1 bemol, 2 becar
@@ -309,5 +310,15 @@ std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const 
 void censusBeams(Page& P);
 int closeLoop(Page& P, int pass); // semnele propuse de cerneala neexplicată; întoarce câte au intrat
 std::string contractJSON(Page& P); // (adaugă și scoate la loc notele-ipoteză)
+
+// scriitorul de JSON
+struct J {
+	std::string s;
+	J& raw(const char* t) { s += t; return *this; }
+	J& num(double v) { char b[40]; std::snprintf(b, sizeof b, "%.9g", v); s += b; return *this; }
+	J& i(long v) { s += std::to_string(v); return *this; }
+	J& key(const char* k) { s += '"'; s += k; s += "\":"; return *this; }
+	J& ints(const std::vector<int>& a) { s += '['; for (size_t k = 0; k < a.size(); k++) { if (k) s += ','; s += std::to_string(a[k]); } s += ']'; return *this; }
+};
 
 } // namespace e2

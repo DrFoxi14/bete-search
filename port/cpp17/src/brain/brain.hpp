@@ -70,6 +70,8 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -148,7 +150,7 @@ struct IReads { std::vector<IFit> r; double foot = 1e9, alt = 0, dot0 = 0, dot1 
 struct ICand { IStem stem; IHead head; IReads e; std::vector<std::pair<int, int>> items; std::vector<double> left; }; // left: cât costă fiecare bucată a ei lăsată neexplicată
 struct IGap { int a = -1, b = -1; double e[25] = {}; };
 // rivals: perechi de tije (candidate ori citite) care sunt aceeași trăsătură: cel mult una e notă
-struct ISynth { std::vector<ICand> cand; std::map<int, IReads> stems; std::vector<IGap> gaps; std::set<std::pair<int, int>> rivals; std::map<std::pair<int, int>, double> ink, inkU; };
+struct ISynth { std::vector<ICand> cand; std::map<int, IReads> stems; std::vector<IGap> gaps; std::set<std::pair<int, int>> rivals; std::map<std::pair<int, int>, double> ink, inkU, rest; }; // rest: cerneala fiecărei pauze
 struct In {
 	bool hasSynth = false;
 	ISynth synth;
@@ -172,7 +174,8 @@ In fromJSON(const JV& G);
 // martorii dintre prima și ultima ancoră și măsurile care îl primesc (cele de la prima la ultima ancoră, în ordinea barelor)
 struct MeterSegment { int staff = -1; Rat T; std::vector<int> anchors, witnesses, measures; };
 struct Meter {
-	bool tried = false;                    // un metru încercat, nu scris: durata unei grupe de pauze se votează sub el doar cu trei măsuri închise
+	bool tried = false;                    // un metru încercat, nu scris: duratele grupelor de pauze le hotărăște toată pagina, nu el
+	std::map<int, int> rest;               // grupa de pauze (prima ei variabilă) → durata hotărâtă (¼, ½, 1, 2; 4: nimic)
 	bool known = false;
 	int64_t num = 0, den = 0;  // cifrele cerute ("n/d"); 0 dacă metrul e dedus
 	Rat T;                     // durata măsurii, în pătrimi: 4·n/d
@@ -288,6 +291,7 @@ struct Measure {
 	// multe citiri — tupletul nu se combină cu o alegere între citiri); "" altfel
 	std::string tupletForbidden;
 	std::vector<int> guests;                                // (M3) evenimentele altui portativ care numără aici când variabila lor de apartenență e 1
+	std::map<int, std::array<double, 5>> restFit;           // (sinteza) la fel, pentru fiecare durată a unei grupe de pauze din măsură
 	double fit = 1e9;                                       // (sinteza) energia celei mai ieftine citiri care umple T, peste citirea liberă
 	int segment = -1;                                       // (D-L2 b) segmentul metrului dedus (indice în Meter::segments), −1 = fără T dedus
 	int column = -1;                                        // (M3) coloana contractului (indice în Out::columns), −1
@@ -336,7 +340,7 @@ void buildMeasures(const In& in, Out& o, const Meter& meter);
 // (unexplained.cpp) elementele neexplicate: măsurile pe care le acoperă / blochează și rolul lor (2f)
 void attachUnexplained(const In& in, Out& o);
 // (synth.cpp) solverul pe măsură: M* = argmin cost, peste citirile valide ale cernelii (Σ = T, pe una ori mai multe voci)
-void synthesis(const In& in, Out& o, const std::map<int, std::set<int>>& restValues);
+void synthesis(const In& in, Out& o);
 // (timegraph.cpp) graful de timp: evenimentele cu durate date, fiecare pe un lanț complet 0 → T, în ordinea coloanelor
 struct TimeNode { double u = 0; bool note = false; int stem = -1, part = 0; std::vector<int> heads; }; // part: bucata măsurii (anacruza și finalul)
 struct TimeFacts {
@@ -350,14 +354,31 @@ constexpr double FORK = 2;                    // energia unei voci care apare or
 int64_t ticks(const Rat& d);                  // durata în 1/1024 de pătrime; −1 dacă nu încape exact
 class TimeGraph {
 public:
+	// frontiera unei citiri pe jumătate: capetele încă necontinuate (cu vocile lor), grupele de grinzi deschise și ultimele
+	// coloane, în care mai pot intra semne. Tot ce urmează depinde doar de ea: două începuturi cu aceeași frontieră sunt
+	// același viitor
+	struct Pend { int64_t end; int f; bool ok, need; };         // f: vocile care se termină aici; ok: lanțul are deja o notă; need: o pauză încă fără notă
+	struct Group { int g; int64_t end; bool rest; };            // end: capătul ultimei note a grupei (−1: a trecut); rest: acolo a început o pauză
+	struct Item { size_t i; int64_t d; int dir, col; };
+	struct State { bool begun = false; int cols = 0; std::vector<Pend> pend; std::vector<Group> group; std::vector<Item> item; };
+	using Emit = std::function<void(const State&, double)>;     // starea următoare și energia structurii adăugată
+
 	TimeGraph(const TimeFacts& F, std::vector<TimeNode> n, bool mirror = false);
+	const std::vector<size_t>& order() const { return ord; }
+	// al p-lea semn în ordinea portativului intră cu durata d (0: nu e în citire); T: durata măsurii
+	void add(const State& s, size_t p, int64_t d, int dir, int64_t T, const Emit& emit) const;
+	static bool done(const State& s, int64_t T);
+	static std::string key(const State& s);
 	// < 0 = nicio așezare validă; altfel energia structurii: FORK pentru fiecare voce nescrisă + decalajele capetelor
 	// socotite simultane; d = duratele nodurilor (0 = absent), dir = sensurile tijelor
-	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, double cap = 1e9) const;
+	double cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T) const;
 private:
 	struct Rel { double col = -1, anti = -1; bool tied = false, twice = false, second = false, loose = false; };
+	void settle(const State& s, size_t p, int64_t T, double c, const Emit& emit) const; // închide coloanele în care nu mai poate intra nimic
+	void close(const State& s, int64_t T, double c, const Emit& emit) const;            // prima coloană deschisă își primește momentul
 	std::vector<TimeNode> n;
 	std::vector<size_t> ord;
+	std::vector<int> grp;   // grupa de grinzi a fiecărui semn (−1: niciuna)
 	std::vector<Rel> rel;
 };
 // regula binară a tupletului implicit (D-L3 a; doar pentru a NUMI grupele, niciodată afirmată): suma nominală redusă

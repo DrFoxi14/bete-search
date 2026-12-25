@@ -95,6 +95,10 @@ In fromJSON(const JV& G) {
 			for (int k = 0; k < 25; k++) { const JV& v = t.a[2].a[(size_t)k]; g.e[k] = v.kind == JV::Num && v.n == -1 ? 1e9 : num(v); }
 			in.synth.gaps.push_back(g);
 		}
+		if (sy->get("rest")) for (const JV& t : arrOf(*sy, "rest", w).a) {
+			if (t.kind != JV::Arr || t.a.size() != 3) bad(w + ".rest[] trebuie să fie [trăsătură, id, cerneală]");
+			in.synth.rest[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = num(t.a[2]);
+		}
 		for (const JV& t : arrOf(*sy, "ink", w).a) {
 			if (t.kind != JV::Arr || t.a.size() < 3 || t.a.size() > 4) bad(w + ".ink trebuie să aibă [trăsătură, id, cost, locul u]");
 			if (t.a.size() == 4 && t.a[3].kind == JV::Num) in.synth.inkU[{toInt(t.a[0], w) ? U_STROKE : U_MASS, toInt(t.a[1], w)}] = t.a[3].n;

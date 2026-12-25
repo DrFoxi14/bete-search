@@ -4,7 +4,6 @@
    continuu de cerneală (ink.cpp), iar coordonatele ieșirii sunt ale imaginii primite.
    stdout: un JSON cu calibrarea scribului, obiectele reconstruite și cerneala reziduală (rulaje [y, x0, x1]). */
 #include "core.hpp"
-#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <iterator>
@@ -27,11 +26,8 @@ static std::string sfield(const std::string& h, const char* key) {
 }
 static void fail(const std::string& m) { std::printf("{\"ok\":false,\"error\":\"%s\"}\n", m.c_str()); std::exit(2); }
 
-struct Out {
-	std::string s;
-	void raw(const char* t) { s += t; }
+struct Out : J {
 	void num(double v) { char b[32]; std::snprintf(b, sizeof b, "%.2f", v); s += b; }
-	void key(const char* k) { s += '"'; s += k; s += "\":"; }
 	void pt(Pt p) { s += '['; num(p.x); s += ','; num(p.y); s += ']'; }
 };
 

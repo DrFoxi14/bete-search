@@ -15,6 +15,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <unordered_map>
 
 namespace brain {
 
@@ -22,8 +23,10 @@ namespace detail {
 
 namespace {
 constexpr double EPS = 1e-6, SAME = 0.7; // în S: până la SAME semnele se suprapun (decalajul se plătește de aici încolo)
-constexpr int SHARED = 3;                // vocile nescrise dincolo de care o așezare nu mai e o citire
-constexpr size_t LIMIT = 20000;          // pașii căutării (resursă, nu criteriu)
+constexpr int SHARED = 3;                // cel mult atâtea voci pornesc împreună dintr-un semn, la începutul măsurii
+constexpr double SYNC = 0.5;              // intrarea unei voci în afara grilei metrului
+constexpr int64_t GRID = 512; // jumătatea de timp, în 1/1024 de pătrime
+constexpr int BACK = 3;                  // coloanele încă deschise
 }
 
 TimeFacts::TimeFacts(const In& in) {
@@ -57,6 +60,7 @@ TimeGraph::TimeGraph(const TimeFacts& F, std::vector<TimeNode> v, bool mirror) :
 	for (size_t i = 0; i < N; i++) ord.push_back(i);
 	std::stable_sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return n[a].part != n[b].part ? n[a].part < n[b].part : mirror ? n[a].u > n[b].u : n[a].u < n[b].u; });
 	rel.assign(N * N, Rel());
+	for (const TimeNode& x : n) { const auto f = F.beam.find(x.stem); grp.push_back(x.stem < 0 || f == F.beam.end() ? -1 : f->second); }
 	for (size_t a = 0; a < N; a++) for (size_t b = 0; b < N; b++) if (a != b) {
 		Rel& r = rel[a * N + b];
 		const TimeNode &x = n[a], &y = n[b];
@@ -86,113 +90,140 @@ TimeGraph::TimeGraph(const TimeFacts& F, std::vector<TimeNode> v, bool mirror) :
 	}
 }
 
-double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T, double cap) const {
+void TimeGraph::add(const State& s, size_t p, int64_t d, int dir, int64_t T, const Emit& emit) const {
+	const size_t i = ord[p], M = n.size();
+	if (d <= 0) { settle(s, p + 1, T, 0, emit); return; }
+	int c0 = s.cols, must = -1; // (într-o coloană de dinaintea ultimei: doar alăturat cu tot ce s-a scris după ea)
+	while (c0 > 0 && std::all_of(s.item.begin(), s.item.end(), [&](const Item& e) { return e.col < c0 || rel[e.i * M + i].loose; })) c0--;
+	std::array<double, BACK> off;
+	off.fill(-1);
+	for (int c = c0; c < s.cols; c++) {
+		bool no = false, fact = false;
+		double w = 1e9;
+		for (const Item& e : s.item) if (e.col == c) {
+			const Rel& r = rel[e.i * M + i];
+			const bool both = n[e.i].note && n[i].note, same = both && e.dir == dir;
+			const double z = both && !same && !r.tied ? r.anti : r.col;
+			fact = fact || r.col == 0;
+			no = no || z < 0 || (same && (r.twice || (r.col > 0 && !r.second)));
+			w = std::min(w, z);
+		}
+		if (fact && no) return;
+		if (fact) must = c;
+		if (!no) off[(size_t)c] = fact ? 0 : w;
+	}
+	for (int c = c0; c <= s.cols; c++) {
+		if (must >= 0 ? c != must : c < s.cols && off[(size_t)c] < 0) continue;
+		State q = s;
+		q.item.push_back({i, d, dir, c});
+		if (c == s.cols) q.cols++;
+		settle(q, p + 1, T, c < s.cols ? off[(size_t)c] : 0, emit);
+	}
+}
+
+void TimeGraph::settle(const State& s, size_t p, int64_t T, double c, const Emit& emit) const {
 	const size_t M = n.size();
-	std::vector<size_t> id; // semnele active, în ordinea portativului
+	bool shut = s.cols > 0;
+	if (s.cols <= BACK) for (size_t q = p; q < M && shut; q++) { // (un semn care mai urmează poate intra în prima coloană?)
+		bool may = true, all = true, fact = false;
+		for (const Item& e : s.item) {
+			const Rel& r = rel[e.i * M + ord[q]];
+			if (e.col) may = may && r.loose; else { all = all && (r.col >= 0 || r.anti >= 0); fact = fact || r.col == 0; }
+		}
+		shut = !(may && (all || fact));
+	}
+	if (shut) { close(s, T, c, [&](const State& q, double z) { settle(q, p, T, z, emit); }); return; }
+	State q = s; // (grupele fără nicio notă de acum încolo nu mai spun nimic)
+	q.group.erase(std::remove_if(q.group.begin(), q.group.end(), [&](const Group& g) {
+		for (size_t x = p; x < M; x++) if (grp[ord[x]] == g.g) return false;
+		return std::none_of(q.item.begin(), q.item.end(), [&](const Item& e) { return grp[e.i] == g.g; });
+	}), q.group.end());
+	emit(q, c);
+}
+
+void TimeGraph::close(const State& s, int64_t T, double c, const Emit& emit) const {
+	const size_t M = n.size();
+	State q; q.begun = true; q.cols = s.cols - 1; q.group = s.group;
+	int64_t t = 0;
+	if (s.begun) { t = T; for (const Pend& x : s.pend) t = std::min(t, x.end); }
+	int left = s.begun ? 0 : -1; // vocile care pleacă de aici: câte au ajuns (la începutul măsurii, oricâte)
+	bool ok = false, need = false;
+	for (const Pend& x : s.pend) if (x.end == t) { left += x.f; ok = ok || x.ok; need = need || x.need; } else q.pend.push_back(x);
+	struct Edge { int64_t end; size_t i; int dir, many; bool note; }; // (note egale una peste alta: un acord ori tot atâtea voci, `many`; decalate pe sensuri opuse: două voci)
+	std::vector<Edge> E;
+	bool note = false, rest = false;
+	for (const Item& e : s.item) {
+		if (e.col) { q.item.push_back(e); q.item.back().col--; continue; }
+		if (t + e.d > T) return;
+		(n[e.i].note ? note : rest) = true;
+		const auto x = std::find_if(E.begin(), E.end(), [&](const Edge& y) { return y.note && n[e.i].note && y.end == t + e.d && (y.dir == e.dir || rel[y.i * M + e.i].col == 0); });
+		if (x == E.end()) E.push_back({t + e.d, e.i, e.dir, 1, n[e.i].note}); else x->many++;
+	}
+	// grila metrului: cât sună altă voce, o grupă de grinzi ori un semn cât o jumătate de timp intră pe o jumătate de timp;
+	// altfel e o sincopă, pe care cerneala trebuie s-o merite
+	if (t % GRID && !q.pend.empty()) for (const Item& e : s.item) if (!e.col && (grp[e.i] < 0 ? e.d >= GRID : std::none_of(s.group.begin(), s.group.end(), [&](const Group& x) { return x.g == grp[e.i]; }))) { c += SYNC; break; }
+	// grinda: nota următoare a grupei începe unde se termină cea dinainte, ori după o pauză de sub grindă
+	for (const Item& e : s.item) if (!e.col && grp[e.i] >= 0) {
+		const auto g = std::find_if(q.group.begin(), q.group.end(), [&](const Group& x) { return x.g == grp[e.i]; });
+		if (g == q.group.end()) continue;
+		if (g->end >= 0 ? g->end != t : !g->rest) return;
+	}
+	for (const Item& e : s.item) for (const Item& f : s.item) if (!e.col && !f.col && e.i < f.i && grp[e.i] >= 0 && grp[e.i] == grp[f.i]) return; // (o grindă merge în timp)
+	for (Group& g : q.group) if (g.end == t) { g.end = -1; g.rest = rest; }
+	for (const Item& e : s.item) if (!e.col && grp[e.i] >= 0) {
+		const auto g = std::find_if(q.group.begin(), q.group.end(), [&](const Group& x) { return x.g == grp[e.i]; });
+		if (g == q.group.end()) q.group.push_back({grp[e.i], t + e.d, false}); else *g = {grp[e.i], t + e.d, false};
+	}
+	std::sort(q.group.begin(), q.group.end(), [](const Group& x, const Group& y) { return x.g < y.g; });
+	std::sort(E.begin(), E.end(), [](const Edge& x, const Edge& y) { return x.note != y.note ? !x.note : x.end < y.end; });
+	need = need && !note;
+	if (need && !rest) return;
+	// fiecare semn duce cel puțin o voce, iar câte voci intră într-un moment, atâtea ies; vocile în plus ale notelor se
+	// plătesc. O pauză fără notă înainte o așteaptă după ea (dintre mai multe pauze, măcar una)
+	const std::function<void(size_t, int, double, bool, const std::vector<Pend>&)> flow = [&](size_t i, int l, double z, bool owe, const std::vector<Pend>& P) {
+		if (i == E.size()) { if (l <= 0 && !owe) { State r = q; r.pend = P; emit(r, z); } return; }
+		if (l >= 0 && l < (int)(E.size() - i)) return;
+		const Edge& e = E[i];
+		for (int v = 1; v <= (l < 0 ? SHARED : l); v++) for (int carry = 0; carry <= (owe && !e.note ? 1 : 0); carry++) {
+			std::vector<Pend> N = P;
+			const bool k = e.note || ok, w = !e.note && (!ok || carry);
+			const auto x = std::lower_bound(N.begin(), N.end(), e.end, [](const Pend& a, int64_t b) { return a.end < b; });
+			if (x != N.end() && x->end == e.end) { x->f += v; x->ok = x->ok || k; x->need = x->need || w; } else N.insert(x, {e.end, v, k, w});
+			flow(i + 1, l < 0 ? -1 : l - v, z + (e.note ? FORK * std::max(0, v - e.many) : 0), owe && !carry, N);
+		}
+	};
+	std::sort(q.pend.begin(), q.pend.end(), [](const Pend& x, const Pend& y) { return x.end < y.end; });
+	flow(0, left, c, need, q.pend);
+}
+
+bool TimeGraph::done(const State& s, int64_t T) { return s.begun && !s.cols && std::all_of(s.pend.begin(), s.pend.end(), [&](const Pend& x) { return x.end == T && !x.need; }); }
+
+std::string TimeGraph::key(const State& s) {
+	std::string k;
+	const auto put = [&](int64_t v) { for (int b = 0; b < 3; b++) k.push_back((char)((v >> (8 * b)) & 255)); };
+	put(s.begun); put((int64_t)s.pend.size());
+	for (const Pend& x : s.pend) { put(x.end); put(4 * x.f + 2 * x.ok + x.need); }
+	put((int64_t)s.group.size());
+	for (const Group& x : s.group) { put(x.g); put(x.end); put(x.rest); }
+	for (const Item& x : s.item) { put((int64_t)x.i); put(x.d); put(4 * x.col + x.dir); }
+	return k;
+}
+
+double TimeGraph::cost(const std::vector<int64_t>& d, const std::vector<int>& dir, int64_t T) const {
 	bool notes = false;
-	for (size_t i : ord) if (d[i] > 0) { id.push_back(i); notes = notes || n[i].note; }
-	const size_t N = id.size();
+	for (size_t i = 0; i < n.size(); i++) notes = notes || (d[i] > 0 && n[i].note);
 	if (!notes) return -1;
-	const auto R = [&](size_t a, size_t b) -> const Rel& { return rel[id[a] * M + id[b]]; };
-	const auto note = [&](size_t a) { return n[id[a]].note; };
-	std::vector<int> col(N, -1);
-	std::vector<int64_t> at(N), end(N), when(N + 1, 0);
-	int cols = 0;
-	std::vector<int64_t> left(N + 1, 0); // durata semnelor de la i încolo: capătul cel mai apropiat trebuie dus cu ele până la T
-	for (size_t i = N; i-- > 0;) left[i] = left[i + 1] + d[id[i]];
-	// momentele coloanelor de la c0 încolo, pentru primele k semne; la sfârșit, toate capetele rămase sunt T
-	const auto times = [&](size_t k, int c0) {
-		for (int c = c0; c < cols; c++) {
-			if (c) {
-				int64_t next = INT64_MAX;
-				for (size_t e = 0; e < k; e++) if (col[e] < c && end[e] > when[(size_t)c - 1]) next = std::min(next, end[e]);
-				if (next == INT64_MAX) return false;
-				when[(size_t)c] = next;
-			}
-			for (size_t e = 0; e < k; e++) if (col[e] == c) { at[e] = when[(size_t)c]; end[e] = at[e] + d[id[e]]; if (end[e] > T) return false; }
-		}
-		if (k) { int64_t low = T; for (size_t e = 0; e < k; e++) if (end[e] > when[(size_t)cols - 1]) low = std::min(low, end[e]); if (T - low > left[k]) return false; }
-		if (k == N) for (size_t e = 0; e < N; e++) if (end[e] > when[(size_t)cols - 1] && end[e] != T) return false;
-		return true;
-	};
-	const auto beams = [&] {
-		for (size_t a = 0; a < N; a++) {
-			size_t next = N;
-			for (size_t b = 0; b < N; b++) if (a != b && R(a, b).tied && (at[a] < at[b] || (at[a] == at[b] && a < b)) && (next == N || at[b] < at[next])) next = b;
-			if (next == N || at[next] == end[a]) continue;
-			bool rest = false;
-			for (size_t r = 0; r < N; r++) rest = rest || (!note(r) && at[r] == end[a]);
-			if (at[next] < end[a] || !rest) return false;
-		}
-		return true;
-	};
-	const auto rests = [&] { // fiecare pauză are pe lanțul ei, înainte ori după ea, o notă
-		std::vector<uint8_t> ok[2];
-		for (int back = 0; back < 2; back++) {
-			for (size_t e = 0; e < N; e++) ok[back].push_back(note(e));
-			for (bool grew = true; grew;) { grew = false; for (size_t a = 0; a < N; a++) for (size_t b = 0; b < N; b++) if (!ok[back][a] && ok[back][b] && (back ? end[b] == at[a] : end[a] == at[b])) grew = ok[back][a] = 1; }
-		}
-		for (size_t e = 0; e < N; e++) if (!ok[0][e] && !ok[1][e]) return false;
-		return true;
-	};
-	double best = -1; // (cel mult cap: mai scump nu mai contează)
-	size_t steps = 0;
-	// fluxul minim: fiecare semn duce cel puțin o voce, iar câte voci intră într-un moment, atâtea ies; se numără vocile în
-	// plus duse de note
-	const auto shares = [&] {
-		struct Edge { int64_t a, b; bool note; size_t by; int many; }; // (note egale una peste alta: un acord ori tot atâtea voci, `many`; decalate pe sensuri opuse: două voci)
-		std::vector<Edge> E;
-		for (size_t e = 0; e < N; e++) {
-			const auto x = std::find_if(E.begin(), E.end(), [&](const Edge& y) { return y.note && note(e) && y.a == at[e] && y.b == end[e] && (dir[id[y.by]] == dir[id[e]] || R(y.by, e).col == 0); });
-			if (x == E.end()) E.push_back({at[e], end[e], note(e), e, 1}); else x->many++;
-		}
-		std::sort(E.begin(), E.end(), [](const Edge& x, const Edge& y) { return x.a < y.a || (x.a == y.a && !x.note && y.note); });
-		std::vector<int> f(E.size(), 0);
-		int low = SHARED + 1;
-		const std::function<void(size_t, int, int)> flow = [&](size_t i, int left, int c) { // left: vocile care mai trebuie să plece din momentul lui E[i] (−1: momentul 0, oricâte)
-			if (c >= low || ++steps > LIMIT) return;
-			if (i == E.size()) { if (left <= 0) low = c; return; }
-			if (i == 0 || E[i].a != E[i - 1].a) {
-				if (left > 0) return;
-				if (i) { left = 0; for (size_t q = 0; q < i; q++) if (E[q].b == E[i].a) left += f[q]; }
-			}
-			for (int v = 1; v <= (left < 0 ? 3 : left); v++) { f[i] = v; flow(i + 1, left < 0 ? -1 : left - v, c + (E[i].note ? std::max(0, v - E[i].many) : 0)); }
-		};
-		flow(0, -1, 0);
-		return low > SHARED ? -1 : low;
-	};
-	const std::function<void(size_t, double)> put = [&](size_t i, double off) {
-		if (off >= (best < 0 ? cap : best) || ++steps > LIMIT) return;
-		if (i == N) { if (beams() && rests()) if (const int s = shares(); s >= 0 && off + FORK * s < (best < 0 ? cap : best)) best = off + FORK * s; return; }
-		std::array<double, 3> off3{-1, -1, -1};
-		int must = -1;
-		int c0 = cols; // (într-o coloană de dinaintea ultimei: doar alăturat cu tot ce s-a scris după ea)
-		while (c0 > std::max(0, cols - 3)) {
-			bool ok = true;
-			if (c0 < cols) for (size_t e = 0; e < i && ok; e++) ok = col[e] < c0 || R(e, i).loose;
-			if (!ok) break;
-			c0--;
-		}
-		for (int c = c0; c < cols; c++) {
-			bool no = false, fact = false;
-			double w = 1e9;
-			for (size_t e = 0; e < i; e++) if (col[e] == c) {
-				const Rel& r = R(e, i);
-				const bool both = note(e) && note(i), same = both && dir[id[e]] == dir[id[i]];
-				const double z = both && !same && !r.tied ? r.anti : r.col;
-				if (r.col == 0) fact = true;
-				no = no || z < 0 || (same && (r.twice || (r.col > 0 && !r.second)));
-				w = std::min(w, z);
-			}
-			if (fact && no) return;
-			if (fact) must = c;
-			if (!no) off3[(size_t)(c - c0)] = fact ? 0 : w;
-		}
-		for (int c = c0; c < cols; c++) if (off3[(size_t)(c - c0)] >= 0 && (must < 0 || must == c)) { col[i] = c; if (times(i + 1, c)) put(i + 1, off + off3[(size_t)(c - c0)]); col[i] = -1; times(i, c); }
-		if (must >= 0) return;
-		col[i] = cols++; if (times(i + 1, cols - 1)) put(i + 1, off); col[i] = -1; cols--;
-	};
-	put(0, 0);
+	std::unordered_map<std::string, std::pair<State, double>> now{{"", {State(), 0}}}, next;
+	for (size_t p = 0; p < n.size(); p++) {
+		next.clear();
+		for (const auto& s : now) add(s.second.first, p, d[ord[p]], dir[ord[p]], T, [&](const State& q, double c) {
+			const auto f = next.emplace(key(q), std::make_pair(q, s.second.second + c));
+			if (!f.second) f.first->second.second = std::min(f.first->second.second, s.second.second + c);
+		});
+		now.swap(next);
+	}
+	double best = -1;
+	for (const auto& s : now) if (done(s.second.first, T) && (best < 0 || s.second.second < best)) best = s.second.second;
 	return best;
 }
 

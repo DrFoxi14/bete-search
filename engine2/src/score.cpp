@@ -58,36 +58,6 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		pt[(size_t)s] = {patch(s, a, b, 1), patch(s, a, b, 1), patch(s, b, a, 1), patch(s, b, a, -1)};
 		label[(size_t)s].dir = t.dir; label[(size_t)s].flags = std::min(3, flagN[(size_t)s]);
 	});
-	// capul desprins: aceeași notă, cu capul adus la locul obișnuit al scribului (mediana paginii); drumul lui se plătește
-	Pt place;
-	{
-		std::vector<double> a, b;
-		for (int s = 0; s < anchors; s++) if (const Stem& t = P.stems[(size_t)s]; t.heads.size() == 1) { const Pt u = (t.tip - t.root) * (1 / norm(t.tip - t.root)), v = P.heads[(size_t)t.heads[0]].c - t.root; a.push_back(dot(v, u)); b.push_back(dot(v, P.d0) * -t.dir); }
-		if (a.size()) place = {median(a), median(b)};
-	}
-	std::vector<Patch> moved((size_t)n);
-	std::vector<double> way((size_t)n, 1e9);
-	par(n, [&](int s) {
-		const Stem& t = P.stems[(size_t)s];
-		if (!t.far) return;
-		const Pt u = (t.tip - t.root) * (1 / norm(t.tip - t.root)), d = P.d0 * -t.dir, at = t.root + u * place.x + d * place.y, by = at - t.head;
-		std::array<double, NC> cnt{};
-		for (int y = std::max(0, (int)(t.head.y - 1.5 * S)); y <= std::min(H - 1, (int)(t.head.y + 1.5 * S)); y++) for (int x = std::max(0, (int)(t.head.x - 1.5 * S)); x <= std::min(W - 1, (int)(t.head.x + 1.5 * S)); x++) {
-			const size_t i = (size_t)y * W + x;
-			if (lab[i] != t.far) continue;
-			const Pt q = Pt{(double)x, (double)y} + by - t.root;
-			const int ct = (int)std::floor((dot(q, u) + S * 1.25) / S * CELL), cx = (int)std::floor((dot(q, d) + S * NX / 12.0) / S * CELL);
-			if (ct >= 0 && cx >= 0 && ct < NT && cx < NX) cnt[(size_t)(ct * NX + cx)] += P.I[i];
-		}
-		Patch p = pt[(size_t)s][t.dir > 0 ? 3 : 1];
-		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) { // (sub rădăcină rămâne doar capul)
-			uint8_t& c = p.on[(size_t)(ct * NX + cx)];
-			if (ct < (int)(1.25 * CELL)) c = 0;
-			c = (uint8_t)std::min(255.0, c + 255 * cnt[(size_t)(ct * NX + cx)] / std::pow(S / CELL, 2));
-		}
-		p.finish(); p.src = s;
-		moved[(size_t)s] = p; way[(size_t)s] = norm(by) / S;
-	});
 	// steagul de rezervă, când pagina nu are exemplare: o trăsătură de pix care pleacă din vârf și atârnă (dreaptă ori cârlig)
 	std::vector<std::vector<Patch>> spare(5);
 	for (int k = 1; k <= 3; k++) for (int shape = 0; shape < 6; shape++) for (double t0 : {0.0, 0.35}) for (double stp : {0.6, 0.8}) {
@@ -97,54 +67,6 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		for (double t = 0; t < 1.75; t += 0.05) dab(0, t);
 		for (int f = 0; f < k; f++) for (int g = 0; g < 3; g++) for (double q = 0; q <= 1; q += 0.1) dab(Q[shape][g][0] * (1 - q) + Q[shape][g + 1][0] * q, t0 + f * stp + Q[shape][g][1] * (1 - q) + Q[shape][g + 1][1] * q);
 		p.finish(); spare[(size_t)k + 1].push_back(p);
-	}
-	// capul acestui scrib, pe feluri (bilă, inel, liniuță): axele, unghiul și golul, medianele ancorelor paginii
-	struct Form { double a, b, ang, ring; };
-	std::array<Form, 3> form;
-	const auto kind = [](const Head& h) { return h.hollow ? 1 : h.dash ? 2 : 0; };
-	for (int k = 0; k < 3; k++) {
-		std::vector<double> q[4];
-		for (const Head& h : P.heads) if (h.stem >= 0 && h.stem < anchors && kind(h) == k) { q[0].push_back(h.a); q[1].push_back(h.b); q[2].push_back(std::remainder(h.ang, PI)); q[3].push_back(h.ring); }
-		form[(size_t)k] = q[0].empty() ? Form{0, 0, 0, 0} : Form{median(q[0]), median(q[1]), median(q[2]), median(q[3])};
-	}
-	// capetele unei tije redesenate la locul lor cu primitiva scribului: un acord întreg, o liniuță, un inel — nu o ștampilă
-	auto shaped = [&](int s) {
-		const Stem& st = P.stems[(size_t)s];
-		const Pt e = st.root, u = (st.tip - st.root) * (1 / norm(st.tip - st.root)), d = P.d0 * (st.dir > 0 ? -1.0 : 1.0);
-		Patch p;
-		constexpr int Q = 3;
-		for (int ct = 0; ct < NT; ct++) for (int cx = 0; cx < NX; cx++) {
-			int on = 0;
-			for (int a = 0; a < Q; a++) for (int b = 0; b < Q; b++) {
-				const double t = ((ct + (a + 0.5) / Q) / CELL - 1.25) * S, x = ((cx + (b + 0.5) / Q) / CELL - NX / 12.0) * S;
-				bool in = std::fabs(x) <= 0.5 * w && t >= 0;
-				const Pt q = e + u * t + d * x;
-				for (size_t k = 0; k < st.heads.size() && !in; k++) {
-					const Head& h = P.heads[(size_t)st.heads[k]];
-					const Form& m = form[(size_t)kind(h)];
-					const Pt o = q - h.c, ax{std::cos(m.ang), std::sin(m.ang)};
-					const double rw = h.hollow ? std::max(m.ring, w) : 0, ha = std::max(m.a, 0.5 * w), hb = std::max(m.b, 0.5 * w);
-					const double r = std::hypot(dot(o, ax) / (ha + rw), cross(ax, o) / (hb + rw)), hole = h.hollow ? std::hypot(dot(o, ax) / ha, cross(ax, o) / hb) : 2;
-					in = r <= 1 && hole >= 1;
-				}
-				on += in;
-			}
-			p.on[(size_t)(ct * NX + cx)] = (uint8_t)(255 * on / (Q * Q));
-		}
-		p.finish();
-		return p;
-	};
-	std::vector<double> self((size_t)n, 1e9);
-	std::vector<uint8_t> plainHead((size_t)n, 0); // (o singură bilă: o descrie fontul)
-	for (int s = 0; s < n; s++) { const auto& h = P.stems[(size_t)s].heads; plainHead[(size_t)s] = h.size() == 1 && kind(P.heads[(size_t)h[0]]) == 0; }
-	par(n, [&](int s) { if (!P.stems[(size_t)s].heads.empty()) self[(size_t)s] = diff(root(s, P.stems[(size_t)s].dir), shaped(s)); });
-	// (câte steaguri are o ancoră cu steag: forma de rezervă cea mai apropiată — un cârlig întors spre tijă e tot unul)
-	for (int s = 0; s < n; s++) if (label[(size_t)s].flags) {
-		// (numărul citit de detecție rămâne dacă nicio altă formă nu e mai aproape cu cel puțin o trăsătură: steagul tipărit e lung și ondulat)
-		double by[4] = {0, 1e9, 1e9, 1e9};
-		for (int k = 1; k <= 3; k++) for (const Patch& r : spare[(size_t)k + 1]) by[k] = std::min(by[k], diff(tip(s, label[(size_t)s].dir), r));
-		const int k = (int)(std::min_element(by + 1, by + 4) - by);
-		if (by[k] < by[label[(size_t)s].flags] - 1) label[(size_t)s].flags = k;
 	}
 	// costul unei clase la un capăt: al doilea cel mai apropiat exemplar al altei tije (unul singur poate fi o citire greșită)
 	auto cost = [&](const Patch& I, size_t cls, int s) {
@@ -179,7 +101,7 @@ Synth score(const Page& P, const std::vector<int>& lab, const std::vector<uint8_
 		par(n, [&](int s) {
 			auto& o = out.stems[(size_t)s];
 			for (int dir : {1, -1}) {
-				const double r = std::min(std::min(cost(root(s, dir), 0, s), way[(size_t)s] < 1e8 && dir == P.stems[(size_t)s].dir ? way[(size_t)s] + cost(moved[(size_t)s], 0, s) : 1e9), dir == P.stems[(size_t)s].dir && plainHead[(size_t)s] == 0 ? self[(size_t)s] : 1e9);
+				const double r = cost(root(s, dir), 0, s);
 				for (int k = 0; k <= 3; k++) o.push_back({dir, k, r, cost(tip(s, dir), (size_t)k + 1, s)});
 			}
 		});
@@ -236,13 +158,13 @@ std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const 
 		std::vector<float> G((size_t)nx * ny);
 		std::vector<double> pre((size_t)nx + 1);
 		// banda cu cel mai mare câștig (cerneală explicată − hârtie acoperită), pe tot intervalul ori ca un cârlig (½–1¼ S)
-		auto seek = [&](const std::vector<float>& J1, int what, int first) {
+		auto seek = [&](const std::vector<float>& J1, const std::vector<float>& D1, int what, int first) {
 			Line best;
 			double bv = -1e9;
 			for (double f : {0.7, 1.0, 1.3}) {
 				const int h = std::max(1, (int)std::lround(0.5 * f * tB / hy));
 				for (int x = 0; x < nx; x++) {
-					const float *j = &J1[(size_t)x * ny], *d = &D[(size_t)x * ny];
+					const float *j = &J1[(size_t)x * ny], *d = &D1[(size_t)x * ny];
 					for (int c = 0; c < ny; c++) {
 						double v = 0;
 						for (int y = std::max(0, c - h - rT); y <= std::min(ny - 1, c + h + rT); y++) { const int o = std::max(0, std::abs(y - c) - h); if (j[y] > 0) v += j[y] * std::max(0.0, 1 - o * hy / tau); if (!o) v -= d[y]; }
@@ -262,23 +184,23 @@ std::vector<Gap> beamsBetween(const Page& P, const std::vector<int>& lab, const 
 			}
 			return best;
 		};
-		auto paint = [&](std::vector<float>& J1, const Line& l, int what) {
+		auto paint = [&](std::vector<float>& J1, std::vector<float>& D1, const Line& l, int what) { // (cerneala redesenată de o bandă e hârtie pentru următoarea: fiecare nivel stă pe cerneala lui)
 			for (int x = what == 2 ? nx - l.nl : 0; x < (what == 1 ? l.nl : nx); x++) {
 				const int c = (int)std::lround(l.a + (l.b - l.a) * (x + 0.5) / nx);
-				for (int y = std::max(0, c - l.h - rT); y <= std::min(ny - 1, c + l.h + rT); y++) J1[(size_t)x * ny + y] *= (float)std::min(1.0, std::max(0, std::abs(y - c) - l.h) * hy / tau);
+				for (int y = std::max(0, c - l.h - rT); y <= std::min(ny - 1, c + l.h + rT); y++) { const int o = std::max(0, std::abs(y - c) - l.h); J1[(size_t)x * ny + y] *= (float)std::min(1.0, o * hy / tau); if (!o || J[(size_t)x * ny + y] <= 0) D1[(size_t)x * ny + y] = 1; }
 			}
 		};
 		double acc = all;
-		std::vector<float> J1 = J;
+		std::vector<float> J1 = J, D1 = D;
 		int top = -1;
 		for (int m = 0; m <= 4; m++) {
-			if (m) { const Line l = seek(J1, 0, top); if (l.full < -1e8) break; acc -= l.full - BAND / cell; paint(J1, l, 0); if (m == 1) top = std::max(0, std::min(l.a, l.b) - (int)(0.5 * S / hy)); }
+			if (m) { const Line l = seek(J1, D1, 0, top); if (l.full < -1e8) break; acc -= l.full - BAND / cell; paint(J1, D1, l, 0); if (m == 1) top = std::max(0, std::min(l.a, l.b) - (int)(0.5 * S / hy)); }
 			g.e[m][m] = std::max(0.0, acc * cell);
 			if (!m) continue; // (un cârlig stă doar lângă o grindă întreagă)
 			for (int what = 1; what <= 2; what++) {
-				std::vector<float> J2 = J1;
+				std::vector<float> J2 = J1, D2 = D1;
 				double c = acc;
-				for (int n = 1; n <= 2 && m + n <= 4; n++) { const Line l = seek(J2, what, top); if (l.full < -1e8) break; c -= l.full - BAND / cell; paint(J2, l, what); (what == 1 ? g.e[m + n][m] : g.e[m][m + n]) = std::max(0.0, c * cell); }
+				for (int n = 1; n <= 2 && m + n <= 4; n++) { const Line l = seek(J2, D2, what, top); if (l.full < -1e8) break; c -= l.full - BAND / cell; paint(J2, D2, l, what); (what == 1 ? g.e[m + n][m] : g.e[m][m + n]) = std::max(0.0, c * cell); }
 			}
 		}
 		return true;

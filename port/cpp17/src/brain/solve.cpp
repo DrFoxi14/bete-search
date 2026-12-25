@@ -71,7 +71,7 @@ bool hypM(const Out& o, const Measure& m) { for (int v : m.vars) if (hypVar(o.va
 // (timegraph.cpp). Pauzele-ipoteză intră doar cu durata hotărâtă în altă parte (o pauză nescrisă ar umple orice gol).
 // Toate combinațiile de variabile care explică măsura trebuie să dea ACELEAȘI durate; altfel excesul rămâne expus.
 // `sv` = valorile variabilelor în explicații. Contractul nestrict nu spune capătul de la care se citește: se încearcă ambele.
-bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv, bool dry = false) {
+bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map<int, std::set<int>>& varOpt, bool& byVar, std::map<int, std::set<int>>& sv) {
 	if (!m.guests.empty() || m.events.empty() || m.vars.size() > 9) return false;
 	for (int v : m.vars) {
 		const std::string& k = o.vars[(size_t)v].kind;
@@ -119,7 +119,7 @@ bool simultaneous(const In& in, Out& o, Measure& m, const Rat& T, const std::map
 			for (size_t k = 0; k < nv; k++) vals[m.vars[k]].insert((int)((beta >> k) & 1u));
 		}
 	} catch (const Overflow&) { return false; }
-	if (!found || dry) return found;
+	if (!found) return false;
 	m.via = "graf-de-timp"; sv = vals; byVar = nv > 0;
 	for (size_t i = 0; i < m.events.size(); i++) { Event& e = o.events[(size_t)m.events[i]]; e.hasValue = true; e.value = pick[i]; }
 	m.signals.push_back(jobj({{"kind", jstr("graf-de-timp")}, {"events", jints(m.events)},
@@ -742,91 +742,18 @@ static Out runWith(const In& in0, const Meter& meter) {
 		} catch (const Overflow& w) { m.verdict = "depășire-aritmetică"; m.overflow = w.what(); x.countable = false; }
 		catch (const Incomplete& w) { m.verdict = "căutare-incompletă"; m.search = w.what; x.countable = false; }
 	}
-	// (engine2 · pauzele pe pagină) durata unei grupe de pauze-ipoteză (aceeași formă a scribului) se încearcă pe rând —
-	// ¼, ½, 1, 2 — peste TOATE măsurile închise și curate ale paginii care o conțin (fără cerneală neexplicată, fără
-	// ipoteze de ritm), monofonice ori pe mai multe voci. O durată e dovedită dacă e SINGURA care închide cel puțin două
-	// măsuri și nu contrazice nicio măsură curată; atunci se aplică tuturor aparițiilor grupei
+	// (engine2) durata unei grupe de pauze (aceeași formă a scribului), hotărâtă pe toată pagina de `run`
 	std::map<int, std::set<int>> forced;
-	{
-		// (engine2) valorile grupei: c = 0..3 → ¼, ½, 1, 2 (biții 0, 1 ai celor două variabile)
-		const auto bitsOf = [](int c, int k) { return (c >> k) & 1; };
-		std::set<std::vector<int>> groups;
-		for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2 && o.vars[(size_t)e.vars[0]].kind == "pauză-ipoteză") groups.insert(e.vars);
-		for (bool again = M.source == "cerere"; again;) { // (sub un metru doar încercat, durata cere trei măsuri închise)
-		again = false;
-		for (const auto& gr : groups) {
-			if (forced.count(gr[0])) continue;
-			std::set<int> ms;
-			for (int v : gr) for (int mid : o.vars[(size_t)v].measures) if (M.covers(mid)) ms.insert(mid);
-			// (o măsură pe care nicio valoare a grupei n-o închide e citită greșit în altă parte: nu discriminează între
-			// valori, nu e nici martor, nici contradicție; contradicția unei valori e o măsură pe care O ALTĂ valoare o închide)
-			std::map<int, std::vector<char>> clos;
-			for (int c = 0; c < 4; c++) {
-				for (int mid : ms) {
-					Measure& m = o.measures[(size_t)mid];
-					const ME& x = me[(size_t)mid];
-					bool dirty = false; // (cerneala neexplicată care nu e a unei ipoteze a măsurii: ipotezele le enumeră ecuația)
-					for (const auto& u : m.unexplained) dirty = dirty || ((u.role == R_BLOCKS || u.role == R_UNEXPLAINED) && u.var < 0);
-					if (!closedM(m) || !x.countable || !Tof(m) || dirty || x.sol.empty()) continue;
-					size_t kb[2];
-					for (int k = 0; k < 2; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
-					if (kb[0] == m.vars.size()) continue;
-					bool closes = false;
-					for (uint32_t b = 0; b < x.sol.size() && !closes; b++) {
-						bool fit = !x.sol[b].all.isZero();
-						for (int k = 0; k < 2 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(c, k);
-						closes = fit;
-					}
-					if (!closes) {
-						// (celelalte grupe nehotărâte ale măsurii se încearcă împreună cu ea: măsura se închide cu c dacă o valoare a lor
-						// o închide — o pauză nu se hotărăște singură când lângă ea stă pauza altei grupe, în altă voce)
-						std::vector<std::vector<int>> oth;
-						for (const auto& g2 : groups) if (g2 != gr && !forced.count(g2[0]) && std::find(m.vars.begin(), m.vars.end(), g2[0]) != m.vars.end()) oth.push_back(g2);
-						if (oth.size() > 2) oth.clear();
-						for (int combo = 0; combo < (1 << (2 * (int)oth.size())) && !closes; combo++) {
-							std::map<int, std::set<int>> vo = forced, sv;
-							for (int k = 0; k < 2; k++) vo[gr[(size_t)k]] = {bitsOf(c, k)};
-							for (size_t q = 0; q < oth.size(); q++) for (int k = 0; k < 2; k++) vo[oth[q][(size_t)k]] = {bitsOf((combo >> (2 * q)) & 3, k)};
-							bool bv = false;
-							try { closes = simultaneous(in0, o, m, *Tof(m), vo, bv, sv, true); } catch (...) { closes = false; }
-						}
-					}
-					clos[mid].resize(4, 0);
-					clos[mid][(size_t)c] = closes;
-				}
-			}
-			int pick = -1, nPick = 0;
-			for (int c = 0; c < 4; c++) {
-				int nClose = 0, nContra = 0;
-				for (const auto& kv : clos) {
-					int any = 0;
-					for (char f : kv.second) any += f;
-					if (kv.second[(size_t)c]) nClose++;
-					else if (any) nContra++;
-				}
-				if (nClose >= (M.tried ? 3 : 2) && nClose >= 2 * nContra) { pick = c; nPick++; }
-			}
-			if (nPick != 1) continue;
-			for (int k = 0; k < 2; k++) forced[gr[(size_t)k]] = {bitsOf(pick, k)};
-			again = true;
-			for (int mid : ms) {
-				Measure& m = o.measures[(size_t)mid];
-				ME& x = me[(size_t)mid];
-				size_t kb[2];
-				for (int k = 0; k < 2; k++) kb[k] = (size_t)(std::find(m.vars.begin(), m.vars.end(), gr[(size_t)k]) - m.vars.begin());
-				if (!x.countable || kb[0] == m.vars.size()) continue;
-				x.own = Cnt();
-				for (uint32_t b = 0; b < x.sol.size(); b++) {
-					bool fit = true;
-					for (int k = 0; k < 2 && fit; k++) fit = (int)((b >> kb[k]) & 1u) == bitsOf(pick, k);
-					if (!fit) x.sol[b] = Cnt();
-					addCnt(x.own, x.sol[b]);
-				}
-			}
+	for (const auto& e : o.events) if (e.kind == "pauză" && e.vars.size() == 2) { const auto c = M.rest.find(e.vars[0]); if (c != M.rest.end() && c->second < 4) for (int k = 0; k < 2; k++) forced[e.vars[(size_t)k]] = {(c->second >> k) & 1}; }
+	for (auto& m : o.measures) if (me[(size_t)m.id].countable && !forced.empty()) {
+		ME& x = me[(size_t)m.id];
+		x.own = Cnt();
+		for (uint32_t b = 0; b < x.sol.size(); b++) {
+			for (size_t k = 0; k < m.vars.size(); k++) { const auto f = forced.find(m.vars[k]); if (f != forced.end() && !f->second.count((int)((b >> k) & 1u))) x.sol[b] = Cnt(); }
+			addCnt(x.own, x.sol[b]);
 		}
-		}
-		constraining.erase(std::remove_if(constraining.begin(), constraining.end(), [&](int id) { return me[(size_t)id].own.all.isZero(); }), constraining.end());
 	}
+	constraining.erase(std::remove_if(constraining.begin(), constraining.end(), [&](int id) { return me[(size_t)id].own.all.isZero(); }), constraining.end());
 	JointOut J;
 	if (!constraining.empty()) J = joint(o, me, constraining);
 	for (const auto& kv : forced) J.varOptions[kv.first] = kv.second;
@@ -1021,7 +948,7 @@ static Out runWith(const In& in0, const Meter& meter) {
 	}
 
 	// 5c. (sinteza) măsurile pe care citirea directă nu le-a dovedit: solverul pe costurile redesenării
-	if (in0.hasSynth && M.source == "cerere") detail::synthesis(in0, o, forced);
+	if (in0.hasSynth && M.source == "cerere") detail::synthesis(in0, o);
 
 	// 6. (M3) coloanele: măsurile aceluiași interval de timp pe portativele unui sistem au totaluri REALE egale. Coloanele
 	//    vin din contractul Stratului 3 (cerneală sau aliniere-prin-ordine, proveniența copiată); în plus, regula de cerneală
@@ -1107,38 +1034,54 @@ static Out runWith(const In& in0, const Meter& meter) {
 // (sinteza) metrul nescris, ca explicație globală: fiecare măsură are pentru fiecare T standard energia celei mai ieftine
 // citiri care îl umple. Metrul paginii e șirul de T-uri cu energia totală cea mai mică, unde o schimbare de metru costă
 // SWITCH; un segment e hotărât dacă orice alt T pe toată întinderea lui e mai scump cu DETACH și dacă trei măsuri îl susțin
-// singure. Pe el, pagina se rezolvă din nou, cu metrul lui
+// singure. Aceeași formă de pauză are aceeași durată pe toată pagina, oricare ar fi metrul fiecărui rând: întâi, pentru
+// fiecare grupă, durata al cărei șir de metre e detașat cel mai ieftin; apoi șirul, cu duratele hotărâte. Pe segmentele
+// lui, pagina se rezolvă din nou, cu metrul lor
 Out run(const In& in, const Meter& meter) {
 	Out o = runWith(in, meter);
 	if (meter.known || o.meter.known || !in.hasSynth || o.measures.empty()) return o;
 	constexpr double CAP = 2, SWITCH = 4, DETACH = 4, CLEAN = 0.75;
 	const std::vector<std::pair<int, int>> std7{{3, 8}, {2, 4}, {3, 4}, {4, 4}, {9, 8}, {5, 4}, {3, 2}};
-	const auto solveAs = [&in](std::pair<int, int> nd, bool tried, std::vector<int> scope) {
+	std::map<int, int> rest;
+	const auto solveAs = [&](std::pair<int, int> nd, bool tried, std::vector<int> scope) {
 		Meter M;
-		M.known = true; M.num = nd.first; M.den = nd.second; M.T = Rat::of(4 * nd.first, nd.second); M.source = "cerere"; M.tried = tried; M.scope = std::move(scope);
+		M.known = true; M.num = nd.first; M.den = nd.second; M.T = Rat::of(4 * nd.first, nd.second); M.source = "cerere"; M.tried = tried; M.scope = std::move(scope); M.rest = rest;
 		return std::async(std::launch::async, [&in, M] { return runWith(in, M); });
 	};
 	std::vector<std::future<Out>> job; // (metrele sunt independente: câte un fir pentru fiecare, adunate în ordine)
-	for (const auto& nd : std7) job.push_back(solveAs(nd, true, {}));
 	std::vector<Out> alt;
-	for (auto& f : job) alt.push_back(f.get());
+	const auto all = [&] { job.clear(); alt.clear(); for (const auto& nd : std7) job.push_back(solveAs(nd, true, {})); for (auto& f : job) alt.push_back(f.get()); };
+	all();
 	std::vector<size_t> ord;
 	for (size_t k = 0; k < o.measures.size(); k++) if (o.measures[k].barR >= 0) ord.push_back(k);
 	std::sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { const Measure &x = o.measures[a], &y = o.measures[b]; return x.staff != y.staff ? x.staff < y.staff : x.index < y.index; });
 	const size_t N = ord.size(), Q = alt.size();
 	if (!N) return o;
 	const auto E = [&](size_t i, size_t q) { return std::min(CAP, alt[q].measures[ord[i]].fit); };
-	std::vector<std::vector<double>> c(N, std::vector<double>(Q));
-	std::vector<std::vector<size_t>> from(N, std::vector<size_t>(Q));
-	for (size_t i = 0; i < N; i++) for (size_t q = 0; q < Q; q++) {
-		from[i][q] = q;
-		double best = i ? c[i - 1][q] : 0;
-		if (i) for (size_t p = 0; p < Q; p++) if (c[i - 1][p] + SWITCH < best) { best = c[i - 1][p] + SWITCH; from[i][q] = p; }
-		c[i][q] = best + E(i, q);
-	}
 	std::vector<size_t> pick(N);
-	pick[N - 1] = (size_t)(std::min_element(c[N - 1].begin(), c[N - 1].end()) - c[N - 1].begin());
-	for (size_t i = N - 1; i > 0; i--) pick[i - 1] = from[i][pick[i]];
+	const auto path = [&](const std::function<double(size_t, size_t)>& e) {
+		std::vector<std::vector<double>> c(N, std::vector<double>(Q));
+		std::vector<std::vector<size_t>> from(N, std::vector<size_t>(Q));
+		for (size_t i = 0; i < N; i++) for (size_t q = 0; q < Q; q++) {
+			from[i][q] = q;
+			double best = i ? c[i - 1][q] : 0;
+			if (i) for (size_t p = 0; p < Q; p++) if (c[i - 1][p] + SWITCH < best) { best = c[i - 1][p] + SWITCH; from[i][q] = p; }
+			c[i][q] = best + e(i, q);
+		}
+		pick[N - 1] = (size_t)(std::min_element(c[N - 1].begin(), c[N - 1].end()) - c[N - 1].begin());
+		for (size_t i = N - 1; i > 0; i--) pick[i - 1] = from[i][pick[i]];
+		return c[N - 1][pick[N - 1]];
+	};
+	std::map<int, std::set<size_t>> groups; // grupa de pauze → măsurile ei
+	for (const Out& a : alt) for (size_t i = 0; i < N; i++) for (const auto& g : a.measures[ord[i]].restFit) groups[g.first].insert(i);
+	for (const auto& g : groups) if (g.second.size() >= 3) {
+		std::array<double, 5> sum;
+		for (size_t c = 0; c < 5; c++) sum[c] = path([&](size_t i, size_t q) { const auto& f = alt[q].measures[ord[i]].restFit; const auto x = f.find(g.first); return x == f.end() ? E(i, q) : std::min(CAP, x->second[c]); });
+		const auto c = std::min_element(sum.begin(), sum.end());
+		if (std::count_if(sum.begin(), sum.end(), [&](double x) { return x < *c + CAP; }) == 1) rest[g.first] = (int)(c - sum.begin());
+	}
+	if (!rest.empty()) all();
+	path(E);
 	struct Seg { size_t a, b, q; std::vector<int> own; };
 	std::vector<Seg> segs;
 	for (size_t a = 0, b; a < N; a = b) {
