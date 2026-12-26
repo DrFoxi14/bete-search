@@ -174,6 +174,11 @@ std::string contractJSON(Page& P) {
 	// steagul, căutat de la tijă: cerneala din dreapta vârfului liber al fiecărei tije fără grindă, oricâtă din ea a fost tăiată de rânduri
 	std::vector<Tip> tips(P.stems.size());
 	e2::par((int)P.stems.size(), [&](int t) { if (stemBeams[(size_t)t].empty() && !P.stems[(size_t)t].heads.empty()) tips[(size_t)t] = tipInk(P, P.stems[(size_t)t], t); });
+	// (pe pagina gravată steagul e o formă repetată: aceeași cerneală, la același loc față de vârf, la cel puțin trei tije)
+	if (P.engraved) {
+		const std::vector<Tip> was = tips;
+		for (Tip& z : tips) if (z.flag && z.mine < 0) z.sure = z.sure || std::count_if(was.begin(), was.end(), [&](const Tip& o) { return o.flag && o.mine < 0 && o.hooks.size() == z.hooks.size() && std::max({std::fabs(o.a0 - z.a0), std::fabs(o.a1 - z.a1), std::fabs(o.d1 - z.d1)}) <= 0.15 * P.cal.S; }) >= 3;
+	}
 	Mask res(N, 0), ren(N, 0);
 	for (size_t i = 0; i < N; i++) { res[i] = P.ink[i] && (!P.rendered[i] || (P.rendered[i] == R_ROW && !P.pure[i])); ren[i] = P.rendered[i] != 0; }
 	std::vector<int> lab;
@@ -1661,6 +1666,19 @@ std::string contractJSON(Page& P) {
 		j.key("x1").num(P.out(n.st.tip).x).raw(",").key("y1").num(P.out(n.st.tip).y).raw(",").key("x2").num(P.out(n.st.root).x).raw(",").key("y2").num(P.out(n.st.root).y).raw("}");
 	}
 	j.raw("],").key("heads").raw("[");
+	// (notele întregi ale unui acord gravat, cu secundele deplasate: lanțul capetelor stivuite ori lipite în lateral pe trepte vecine)
+	std::vector<int> wholeOf(P.heads.size());
+	for (size_t h = 0; h < wholeOf.size(); h++) wholeOf[h] = (int)h;
+	for (bool more = true; more;) {
+		more = false;
+		for (size_t a = 0; a < P.heads.size(); a++) for (size_t b = 0; b < a; b++) {
+			const Head &x = P.heads[a], &y = P.heads[b];
+			if (x.face != 3 || y.face != 3 || headSt[a] != headSt[b] || wholeOf[a] == wholeOf[b]) continue;
+			const double du = std::fabs(dot(x.c - y.c, P.d0)), dv = std::fabs(dot(x.c - y.c, P.n0)), wd = 2 * P.faces[2].hw;
+			if (!(du <= 0.5 * S || (du <= wd + 0.3 * S && dv <= 0.75 * S))) continue;
+			wholeOf[a] = wholeOf[b] = std::min(wholeOf[a], wholeOf[b]); more = true;
+		}
+	}
 	for (size_t h = 0; h < P.heads.size(); h++) {
 		const Head& hd = P.heads[h];
 		if (h) j.raw(",");
@@ -1680,8 +1698,9 @@ std::string contractJSON(Page& P) {
 		j.key("stems").raw("[");
 		if (hd.stem >= 0) j.i(hd.stem);
 		j.raw("],");
-		if (hd.stem < 0) for (size_t g = 0; g < h; g++) if (P.heads[g].stem < 0 && P.heads[g].hollow && hd.hollow && headSt[g] == headSt[h] && std::fabs(uOf(headSt[h], hd.c) - uOf(headSt[h], P.heads[g].c)) <= 0.5) { j.key("chord").i((long)g).raw(","); break; }
-		if (hd.stem < 0 && hd.hollow && (pos <= -0.75 || pos >= 4.75)) j.key("lack").num(1.5 * ledgerLack(pos, hd.c)).raw(","); // (în trăsături de lungime S)
+		if (hd.face == 3) { if (wholeOf[h] != (int)h) j.key("chord").i((long)wholeOf[h]).raw(","); j.key("sure").raw("true,"); }
+		else if (hd.stem < 0) for (size_t g = 0; g < h; g++) if (P.heads[g].stem < 0 && P.heads[g].face != 3 && P.heads[g].hollow && hd.hollow && headSt[g] == headSt[h] && std::fabs(uOf(headSt[h], hd.c) - uOf(headSt[h], P.heads[g].c)) <= 0.5) { j.key("chord").i((long)g).raw(","); break; }
+		if (hd.stem < 0 && hd.face != 3 && hd.hollow && (pos <= -0.75 || pos >= 4.75)) j.key("lack").num(1.5 * ledgerLack(pos, hd.c)).raw(","); // (în trăsături de lungime S)
 		j.key("alternatives").raw("[],").key("x").num(P.out(hd.c).x).raw(",").key("y").num(P.out(hd.c).y).raw(",").key("pos").num(std::round(2 * pos) / 2).raw("}");
 	}
 	for (size_t q = 0; q < notes.size(); q++) {

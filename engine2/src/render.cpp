@@ -29,6 +29,17 @@ static void ellipse(Page& P, Pt c, double ra, double rb, double ang, uint8_t cls
 }
 
 // liniile suplimentare ale unui cap din afara portativului: câte una pe fiecare treaptă de linie de la portativ până la el
+static void ledgers(Page& P, int id, Pt c, double hw) {
+	const Staff* f = nullptr;
+	double bd = 1e18;
+	for (const Staff& s : P.staves) { const double d = std::fabs(c.y - 0.5 * (s.yAt(0, c.x) + s.yAt(4, c.x))); if (d < bd) { bd = d; f = &s; } }
+	if (!f) return;
+	const double y0 = f->yAt(0, c.x), y4 = f->yAt(4, c.x), st = (y4 - y0) / 4, p = (c.y - y0) / st;
+	const Pt e = P.d0 * (hw + 0.6 * P.cal.S);
+	for (int l = -1; l >= p - 0.25; l--) capsule(P, Pt{c.x, y0 + l * st} - e, Pt{c.x, y0 + l * st} + e, 0.5 * P.cal.tl + 0.5 * P.cal.w, R_HEAD, id);
+	for (int l = 5; l <= p + 0.25; l++) capsule(P, Pt{c.x, y0 + l * st} - e, Pt{c.x, y0 + l * st} + e, 0.5 * P.cal.tl + 0.5 * P.cal.w, R_HEAD, id);
+}
+
 void renderSubtract(Page& P) {
 	const int W = P.W;
 	const double S = P.cal.S, m = 0.5 * P.cal.w;
@@ -36,6 +47,21 @@ void renderSubtract(Page& P) {
 	P.owner.assign((size_t)W * P.H, -1);
 	for (size_t i = 0; i < P.heads.size(); i++) {
 		const Head& h = P.heads[i];
+		if (h.face) { // (capul recitit: chiar forma învățată, cu aceeași toleranță)
+			const Face& F = P.faces[h.face - 1];
+			const int r = (int)std::ceil(m), nx = 2 * F.RX + 1, ny = 2 * F.RY + 1;
+			for (int iy = 0; iy < ny; iy++) for (int ix = 0; ix < nx; ix++) if (F.v[(size_t)iy * nx + ix] == 1) {
+				const Pt q = h.c + P.d0 * (ix - F.RX - F.cx) + P.n0 * (double)(iy - F.RY);
+				for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) {
+					const int x = (int)std::lround(q.x) + dx, y = (int)std::lround(q.y) + dy;
+					if (x < 0 || y < 0 || x >= W || y >= P.H) continue;
+					const size_t j = (size_t)y * W + x;
+					if (!P.rendered[j]) { P.rendered[j] = R_HEAD; P.owner[j] = (int)i; }
+				}
+			}
+			ledgers(P, (int)i, h.c, F.hw);
+			continue;
+		}
 		double g = h.hollow ? h.ring + m : P.cal.w; // conturul mâzgălit al unui cap plin e o trăsătură de pix în jurul miezului
 		ellipse(P, h.c, h.a + g, h.b + g, h.ang, R_HEAD, (int)i);
 	}

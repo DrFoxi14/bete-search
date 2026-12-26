@@ -411,6 +411,8 @@ void readPreambles(Page& P) {
 			for (int i = 0; i < (int)R.ink.size(); i++) if (R.ink[(size_t)i].u0 > u + 0.1 && R.ink[(size_t)i].u0 < u + 14 && R.ink[(size_t)i].n > 0.15 && R.ink[(size_t)i].n < 4) {
 				Reader::Time t = R.time(i, used);
 				if (t.best > 0.3) continue;
+				// (notele întregi stivuite, recunoscute după forma lor de pe pagină, seamănă cu un 8 peste 8)
+				if (std::count_if(P.heads.begin(), P.heads.end(), [&](const Head& h) { const double hu = R.uAt(h.c.x), hp = R.pAt(h.c.x, h.c.y); return h.face == 3 && hu > t.ink.u0 && hu < t.ink.u1 && hp > t.ink.p0 && hp < t.ink.p1; }) >= 2) continue;
 				// (cifrele stau imediat după bară: între ele doar semnele unei armuri noi)
 				std::vector<char> mid(R.ink.size(), 1);
 				double end = u;
@@ -746,6 +748,9 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 	Mask m = P.closed;
 	for (size_t i = 0; i < m.size(); i++) if (P.rendered[i] == R_STEM || P.rendered[i] == R_BEAM || P.rendered[i] == R_BAR) m[i] = 0;
 	for (const Preamble& p : P.pre) { for (const auto& l : p.ink) for (int i : l) m[(size_t)i] = 0; for (int i : p.signs) m[(size_t)i] = 0; }
+	// (capul regăsit cu forma învățată de pe pagina gravată stă chiar pe treapta lui: pata nu mai are ce muta, împărți ori ascunde)
+	const auto exact = [&] { for (size_t h = 0; h < n; h++) if (P.heads[h].face) { Tone& t = P.tone[h]; t.c = P.heads[h].c; t.skip = 0; t.near = t.odd = false; t.alt = 99; t.also.clear(); t.more.clear(); } };
+	exact();
 	for (size_t h = 0; h < n; h++) if (!P.tone[h].skip) {
 		const Head& hd = P.heads[h];
 		if (whole[h] > 0 && (split[h] || whole[h] <= 1.6 * A)) for (int i : px[h]) m[(size_t)i] = 0;
@@ -1094,6 +1099,7 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 	}
 	// (două capete ale aceleiași tije nu pot sta pe aceeași treaptă: unul din ele nu e al ei)
 	for (const Stem& t : P.stems) for (int a : t.heads) for (int b : t.heads) if (a < b && headSt[(size_t)a] == headSt[(size_t)b] && !P.tone[(size_t)a].skip && !P.tone[(size_t)b].skip && std::round(2 * pos((size_t)a, P.tone[(size_t)a].c)) == std::round(2 * pos((size_t)b, P.tone[(size_t)b].c))) P.tone[(size_t)a].odd = P.tone[(size_t)b].odd = true;
+	exact();
 	// diezul desenat neclar (un becar scris în fugă îi seamănă): sigur doar dacă scribul paginii îl desenează așa — la fel de
 	// aproape de diezele ei clare cât sunt ele între ele
 	const auto apart = [](const Sign& a, const Sign& b) { return a.c.gap(b.c) / std::max(1e-9, a.sum + b.sum); };

@@ -339,7 +339,7 @@ static void wedgeStems(Page& P, const std::vector<Head>& wedges, double phi, dou
 
 // (rows: cu rândurile puse la loc — capul lipit sub ori peste un rând îl are drept tavan ori podea, iar odată cu rândul se
 // taie și buza lui subțire)
-static void hollowHeads(const Page& P, const Mask& on, bool rows, std::vector<Head>& out) {
+static void hollowHeads(const Page& P, const Mask& on, int rows, std::vector<Head>& out) { // (rows 2: cerneala originală întreagă, doar pe pagina gravată — golul notei întregi are chiar rândurile drept tavan și podea)
 	const int W = P.W, H = P.H;
 	const size_t N = (size_t)W * H;
 	const double S = P.cal.S;
@@ -417,7 +417,7 @@ static void hollowHeads(const Page& P, const Mask& on, bool rows, std::vector<He
 			}
 			if (best >= half + S) longSides++;
 		}
-		if (longSides >= (rows ? 1 : 2)) continue; // (între un rând și o grindă: e destul să fie lungă grinda)
+		if (rows < 2 && longSides >= (rows ? 1 : 2)) continue; // (între un rând și o grindă: e destul să fie lungă grinda)
 		out.push_back(hd);
 	}
 }
@@ -785,6 +785,45 @@ static void splitCavity(const Page& P, Head& h) {
 	h.a = 2 * std::sqrt(l1); h.b = 2 * std::sqrt(l2); h.ang = std::atan2(u.y, u.x); h.area = cav.n;
 }
 
+// nota întreagă tipărită: golul ei e înalt și înclinat, iar inelul gros în lateral, deci se judecă forma întreagă — pata de
+// cerneală din jurul golului stă singură (fără rânduri), e lată cel puțin cât un cap plin al paginii, mai lată decât înaltă,
+// înaltă cât un spațiu și plină ca o elipsă; o cifră, o literă, un bemol au altă siluetă ori trăsături care ies din ea
+static bool ringAlone(const Page& P, const Head& h, double headA, bool pile = false) { // (pile: în acord — doar felia ei, o jumătate de spațiu de o parte și de alta)
+	const double S = P.cal.S;
+	bool inStaff = false;
+	for (const Staff& st : P.staves) if (h.c.x >= st.x0 && h.c.x <= st.x1 && h.c.y >= st.yAt(0, h.c.x) - 2.5 * S && h.c.y <= st.yAt(4, h.c.x) + 2.5 * S) inStaff = true;
+	if (!inStaff || !(headA > 0)) return false;
+	const int R = (int)std::ceil(1.5 * S), D = 2 * R + 1, cx = (int)std::lround(h.c.x), cy = (int)std::lround(h.c.y);
+	std::vector<uint8_t> in((size_t)D * D, 0);
+	std::vector<int> q;
+	// (din centrul golului în afară, pe 16 direcții: prima cerneală e inelul)
+	for (int k = 0; k < 16; k++) for (double r = 0; r < S; r += 0.5) {
+		const int x = R + (int)std::lround(r * std::cos(k * PI / 8)), y = R + (int)std::lround(r * std::sin(k * PI / 8)), X = cx + x - R, Y = cy + y - R;
+		if (X < 0 || Y < 0 || X >= P.W || Y >= P.H) return false;
+		if (!P.inkNL[(size_t)Y * P.W + X]) continue;
+		if (!in[(size_t)y * D + x]) { in[(size_t)y * D + x] = 1; q.push_back(y * D + x); }
+		break;
+	}
+	double u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+	for (size_t i = 0; i < q.size(); i++) {
+		const int x = q[i] % D, y = q[i] / D;
+		if (x == 0 || y == 0 || x == D - 1 || y == D - 1) return false; // (pata continuă: nu stă singură)
+		const Pt p{(double)(x - R), (double)(y - R)};
+		u0 = std::min(u0, dot(p, P.d0)); u1 = std::max(u1, dot(p, P.d0)); v0 = std::min(v0, dot(p, P.n0)); v1 = std::max(v1, dot(p, P.n0));
+		for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+			const int nx = x + dx, ny = y + dy, X = cx + nx - R, Y = cy + ny - R;
+			if (X < 0 || Y < 0 || X >= P.W || Y >= P.H || in[(size_t)ny * D + nx] || !P.inkNL[(size_t)Y * P.W + X]) continue;
+			if (pile && std::fabs(dot(Pt{(double)(nx - R), (double)(ny - R)}, P.n0)) > 0.5 * S) continue;
+			in[(size_t)ny * D + nx] = 1; q.push_back(ny * D + nx);
+		}
+	}
+	const double wd = u1 - u0 + 1, ht = v1 - v0 + 1;
+	const double fill = ((double)q.size() + h.area) / (PI / 4 * wd * ht);
+	if (wd < 1.6 * headA || wd > 2 * S || ht < 0.75 * S || fill < 0.85) return false;
+	// (inelul gros, plin ca o elipsă și mult mai lat decât un cap, poate fi aproape rotund)
+	return (ht <= 1.3 * S && wd >= 1.15 * ht) || (ht <= 1.45 * S && wd >= 1.05 * ht && wd >= 1.8 * headA && fill >= 0.95);
+}
+
 // alterațiile după trăsăturile lor: un ochi de hârtie închis din toate părțile, din care ies în sus / în jos trăsături
 // drepte pe stânga / pe dreapta. Diezul: toate patru; becarul: stânga sus și dreapta jos; bemolul: doar stânga sus.
 // (un cap gol are cel mult una, dreapta sus ori stânga jos)
@@ -838,6 +877,16 @@ double chordLeft(const Page& P, int h) {
 	double left = 0;
 	auto mate = [&](const Head& b) { left = std::max(left, dot(a.c - b.c, P.d0)); };
 	if (a.stem >= 0) for (int g : P.stems[(size_t)a.stem].heads) mate(P.heads[(size_t)g]);
+	else if (a.face == 3) { // (tot lanțul acordului: capetele stivuite și secundele lipite de ele)
+		std::vector<int> in{h};
+		for (size_t q = 0; q < in.size(); q++) for (int g = 0; g < (int)P.heads.size(); g++) {
+			const Head& b = P.heads[(size_t)g];
+			if (b.face != 3 || b.stem >= 0 || std::find(in.begin(), in.end(), g) != in.end()) continue;
+			const Pt d = P.heads[(size_t)in[q]].c - b.c;
+			const double du = std::fabs(dot(d, P.d0)), dv = std::fabs(dot(d, P.n0));
+			if ((du <= 0.5 * P.cal.S && dv <= 4 * P.cal.S) || (du <= 2 * P.faces[2].hw + 0.3 * P.cal.S && dv <= 0.75 * P.cal.S)) { in.push_back(g); mate(b); }
+		}
+	}
 	return left;
 }
 
@@ -923,6 +972,8 @@ void findSigns(Page& P) {
 		for (int h : t.heads) any = any || has[(size_t)h];
 		if (any && t.heads.size() > 1) for (int h : t.heads) if (!has[(size_t)h]) far.push_back(h);
 	}
+	for (size_t h = 0; h < P.heads.size(); h++) if (P.heads[h].face == 3 && P.heads[h].stem < 0 && !has[h]) for (size_t g = 0; g < P.heads.size(); g++) // (acordul de note întregi: același loc pe orizontală)
+		if (has[g] && P.heads[g].face == 3 && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.d0)) <= 2 * P.faces[2].hw && std::fabs(dot(P.heads[g].c - P.heads[h].c, P.n0)) <= 5 * S) { far.push_back((int)h); break; }
 	all(far, 1.1, 2.6);
 	// (un semn e al unui singur cap. Aceeași cerneală, cu ochiul în același loc, cerută de două capete ale
 	// acordului, rămâne a celui mai bine confirmat)
@@ -1123,7 +1174,9 @@ void findSymbols(Page& P) {
 	std::vector<Head> full, hol;
 	filledHeads(P, full);
 	if (const size_t nw = wedgeHeads(P, full)) wedgeStems(P, std::vector<Head>(full.end() - (long)nw, full.end()), phi, tol);
-	hollowHeads(P, P.closed, false, hol);
+	hollowHeads(P, P.closed, 0, hol);
+	std::vector<Head> whole; // (pagina gravată: golurile notelor întregi dintre rânduri; le judecă ringAlone, după profilul capetelor)
+	if (P.engraved) hollowHeads(P, P.ink, 2, whole);
 	std::vector<uint8_t> dropF(full.size(), 0), dropH(hol.size(), 0);
 	for (size_t j = 0; j < hol.size(); j++) for (size_t i = 0; i < full.size(); i++) {
 		if (dropF[i] || norm(full[i].c - hol[j].c) > 0.5 * S) continue;
@@ -1145,6 +1198,7 @@ void findSymbols(Page& P) {
 	for (size_t j = 0; j < hol.size(); j++) if (!dropH[j]) heads.push_back(hol[j]);
 	for (Head& h : heads) if (!h.hollow) splitCavity(P, h);
 	std::vector<int> segDir, headOf;
+	std::vector<Head> pileW; // (golurile care arată a notă întreagă în felia lor: vecinele din acord)
 	std::vector<std::vector<int>> segHeads;
 	auto associate = [&](const std::vector<Head>& heads) {
 		Grid hg(S, P.W, P.H);
@@ -1194,7 +1248,7 @@ void findSymbols(Page& P) {
 	};
 	// trecerea 1 → profilul capetelor scribului (vârful DT și semiaxa mare ale capetelor pline legate de tije); trecerea
 	// 2: doar capetele care seamănă cu ale lui (pline: vârf ≥ ¾ din al lui; goale: cavitate cel mult cât capul lui și nu
-	// alungită ca golul dintre două grinzi — ori, dacă e o fantă, cu inelul ei exact cât un cap plin al lui). Capetele slabe nu se leagă aici: doar la rădăcina unei tije dovedite de grindă.
+	// alungită ca golul dintre două grinzi — ori, dacă e o fantă, cu inelul ei exact cât un cap plin al lui: doimea tipărită). Capetele slabe nu se leagă aici: doar la rădăcina unei tije dovedite de grindă.
 	// bemolul: un gol cu trăsătura lui proprie, care urcă din partea stângă a inelului cel puțin 1¼ S (tija unei note ar coborî
 	// de acolo); tija de la dreapta e a vecinului din armură. Capul gol nu are așa ceva
 	auto flat = [&](const Head& h) {
@@ -1256,7 +1310,7 @@ void findSymbols(Page& P) {
 		std::vector<Head> more;
 		for (const Head& h : hol) if (h.a <= 0.85 * headA) more.push_back(h); // (cavitatea prea mare s-a unit cu hârtia de lângă ea: rândul o închide)
 		const size_t had = more.size();
-		hollowHeads(P, on, true, more);
+		hollowHeads(P, on, 1, more);
 		for (size_t q = 0; q < more.size(); q++) {
 			Head& h = more[q];
 			h.sure = (fits(h) && !loop(h)) || (q >= had && (wholeRing(P, on, h) > 0 || [&] { Head z = h; return soloRing(P, on, z) > 0; }()));
@@ -1274,6 +1328,27 @@ void findSymbols(Page& P) {
 		for (const Head& h : heads) if (h.sure || (h.hollow ? ((h.a <= 0.85 * headA && h.a <= 2.5 * h.b) || (h.a <= 0.95 * headA && std::fabs(h.b + h.ring - headB) <= 0.25 * headB)) : h.peak >= 0.75 * headR)) keep.push_back(h);
 		heads.swap(keep);
 		associate(heads);
+		// (doimea dintre două rânduri: golul ei are rândurile drept tavan și podea, deci lipsește din cerneala fără rânduri;
+		// intră doar fanta al cărei inel e cât un cap plin al paginii și care stă la capătul unei tije)
+		const size_t n0 = heads.size();
+		for (const Head& h : whole) {
+			bool known = h.area < 0.1 * S * S || h.a < 2.2 * h.b || h.a < 0.7 * headA || h.a > 0.95 * headA || std::fabs(h.b + h.ring - headB) > 0.25 * headB || flat(h);
+			for (size_t i = 0; i < n0; i++) known = known || norm(heads[i].c - h.c) <= 0.5 * S;
+			if (!known) heads.push_back(h);
+		}
+		if (heads.size() > n0) {
+			const std::vector<std::vector<int>> had = segHeads;
+			associate(heads);
+			std::vector<Head> on;
+			// (o fâșie care avea deja capul ei nu primește încă unul de alt fel: doar treapta vecină a aceluiași acord gol)
+			auto fits = [&](size_t i) {
+				if (headOf[i] < 0) return false;
+				const auto& hs = had[(size_t)headOf[i]];
+				return hs.empty() || std::any_of(hs.begin(), hs.end(), [&](int h) { return heads[(size_t)h].hollow && piled(heads[(size_t)h], heads[i]); });
+			};
+			for (size_t i = 0; i < heads.size(); i++) if (i < n0 || fits(i)) on.push_back(heads[i]);
+			if (on.size() < heads.size()) { heads.swap(on); associate(heads); }
+		}
 	}
 	for (int si = 0; si < (int)P.segs.size(); si++) if (!segHeads[si].empty()) P.cal.nHeadStems++;
 	auto clean = [&](const Seg& s) { return std::fabs(s.ang - phi) <= tol && s.rms <= 0.6 * w; };
@@ -1535,6 +1610,20 @@ void findSymbols(Page& P) {
 		P.stems.push_back(st);
 		prov.push_back(st.s.len < shortL && !hooked[si]);
 	}
+	// golurile notelor întregi dintre rânduri: cele care nu sunt deja într-un cap; vecina la un spațiu = acord
+	{
+		std::vector<Head> all = whole, ring;
+		for (const Head& h : heads) if (h.hollow) all.push_back(h);
+		for (const Head& h : whole) {
+			bool known = h.area < 0.1 * S * S, two = false;
+			for (const Head& o : heads) known = known || norm(o.c - h.c) <= 0.5 * S;
+			for (const Head& o : ring) known = known || norm(o.c - h.c) <= 0.5 * S;
+			for (const Head& o : all) two = two || (o.area >= 0.1 * S * S && piled(h, o) && ringAlone(P, o, headA, true));
+			if (!known && (ringAlone(P, h, headA) || (two && ringAlone(P, h, headA, true)))) ring.push_back(h);
+		}
+		for (const Head& h : ring) { heads.push_back(h); headOf.push_back(-1); newId.push_back(-1); }
+		for (const Head& h : all) if (h.area >= 0.1 * S * S && ringAlone(P, h, headA, true)) pileW.push_back(h);
+	}
 	// capete acceptate: cele legate de o tijă; nota întreagă = cavitate fără tijă, mai lată decât înaltă, în portativ
 	std::vector<double> peaks;
 	for (int i = 0; i < (int)heads.size(); i++) {
@@ -1542,6 +1631,7 @@ void findSymbols(Page& P) {
 		// (capul prins ca pată la capătul tijei: cât un cap plin al scribului, nu o liniuță, poate fi tot o doime tăiată de linie)
 		if (h.dash && !h.hollow && headB > 0 && h.a >= 0.75 * headA && h.b >= 0.75 * headB) splitCavity(P, h);
 		if (headOf[i] >= 0) h.stem = stemOfSeg[headOf[i]];
+		else if (h.hollow && h.area >= 0.1 * S * S && (ringAlone(P, h, headA) || (std::any_of(pileW.begin(), pileW.end(), [&](const Head& o) { return piled(h, o); }) && ringAlone(P, h, headA, true)))) { /* nota întreagă tipărită */ }
 		else {
 			if (!h.hollow || h.area < 0.1 * S * S) continue;
 			bool inStaff = false;

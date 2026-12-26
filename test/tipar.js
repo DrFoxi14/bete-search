@@ -8,7 +8,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawn, execFile } = require('child_process');
 const ROOT = path.join(__dirname, '..'), MORE = process.argv.slice(2).filter((a) => a[0] !== '-'), DIRS = MORE.length ? MORE.map((d) => path.resolve(d)) : ['tipar', 'tipar-acorduri'].map((d) => path.join(__dirname, d)), PITCH = require('../app/web/pitch.js');
-const V = process.argv.includes('-v'), FLOOR = { bars: 345, notes: 1562 };
+const V = process.argv.includes('-v'), FLOOR = { bars: 347, notes: 1622 };
 const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație', 'ambiguu', 'parțială']);
 const run = (bin, input) => new Promise((ok, no) => { const p = spawn(bin.cmd, bin.args), out = []; p.stdout.on('data', (d) => out.push(d)); p.on('error', no); p.on('close', (c) => c ? no(new Error(bin.cmd + ' → ' + c)) : ok(Buffer.concat(out))); p.stdin.end(input); });
 function gray(bmp) {

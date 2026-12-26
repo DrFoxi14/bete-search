@@ -67,6 +67,11 @@ int main(int argc, char** argv) {
 		findSegments(P);
 		P.ms.push_back({"fasii", clk.lap()});
 		findSymbols(P);
+		if (isEngraved(P)) { // (se citește din nou de la început, ca pagină gravată)
+			P.engraved = true;
+			P.segs.clear(); P.heads.clear(); P.loose.clear(); P.stems.clear(); P.beams.clear(); P.bars.clear(); P.cal.nHeadStems = 0;
+			findSegments(P); findSymbols(P); lookAgain(P);
+		}
 		findSigns(P);
 		readPreambles(P);
 		P.ms.push_back({"simboluri", clk.lap()});
@@ -92,7 +97,8 @@ int main(int argc, char** argv) {
 	o.key("staffAngDeg"); o.num(P.cal.staffAng * 180 / PI); o.raw(","); o.key("stemAngDeg"); o.num(P.cal.stemAng * 180 / PI); o.raw(",");
 	o.key("stemTolDeg"); o.num(P.cal.stemTol * 180 / PI); o.raw(","); o.key("headR"); len(P.cal.headR); o.raw(",");
 	o.key("headStems"); o.num(P.cal.nHeadStems); o.raw(",");
-	o.key("grid"); o.num(P.k); o.raw("},");
+	o.key("grid"); o.num(P.k); o.raw(",");
+	o.key("engraved"); o.raw(P.engraved ? "true" : "false"); o.raw("},");
 	o.key("staves"); o.raw("[");
 	for (size_t k = 0; k < P.staves.size(); k++) {
 		const Staff& st = P.staves[k];
