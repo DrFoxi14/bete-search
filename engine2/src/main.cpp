@@ -72,9 +72,10 @@ int main(int argc, char** argv) {
 		P.ms.push_back({"simboluri", clk.lap()});
 	}
 	renderSubtract(P);
+	if (!P.staves.empty() && int(climbDown(P)) + int(dropSigns(P)) + int(oneEach(P))) { findSigns(P); renderSubtract(P); }
 	P.ms.push_back({"render", clk.lap()});
 	std::string G = P.staves.empty() ? "null" : contractJSON(P);
-	for (int it = 0; it < 3 && !P.staves.empty(); it++) { const int in = closeLoop(P, it); if (it && !in) break; if (in) findSigns(P); renderSubtract(P); G = contractJSON(P); }
+	for (int it = 0; it < 3 && !P.staves.empty(); it++) { const int in = closeLoop(P, it); if (it && !in) break; if (in) { climbDown(P); dropSigns(P); oneEach(P); findSigns(P); } renderSubtract(P); G = contractJSON(P); }
 	P.ms.push_back({"contract", clk.lap()});
 	P.ms.push_back({"total", all.lap()});
 

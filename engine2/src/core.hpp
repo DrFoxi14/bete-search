@@ -139,7 +139,7 @@ constexpr int MARK = 12;
 struct Mark { char k = 0; int w = 0, h = 0; Mask on; };
 struct Found { Mark m; int head = -1, stem = -1, staff = -1; double u = 0, e = 0; }; // un exemplar cules de pe pagină, cu nota ori locul lui; '?' = necitit
 
-struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
+struct Offer { Stem st; Head hd; double e = 0, none = 0; std::vector<Beam> tie; double lack = 0; }; // nota propusă de cerneala rămasă: energia ei și a lipsei ei, grinzile spre vecine (−1 = ea)
 // (doubt: cerneala cheii necitite)
 struct Preamble { std::string clef; int key = 99; std::vector<std::pair<double, std::string>> times, turns; std::vector<std::vector<int>> ink; std::vector<int> mark, signs, doubt; std::vector<double> trios; std::vector<std::pair<double, int>> keys; }; // cheia, armura (99 = necitită), metrii (u, scrierea), cheile noi de pe rând (u, cheia; „” = necitită); cerneala lor (mark: a cheii, signs: a armurii); trios: locul fiecărui „3” scris lângă note; keys: armurile noi de pe rând (99 = necitită)
 // (alt: cealaltă treaptă posibilă a capului; may: cât de departe e semnul necitit de diez, bemol, becar; more: treptele unde poate sta un cap necitit al acordului)
@@ -347,6 +347,20 @@ struct Arc { int staff = -1; double u0 = 0, p0 = 0, u1 = 0, p1 = 0; bool up = fa
 std::vector<Arc> readArcs(const Page& P, const std::vector<int>& lab, int nc);
 std::vector<BarSign> readBars(const Page& P, const std::vector<int>& lab, int nc, const std::vector<std::vector<int>>& barSt, std::vector<Volta>& voltas, std::vector<int>& used);
 std::vector<Tuplet> readTuplets(const Page& P, const std::vector<int>& lab, int nc, const std::vector<int>& stemSt, const std::vector<int>& group);
+// (tips.cpp) o pată mică: cerneala ei, câtă e a unui cap redesenat ori a unui rând, cât e lipită de alt semn, cât de plin e în jur
+struct Spot { Mom m; int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1, att = 0; double head = 0, row = 0, dc = 0, near = 0; std::vector<int> px; };
+std::vector<Spot> spots(const Page& P);
+// (tips.cpp) cerneala din dreapta vârfului liber al unei tije: pixelii, întinderea de-a lungul tijei (a0…a1) și în lături (d1), cârligele
+struct Tip { std::vector<int> px; std::vector<std::vector<int>> hooks; double len = 0, a0 = 1e9, a1 = -1e9, d1 = 0, dc = 0, head = 0, stub = 0; int mine = -1; bool flag = false, sure = false, like = false; }; // like: poate fi un steag, dacă tija are și capul la celălalt capăt
+Tip tipInk(const Page& P, const Stem& s, int t);
+// (tips.cpp) scara de linii suplimentare dinaintea rădăcinii: câte linii, unde e ultima (în S de la portativ) și cerneala capului de pe ea
+struct Ladder { int n = 0; double last = 0; Mom m; bool ok = false; };
+Ladder ladder(const Page& P, const Stem& s, int t);
+bool isRung(const Page& P, const Head& h);
+bool climbDown(Page& P); // (loop.cpp)
+bool oneEach(Page& P);
+bool dropSigns(Page& P);
+double ledgerLack(const Page& P, double hp, Pt c);
 Mark markOf(const Page& P, const std::vector<int>& px, char k);
 std::string writeMark(const Mark& m);
 std::vector<Mark> readMarks(const std::string& s);
