@@ -1647,6 +1647,7 @@ std::string contractJSON(Page& P) {
 		j.raw("{").key("id").i((long)s).raw(",").key("staff").i(stemSt[s]).raw(",").key("u").num(uOf(stemSt[s], st.root)).raw(",").key("dir").raw(st.dir > 0 ? "\"sus\"" : "\"jos\"").raw(",");
 		j.key("heads").ints(st.heads).raw(",").key("beams").ints(stemBeams[s]).raw(",").key("beamCount").i(beamCount[s] + (flagFact[s] ? flagK[s] : 0)).raw(",");
 		if (dotFact[s]) j.key("dots").i(1).raw(",");
+		{ const Ask q = askInk(P, (int)s); j.key("ask").raw("["); bool more = false; for (double v : {q.runs[0], q.thick[0], q.runs[1], q.thick[1], q.paper, q.light, q.dot, q.wide, q.tall, q.dx, q.dy}) { if (more) j.raw(","); more = true; j.num(v); } j.raw("],"); }
 		j.key("alternatives").raw("[");
 		if (flagK[s] && !flagFact[s]) j.raw("{").key("beamCount").i(beamCount[s] + flagK[s]).raw(",").key("source").raw("\"steag\"}");
 		j.raw("],").key("x1").num(P.out(st.tip).x).raw(",").key("y1").num(P.out(st.tip).y).raw(",").key("x2").num(P.out(st.root).x).raw(",").key("y2").num(P.out(st.root).y).raw("}");

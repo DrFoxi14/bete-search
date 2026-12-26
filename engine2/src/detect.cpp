@@ -562,6 +562,77 @@ static double wholeRing(const Page& P, const Mask& on, const Head& h) {
 	return in >= 0.9 * n && out <= 0.2 * m ? A : 0;
 }
 
+// din inel pleacă o trăsătură, în sus ori în jos: „p”, bucla unui steag, a unei cifre — nu o notă întreagă. (Un alt cap al
+// acordului, deasupra ori dedesubt, are două laturi)
+static bool tailed(const Page& P, Pt c) {
+	const double S = P.cal.S;
+	const auto in = [&](Pt q) { const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; return P.ink[i] && !((P.pure[i] || P.hr[i] > 1.6 * S) && P.vr[i] < 1.5 * P.cal.tl); };
+	for (int dir : {-1, 1}) {
+		double r = 0; while (r < 1.3 * S && !in(c + P.n0 * (dir * r))) r += 0.5;
+		while (r < 1.8 * S && in(c + P.n0 * (dir * r))) r += 0.5;
+		int one = 0; double was = 0;
+		for (double e : {0.15, 0.3, 0.45}) {
+			int runs = 0; double x0 = 0, at = 0, wide = 0; bool on = false;
+			for (double x = -1.1 * S; x <= 1.1 * S; x += 0.5) { const bool v = in(c + P.n0 * (dir * (r + e * S)) + P.d0 * x); if (v && !on) { runs++; x0 = x; } if (v) { at = 0.5 * (x0 + x); wide = std::max(wide, x - x0); } on = v; }
+			if (runs != 1 || wide > 2.2 * P.cal.w || (one && std::fabs(at - was) > 0.3 * S)) break;
+			one++; was = at;
+		}
+		if (one == 3) return true;
+	}
+	return false;
+}
+
+// nota întreagă desenată oricum — rotundă, înaltă, aplecată: un inel închis, singur, din care nu pleacă nicio trăsătură în sus ori în
+// jos. Din mijlocul lui, în orice direcție, e întâi cerneală și apoi hârtie (o linie suplimentară poate ieși doar în lături)
+static double soloRing(const Page& P, const Mask& on, Head& h) {
+	const double S = P.cal.S;
+	for (const Seg& g : P.segs) if (g.len >= 1.5 * S && std::fabs(g.ang - P.cal.stemAng) <= P.cal.stemTol) { // (bucla dintre tijă și steagul ei)
+		const Pt u = (g.b - g.a) * (1 / g.len), v = h.c - g.a; const double t = dot(v, u);
+		if (t > 0 && t < g.len && std::fabs(cross(u, v)) < 0.9 * S) return 0;
+	}
+	const auto in = [&](Pt q, bool row) { const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; return (on[i] || P.ink[i]) && (row || !((P.pure[i] || P.hr[i] > 2.4 * S) && P.vr[i] < 1.5 * P.cal.tl)); };
+	double lo[2] = {0, 0}, hi[2] = {0, 0}; int shut = 0, side = 0, thick = 0;
+	for (int k = 0; k < 72; k++) {
+		const double t = k * PI / 36, x = std::cos(t), y = std::sin(t);
+		const Pt u = P.d0 * x + P.n0 * y;
+		double r = 0; while (r < 1.3 * S && !in(h.c + u * r, false)) r += 0.5;
+		if (r >= 1.3 * S) { continue; }
+		const double from = r; while (r < 1.8 * S && in(h.c + u * r, false)) r += 0.5;
+		shut++; thick += r - from > 0.6 * S;
+		bool far = false; for (double e = 0.15; e <= 0.46; e += 0.1) far = far || in(h.c + u * (r + e * S), false);
+		int more = 0; for (double e = 0.1; e <= 0.46 && std::fabs(y) > 0.75; e += 0.05) more += in(h.c + u * (r + e * S), false);
+		if (more >= 4) return 0; // (cerneală care ține mai departe, nu marginea unui rând)
+		if (far || r >= 1.8 * S) continue;
+		lo[0] = std::min(lo[0], r * x); hi[0] = std::max(hi[0], r * x); lo[1] = std::min(lo[1], r * y); hi[1] = std::max(hi[1], r * y);
+	}
+	const double a = 0.5 * (hi[0] - lo[0]), b = 0.5 * (hi[1] - lo[1]);
+	if (shut < 65 || side > 14 || thick > 14 || std::min(a, b) < 0.38 * S || std::max(a, b) > 1.15 * S || std::max(a, b) > 2.2 * std::min(a, b)) return 0;
+	if (tailed(P, h.c)) return 0;
+	h.c = h.c + P.d0 * (0.5 * (hi[0] + lo[0])) + P.n0 * (0.5 * (hi[1] + lo[1]));
+	return std::max(a, 0.5 * S);
+}
+
+// linia suplimentară care trece prin inel îi împarte hârtia în două, iar cavitatea găsită e doar o jumătate: după ea, la mai puțin
+// decât un spațiu de portativ, e din nou inelul. Centrul și înălțimea devin ale inelului întreg
+static void wholeCentre(const Page& P, Head& h) {
+	const double S = P.cal.S;
+	const auto in = [&](Pt q) { const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; return P.ink[i] && !((P.pure[i] || P.hr[i] > 2.4 * S) && P.vr[i] < 1.5 * P.cal.tl); };
+	double end[2] = {0, 0}; bool cut = false;
+	for (int d : {0, 1}) {
+		std::vector<double> to; int more = 0;
+		for (double x : {-0.2, 0.0, 0.2}) {
+			const Pt o = h.c + P.d0 * (x * S), u = P.n0 * (d ? 1.0 : -1.0);
+			double r = 0; while (r < S && !in(o + u * r)) r += 0.5;
+			while (r < 1.5 * S && in(o + u * r)) r += 0.5;
+			double g = 0; while (g < 0.6 * S && !in(o + u * (r + g))) g += 0.5;
+			if (g >= 0.12 * S && g < 0.6 * S) { more++; r += g; while (r < 2 * S && in(o + u * r)) r += 0.5; }
+			to.push_back(r);
+		}
+		end[d] = median(to); cut = cut || more >= 2;
+	}
+	if (cut && end[0] + end[1] < 1.6 * S) { h.c = h.c + P.n0 * (0.5 * (end[1] - end[0])); h.b = std::max(h.b, 0.5 * (end[0] + end[1]) - h.ring); h.ang = std::atan2(P.d0.y, P.d0.x); }
+}
+
 // cavitatea tăiată: linia portativului care trece prin capul gol îl împarte în două fante pe care închiderea cernelii le
 // astupă, iar capul pare plin. Pe cerneala originală miezul lui (elipsa la jumătate) e însă hârtie în cel puțin 2/5 din
 // arie; miezul unui cap plin e cerneală. Capul devine gol, cu cavitatea = hârtia dinăuntrul lui
@@ -1060,7 +1131,7 @@ void findSymbols(Page& P) {
 		hollowHeads(P, on, true, more);
 		for (size_t q = 0; q < more.size(); q++) {
 			Head& h = more[q];
-			h.sure = (fits(h) && !loop(h)) || (q >= had && wholeRing(P, on, h) > 0);
+			h.sure = (fits(h) && !loop(h)) || (q >= had && (wholeRing(P, on, h) > 0 || [&] { Head z = h; return soloRing(P, on, z) > 0; }()));
 			if (q < had) { if (h.sure) for (Head& o : heads) if (o.hollow && norm(o.c - h.c) < 1) o.sure = true; continue; }
 			if (!h.sure) continue;
 			heads.erase(std::remove_if(heads.begin(), heads.end(), [&](const Head& o) { return norm(o.c - h.c) <= 0.5 * S; }), heads.end());
@@ -1070,6 +1141,8 @@ void findSymbols(Page& P) {
 	}
 	if (!pk1.empty()) {
 		std::vector<Head> keep;
+		// (inelul singur, fără tijă, e o notă întreagă oricât de mare față de capetele pline)
+		for (size_t i = 0; i < heads.size(); i++) if (Head z = heads[i]; z.hollow && headOf[i] < 0 && soloRing(P, P.closed, z) > 0) heads[i].sure = true;
 		for (const Head& h : heads) if (h.sure || (h.hollow ? ((h.a <= 0.85 * headA && h.a <= 2.5 * h.b) || (h.a <= 0.95 * headA && std::fabs(h.b + h.ring - headB) <= 0.25 * headB)) : h.peak >= 0.75 * headR)) keep.push_back(h);
 		heads.swap(keep);
 		associate(heads);
@@ -1344,7 +1417,10 @@ void findSymbols(Page& P) {
 		else {
 			if (!h.hollow || h.area < 0.1 * S * S) continue;
 			bool inStaff = false;
-			const double ring = wholeRing(P, P.closed, h);
+			double ring = wholeRing(P, P.closed, h);
+			if (tailed(P, h.c)) continue;
+			wholeCentre(P, h);
+			if (ring == 0) ring = soloRing(P, P.closed, h);
 			const bool wide = std::fabs(std::cos(h.ang)) > std::cos(PI / 4);
 			for (const Staff& st : P.staves) if (h.c.x >= st.x0 && h.c.x <= st.x1 && h.c.y >= st.yAt(0, h.c.x) - 2.5 * S && h.c.y <= st.yAt(4, h.c.x) + 2.5 * S) inStaff = true;
 			if (!inStaff || (!wide && ring == 0)) continue;

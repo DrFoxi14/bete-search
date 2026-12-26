@@ -9,6 +9,7 @@
 #include <cstring>
 #include <cstdint>
 #include <cstdio>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -374,8 +375,10 @@ std::string writeMark(const Mark& m);
 std::vector<Mark> readMarks(const std::string& s);
 Cell cellOf(const Mask& m, int w, int h, double& sum);
 void adopt(Page& P, std::vector<Mark> all);
-struct Knot { char cls = 0; bool closed = false, full = false; double turn = 0, y = 0, gap = 0, hole = 0, arm[4] = {0, 0, 0, 0}, side[2] = {0, 0}, rows = 0, cols = 0; }; // bucla unui semn și brațele ei, în S: sus-stânga, sus-dreapta, jos-stânga, jos-dreapta; cât trec barele de ea; pe câte rânduri și coloane se văd cel puțin două trăsături
+struct Knot { char cls = 0; bool closed = false, full = false; int count[2] = {0, 0}; double shift = 0, even = 0, turn = 0, y = 0, gap = 0, hole = 0, arm[4] = {0, 0, 0, 0}, side[2] = {0, 0}, rows = 0, cols = 0; }; // bucla unui semn și brațele ei, în S: sus-stânga, sus-dreapta, jos-stânga, jos-dreapta; cât trec barele de ea; pe câte rânduri și coloane se văd cel puțin două trăsături
 Knot knot(const Page& P, const std::vector<int>& px, double S);
+struct Ask { double runs[2] = {0, 0}, thick[2] = {0, 0}, paper = 0, light = 0, dot = 0, wide = 0, tall = 0, dx = 0, dy = 0; }; // cerneala din jurul unei note: trăsăturile de la vârful tijei (dreapta, stânga; în grosimi de peniță), hârtia din cap, pata de la dreapta lui (S)
+Ask askInk(const Page& P, int stem);
 struct Climb { int n = 0; double t = 0, last = 0, tilt = 0, far = 0, wide = 0, in = 0, out = 0, raw = 0, deep = 0, most = 0, least = 9; bool up = false; }; // liniile suplimentare de la portativ până la cap: câte, cât trece capul de ultima (S)
 Climb climb(const Page& P, const Staff& st, Pt c, int stem, const Mask& body);
 double rung(const Page& P, const Climb& q, bool hollow, bool dash, bool* sure); // spațiile dintre portativ și cap, din liniile numărate: întreg = pe linie, jumătate = dincolo de ultima

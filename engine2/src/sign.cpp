@@ -51,15 +51,30 @@ Knot knot(const Page& P, const std::vector<int>& px, double S) {
 	const double pen = r + 1.2 * P.cal.w;
 	// brațele de deasupra și de dedesubt, fiecare după locul din care pleacă
 	double root_x[2] = {cx, cx};
+	struct Arm { double len = 0, x = 0, y = 0, tx = 0, ty = 0; }; // lungimea, rădăcina, vârful
+	Arm big[2]; std::vector<double> len[2];
 	for (bool up : {true, false}) for (const auto& l : parts([&](int i) { return ink[(size_t)i] && (up ? i / w < b0 - pen : i / w > b1 + pen); })) {
 		int far = 0; double at = 0, n = 0, root = 1e9;
 		for (int i : l) { const int d = up ? b0 - i / w : i / w - b1; far = std::max(far, d); root = std::min(root, (double)d); }
 		for (int i : l) if ((up ? b0 - i / w : i / w - b1) <= root + 1) { at += i % w; n++; }
 		if (far - r > 0.3 * S) { root_x[up ? 0 : 1] = at / n; }
+		len[up ? 0 : 1].push_back((far - r) / S);
+		if (Arm& z = big[up ? 0 : 1]; (far - r) / S > z.len) {
+			z = {(far - r) / S, at / n, up ? b0 - root : b1 + root, 0, up ? (double)(b0 - far) : (double)(b1 + far)};
+			double m = 0; for (int i : l) if (std::fabs(i / w - z.ty) <= 1) { z.tx += i % w; m++; }
+			z.tx /= std::max(1.0, m);
+		}
 		double& arm = k.arm[(up ? 0 : 2) + (at / n < cx ? 0 : 1)];
 		arm = std::max(arm, (far - r) / S);
 	}
 	k.turn = (root_x[1] - root_x[0]) / S;
+	// cât e brațul de jos la dreapta prelungirii celui de sus, după înclinarea trăsăturilor înseși
+	if (big[0].len > 0 && big[1].len > 0) {
+		const double dy = (big[0].ty - big[0].y) + (big[1].y - big[1].ty), dx = (big[0].tx - big[0].x) + (big[1].x - big[1].tx);
+		k.even = std::min(big[0].len, big[1].len) / std::max(big[0].len, big[1].len);
+		k.shift = (big[1].x - big[0].x - (std::fabs(dy) > 1 ? dx / dy : 0) * (big[1].y - big[0].y)) / S;
+	}
+	for (int e : {0, 1}) for (double l : len[e]) k.count[e] += l >= 0.2 * (h - 2 * g) / S;
 	for (int i = 0; i < (int)ink.size(); i++) if (ink[(size_t)i] && i / w >= b0 - 0.35 * S && i / w <= b1 + 0.35 * S) { k.side[0] = std::max(k.side[0], (a0 - i % w - r) / S); k.side[1] = std::max(k.side[1], (i % w - a1 - r) / S); }
 	// (un braț e lung ori scurt față de înălțimea semnului însuși)
 	const double tall = (h - 2 * g) / S;

@@ -43,7 +43,7 @@ Climb climb(const Page& P, const Staff& st, Pt c, int stem, const Mask& body) {
 	}
 	std::vector<Hit> rung;
 	std::sort(all.begin(), all.end(), [](const Hit& a, const Hit& b) { return a.len > b.len; });
-	for (const Hit& h : all) if (std::none_of(rung.begin(), rung.end(), [&](const Hit& r) { return std::fabs(r.v - h.v) < 0.42; })) rung.push_back(h);
+	for (const Hit& h : all) if (std::none_of(rung.begin(), rung.end(), [&](const Hit& r) { return std::fabs(r.v - h.v) < 0.42 || std::fabs(r.v - h.v) <= reach * std::fabs(r.s - h.s); })) rung.push_back(h); // (două linii care s-ar încrucișa lângă cap sunt una singură)
 	for (const Hit& h : rung) if (h.v > o.last) { o.last = h.v; o.wide = h.len; o.tilt = h.s; }
 	std::sort(rung.begin(), rung.end(), [](const Hit& a, const Hit& b) { return a.v < b.v; });
 	for (size_t k = 0; k < rung.size(); k++) { const double g = rung[k].v - (k ? rung[k - 1].v : 0); o.most = std::max(o.most, g); o.least = std::min(o.least, g); }
@@ -78,7 +78,7 @@ double rung(const Page& P, const Climb& q, bool hollow, bool dash, bool* sure) {
 	if (!q.n) { *sure = q.t >= 0.15 && q.t <= 0.62; return *sure ? 0.5 : std::max(0.5, std::round(2 * q.far) / 2); }
 	// linii la depărtări prea inegale: una lipsește sau una nu e a capului
 	const bool even = q.most <= 1.45 && q.most <= 1.7 * q.least && (q.n > 1 || q.last >= 0.45) && q.t >= -0.2 && q.t <= 0.56 && (!dash || hollow || q.deep <= 0.7);
-	if (!hollow && q.deep < 0.17) { *sure = even && q.out >= 0.1 && std::fabs(q.far - off) <= 0.45; return off; } // (tot capul stă pe linie)
+	if (!hollow && q.deep < 0.17) { *sure = even && q.out >= 0.1 && q.far - off <= 0.45 && (off - q.far <= 0.45 || q.in <= 0.02); return off; } // (tot capul stă dincolo de linie: oricât de strânse ar fi liniile scribului, dincoace nu e cerneală)
 	if (q.t <= P.onto) { *sure = even && q.out <= 0.3 && q.out >= 0.03 && q.deep >= 0.2; return on; }
 	*sure = even && q.t >= P.past;
 	return q.t >= (P.onto + P.past) / 2 ? off : on;

@@ -103,11 +103,13 @@
 			if (p.sure || !z || (z.also || []).includes(h.pos)) return;
 			// (un semn care nu schimbă nimic — becar pe o treaptă nealterată, diezul din armură — se scrie rar)
 			const now = p.alter, idle = (s) => (PITCH.SIGN[s] === now ? 0.5 : 0), sign = h.sign === 'necitit', after = h.after != null && Math.abs(h.after - h.pos) <= 0.5;
-			if (z.near) { const alt = z.alt != null ? z.alt : h.pos - 0.5; spots.push([{ c: 0 }, { c: 0.4, pos: alt }, { c: 0.9, pos: 2 * h.pos - alt }].map((v) => ({ ...v, i, k }))); }
+			if (z.near) { const alt = z.alt != null && z.alt !== h.pos ? z.alt : h.pos - 0.5; spots.push([{ c: 0 }, { c: 0.4, pos: alt }, { c: 0.9, pos: 2 * h.pos - alt }].map((v) => ({ ...v, i, k }))); }
 			if (sign || after) {
 				const e = z.may || [0.4, 0.45, 0.45], low = Math.min(...e);
 				spots.push([...['diez', 'bemol', 'becar'].map((s, q) => ({ c: 2 * (e[q] - low) + idle(s) + (sign ? 0 : 0.5), sign: s })), { c: sign ? 0.35 + 2 * Math.max(0, 0.36 - low) : 0, sign: null }].map((v) => ({ ...v, i, k })));
 			}
+			// (pata mai mare decât un cap poate ține și semnul lui, lipit)
+			if (z.odd && !h.sign && !after) spots.push([{ c: 0 }, ...['becar', 'diez', 'bemol'].map((s) => ({ c: 0.45 + idle(s), sign: s }))].map((v) => ({ ...v, i, k })));
 			if (z.odd) spots.push([{ c: 0 }, ...(z.more ? [{ c: 0.2, more: z.more }] : [])].map((v) => ({ ...v, i, k })));
 		}); });
 		let L = [{ c: 0, v: [] }];

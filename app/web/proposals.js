@@ -36,6 +36,19 @@
 	}
 	const beats = (notes) => { const v = new Map(); for (const n of notes) { const k = n.on + ':' + n.dur; v.set(k, beat(n.on, n.dur)); } return [...v.values()].reduce((a, b) => a + b, 0); };
 
+	// întrebările locale puse cernelii (engine2, ask.cpp): cât costă încă o trăsătură la vârful tijei, una în minus, un punct, celălalt fel
+	// de cap — ieftin când cerneala de acolo o arată, scump când nu
+	function asked(st, hollow) {
+		if (!st || !st.ask) return null;
+		const [rightRuns, rightInk, leftRuns, leftInk, paper, , dot, wide, tall, dx, dy] = st.ask, k = st.beamCount || 0, tied = (st.beams || []).length > 0;
+		const runs = tied ? Math.max(rightRuns, leftRuns) : rightRuns, thick = tied ? Math.max(rightInk, leftInk) : rightInk;
+		return {
+			more: runs > k || (k && thick >= 1.3 * (k + 1)) ? 0.4 : 1.5, less: runs < k && thick < 1.1 * k ? 0.6 : 1.3,
+			dot: dot >= 0.02 && dot <= 0.13 && Math.max(wide, tall) <= 0.5 && dx >= 0 && dx <= 1 && Math.abs(dy) <= 0.65 ? 0.4 : 1.5,
+			fill: hollow ? (paper < 0.6 ? 0.9 : 2) : paper >= 0.1 ? 0.4 : 2,
+		};
+	}
+
 	// ce poate fi fiecare semn citit: { d: ticuri (0 = nu e un semn de ritm), c: cost }
 	function readings(G, e, all) {
 		if (e.ghost) return [{ d: 0, c: 0 }, ...[DIV, DIV / 2, DIV / 4].map((d) => ({ d, c: e.cost })), { d: 1.5 * DIV, c: e.cost + 0.8 }];
@@ -49,13 +62,13 @@
 			return [...o].map(([d, c]) => ({ d, c })).concat(e.also.flatMap((g) => [DIV, DIV / 2, DIV / 4].map((d) => ({ d, c: g.cost, as: g })))); // (aceeași cerneală, citită ca notă)
 		}
 		const st = e.stem != null ? G.stems[e.stem] : null, hollow = e.heads.some((h) => G.heads[h] && G.heads[h].hollow);
-		const base = known != null && known > 0 ? known : says > 0 ? says : null;
+		const base = known != null && known > 0 ? known : says > 0 ? says : null, ink = asked(st, hollow);
 		if (base) {
 			put(base, known != null ? 0 : 0.3);
 			const dotted = !PLAIN.includes(base), flat = dotted ? Math.round(base / 1.5) : base;
-			if (dotted) put(flat, 0.8); else put(flat * 1.5, 1.2);
-			if (!hollow) for (const [d, c] of [[flat / 2, 1.2], [flat * 2, 1]]) if (d <= DIV && d >= DIV / 8) { put(d, c); put(d * 1.5, c + 1); }
-			put(hollow ? DIV : 2 * DIV, 1.8);
+			if (dotted) put(flat, 0.8); else put(flat * 1.5, ink ? ink.dot : 1.2);
+			if (!hollow) for (const [d, c] of [[flat / 2, ink ? ink.more : 1.2], [flat * 2, ink ? ink.less : 1]]) if (d <= DIV && d >= DIV / 8) { put(d, c); put(d * 1.5, c + 1); }
+			put(hollow ? DIV : 2 * DIV, ink ? ink.fill : 1.8); if (!hollow && ink) put(3 * DIV, ink.fill + ink.dot);
 		} else for (const d of hollow ? [2 * DIV, 3 * DIV, 4 * DIV] : [DIV, DIV / 2, DIV / 4, 1.5 * DIV, DIV / 8]) put(d, 0.5 + (d === 1.5 * DIV ? 0.6 : 0));
 		// (aceeași notă citită de două ori: alt semn, la cel mult un cap de ea, cu un cap pe aceeași treaptă)
 		const twin = all.some((x) => x !== e && x.heads.length && Math.abs(x.u - e.u) < 1.1 && x.heads.some((a) => e.heads.some((b) => G.heads[a] && G.heads[b] && Math.abs(G.heads[a].pos - G.heads[b].pos) <= 0.5)));

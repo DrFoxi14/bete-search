@@ -754,7 +754,7 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 	struct Want { int h, k; double pos, left; };
 	struct Step { int h; double shape, core, dy; }; // treapta capului după pata lui și după miezul lui; dy: o treaptă, în puncte
 	std::vector<Step> steps;
-	struct Sign { int h; double e, sum; Cell c; }; // diezele citite pe pagină, cu desenul lor
+	struct Sign { int h; double e, sum; Cell c; bool own; }; // diezele citite pe pagină, cu desenul lor
 	std::vector<Sign> sharps;
 	for (size_t k = 0; k < P.staves.size(); k++) {
 		Reader& Q = R[k];
@@ -807,17 +807,20 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 			double rival = 1e9; bool torn = false; // (al doilea fel, pentru aceeași cerneală; desenul și brațele buclei nu spun același semn)
 			for (const Cand& d : cand) if (d.kind != c.kind && d.of == c.of) { rival = std::min(rival, d.e); torn = torn || d.look < c.look - 0.04; }
 			got[c.w] = c.e <= 0.38 && c.look <= 0.42 && rival - c.e >= 0.04 && !torn ? (c.kind == '#' ? 1 : c.kind == 'b' ? -1 : 2) : 99;
-			// (topologia semnului întreg hotărăște singură: o buclă din care pleacă exact două trăsături, sus-stânga și jos-dreapta, e un
-			// becar; trei ori patru trăsături lungi, cu două deodată pe rânduri și cu barele ieșite în ambele părți, un diez)
-			if (got[c.w] == 99 && c.of.size() == 1) {
+			// (topologia semnului întreg hotărăște singură: o buclă din care pleacă exact două trăsături, una în sus și una în jos, cam cât ea, la dreapta
+			// ei după înclinarea scrisului, e un becar; trei ori patru trăsături lungi, cu două deodată pe rânduri și cu barele ieșite în
+			// ambele părți, un diez)
+			bool own = false;
+			if ((got[c.w] == 99 || got[c.w] == 1) && c.of.size() == 1) {
 				const Ink& m = Q.ink[(size_t)c.of[0]]; const Knot g = knot(P, m.px, Q.st.S);
 				const double dy = std::fabs(Q.pAt(P.heads[(size_t)want[c.w].h].c.x, g.y) - want[c.w].pos), lo = std::min(g.side[0], g.side[1]), hi = std::max(g.side[0], g.side[1]);
 				if (g.closed && dy <= 0.4) {
-					if (g.cls == 'n' && std::max(g.arm[1], g.arm[2]) < 0.1 && std::min(g.arm[0], g.arm[3]) >= 0.35 && g.rows <= 0.6 && hi <= 0.5) got[c.w] = 2;
-					else if (dy <= 0.3 && std::count_if(g.arm, g.arm + 4, [](double v) { return v >= 0.5; }) >= 3 && g.rows >= 1.2 && lo >= 0.15 && hi <= 0.7) got[c.w] = 1;
+					const bool two = g.cls == 'n' && std::max(g.arm[1], g.arm[2]) < 0.1 && std::min(g.arm[0], g.arm[3]) >= 0.35 && hi <= 0.5; // (fără nimic de îndreptat)
+					if (g.rows <= 0.6 && ((two && got[c.w] == 99) || (g.count[0] == 1 && g.count[1] == 1 && g.shift >= 0.2 && g.even >= 0.5 && lo < 0.4))) got[c.w] = 2;
+					else if (dy <= 0.3 && std::count_if(g.arm, g.arm + 4, [](double v) { return v >= 0.5; }) >= 3 && g.rows >= 1.2 && lo >= 0.15 && hi <= 0.7) { got[c.w] = 1; own = true; }
 				}
 			}
-			if (got[c.w] == 1) { int a = 0, b = 0; Sign z{want[c.w].h, c.e, 0, {}}; z.c = Q.cast(Q.merge(c.of), a, b, z.sum); sharps.push_back(z); }
+			if (got[c.w] == 1) { int a = 0, b = 0; Sign z{want[c.w].h, c.e, 0, {}, own}; z.c = Q.cast(Q.merge(c.of), a, b, z.sum); sharps.push_back(z); }
 			found(got[c.w], want[c.w].h, Q.merge(c.of).px);
 			for (int i : c.of) used[(size_t)i] = 1;
 			for (int i = 0; i < (int)Q.ink.size(); i++) if (!used[(size_t)i]) { const Ink a = Q.merge(c.of), & b = Q.ink[(size_t)i]; if (b.u0 > a.u0 - 0.2 && b.u1 < a.u1 + 0.2 && b.p0 > a.p0 - 0.2 && b.p1 < a.p1 + 0.2) used[(size_t)i] = 1; }
@@ -959,19 +962,56 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 		else for (int i : px[h]) solid[(size_t)i] = 1;
 	}
 	P.climbs.assign(n, {{99, 0}});
+	// al doilea martor al treptei, pe portativ: cât urcă și cât coboară capul față de linii, fără tijă (coada lipită de tijă mută
+	// centrul petei, nu și întinderea ei), cu abaterea și înălțimea obișnuite ale capetelor sigure de pe pagină
+	struct Reach { double mid = 0, med = 0, tall = 0, lo = 99, hi = -99; };
+	std::vector<Reach> reach(steps.size());
+	std::array<std::vector<double>, 3> usual;
+	for (size_t i = 0; i < steps.size(); i++) {
+		const size_t h = (size_t)steps[i].h; const Head& hd = P.heads[h]; const Staff& st = P.staves[(size_t)headSt[h]];
+		if (hd.hollow) continue;
+		std::vector<double> v;
+		for (int j : px[h]) {
+			const Pt q{(double)(j % W), (double)(j / W)};
+			if (hd.stem >= 0) { const Stem& t = P.stems[(size_t)hd.stem]; const Pt ax = (t.root - t.tip) * (1 / std::max(1.0, norm(t.root - t.tip))), e = q - t.tip; if (std::fabs(e.x * ax.y - e.y * ax.x) < 0.8 * w) continue; }
+			const double y0 = st.yAt(0, q.x); v.push_back(8 * (q.y - y0) / (st.yAt(4, q.x) - y0) - shift);
+		}
+		if ((double)v.size() < 0.2 * A) continue;
+		std::sort(v.begin(), v.end());
+		const double lo = v[v.size() / 25], hi = v[v.size() - 1 - v.size() / 25], d = steps[i].shape - shift, r = std::round(d);
+		reach[i] = {(lo + hi) / 2, v[v.size() / 2], hi - lo, lo, hi};
+		if (std::fabs(d - r) <= 0.36 && steps[i].core < 1e9 && std::round(steps[i].core - shift) == r) { usual[0].push_back(reach[i].mid - r); usual[1].push_back(reach[i].med - r); usual[2].push_back(hi - lo); }
+	}
+	const Reach use = usual[0].size() < 20 ? Reach{} : Reach{median(usual[0]), median(usual[1]), median(usual[2])};
 	for (const Step& z : steps) {
 		Tone& t = P.tone[(size_t)z.h];
 		const Head& hd = P.heads[(size_t)z.h];
 		const double d = z.shape - shift;
 		t.near = std::fabs(d - std::round(d)) > 0.36 || (z.core < 1e9 && std::round(z.core - shift) != std::round(d)); // (capul desfăcut din coloana lui e deja așezat după formă)
 		if (t.near) t.alt = (z.core < 1e9 && std::round(z.core - shift) != std::round(d) ? std::round(z.core - shift) : std::round(d) + (d > std::round(d) ? 1 : -1)) / 2;
+		if (const Reach& r = reach[(size_t)(&z - &steps[0])]; t.near && use.tall > 0 && r.tall > 0) {
+			const double m = r.mid - use.mid, k = std::round(m);
+			if (k >= 1 && k <= 7 && std::round(r.med - use.med) == k && std::fabs(m - k) <= 0.36 && std::fabs(r.tall / use.tall - 1) <= 0.3 && std::fabs(d - k) <= 0.75) { t.near = false; t.alt = 99; t.c.y += (k - std::round(d)) * z.dy; }
+		}
 		// în afara portativului: treapta vine din liniile trase de scrib
 		const Staff& st = P.staves[(size_t)headSt[(size_t)z.h]];
 		const Climb q = climb(P, st, t.c, hd.stem >= 0 ? -P.stems[(size_t)hd.stem].dir : 0, solid);
 		t.c.y -= shift * z.dy;
 		if (q.far - (q.up ? -1 : 1) * shift / 2 < 0.25) continue;
 		bool sure = false;
-		const double v = rung(P, q, hd.hollow, px[(size_t)z.h].empty(), &sure), y0 = st.yAt(0, t.c.x), y4 = st.yAt(4, t.c.x);
+		double v = rung(P, q, hd.hollow, px[(size_t)z.h].empty(), &sure); const double y0 = st.yAt(0, t.c.x), y4 = st.yAt(4, t.c.x);
+		// (lipit de ultima linie, pe o parte ori pe alta, încă un buzunar închis de hârtie în afara celui găsit: linia trece prin capul gol, iar hârtia găsită e doar o jumătate a lui)
+		if (hd.hollow && q.n && v > q.n) for (double back : {1.0, -1.0}) for (double x : {-0.2, 0.0, 0.2}) {
+			const Pt o{t.c.x + x * S, (q.up ? y0 - q.last * S : y4 + q.last * S) + q.tilt * x * S};
+			const auto at = [&](double r) { const int xx = (int)std::lround(o.x), yy = (int)std::lround(o.y + back * r); return xx > 0 && yy > 0 && xx < W - 1 && yy < H - 1 ? yy * W + xx : -1; };
+			double r = 0; while (r < 0.4 * S && (at(r) < 0 || P.ink[(size_t)at(r)] || r < 0.5 * w)) r += 0.5;
+			if (r >= 0.4 * S) continue;
+			std::vector<int> l{at(r)}; std::set<int> had(l.begin(), l.end());
+			for (size_t k = 0; k < l.size() && l.size() < 0.6 * S * S; k++) for (int d : {-1, 1, -W, W}) { const int m = l[k] + d; if (m >= 0 && m < W * H && !P.ink[(size_t)m] && had.insert(m).second) l.push_back(m); }
+			if (l.size() >= 0.03 * S * S && l.size() < 0.6 * S * S && v > q.n && !had.count((int)std::lround(hd.c.y) * W + (int)std::lround(hd.c.x))) { v = q.n; sure = false; break; }
+		}
+		// (capul de lângă ultima linie care trece cu cerneala de axa ei poate sta și pe linie)
+		if (const Reach& r = reach[(size_t)(&z - &steps[0])]; !q.n && q.t <= 0.35 && (q.up ? r.hi : 8 - r.lo) >= -0.1 && r.tall > 0) sure = false;
 		t.near = !sure; t.alt = 99;
 		if (q.n && q.most <= 1.45 && q.most <= 1.7 * q.least && (q.n > 1 || q.last >= 0.45) && (hd.hollow || q.deep >= 0.17)) P.climbs[(size_t)z.h] = {{q.t, (double)q.n}};
 		if (t.near) { const double o = v == q.n ? q.n + 0.5 : q.n || q.t > 0.4 ? (q.n ? q.n : 1) : 0; t.alt = q.up ? -o : 4 + o; }
@@ -1021,7 +1061,7 @@ void readTones(Page& P, const Mask& busy, const Mask& bow, const std::vector<int
 	for (const Sign& a : sharps) if (a.e <= 0.25) if (const double d = close(a); d < 1e9) self.push_back(d);
 	std::sort(self.begin(), self.end());
 	const double lim = self.empty() ? 0 : self[(size_t)(0.8 * (double)(self.size() - 1))];
-	for (const Sign& a : sharps) if (a.e > 0.25 && close(a) > lim) P.tone[(size_t)a.h].kind = 99;
+	for (const Sign& a : sharps) if (!a.own && a.e > 0.25 && close(a) > lim) P.tone[(size_t)a.h].kind = 99;
 }
 
 // desenul unei pauze: 'q' pătrime, 'e' / 's' / 't' unu, două, trei cârlige; 0 dacă niciunul nu se desprinde. Al doilea martor
