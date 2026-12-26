@@ -45,10 +45,14 @@ void findStaves(Page& P) {
 	std::vector<Frag> frags;
 	std::vector<double> prof(H);
 	const int pr = std::max(1, (int)std::lround(S / 3)), cr = std::max(1, (int)std::lround(tl));
+	// profilul unei benzi se adună de-a lungul pantei `tilt`: pe o pagină înclinată, rândul adunat drept se întinde pe înălțimea
+	// a câtorva rânduri de pixeli și nu se mai deosebește de fundal
+	auto scan = [&](double tilt) {
+	frags.clear();
 	for (int k = 0; k < nStrips; k++) {
 		int xa = k * sw, xb = std::min(W, xa + sw);
 		std::fill(prof.begin(), prof.end(), 0.0);
-		for (int y = 0; y < H; y++) for (int x = xa; x < xb; x++) if (thin((size_t)y * W + x)) prof[y] += P.I[(size_t)y * W + x];
+		for (int x = xa; x < xb; x++) { const int off = (int)std::lround(tilt * (x - (xa + xb - 1) / 2.0)); for (int y = std::max(0, off); y < std::min(H, H + off); y++) if (thin((size_t)y * W + x)) prof[y - off] += P.I[(size_t)y * W + x]; }
 		double thr = 0.4 * (xb - xa);
 		std::vector<double> peaks;
 		for (int y = 0; y < H; y++) {
@@ -81,14 +85,20 @@ void findStaves(Page& P) {
 			i = ch.size() >= 5 ? ch.back() + 1 : i + 1;
 		}
 	}
+	};
 	// panta paginii: mediana pantelor dintre fragmentele cele mai apropiate ale benzilor alăturate
+	auto tiltOf = [&] {
 	std::vector<double> slopes;
 	for (const Frag& f : frags) {
 		double bd = 0.5 * S, sl = 0;
 		for (const Frag& g : frags) if (g.k == f.k - 1 && std::fabs(f.y[2] - g.y[2]) < bd) { bd = std::fabs(f.y[2] - g.y[2]); sl = (f.y[2] - g.y[2]) / (f.xm - g.xm); }
 		if (bd < 0.5 * S) slopes.push_back(sl);
 	}
-	const double slope = slopes.empty() ? 0 : median(slopes);
+	return slopes.empty() ? 0.0 : median(slopes);
+	};
+	scan(0);
+	double slope = tiltOf();
+	if (std::fabs(slope) * sw > tl) { scan(slope); slope = tiltOf(); } // (sub grosimea unei linii pe bandă, panta nu întinde nimic)
 	// fragmentele unei benzi se leagă de șirurile dinaintea ei după prima și ultima linie, cele mai apropiate întâi; abaterea
 	// de la panta paginii rămâne mereu sub o spațiere: un șir nu alunecă pe rândul vecin, oricât de lung e golul
 	std::vector<std::vector<int>> tracks;
@@ -123,17 +133,27 @@ void findStaves(Page& P) {
 			}
 			return b.y[li];
 		};
-		auto inkedLines = [&](int x) {
-			int c = 0;
-			for (int li = 0; li < 5; li++) {
-				int yc = (int)std::lround(yp(li, x)), r = std::max(1, (int)std::lround(tl));
-				for (int y = std::max(0, yc - r); y <= std::min(H - 1, yc + r); y++) if (P.ink[(size_t)y * W + x]) { c++; break; }
-			}
-			return c;
-		};
 		int x0 = (int)frags[tr.front()].xm, x1 = (int)frags[tr.back()].xm;
-		for (int x = x0 - 1, gap = 0; x >= 0 && gap <= S / 2; x--) { if (inkedLines(x) >= 3) { x0 = x; gap = 0; } else gap++; }
-		for (int x = x1 + 1, gap = 0; x < W && gap <= S / 2; x++) { if (inkedLines(x) >= 3) { x1 = x; gap = 0; } else gap++; }
+		// dincolo de primul și de ultimul nod rândurile merg pe panta paginii, iar abaterea lor comună se urmărește coloană cu coloană
+		std::vector<float> shift((size_t)W, 0);
+		auto grow = [&](int from, int dir, int& end) {
+			double sh = 0;
+			for (int x = from + dir, gap = 0; x >= 0 && x < W && gap <= S / 2; x += dir) {
+				sh += slope * dir;
+				std::vector<double> dev; int seen = 0; // (rândul acoperit de o grindă ori de un cap e tot acolo; doar rândul subțire spune unde)
+				for (int li = 0; li < 5; li++) {
+					const double yc = yp(li, x) + sh; const int r = std::max(1, (int)std::lround(tl));
+					double m = 0, my = 0; bool on = false;
+					for (int y = std::max(0, (int)std::lround(yc) - r); y <= std::min(H - 1, (int)std::lround(yc) + r); y++) if (on |= P.ink[(size_t)y * W + x]; thin((size_t)y * W + x)) { const double v = P.I[(size_t)y * W + x]; m += v; my += v * y; }
+					seen += on;
+					if (m > 0) dev.push_back(my / m - yc);
+				}
+				if (seen >= 3) { end = x; gap = 0; } else gap++;
+				if (dev.size() >= 2) sh += 0.1 * median(dev);
+				shift[(size_t)x] = (float)sh;
+			}
+		};
+		grow(x0, -1, x0); grow(x1, +1, x1);
 		Staff st;
 		st.x0 = x0; st.x1 = x1;
 		const int n = x1 - x0 + 1, win = std::max(1, (int)std::lround(std::max(tl, 0.25 * S))), hw = std::max(1, (int)std::lround(S / 2));
@@ -143,7 +163,7 @@ void findStaves(Page& P) {
 			L.r0.assign(n, -1); L.r1.assign(n, -1);
 			std::vector<float> ths;
 			for (int x = x0; x <= x1; x++) {
-				double p = yp(li, x);
+				double p = yp(li, x) + shift[(size_t)x];
 				int ya = std::max(0, (int)std::floor(p - win)), yb = std::min(H - 1, (int)std::ceil(p + win));
 				double bd = 1e9; int r0 = -1, r1 = -1;
 				for (int y = ya; y <= yb; y++) {
@@ -173,7 +193,7 @@ void findStaves(Page& P) {
 			for (int i = 0; i <= n; i++) {
 				if (i < n && std::isnan(L.y[i])) continue;
 				for (int j = last + 1; j < i; j++) {
-					if (last < 0 && i >= n) L.y[j] = (float)yp(li, x0 + j);
+					if (last < 0 && i >= n) L.y[j] = (float)(yp(li, x0 + j) + shift[(size_t)(x0 + j)]);
 					else if (last < 0) L.y[j] = L.y[i];
 					else if (i >= n) L.y[j] = L.y[last];
 					else L.y[j] = L.y[last] + (L.y[i] - L.y[last]) * (float)(j - last) / (float)(i - last);

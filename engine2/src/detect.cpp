@@ -61,10 +61,36 @@ void findSegments(Page& P) {
 	for (int L = 0; L <= n; L++) par[L] = L;
 	auto find = [&](int a) { while (par[a] != a) { par[a] = par[par[a]]; a = par[a]; } return a; };
 	const double gmax = 2 * w, sin10 = std::sin(10 * PI / 180);
+	// trăsătura ruptă (copie ștearsă, pix care sare): între două bucăți ale ei rămân puncte rotunde, fără direcție proprie. Golul
+	// se măsoară în hârtie, pe axa bucății mai lungi: cel mai lung rulaj fără cerneală subțire la o jumătate de pix de ea (un cap ori o grindă nu leagă două tije)
+	// (semnătura rupturii: măcar un punct izolat din cerneala paginii, cât pixul, stă pe axă; cerneala curată nu lasă așa ceva)
+	std::vector<int> spot;
+	const int ns = label(P.ink, W, H, true, spot);
+	std::vector<int> spotN((size_t)ns + 1, 0);
+	for (size_t i = 0; i < N; i++) if (spot[i]) spotN[(size_t)spot[i]]++;
+	bool faded = false;
+	auto broken = [&](Pt a, Pt b) {
+		bool dot1 = false;
+		const double n = norm(b - a);
+		if (n > 1.5 * S) return false;
+		const Pt u = (b - a) * (1 / n), v{-u.y, u.x};
+		double run = 0;
+		for (double t = 0; t <= n; t += 0.5) {
+			bool on = false;
+			for (double o = -0.5 * w; o <= 0.5 * w && !on; o += 0.5) { const Pt q = a + u * t + v * o; const int x = (int)std::lround(q.x), y = (int)std::lround(q.y); const size_t i = (size_t)y * W + x; on = x >= 0 && y >= 0 && x < W && y < H && (P.pure[i] || (P.inkNL[i] && P.hr[i] <= 2 * w)); if (on && spotN[(size_t)spot[i]] <= 4 * w * w) dot1 = true; }
+			run = on ? 0 : run + 0.5;
+			if (run > gmax) return false;
+		}
+		return dot1 || faded;
+	};
+	// pagina ștearsă (copie după copie): rupturile cu punct izolat se repetă (pe o pagină curată apar cel mult întâmplător). Pe ea și
+	// golul fără punct e o ruptură
+	auto join = [&] {
+	size_t dotted = 0;
 	for (int A : ids) {
 		const Comp& ca = cs[A];
 		size_t k = std::lower_bound(ay.begin(), ay.end(), ca.b.y - w) - ay.begin();
-		for (; k < ids.size() && ay[k] <= ca.b.y + gmax + w; k++) {
+		for (; k < ids.size() && ay[k] <= ca.b.y + 1.5 * S + w; k++) {
 			int B = ids[k];
 			if (B == A) continue;
 			const Comp& cb = cs[B];
@@ -72,12 +98,16 @@ void findSegments(Page& P) {
 			auto lat = [&](Pt p) { return std::fabs(cross(L.u, p - L.c)); };
 			if (lat(ca.b) > w || lat(cb.a) > w) continue;
 			double g = dot(cb.a - ca.b, L.u);
-			if (g < -w || g > gmax || dot(cb.c - ca.c, L.u) <= 0) continue;
+			if (g < -w || dot(cb.c - ca.c, L.u) <= 0 || (g > gmax && !broken(ca.b, cb.a))) continue;
 			if (ca.len >= 0.5 * S && cb.len >= 0.5 * S && std::fabs(cross(ca.u, cb.u)) > sin10) continue;
+			if (g > gmax) dotted++;
 			int ra = find(A), rb = find(B);
 			if (ra != rb) par[std::max(ra, rb)] = std::min(ra, rb);
 		}
 	}
+	return dotted;
+	};
+	if (join() >= 8) { faded = true; join(); }
 	std::vector<Mom> gm(n + 1);
 	std::vector<std::vector<int>> mem(n + 1);
 	for (int L : ids) { int r = find(L); gm[r].add(cs[L].m); mem[r].push_back(L); }
@@ -207,6 +237,103 @@ static void filledHeads(Page& P, std::vector<Head>& out) {
 		Head hd;
 		hd.c = p; hd.peak = k.v; hd.a = 2 * std::sqrt(l1); hd.b = 2 * std::sqrt(l2); hd.ang = std::atan2(u.y, u.x); hd.area = m.n; hd.weak = elong; hd.stack = pile;
 		out.push_back(hd);
+	}
+}
+
+// capul tras dintr-o mișcare cu un vârf lat: o pană înclinată, mai lungă decât un cap rotund, cu mai multe vârfuri de grosime — luate
+// pe rând par bucăți de grindă. Pata se judecă întreagă: miezul mai gros decât pixul, scurt, iar mărimea și înclinarea lui sunt
+// ale paginii (pata care se repetă cel mai des). Doar pagina care scrie așa majoritatea capetelor le citește; întoarce câte sunt
+static size_t wedgeHeads(const Page& P, std::vector<Head>& full) {
+	const int W = P.W, H = P.H;
+	const double S = P.cal.S, w = P.cal.w;
+	Mask core((size_t)W * H, 0);
+	for (size_t i = 0; i < core.size(); i++) core[i] = P.dc[i] > 0.6 * w;
+	std::vector<int> lab;
+	const int n = label(core, W, H, true, lab);
+	std::vector<Mom> m((size_t)n + 1); std::vector<float> top((size_t)n + 1, 0);
+	for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (const int L = lab[(size_t)y * W + x]) { m[(size_t)L].add(x, y); top[(size_t)L] = std::max(top[(size_t)L], P.dc[(size_t)y * W + x]); }
+	struct B { int L; Head h; double tilt; };
+	std::vector<B> bs;
+	for (int L = 1; L <= n; L++) {
+		if (m[(size_t)L].n < 0.05 * S * S) continue;
+		double l1, l2; Pt u;
+		m[(size_t)L].pca(l1, l2, u);
+		if (dot(u, P.d0) < 0) u = u * -1;
+		Head h; h.c = m[(size_t)L].mean(); h.peak = top[(size_t)L]; h.a = 2 * std::sqrt(l1); h.b = 2 * std::sqrt(l2); h.ang = std::atan2(u.y, u.x); h.area = m[(size_t)L].n;
+		const int k = staffOf(P, h.c);
+		if (k < 0 || h.a < 0.3 * S || h.a > 1.1 * S || h.a < 1.6 * h.b) continue;
+		const Staff& st = P.staves[(size_t)k];
+		if (h.c.x < st.x0 || h.c.x > st.x1 || h.c.y < st.yAt(0, h.c.x) - 3 * S || h.c.y > st.yAt(4, h.c.x) + 3 * S) continue;
+		bs.push_back({L, h, std::atan2(cross(P.d0, u), dot(P.d0, u))});
+	}
+	if (bs.size() < 20) return 0;
+	std::vector<double> as, ts;
+	for (const B& b : bs) { as.push_back(b.h.a); ts.push_back(b.tilt); }
+	const double a0 = median(as), t0 = median(ts);
+	bs.erase(std::remove_if(bs.begin(), bs.end(), [&](const B& b) { return b.h.a < 0.6 * a0 || b.h.a > 1.5 * a0 || std::fabs(b.tilt - t0) > 25 * PI / 180; }), bs.end());
+	std::vector<uint8_t> own((size_t)n + 1, 0);
+	for (const B& b : bs) own[(size_t)b.L] = 1;
+	auto of = [&](const Head& h) { return lab[(size_t)std::lround(h.c.y) * W + (size_t)std::lround(h.c.x)]; };
+	size_t split = 0; std::vector<int> cnt((size_t)n + 1, 0);
+	for (const Head& h : full) if (h.weak) cnt[(size_t)of(h)]++;
+	for (const B& b : bs) split += cnt[(size_t)b.L] >= 2;
+	if (split < 20 || 2 * split < bs.size()) return 0;
+	full.erase(std::remove_if(full.begin(), full.end(), [&](const Head& h) { return own[(size_t)of(h)] != 0; }), full.end());
+	for (const B& b : bs) full.push_back(b.h);
+	return bs.size();
+}
+
+// tija ștearsă a capului tras cu vârf lat: pana e dovada sigură, iar tija se caută din marginea ei — dreapta în sus, stânga în jos —
+// pe unghiul tijelor paginii. Cerneala subțire de pe axă (liniile portativului nu numără nici pentru, nici contra) o ține cât timp
+// golul de hârtie rămâne sub jumătate de spațiu; e tijă dacă are cel puțin un spațiu dincolo de cap și cerneală pe jumătate din el
+static void wedgeStems(Page& P, const std::vector<Head>& wedges, double phi, double tol) {
+	const int W = P.W, H = P.H;
+	const double S = P.cal.S, w = P.cal.w;
+	const Pt u = P.n0 * std::cos(phi) + P.d0 * std::sin(phi), v{-u.y, u.x};
+	struct F { Pt a, b; double len, cover; };
+	auto run = [&](Pt from, double dir) {
+		F r{from, from, 0, 0};
+		int ink = 0, all = 0, inkEnd = 0, allEnd = 0; double gap = 0, end = 0;
+		for (double t = 0; gap <= 0.5 * S && t <= 8 * S; t += 0.5) {
+			const Pt c = from + u * (dir * t);
+			bool on = false, line = false, in = false;
+			for (double o = -0.6 * w; o <= 0.6 * w; o += 0.5) {
+				const int x = (int)std::lround(c.x + v.x * o), y = (int)std::lround(c.y + v.y * o);
+				if (x < 0 || y < 0 || x >= W || y >= H) continue;
+				in = true;
+				const size_t i = (size_t)y * W + x;
+				if (P.pure[i]) line = true; else if (P.ink[i]) on = true;
+			}
+			if (!in) break;
+			if (on) { ink++; all++; gap = 0; end = t; inkEnd = ink; allEnd = all; }
+			else if (!line) { all++; gap += 0.5; }
+		}
+		r.len = end; r.cover = allEnd ? (double)inkEnd / allEnd : 0;
+		const Pt e = from + u * (dir * end);
+		if (dir > 0) r.b = e; else r.a = e;
+		return r;
+	};
+	for (const Head& h : wedges) {
+		const Pt ax{std::cos(h.ang), std::sin(h.ang)}, right = dot(ax, P.d0) > 0 ? ax : ax * -1;
+		F best; best.len = 0; double score = 0;
+		for (int dir : {-1, +1}) for (double off = 0.8 * h.a; off <= h.a + 0.5 * S; off += 0.5) {
+			const F r = run(h.c + right * (dir < 0 ? off : -off), dir);
+			const double q = r.len * r.cover;
+			if (r.len >= 1.3 * S && r.cover >= 0.5 && q > score) { score = q; best = r; }
+		}
+		if (score <= 0) continue;
+		// (fâșia găsită deja acolo rămâne ea, dacă nu e doar o bucată din tijă)
+		bool have = false;
+		for (Seg& g : P.segs) {
+			if (std::fabs(g.ang - phi) > tol) continue;
+			const double t0 = dot(g.a - best.a, u), t1 = dot(g.b - best.a, u), lap = std::min(t1, best.len) - std::max(t0, 0.0);
+			if (lap <= 0 || std::fabs(dot((g.a + g.b) * 0.5 - best.a, v)) > 0.3 * S) continue;
+			if (g.len >= 0.7 * best.len) have = true; else g.len = 0;
+		}
+		if (have) continue;
+		Seg g; g.a = best.a; g.b = best.b; g.len = best.len; g.ang = phi; g.rms = 0; g.w = w;
+		P.segs.erase(std::remove_if(P.segs.begin(), P.segs.end(), [](const Seg& q) { return q.len <= 0; }), P.segs.end());
+		P.segs.push_back(g);
 	}
 }
 
@@ -995,6 +1122,7 @@ void findSymbols(Page& P) {
 	// capetele: pline din DT, goale din cavități; un cap găsit de ambele rămâne o dată
 	std::vector<Head> full, hol;
 	filledHeads(P, full);
+	if (const size_t nw = wedgeHeads(P, full)) wedgeStems(P, std::vector<Head>(full.end() - (long)nw, full.end()), phi, tol);
 	hollowHeads(P, P.closed, false, hol);
 	std::vector<uint8_t> dropF(full.size(), 0), dropH(hol.size(), 0);
 	for (size_t j = 0; j < hol.size(); j++) for (size_t i = 0; i < full.size(); i++) {
