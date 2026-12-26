@@ -901,6 +901,8 @@ std::string contractJSON(Page& P) {
 			bool dotted = false;
 			for (const Item& o : items) if (const Comp& b = C[o.comp]; o.comp != r.comp && o.k == r.staff && b.m.n >= 0.5 * w * w && b.e[1] - b.e[0] <= 0.5 * S && b.e[3] - b.e[2] <= 0.5 * S && !any0(b)) { const double g = dot(b.m.mean() - a.m.mean(), P.d0); dotted = dotted || (g > 0 && g <= 1.6 * S && std::fabs(o.pos - r.pos) <= 1.2); }
 			if (dotted) continue;
+			// (pauza e un semn desprins de orice altceva: o trăsătură necitită cât o tijă, care intră în locul ei, poate fi tija al cărei steag e)
+			if (std::any_of(items.begin(), items.end(), [&](const Item& o) { const Comp& b = C[o.comp]; return o.comp != r.comp && o.k == r.staff && !any0(b) && restOf[o.comp] < 0 && (o.cls.empty() || o.cls == "candidat-tijă" || o.cls == "cap-posibil" || o.cls == "ritm-posibil") && std::max(b.e[1] - b.e[0], b.e[3] - b.e[2]) >= S && b.m.n >= S * w && std::max(a.x0, b.x0) <= std::min(a.x1, b.x1) && std::max(a.y0, b.y0) <= std::min(a.y1, b.y1); })) continue;
 			r.fact = c; r.solid = true; items[(size_t)r.item].cls = "pauză"; restLook[r.comp] = 0;
 		}
 	}
