@@ -25,7 +25,17 @@ async function solve(relations, meter, scope = null) {
 const open = (m, p, keep) => ({ staff: m.staff, index: m.index, bars: m.bars, verdict: 'contradicție', total: m.total, events: m.events, T: keep ? p.T : null, assumed: true, options: [] });
 const same = (a, b) => Math.abs(value(a) - value(b)) < 1e-9, endOf = (o) => Math.max(0, ...o.notes.map((n) => value(n.on) + value(n.duration)));
 // (și suma proprie a măsurii: un triolet citit ca note obișnuite dă 13/4, iar pe două voci ar părea că umple 3)
-const fills = (m, p) => (m.total == null || same(m.total, p.T)) && (!p.options.length || same(endOf(p.options[0]), p.T));
+// (două voci: tijele în sus și tijele în jos umplu fiecare, singure și fără goluri, toată măsura — suma lor e atunci mai mare ca metrul)
+const voiced = (p) => {
+	const o = p.options[0]; if (!o || (o.dropped && o.dropped.length)) return false;
+	return ['sus', 'jos'].every((d) => {
+		const l = o.notes.filter((n) => n.dir === d || n.rest).sort((a, b) => value(a.on) - value(b.on)); let end = 0;
+		if (!l.some((n) => n.dir === d)) return false;
+		for (const n of l) { if (value(n.on) > end + 1e-9) return false; end = Math.max(end, value(n.on) + value(n.duration)); }
+		return same(end, p.T);
+	});
+};
+const fills = (m, p) => (m.total == null || same(m.total, p.T) || voiced(p)) && (!p.options.length || same(endOf(p.options[0]), p.T));
 const CLAIM = new Set(['dovedit', 'consistent', 'rezolvat-prin-ecuație']);
 const TEXT = { '3/2': '3/8', 2: '2/4', 3: '3/4', 4: '4/4', '9/2': '9/8', 5: '5/4', 6: '3/2' }; // T în pătrimi → scrierea obișnuită
 const quarters = (t) => { const [n, d] = t.split('/').map(Number); return 4 * n / d; };

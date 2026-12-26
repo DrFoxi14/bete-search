@@ -289,7 +289,12 @@ int closeLoop(Page& P, int pass) {
 			P.heads.push_back(o.hd); P.stems.push_back(o.st); out.push_back(0); found++;
 			// (nota dintre două tije deja legate: grinda lor trece prin ea)
 			if (o.tie.size() == 2) { const int l = o.tie[1].s1, r = o.tie[0].s2; P.beams.erase(std::remove_if(P.beams.begin(), P.beams.end(), [&](const Beam& b) { return b.s1 == l && b.s2 == r; }), P.beams.end()); }
-			for (Beam b : o.tie) { (b.s1 < 0 ? b.s1 : b.s2) = s; if (!out[(size_t)b.s1] && !out[(size_t)b.s2]) P.beams.push_back(b); }
+			for (Beam b : o.tie) {
+				(b.s1 < 0 ? b.s1 : b.s2) = s;
+				if (out[(size_t)b.s1] || out[(size_t)b.s2]) continue;
+				const std::vector<Beam> got = beamsBetween(P, b.s1, b.s2); // (banda ei adevărată, curbată cum a tras-o mâna; altfel dreapta dintre vârfuri)
+				if (got.empty()) P.beams.push_back(b); else P.beams.insert(P.beams.end(), got.begin(), got.end());
+			}
 		}
 		P.offers.clear();
 		if (!in.empty()) censusBeams(P);

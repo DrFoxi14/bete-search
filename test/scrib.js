@@ -85,10 +85,10 @@ const cpp = (mode, b) => spawnSync(BIN, [mode], { input: Buffer.from(b), maxBuff
 	if (f) {
 		console.log('— trei corecturi pe o pagină scrisă de mână (V1, W-27)');
 		const { decodeGray } = require('../tools/muscima/png.js'); E2.ensure();
-		const im = decodeGray(path.join(page, f)), v = Buffer.from(im.v.map((x) => 255 - x)), read = async (P) => { const r = JSON.parse(await E2.run(im.width, im.height, v, 'gray8', P ? SCRIBE.ask(P) : {})); r.brain = JSON.parse(JSON.stringify(await E2.brain(r.relations, null))); return r; };
+		const im = decodeGray(path.join(page, f)), v = Buffer.from(im.v.map((x) => 255 - x)), read = async (P) => { const r = JSON.parse(await E2.run(im.width, im.height, v, 'gray8', P ? SCRIBE.ask(P) : {})); r.relations.staves[0].clef = null; r.relations.staves[0].fifths = null; r.brain = JSON.parse(JSON.stringify(await E2.brain(r.relations, null))); return r; };
 		const d = { pages: [{ state: 'gata', R: await read() }], meter: null, per: 0, facts: { parts: [], staves: {}, rows: {} }, edits: {} }, one = DOC.buildScore(d);
 		const n = (x) => x.measures.filter(SCRIBE.solved).length;
-		// (omul spune cheia primului rând, necitită, și confirmă trei măsuri a căror primă variantă e cea bună)
+		// (cheia primului rând e ascunsă anume, ca necitită: omul o spune, și confirmă trei măsuri a căror primă variantă e cea bună)
 		d.facts.staves['0:0'] = { clef: 'sol', fifths: 0 };
 		const two = DOC.buildScore(d);
 		for (const m of two.measures.filter((x) => !SCRIBE.solved(x) && x.options.length).slice(0, 3)) d.edits[m.id] = { notes: m.options[0].notes, short: !!m.options[0].short, by: { pick: 0 } };

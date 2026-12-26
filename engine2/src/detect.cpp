@@ -302,6 +302,110 @@ static void hollowHeads(const Page& P, const Mask& on, bool rows, std::vector<He
 // cerneala unei grinzi: cea închisă, plus cerneala de pe o linie a portativului acolo unde rulajul ei e mai gros decât
 // linia (≥ 1½ din grosimea liniei paginii) — grinda trasă peste linie nu se mai taie odată cu linia pură
 
+// grinzile dintre două tije: benzile de cerneală care merg neîntrerupt de la vârful uneia la vârful celeilalte
+std::vector<Beam> beamsBetween(const Page& P, int ia, int ib) {
+	const double S = P.cal.S, w = P.cal.w;
+	const Stem &A = P.stems[(size_t)ia], &B = P.stems[(size_t)ib];
+	std::vector<Beam> out;
+	auto inkAt = [&](Pt p) { int x = (int)std::lround(p.x), y = (int)std::lround(p.y); return x >= 0 && y >= 0 && x < P.W && y < P.H && beamInk(P, (size_t)y * P.W + x); };
+	const double margin = 1.5 * w, thick = 0.8 * S;
+	const int d0 = (int)std::floor(-1.8 * S), gapMax = (int)std::ceil(w);
+	const int d1 = (int)std::ceil(1.6 * S), D = d1 - d0 + 1;
+	std::vector<uint8_t> gl;
+	using Run = std::pair<int, int>;
+	Pt va = (A.tip - A.root) * (1 / norm(A.tip - A.root)), vb = (B.tip - B.root) * (1 / norm(B.tip - B.root));
+	double L = norm(B.tip - A.tip);
+	int T = (int)std::floor(L - 2 * margin) + 1;
+	if (T < 2) return out;
+	auto at = [&](int ti, double di) {
+		double s = (margin + ti) / L;
+		return A.tip + (B.tip - A.tip) * s + (va * (1 - s) + vb * s) * (d0 + di);
+	};
+	gl.assign((size_t)T * D, 0);
+	for (int ti = 0; ti < T; ti++) for (int di = 0; di < D; di++) gl[(size_t)ti * D + di] = inkAt(at(ti, di));
+	auto colRuns = [&](int ti) {
+		std::vector<Run> r;
+		for (int di = 0; di < D; di++) if (gl[(size_t)ti * D + di] && (di == 0 || !gl[(size_t)ti * D + di - 1])) { int e = di; while (e + 1 < D && gl[(size_t)ti * D + e + 1]) e++; r.push_back({di, e}); }
+		return r;
+	};
+	// (tija oprită la grinda dinăuntru: cerneala ei merge neîntreruptă mai departe, prin a doua grindă)
+	const auto reach = [&](const Stem& s, Pt v) { double q = 0; while (q < 1.6 * S && inkAt(s.tip + v * (q + 1))) q++; return std::max(0.8 * S, q); };
+	const double ra = reach(A, va), rb = reach(B, vb);
+	struct Lev { double c0, c1, mean, th; std::vector<Pt> pts; };
+	std::vector<Lev> levs;
+	const int step = std::max(1, (int)std::lround(S / 4));
+	std::vector<std::pair<int, Run>> seeds;
+	for (Run r0 : colRuns(0)) {
+		if (r0.second - r0.first + 1 <= thick) seeds.push_back({0, r0});
+	}
+	// (grinda scrisă repede nu atinge tija: poate începe și se poate opri la cel mult ½ S de ea)
+	const int lead = std::min(T / 4, (int)std::lround(0.5 * S));
+	for (int ti = 1; ti <= lead; ti++) {
+		const std::vector<Run> pr = colRuns(ti - 1);
+		const std::vector<Run> cr = colRuns(ti);
+		for (Run r : cr) {
+			bool cont = r.second - r.first + 1 > thick;
+			// (două benzi topite la colțul tijei și despărțite după câțiva pixeli: fiecare pornește de unde se desparte)
+			for (Run q : pr) {
+				const auto from = [&](Run z) { return z.second - z.first + 1 <= thick && z.first <= q.second + 1 && z.second >= q.first - 1; };
+				cont = cont || (from(r) && !(q.second - q.first + 1 > thick && std::count_if(cr.begin(), cr.end(), from) >= 2));
+			}
+			if (!cont) seeds.push_back({ti, r});
+		}
+	}
+	for (const auto& sd : seeds) {
+		const Run r0 = sd.second;
+		Run cur = r0;
+		int gap = 0;
+		bool ok = true;
+		Lev v;
+		std::vector<double> th{(double)(r0.second - r0.first + 1)};
+		double sum = (r0.first + r0.second) / 2.0;
+		v.pts.push_back(at(sd.first, sum));
+		int nc = 1;
+		for (int ti = sd.first + 1; ti < T && ok; ti++) {
+			double cc = (cur.first + cur.second) / 2.0, bd = 1e9;
+			Run best{-1, -1};
+			bool cut = false;
+			for (Run r : colRuns(ti)) {
+				if (r.second < cur.first - 1 || r.first > cur.second + 1) continue;
+				Run piece = r;
+				bool c = r.second - r.first + 1 > thick;
+				if (c) piece = {std::max(r.first, cur.first - 1), std::min(r.second, cur.second + 1)};
+				double d = std::fabs((piece.first + piece.second) / 2.0 - cc);
+				if (d < bd) { bd = d; best = piece; cut = c; }
+			}
+			if (best.first < 0) { if (++gap > gapMax) { if (ti - gap >= T - 1 - lead) break; ok = false; } continue; }
+			gap = 0; nc++;
+			cur = best;
+			if (!cut) th.push_back(cur.second - cur.first + 1);
+			sum += (cur.first + cur.second) / 2.0;
+			if (ti % step == 0 || ti == T - 1) v.pts.push_back(at(ti, (cur.first + cur.second) / 2.0));
+		}
+		if (!ok) continue;
+		v.c0 = d0 + (r0.first + r0.second) / 2.0; v.c1 = d0 + (cur.first + cur.second) / 2.0; v.mean = d0 + sum / nc; v.th = median(th);
+		bool dup = false;
+		for (const Lev& o : levs) if (std::fabs(o.mean - v.mean) < 0.25 * S) dup = true;
+		// (drumul pornit ori oprit departe de tijă nu e grindă dacă e un cap: mijlocul lui cade într-un cap citit)
+		if (sd.first || gap > gapMax) { const Pt q = v.pts[v.pts.size() / 2]; dup = dup || nc < 0.5 * S; for (const Head& h : P.heads) dup = dup || norm(h.c - q) < h.a; }
+		if (!dup) levs.push_back(v);
+	}
+	// prima grindă: cea mai apropiată de capetele libere; următoarele, spre capete, la ≤ 1.2 S una de alta
+	std::sort(levs.begin(), levs.end(), [](const Lev& a, const Lev& b) { return a.mean > b.mean; });
+	double prev = 1e9; int level = 0;
+	for (const Lev& v : levs) {
+		if (level == 0 ? (v.c0 < -0.8 * S || v.c0 > ra || v.c1 < -0.8 * S || v.c1 > rb) : prev - v.mean > 1.2 * S) { if (level == 0) continue; break; }
+		Beam bm;
+		bm.a = A.tip + va * v.c0; bm.b = B.tip + vb * v.c1; bm.t = v.th; bm.s1 = ia; bm.s2 = ib; bm.level = level++;
+		bm.pts.push_back(bm.a);
+		for (Pt p : v.pts) bm.pts.push_back(p);
+		bm.pts.push_back(bm.b);
+		out.push_back(bm);
+		prev = v.mean;
+	}
+	return out;
+}
+
 // recensământul grinzilor unei perechi de tije: coridorul dintre ele, tăiat pas cu pas pe direcția tijelor; urmele de cerneală
 // separate prin hârtie se leagă din coloană în coloană (suprapunere), iar fiecare urmă care ajunge la o tijă prin cerneală
 // (colțul plin de lângă tijă e al tuturor) e un nivel: întreg dacă ajunge la ambele, fracțiune dacă ajunge la una. Dacă
@@ -1315,12 +1419,6 @@ void findSymbols(Page& P) {
 	std::vector<int> ord(P.stems.size());
 	for (size_t i = 0; i < ord.size(); i++) ord[i] = (int)i;
 	std::sort(ord.begin(), ord.end(), [&](int a, int b) { return P.stems[a].tip.x < P.stems[b].tip.x; });
-	auto inkAt = [&](Pt p) { int x = (int)std::lround(p.x), y = (int)std::lround(p.y); return x >= 0 && y >= 0 && x < P.W && y < P.H && beamInk(P, (size_t)y * P.W + x); };
-	const double margin = 1.5 * w, thick = 0.8 * S;
-	const int d0 = (int)std::floor(-1.8 * S), gapMax = (int)std::ceil(w);
-	const int d1 = (int)std::ceil(1.6 * S), D = d1 - d0 + 1;
-	std::vector<uint8_t> gl;
-	using Run = std::pair<int, int>;
 	for (size_t oi = 0; oi < ord.size(); oi++) {
 		const Stem& A = P.stems[ord[oi]];
 		int tries = 0;
@@ -1333,97 +1431,9 @@ void findSymbols(Page& P) {
 			Pt dd = B.tip - A.tip;
 			if (std::fabs(dot(dd, P.n0)) > 0.75 * std::fabs(dot(dd, P.d0)) + S) continue; // panta unei grinzi, nu alt portativ
 			if (ord[oj] < (int)nsHead) tries++;
-			Pt va = (A.tip - A.root) * (1 / norm(A.tip - A.root)), vb = (B.tip - B.root) * (1 / norm(B.tip - B.root));
-			double L = norm(B.tip - A.tip);
-			int T = (int)std::floor(L - 2 * margin) + 1;
-			if (T < 2) continue;
-			auto at = [&](int ti, double di) {
-				double s = (margin + ti) / L;
-				return A.tip + (B.tip - A.tip) * s + (va * (1 - s) + vb * s) * (d0 + di);
-			};
-			gl.assign((size_t)T * D, 0);
-			for (int ti = 0; ti < T; ti++) for (int di = 0; di < D; di++) gl[(size_t)ti * D + di] = inkAt(at(ti, di));
-			auto colRuns = [&](int ti) {
-				std::vector<Run> r;
-				for (int di = 0; di < D; di++) if (gl[(size_t)ti * D + di] && (di == 0 || !gl[(size_t)ti * D + di - 1])) { int e = di; while (e + 1 < D && gl[(size_t)ti * D + e + 1]) e++; r.push_back({di, e}); }
-				return r;
-			};
-			// (tija oprită la grinda dinăuntru: cerneala ei merge neîntreruptă mai departe, prin a doua grindă)
-			const auto reach = [&](const Stem& s, Pt v) { double q = 0; while (q < 1.6 * S && inkAt(s.tip + v * (q + 1))) q++; return std::max(0.8 * S, q); };
-			const double ra = reach(A, va), rb = reach(B, vb);
-			struct Lev { double c0, c1, mean, th; std::vector<Pt> pts; };
-			std::vector<Lev> levs;
-			const int step = std::max(1, (int)std::lround(S / 4));
-			std::vector<std::pair<int, Run>> seeds;
-			for (Run r0 : colRuns(0)) {
-				if (r0.second - r0.first + 1 <= thick) seeds.push_back({0, r0});
-			}
-			// (grinda scrisă repede nu atinge tija: poate începe și se poate opri la cel mult ½ S de ea)
-			const int lead = std::min(T / 4, (int)std::lround(0.5 * S));
-			for (int ti = 1; ti <= lead; ti++) {
-				const std::vector<Run> pr = colRuns(ti - 1);
-				const std::vector<Run> cr = colRuns(ti);
-				for (Run r : cr) {
-					bool cont = r.second - r.first + 1 > thick;
-					// (două benzi topite la colțul tijei și despărțite după câțiva pixeli: fiecare pornește de unde se desparte)
-					for (Run q : pr) {
-						const auto from = [&](Run z) { return z.second - z.first + 1 <= thick && z.first <= q.second + 1 && z.second >= q.first - 1; };
-						cont = cont || (from(r) && !(q.second - q.first + 1 > thick && std::count_if(cr.begin(), cr.end(), from) >= 2));
-					}
-					if (!cont) seeds.push_back({ti, r});
-				}
-			}
-			for (const auto& sd : seeds) {
-				const Run r0 = sd.second;
-				Run cur = r0;
-				int gap = 0;
-				bool ok = true;
-				Lev v;
-				std::vector<double> th{(double)(r0.second - r0.first + 1)};
-				double sum = (r0.first + r0.second) / 2.0;
-				v.pts.push_back(at(sd.first, sum));
-				int nc = 1;
-				for (int ti = sd.first + 1; ti < T && ok; ti++) {
-					double cc = (cur.first + cur.second) / 2.0, bd = 1e9;
-					Run best{-1, -1};
-					bool cut = false;
-					for (Run r : colRuns(ti)) {
-						if (r.second < cur.first - 1 || r.first > cur.second + 1) continue;
-						Run piece = r;
-						bool c = r.second - r.first + 1 > thick;
-						if (c) piece = {std::max(r.first, cur.first - 1), std::min(r.second, cur.second + 1)};
-						double d = std::fabs((piece.first + piece.second) / 2.0 - cc);
-						if (d < bd) { bd = d; best = piece; cut = c; }
-					}
-					if (best.first < 0) { if (++gap > gapMax) { if (ti - gap >= T - 1 - lead) break; ok = false; } continue; }
-					gap = 0; nc++;
-					cur = best;
-					if (!cut) th.push_back(cur.second - cur.first + 1);
-					sum += (cur.first + cur.second) / 2.0;
-					if (ti % step == 0 || ti == T - 1) v.pts.push_back(at(ti, (cur.first + cur.second) / 2.0));
-				}
-				if (!ok) continue;
-				v.c0 = d0 + (r0.first + r0.second) / 2.0; v.c1 = d0 + (cur.first + cur.second) / 2.0; v.mean = d0 + sum / nc; v.th = median(th);
-				bool dup = false;
-				for (const Lev& o : levs) if (std::fabs(o.mean - v.mean) < 0.25 * S) dup = true;
-				// (drumul pornit ori oprit departe de tijă nu e grindă dacă e un cap: mijlocul lui cade într-un cap citit)
-				if (sd.first || gap > gapMax) { const Pt q = v.pts[v.pts.size() / 2]; dup = dup || nc < 0.5 * S; for (const Head& h : P.heads) dup = dup || norm(h.c - q) < h.a; }
-				if (!dup) levs.push_back(v);
-			}
-			// prima grindă: cea mai apropiată de capetele libere; următoarele, spre capete, la ≤ 1.2 S una de alta
-			std::sort(levs.begin(), levs.end(), [](const Lev& a, const Lev& b) { return a.mean > b.mean; });
-			double prev = 1e9; int level = 0;
-			for (const Lev& v : levs) {
-				if (level == 0 ? (v.c0 < -0.8 * S || v.c0 > ra || v.c1 < -0.8 * S || v.c1 > rb) : prev - v.mean > 1.2 * S) { if (level == 0) continue; break; }
-				Beam bm;
-				bm.a = A.tip + va * v.c0; bm.b = B.tip + vb * v.c1; bm.t = v.th; bm.s1 = ord[oi]; bm.s2 = ord[oj]; bm.level = level++;
-				bm.pts.push_back(bm.a);
-				for (Pt p : v.pts) bm.pts.push_back(p);
-				bm.pts.push_back(bm.b);
-				P.beams.push_back(bm);
-				prev = v.mean;
-			}
-			if (level) break;
+			const std::vector<Beam> got = beamsBetween(P, ord[oi], ord[oj]);
+			P.beams.insert(P.beams.end(), got.begin(), got.end());
+			if (!got.empty()) break;
 		}
 	}
 	// capul la rădăcina unei tije dovedite de grindă: un cap rămas nelegat, un cap slab (miezul scurs pe tijă sau pe capul

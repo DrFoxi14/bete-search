@@ -324,6 +324,11 @@ double chordLeft(const Page& P, int h);
 void findSymbols(Page& P);
 void findBars(Page& P); // barele printre fâșiile libere (se adaugă la cele știute)
 void censusBeams(Page& P); // nivelurile grinzilor fiecărei perechi de tije
+std::vector<Beam> beamsBetween(const Page& P, int ia, int ib);
+bool dropLoose(Page& P); // „capul” despărțit prin hârtie de acordul lui
+void oneKind(Page& P); // capetele unei tije au toate aceeași durată
+bool dropPassing(Page& P); // arcul care trece pe lângă vârful tijelor nu e grinda lor
+bool tieTips(Page& P); // grinda rămasă necitită între vârfurile a două tije vecine
 void renderSubtract(Page& P);
 struct Fit { int dir = 0, flags = 0; double root = 0, tip = 0; }; // o citire a tijei și costul ei (S · w de cerneală)
 struct Gap { int a = -1, b = -1; double e[5][5]; }; // energia cernelii dintre două tije vecine, cu i niveluri de grindă la stânga și j la dreapta
@@ -361,6 +366,9 @@ bool climbDown(Page& P); // (loop.cpp)
 bool oneEach(Page& P);
 bool dropSigns(Page& P);
 double ledgerLack(const Page& P, double hp, Pt c);
+// (rests.cpp) desenul unei pauze: golfurile siluetei la stânga și la dreapta, înălțimea și lățimea în S; cls: 'q' pătrime, 'e' optime, 's' șaisprezecime, 'h' doime, 'w' întreagă, 0 = neclar; weak: pătrime cu un golf lipsă
+struct RestForm { char cls = 0; bool weak = false, sure = false; int left = 0, right = 0; double h = 0, w = 0, fill = 0; };
+RestForm restForm(const Page& P, const std::vector<int>& px);
 Mark markOf(const Page& P, const std::vector<int>& px, char k);
 std::string writeMark(const Mark& m);
 std::vector<Mark> readMarks(const std::string& s);

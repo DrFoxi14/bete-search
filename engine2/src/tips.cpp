@@ -226,6 +226,44 @@ bool dropSigns(Page& P) {
 		for (size_t q = 0; q < P.heads.size(); q++) if (hl[q] == l) { drop[q] = 1; if (P.heads[q].stem >= 0) { auto& g = P.stems[(size_t)P.heads[q].stem].heads; g.erase(std::remove(g.begin(), g.end(), (int)q), g.end()); P.heads[q].stem = -1; } any = true; }
 		for (size_t t = 0; t < P.stems.size(); t++) if (sl[t] == l) out[t] = 1;
 	}
+	// (semnul lipit de vecini ori cu bucla înfundată: cerneala din jurul capului, fără notele celelalte, are brațe opuse — un diez,
+	// un becar; o notă are o singură tijă, de o singură parte)
+	const std::vector<int> own = [&] { std::vector<int> o; for (const Head& h : P.heads) o.push_back(h.stem); return o; }();
+	for (bool byStem : {false, true}) for (size_t q = 0; q < P.heads.size(); q++) if (!drop[q] && own[q] >= 0 && (!byStem || P.stems[(size_t)own[q]].heads.size() == 1)) { // (și de la tijă: cea ruptă prin hârtie de „capul” ei poate fi bara semnului)
+		const Head& h = P.heads[q];
+		const auto free = [&](int x, int y) {
+			const size_t i = (size_t)y * W + x;
+			if (!P.closed[i] || P.rendered[i] == R_BEAM || P.rendered[i] == R_BAR) return false;
+			if (P.rendered[i] == R_STEM) return P.owner[i] == own[q];
+			return P.rendered[i] != R_HEAD || own[(size_t)P.owner[i]] == own[q];
+		};
+		std::set<int> in; std::vector<int> l;
+		const auto go = [&](int x, int y) { if (x > 0 && y > 0 && x < W - 1 && y < P.H - 1 && free(x, y) && in.insert(y * W + x).second) l.push_back(y * W + x); };
+		if (!byStem) for (double e = -0.3 * S; e <= 0.3 * S; e += 1) go((int)std::lround(h.c.x + e), (int)std::lround(h.c.y));
+		else { const Seg& g = P.stems[(size_t)own[q]].s; for (double e = 0.2; e <= 0.8; e += 0.05) { const Pt z = g.a + (g.b - g.a) * e; go((int)std::lround(z.x), (int)std::lround(z.y)); } }
+		int x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1;
+		for (size_t k = 0; k < l.size(); k++) {
+			const int x = l[k] % W, y = l[k] / W;
+			x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y);
+			if (x1 - x0 + 1 > 2.6 * S || y1 - y0 + 1 > 4.6 * S) break;
+			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) go(x + dx, y + dy);
+		}
+		if (l.empty() || x1 - x0 + 1 > 2.6 * S || y1 - y0 + 1 > 4.6 * S || y1 - y0 + 1 < 1.25 * S) continue;
+		const Knot k = knot(P, l, S);
+		// (fără formă citită: din bucla ei pleacă trăsături comparabile și în sus, și în jos — nu vârful ascuțit al unui cap —, iar
+		// tija n-are nicio grindă)
+		const double up = std::max(k.arm[0], k.arm[1]), dn = std::max(k.arm[2], k.arm[3]);
+		const bool both = k.closed && std::min(up, dn) >= 0.3 * std::max(0.9, std::max(up, dn)) && std::max(k.side[0], k.side[1]) <= 0.8 && x1 - x0 + 1 <= 1.7 * S && std::none_of(P.beams.begin(), P.beams.end(), [&](const Beam& b) { return b.s1 == own[q] || b.s2 == own[q]; });
+		if (k.cls != '#' && k.cls != 'n' && (!both || byStem)) continue;
+		bool next = false;
+		for (size_t z = 0; z < P.heads.size(); z++) { const Head& g = P.heads[z]; next = next || (!drop[z] && own[z] >= 0 && own[z] != own[q] && g.c.x > 0.5 * (x0 + x1) && g.c.x - g.a - x1 < 1.2 * S && std::fabs(g.c.y - k.y) <= 0.6 * S); }
+		if (!next) continue;
+		const int t = own[q];
+		for (size_t z = 0; z < P.heads.size(); z++) if (own[z] == t && in.count((int)std::lround(P.heads[z].c.y) * W + (int)std::lround(P.heads[z].c.x))) { drop[z] = 1; P.heads[z].stem = -1; auto& g = P.stems[(size_t)t].heads; g.erase(std::remove(g.begin(), g.end(), (int)z), g.end()); }
+		if (!drop[q]) { drop[q] = 1; P.heads[q].stem = -1; auto& g = P.stems[(size_t)t].heads; g.erase(std::remove(g.begin(), g.end(), (int)q), g.end()); }
+		if (P.stems[(size_t)t].heads.empty()) out[(size_t)t] = 1;
+		any = true;
+	}
 	// (tija rămasă fără niciun cap iese și ea)
 	for (size_t t = 0; t < P.stems.size(); t++) if (P.stems[t].heads.empty() && std::any_of(P.heads.begin(), P.heads.end(), [&](const Head& z) { return drop[(size_t)(&z - P.heads.data())] && norm(z.c - P.stems[t].root) <= 2 * S; })) out[t] = 1;
 	if (any) discard(P, out, drop);
@@ -247,6 +285,161 @@ double ledgerLack(const Page& P, double hp, Pt c) {
 		lack += 1 - got / tot;
 	}
 	return lack;
+}
+
+// Tija trece prin toate capetele acordului ei. „Capul” de dincolo de rădăcină, despărțit prin hârtie de capul de lângă ea, nu e pe
+// tijă: o cifră, o literă, un accent. (Scara liniilor suplimentare e și ea ruptă de hârtie: acolo capul de lângă tijă e o linie)
+bool dropLoose(Page& P) {
+	const double S = P.cal.S, w = P.cal.w;
+	Mask out(P.stems.size(), 0), drop(P.heads.size(), 0);
+	bool any = false;
+	// (inelul fără tijă, afară din portativ, fără liniile suplimentare pe care le cere înălțimea lui: litera „o”, bucla lui „p”)
+	for (size_t h = 0; h < P.heads.size(); h++) if (const Head& z = P.heads[h]; z.stem < 0 && z.hollow) {
+		double hp = 0, bd = 1e18;
+		for (const Staff& q : P.staves) { const double y0 = q.yAt(0, z.c.x), y4 = q.yAt(4, z.c.x), d = std::max({y0 - z.c.y, z.c.y - y4, 0.0}); if (d < bd) { bd = d; hp = 4 * (z.c.y - y0) / (y4 - y0); } }
+		const double need = std::floor((hp < 0 ? -hp : hp - 4) + 0.25);
+		if (need >= 1 && ledgerLack(P, hp, z.c) >= 0.5 * need) { drop[h] = 1; any = true; }
+	}
+	for (Stem& t : P.stems) if (t.heads.size() > 1) {
+		const Pt u = (t.root - t.tip) * (1 / std::max(1e-9, norm(t.root - t.tip)));
+		std::vector<int> hs = t.heads;
+		std::sort(hs.begin(), hs.end(), [&](int a, int b) { return dot(P.heads[(size_t)a].c - t.root, u) < dot(P.heads[(size_t)b].c - t.root, u); });
+		for (size_t k = 1; k < hs.size(); k++) {
+			const Head &a = P.heads[(size_t)hs[k - 1]], &b = P.heads[(size_t)hs[k]];
+			if (dot(b.c - t.root, u) < 0.35 * S || a.dash || isRung(P, a)) continue;
+			// (de la un cap la celălalt: rânduri întregi de hârtie, pe toată lățimea lor — linia portativului e tot hârtie)
+			const Pt d = b.c - a.c; const double L = norm(d);
+			double run = 0, worst = 0;
+			for (double q = 0; q <= L; q += 0.5) {
+				bool ink = false;
+				for (double e = -0.6 * S; e <= 0.6 * S && !ink; e += 0.5) { const Pt z = a.c + d * (q / L) + P.d0 * e; const int x = (int)std::lround(z.x), y = (int)std::lround(z.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) continue; const size_t i = (size_t)y * P.W + x; ink = P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl); }
+				run = ink ? 0 : run + 0.5; worst = std::max(worst, run);
+			}
+			if (worst <= w) continue;
+			for (size_t q = k; q < hs.size(); q++) { drop[(size_t)hs[q]] = 1; P.heads[(size_t)hs[q]].stem = -1; t.heads.erase(std::remove(t.heads.begin(), t.heads.end(), hs[q]), t.heads.end()); }
+			any = true;
+			break;
+		}
+	}
+	if (any) discard(P, out, drop);
+	return any;
+}
+
+// Capetele unei tije sunt toate goale ori toate pline. Când unul e gol, cel citit plin care ține în el mai multă hârtie decât
+// capetele pline ale paginii e tot gol: linia suplimentară ori rândul i-a tăiat golul
+void oneKind(Page& P) {
+	const double S = P.cal.S;
+	const auto paper = [&](const Head& h) {
+		const double a = 0.75 * std::max(h.a, 0.4 * S), b = 0.75 * std::max(h.b, 0.3 * S), c = std::cos(h.ang), s = std::sin(h.ang);
+		double n = 0, p = 0;
+		for (int y = std::max(0, (int)(h.c.y - S)); y <= std::min(P.H - 1, (int)(h.c.y + S)); y++) for (int x = std::max(0, (int)(h.c.x - S)); x <= std::min(P.W - 1, (int)(h.c.x + S)); x++) {
+			const double dx = x - h.c.x, dy = y - h.c.y;
+			if (std::hypot((dx * c + dy * s) / a, (dy * c - dx * s) / b) <= 1) { n++; p += !P.ink[(size_t)y * P.W + x]; }
+		}
+		return p / std::max(1.0, n);
+	};
+	std::vector<double> full;
+	for (const Head& h : P.heads) if (h.stem >= 0 && !h.hollow && !h.dash) full.push_back(paper(h));
+	if (full.size() < 10) return;
+	std::nth_element(full.begin(), full.begin() + (long)(0.9 * (double)full.size()), full.end());
+	const double most = std::max(0.05, full[(size_t)(0.9 * (double)full.size())]);
+	for (const Stem& t : P.stems) if (std::any_of(t.heads.begin(), t.heads.end(), [&](int h) { return P.heads[(size_t)h].hollow; }))
+		for (int h : t.heads) if (Head& z = P.heads[(size_t)h]; !z.hollow && paper(z) > most) z.hollow = true;
+}
+
+// din capătul grinzii, mai departe pe direcția ei: cât urmează aceeași bandă de cerneală, coloană cu coloană
+static double spill(const Page& P, const Beam& b, bool atA) {
+	const double S = P.cal.S, w = P.cal.w;
+	std::vector<Pt> q = b.pts.size() >= 2 ? b.pts : std::vector<Pt>{b.a, b.b};
+	if (atA) std::reverse(q.begin(), q.end());
+	const Pt e = q.back();
+	Pt f = q.front();
+	for (size_t i = q.size(); i-- > 0;) if (norm(q[i] - e) >= S) { f = q[i]; break; }
+	const double side = dot(e - f, P.d0) > 0 ? 1 : -1;
+	const Pt d = P.d0 * side;
+	double sl = dot(e - f, P.n0) / std::max(1e-9, std::fabs(dot(e - f, P.d0))), v = 0, far = 0;
+	const auto on = [&](Pt z) { const int x = (int)std::lround(z.x), y = (int)std::lround(z.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; return P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl); };
+	int miss = 0;
+	for (double u = 1; u <= 6 * S; u += 1) {
+		v += sl;
+		// (rulajul de cerneală al coloanei, lângă locul așteptat)
+		double best = 1e9, th = 0;
+		for (double o = -0.75 * w; o <= 0.75 * w; o += 0.5) if (std::fabs(o) < std::fabs(best) && on(e + d * u + P.n0 * (v + o))) best = o;
+		if (best < 1e9) {
+			double lo = best, hi = best;
+			while (hi - lo <= S && on(e + d * u + P.n0 * (v + lo - 0.5))) lo -= 0.5;
+			while (hi - lo <= S && on(e + d * u + P.n0 * (v + hi + 0.5))) hi += 0.5;
+			th = hi - lo;
+			if (th <= std::max(2.0 * w, 1.6 * b.t)) { const double c = 0.5 * (lo + hi); v += 0.5 * c; sl += 0.02 * c; far = u; }
+			miss = 0;
+		} else if (++miss > w) break;
+	}
+	return far / S;
+}
+
+// între vârful tijei și banda grinzii: cea mai lungă bucată de hârtie pe direcția tijei (linia portativului e hârtie)
+static double airGap(const Page& P, const Beam& b, bool atA) {
+	const double S = P.cal.S, w = P.cal.w;
+	const Stem& s = P.stems[(size_t)(atA ? b.s1 : b.s2)];
+	const Pt u = (s.tip - s.root) * (1 / std::max(1e-9, norm(s.tip - s.root))), in = P.d0 * ((dot((atA ? b.b : b.a) - (atA ? b.a : b.b), P.d0) > 0) ? 1.0 : -1.0);
+	const std::vector<Pt>& q = b.pts;
+	const Pt z = q.size() > 2 ? (atA ? q[1] : q[q.size() - 2]) : (atA ? b.a : b.b); // (primul punct al benzii, lângă tijă)
+	const double top = dot(z - s.tip, u);
+	const auto on = [&](Pt p) { const int x = (int)std::lround(p.x), y = (int)std::lround(p.y); if (x < 0 || y < 0 || x >= P.W || y >= P.H) return false; const size_t i = (size_t)y * P.W + x; return P.ink[i] && !(P.pure[i] && P.vr[i] < 1.5 * P.cal.tl); };
+	double run = 0, worst = 0;
+	for (double t = -0.25 * S; t <= top; t += 0.5) {
+		bool any = false;
+		for (double o = -w; o <= 1.5 * w && !any; o += 0.5) any = on(s.tip + u * t + in * o);
+		run = any ? 0 : run + 0.5;
+		worst = std::max(worst, run);
+	}
+	return worst / S;
+}
+
+// Grinda se termină la tija ei. Banda care, la tija din margine, lasă aer (peste o grosime de peniță) între ea și vârf și
+// își continuă drumul mai departe (peste S) doar trece pe acolo: arc, furculiță, literă
+bool dropPassing(Page& P) {
+	std::set<std::pair<int, int>> out;
+	for (const Beam& b : P.beams) if (!b.level && b.s1 != b.s2) for (bool A : {true, false}) {
+		const int s = A ? b.s1 : b.s2;
+		if (std::any_of(P.beams.begin(), P.beams.end(), [&](const Beam& o) { return o.s1 != o.s2 && (o.s1 == s || o.s2 == s) && !(o.s1 == b.s1 && o.s2 == b.s2); })) continue;
+		if (airGap(P, b, A) * P.cal.S > P.cal.w && spill(P, b, A) > 1) out.insert({b.s1, b.s2});
+	}
+	if (out.empty()) return false;
+	P.beams.erase(std::remove_if(P.beams.begin(), P.beams.end(), [&](const Beam& b) { return out.count({b.s1, b.s2}) > 0; }), P.beams.end());
+	return true;
+}
+
+// Tijele se completează și se îndreaptă și după ce s-au căutat grinzile. Între două tije vecine cu capete, de același sens și
+// nelegate una de alta, banda neîntreruptă de la vârf la vârf care e încă cerneală neexplicată e grinda lor
+bool tieTips(Page& P) {
+	const double S = P.cal.S;
+	std::vector<int> ord;
+	for (size_t s = 0; s < P.stems.size(); s++) if (!P.stems[s].heads.empty()) ord.push_back((int)s);
+	std::sort(ord.begin(), ord.end(), [&](int a, int b) { return dot(P.stems[(size_t)a].tip, P.d0) < dot(P.stems[(size_t)b].tip, P.d0); });
+	std::set<std::pair<int, int>> tied;
+	for (const Beam& b : P.beams) tied.insert({std::min(b.s1, b.s2), std::max(b.s1, b.s2)});
+	std::vector<Beam> add;
+	for (size_t i = 0; i < ord.size(); i++) for (size_t j = i + 1; j < ord.size(); j++) {
+		const Stem &A = P.stems[(size_t)ord[i]], &B = P.stems[(size_t)ord[j]];
+		const Pt d = B.tip - A.tip;
+		const double du = dot(d, P.d0), dv = std::fabs(dot(d, P.n0));
+		if (du > 7 * S) break;
+		if (du < 0.5 * S || A.dir != B.dir || dv > 0.75 * du + S) continue;
+		if (tied.count({std::min(ord[i], ord[j]), std::max(ord[i], ord[j])})) break;
+		const std::vector<Beam> got = beamsBetween(P, ord[i], ord[j]);
+		int fresh = 0, all = 0;
+		for (const Beam& b : got) for (size_t q = 1; q < b.pts.size(); q++) for (double t = 0; t < 1; t += 0.1) {
+			const Pt z = b.pts[q - 1] + (b.pts[q] - b.pts[q - 1]) * t;
+			const int x = (int)std::lround(z.x), y = (int)std::lround(z.y);
+			if (x < 0 || y < 0 || x >= P.W || y >= P.H || !P.ink[(size_t)y * P.W + x]) continue;
+			all++; fresh += P.rendered[(size_t)y * P.W + x] <= R_ROW;
+		}
+		if (all && 2 * fresh >= all) add.insert(add.end(), got.begin(), got.end());
+		break;
+	}
+	P.beams.insert(P.beams.end(), add.begin(), add.end());
+	return !add.empty();
 }
 
 } // namespace e2

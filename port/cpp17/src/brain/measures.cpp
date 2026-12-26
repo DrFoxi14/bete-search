@@ -343,6 +343,7 @@ void buildMeasures(const In& in, Out& o, const Meter& meter) {
 		std::vector<Reading> rs;
 		if (sg.restShape == "cârlig") rs.push_back(Reading{Rat::pow2neg(sg.alt.hooks), false});
 		else if (sg.restShape == "zigzag") rs.push_back(Reading{Rat(1), false});
+		else if (sg.restShape == "bloc-așezat" && sg.restLook) rs.push_back(Reading{Rat(2), false}); // (așezat limpede pe linia din mijloc)
 		else { rs.push_back(Reading{Rat(2), false}); rs.push_back(Reading{Rat(4), false}); addSrc(e, "pauză-bloc"); }
 		for (Reading& r : rs) r.dur = r.dur * e.factor;
 		if (rs.size() == 1) { e.single = true; e.dur = rs[0].dur; }

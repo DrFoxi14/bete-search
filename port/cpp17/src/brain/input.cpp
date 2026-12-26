@@ -413,6 +413,7 @@ In fromJSON(const JV& G) {
 				if (o.alt.hooks < 1 || o.alt.hooks > 62) bad(w + ".hooks trebuie să fie între 1 și 62 (2^−hooks pătrimi, exact pe 64 de biți)");
 			} else if (s.get("hooks")) bad(w + ".hooks are sens doar la \"cârlig\"");
 			o.restU = numOf(s, "u", w);
+			if (const JV* lk = s.get("look")) { if (lk->kind != JV::Str || (lk->s != "2" && lk->s != "4")) bad(w + ".look trebuie să fie \"2\" sau \"4\""); o.restLook = true; } // (blocul care stă limpede pe linia lui: așezat = doime)
 			if (const JV* ps = s.get("pos")) { if (ps->kind != JV::Num) bad(w + ".pos trebuie să fie număr"); o.restHasPos = true; o.restPos = ps->n; }
 			const JV& its = arrOf(s, "items", w);
 			std::vector<std::pair<int, int>> L;

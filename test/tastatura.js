@@ -88,6 +88,9 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); 
 
 		console.log('— toată pagina, numai din tastatură');
 		await calm();
+		// (cheia și armura ultimului rând sunt ascunse anume, ca necitite: trebuie spuse din taste)
+		await ev("(() => { const l = IDSRv2.doc.pages[0].R.relations.staves, z = l[l.length - 1]; z.clef = null; z.fifths = null; IDSRapp.undo(); IDSRapp.redo(); IDSRv2.sel = null; return true; })()");
+		await calm();
 		let keys = 0, told = 0; const start = await todo();
 		for (let i = 0; i < 400 && await todo(); i++) {
 			if (!await sel()) { await key('Tab'); keys++; }
