@@ -63,7 +63,7 @@
 	const snap = () => JSON.stringify({ meter: st.doc.meter, per: st.doc.per, facts: st.doc.facts, edits: st.doc.edits, learned: st.doc.learned || {}, scribe: st.doc.scribe || null });
 	function change(fn) {
 		const d = st.doc, said = () => JSON.stringify([d.facts, d.per, d.meter]), was = said(), had = Object.keys(d.edits);
-		st.undo.push(snap()); st.redo = []; fn(d);
+		st.undo.push({ s: snap(), sel: st.sel }); st.redo = []; fn(d);
 		// (altă cheie ori o hotărâre retrasă: ce s-a învățat pe baza lor se învață din nou)
 		if (said() !== was || had.some((k) => !d.edits[k])) d.learned = {};
 		rebuild(); save(); adapt();
@@ -121,12 +121,22 @@
 	const named = () => { const P = st.doc.scribe || st.doc.base, name = $('#handN').value.trim(); if (!P) return null; if (!name) { toast('Scrie întâi al cui e scrisul.'); $('#handN').focus(); return null; } if (st.doc.scribe && st.doc.scribe.name !== name) { st.doc.scribe = { ...st.doc.scribe, name }; save(); } return { ...P, name }; };
 	function travel(from, to) {
 		if (!from.length) return;
-		to.push(snap());
-		const meter = st.doc.meter;
-		Object.assign(st.doc, JSON.parse(from.pop()));
+		const meter = st.doc.meter, { s, sel } = from.pop();
+		to.push({ s: snap(), sel });
+		Object.assign(st.doc, JSON.parse(s));
 		st.draft = null;
 		rebuild(); save();
+		if (sel && st.score.byId.get(sel)) select(sel); // (înapoi la măsura la care s-a făcut schimbarea)
 		if (st.doc.meter !== meter) reread(); else adapt();
+	}
+	// (în editor, Înapoi și Înainte merg pas cu pas prin corectura începută; dincolo de primul pas, editorul se închide)
+	const draftOf = (D) => JSON.stringify({ V: D.V, v: D.v, i: D.i, h: D.h || 0, short: D.short });
+	function wander(back) {
+		const D = st.draft;
+		if (!D) return back ? travel(st.undo, st.redo) : travel(st.redo, st.undo);
+		const [from, to] = back ? [D.log, D.ahead] : [D.ahead, D.log];
+		if (from.length) { to.push(draftOf(D)); Object.assign(D, JSON.parse(from.pop())); } else if (back) st.draft = null;
+		paintSide();
 	}
 	const count = (l) => { const c = { ok: 0, half: 0, open: 0, n: l.length }; for (const m of l) c[solved(m) ? 'ok' : m.status === 'inaltime' ? 'half' : 'open']++; return c; };
 
@@ -260,7 +270,7 @@
 		});
 	});
 	$('#facts').addEventListener('click', (e) => { if (e.target.dataset.m) setMeter(e.target.dataset.m); if (e.target.dataset.open != null) { st.openFacts = !!e.target.dataset.open; paintFacts(); } if (e.target.dataset.split) { st.split = true; paintFacts(); } });
-	function setMeter(m) { st.undo.push(snap()); st.redo = []; st.doc.meter = m; st.doc.learned = {}; rebuild(); save(); reread(); }
+	function setMeter(m) { st.undo.push({ s: snap(), sel: st.sel }); st.redo = []; st.doc.meter = m; st.doc.learned = {}; rebuild(); save(); reread(); }
 	// metrul de la sfârșitul unei pagini e în vigoare și pe următoarea, până la alt metru scris: paginile citite în paralel se
 	// judecă din nou, în ordine, doar dacă metrul cu care intră în pagină e altul decât cel cu care au fost judecate
 	let chain = Promise.resolve();
@@ -303,6 +313,7 @@
 		st.sel = id; st.draft = null;
 		const m = id && st.score.byId.get(id);
 		if (m && m.page !== st.doc.cur) await go(m.page);
+		if (m && document.activeElement && document.activeElement.closest('header')) document.activeElement.blur(); // (tastele sunt ale măsurii)
 		$('#side').hidden = !m;
 		paintSide(); draw();
 		if (m && scroll !== false) { wrap.scrollTo({ left: (m.box[0] + m.box[2]) / 2 * st.zoom - wrap.clientWidth / 2, top: (m.box[1] + m.box[3]) / 2 * st.zoom - wrap.clientHeight / 2, behavior: 'smooth' }); }
@@ -332,7 +343,8 @@
 		h += `<p><strong style="color:${COLOR[m.status] === '#f59e0b' ? '#b45309' : COLOR[m.status]}">${m.learned && m.status === 'dovedit' ? 'dovedită, cu scrisul învățat' : T[m.status]}</strong>${m.status === 'deschis' ? `: ${esc(m.why)}.` : ''}</p><div id="origBox"></div>`;
 		const sys = st.score.systems[m.sys];
 		if (!sys.seatSure) h += `<p>Pe rândul acesta sunt doar ${sys.staves.length} din cele ${st.score.width} portative. Care sunt?</p><div class="tools">${sys.seats.map((x, i) => `<button data-row="${i}">${x.map((k) => k + 1).join(', ')}</button>`).join('')}</div>`;
-		if (!m.ctx.clefSure) h += `<p>Cheia acestui rând nu s-a citit${m.ctx.clef ? `; presupun ${CLEFS[m.ctx.clef]}, ca pe rândul dinainte` : ''}. Care e?</p><div class="tools">${['sol', 'fa', 'do3', 'do4'].map((c) => `<button data-clef="${c}">${CLEFS[c].replace(/ \(.*/, '')}</button>`).join('')}</div>`;
+		if (!m.ctx.clefSure) h += `<p>Cheia acestui rând nu s-a citit${m.ctx.clef ? `; presupun ${CLEFS[m.ctx.clef]}, ca pe rândul dinainte` : ''}. Care e?</p><div class="tools">${Object.entries(ASKED).map(([k, c]) => `<button data-clef="${c}"><span class="key">${k.toUpperCase()}</span>${CLEFS[c].replace(/ \(.*/, '')}</button>`).join('')}</div>`;
+		if (!m.ctx.keySure) { const f = m.ctx.fifths || 0, l = [f, ...[f - 1, f + 1, 0].filter((x) => x !== f && Math.abs(x) <= 7)]; h += `<p>Armura acestui rând nu s-a citit sigur. Care e?</p><div class="tools">${[...new Set(l)].map((x, i) => `<button data-fifths="${x}">${i ? '' : '<span class="key">K</span>'}${keyName(x)}</button>`).join('')}</div>`; }
 		for (const x of dl) h += `<div><p>Semnul din fața notei ${x.i + 1} (${esc(x.p.name)}) nu s-a citit. Ce scrie?</p><div class="tools">${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'niciun semn']].map(([v, t]) => `<button data-sign="${x.i}:${x.k}:${v}">${t}</button>`).join('')}</div></div>`;
 		const o = m.options, open = m.status === 'deschis' || (m.status === 'inaltime' && o.length > 1) || pick != null;
 		if (open && o.length) {
@@ -342,9 +354,13 @@
 		} else if (m.final) h += `<div class="card on">${NOTATION.draw(m.final, m.ctx, m.T, { time, ties: m })}<button class="play" data-play="f" aria-label="Ascultă măsura">▶</button></div><small>${esc(tell({ notes: m.final }, m))}</small>`;
 		else h += '<p>N-am nicio citire care să umple măsura. Scrie-o tu mai jos.</p>';
 		h += `<div class="tools"><button data-a="edit">${open ? 'Niciuna nu e bună: corectez notele' : 'Corectez notele'}</button>${m.by ? '<button data-a="reset">Renunț la alegerea mea</button>' : ''}</div>`;
+		h += `<p class="hint">${open && o.length ? `<span class="key">1</span>${o.length > 1 ? `–<span class="key">${o.length}</span>` : ''} alege și trece mai departe · ` : ''}<span class="key">Tab</span> următoarea · <span class="key">spațiu</span> ascultă · <span class="key">Enter</span> corectez</p>`;
 		el.innerHTML = h;
 		$('#origBox').replaceWith(crop(m));
 	}
+	// (cheia ori armura spusă din panou ține pentru partida măsurii)
+	const ASKED = { g: 'sol', f: 'fa', c: 'do3', d: 'do4' };
+	const told = (m, o) => { change((q) => { for (let i = 0; i <= m.part; i++) q.facts.parts[i] = q.facts.parts[i] || {}; Object.assign(q.facts.parts[m.part], o); }); const n = st.score.byId.get(m.id); if (!n || solved(n)) step(1); };
 	function choose(m, i) {
 		const o = m.options[i];
 		if (!o) return;
@@ -368,28 +384,43 @@
 			V.push(l);
 			void vi;
 		});
-		st.draft = { V, v: 0, i: 0, short: m.short, log: [] };
+		st.draft = { V, v: 0, i: 0, h: 0, short: m.short, log: [], ahead: [] };
 		paintSide();
 	}
 	const restsFor = (d) => { const out = []; if (d % (DIV / 16)) return [{ dur: d, rest: true, dir: null, heads: [] }]; for (const q of [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25, 0.125, 0.0625]) while (d >= q * DIV) { out.push({ dur: q * DIV, rest: true, dir: null, heads: [] }); d -= q * DIV; } return out; };
 	const flat = (D) => D.V.flatMap((l, v) => { let t = 0; return l.map((n, i) => { const o = { on: t, dur: n.dur, rest: n.rest, unread: false, dir: n.dir || (D.V.length > 1 ? (v ? 'jos' : 'sus') : null), beam: -1, ...(n.tup ? { tup: n.tup } : {}), heads: n.rest ? [] : [...n.heads].sort((a, b) => b.pos - a.pos), v, i }; t += n.dur; return o; }); });
+	// suma fiecărei voci față de metru: câte un dreptunghi pe notă, cât ține ea; golul rămas e hașurat, ce trece de bară e roșu
+	const beatsOf = (x) => String(+(x / DIV).toFixed(3)).replace('.', ',');
+	function sumOf(D, T, tot) {
+		if (!T) return `<p>${tot.map(beatsOf).join(', ')} pătrimi (metrul nu e știut)</p>`;
+		const full = Math.max(T, ...tot), pc = (x) => (100 * x / full).toFixed(3) + '%';
+		return `<div class="sum" role="status">${D.V.map((l, v) => {
+			let t = 0; const left = T - tot[v];
+			const cells = l.map((n, i) => { const at = t; t += n.dur; return `<i class="${n.rest ? 'r' : ''}${t > T + 1 ? ' x' : ''}${v === D.v && i === D.i ? ' c' : ''}" style="left:${pc(at)};width:${pc(n.dur)}"></i>`; }).join('');
+			return `<div class="${left ? (left < 0 ? 'over' : 'less') : 'full'}"><span class="track">${cells}${left > 0 ? `<i class="gap" style="left:${pc(tot[v])};width:${pc(left)}"></i>` : ''}<b style="left:${pc(T)}"></b></span><span>${D.V.length > 1 ? `vocea ${v + 1}: ` : ''}<strong>${beatsOf(tot[v])}</strong> din ${beatsOf(T)}${left > 0 ? `, mai lipsesc <strong>${beatsOf(left)}</strong>` : left < 0 ? `, prea mult cu <strong>${beatsOf(-left)}</strong>` : ' ✓ se închide'}</span></div>`;
+		}).join('')}</div>`;
+	}
+	const closes = (D, T) => { const tot = D.V.map((l) => l.reduce((a, n) => a + n.dur, 0)), max = Math.max(...tot); return !!(T && tot.every((x) => x <= T) && (max === T || (D.short && max > 0))); };
+	const KEYS = [['←→', 'nota'], ['↑↓', 'treapta'], ['⇧↑↓', 'octava'], ['W H Q E S', 'întreagă, doime, pătrime, optime, șaisprezecime'], ['.', 'punct'], ['# B N', 'diez, bemol, becar'], ['+ −', 'cap în acord'], ['[ ]', 'alt cap din acord'], ['R', 'pauză'], ['A', 'notă după'], ['⌫', 'șterge'], ['F', 'umple cu pauze'], ['T', 'triolet'], ['L', 'legată'], ['V', 'voce nouă'], ['spațiu', 'ascultă'], ['⌘Z', 'un pas înapoi'], ['Enter', 'gata, următoarea'], ['Esc', 'renunț']];
 	function paintEdit(m) {
-		const D = st.draft, el = $('#side'), notes = flat(D), cur = D.V[D.v][D.i], T = m.T, tot = D.V.map((l) => l.reduce((a, n) => a + n.dur, 0)), num = (x) => String(+(x / DIV).toFixed(3)).replace('.', ',');
-		const max = Math.max(...tot), good = T && tot.every((x) => x <= T) && (max === T || (D.short && max > 0));
+		const D = st.draft, el = $('#side'), notes = flat(D), cur = D.V[D.v][D.i], T = m.T, tot = D.V.map((l) => l.reduce((a, n) => a + n.dur, 0)), good = closes(D, T);
 		const at = notes.findIndex((n) => n.v === D.v && n.i === D.i), b = cur ? NOTATION.base(cur.dur, cur.tup) : { b: 1, dots: 0 }, on = (x) => ` aria-pressed="${!!x}"`, h0 = cur && !cur.rest && cur.heads[D.h || 0];
 		let h = `<div class="row"><h2>Corectez ${where(m)}</h2></div><div id="origBox"></div><div class="card edit">${NOTATION.draw(notes, m.ctx, T, { time: T ? SCORE.textOf(st.score, T, st.triple, wroteOf(m)) : null, pick: at, ties: { tieIn: new Set(), tieOut: new Set(notes.flatMap((n) => n.heads.filter((x) => x.tie))) } })}</div>`;
-		h += `<p>${tot.map((x, i) => `${tot.length > 1 ? `vocea ${i + 1}: ` : ''}<strong style="color:${x === T ? '#15803d' : '#b45309'}">${num(x)}</strong>`).join(', ')} din ${num(T || 0)} pătrimi${max < T ? `, mai lipsesc ${num(T - max)}` : max > T ? `, prea mult cu ${num(max - T)}` : ' ✓'}</p>`;
+		h += sumOf(D, T, tot);
 		h += `<div class="tools" aria-label="Durata">${[[4, '1'], [2, '1/2'], [1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([q, t]) => `<button data-d="${q}"${on(cur && b.b === q)}>${t}</button>`).join('')}<button data-e="dot"${on(b.dots)}>punct</button><button data-e="tup"${on(cur && cur.tup)} title="trei note în timpul a două">triolet</button><button data-e="rest"${on(cur && cur.rest)}>pauză</button></div>`;
 		if (cur && !cur.rest) h += `<div class="tools" aria-label="Înălțimea">${cur.heads.length > 1 ? cur.heads.map((q, i) => `<button data-h="${i}"${on((D.h || 0) === i)}>nota ${i + 1}</button>`).join('') : ''}<button data-e="up" aria-label="o treaptă mai sus">↑</button><button data-e="down" aria-label="o treaptă mai jos">↓</button>${[['diez', '♯'], ['bemol', '♭'], ['becar', '♮'], ['', 'fără']].map(([v, t]) => `<button data-s="${v}"${on((h0.sign || '') === v)}>${t}</button>`).join('')}<button data-e="chord">+ în acord</button>${cur.heads.length > 1 ? '<button data-e="unchord">− din acord</button>' : ''}</div>`;
 		if (cur && !cur.rest) h += `<div class="tools"><button data-e="tie"${on(cur.heads.some((x) => x.tie))}>legată de nota următoare</button></div>`;
 		h += `<div class="tools"><button data-e="left" aria-label="nota dinainte">◀</button><button data-e="right" aria-label="nota următoare">▶</button><button data-e="add">+ notă după</button><button data-e="del">șterge</button><button data-e="voice">+ voce</button><button data-e="listen">ascultă</button></div>`;
 		h += `<label><input type="checkbox" data-e="short"${D.short ? ' checked' : ''}> măsura e scrisă incompletă (anacruză)</label>`;
 		h += `<div class="tools"><button class="good" data-e="save"${good ? '' : ' disabled'}>Gata, așa e pe foaie</button><button data-e="cancel">Renunț</button></div>`;
+		h += `<details class="keys"${st.keys === false ? '' : ' open'}><summary>Din tastatură</summary><p>${KEYS.map(([k, t]) => `<span><span class="key">${k}</span>${t}</span>`).join(' ')}</p></details>`;
 		el.innerHTML = h;
+		el.querySelector('.keys').addEventListener('toggle', (e) => { st.keys = e.target.open; });
 		$('#origBox').replaceWith(crop(m));
 	}
+	const MOVES = new Set(['left', 'right', 'listen', 'cancel', 'save', 'high', 'low']);
 	function edit(a, t, m) {
-		const D = st.draft, l = D.V[D.v], cur = l[D.i], d = t.dataset;
+		const D = st.draft, l = D.V[D.v], cur = l[D.i], d = t.dataset || {}, before = MOVES.has(a) || d.h ? null : draftOf(D);
 		const seth = (f) => { if (cur && !cur.rest) f(cur.heads[Math.min(D.h || 0, cur.heads.length - 1)]); };
 		// (durata scrisă w a notei; sub un triolet ține w · q / p)
 		const lasts = (n, w) => { n.dur = Math.round(n.tup ? w * n.tup.q / n.tup.p : w); }, whole = (x) => Math.abs(x / (DIV / 2) - Math.round(x / (DIV / 2))) < 1e-6;
@@ -408,10 +439,11 @@
 		}
 		else if (a === 'tie') { if (cur && !cur.rest) { const to = !cur.heads.some((x) => x.tie); for (const x of cur.heads) x.tie = to; } }
 		else if (a === 'rest') { if (cur) { cur.rest = !cur.rest; if (!cur.rest && !cur.heads.length) cur.heads = [{ pos: 2, sign: null }]; } }
-		else if (a === 'up') seth((h) => { h.pos -= 0.5; });
-		else if (a === 'down') seth((h) => { h.pos += 0.5; });
-		else if (a === 'chord') { cur.heads.push({ pos: Math.min(...cur.heads.map((h) => h.pos)) - 1, sign: null }); D.h = cur.heads.length - 1; }
-		else if (a === 'unchord') { cur.heads.splice(D.h || 0, 1); D.h = 0; }
+		else if (a === 'up' || a === 'down' || a === 'oct+' || a === 'oct-') seth((h) => { h.pos += { up: -0.5, down: 0.5, 'oct+': -3.5, 'oct-': 3.5 }[a]; });
+		else if (a === 'high' || a === 'low') { if (cur && !cur.rest) { const by = cur.heads.map((h, i) => [h.pos, i]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), k = by.indexOf(D.h || 0) + (a === 'high' ? -1 : 1); if (by[k] != null) D.h = by[k]; } }
+		else if (a === 'fill') { const left = m.T ? m.T - l.reduce((x, n) => x + n.dur, 0) : 0; if (left > 0) l.push(...restsFor(left)); }
+		else if (a === 'chord') { if (cur && !cur.rest) { cur.heads.push({ pos: Math.min(...cur.heads.map((h) => h.pos)) - 1, sign: null }); D.h = cur.heads.length - 1; } }
+		else if (a === 'unchord') { if (cur && !cur.rest && cur.heads.length > 1) { cur.heads.splice(D.h || 0, 1); D.h = 0; } }
 		else if (a === 'add') { l.splice(l.length ? D.i + 1 : 0, 0, { dur: cur ? cur.dur : DIV, ...(cur && cur.tup ? { tup: cur.tup } : {}), rest: false, dir: cur ? cur.dir : null, heads: [{ pos: cur && cur.heads[0] ? cur.heads[0].pos : 2, sign: null }] }); D.i = l.length > 1 ? D.i + 1 : 0; D.h = 0; }
 		else if (a === 'del') { l.splice(D.i, 1); if (!l.length && D.V.length > 1) { D.V.splice(D.v, 1); D.v = 0; } D.i = Math.max(0, Math.min(D.i, D.V[D.v].length - 1)); D.h = 0; }
 		else if (a === 'voice') { D.V.push([{ dur: DIV, rest: false, dir: 'jos', heads: [{ pos: 3, sign: null }] }]); D.v = D.V.length - 1; D.i = D.h = 0; }
@@ -420,13 +452,26 @@
 		else if (a === 'listen') return play(single({ notes: flat(D), ctx: m.ctx, len: m.T, id: m.id }));
 		else if (a === 'cancel') st.draft = null;
 		else if (a === 'save') {
+			if (!closes(D, m.T)) { const left = m.T ? m.T - Math.max(...D.V.map((q) => q.reduce((x, n) => x + n.dur, 0))) : 0; return toast(!m.T ? 'Spune-mi întâi metrul, sus.' : left > 0 ? `Mai lipsesc ${beatsOf(left)} pătrimi. F le umple cu pauze.` : 'O voce trece de bară. Scurtează o notă.'); }
 			const notes = flat(D).map(({ v, i, ...n }) => n), short = D.short && SCORE.endOf(notes) < m.T;
 			st.draft = null;
 			change((q) => { q.edits[m.id] = { notes, short, by: { edit: true } }; });
 			if (solved(st.score.byId.get(m.id))) step(1);
 			return;
 		}
+		if (before != null && st.draft === D && before !== draftOf(D)) { D.log.push(before); D.ahead = []; }
 		paintSide();
+	}
+	// tastele editorului → butonul lui ({ e } o acțiune, { d } o durată, { s } un semn)
+	const TASTE = { ArrowLeft: { e: 'left' }, ArrowRight: { e: 'right' }, ArrowUp: { e: 'up' }, ArrowDown: { e: 'down' }, w: { d: 4 }, h: { d: 2 }, q: { d: 1 }, e: { d: 0.5 }, s: { d: 0.25 }, 1: { d: 4 }, 2: { d: 2 }, 4: { d: 1 }, 8: { d: 0.5 }, 6: { d: 0.25 }, 3: { d: 0.125 },
+		'.': { e: 'dot' }, ',': { e: 'dot' }, '#': { s: 'diez' }, b: { s: 'bemol' }, n: { s: 'becar' }, '+': { e: 'chord' }, '=': { e: 'chord' }, '-': { e: 'unchord' }, '−': { e: 'unchord' }, '[': { e: 'low' }, ']': { e: 'high' }, r: { e: 'rest' }, a: { e: 'add' }, Backspace: { e: 'del' }, Delete: { e: 'del' }, f: { e: 'fill' }, t: { e: 'tup' }, l: { e: 'tie' }, v: { e: 'voice' }, ' ': { e: 'listen' }, Enter: { e: 'save' }, Escape: { e: 'cancel' } };
+	const OPENS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'h', 'q', 'e', 's', '.', ',', '#', 'b', '+', '-', 'r', 'a', 'Enter']); // (cele care deschid editorul)
+	function type(k, shift, m) {
+		const x = TASTE[k];
+		if (!x) return false;
+		if (x.s) { const c = st.draft.V[st.draft.v][st.draft.i], z = c && !c.rest && c.heads[Math.min(st.draft.h || 0, c.heads.length - 1)]; edit(null, { dataset: { s: z && z.sign === x.s ? '' : x.s } }, m); } // (încă o dată: fără semn)
+		else edit(shift && x.e === 'up' ? 'oct+' : shift && x.e === 'down' ? 'oct-' : x.e, { dataset: x.d ? { d: x.d } : {} }, m);
+		return true;
 	}
 	$('#side').addEventListener('click', (e) => {
 		const m = st.score.byId.get(st.sel), t = e.target.closest('button, input, g[data-n]');
@@ -436,7 +481,8 @@
 		if (d.pick) return choose(m, +d.pick);
 		if (d.play) return play(single({ notes: d.play === 'f' ? m.final : m.options[+d.play].notes, ctx: m.ctx, len: m.T, id: m.id }));
 		if (d.row) { const y = st.score.systems[m.sys]; return change((q) => { q.facts.rows = { ...q.facts.rows, [`${y.page}:${y.staves[0]}`]: y.seats[+d.row] }; }); }
-		if (d.clef) return change((q) => { q.facts.parts[m.part] = { ...(q.facts.parts[m.part] || {}), clef: d.clef }; for (let i = 0; i < m.part; i++) q.facts.parts[i] = q.facts.parts[i] || {}; });
+		if (d.clef) return told(m, { clef: d.clef });
+		if (d.fifths != null) return told(m, { fifths: +d.fifths });
 		if (d.sign != null) {
 			const [i, k, v] = d.sign.split(':'), notes = JSON.parse(JSON.stringify(m.final));
 			Object.assign(notes[+i].heads[+k], { sign: v || null, after: null });
@@ -543,7 +589,9 @@
 		return { canvas: put(base.photo)[0], W, H, v };
 	}
 	async function decode(blob) {
-		try { return await createImageBitmap(blob); }
+		// (în IDSR.app, orice poză trece prin sistem: orientarea aparatului foto și micșorarea sunt ale lui, la fel pe orice macOS)
+		if (BACKEND.NATIVE && blob.type !== 'image/png') return createImageBitmap(await BACKEND.image(await blob.arrayBuffer()));
+		try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
 		catch (e) { return createImageBitmap(await BACKEND.image(await blob.arrayBuffer())); }
 	}
 	const isPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || '');
@@ -694,8 +742,8 @@
 	$('#handIn').onclick = async () => { if (!BACKEND.pick) return $('#handF').click(); try { takeHand((await BACKEND.pick('scrib'))[0]); } catch (e) { toast(e.message); } };
 	$('#handF').onchange = async (e) => { const f = await BACKEND.fromBrowser(e.target.files); e.target.value = ''; takeHand(f[0]); };
 	$('#handOff').onclick = () => useHand(null);
-	$('#undo').onclick = () => travel(st.undo, st.redo);
-	$('#redo').onclick = () => travel(st.redo, st.undo);
+	$('#undo').onclick = () => wander(true);
+	$('#redo').onclick = () => wander(false);
 	$('#next').onclick = () => step(1);
 	$('#xXml').onclick = () => exportAs('xml');
 	$('#xMid').onclick = () => exportAs('mid');
@@ -716,20 +764,31 @@
 	window.addEventListener('paste', (e) => openFiles(e.clipboardData.files));
 	window.addEventListener('beforeunload', (e) => { if (!BACKEND.NATIVE && st.doc.id && (store.busy() || store.error())) e.preventDefault(); });
 	window.addEventListener('keydown', (e) => {
-		if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
-		const m = st.sel && st.score.byId.get(st.sel);
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? travel(st.redo, st.undo) : travel(st.undo, st.redo); }
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); return saveFile(e.shiftKey); }
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'o') { e.preventDefault(); return pickFiles(); }
-		if (e.metaKey || e.ctrlKey || e.altKey) return;
-		if (e.key.toLowerCase() === 'n') return step(1);
-		if (e.key === 'Escape' && m) { if (st.draft) { st.draft = null; return paintSide(); } return select(null); }
-		if (m && !st.draft && !solved(m) && /^[1-4]$/.test(e.key)) choose(m, +e.key - 1);
+		const box = e.target.tagName, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+		if (/INPUT|SELECT|TEXTAREA/.test(box) && e.target.type !== 'checkbox') return;
+		const m = st.sel && st.score.byId.get(st.sel), chrome = !!(e.target.closest && e.target.closest('header, #drop')); // (în bara de sus, tastele sunt ale ei)
+		if (e.metaKey || e.ctrlKey) {
+			if (k === 'z') { e.preventDefault(); wander(!e.shiftKey); } else if (k === 's') { e.preventDefault(); saveFile(e.shiftKey); } else if (k === 'o') { e.preventDefault(); pickFiles(); }
+			return;
+		}
+		if (e.altKey && !/^[#[\]+−-]$/.test(k)) return; // (pe unele tastaturi, semnele acestea se scriu cu ⌥)
+		if (chrome || !st.score.measures.length || st.home) return;
+		if (k === 'Tab') { e.preventDefault(); if (st.draft && st.draft.log.length) return toast('Ai o corectură începută: Enter o păstrează, Esc renunță la ea.'); return step(e.shiftKey ? -1 : 1); }
+		if ((k === 'Enter' || k === ' ') && (box === 'BUTTON' || box === 'SUMMARY')) return; // (butonul ales cu mouse-ul ori cu cititorul de ecran)
+		if (st.draft && m) { if (type(k, e.shiftKey, m)) e.preventDefault(); return; }
+		if (k === 'n') return step(1);
+		if (!m) return;
+		if (k === 'Escape') return select(null);
+		if (k === ' ') { e.preventDefault(); const o = m.final || (m.options[0] && m.options[0].notes); return o ? play(single({ notes: o, ctx: m.ctx, len: m.T, id: m.id })) : toast('Măsura nu are nicio citire de ascultat.'); }
+		if (!solved(m) && /^[1-4]$/.test(k)) return choose(m, +k - 1);
+		if (!m.ctx.clefSure && ASKED[k]) return told(m, { clef: ASKED[k] });
+		if (!m.ctx.keySure && k === 'k') return told(m, { fifths: m.ctx.fifths || 0 });
+		if (OPENS.has(k)) { e.preventDefault(); startEdit(m); if (k !== 'Enter' && k !== 'ArrowLeft' && k !== 'ArrowRight') type(k, e.shiftKey, m); }
 	});
 	if (!BACKEND.NATIVE) fetch('/api/muscima?toate=1').then((r) => r.json()).then((list) => { const sel = $('#page'); sel.add(new Option('pagini de test', '')); for (const p of list) sel.add(new Option(p.key, p.key)); sel.hidden = !list.length; }).catch(() => {});
 	window.IDSRv2 = st;
 	// ce cere aplicația nativă: meniurile, fișierele deschise din Finder, închiderea ferestrei
-	window.IDSRapp = { open: async (l) => openFiles(await BACKEND.fromNative(l)), pick: pickFiles, save: () => saveFile(false), saveAs: () => saveFile(true), xml: () => exportAs('xml'), midi: () => exportAs('mid'), undo: () => travel(st.undo, st.redo), redo: () => travel(st.redo, st.undo), idle: () => store.idle(), settled: async () => { while (teaching) await teaching; } };
+	window.IDSRapp = { open: async (l) => openFiles(await BACKEND.fromNative(l)), pick: pickFiles, save: () => saveFile(false), saveAs: () => saveFile(true), xml: () => exportAs('xml'), midi: () => exportAs('mid'), undo: () => wander(true), redo: () => wander(false), idle: () => store.idle(), settled: async () => { while (teaching) await teaching; } };
 	const ask = new URLSearchParams(location.search), key = ask.get('pagina'), project = ask.get('proiect');
 	rebuild();
 	BACKEND.ready().then((l) => { if (l.length) openFiles(l); else if (key) load(key); else if (project) openProject(project); else recents(); }, (e) => { toast(e.message); recents(); });

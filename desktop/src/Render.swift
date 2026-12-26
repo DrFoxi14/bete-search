@@ -33,10 +33,16 @@ enum Render {
 		guard let image = c.makeImage() else { throw UserError(text: "pagina PDF nu poate fi desenată") }
 		return (n, image)
 	}
-	// (întoarsă după eticheta aparatului foto, ca în orice program de poze)
+	// poza întoarsă după eticheta aparatului foto (EXIF), ca în orice program de poze, și adusă dintr-o singură micșorare bună la câți
+	// pixeli citește motorul (maxPixels, ca MAX_PX din app/web/v2.js): o poză de 48 MP nu trece întreagă prin pagina web
+	static let maxPixels = 16e6
 	static func image(_ data: Data) throws -> Data {
-		let opt: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 12000]
-		guard let src = CGImageSourceCreateWithData(data as CFData, nil), let i = CGImageSourceCreateThumbnailAtIndex(src, 0, opt as CFDictionary) else { throw UserError(text: "fișierul nu e o imagine sau un PDF pe care să-l pot deschide") }
+		let bad = UserError(text: "fișierul nu e o imagine sau un PDF pe care să-l pot deschide")
+		guard let src = CGImageSourceCreateWithData(data as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+			let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double, w > 0, h > 0 else { throw bad }
+		let side = Int((max(w, h) * min(1, (maxPixels / (w * h)).squareRoot())).rounded())
+		let opt: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side]
+		guard let i = CGImageSourceCreateThumbnailAtIndex(src, 0, opt as CFDictionary) else { throw bad }
 		return try png(i)
 	}
 }
